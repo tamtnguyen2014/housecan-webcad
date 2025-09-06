@@ -1,0 +1,452 @@
+<script setup>
+import IconVector from '@/components/icons/IconVector.vue'
+import IconEquipment from '@/components/icons/IconEquipment.vue'
+import IconClose from '@/components/icons/IconClose.vue'
+import { reactive, onMounted, ref } from 'vue'
+import { useStageRenderer } from '@/composables/2D/useStageRenderer'
+import { FloorPlanViewer } from '@/modules/FloorPlan/FloorPlanViewer'
+
+const { initStage } = useStageRenderer({ containerId: '2d-container' })
+
+const state = reactive({
+  scanData: null,
+  activeMenu: '',
+  rectangleType: '',
+  transformer: {
+    name: null,
+    height: null,
+    width: null,
+  },
+  isDrawing: false,
+  drawStartPos: null,
+  showUpload: true,
+  file: [],
+  isAutoLoad: true,
+  // Dimension states
+  isDimensionVisible: false,
+  dimensionSettings: {
+    lineColor: '#ff6b35',
+    textColor: '#1f2937',
+    fontSize: 11,
+    offsetDistance: 20,
+    globalOffsetDistance: 60, // Thêm setting cho global offset
+  },
+})
+
+let viewer = null
+
+const handleChooseMenu = (menu) => {
+  state.activeMenu = menu
+}
+
+onMounted(async () => {
+  if (state.isAutoLoad) {
+    const container = document.getElementById('2d-container')
+    viewer = new FloorPlanViewer(container)
+    const data = await loadScanData()
+    const dataDetectAI = await loadDataDetectAI()
+    viewer.loadData(data)
+    viewer.loadDataAIDetect(dataDetectAI)
+    viewer.render()
+  }
+})
+
+// Thêm hàm để tải dữ liệu scan.json
+const loadScanData = async () => {
+  try {
+    const response = await fetch('/data-test/OTA_ROOM_2/3F/3F.json')
+    state.scanData = await response.json()
+    console.log('Loaded scan data:', state.scanData)
+    return state.scanData
+  } catch (error) {
+    console.error('Error loading scan data:', error)
+    return null
+  }
+}
+const loadDataDetectAI = async () => {
+  try {
+    const response = await fetch('/detected_objects.json')
+    return await response.json()
+  } catch (error) {
+    console.error('Error loading scan data:', error)
+    return null
+  }
+}
+
+const handleDrawWall = () => {
+  console.log('viewer:', viewer)
+  viewer.drawWallChangeStatus()
+}
+
+const handleChooseFile = (uploadFile) => {
+  state.file = [uploadFile]
+  state.showUpload = false
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const data = JSON.parse(e.target.result)
+    setTimeout(async () => {
+      const container = document.getElementById('2d-container')
+      viewer = new FloorPlanViewer(container)
+      viewer.loadData(data[0])
+      viewer.render()
+    }, 100)
+  }
+  reader.readAsText(state.file[0].raw)
+  loadScanData()
+}
+
+// Improved dimension handling
+const handleToggleDimension = () => {
+  if (!viewer || !viewer.dimensionHelper) {
+    console.warn('Viewer or DimensionHelper not initialized')
+    return
+  }
+
+  state.isDimensionVisible = !state.isDimensionVisible
+  viewer.toggleDimensions()
+
+  console.log('Dimension visibility:', state.isDimensionVisible)
+}
+
+const handleShowDimensions = () => {
+  if (!viewer || !viewer.dimensionHelper) return
+
+  state.isDimensionVisible = true
+  viewer.showDimensions()
+}
+
+const handleHideDimensions = () => {
+  if (!viewer || !viewer.dimensionHelper) return
+
+  state.isDimensionVisible = false
+  viewer.hideDimensions()
+}
+
+// Dimension settings handlers
+const updateDimensionColors = () => {
+  if (!viewer) return
+
+  viewer.setDimensionColors(state.dimensionSettings.lineColor, state.dimensionSettings.textColor)
+}
+
+const updateDimensionFontSize = () => {
+  if (!viewer) return
+
+  viewer.setDimensionFontSize(state.dimensionSettings.fontSize)
+}
+
+const updateDimensionOffset = () => {
+  if (!viewer) return
+
+  viewer.setDimensionOffset(state.dimensionSettings.offsetDistance)
+}
+
+// Thêm handler cho global dimension offset
+const updateGlobalDimensionOffset = () => {
+  if (!viewer) return
+
+  viewer.setGlobalDimensionOffset(state.dimensionSettings.globalOffsetDistance)
+}
+
+const refreshDimensions = () => {
+  if (!viewer) return
+
+  viewer.refreshDimensions()
+}
+
+// Backward compatibility
+const handleRenderDimension = () => {
+  handleToggleDimension()
+}
+
+// Menu data
+const menus = {
+  room: [
+    { key: 'bedroom', name: 'Bedroom' },
+    { key: 'living', name: 'Living Room' },
+    { key: 'kitchen', name: 'Kitchen' },
+    { key: 'bathroom', name: 'Bathroom' },
+    { key: 'office', name: 'Office' },
+    { key: 'storage', name: 'Storage' },
+  ],
+  equipment: [
+    { key: 'table', name: 'Table' },
+    { key: 'chair', name: 'Chair' },
+    { key: 'sofa', name: 'Sofa' },
+    { key: 'bed', name: 'Bed' },
+    { key: 'cabinet', name: 'Cabinet' },
+    { key: 'tv', name: 'Television' },
+  ],
+}
+
+const handleChooseObject = (type) => {
+  state.rectangleType = type
+  if (type === 'close') {
+    state.activeMenu = ''
+    state.rectangleType = ''
+  }
+}
+</script>
+
+<template>
+  <div class="w-full h-full">
+    <el-header class="header border-b border-[#ebebeb]">
+      <div class="flex justify-between items-center h-full">
+        <h1 class="text-xl font-bold">2D Floor Plan Viewer</h1>
+
+        <!-- Dimension Controls -->
+        <div v-if="viewer" class="flex items-center space-x-4">
+          <div class="flex items-center space-x-2">
+            <label class="text-sm">Dimensions:</label>
+            <el-switch
+              v-model="state.isDimensionVisible"
+              @change="handleToggleDimension"
+              active-text="ON"
+              inactive-text="OFF"
+            />
+          </div>
+
+          <!-- Dimension Settings Dropdown -->
+          <el-dropdown trigger="click">
+            <el-button size="small" type="primary">
+              Dimension Settings
+              <el-icon class="el-icon--right">
+                <arrow-down />
+              </el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <div class="p-4 w-72">
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block mb-1 text-xs font-medium">Line Color:</label>
+                      <el-color-picker
+                        v-model="state.dimensionSettings.lineColor"
+                        @change="updateDimensionColors"
+                        size="small"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block mb-1 text-xs font-medium">Text Color:</label>
+                      <el-color-picker
+                        v-model="state.dimensionSettings.textColor"
+                        @change="updateDimensionColors"
+                        size="small"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block mb-1 text-xs font-medium"
+                        >Font Size: {{ state.dimensionSettings.fontSize }}px</label
+                      >
+                      <el-slider
+                        v-model="state.dimensionSettings.fontSize"
+                        :min="8"
+                        :max="20"
+                        @change="updateDimensionFontSize"
+                        size="small"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block mb-1 text-xs font-medium"
+                        >Wall Offset: {{ state.dimensionSettings.offsetDistance }}px</label
+                      >
+                      <el-slider
+                        v-model="state.dimensionSettings.offsetDistance"
+                        :min="10"
+                        :max="50"
+                        @change="updateDimensionOffset"
+                        size="small"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block mb-1 text-xs font-medium"
+                        >Global Offset: {{ state.dimensionSettings.globalOffsetDistance }}px</label
+                      >
+                      <el-slider
+                        v-model="state.dimensionSettings.globalOffsetDistance"
+                        :min="40"
+                        :max="100"
+                        @change="updateGlobalDimensionOffset"
+                        size="small"
+                      />
+                    </div>
+
+                    <el-button
+                      size="small"
+                      type="success"
+                      @click="refreshDimensions"
+                      class="w-full"
+                    >
+                      Refresh
+                    </el-button>
+                  </div>
+                </div>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+    </el-header>
+
+    <div class="w-full h-[calc(100%-60px)] flex relative">
+      <!-- Upload Section -->
+      <div
+        v-if="state.showUpload && !state.isAutoLoad"
+        class="flex absolute top-0 right-0 left-0 justify-center items-center mx-auto w-full h-full bg-white rounded-b-3xl"
+      >
+        <div class="relative flex flex-col w-full overflow-hidden preview-disable max-w-[50rem]">
+          <el-upload
+            ref="uploadRef"
+            v-model:file-list="state.file"
+            action="#"
+            drag
+            :class="`custom-upload-file ${state.file && state.file.length >= 1 ? 'hidden' : ''}`"
+            :multiple="true"
+            :auto-upload="false"
+            :limit="1"
+            class="w-full"
+            :on-change="handleChooseFile"
+            :show-file-list="false"
+          >
+            <div class="overflow-hidden relative text-center">
+              <svg-icon name="upload" class="text-[35px] text-[#dddfe7]" />
+              <p class="text-[12px] leading-[20px] text-[#303133]">
+                Drag & drop files here or click to upload
+              </p>
+            </div>
+          </el-upload>
+        </div>
+      </div>
+
+      <!-- Main Interface -->
+      <div v-else class="flex w-full h-full">
+        <div class="border-r border-[#ebebeb] flex">
+          <!-- Main Sidebar -->
+          <el-aside width="70px" class="h-full sidebar border-r border-[#ebebeb]">
+            <div class="flex flex-col gap-2 justify-start items-center p-2 h-full">
+              <!-- Draw Wall Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                @click="handleDrawWall()"
+              >
+                <IconVector class="group-hover:text-[#053b58] text-[#7e8091]" />
+                <span class="text-[0.9rem]">Draw Wall</span>
+              </div>
+
+              <!-- Dimension Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.isDimensionVisible }"
+                @click="handleToggleDimension()"
+              >
+                <IconVector
+                  class="group-hover:text-[#053b58]"
+                  :class="state.isDimensionVisible ? 'text-[#053b58]' : 'text-[#7e8091]'"
+                />
+                <span class="text-[0.9rem]">Dimension</span>
+              </div>
+
+              <!-- Room Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.activeMenu === 'room' }"
+                @click="handleChooseMenu('room')"
+              >
+                <IconVector
+                  class="group-hover:text-[#053b58]"
+                  :class="state?.activeMenu === 'room' ? 'text-[#053b58]' : 'text-[#7e8091]'"
+                />
+                <span class="text-[0.9rem]">Room</span>
+              </div>
+
+              <!-- Equipment Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.activeMenu === 'equipment' }"
+                @click="handleChooseMenu('equipment')"
+              >
+                <IconEquipment
+                  class="group-hover:text-[#053b58]"
+                  :class="state?.activeMenu === 'equipment' ? 'text-[#053b58]' : 'text-[#7e8091]'"
+                />
+                <span class="text-[0.9rem]">Equipment</span>
+              </div>
+
+              <!-- Close Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                @click="handleChooseObject('close')"
+              >
+                <IconClose class="group-hover:text-[#053b58] text-[#7e8091]" />
+                <span class="text-[0.9rem]">Close</span>
+              </div>
+            </div>
+          </el-aside>
+
+          <!-- Secondary Sidebar -->
+          <el-aside v-if="state.activeMenu" width="200px" class="h-full sidebar">
+            <div class="">
+              <!-- Room Menu -->
+              <div v-if="state.activeMenu === 'room'" class="grid grid-cols-2 gap-2 p-2">
+                <div
+                  v-for="room in menus.room"
+                  :key="room.key"
+                  class="border rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-full h-[5rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                  :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.rectangleType === room.key }"
+                  @click="handleChooseObject(room.key)"
+                >
+                  <span class="text-xs">{{ room.name }}</span>
+                </div>
+              </div>
+
+              <!-- Equipment Menu -->
+              <div v-if="state.activeMenu === 'equipment'" class="grid grid-cols-2 gap-2 p-2">
+                <div
+                  v-for="equipment in menus.equipment"
+                  :key="equipment.key"
+                  class="border rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-full h-[5rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                  :class="{
+                    'bg-[#dbe5ec] border-[#053b58]': state.rectangleType === equipment.key,
+                  }"
+                  @click="handleChooseObject(equipment.key)"
+                >
+                  <span class="text-xs">{{ equipment.name }}</span>
+                </div>
+              </div>
+            </div>
+          </el-aside>
+        </div>
+
+        <!-- Main Canvas Area -->
+        <div id="2d-container" class="w-full h-full bg-[#f1f2f3]"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.sidebar {
+  background-color: #fafafa;
+}
+
+.header {
+  background-color: white;
+}
+
+/* Custom styles for dimension settings */
+:deep(.el-dropdown-menu) {
+  padding: 0;
+}
+
+:deep(.el-slider) {
+  margin: 0;
+}
+
+:deep(.el-color-picker) {
+  width: 100%;
+}
+</style>
