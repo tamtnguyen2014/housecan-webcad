@@ -13,8 +13,11 @@ import { TransformerManager } from './controls/TransformerManager'
 import { DimensionHelper } from './helpers/DimensionHelper'
 import { ViewerConfig } from './constants/ViewerConfig'
 import { EventBus } from './core/EventBus'
+import { RoomRenderer } from './rendering/RoomRenderer';
 import * as THREE from 'three'
 import { IdentifyOuterWallsHelper } from './helpers/IdentifyOuterWallsHelper'
+
+const METERS_TO_PIXELS = 100;
 
 export class FloorPlanViewer {
   constructor(container) {
@@ -23,13 +26,18 @@ export class FloorPlanViewer {
     this.stage = null
     this.data = null
     this.dataAIDetect = null
+    this.doorRenderer = null;
     this.gridHelper = null
     this.floorPlanGroup = null
     this.groups = {}
     this.wallRenderer = null
+    this.roomRenderer = null; 
+    this.aiDetectRenderer = null;
     this.dimensionHelper = null
     this.transformerManager = null
     this.globalRotation = null
+    this.currentScale = 1;
+    this.scale = METERS_TO_PIXELS;
     // layers
     this.mainLayer = null
 
@@ -44,30 +52,19 @@ export class FloorPlanViewer {
       draggable: true,
     })
     this.stage = stage.getStage()
-
-    // Khởi tạo grid helper
     this.gridHelper = new GridHelper(this.stage)
-
-    // Khởi tạo event manager
     this.eventManager = new EventManager(this.stage)
-
-    // Khởi tạo các layers
-    this.mainLayer = new Konva.Layer({ name: 'mainLayer' }) // Layer chính chứa sơ đồ
+    this.mainLayer = new Konva.Layer({ name: 'mainLayer' }) 
     this.stage.add(this.mainLayer)
-
-    // Khởi tạo floor plan group
     this.floorPlanGroup = new Konva.Group({
       name: 'floorPlanGroup',
-    })
-    this.floorPlanGroup = new Konva.Group({
-      name: 'floorPlanGroup',
-      scaleY: -1,
-    })
-    this.aiDetectGroup = new Konva.Group({
-      name: 'aiDetectGroup',
-    })
-
+      scaleX: this.scale,
+      scaleY: -this.scale, // Applies both the flip and the scale
+    });
+    this.aiDetectGroup = new Konva.Group({ name: 'aiDetectGroup' })
+    
     // Create sub-groups
+    this.groups.rooms = new Konva.Group({ name: 'roomsGroup', listening: true });
     this.groups.walls = new Konva.Group({ name: 'wallsGroup' })
     this.groups.doors = new Konva.Group({ name: 'doorsGroup' })
     this.groups.windows = new Konva.Group({ name: 'windowsGroup' })
@@ -77,6 +74,7 @@ export class FloorPlanViewer {
     this.groups.AIDetect = new Konva.Group({ name: 'AIDetectGroup' })
 
     // Add all sub-groups to the main floor plan group
+    this.floorPlanGroup.add(this.groups.rooms)
     this.floorPlanGroup.add(this.groups.walls)
     this.floorPlanGroup.add(this.groups.doors)
     this.floorPlanGroup.add(this.groups.windows)
@@ -91,77 +89,153 @@ export class FloorPlanViewer {
 
     // Khởi tạo DimensionHelper với floorPlanGroup reference
     this.dimensionHelper = new DimensionHelper(this.stage, this.groups.dimension)
+    this.dimensionHelper.setScale(this.scale);
     this.dimensionHelper.floorPlanGroup = this.floorPlanGroup
+    this.stage.on('wheel', (e) => {
+        e.evt.preventDefault();
+        const oldScale = this.stage.scaleX();
+        const pointer = this.stage.getPointerPosition();
+
+        const mousePointTo = {
+            x: (pointer.x - this.stage.x()) / oldScale,
+            y: (pointer.y - this.stage.y()) / oldScale,
+        };
+
+        const newScale = e.evt.deltaY > 0 ? oldScale * 1.05 : oldScale / 1.05;
+        this.currentScale = newScale; // Update current scale
+        this.stage.scale({ x: newScale, y: newScale });
+
+        const newPos = {
+            x: pointer.x - mousePointTo.x * newScale,
+            y: pointer.y - mousePointTo.y * newScale,
+        };
+        this.stage.position(newPos);
+        this.stage.batchDraw();
+
+        // Update dimension scale immediately after zoom
+        if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+            this.dimensionHelper.updateDimensionScale(newScale);
+        }
+    });
+
+    // Store initial scale for reference
+    this.stage.on('transformend', () => {
+        this.currentScale = this.stage.scaleX();
+        if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+            this.dimensionHelper.updateDimensionScale(this.currentScale);
+        }
+    });
   }
 
-  loadData(data) {
-    this.data = data
+  loadData(flattenedData) {
+    this.data = flattenedData
   }
 
   loadDataAIDetect(data) {
     this.dataAIDetect = data
   }
 
-  render() {
-    this.handleAlignment(this.data)
-    const parsedData = this.parseData(this.data)
+    updateData(newData) {
+    // Clear all existing shapes from their groups
+    Object.values(this.groups).forEach(group => group.destroyChildren());
+
+    // Reset renderers if they were initialized
+    this.wallRenderer = null;
+    this.doorRenderer = null;
+    this.windowRenderer = null;
+    this.openingRenderer = null;
+    this.furnitureRenderer = null;
+    this.roomRenderer = null; // Reset room renderer
+    this.aiDetectRenderer = null;
+
+    // Load the new data
+    this.loadData(newData);
+    // Re-render everything
+    this.render(true); // Pass true to indicate it's an update, skip initial fitToScreen if desired
+    console.log("FloorPlanViewer: Data updated and re-rendered.");
+  }
+
+
+  render(isUpdate = false) {
+    if (!this.data) {
+        console.warn("No data loaded for rendering.");
+        return;
+    }
+
+    // `handleAlignment` expects `jsonData.floors`, but we now have flattened `this.data`.
+    // The global rotation should ideally come from the OOP FloorPlan `floors` array
+    // and be passed here, or FloorPlanViewer itself gets FloorPlan OOP directly.
+    // For now, if your initial `3F.json` has `floors` array at root, this works for initial load.
+    // If not, you might need to adjust how globalRotation is determined.
+    this.handleAlignmentFromFloors(this.data); // Adjust to take the raw JSON or process `this.data` differently
+
+    // =========================== START: Room Renderer =========================
+    // This should be rendered first as it's the background of the rooms
+    this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale);
+    this.roomRenderer.drawRooms();
+    // =========================== END: Room Renderer ===========================
 
     // =========================== START: Wall Renderer =========================
-    this.wallRenderer = new WallRenderer(parsedData.walls, this.groups.walls, this.stage)
-    this.wallRenderer.setShowNodes(true)
-
-    parsedData.walls.forEach((wall, index) => {
-      this.wallRenderer.addWall(wall, index)
-    })
-
-    this.wallRenderer.drawWallNetwork()
+    // `this.data` now contains pre-parsed walls directly, similar to `parsedData.walls`
+    // this.wallRenderer = new WallRenderer(this.data.walls, this.groups.walls, this.stage)
+    // this.wallRenderer.setShowNodes(true)
+    // this.data.walls.forEach((wall, index) => {
+    //     // Here, wall.transform is already an array from OOP model to Konva format
+    //     this.wallRenderer.addWall(wall, index)
+    // })
+    // this.wallRenderer.drawWallNetwork()
     // =========================== END: Wall Renderer ===========================
 
     // =========================== START: Door Renderer =========================
-    const doorRenderer = new DoorRenderer(parsedData.doors, this.groups.doors)
+    // this.doorRenderer = new DoorRenderer(this.data.doors, this.groups.doors)
+    // this.data.doors.forEach((door, index) => {
+    //     this.doorRenderer.addDoor(door, index)
+    // })
+    // this.doorRenderer.drawDoors()
+    // // =========================== END: Door Renderer ===========================
 
-    parsedData.doors.forEach((door, index) => {
-      doorRenderer.addDoor(door, index)
-    })
+    // // =========================== START: Window Renderer =========================
+    // this.windowRenderer = new WindowRenderer(this.data.windows, this.groups.windows)
+    // this.data.windows.forEach((window, index) => {
+    //     this.windowRenderer.addWindow(window, index)
+    // })
+    // this.windowRenderer.drawWindows()
+    // // =========================== END: Window Renderer ===========================
 
-    doorRenderer.drawDoors()
-    // =========================== END: Door Renderer ===========================
+    // // =========================== START: Opening Renderer =========================
+    // this.openingRenderer = new OpeningRenderer(this.data.openings, this.groups.openings)
+    // this.data.openings.forEach((opening, index) => {
+    //   this.openingRenderer.addOpening(opening, index)
+    // })
+    // this.openingRenderer.drawOpenings()
+    // // =========================== END: Opening Renderer ===========================
 
-    // =========================== START: Window Renderer =========================
-    const windowRenderer = new WindowRenderer(parsedData.windows, this.groups.windows)
+    // // =========================== START: Furniture Renderer =========================
+    // this.furnitureRenderer = new FurnitureRenderer(this.data.objects, this.groups.furniture)
+    // this.furnitureRenderer.drawFurniture(this.data.objects)
+    // // =========================== END: Furniture Renderer ===========================
 
-    parsedData.windows.forEach((window, index) => {
-      windowRenderer.addWindow(window, index)
-    })
-
-    windowRenderer.drawWindows()
-    // =========================== END: Window Renderer ===========================
-
-    // =========================== START: Opening Renderer =========================
-    const openingRenderer = new OpeningRenderer(parsedData.openings, this.groups.openings)
-
-    parsedData.openings.forEach((opening, index) => {
-      openingRenderer.addOpening(opening, index)
-    })
-
-    openingRenderer.drawOpenings()
-    // =========================== END: Opening Renderer ===========================
-
-    // =========================== START: Furniture Renderer =========================
-    const furnitureRenderer = new FurnitureRenderer(parsedData.objects, this.groups.furniture)
-    furnitureRenderer.drawFurniture(parsedData.objects)
-    // =========================== END: Furniture Renderer ===========================
-
-    // =========================== START: AIDetect Renderer =========================
-    // new AIDetectRenderer(this.dataAIDetect, this.groups.AIDetect)
-    // console.log('this.globalRotation: ', this.globalRotation)
-    // console.log('this.globalRotation: ', this.globalRotation)
-    // this.groups.AIDetect.rotation(-this.globalRotation)
+    // // =========================== START: AIDetect Renderer =========================
+    // if (this.dataAIDetect) {
+    //     // The AIDetectRenderer currently expects raw JSON, not flattened.
+    //     // You might need to adjust this depending on how AIDetectRenderer uses its data.
+    //     this.aiDetectRenderer = new AIDetectRenderer(this.dataAIDetect, this.groups.AIDetect)
+    //     if (this.globalRotation) {
+    //         this.groups.AIDetect.rotation(-this.globalRotation)
+    //     }
+    // }
     // =========================== END: AIDetect Renderer ===========================
 
-    this.fitToScreen()
+    if (!isUpdate) { // Only fit to screen on initial load
+      this.fitToScreen()
+    } else {
+      // If it's an update, just redraw without changing zoom/pan
+      this.stage.batchDraw();
+    }
+
 
     // =========================== ADD Transform Event =========================
+    // Transformer manager needs to be able to select new objects too
     this.transformerManager = new TransformerManager(this.stage, this.mainLayer)
     // =========================== ADD Transform Event =========================
     this.identifyOuterWallsHelper = new IdentifyOuterWallsHelper(this.stage)
@@ -171,28 +245,28 @@ export class FloorPlanViewer {
     this.eventBus.on('node-move', (data) => {
       this.dimensionHelper.updateDimensions()
     })
+    this.eventBus.on('element-dragged', (elementId, delta) => {
+        // Listen to room drag events from RoomRenderer or direct Konva events
+        // and notify 2D.vue to update the OOP model
+        console.log(`Element ${elementId} dragged by (${delta.x}, ${delta.y})`);
+    });
   }
 
   /**
    * Setup DimensionHelper với các group được tạo
    */
   setupDimensionHelper() {
-    // Update dimension helper với groups đã được tạo
     this.dimensionHelper.wallGroup = this.groups.walls
     this.dimensionHelper.furnitureGroup = this.groups.furniture
     this.dimensionHelper.floorPlanGroup = this.floorPlanGroup
+    this.dimensionHelper.roomGroup = this.groups.rooms; // <--- NEW: Add room group to helper
 
-    // Kết nối WallRenderer với DimensionHelper để lấy nodes và walls
     if (this.wallRenderer) {
       this.dimensionHelper.setWallRenderer(this.wallRenderer)
-
-      // Kết nối callback khi wall được chọn
       this.wallRenderer.setWallSelectCallback((wallId) => {
         this.createWallDimensions(wallId)
       })
     }
-
-    // Setup event listeners cho automatic update
     this.setupDimensionUpdateListeners()
   }
 
@@ -200,7 +274,6 @@ export class FloorPlanViewer {
    * Setup các event listeners để tự động cập nhật dimension
    */
   setupDimensionUpdateListeners() {
-    // Lắng nghe sự kiện transformer để cập nhật dimension
     this.stage.on('transformend', () => {
       if (this.dimensionHelper.getVisibility()) {
         setTimeout(() => {
@@ -209,7 +282,6 @@ export class FloorPlanViewer {
       }
     })
 
-    // Lắng nghe sự kiện drag để cập nhật dimension
     this.stage.on('dragend', () => {
       if (this.dimensionHelper.getVisibility()) {
         setTimeout(() => {
@@ -218,9 +290,7 @@ export class FloorPlanViewer {
       }
     })
 
-    // Lắng nghe sự kiện node move từ wall renderer
     if (this.wallRenderer) {
-      // Custom event cho wall changes
       this.stage.on('wallsUpdated', () => {
         if (this.dimensionHelper.getVisibility()) {
           setTimeout(() => {
@@ -231,109 +301,81 @@ export class FloorPlanViewer {
     }
   }
 
-  parseData(jsonData) {
-    const parsedData = {
-      walls: [],
-      doors: [],
-      windows: [],
-      objects: [],
-      openings: [],
-    }
-    const TYPE = 'GLOBAL'
-    const ids = []
-    const index = 1
-    jsonData.walls.forEach((wallItem, wallIndex) => {
-      console.log('wallItem: ', wallItem)
-      if (ids.includes(wallItem.identifier)) {
-        console.log('wallItem.identifier: ', wallItem.identifier)
-      }
-      ids.push(wallItem.identifier)
-
-      const wallId = `WALL-${wallIndex + 1}-${index}`
-      wallItem.id = wallId
-      wallItem.transform = this.newMatrix(wallItem.transform)
-      parsedData.walls.push(wallItem)
-    })
-    jsonData.doors.forEach((doorItem, doorIndex) => {
-      const doorId = `DOOR-${doorIndex + 1}-${index}`
-      doorItem.id = doorId
-      doorItem.transform = this.newMatrix(doorItem.transform)
-      parsedData.doors.push(doorItem)
-    })
-    jsonData.windows.forEach((windowItem, windowIndex) => {
-      const windowId = `WINDOW-${windowIndex + 1}-${index}`
-      windowItem.id = windowId
-      windowItem.transform = this.newMatrix(windowItem.transform)
-      parsedData.windows.push(windowItem)
-    })
-    jsonData.openings.forEach((openingItem, openingIndex) => {
-      const openingId = `OPENING-${openingIndex + 1}-${index}`
-      openingItem.id = openingId
-      openingItem.transform = this.newMatrix(openingItem.transform)
-      parsedData.openings.push(openingItem)
-    })
-    jsonData.objects.forEach((objectItem, objectIndex) => {
-      const objectId = `OBJECT-${objectIndex + 1}-${index}`
-      objectItem.id = objectId
-      objectItem.transform = this.newMatrix(objectItem.transform)
-      parsedData.objects.push(objectItem)
-    })
-    return parsedData
-  }
-
-  handleAlignment(jsonData) {
-    console.log('jsonData: ', jsonData)
-    if (jsonData?.floors) {
-      const floor = jsonData?.floors[0]
+  // <--- MODIFIED: handleAlignment to work with a raw JSON or pre-processed data
+  handleAlignmentFromFloors(data) {
+    // This expects the *original* jsonData structure with a top-level 'floors' array.
+    // If your 3F.json only has floors *inside* rooms, this will need adjustment
+    // to find the 'main' floor or the average rotation.
+    if (data?.floors && data.floors[0]) {
+      const floor = data.floors[0]
+      // Use original transform array for rotation calculation
       const rotation = MathUtils.getRotationFromMatrix(floor.transform)
-      console.log('rotation: ', rotation)
-      // this.floorPlanGroup.rotation(-rotation)
       this.globalRotation = rotation
+      // this.floorPlanGroup.rotation(-rotation) // Apply initial rotation if desired
+    } else {
+        // Fallback: if no top-level floors, maybe derive rotation from other elements
+        this.globalRotation = 0; // Default to no rotation
     }
   }
 
-  fitToScreen() {
+    fitToScreen() {
     if (!this.floorPlanGroup) return
 
-    const bbox = this.floorPlanGroup.getClientRect()
-    if (bbox.width === 0 || bbox.height === 0) return
+    // Use a slight delay to ensure all elements have been rendered and bounding box is accurate
+    setTimeout(() => {
+        const bbox = this.floorPlanGroup.getClientRect();
+        if (bbox.width === 0 || bbox.height === 0) {
+            console.warn("FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.");
+            return;
+        }
 
-    const containerWidth = this.stage.width()
-    const containerHeight = this.stage.height()
+        const containerWidth = this.stage.width();
+        const containerHeight = this.stage.height();
 
-    const scaleX = containerWidth / (bbox.width + 200) // Tăng padding để có chỗ cho global dimensions
-    const scaleY = containerHeight / (bbox.height + 200)
-    const scale = Math.min(scaleX, scaleY, 1.8)
+        // Add padding to ensure dimensions or labels aren't cut off
+        const padding = 100; 
+        const scaleX = containerWidth / (bbox.width + padding);
+        const scaleY = containerHeight / (bbox.height + padding);
+        const scale = Math.min(scaleX, scaleY, 1.8); // Cap max zoom to 1.8x
 
-    this.stage.scale({ x: scale, y: scale })
+        this.stage.scale({ x: scale, y: scale });
+        this.currentScale = scale; // Update the current scale property
 
-    const centerX = (containerWidth - bbox.width * scale) / 2 - bbox.x * scale
-    const centerY = (containerHeight - bbox.height * scale) / 2 - bbox.y * scale
+        // Center the content
+        const centerX = (containerWidth - bbox.width * scale) / 2 - bbox.x * scale;
+        const centerY = (containerHeight - bbox.height * scale) / 2 - bbox.y * scale;
 
-    this.stage.position({ x: centerX, y: centerY })
-    this.stage.batchDraw()
-    this.gridHelper.drawGrid()
+        this.stage.position({ x: centerX, y: centerY });
+        this.stage.batchDraw();
+        this.gridHelper.drawGrid();
 
-    // Update dimension scale after fit to screen
-    if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
-      this.dimensionHelper.updateDimensionScale()
-    }
+        // Update dimension scale after fit to screen
+        if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+            this.dimensionHelper.updateDimensionScale(scale);
+        }
+    }, 50); // 50ms delay
   }
-  newMatrix(matrix) {
-    const originalMatrix = new THREE.Matrix4() // Ma trận gốc
-    originalMatrix.fromArray(matrix)
-    // Giả sử bạn đã có `originalMatrix` từ trước, nếu chưa thì nó là Identity matrix
-    // Tạo ma trận xoay 12 độ quanh trục Y
-    const rotationMatrix = new THREE.Matrix4()
-    const angleInRadians = THREE.MathUtils.degToRad(this.globalRotation)
-    rotationMatrix.makeRotationY(angleInRadians)
+  // newMatrix should be refactored. The OOP model handles Matrix4 conversions.
+  // If Konva still needs matrix arrays for internal drawing, ensure the OOP model
+  // converts to arrays when needed (as done in `getFlattenedActiveElementsForViewer`).
+  newMatrix(matrixArray) {
+    // The OOP model already uses THREE.Matrix4. When converting back for Konva,
+    // we should use the .toArray() method on the THREE.Matrix4 instance.
+    // This `newMatrix` function in FloorPlanViewer might be obsolete or need to convert
+    // Konva's matrix representation to THREE.Matrix4 for internal use.
+    // For now, given the OOP model, this function is mostly redundant if `transform` is managed as THREE.Matrix4.
+    const originalMatrix = new THREE.Matrix4().fromArray(matrixArray);
+    const rotationMatrix = new THREE.Matrix4();
+    if (this.globalRotation !== null) {
+        const angleInRadians = THREE.MathUtils.degToRad(this.globalRotation);
+        // Assuming rotation around Z axis for 2D floor plans.
+        // If it's Y-axis as in the original code, clarify 2D vs 3D context.
+        rotationMatrix.makeRotationZ(angleInRadians);
+    }
 
-    // Nhân ma trận xoay với ma trận gốc (tùy thứ tự nhân sẽ khác nhau)
-    const newMatrix = new THREE.Matrix4()
-    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix) // => apply rotation * original
-    // 4. Nếu bạn muốn lấy kết quả dạng mảng
-    const newMatrixArray = newMatrix.toArray()
-    return newMatrixArray
+    const newMatrix = new THREE.Matrix4();
+    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix);
+    return newMatrix.toArray(); // Return as array for Konva
   }
   drawWallChangeStatus() {
     this.wallRenderer.setCreateWallChangeStatus()

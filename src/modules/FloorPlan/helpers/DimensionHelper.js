@@ -19,6 +19,7 @@ export class DimensionHelper {
     this.globalDimensions = [] // Lưu trữ global dimensions
     this.wallRenderer = null // Reference đến WallRenderer để lấy nodes
     this.selectedWallDimensions = [] // Lưu trữ wall dimensions cho wall được chọn
+    this.scale = 1;
     // Configuration
     this.config = {
       lineColor: '#ff6b35',
@@ -39,6 +40,10 @@ export class DimensionHelper {
   init() {
     this.findGroups()
     this.setupEventListeners()
+  }
+
+  setScale(scale) {
+    this.scale = scale;
   }
 
   findGroups() {

@@ -2,9 +2,10 @@
 import IconVector from '@/components/icons/IconVector.vue'
 import IconEquipment from '@/components/icons/IconEquipment.vue'
 import IconClose from '@/components/icons/IconClose.vue'
-import { reactive, onMounted, ref } from 'vue'
+import { reactive, onMounted, ref, watch } from 'vue'
 import { useStageRenderer } from '@/composables/2D/useStageRenderer'
 import { FloorPlanViewer } from '@/modules/FloorPlan/FloorPlanViewer'
+import { FloorPlan } from '@/modules/FloorPlan/models/FloorPlan';
 
 const { initStage } = useStageRenderer({ containerId: '2d-container' })
 
@@ -31,6 +32,9 @@ const state = reactive({
     offsetDistance: 20,
     globalOffsetDistance: 60, // Thêm setting cho global offset
   },
+  floorPlan: null, // The OOP FloorPlan instance
+  selectedRoomId: null, // ID of the currently selected room
+  roomsToMerge: [],
 })
 
 let viewer = null
@@ -38,16 +42,51 @@ let viewer = null
 const handleChooseMenu = (menu) => {
   state.activeMenu = menu
 }
+watch(() => state.floorPlan, (newPlan) => {
+  if (viewer && newPlan) {
+    // Flatten the OOP model to the format FloorPlanViewer expects
+    const flattenedData = newPlan.getFlattenedActiveElementsForViewer();
+    viewer.updateData(flattenedData); // Tell the viewer to update
+  }
+}, { deep: true });
 
 onMounted(async () => {
+  const container = document.getElementById('2d-container')
+  viewer = new FloorPlanViewer(container)
+
+  // Listen for room selection and drag events from the viewer
+  viewer.eventBus.on('room-selected', (roomId) => {
+    state.selectedRoomId = roomId;
+    console.log(`2D.vue: Room ${roomId} selected.`);
+  });
+  viewer.eventBus.on('room-deselected', (roomId) => {
+    if (state.selectedRoomId === roomId) {
+      state.selectedRoomId = null;
+    }
+    console.log(`2D.vue: Room ${roomId} deselected.`);
+  });
+  viewer.eventBus.on('room-dragged', (roomId, delta) => {
+    if (state.floorPlan) {
+      state.floorPlan.moveRoom(roomId, delta);
+      // The watch effect on state.floorPlan will automatically trigger viewer.updateData()
+    }
+  });
   if (state.isAutoLoad) {
-    const container = document.getElementById('2d-container')
-    viewer = new FloorPlanViewer(container)
-    const data = await loadScanData()
+   const jsonData = await loadScanData()
     const dataDetectAI = await loadDataDetectAI()
-    viewer.loadData(data)
-    viewer.loadDataAIDetect(dataDetectAI)
-    viewer.render()
+    
+    // --- NEW: Convert raw JSON to OOP model ---
+    if (jsonData) {
+      state.floorPlan = FloorPlan.fromJson(jsonData);
+      console.log('OOP Floor Plan created:', state.floorPlan);
+
+      // Flatten the OOP model's current state for the viewer
+      const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+      viewer.loadData(flattenedData);
+    }
+    // For AIDetect, we still load the raw data as its renderer likely expects it directly
+    viewer.loadDataAIDetect(dataDetectAI);
+    viewer.render();
   }
 })
 
@@ -87,8 +126,14 @@ const handleChooseFile = (uploadFile) => {
     setTimeout(async () => {
       const container = document.getElementById('2d-container')
       viewer = new FloorPlanViewer(container)
-      viewer.loadData(data[0])
-      viewer.render()
+      
+      // Convert to OOP model here as well
+      if (jsonData) {
+        state.floorPlan = FloorPlan.fromJson(jsonData);
+        const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+        viewer.loadData(flattenedData);
+        viewer.render();
+      }
     }, 100)
   }
   reader.readAsText(state.file[0].raw)
@@ -185,6 +230,60 @@ const handleChooseObject = (type) => {
     state.activeMenu = ''
     state.rectangleType = ''
   }
+}
+const handleSelectRoomForMerge = () => {
+  if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
+    if (state.roomsToMerge.length < 2) {
+      state.roomsToMerge.push(state.selectedRoomId);
+      console.log(`Room ${state.selectedRoomId} added for merge. Rooms selected: ${state.roomsToMerge.length}`);
+    } else {
+      // If two rooms are already selected, replace the oldest one or clear
+      state.roomsToMerge.shift(); // Remove the first
+      state.roomsToMerge.push(state.selectedRoomId); // Add the new one
+      console.log(`Room ${state.selectedRoomId} replaced oldest for merge. Rooms selected: ${state.roomsToMerge.length}`);
+    }
+    // Optionally, visually indicate rooms selected for merge in the viewer
+  } else if (state.roomsToMerge.includes(state.selectedRoomId)) {
+    // If room is already in selection, remove it
+    state.roomsToMerge = state.roomsToMerge.filter(id => id !== state.selectedRoomId);
+    console.log(`Room ${state.selectedRoomId} removed from merge selection.`);
+  }
+  // If a room is selected, ensure it's highlighted for merge
+  if (viewer && state.selectedRoomId) {
+      viewer.roomRenderer.selectRoom(state.selectedRoomId);
+  }
+}
+
+const handlePerformMerge = () => {
+  if (state.floorPlan && state.roomsToMerge.length === 2) {
+    const [roomAId, roomBId] = state.roomsToMerge;
+    const newRoom = state.floorPlan.mergeRooms(roomAId, roomBId);
+    if (newRoom) {
+      // The watch effect on state.floorPlan will re-render the viewer
+      console.log('Merge successful, viewer will update.');
+      state.roomsToMerge = []; // Clear selection after merge
+      state.selectedRoomId = null; // Clear individual room selection
+      viewer.roomRenderer.clearSelection(); // Clear visual selection
+    } else {
+      console.error('Failed to merge rooms.');
+    }
+  } else {
+    alert('Please select exactly two rooms to merge.');
+  }
+}
+
+const handleClearMergeSelection = () => {
+  state.roomsToMerge = [];
+  viewer.roomRenderer.clearSelection();
+  state.selectedRoomId = null;
+  console.log('Merge selection cleared.');
+}
+
+const handleCreateNewRoom = () => {
+  // This is where you'd implement drawing a new room, similar to drawWall.
+  // This would typically involve user drawing a polygon on the canvas,
+  // then creating a new Room object and adding it to state.floorPlan.rooms.
+  alert('Feature "Create New Room" not implemented yet. (Requires drawing tools)');
 }
 </script>
 
@@ -392,6 +491,18 @@ const handleChooseObject = (type) => {
             <div class="">
               <!-- Room Menu -->
               <div v-if="state.activeMenu === 'room'" class="grid grid-cols-2 gap-2 p-2">
+                <el-button @click="handleCreateNewRoom" size="small" type="success" class="col-span-2">
+                  Create New Room
+                </el-button>
+                <el-button @click="handleSelectRoomForMerge" size="small" :type="state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId) ? 'primary' : 'info'" class="col-span-2">
+                  Select Room {{ state.roomsToMerge.length > 0 ? `(${state.roomsToMerge.length})` : '' }}
+                </el-button>
+                <el-button @click="handlePerformMerge" size="small" type="warning" :disabled="state.roomsToMerge.length !== 2" class="col-span-2">
+                  Merge Rooms
+                </el-button>
+                <el-button @click="handleClearMergeSelection" size="small" type="danger" :disabled="state.roomsToMerge.length === 0" class="col-span-2">
+                  Clear Merge Selection
+                </el-button>
                 <div
                   v-for="room in menus.room"
                   :key="room.key"

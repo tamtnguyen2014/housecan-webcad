@@ -31,11 +31,11 @@ export class AIDetectRenderer {
         rotation: rotation,
       })
       const imageUrls = {
-        switch: '/public/icon/switch.png',
-        'air-conditioner': '/public/icon/air-conditioner.png',
-        light: '/public/icon/light.png',
-        outlet: '/public/icon/outlet.png',
-        'smoke-detection': '/public/icon/smoke-detection.png',
+        switch: '/icon/switch.png',
+        'air-conditioner': '/icon/air-conditioner.png',
+        light: '/icon/light.png',
+        outlet: '/icon/outlet.png',
+        'smoke-detection': '/icon/smoke-detection.png',
       }
       const imageObj = new window.Image()
       imageObj.src = imageUrls[item.label]
