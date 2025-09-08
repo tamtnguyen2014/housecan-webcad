@@ -162,15 +162,7 @@ export class FloorPlanViewer {
         return;
     }
 
-    // `handleAlignment` expects `jsonData.floors`, but we now have flattened `this.data`.
-    // The global rotation should ideally come from the OOP FloorPlan `floors` array
-    // and be passed here, or FloorPlanViewer itself gets FloorPlan OOP directly.
-    // For now, if your initial `3F.json` has `floors` array at root, this works for initial load.
-    // If not, you might need to adjust how globalRotation is determined.
-    this.handleAlignmentFromFloors(this.data); // Adjust to take the raw JSON or process `this.data` differently
-
-    // =========================== START: Room Renderer =========================
-    // This should be rendered first as it's the background of the rooms
+    this.handleAlignmentFromFloors(this.data); 
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale);
     this.roomRenderer.drawRooms();
     // =========================== END: Room Renderer ===========================
@@ -226,35 +218,23 @@ export class FloorPlanViewer {
     // }
     // =========================== END: AIDetect Renderer ===========================
 
-    if (!isUpdate) { // Only fit to screen on initial load
+    if (!isUpdate) { 
       this.fitToScreen()
     } else {
-      // If it's an update, just redraw without changing zoom/pan
       this.stage.batchDraw();
     }
-
-
-    // =========================== ADD Transform Event =========================
-    // Transformer manager needs to be able to select new objects too
     this.transformerManager = new TransformerManager(this.stage, this.mainLayer)
-    // =========================== ADD Transform Event =========================
     this.identifyOuterWallsHelper = new IdentifyOuterWallsHelper(this.stage)
-    // Setup dimension helper after all elements are rendered
     this.setupDimensionHelper()
 
     this.eventBus.on('node-move', (data) => {
       this.dimensionHelper.updateDimensions()
     })
     this.eventBus.on('element-dragged', (elementId, delta) => {
-        // Listen to room drag events from RoomRenderer or direct Konva events
-        // and notify 2D.vue to update the OOP model
         console.log(`Element ${elementId} dragged by (${delta.x}, ${delta.y})`);
     });
   }
 
-  /**
-   * Setup DimensionHelper với các group được tạo
-   */
   setupDimensionHelper() {
     this.dimensionHelper.wallGroup = this.groups.walls
     this.dimensionHelper.furnitureGroup = this.groups.furniture
