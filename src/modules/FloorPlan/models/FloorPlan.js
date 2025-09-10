@@ -49,9 +49,7 @@ class FloorPlan {
             windows: [...roomA.windows, ...roomB.windows].map(e => ({ ...e, transform: e.transform.toArray() })),
             openings: [...roomA.openings, ...roomB.openings].map(e => ({ ...e, transform: e.transform.toArray() })),
             objects: [...roomA.furniture, ...roomB.furniture].map(e => ({ ...e, transform: e.transform.toArray() })),
-            floors: [ // This part is highly problematic for actual geometry.
-                      // A real solution needs a robust polygon union algorithm.
-                      // For display purposes, we'll just concatenate points, which is visually incorrect for a merged polygon.
+            floors: [ 
                       { polygonCorners: [
                           ...roomA.displayPolygon.map(p => [p.x, p.y, 0]),
                           ...roomB.displayPolygon.map(p => [p.x, p.y, 0])
@@ -61,8 +59,6 @@ class FloorPlan {
             story: roomA.story // Assume same story
         };
         
-        // This is a simplified data object for the new Room constructor.
-        // The transform array conversion is needed because the Room constructor expects raw data similar to JSON.
         const newRoom = new Room(combinedElementsData);
         newRoom.status = 'active'; // The merged room is active
         this.rooms.push(newRoom);
@@ -73,11 +69,6 @@ class FloorPlan {
         return newRoom;
     }
 
-    /**
-     * Moves a room and all its contained elements.
-     * @param {string} roomId
-     * @param {{x: number, y: number, z?: number}} delta
-     */
     moveRoom(roomId, delta) {
         const room = this.getRoomById(roomId);
         if (!room) {
@@ -90,11 +81,6 @@ class FloorPlan {
         console.log(`Room "${room.name}" (ID: ${roomId}) moved by (${delta.x}, ${delta.y})`);
     }
 
-    /**
-     * Gets a flattened list of all active elements from all active rooms.
-     * This is the format your FloorPlanViewer expects.
-     * @returns {object} { walls: [], doors: [], windows: [], openings: [], objects: [] }
-     */
     getFlattenedActiveElementsForViewer() {
         const flattenedData = {
             walls: [],
@@ -124,12 +110,6 @@ class FloorPlan {
             }
         });
         
-        // Ensure unique IDs for the Konva elements if there's overlap in identifiers after merging
-        // Or, better, ensure your Room creation logic creates truly unique element IDs.
-        // For simplicity, we assume `id: w.id` which comes from `data.identifier` is unique enough *within its original room*.
-        // When merging, if identifiers are not globally unique, this would cause issues.
-        // For this example, we'll keep `w.id` as is, which means they might conflict if two rooms had elements with same 'identifier'.
-        // A more robust solution for merge would assign new unique IDs to all elements in the merged room.
         return flattenedData;
     }
 }

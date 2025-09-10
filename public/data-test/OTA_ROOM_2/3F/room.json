@@ -1,0 +1,1325 @@
+{
+      "doors" : [
+        {
+          "category" : {
+            "door" : {
+              "isOpen" : false
+            }
+          },
+          "completedEdges" : [
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "medium" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            2.3702898,
+            2.6207826,
+            0
+          ],
+          "identifier" : "CD20929B-0C7B-440F-A98C-2958B6D01DF3",
+          "parentIdentifier" : "88CF8D6E-8A98-4C0C-8475-4E816EBA4EB8",
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            -0.97334975,
+            0,
+            -0.2293257,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            0.22932573,
+            0,
+            -0.9733498,
+            0,
+            -9.672731,
+            -0.45390573,
+            8.790532,
+            0.99999994
+          ]
+        }
+      ],
+      "floors" : [
+        {
+          "category" : {
+            "floor" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            7.3157563,
+            8.756619,
+            0
+          ],
+          "identifier" : "4185ACED-D550-4590-A6E6-95D33AFA84AB",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+            [
+              3.6153412,
+              -4.3783092,
+              0
+            ],
+            [
+              -3.657876,
+              -4.3783107,
+              0
+            ],
+            [
+              -3.657877,
+              4.37831,
+              0
+            ],
+            [
+              -2.806087,
+              4.37831,
+              0
+            ],
+            [
+              -2.806086,
+              2.8252592,
+              0
+            ],
+            [
+              -0.30048382,
+              2.8252592,
+              0
+            ],
+            [
+              -0.30048376,
+              2.3792572,
+              0
+            ],
+            [
+              0.17567241,
+              2.3792572,
+              0
+            ],
+            [
+              0.17567253,
+              2.599022,
+              0
+            ],
+            [
+              3.6153402,
+              2.599022,
+              0
+            ]
+          ],
+          "story" : 1,
+          "transform" : [
+            0.97556937,
+            0,
+            0.21969199,
+            0,
+            0.2196921,
+            0,
+            -0.97556925,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -6.9027405,
+            -1.6994017,
+            4.864268,
+            0.99999994
+          ]
+        }
+      ],
+      "objects" : [
+        {
+          "attributes" : {
+            "ChairArmType" : "existing",
+            "ChairBackType" : "existing",
+            "ChairLegType" : "star",
+            "ChairType" : "swivel"
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.64086884,
+            1.1006316,
+            0.6999495
+          ],
+          "identifier" : "2161D8BC-4FDC-4740-A1AF-9FC5330466F7",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.29569766,
+            0,
+            -0.9552817,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.95528173,
+            0,
+            0.29569763,
+            0,
+            -4.1423116,
+            -1.2139813,
+            5.408934,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "TableShapeType" : "rectangular",
+            "TableType" : "unidentified"
+          },
+          "category" : {
+            "table" : {
+
+            }
+          },
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "dimensions" : [
+            1.0692233,
+            0.76211107,
+            0.72117245
+          ],
+          "identifier" : "4A6882CE-A13E-4899-BFAD-123BC5641D6B",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.222097,
+            0,
+            0.9750246,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.9750245,
+            0,
+            -0.22209696,
+            0,
+            -3.6454625,
+            -1.3832414,
+            5.271927,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.5704352,
+            1.0587223,
+            0.66259754
+          ],
+          "identifier" : "EC9E11D1-C058-4018-90F5-45C0231BF04F",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.6371587,
+            0,
+            -0.77073264,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.77073264,
+            0,
+            -0.6371587,
+            0,
+            -8.789141,
+            -1.2349359,
+            2.3402245,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "ChairArmType" : "missing",
+            "ChairBackType" : "existing",
+            "ChairLegType" : "star",
+            "ChairType" : "swivel"
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.6068116,
+            1.111235,
+            0.68359345
+          ],
+          "identifier" : "F276B162-463D-4930-84BD-0D308CCCBC6D",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.29252854,
+            0,
+            -0.95625687,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.9562568,
+            0,
+            0.29252854,
+            0,
+            -7.499485,
+            -1.2086796,
+            8.151897,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "ChairArmType" : "existing",
+            "ChairBackType" : "existing",
+            "ChairLegType" : "star",
+            "ChairType" : "swivel"
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.65722656,
+            1.1349707,
+            0.667969
+          ],
+          "identifier" : "1DADEFC9-3907-4FE1-8F20-4A98634D017B",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.3658779,
+            0,
+            -0.9306628,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.9306628,
+            0,
+            0.3658779,
+            0,
+            -4.998313,
+            -1.1968116,
+            8.7545595,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.5216068,
+            1.0906813,
+            0.6293942
+          ],
+          "identifier" : "2D1332E6-BBF0-4BED-9232-DFCE7A9A53DC",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.8088884,
+            0,
+            -0.5879623,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.58796227,
+            0,
+            0.8088884,
+            0,
+            -9.941849,
+            -1.2189564,
+            4.4500966,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "TableShapeType" : "rectangular",
+            "TableType" : "unidentified"
+          },
+          "category" : {
+            "table" : {
+
+            }
+          },
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "dimensions" : [
+            1.2136511,
+            0.79179144,
+            0.75954616
+          ],
+          "identifier" : "CD05CC49-E36E-4572-BE97-584DDBC59794",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.222097,
+            0,
+            0.97502464,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.97502464,
+            0,
+            -0.22209698,
+            0,
+            -4.0684576,
+            -1.3684014,
+            7.3166466,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+
+          },
+          "category" : {
+            "television" : {
+
+            }
+          },
+          "confidence" : {
+            "medium" : {
+
+            }
+          },
+          "dimensions" : [
+            0.96289074,
+            0.581787,
+            0.10000044
+          ],
+          "identifier" : "B0F2E81B-D09C-4D6D-A06A-E3EB5BA5BF30",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.22209708,
+            0,
+            0.9750245,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.9750246,
+            0,
+            -0.22209707,
+            0,
+            -3.8181453,
+            0.04714775,
+            7.1165333,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "StorageType" : "cabinet"
+          },
+          "category" : {
+            "storage" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            1.3547584,
+            1.1806806,
+            0.3931512
+          ],
+          "identifier" : "368EE623-8D82-4245-9765-9AC65F7C67CE",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.9750246,
+            0,
+            0.22209701,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.22209702,
+            0,
+            0.9750246,
+            0,
+            -7.3372507,
+            -1.1739568,
+            2.2470708,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "StorageType" : "cabinet"
+          },
+          "category" : {
+            "storage" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.92675716,
+            1.756044,
+            0.753906
+          ],
+          "identifier" : "4E7461FA-D7AC-4D54-B14F-AB9060F443E9",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.97502464,
+            0,
+            0.2220972,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.22209722,
+            0,
+            0.9750246,
+            0,
+            -9.432549,
+            -0.88627493,
+            1.753933,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "ChairArmType" : "existing",
+            "ChairBackType" : "existing",
+            "ChairLegType" : "unidentified",
+            "ChairType" : "unidentified"
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.59301794,
+            1.008781,
+            0.5905757
+          ],
+          "identifier" : "7DC8E817-F871-4FC0-8618-00CF30F93EB4",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.4098298,
+            0,
+            -0.9121621,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            0.9121621,
+            0,
+            0.40982977,
+            0,
+            -6.8554015,
+            -1.2599066,
+            4.2211056,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "ChairArmType" : "missing",
+            "ChairBackType" : "existing",
+            "ChairLegType" : "four",
+            "ChairType" : "dining"
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.4702155,
+            0.99819785,
+            0.5389405
+          ],
+          "identifier" : "631289C8-DFC3-465B-B824-CA2204F8769D",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.28083453,
+            0,
+            0.9597564,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.95975643,
+            0,
+            -0.28083453,
+            0,
+            -8.414348,
+            -1.2651981,
+            8.705076,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+
+          },
+          "category" : {
+            "chair" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            0.67944306,
+            1.0741256,
+            0.70849633
+          ],
+          "identifier" : "9BBFA8D3-82A9-4A8A-80EB-20839D5D6553",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            -0.028517026,
+            0,
+            0.9995933,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.99959326,
+            0,
+            -0.028517015,
+            0,
+            -9.146519,
+            -1.2272342,
+            7.6969376,
+            0.99999994
+          ]
+        },
+        {
+          "attributes" : {
+            "StorageType" : "cabinet"
+          },
+          "category" : {
+            "storage" : {
+
+            }
+          },
+          "confidence" : {
+            "low" : {
+
+            }
+          },
+          "dimensions" : [
+            3.03329,
+            1.1200362,
+            0.5388333
+          ],
+          "identifier" : "691C02E4-98C1-441A-8A37-14FC079D360E",
+          "parentIdentifier" : null,
+          "story" : 1,
+          "transform" : [
+            0.97502464,
+            0,
+            0.22209705,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.22209708,
+            0,
+            0.9750246,
+            0,
+            -4.797799,
+            -1.2042788,
+            2.90023,
+            0.99999994
+          ]
+        }
+      ],
+      "openings" : [
+        {
+          "category" : {
+            "opening" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "right" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            1.0554544,
+            2.2175152,
+            0.00548682
+          ],
+          "identifier" : "D37BFA91-CC43-4E1B-AF95-AF0033A09640",
+          "parentIdentifier" : "EAE095E8-3A35-4A67-A9AA-990BA79BB30D",
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            -0.22138527,
+            0,
+            0.9751865,
+            0,
+            0,
+            0.99999994,
+            0,
+            0,
+            -0.9751865,
+            0,
+            -0.22138526,
+            0,
+            -3.0101328,
+            -0.6555394,
+            4.3859487,
+            0.99999994
+          ]
+        }
+      ],
+      "referenceOriginTransform" : [
+        -0.13167338,
+        0,
+        0.9912932,
+        0,
+        0,
+        0.99999994,
+        0,
+        0,
+        -0.9912932,
+        0,
+        -0.13167337,
+        0,
+        -7.822883,
+        -0.37802437,
+        5.2359233,
+        0.99999994
+      ],
+      "sections" : [
+        {
+          "center" : [
+            -6.5423703,
+            -0.37802437,
+            5.1105485
+          ],
+          "label" : "livingRoom",
+          "story" : 1
+        }
+      ],
+      "story" : 1,
+      "version" : 2,
+      "walls" : [
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            8.7976465,
+            2.7898521,
+            0
+          ],
+          "identifier" : "657A66B9-0F1D-4423-96E4-A5E8B97F0EE1",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            0.22049733,
+            0,
+            -0.97538763,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            0.97538763,
+            0,
+            0.2204973,
+            0,
+            -10.501944,
+            -0.36937097,
+            4.076088,
+            0.99999994
+          ]
+        },
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            7.370518,
+            2.7898521,
+            0
+          ],
+          "identifier" : "88CF8D6E-8A98-4C0C-8475-4E816EBA4EB8",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            -0.9747406,
+            0,
+            -0.22334038,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            0.22334039,
+            0,
+            -0.9747405,
+            0,
+            -7.8797007,
+            -0.36937097,
+            9.1897135,
+            0.99999994
+          ]
+        },
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            3.5249724,
+            2.7898521,
+            0.00548682
+          ],
+          "identifier" : "7D2A8D35-C525-4154-9F0A-67AB6B3F4F19",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            0.97513735,
+            0,
+            0.22160147,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.2216015,
+            0,
+            0.9751374,
+            0,
+            -4.4301863,
+            -0.36937097,
+            2.7067,
+            0.99999994
+          ]
+        },
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            2.5614552,
+            2.7898521,
+            0
+          ],
+          "identifier" : "E7C68C49-1643-4219-A198-5C30DE6197D9",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            0.97513735,
+            0,
+            0.22160164,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.22160164,
+            0,
+            0.97513723,
+            0,
+            -7.808115,
+            -0.36937097,
+            1.9390604,
+            0.99999994
+          ]
+        },
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            0.42084068,
+            2.7898521,
+            0.00548682
+          ],
+          "identifier" : "B4D7CB79-6374-4596-A4EA-C5E63C8B2FC7",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            0.9751375,
+            0,
+            0.22160149,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.22160149,
+            0,
+            0.9751374,
+            0,
+            -6.354041,
+            -0.36937097,
+            2.2695012,
+            0.99999994
+          ]
+        },
+        {
+          "category" : {
+            "wall" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            },
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "high" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            7.092819,
+            2.7898521,
+            0.00548682
+          ],
+          "identifier" : "EAE095E8-3A35-4A67-A9AA-990BA79BB30D",
+          "parentIdentifier" : null,
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            -0.22219782,
+            0,
+            0.97500175,
+            0,
+            0,
+            0.9999999,
+            0,
+            0,
+            -0.9750017,
+            0,
+            -0.22219779,
+            0,
+            -3.4995246,
+            -0.36937097,
+            6.555025,
+            0.99999994
+          ]
+        }
+      ],
+      "windows" : [
+        {
+          "category" : {
+            "window" : {
+
+            }
+          },
+          "completedEdges" : [
+            {
+              "top" : {
+
+              }
+            },
+            {
+              "right" : {
+
+              }
+            },
+            {
+              "bottom" : {
+
+              }
+            },
+            {
+              "left" : {
+
+              }
+            }
+          ],
+          "confidence" : {
+            "medium" : {
+
+            }
+          },
+          "curve" : null,
+          "dimensions" : [
+            2.175472,
+            1.7152805,
+            0
+          ],
+          "identifier" : "F28FE3E7-B872-4DCD-99AF-6F77F5C16115",
+          "parentIdentifier" : "88CF8D6E-8A98-4C0C-8475-4E816EBA4EB8",
+          "polygonCorners" : [
+
+          ],
+          "story" : 1,
+          "transform" : [
+            -0.97334975,
+            0,
+            -0.22932594,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.22932595,
+            0,
+            -0.97334975,
+            0,
+            -6.1648073,
+            -0.03382665,
+            9.617016,
+            0.99999994
+          ]
+        }
+      ]
+    }

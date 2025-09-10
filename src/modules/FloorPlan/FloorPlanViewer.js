@@ -43,6 +43,7 @@ export class FloorPlanViewer {
 
     // Khởi tạo
     this.init()
+    this.addStageClickListener();
   }
 
   init() {
@@ -155,7 +156,18 @@ export class FloorPlanViewer {
     console.log("FloorPlanViewer: Data updated and re-rendered.");
   }
 
-
+  addStageClickListener() {
+        this.stage.on('click', (e) => {
+            // Konva events bubble up. If a user clicks a shape (like a room),
+            // e.target will be that shape. If they click on the empty
+            // background of the stage, e.target will be the stage itself.
+            if (e.target === this.stage) {
+                // This means an empty area was clicked.
+                console.log('Empty stage area clicked, clearing selection.');
+                this.roomRenderer.clearSelection();
+            }
+        });
+    }
   render(isUpdate = false) {
     if (!this.data) {
         console.warn("No data loaded for rendering.");

@@ -54,6 +54,7 @@ class Room {
      * @returns {THREE.Vector2}
      */
     getCenter() {
+        
         if (this.displayPolygon.length === 0) return new THREE.Vector2(0, 0);
 
         let minX = Infinity, minY = Infinity;
@@ -65,7 +66,6 @@ class Room {
             maxX = Math.max(maxX, p.x);
             maxY = Math.max(maxY, p.y);
         });
-
         return new THREE.Vector2((minX + maxX) / 2, (minY + maxY) / 2);
     }
 }
