@@ -152,7 +152,7 @@ class RoomRenderer {
             this.selectedRoomIds.add(id);
             this._applyHighlight(id);
         }
-
+        this._updateTransformer();
         this.eventBus.emit('room-selection-changed', Array.from(this.selectedRoomIds));
         this.roomGroup.getLayer()?.batchDraw();
     }
@@ -208,6 +208,98 @@ class RoomRenderer {
             roomShape.stroke(ROOM_BORDER_COLOR);
             roomShape.strokeWidth(2 / this.scale);
         }
+    }
+    _updateTransformer() {
+        this._destroyTransformer();
+        // Only show transformer when exactly ONE room is selected.
+        if (this.selectedRoomIds.size === 1) {
+            const roomId = this.selectedRoomIds.values().next().value;
+            const roomGroup = this.roomGroup.findOne(`#${roomId}`);
+            if (roomGroup) {
+                this.transformer = new Konva.Transformer({
+                    nodes: [roomGroup],
+                    keepRatio: false, // Allow non-uniform scaling
+                    borderDash: [3, 3],
+                    rotateEnabled: false,
+                });
+                
+                // Listen for the end of a transform event
+                roomGroup.on('transformend', (e) => this.handleRoomResizeEnd(e));
+                
+                this.roomGroup.getLayer().add(this.transformer);
+            }
+        }
+    }
+    
+    _destroyTransformer() {
+        if (this.transformer) {
+            this.transformer.destroy();
+            this.transformer = null;
+        }
+    }
+     handleRoomResizeEnd(e) {
+        const resizedGroup = e.target;
+        const roomId = resizedGroup.id();
+        const roomData = this.roomsData.find(r => r.id === roomId);
+        if (!roomData) return;
+
+        const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`);
+        if (!roomShape) return;
+
+        // The shape's points are still the original local points.
+        const localPoints = roomShape.points(); // This gives [x1, y1, x2, y2, ...]
+        const newPolygon = [];
+
+        // The group has been transformed. Get its final transformation matrix
+        // and apply it to each of the shape's local points to get their new
+        // world-space coordinates. This is the correct way to "bake" the transform.
+        const transform = resizedGroup.getTransform();
+        for (let i = 0; i < localPoints.length; i += 2) {
+            const transformedPoint = transform.point({
+                x: localPoints[i],
+                y: localPoints[i + 1],
+            });
+            newPolygon.push(transformedPoint);
+        }
+
+        // IMPORTANT: Reset the group's transform attributes before the redraw.
+        // We have now "baked" the transform into the polygon's points.
+        resizedGroup.position({ x: 0, y: 0 });
+        resizedGroup.scale({ x: 1, y: 1 });
+        resizedGroup.rotation(0);
+
+        // Update the local data with the new, correct world-space polygon
+        roomData.polygon = newPolygon;
+        
+        // Recalculate center for the label
+        const newBbox = this._getPolygonBbox(newPolygon);
+        roomData.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 };
+
+        // Redraw everything from the updated data source.
+        // The room will now appear exactly where it was at the end of the transform.
+        this.drawRooms();
+        
+        // Emit an event with the final data for the main model
+        this.eventBus.emit('room-resized', {
+            roomId: roomId,
+            newPolygon: roomData.polygon,
+            newCenter: roomData.center
+        });
+    }
+
+    // --- Helper and Private Methods ---
+
+    _getPolygonBbox(polygon) {
+        if (!polygon || polygon.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+        let minX = polygon[0].x, maxX = polygon[0].x;
+        let minY = polygon[0].y, maxY = polygon[0].y;
+        for (let i = 1; i < polygon.length; i++) {
+            minX = Math.min(minX, polygon[i].x);
+            maxX = Math.max(maxX, polygon[i].x);
+            minY = Math.min(minY, polygon[i].y);
+            maxY = Math.max(maxY, polygon[i].y);
+        }
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     }
 }
 
