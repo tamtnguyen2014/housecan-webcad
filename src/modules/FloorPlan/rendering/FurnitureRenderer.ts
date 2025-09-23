@@ -1,4 +1,4 @@
-import * as Konva from 'konva'
+import Konva from 'konva'
 import { ViewerConfig } from '../constants/ViewerConfig'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -67,7 +67,7 @@ export class FurnitureRenderer {
     })
 
     // Sắp xếp thứ tự hiển thị
-    this.group.children.forEach((child) => {
+    this.group.children.forEach((child: Konva.Node) => {
       if (child.attrs.key !== 'CHAIR_GROUP') {
         child.moveToTop()
       } else {
@@ -75,7 +75,7 @@ export class FurnitureRenderer {
       }
     })
 
-    this.group.children.forEach((child) => {
+    this.group.children.forEach((child: Konva.Node) => {
       if (child?.attrs.originalData?.category?.television) {
         child.moveToTop()
       }

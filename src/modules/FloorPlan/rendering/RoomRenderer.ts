@@ -1,4 +1,4 @@
-import * as Konva from 'konva'
+import Konva from 'konva'
 import { EventBus } from '../core/EventBus'
 
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
@@ -107,10 +107,10 @@ export class RoomRenderer {
     })
     roomContainerGroup.add(label)
 
-    roomContainerGroup.on('click', (e) => this.handleRoomClick(e, room))
-    roomContainerGroup.on('dragstart', (e) => this.handleRoomDragStart(e, room))
-    roomContainerGroup.on('dragmove', (e) => this.handleRoomDragMove(e))
-    roomContainerGroup.on('dragend', (e) => this.handleRoomDragEnd(e))
+    roomContainerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleRoomClick(e, room))
+    roomContainerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragStart(e, room))
+    roomContainerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragMove(e))
+    roomContainerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragEnd(e))
 
     this.roomGroup.add(roomContainerGroup)
   }
@@ -221,9 +221,9 @@ export class RoomRenderer {
   }
   
   private _applyHighlight(roomId: string): void {
-    const roomGroup = this.roomGroup.findOne(`#${roomId}`)
+    const roomGroup = this.roomGroup.findOne(`#${roomId}`) as Konva.Group
     if (!roomGroup) return
-    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`)
+    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
     if (roomShape) {
       roomShape.stroke(ROOM_HIGHLIGHT_COLOR)
       roomShape.strokeWidth(4 / this.scale)
@@ -232,9 +232,9 @@ export class RoomRenderer {
   }
 
   private _removeHighlight(roomId: string): void {
-    const roomGroup = this.roomGroup.findOne(`#${roomId}`)
+    const roomGroup = this.roomGroup.findOne(`#${roomId}`) as Konva.Group
     if (!roomGroup) return
-    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`)
+    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
     const roomData = this.roomsData.find(r => r.id === roomId)
     if (roomShape && roomData) {
       roomShape.stroke(ROOM_BORDER_COLOR)
@@ -257,7 +257,7 @@ export class RoomRenderer {
         })
         
         // Listen for the end of a transform event
-        roomGroup.on('transformend', (e) => this.handleRoomResizeEnd(e))
+        roomGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) => this.handleRoomResizeEnd(e))
         
         this.roomGroup.getLayer()?.add(this.transformer)
       }
@@ -272,12 +272,12 @@ export class RoomRenderer {
   }
 
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
-    const resizedGroup = e.target
+    const resizedGroup = e.target as Konva.Group
     const roomId = resizedGroup.id()
     const roomData = this.roomsData.find(r => r.id === roomId)
     if (!roomData) return
 
-    const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`)
+    const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
     if (!roomShape) return
 
     // The shape's points are still the original local points.

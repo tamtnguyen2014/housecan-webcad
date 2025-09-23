@@ -93,9 +93,9 @@ export class DimensionHelper {
   private dataManager: DataManager
   private stage: Konva.Stage
   private dimensionGroup: Konva.Group
-  private wallGroup: Konva.Group | null = null
-  private furnitureGroup: Konva.Group | null = null
-  private floorPlanGroup: Konva.Group | null = null
+  public wallGroup: Konva.Group | null = null
+  public furnitureGroup: Konva.Group | null = null
+  public floorPlanGroup: Konva.Group | null = null
   private isVisible: boolean = false
   private dimensionLines: Konva.Group[] = []
   private dimensionTexts: Konva.Group[] = []

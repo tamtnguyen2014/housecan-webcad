@@ -1,5 +1,5 @@
-import * as Konva from 'konva'
-import * as THREE from 'three'
+import Konva from 'konva'
+import THREE from 'three'
 import { EventManager } from './core/EventManager'
 import { Stage } from './core/Stage'
 import { GridHelper } from './helpers/GridHelper'
@@ -166,7 +166,7 @@ export class FloorPlanViewer {
       draggable: true,
     }
 
-    const stage = new Stage(this.container, stageConfig)
+    const stage = new Stage(this.container.id, stageConfig)
     this.stage = stage.getStage()
     this.gridHelper = new GridHelper(this.stage)
     this.eventManager = new EventManager(this.stage)
@@ -329,8 +329,8 @@ export class FloorPlanViewer {
       this.dimensionHelper?.updateDimensions()
     })
 
-    this.eventBus.on('element-dragged', (elementId: string, delta: Point) => {
-      console.log(`Element ${elementId} dragged by (${delta.x}, ${delta.y})`)
+    this.eventBus.on('element-dragged', (event: { elementId: string; delta: Point }) => {
+      console.log(`Element ${event.elementId} dragged by (${event.delta.x}, ${event.delta.y})`)
     })
   }
 

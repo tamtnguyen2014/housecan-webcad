@@ -1,4 +1,4 @@
-import * as Konva from 'konva'
+import Konva from 'konva'
 import { ViewerConfig } from '../constants/ViewerConfig'
 import { MathUtils } from '../utils/MathUtils'
 import { EventBus } from '../core/EventBus'
@@ -140,7 +140,7 @@ export class WallRenderer {
           stroke: ViewerConfig.WALL.COLOR,
           strokeWidth: !this.isFixedDepth ? path.depth : ViewerConfig.WALL.THICKNESS,
           lineCap: 'square',
-          lineJoin: 'square',
+          lineJoin: 'miter' ,
           closed: false,
           listening: true,
         })
@@ -502,7 +502,7 @@ export class WallRenderer {
         const selectedEdge = this.getSelectedEdge()
         const isSelectedNode = selectedEdge && (selectedEdge.startNode === node.id || selectedEdge.endNode === node.id)
 
-        nodeCircle.fill(isSelectedNode ? ViewerConfig.NODE.SELECTED_COLOR : ViewerConfig.NODE.COLOR)
+        nodeCircle.fill(isSelectedNode ? ViewerConfig.COLORS.SELECTED : ViewerConfig.NODE.COLOR)
         nodeCircle.radius(ViewerConfig.NODE.RADIUS)
 
         const finalPos = nodeCircle.position()
@@ -548,10 +548,10 @@ export class WallRenderer {
 
   private _createStartWall(lastPos: Point | null = null): void {
     const localPos = lastPos || MathUtils.getPointerPositionRelativeToGroup(this.stage, this.group)
-    const wallStartX = localPos.x
-    const wallStartY = localPos.y
-    const wallEndX = localPos.x
-    const wallEndY = localPos.y
+    const wallStartX = localPos?.x ?? 0
+    const wallStartY = localPos?.y ?? 0
+    const wallEndX = localPos?.x ?? 0
+    const wallEndY = localPos?.y ?? 0
     
     this.createWallForm.startX = wallStartX
     this.createWallForm.startY = wallStartY
@@ -571,12 +571,12 @@ export class WallRenderer {
 
   private _createWallSnap(): Point {
     const localPos = MathUtils.getPointerPositionRelativeToGroup(this.stage, this.group)
-    let snapPos: Point = { x: localPos.x, y: localPos.y }
+    let snapPos: Point = { x: localPos?.x ?? 0, y: localPos?.y ?? 0 }
     const snapDistance = ViewerConfig.NODE.SNAP_DISTANCE
 
     const nodes = this.groupNode.children
     for (const node of nodes) {
-      const distance = MathUtils.calculateDistance(node.x(), node.y(), localPos.x, localPos.y)
+      const distance = MathUtils.calculateDistance(node.x(), node.y(), localPos?.x ?? 0, localPos?.y ?? 0)
 
       if (distance <= snapDistance) {
         snapPos = { x: node.x(), y: node.y() }
@@ -584,7 +584,7 @@ export class WallRenderer {
       }
     }
 
-    const groupRotation = this.group.getParent()?.getRotation() || 0
+    const groupRotation = this.group.getParent()?.rotation() || 0
     const radians = (groupRotation * Math.PI) / 180
 
     const dx = snapPos.x - this.createWallForm.startX!
@@ -721,7 +721,7 @@ export class WallRenderer {
 
     if (!wallId) return
 
-    wallLine.wallId = wallId
+    (wallLine as any).wallId = wallId
 
     wallLine.on('mouseenter', () => {
       this.stage.container().style.cursor = 'pointer'
@@ -773,10 +773,10 @@ export class WallRenderer {
    * Highlight wall được chọn
    */
   private _highlightSelectedWall(): void {
-    this.group.children.forEach((child) => {
-      if (child.wallId === this.selectedWallId) {
-        child.stroke('#dc2626')
-        child.strokeWidth((!this.isFixedDepth ? child.depth : ViewerConfig.WALL.THICKNESS) + 3)
+    this.group.children.forEach((child: Konva.Node) => {
+      if ((child as any).wallId === this.selectedWallId) {
+        (child as any).stroke('#dc2626')
+        (child as any).strokeWidth((!this.isFixedDepth ? (child as any).depth : ViewerConfig.WALL.THICKNESS) + 3)
       }
     })
     this.stage.batchDraw()
@@ -786,10 +786,10 @@ export class WallRenderer {
    * Bỏ highlight wall được chọn
    */
   private _unhighlightSelectedWall(): void {
-    this.group.children.forEach((child) => {
-      if (child.wallId === this.selectedWallId) {
-        child.stroke(ViewerConfig.WALL.COLOR)
-        child.strokeWidth(!this.isFixedDepth ? child.depth : ViewerConfig.WALL.THICKNESS)
+    this.group.children.forEach((child: Konva.Node) => {
+      if ((child as any).wallId === this.selectedWallId) {
+        (child as any).stroke(ViewerConfig.WALL.COLOR)
+        (child as any).strokeWidth(!this.isFixedDepth ? (child as any).depth : ViewerConfig.WALL.THICKNESS)
       }
     })
     this.stage.batchDraw()

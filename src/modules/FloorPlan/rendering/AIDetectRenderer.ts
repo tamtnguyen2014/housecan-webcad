@@ -50,6 +50,7 @@ interface AIDetectItem {
           draggable: true,
           listening: true,
           rotation: rotation,
+          image: undefined,
         })
   
         const label = (item.label as ImageLabel) ?? undefined

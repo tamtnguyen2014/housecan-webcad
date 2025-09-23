@@ -1,7 +1,7 @@
 // stores/floorPlanStore.ts
 import { defineStore } from 'pinia'
 import { reactive, readonly, ref, Ref } from 'vue'
-import type * as Konva from 'konva'
+import Konva from 'konva'
 
 interface GridConfig {
   SIZE: number

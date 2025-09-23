@@ -37,7 +37,7 @@ export class GridHelper {
   /**
    * Vẽ lưới trên stage
    */
-  private drawGrid(): void {
+  public drawGrid(): void {
     if (!this.gridLayer) return;
 
     this.gridLayer.destroyChildren();
