@@ -101,6 +101,7 @@ export class DimensionHelper {
   private dimensionTexts: Konva.Group[] = []
   private globalDimensions: Konva.Group[] = []
   private wallRenderer: any = null
+  private scale = 1;
   private selectedWallDimensions: Konva.Group[] = []
   private config: DimensionConfig
 
@@ -123,6 +124,10 @@ export class DimensionHelper {
     }
 
     this.init()
+  }
+
+  public setScale(scale: number): void {
+    this.scale = scale
   }
 
   private init(): void {

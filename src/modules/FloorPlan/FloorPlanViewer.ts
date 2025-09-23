@@ -1,5 +1,5 @@
 import Konva from 'konva'
-import THREE from 'three'
+import * as THREE from 'three'
 import { EventManager } from './core/EventManager'
 import { Stage } from './core/Stage'
 import { GridHelper } from './helpers/GridHelper'
