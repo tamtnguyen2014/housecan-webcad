@@ -96,6 +96,7 @@ export class DimensionHelper {
   public wallGroup: Konva.Group | null = null
   public furnitureGroup: Konva.Group | null = null
   public floorPlanGroup: Konva.Group | null = null
+  public roomGroup:      Konva.Group | null = null
   private isVisible: boolean = false
   private dimensionLines: Konva.Group[] = []
   private dimensionTexts: Konva.Group[] = []
@@ -649,8 +650,7 @@ export class DimensionHelper {
     return textGroup
   }
 
-  public updateDimensionScale(): void {
-    const scale = this.stage.scaleX()
+  public updateDimensionScale(scale: number = 1): void {
     const scaleInverse = 1 / scale
 
     this.dimensionLines.forEach((dimensionGroup) => {
