@@ -93,7 +93,7 @@ onMounted(async () => {
 // Thêm hàm để tải dữ liệu scan.json
 const loadScanData = async () => {
   try {
-    const response = await fetch('/data-test/OTA_ROOM_2/3F/3F.json')
+    const response = await fetch('/BIM.json')
     state.scanData = await response.json()
     console.log('Loaded scan data:', state.scanData)
     return state.scanData

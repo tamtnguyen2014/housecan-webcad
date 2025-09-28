@@ -19,15 +19,10 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: '2d-2',
         name: '2d-2',
-        component: () => import('../views/2D_CHUAN_2.vue'),
+        component: () => import('../views/2D.vue'),
       },
     ],
-  },
-  {
-    path: '/test',
-    name: 'test',
-    component: () => import('../views/TEST.vue'),
-  },
+  }
 ]
 
 const router = createRouter({
