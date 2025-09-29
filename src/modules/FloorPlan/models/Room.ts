@@ -3,26 +3,7 @@ import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements'
 import { ArchitecturalElement } from './ArchitecturalElement'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
-
-interface RoomSection {
-  label?: string
-  [key: string]: unknown
-}
-
-interface RoomData {
-  id?: string
-  sections?: RoomSection[]
-  story?: string
-  walls?: any[]
-  doors?: any[]
-  windows?: any[]
-  openings?: any[]
-  objects?: any[]
-  floors?: any[]
-  [key: string]: unknown
-}
-
-type RoomStatus = 'active' | 'cancelled' | 'merged'
+import { RawRoomData, RoomStatus } from '../../../types'
 
 export class Room {
   id: string
@@ -37,20 +18,20 @@ export class Room {
   floors: Floor[]
   displayPolygon: THREE.Vector2[]
 
-  constructor(data: RoomData) {
+  constructor(data: RawRoomData) {
     this.id = uuidv4()
     this.name = data.sections?.[0]?.label || 'Unnamed Room'
     this.story = data.story || ''
     this.status = 'active'
 
-    this.walls = data.walls ? data.walls.map(w => new Wall(w)) : []
-    this.doors = data.doors ? data.doors.map(d => new Door(d)) : []
-    this.windows = data.windows ? data.windows.map(w => new Window(w)) : []
-    this.openings = data.openings ? data.openings.map(o => new Opening(o)) : []
-    this.furniture = data.objects ? data.objects.map(o => new Furniture(o)) : []
+    this.walls = data.walls ? data.walls.map((w: any) => new Wall(w)) : []
+    this.doors = data.doors ? data.doors.map((d: any) => new Door(d)) : []
+    this.windows = data.windows ? data.windows.map((w: any) => new Window(w)) : []
+    this.openings = data.openings ? data.openings.map((o: any) => new Opening(o)) : []
+    this.furniture = data.objects ? data.objects.map((o: any) => new Furniture(o)) : []
     
     // A room can have multiple floor segments, but often just one defines the main boundary.
-    this.floors = data.floors ? data.floors.map(f => new Floor(f)) : []
+    this.floors = data.floors ? data.floors.map((f: any) => new Floor(f)) : []
     
     // This is a simplified approach; in reality, you might need to combine polygons
     // from multiple floor segments to get the definitive room outline.

@@ -16,21 +16,9 @@ import { ViewerConfig } from './constants/ViewerConfig'
 import { EventBus } from './core/EventBus'
 import { RoomRenderer } from './rendering/RoomRenderer'
 import { IdentifyOuterWallsHelper } from './helpers/IdentifyOuterWallsHelper'
+import { RoomData, Point } from '../../types'
 
 const METERS_TO_PIXELS = 100
-
-interface Point {
-  x: number
-  y: number
-}
-
-interface RoomData {
-  id: string
-  name: string
-  polygon: Point[]
-  center: Point
-  status?: 'cancelled' | 'active'
-}
 
 interface FloorData {
   transform: number[]

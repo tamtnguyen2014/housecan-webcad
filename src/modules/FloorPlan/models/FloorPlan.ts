@@ -1,21 +1,9 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import { Room } from './Room'
 import * as THREE from 'three'
+import { RoomRenderer } from '../rendering/RoomRenderer'
 import { ArchitecturalElement } from './ArchitecturalElement'
-
-interface RoomData {
-  id?: string
-  name?: string
-  status?: string
-  walls?: any[]
-  doors?: any[]
-  windows?: any[]
-  openings?: any[]
-  furniture?: any[]
-  displayPolygon?: THREE.Vector2[]
-  story?: string
-  [key: string]: unknown
-}
+import { RawRoomData } from '../../../types'
 
 interface JsonData {
   version: string
@@ -35,6 +23,7 @@ interface FlattenedData {
     status: string
     polygon: { x: number; y: number }[]
     center: { x: number; y: number }
+    transform: number[]
   }[]
 }
 
@@ -99,7 +88,7 @@ export class FloorPlan {
     roomB.status = 'cancelled'
 
     // 2. Combine elements from both rooms
-    const combinedElementsData: RoomData = {
+    const combinedElementsData: RawRoomData = {
       walls: [...roomA.walls, ...roomB.walls].map(e => ({ ...e, transform: e.transform.toArray() })),
       doors: [...roomA.doors, ...roomB.doors].map(e => ({ ...e, transform: e.transform.toArray() })),
       windows: [...roomA.windows, ...roomB.windows].map(e => ({ ...e, transform: e.transform.toArray() })),
@@ -172,7 +161,8 @@ export class FloorPlan {
           name: room.name,
           status: room.status,
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({ x: p.x, y: p.y })), // Convert Vector2 to {x,y} for Konva
-          center: room.getCenter() // Convert Vector2 to {x,y}
+          center: room.getCenter(),
+          transform: room.floors[0]?.transform.toArray() || new THREE.Matrix4().toArray() // Add transform array
         })
       }
     })

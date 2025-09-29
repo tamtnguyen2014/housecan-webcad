@@ -1,5 +1,14 @@
 import Konva from 'konva'
 import { EventBus } from '../core/EventBus'
+import { 
+  RoomData, 
+  Point, 
+  BoundingBox, 
+  RoomDraggedPayload, 
+  RoomResizedPayload,
+  RoomNodeDraggedPayload,
+  WallClickedPayload
+} from '../../../types'
 
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
@@ -7,42 +16,13 @@ const ROOM_BORDER_COLOR = '#00bcd4'
 const ROOM_HIGHLIGHT_COLOR = '#ffeb3b'
 const ROOM_NAME = 'room-shape'
 
-interface Point {
-  x: number
-  y: number
-}
+// Wall styling constants
+const WALL_COLOR = '#333333';
+const WALL_THICKNESS = 3;
+const WALL_NODE_COLOR = '#ff6b6b';
+const WALL_NODE_RADIUS = 4;
 
-interface RoomData {
-  id: string
-  name: string
-  polygon: Point[]
-  center: Point
-  status?: 'cancelled' | 'active'
-}
 
-interface BoundingBox {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-interface RoomDraggedPayload {
-  roomId: string
-  delta: Point
-}
-
-interface RoomResizedPayload {
-  roomId: string
-  newPolygon: Point[]
-  newCenter: Point
-}
-
-/**
- * Renders prepared room data onto a Konva.js stage.
- * Handles drawing, single and multi-selection (with Ctrl+Click), 
- * and drag-and-drop repositioning for all selected rooms.
- */
 export class RoomRenderer {
   private roomsData: RoomData[]
   private roomGroup: Konva.Group
@@ -63,6 +43,28 @@ export class RoomRenderer {
     this.roomsData = newRoomsData
   }
 
+  /**
+   * Update room data with floor transformation matrix
+   * @param roomId - ID of the room to update
+   * @param floorTransform - 4x4 transformation matrix from floors.transform
+   */
+  updateRoomFloorTransform(roomId: string, floorTransform: number[]): void {
+    const room = this.roomsData.find(r => r.id === roomId)
+    if (room) {
+      room.transform = floorTransform
+    }
+  }
+
+  /**
+   * Set floor transform for all rooms
+   * @param floorTransform - 4x4 transformation matrix from floors.transform
+   */
+  setFloorTransformForAllRooms(floorTransform: number[]): void {
+    this.roomsData.forEach(room => {
+      room.transform = floorTransform
+    })
+  }
+
   drawRooms(): void {
     this.roomGroup.destroyChildren()
     this.roomsData.forEach(room => {
@@ -75,10 +77,23 @@ export class RoomRenderer {
   }
 
   private drawSingleRoom(room: RoomData): void {
+    
+    let konvaPosition = { x: 0, y: 0 };
+    let rotationDegrees = 0;
+    console.log(room)
+    if (room.transform && room.transform.length === 16) {
+        const transform = room.transform;
+        const positionX = transform[12];
+        const positionZ = transform[14];
+        konvaPosition = { x: positionX, y: positionZ };
+    }
+  
     const roomContainerGroup = new Konva.Group({
       id: room.id,
-      draggable: true,
-    })
+      x: konvaPosition.x,
+      y: konvaPosition.y,
+      //rotation: rotationDegrees,
+    });
 
     const roomShape = new Konva.Line({
       points: room.polygon.flatMap(p => [p.x, p.y]),
@@ -90,7 +105,9 @@ export class RoomRenderer {
       name: ROOM_NAME,
     })
     roomContainerGroup.add(roomShape)
-
+    
+    this.drawRoomWalls(room, roomContainerGroup);
+    
     const label = new Konva.Text({
       x: room.center.x,
       y: room.center.y,
@@ -114,11 +131,90 @@ export class RoomRenderer {
 
     this.roomGroup.add(roomContainerGroup)
   }
+  drawRoomWalls(room: RoomData, roomContainerGroup: Konva.Group) {
+    if (!room.polygon || room.polygon.length < 3) return;
 
-  /**
-   * Handles the real-time movement of a drag operation.
-   * This provides the visual feedback of all selected rooms moving together.
-   */
+    const wallThickness = WALL_THICKNESS / this.scale;
+    const wallColor = WALL_COLOR;
+    
+    // Create walls for each edge of the polygon
+    for (let i = 0; i < room.polygon.length; i++) {
+        const startPoint = room.polygon[i];
+        const endPoint = room.polygon[(i + 1) % room.polygon.length];
+        
+        // Create wall line - có thể select được
+        const wallLine = new Konva.Line({
+            points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
+            stroke: wallColor,
+            strokeWidth: wallThickness,
+            lineCap: 'round',
+            lineJoin: 'round',
+            listening: true, // Walls có thể interactive
+            name: 'room-wall',
+            id: `${room.id}-wall-${i}` // Unique ID cho mỗi wall
+        });
+        
+        // Add hover effect cho walls
+        wallLine.on('mouseenter', () => {
+            wallLine.strokeWidth(wallThickness * 1.5);
+            wallLine.stroke('#ff6b35');
+            roomContainerGroup.getLayer()?.batchDraw();
+        });
+        
+        wallLine.on('mouseleave', () => {
+            wallLine.strokeWidth(wallThickness);
+            wallLine.stroke(wallColor);
+            roomContainerGroup.getLayer()?.batchDraw();
+        });
+        
+        // Click event cho wall
+        wallLine.on('click', (e) => {
+            e.cancelBubble = true; // Prevent room click
+            e.evt.stopPropagation(); // Stop event propagation
+            this.handleWallClick(e, room, i);
+        });
+        
+        roomContainerGroup.add(wallLine);
+        
+        // Add wall nodes (corners) - có thể drag được
+        const nodeRadius = WALL_NODE_RADIUS / this.scale;
+        const node = new Konva.Circle({
+            x: startPoint.x,
+            y: startPoint.y,
+            radius: nodeRadius,
+            fill: WALL_NODE_COLOR,
+            stroke: '#ffffff',
+            strokeWidth: 1 / this.scale,
+            listening: true, // Nodes có thể interactive
+            name: 'room-wall-node',
+            id: `${room.id}-node-${i}`,
+            draggable: true
+        });
+        
+        // Node click event
+        node.on('click', (e) => {
+            e.cancelBubble = true;
+            e.evt.stopPropagation();
+            console.log(`Node ${i} of room ${room.id} clicked`);
+        });
+        
+        // Node drag events
+        node.on('dragmove', (e) => {
+            e.cancelBubble = true;
+            e.evt.stopPropagation();
+            this.handleNodeDrag(e, room, i, node);
+        });
+        
+        node.on('dragend', (e) => {
+            e.cancelBubble = true;
+            e.evt.stopPropagation();
+            this.handleNodeDragEnd(e, room, i, node);
+        });
+        
+        roomContainerGroup.add(node);
+      }
+    }
+    
   private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
     const draggedGroup = e.target
     const draggedGroupPos = draggedGroup.position()
@@ -137,22 +233,14 @@ export class RoomRenderer {
     })
   }
 
-  /**
-   * Handles the end of a drag operation, moving all selected rooms' data.
-   */
   private handleRoomDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
-    // The delta is the final position of the dragged group.
     const deltaKonva = e.target.position()
     if (deltaKonva.x === 0 && deltaKonva.y === 0) return // No drag occurred
 
-    // Apply this same delta to the DATA of all selected rooms.
     this.selectedRoomIds.forEach(roomId => {
       this.updateRoomPosition(roomId, deltaKonva)
     })
 
-    // Redraw everything from the updated data. This also resets all group
-    // positions to {x:0, y:0} because the new positions are now "baked in"
-    // to the polygon and label coordinates.
     this.drawRooms()
 
     // Prepare a delta payload for the main data model.
@@ -314,14 +402,102 @@ export class RoomRenderer {
     this.drawRooms()
     
     // Emit an event with the final data for the main model
-    this.eventBus.emit('room-resized', {
+    const payload: RoomResizedPayload = {
       roomId: roomId,
       newPolygon: roomData.polygon,
       newCenter: roomData.center
-    } as RoomResizedPayload)
+    }
+    this.eventBus.emit('room-resized', payload)
   }
 
-  // --- Helper and Private Methods ---
+  // --- Wall and Node Interaction Handlers ---
+
+  private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number): void {
+    console.log(`Wall ${wallIndex} of room ${room.id} clicked`)
+    // Emit event for wall selection/editing
+    const payload: WallClickedPayload = {
+      roomId: room.id,
+      wallIndex: wallIndex,
+      room: room
+    }
+    this.eventBus.emit('wall-clicked', payload)
+  }
+
+  private handleNodeDrag(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
+    const newPosition = node.position()
+    
+    // Update the room polygon point
+    room.polygon[nodeIndex] = { x: newPosition.x, y: newPosition.y }
+    
+    // Update connected walls in real-time
+    this.updateConnectedWalls(room, nodeIndex, node.getParent() as Konva.Group)
+    
+    // Recalculate room center
+    const newBbox = this._getPolygonBbox(room.polygon)
+    room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+    
+    // Update label position
+    const label = node.getParent()?.findOne('Text') as Konva.Text
+    if (label) {
+      label.position({ x: room.center.x, y: room.center.y })
+    }
+  }
+
+  private handleNodeDragEnd(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
+    const newPosition = node.position()
+    
+    // Final update to room polygon
+    room.polygon[nodeIndex] = { x: newPosition.x, y: newPosition.y }
+    
+    // Recalculate room center
+    const newBbox = this._getPolygonBbox(room.polygon)
+    room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+    
+    // Redraw the entire room to ensure consistency
+    this.drawRooms()
+    
+    // Emit event for room shape change
+    const payload: RoomNodeDraggedPayload = {
+      roomId: room.id,
+      nodeIndex: nodeIndex,
+      newPosition: newPosition,
+      newPolygon: room.polygon,
+      newCenter: room.center
+    }
+    this.eventBus.emit('room-node-dragged', payload)
+  }
+
+  private updateConnectedWalls(room: RoomData, nodeIndex: number, roomGroup: Konva.Group): void {
+    const polygon = room.polygon
+    const currentPoint = polygon[nodeIndex]
+    
+    // Update the wall that starts at this node
+    const currentWallIndex = nodeIndex
+    const currentWall = roomGroup.findOne(`#${room.id}-wall-${currentWallIndex}`) as Konva.Line
+    if (currentWall) {
+      const nextPoint = polygon[(nodeIndex + 1) % polygon.length]
+      currentWall.points([currentPoint.x, currentPoint.y, nextPoint.x, nextPoint.y])
+    }
+    
+    // Update the wall that ends at this node
+    const prevWallIndex = (nodeIndex - 1 + polygon.length) % polygon.length
+    const prevWall = roomGroup.findOne(`#${room.id}-wall-${prevWallIndex}`) as Konva.Line
+    if (prevWall) {
+      const prevPoint = polygon[prevWallIndex]
+      prevWall.points([prevPoint.x, prevPoint.y, currentPoint.x, currentPoint.y])
+    }
+    
+    // Update room shape
+    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
+    if (roomShape) {
+      roomShape.points(polygon.flatMap(p => [p.x, p.y]))
+    }
+    
+    roomGroup.getLayer()?.batchDraw()
+  }
+
+
+  
 
   private _getPolygonBbox(polygon: Point[]): BoundingBox {
     if (!polygon || polygon.length === 0) return { x: 0, y: 0, width: 0, height: 0 }

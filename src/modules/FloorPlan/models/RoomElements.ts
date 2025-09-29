@@ -103,6 +103,15 @@ export class Floor extends ArchitecturalElement {
   constructor(data: FloorData) {
     super(data)
     this.polygonCorners = data.polygonCorners || []
+    if (data.transform) {
+      if (Array.isArray(data.transform) || data.transform instanceof Float32Array) {
+        this.transform = new THREE.Matrix4().fromArray(data.transform)
+      } else {
+        this.transform = data.transform
+      }
+    } else {
+      this.transform = new THREE.Matrix4() // Identity matrix
+    }
   }
   
   /**
