@@ -4,34 +4,8 @@ import * as THREE from 'three'
 import { RoomRenderer } from '../rendering/RoomRenderer'
 import { ArchitecturalElement } from './ArchitecturalElement'
 import { RawRoomData } from '../../../types'
+import { JsonData, FlattenedData, Delta } from '@/types/Data'
 
-interface JsonData {
-  version: string
-  rooms?: any[]
-  [key: string]: unknown
-}
-
-interface FlattenedData {
-  walls: any[]
-  doors: any[]
-  windows: any[]
-  openings: any[]
-  objects: any[]
-  rooms: {
-    id: string
-    name: string
-    status: string
-    polygon: { x: number; y: number }[]
-    center: { x: number; y: number }
-    transform: number[]
-  }[]
-}
-
-interface Delta {
-  x: number
-  y: number
-  z?: number
-}
 
 export class FloorPlan {
   rooms: Room[]
@@ -133,10 +107,39 @@ export class FloorPlan {
     console.log(`Room "${room.name}" (ID: ${roomId}) moved by (${delta.x}, ${delta.y})`)
   }
 
-  /**
-   * Converts the floor plan to a flattened data structure for rendering
-   * @returns Flattened data structure
-   */
+  public deleteRoom(roomId: string): boolean {
+    const roomIndex = this.rooms.findIndex(r => r.id === roomId);
+    if (roomIndex > -1) {
+      this.rooms.splice(roomIndex, 1);
+      // Here you might need to add logic to update walls or other connected elements
+      console.log(`Room ${roomId} deleted from FloorPlan model.`);
+      return true;
+    }
+    console.warn(`Room ${roomId} not found for deletion.`);
+    return false;
+  }
+  public removeWall(roomId: string, wallId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for wall removal.`);
+      return false;
+    }
+    
+    const wall = room.walls.find(w => w.id === wallId);
+    if (!wall) {
+      console.warn(`Wall ${wallId} not found in room ${roomId}.`);
+      return false;
+    }
+
+    // Instead of removing the wall, mark it as deleted/invisible
+    wall.isVisible = false;
+    wall.isDeleted = true;
+    
+    // Keep the polygon points intact - DON'T modify displayPolygon
+    console.log(`Wall ${wallId} marked as deleted in room ${roomId}. Polygon points preserved.`);
+    
+    return true;
+  }
   getFlattenedActiveElementsForViewer(): FlattenedData {
     const flattenedData: FlattenedData = {
       walls: [],
@@ -162,7 +165,8 @@ export class FloorPlan {
           status: room.status,
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({ x: p.x, y: p.y })), // Convert Vector2 to {x,y} for Konva
           center: room.getCenter(),
-          transform: room.floors[0]?.transform.toArray() || new THREE.Matrix4().toArray() // Add transform array
+          transform: room.floors[0]?.transform.toArray() || new THREE.Matrix4().toArray(),
+          walls: room.walls
         })
       }
     })

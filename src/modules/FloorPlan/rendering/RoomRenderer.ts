@@ -7,7 +7,8 @@ import {
   RoomDraggedPayload, 
   RoomResizedPayload,
   RoomNodeDraggedPayload,
-  WallClickedPayload
+  WallClickedPayload,
+  RoomContextMenuPayload,
 } from '../../../types'
 
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
@@ -79,8 +80,7 @@ export class RoomRenderer {
   private drawSingleRoom(room: RoomData): void {
     
     let konvaPosition = { x: 0, y: 0 };
-    let rotationDegrees = 0;
-    console.log(room)
+    
     if (room.transform && room.transform.length === 16) {
         const transform = room.transform;
         const positionX = transform[12];
@@ -92,6 +92,7 @@ export class RoomRenderer {
       id: room.id,
       x: konvaPosition.x,
       y: konvaPosition.y,
+      draggable: true,
       //rotation: rotationDegrees,
     });
 
@@ -128,6 +129,8 @@ export class RoomRenderer {
     roomContainerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragStart(e, room))
     roomContainerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragMove(e))
     roomContainerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragEnd(e))
+    roomContainerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => this.handleRoomContextMenu(e, room))
+
 
     this.roomGroup.add(roomContainerGroup)
   }
@@ -142,7 +145,35 @@ export class RoomRenderer {
         const startPoint = room.polygon[i];
         const endPoint = room.polygon[(i + 1) % room.polygon.length];
         
-        // Create wall line - có thể select được
+        // Check if wall exists for this polygon edge
+        const wall = room.walls[i];
+        if (!wall) {
+          console.warn(`No wall found for polygon edge ${i} in room ${room.id}`);
+          continue; // Skip this edge if no corresponding wall
+        }
+        
+        const wallId = wall.id;
+        
+        // Check if this wall should be rendered (not deleted)
+        if (wall && (wall.isDeleted || !wall.isVisible)) {
+          console.log(`Skipping deleted wall ${wall.id} for polygon edge ${i}`);
+          
+          // Optionally render a dashed line or different style for deleted walls
+          const deletedWallLine = new Konva.Line({
+            points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
+            stroke: '#cccccc',
+            strokeWidth: wallThickness / 3,
+            lineCap: 'round',
+            lineJoin: 'round',
+            dash: [10, 10], // Dashed line to show where wall was
+            listening: false,
+            name: 'deleted-wall',
+            opacity: 0.3
+          });
+          roomContainerGroup.add(deletedWallLine);
+          continue; // Skip normal wall rendering
+        }
+        
         const wallLine = new Konva.Line({
             points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
             stroke: wallColor,
@@ -151,7 +182,7 @@ export class RoomRenderer {
             lineJoin: 'round',
             listening: true, // Walls có thể interactive
             name: 'room-wall',
-            id: `${room.id}-wall-${i}` // Unique ID cho mỗi wall
+            id: wallId
         });
         
         // Add hover effect cho walls
@@ -171,7 +202,7 @@ export class RoomRenderer {
         wallLine.on('click', (e) => {
             e.cancelBubble = true; // Prevent room click
             e.evt.stopPropagation(); // Stop event propagation
-            this.handleWallClick(e, room, i);
+            this.handleWallClick(e, room, i, wallId);
         });
         
         roomContainerGroup.add(wallLine);
@@ -220,13 +251,10 @@ export class RoomRenderer {
     const draggedGroupPos = draggedGroup.position()
     const draggedGroupId = draggedGroup.id()
 
-    // Iterate through all selected rooms...
     this.selectedRoomIds.forEach(roomId => {
-      // ...except for the one actually being dragged by the mouse...
       if (roomId !== draggedGroupId) {
         const otherGroup = this.roomGroup.findOne(`#${roomId}`)
         if (otherGroup) {
-          // ...and manually move their groups to follow the dragged one.
           otherGroup.position(draggedGroupPos)
         }
       }
@@ -234,24 +262,41 @@ export class RoomRenderer {
   }
 
   private handleRoomDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
-    const deltaKonva = e.target.position()
-    if (deltaKonva.x === 0 && deltaKonva.y === 0) return // No drag occurred
+    const draggedGroup = e.target as Konva.Group;
+    const finalPos = draggedGroup.position();
+    const roomId = draggedGroup.id();
+    const roomData = this.roomsData.find(r => r.id === roomId);
 
-    this.selectedRoomIds.forEach(roomId => {
-      this.updateRoomPosition(roomId, deltaKonva)
-    })
+    if (!roomData) return;
 
-    this.drawRooms()
+    // Get the original position from the data model
+    const originalPos = { x: roomData.transform[12], y: roomData.transform[14] };
+
+    const delta = {
+      x: finalPos.x - originalPos.x,
+      y: finalPos.y - originalPos.y
+    };
+
+    if (delta.x === 0 && delta.y === 0) return; // No drag occurred
+
+    // Reset the group's position in Konva. It will be redrawn in the correct place by drawRooms().
+    draggedGroup.position(originalPos);
+
+    this.selectedRoomIds.forEach(selectedRoomId => {
+      this.updateRoomPosition(selectedRoomId, delta);
+    });
+
+    this.drawRooms();
 
     // Prepare a delta payload for the main data model.
-    const deltaForModel: Point = { x: deltaKonva.x, y: -deltaKonva.y }
-    const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(this.selectedRoomIds).map(roomId => ({
-      roomId,
+    const deltaForModel: Point = { x: delta.x, y: -delta.y }; // y is inverted for some models
+    const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(this.selectedRoomIds).map(id => ({
+      roomId: id,
       delta: deltaForModel,
-    }))
+    }));
     
     // Notify the main model of the change.
-    this.eventBus.emit('rooms-dragged', roomsDraggedPayload)
+    this.eventBus.emit('rooms-dragged', roomsDraggedPayload);
   }
 
   private handleRoomClick(e: Konva.KonvaEventObject<MouseEvent>, roomData: RoomData): void {
@@ -278,11 +323,19 @@ export class RoomRenderer {
   }
   
   private updateRoomPosition(roomId: string, delta: Point): void {
-    const room = this.roomsData.find(r => r.id === roomId)
-    if (!room) return
-    room.center.x += delta.x
-    room.center.y += delta.y
-    room.polygon = room.polygon.map(p => ({ x: p.x + delta.x, y: p.y + delta.y }))
+    const room = this.roomsData.find(r => r.id === roomId);
+    if (!room) return;
+
+    // Update the transform which stores the room's position
+    if (room.transform && room.transform.length === 16) {
+      room.transform[12] += delta.x;
+      room.transform[14] += delta.y;
+    } else {
+      // Fallback if transform doesn't exist, though it should
+      room.center.x += delta.x;
+      room.center.y += delta.y;
+      room.polygon = room.polygon.map(p => ({ x: p.x + delta.x, y: p.y + delta.y }));
+    }
   }
 
   clearSelection(): void {
@@ -360,64 +413,76 @@ export class RoomRenderer {
   }
 
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
-    const resizedGroup = e.target as Konva.Group
-    const roomId = resizedGroup.id()
-    const roomData = this.roomsData.find(r => r.id === roomId)
-    if (!roomData) return
+    const resizedGroup = e.target as Konva.Group;
+    const roomId = resizedGroup.id();
+    const roomData = this.roomsData.find(r => r.id === roomId);
+    if (!roomData) return;
 
-    const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
-    if (!roomShape) return
+    const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+    if (!roomShape) return;
 
-    // The shape's points are still the original local points.
-    const localPoints = roomShape.points() // This gives [x1, y1, x2, y2, ...]
-    const newPolygon: Point[] = []
+    // The group's transform now holds the combined scale and position change.
+    const groupTransform = resizedGroup.getTransform();
 
-    // The group has been transformed. Get its final transformation matrix
-    // and apply it to each of the shape's local points to get their new
-    // world-space coordinates. This is the correct way to "bake" the transform.
-    const transform = resizedGroup.getTransform()
-    for (let i = 0; i < localPoints.length; i += 2) {
-      const transformedPoint = transform.point({
-        x: localPoints[i],
-        y: localPoints[i + 1],
-      })
-      newPolygon.push(transformedPoint)
+    // Apply this transform to the original polygon points to get the new shape.
+    const newPolygon: Point[] = [];
+    const originalPolygon = roomData.polygon; // Use original data for calculation
+    for (let i = 0; i < originalPolygon.length; i++) {
+        const transformedPoint = groupTransform.point({
+            x: originalPolygon[i].x,
+            y: originalPolygon[i].y,
+        });
+        newPolygon.push(transformedPoint);
     }
 
-    // IMPORTANT: Reset the group's transform attributes before the redraw.
-    // We have now "baked" the transform into the polygon's points.
-    resizedGroup.position({ x: 0, y: 0 })
-    resizedGroup.scale({ x: 1, y: 1 })
-    resizedGroup.rotation(0)
+    // The new position of the room is the group's new absolute position.
+    const newPosition = resizedGroup.absolutePosition();
 
-    // Update the local data with the new, correct world-space polygon
-    roomData.polygon = newPolygon
+    // IMPORTANT: Reset the Konva group's transform properties before redrawing.
+    resizedGroup.position({ x: 0, y: 0 });
+    resizedGroup.scale({ x: 1, y: 1 });
+    resizedGroup.rotation(0);
+
+    // Update the data model.
+    // The polygon points are now relative to the new top-left corner.
+    const bbox = this._getPolygonBbox(newPolygon);
+    roomData.polygon = newPolygon.map(p => ({
+        x: p.x - bbox.x,
+        y: p.y - bbox.y,
+    }));
     
-    // Recalculate center for the label
-    const newBbox = this._getPolygonBbox(newPolygon)
-    roomData.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+    // Update the room's main position in the transform matrix.
+    roomData.transform[12] = bbox.x;
+    roomData.transform[14] = bbox.y;
+
+    // Recalculate center based on the new polygon and position.
+    roomData.center = {
+        x: (bbox.width / 2),
+        y: (bbox.height / 2),
+    };
 
     // Redraw everything from the updated data source.
-    // The room will now appear exactly where it was at the end of the transform.
-    this.drawRooms()
+    this.drawRooms();
     
-    // Emit an event with the final data for the main model
+    // Emit an event with the final data for the main model.
     const payload: RoomResizedPayload = {
-      roomId: roomId,
-      newPolygon: roomData.polygon,
-      newCenter: roomData.center
-    }
-    this.eventBus.emit('room-resized', payload)
+        roomId: roomId,
+        newPolygon: roomData.polygon,
+        newCenter: roomData.center,
+        newTransform: roomData.transform,
+    };
+    this.eventBus.emit('room-resized', payload);
   }
 
   // --- Wall and Node Interaction Handlers ---
 
-  private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number): void {
+  private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
     console.log(`Wall ${wallIndex} of room ${room.id} clicked`)
     // Emit event for wall selection/editing
     const payload: WallClickedPayload = {
       roomId: room.id,
       wallIndex: wallIndex,
+      wallId: wallId,
       room: room
     }
     this.eventBus.emit('wall-clicked', payload)
@@ -510,5 +575,21 @@ export class RoomRenderer {
       maxY = Math.max(maxY, polygon[i].y)
     }
     return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+  }
+  private handleRoomContextMenu(e: Konva.KonvaEventObject<PointerEvent>, roomData: RoomData): void {
+    e.evt.preventDefault(); // Prevent the default browser context menu
+    const stage = this.roomGroup.getStage();
+    if (!stage) return;
+
+    const pointerPosition = stage.getPointerPosition();
+    if (!pointerPosition) return;
+
+    const payload: RoomContextMenuPayload = {
+      roomId: roomData.id,
+      top: pointerPosition.y,
+      left: pointerPosition.x,
+    };
+
+    this.eventBus.emit('room-context-menu', payload);
   }
 }

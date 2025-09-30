@@ -859,7 +859,6 @@ defineExpose({
               :show-file-list="false"
             >
               <div class="relative overflow-hidden text-center">
-                <svg-icon name="upload" class="text-[35px] text-[#dddfe7]" />
                 <p class="text-[12px] leading-[20px] text-[#303133]">
                   Drag & drop files here or click to upload
                 </p>

@@ -5,6 +5,8 @@ import * as THREE from 'three'
 interface WallData extends ElementData  {
   material?: string
   [key: string]: unknown
+  isVisible: boolean
+  isDeleted: boolean
 }
 
 interface DoorData extends ElementData {
@@ -31,6 +33,8 @@ export class Wall extends ArchitecturalElement {
   thickness: number
   height: number
   material: string
+  public isVisible: boolean = true; 
+  public isDeleted: boolean = false; 
 
   constructor(data: WallData) {
     super(data)
@@ -38,6 +42,8 @@ export class Wall extends ArchitecturalElement {
     this.thickness = this._rawDimensions.d2
     this.height = this._rawDimensions.d3
     this.material = data.material || 'drywall'
+    this.isVisible = data.isVisible !== undefined ? data.isVisible : true;
+    this.isDeleted = data.isDeleted !== undefined ? data.isDeleted : false;
   }
 }
 

@@ -4,7 +4,7 @@
  */
 
 export * from './RoomData'
-
+export * from './WallData'
 // You can add other type files here as the project grows
 // export * from './WallData'
 // export * from './FloorData'

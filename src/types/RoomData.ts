@@ -2,7 +2,7 @@
  * Centralized Room Data Types
  * All room-related interfaces and types should be defined here
  */
-
+import { Wall } from '@/modules/FloorPlan/models/RoomElements'
 import * as THREE from 'three'
 
 export interface Point {
@@ -27,7 +27,8 @@ export interface RoomData {
   polygon: Point[]
   center: Point
   status?: 'cancelled' | 'active'
-  transform?: number[] // 4x4 transformation matrix from floors.transform
+  transform: number[],
+  walls: Wall[]
 }
 
 /**
@@ -78,6 +79,7 @@ export interface RoomResizedPayload {
   roomId: string
   newPolygon: Point[]
   newCenter: Point
+  newTransform: number[]
 }
 
 export interface RoomNodeDraggedPayload {
@@ -91,5 +93,13 @@ export interface RoomNodeDraggedPayload {
 export interface WallClickedPayload {
   roomId: string
   wallIndex: number
+  wallId: string
   room: RoomData
+}
+
+
+export interface RoomContextMenuPayload {
+  roomId: string;
+  top: number;
+  left: number;
 }

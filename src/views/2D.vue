@@ -6,6 +6,8 @@ import { reactive, onMounted, ref, watch } from 'vue'
 import { useStageRenderer } from '@/composables/2D/useStageRenderer'
 import { FloorPlanViewer } from '@/modules/FloorPlan/FloorPlanViewer'
 import { FloorPlan } from '@/modules/FloorPlan/models/FloorPlan';
+import RoomContextMenu from '@/components/RoomContextMenu.vue'; 
+import { Upload, ArrowDown } from '@element-plus/icons-vue';
 
 const { initStage } = useStageRenderer({ containerId: '2d-container' })
 
@@ -35,6 +37,13 @@ const state = reactive({
   floorPlan: null, // The OOP FloorPlan instance
   selectedRoomId: null, // ID of the currently selected room
   roomsToMerge: [],
+  contextMenu: {
+    visible: false,
+    top: 0,
+    left: 0,
+    roomId: null,
+  },
+  isDeleteWallMode: false,
 })
 
 let viewer = null
@@ -69,6 +78,30 @@ onMounted(async () => {
     if (state.floorPlan) {
       state.floorPlan.moveRoom(roomId, delta);
       // The watch effect on state.floorPlan will automatically trigger viewer.updateData()
+    }
+  });
+  viewer.eventBus.on('room-context-menu', (payload) => {
+    state.contextMenu.visible = true;
+    state.contextMenu.top = payload.top;
+    state.contextMenu.left = payload.left;
+    state.contextMenu.roomId = payload.roomId;
+  });
+
+  // Hide context menu on global click
+  window.addEventListener('click', () => {
+    if (state.contextMenu.visible) {
+      state.contextMenu.visible = false;
+    }
+  });
+  viewer.eventBus.on('wall-clicked', (payload) => {
+    if (state.isDeleteWallMode && state.floorPlan) {
+      const { roomId, wallIndex, wallId } = payload;
+      const success = state.floorPlan.removeWall(roomId, wallId);
+      if (success) {
+        console.log(`Wall ${wallId} deleted from room ${roomId}`);
+        // Exit delete mode after successful deletion
+        state.isDeleteWallMode = false;
+      }
     }
   });
   if (state.isAutoLoad) {
@@ -285,10 +318,54 @@ const handleCreateNewRoom = () => {
   // then creating a new Room object and adding it to state.floorPlan.rooms.
   alert('Feature "Create New Room" not implemented yet. (Requires drawing tools)');
 }
+function handleContextMenuAction(action) {
+  const roomId = state.contextMenu.roomId;
+  if (!roomId) return;
+  console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
+  // Add logic for delete, properties, etc. here
+  switch (action){
+    case 'delete':
+      if (state.floorPlan) {
+        state.floorPlan.deleteRoom(roomId);
+      }
+      break;
+    case 'addWall':
+      
+      break;
+    case 'removeWall':
+      state.isDeleteWallMode = true;
+      console.log('Delete wall mode activated. Click on a wall to delete it.');
+
+      break;
+    case 'top':
+      break;
+    case 'bottom':
+      break;
+  }
+  state.contextMenu.visible = false;
+}
+const toggleDeleteWallMode = () => {
+  state.isDeleteWallMode = !state.isDeleteWallMode;
+  console.log('Delete wall mode:', state.isDeleteWallMode ? 'activated' : 'deactivated');
+}
+
+// Add function to cancel delete wall mode
+const cancelDeleteWallMode = () => {
+  state.isDeleteWallMode = false;
+  console.log('Delete wall mode deactivated');
+}
 </script>
 
 <template>
   <div class="w-full h-full">
+    <div v-if="state.isDeleteWallMode" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50">
+      <div class="flex items-center space-x-2">
+        <span>🗑️ Delete Wall Mode: Click on a wall to delete it</span>
+        <button @click="cancelDeleteWallMode" class="ml-2 bg-red-600 hover:bg-red-700 px-2 py-1 rounded text-xs">
+          Cancel
+        </button>
+      </div>
+    </div>
     <el-header class="header border-b border-[#ebebeb]">
       <div class="flex justify-between items-center h-full">
         <h1 class="text-xl font-bold">2D Floor Plan Viewer</h1>
@@ -310,7 +387,7 @@ const handleCreateNewRoom = () => {
             <el-button size="small" type="primary">
               Dimension Settings
               <el-icon class="el-icon--right">
-                <arrow-down />
+                <ArrowDown />
               </el-icon>
             </el-button>
             <template #dropdown>
@@ -392,6 +469,13 @@ const handleCreateNewRoom = () => {
     </el-header>
 
     <div class="w-full h-[calc(100%-60px)] flex relative">
+      <RoomContextMenu
+        v-if="state.contextMenu.visible"
+        :top="state.contextMenu.top"
+        :left="state.contextMenu.left"
+        :roomId="state.contextMenu.roomId"
+        @action="handleContextMenuAction"
+      />
       <!-- Upload Section -->
       <div
         v-if="state.showUpload && !state.isAutoLoad"
@@ -412,7 +496,7 @@ const handleCreateNewRoom = () => {
             :show-file-list="false"
           >
             <div class="overflow-hidden relative text-center">
-              <svg-icon name="upload" class="text-[35px] text-[#dddfe7]" />
+              <el-icon class="text-[35px] text-[#dddfe7]"><Upload /></el-icon>
               <p class="text-[12px] leading-[20px] text-[#303133]">
                 Drag & drop files here or click to upload
               </p>

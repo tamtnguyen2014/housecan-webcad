@@ -2,79 +2,18 @@ import Konva from 'konva'
 import { ViewerConfig } from '../constants/ViewerConfig'
 import { MathUtils } from '../utils/MathUtils'
 import { EventBus } from '../core/EventBus'
-// import { HelperUtils } from '../utils/HelperUtils'
-
-interface Point {
-  x: number
-  y: number
-}
-
-interface WallEndpoints {
-  startX: number
-  startY: number
-  endX: number
-  endY: number
-}
-
-interface WallNode {
-  id: string
-  x: number
-  y: number
-  connections: string[]
-}
-
-interface WallEdge {
-  id: string
-  startNode: string
-  endNode: string
-  type: 'wall'
-  length: number
-  depth: number
-  originalData: RawWall | null
-}
-
-interface WallPath {
-  points: number[]
-  closed: boolean
-  type: 'wall'
-  originalData: RawWall | null
-  depth: number
-}
-
-interface RawWall {
-  id: string
-  transform: number[] | Float32Array
-  dimensions: number[] // [width, height, depth] (m)
-  [key: string]: unknown
-}
-
-interface TransformData {
-  posX: number
-  posZ: number
-  rotation: number
-}
-
-interface CreateWallForm {
-  isCreate: boolean
-  startX: number | null
-  startY: number | null
-  endX: number | null
-  endY: number | null
-  currentWall: Konva.Line | null
-  drawingWalls: Konva.Line[]
-}
-
-interface DrawingWall {
-  wallData: WallPath
-  drawingWall: Konva.Line
-  type: 'START' | 'END'
-}
-
-interface NodeMoveEvent {
-  nodeId: string
-  newX: number
-  newY: number
-}
+import { 
+  Point, 
+  RawWall, 
+  WallNode, 
+  WallEdge, 
+  WallPath, 
+  DrawingWall, 
+  CreateWallForm, 
+  WallEndpoints, 
+  TransformData,
+  NodeMoveEvent
+} from '@/types'
 
 export class WallRenderer {
   private eventBus: EventBus
