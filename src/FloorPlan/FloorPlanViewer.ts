@@ -3,20 +3,17 @@ import * as THREE from 'three'
 import { EventManager } from './core/EventManager'
 import { Stage } from './core/Stage'
 import { GridHelper } from './helpers/GridHelper'
-import { WallRenderer } from './rendering/WallRenderer'
+import { WallRenderer } from './renderers/WallRenderer'
 import { MathUtils } from './utils/MathUtils'
-import { DoorRenderer } from './rendering/DoorRenderer'
-import { WindowRenderer } from './rendering/WindowRenderer'
-import { OpeningRenderer } from './rendering/OpeningRenderer'
-import { FurnitureRenderer } from './rendering/FurnitureRenderer'
-import { AIDetectRenderer } from './rendering/AIDetectRenderer'
-import { TransformerManager } from './controls/TransformerManager'
+import { DoorRenderer } from './renderers/DoorRenderer'
+import { WindowRenderer } from './renderers/WindowRenderer'
+import { OpeningRenderer } from './renderers/OpeningRenderer'
+import { FurnitureRenderer } from './renderers/FurnitureRenderer'
 import { DimensionHelper } from './helpers/DimensionHelper'
 import { ViewerConfig } from './constants/ViewerConfig'
 import { EventBus } from './core/EventBus'
-import { RoomRenderer } from './rendering/RoomRenderer'
-import { IdentifyOuterWallsHelper } from './helpers/IdentifyOuterWallsHelper'
-import { RoomData, Point } from '../../types'
+import { RoomRenderer } from './renderers/RoomRenderer'
+import { RoomData, Point } from '../types'
 
 const METERS_TO_PIXELS = 100
 
@@ -57,11 +54,6 @@ interface RawFurniture {
   [key: string]: unknown
 }
 
-interface AIDetectItem {
-  x: number
-  z: number
-  label?: string
-}
 
 interface FloorPlanData {
   rooms: RoomData[]
@@ -96,7 +88,6 @@ export class FloorPlanViewer {
   private container: HTMLElement
   private stage: Konva.Stage | null
   private data: FloorPlanData | null
-  private dataAIDetect: AIDetectItem[] | null
   private doorRenderer: DoorRenderer | null
   private gridHelper: GridHelper | null
   private floorPlanGroup: Konva.Group | null
@@ -107,10 +98,7 @@ export class FloorPlanViewer {
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
-  private aiDetectRenderer: AIDetectRenderer | null
   private dimensionHelper: DimensionHelper | null
-  private transformerManager: TransformerManager | null
-  private identifyOuterWallsHelper: IdentifyOuterWallsHelper | null
   private eventManager: EventManager | null
   private globalRotation: number | null
   private currentScale: number
@@ -122,7 +110,6 @@ export class FloorPlanViewer {
     this.container = container
     this.stage = null
     this.data = null
-    this.dataAIDetect = null
     this.doorRenderer = null
     this.gridHelper = null
     this.floorPlanGroup = null
@@ -133,10 +120,7 @@ export class FloorPlanViewer {
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
-    this.aiDetectRenderer = null
     this.dimensionHelper = null
-    this.transformerManager = null
-    this.identifyOuterWallsHelper = null
     this.eventManager = null
     this.globalRotation = null
     this.currentScale = 1
@@ -248,9 +232,6 @@ export class FloorPlanViewer {
     this.data = flattenedData
   }
 
-  loadDataAIDetect(data: AIDetectItem[]): void {
-    this.dataAIDetect = data
-  }
 
   updateData(newData: FloorPlanData): void {
     // Clear all existing shapes from their groups
@@ -263,7 +244,6 @@ export class FloorPlanViewer {
     this.openingRenderer = null
     this.furnitureRenderer = null
     this.roomRenderer = null
-    this.aiDetectRenderer = null
 
     // Load the new data
     this.loadData(newData)
@@ -291,34 +271,16 @@ export class FloorPlanViewer {
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
     this.roomRenderer.drawRooms()
 
-    // Other renderers are commented out in original code
-    // Uncomment and add type checking as needed:
-    
-    // if (this.data.walls) {
-    //   this.wallRenderer = new WallRenderer(this.data.walls, this.groups.walls, this.stage!)
-    //   this.wallRenderer.setShowNodes(true)
-    //   this.data.walls.forEach((wall, index) => {
-    //     this.wallRenderer!.addWall(wall, index)
-    //   })
-    //   this.wallRenderer.drawWallNetwork()
-    // }
-
     if (!isUpdate) {
       this.fitToScreen()
     } else {
       this.stage?.batchDraw()
     }
 
-    this.transformerManager = new TransformerManager(this.stage!, this.mainLayer!)
-    this.identifyOuterWallsHelper = new IdentifyOuterWallsHelper(this.stage!)
     this.setupDimensionHelper()
 
     this.eventBus.on('node-move', () => {
       this.dimensionHelper?.updateDimensions()
-    })
-
-    this.eventBus.on('element-dragged', (event: { elementId: string; delta: Point }) => {
-      console.log(`Element ${event.elementId} dragged by (${event.delta.x}, ${event.delta.y})`)
     })
   }
 
@@ -330,12 +292,12 @@ export class FloorPlanViewer {
     this.dimensionHelper.floorPlanGroup = this.floorPlanGroup!
     this.dimensionHelper.roomGroup = this.groups.rooms
 
-    if (this.wallRenderer) {
-      this.dimensionHelper.setWallRenderer(this.wallRenderer)
-      this.wallRenderer.setWallSelectCallback((wallId: string) => {
-        this.createWallDimensions(wallId)
-      })
-    }
+    // if (this.wallRenderer) {
+    //   this.dimensionHelper.setWallRenderer(this.wallRenderer)
+    //   this.wallRenderer.setWallSelectCallback((wallId: string) => {
+    //     this.createWallDimensions(wallId)
+    //   })
+    // }
     this.setupDimensionUpdateListeners()
   }
 
@@ -426,7 +388,7 @@ export class FloorPlanViewer {
   }
 
   drawWallChangeStatus(): void {
-    this.wallRenderer?.setCreateWallChangeStatus()
+    //this.wallRenderer?.setCreateWallChangeStatus()
   }
 
   // Dimension methods

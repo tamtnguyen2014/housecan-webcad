@@ -35,23 +35,12 @@ export class ArchitecturalElement {
     this._rawDimensions = { d1, d2, d3 }
   }
 
-  /**
-   * Get the position vector from the transformation matrix.
-   * @returns Position vector
-   */
   getPosition(): THREE.Vector3 {
     return new THREE.Vector3().setFromMatrixPosition(this.transform)
   }
 
-  /**
-   * Apply a translation delta to the element's transform.
-   * @param delta - Vector representing the translation to apply
-   */
   move(delta: THREE.Vector3): void {
-    // Pre-multiply to apply translation relative to current orientation if desired,
-    // or post-multiply for world-space translation. For room movement, world-space is usually simpler.
     const translationMatrix = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z)
-    this.transform.premultiply(translationMatrix) // This effectively moves the object in its local space
-                                                 // or postmultiply for world translation: this.transform.multiply(translationMatrix);
+    this.transform.premultiply(translationMatrix) 
   }
 }

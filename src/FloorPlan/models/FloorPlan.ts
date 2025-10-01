@@ -1,9 +1,9 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import { Room } from './Room'
 import * as THREE from 'three'
-import { RoomRenderer } from '../rendering/RoomRenderer'
+import { RoomRenderer } from '../renderers/RoomRenderer'
 import { ArchitecturalElement } from './ArchitecturalElement'
-import { RawRoomData } from '../../../types'
+import { RawRoomData } from '../../types'
 import { JsonData, FlattenedData, Delta } from '@/types/Data'
 
 
@@ -16,11 +16,6 @@ export class FloorPlan {
     this.version = null
   }
 
-  /**
-   * Creates a FloorPlan instance from JSON data
-   * @param jsonData - The JSON data to parse
-   * @returns A new FloorPlan instance
-   */
   static fromJson(jsonData: JsonData): FloorPlan {
     const plan = new FloorPlan()
     plan.version = jsonData.version
@@ -28,23 +23,10 @@ export class FloorPlan {
     return plan
   }
 
-  /**
-   * Finds a room by its ID
-   * @param roomId - The ID of the room to find
-   * @returns The found room or undefined
-   */
   getRoomById(roomId: string): Room | undefined {
     return this.rooms.find(r => r.id === roomId)
   }
 
-  /**
-   * Merges two adjacent rooms into a new one.
-   * This is a complex geometric operation simplified for the example.
-   * @param roomAId - ID of the first room
-   * @param roomBId - ID of the second room
-   * @param newRoomName - Name for the merged room
-   * @returns The newly created merged room, or null if merge fails
-   */
   mergeRooms(roomAId: string, roomBId: string, newRoomName: string = "Merged Room"): Room | null {
     const roomA = this.getRoomById(roomAId)
     const roomB = this.getRoomById(roomBId)
@@ -54,14 +36,9 @@ export class FloorPlan {
       return null
     }
 
-    // Geometric check for adjacency would go here.
-    // For now, we assume they are adjacent.
-
-    // 1. Mark old rooms as cancelled
     roomA.status = 'cancelled'
     roomB.status = 'cancelled'
 
-    // 2. Combine elements from both rooms
     const combinedElementsData: RawRoomData = {
       walls: [...roomA.walls, ...roomB.walls].map(e => ({ ...e, transform: e.transform.toArray() })),
       doors: [...roomA.doors, ...roomB.doors].map(e => ({ ...e, transform: e.transform.toArray() })),
@@ -90,11 +67,6 @@ export class FloorPlan {
     return newRoom
   }
 
-  /**
-   * Moves a room by a given delta
-   * @param roomId - ID of the room to move
-   * @param delta - Vector representing the translation to apply
-   */
   moveRoom(roomId: string, delta: Delta): void {
     const room = this.getRoomById(roomId)
     if (!room) {

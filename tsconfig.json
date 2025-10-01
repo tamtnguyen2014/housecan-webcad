@@ -43,7 +43,7 @@
     "src/**/*.vue",
     "src/**/*.js",
     "src/**/*.jsx"
-, "src/modules/FloorPlan/constants/ViewerConfig.js.bak", "src/modules/FloorPlan/constants/ViewerConfig.ts.tes"  ],
+, "src/FloorPlan/constants/ViewerConfig.js.bak", "src/FloorPlan/constants/ViewerConfig.ts.tes"  ],
   "exclude": [
     "node_modules",
     "dist",

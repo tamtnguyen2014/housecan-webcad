@@ -1,4 +1,4 @@
-import { Wall } from "@/modules/FloorPlan/models/RoomElements"
+import { Wall } from "@/FloorPlan/models/RoomElements"
 export interface JsonData {
   version: string
   rooms?: any[]

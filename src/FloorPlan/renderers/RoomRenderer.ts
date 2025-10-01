@@ -9,8 +9,8 @@ import {
   RoomNodeDraggedPayload,
   WallClickedPayload,
   RoomContextMenuPayload,
-} from '../../../types'
-import { multiplyMatrixAndVectors } from './temp'
+} from '../../types'
+import { MathUtils } from '../utils/MathUtils'
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
 const ROOM_BORDER_COLOR = '#00bcd4'
@@ -44,11 +44,6 @@ export class RoomRenderer {
     this.roomsData = newRoomsData
   }
 
-  /**
-   * Update room data with floor transformation matrix
-   * @param roomId - ID of the room to update
-   * @param floorTransform - 4x4 transformation matrix from floors.transform
-   */
   updateRoomFloorTransform(roomId: string, floorTransform: number[]): void {
     const room = this.roomsData.find(r => r.id === roomId)
     if (room) {
@@ -56,10 +51,6 @@ export class RoomRenderer {
     }
   }
 
-  /**
-   * Set floor transform for all rooms
-   * @param floorTransform - 4x4 transformation matrix from floors.transform
-   */
   setFloorTransformForAllRooms(floorTransform: number[]): void {
     this.roomsData.forEach(room => {
       room.transform = floorTransform
@@ -87,24 +78,18 @@ export class RoomRenderer {
         const positionZ = transform[14];
         konvaPosition = { x: positionX, y: positionZ };
     }
-  
+     const rotationMatrix=[[0,1],[-1,0]]
+    let vectors: number[][] =[[konvaPosition.x,konvaPosition.y]];
+    const rotatedVectors = MathUtils.multiplyMatrixAndVectors(rotationMatrix, vectors);
     const roomContainerGroup = new Konva.Group({
       id: room.id,
-      x: konvaPosition.x,
-      y: konvaPosition.y,
+      x: rotatedVectors[0][0],
+      y: rotatedVectors[0][1],
       draggable: true,
       //rotation: rotationDegrees,
     });
-    let vectors: number[][] =[];
-    room.polygon.forEach(p=>{
-      vectors.push([p.x,p.y])
-    })    
-    console.log(vectors)
-    const rotationMatrix=[[0,1],[-1,0]]
-    const rotatedVectors = multiplyMatrixAndVectors(rotationMatrix, vectors);
     const roomShape = new Konva.Line({
        points: room.polygon.flatMap(p => [p.x, p.y]),
-      //points: rotatedVectors.flatMap(p => [p[0], p[1]]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : ROOM_COLOR_ACTIVE,
       stroke: ROOM_BORDER_COLOR,
       strokeWidth: 2 / this.scale,

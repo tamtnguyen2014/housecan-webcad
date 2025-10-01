@@ -120,10 +120,6 @@ export class Floor extends ArchitecturalElement {
     }
   }
   
-  /**
-   * Get the 2D polygon points for drawing.
-   * @returns An array of 2D vectors (x, y)
-   */
   get2DPolygon(): THREE.Vector2[] {
     return this.polygonCorners.map(p => new THREE.Vector2(p[0], p[1]))
   }

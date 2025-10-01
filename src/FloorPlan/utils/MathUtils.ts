@@ -13,10 +13,7 @@ interface TransformData {
   rotation: number
 }
 
-/**
- * Lớp chứa các hàm tiện ích toán học
- * Xử lý tính toán hình học, ma trận và các phép toán không gian
- */
+
 export class MathUtils {
   /**
    * Tính khoảng cách giữa hai điểm
@@ -29,7 +26,15 @@ export class MathUtils {
   static calculateDistance(x1: number, y1: number, x2: number, y2: number): number {
     return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2))
   }
-
+  static multiplyMatrixAndVectors(matrix:number[][], vectors: number[][]) {
+  return vectors.map(vector => {
+    const [x, y] = vector; 
+    const newX = matrix[0][0] * x + matrix[0][1] * y;
+    const newY = matrix[1][0] * x + matrix[1][1] * y;
+    
+    return [newX, newY];
+  });
+}
   /**
    * Tính diện tích đa giác bằng công thức Shoelace
    * @param points - Mảng tọa độ [x1, y1, x2, y2, ...]

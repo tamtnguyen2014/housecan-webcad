@@ -4,8 +4,8 @@ import IconEquipment from '@/components/icons/IconEquipment.vue'
 import IconClose from '@/components/icons/IconClose.vue'
 import { reactive, onMounted, ref, watch } from 'vue'
 import { useStageRenderer } from '@/composables/2D/useStageRenderer'
-import { FloorPlanViewer } from '@/modules/FloorPlan/FloorPlanViewer'
-import { FloorPlan } from '@/modules/FloorPlan/models/FloorPlan';
+import { FloorPlanViewer } from '@/FloorPlan/FloorPlanViewer'
+import { FloorPlan } from '@/FloorPlan/models/FloorPlan';
 import RoomContextMenu from '@/components/RoomContextMenu.vue'; 
 import { Upload, ArrowDown } from '@element-plus/icons-vue';
 
@@ -53,9 +53,8 @@ const handleChooseMenu = (menu) => {
 }
 watch(() => state.floorPlan, (newPlan) => {
   if (viewer && newPlan) {
-    // Flatten the OOP model to the format FloorPlanViewer expects
     const flattenedData = newPlan.getFlattenedActiveElementsForViewer();
-    viewer.updateData(flattenedData); // Tell the viewer to update
+    viewer.updateData(flattenedData); 
   }
 }, { deep: true });
 
@@ -63,7 +62,6 @@ onMounted(async () => {
   const container = document.getElementById('2d-container')
   viewer = new FloorPlanViewer(container)
 
-  // Listen for room selection and drag events from the viewer
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
     console.log(`2D.vue: Room ${roomId} selected.`);
@@ -77,7 +75,6 @@ onMounted(async () => {
   viewer.eventBus.on('room-dragged', (roomId, delta) => {
     if (state.floorPlan) {
       state.floorPlan.moveRoom(roomId, delta);
-      // The watch effect on state.floorPlan will automatically trigger viewer.updateData()
     }
   });
   viewer.eventBus.on('room-context-menu', (payload) => {
@@ -87,7 +84,6 @@ onMounted(async () => {
     state.contextMenu.roomId = payload.roomId;
   });
 
-  // Hide context menu on global click
   window.addEventListener('click', () => {
     if (state.contextMenu.visible) {
       state.contextMenu.visible = false;
@@ -99,31 +95,21 @@ onMounted(async () => {
       const success = state.floorPlan.removeWall(roomId, wallId);
       if (success) {
         console.log(`Wall ${wallId} deleted from room ${roomId}`);
-        // Exit delete mode after successful deletion
         state.isDeleteWallMode = false;
       }
     }
   });
   if (state.isAutoLoad) {
    const jsonData = await loadScanData()
-    const dataDetectAI = await loadDataDetectAI()
-    
-    // --- NEW: Convert raw JSON to OOP model ---
     if (jsonData) {
       state.floorPlan = FloorPlan.fromJson(jsonData);
-      console.log('OOP Floor Plan created:', state.floorPlan);
-
-      // Flatten the OOP model's current state for the viewer
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
       viewer.loadData(flattenedData);
-    }
-    // For AIDetect, we still load the raw data as its renderer likely expects it directly
-    viewer.loadDataAIDetect(dataDetectAI);
+    }    
     viewer.render();
   }
 })
 
-// Thêm hàm để tải dữ liệu scan.json
 const loadScanData = async () => {
   try {
     const response = await fetch('/BIM.json')
@@ -135,15 +121,7 @@ const loadScanData = async () => {
     return null
   }
 }
-const loadDataDetectAI = async () => {
-  try {
-    const response = await fetch('/detected_objects.json')
-    return await response.json()
-  } catch (error) {
-    console.error('Error loading scan data:', error)
-    return null
-  }
-}
+
 
 const handleDrawWall = () => {
   console.log('viewer:', viewer)
@@ -176,14 +154,11 @@ const handleChooseFile = (uploadFile) => {
 // Improved dimension handling
 const handleToggleDimension = () => {
   if (!viewer || !viewer.dimensionHelper) {
-    console.warn('Viewer or DimensionHelper not initialized')
     return
   }
 
   state.isDimensionVisible = !state.isDimensionVisible
   viewer.toggleDimensions()
-
-  console.log('Dimension visibility:', state.isDimensionVisible)
 }
 
 const handleShowDimensions = () => {

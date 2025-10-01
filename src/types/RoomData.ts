@@ -2,7 +2,7 @@
  * Centralized Room Data Types
  * All room-related interfaces and types should be defined here
  */
-import { Wall } from '@/modules/FloorPlan/models/RoomElements'
+import { Wall } from '@/FloorPlan/models/RoomElements'
 import * as THREE from 'three'
 
 export interface Point {
@@ -17,10 +17,6 @@ export interface BoundingBox {
   height: number
 }
 
-/**
- * Room data for rendering (2D floor plan viewer)
- * Used by RoomRenderer and FloorPlanViewer
- */
 export interface RoomData {
   id: string
   name: string
@@ -31,10 +27,6 @@ export interface RoomData {
   walls: Wall[]
 }
 
-/**
- * Raw room data from BIM.json files
- * Used for parsing and processing BIM data
- */
 export interface RawRoomData {
   id?: string
   name?: string
@@ -52,9 +44,6 @@ export interface RawRoomData {
   [key: string]: unknown
 }
 
-/**
- * Room section data
- */
 export interface RoomSection {
   center?: number[]
   label?: string
@@ -62,14 +51,8 @@ export interface RoomSection {
   [key: string]: unknown
 }
 
-/**
- * Room status types
- */
 export type RoomStatus = 'active' | 'cancelled' | 'merged'
 
-/**
- * Payload interfaces for events
- */
 export interface RoomDraggedPayload {
   roomId: string
   delta: Point

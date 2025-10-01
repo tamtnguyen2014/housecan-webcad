@@ -1,5 +1,4 @@
 import Konva from 'konva'
-import { HelperUtils } from '../utils/HelperUtils'
 import { MathUtils } from '../utils/MathUtils'
 import { ViewerConfig } from '../constants/ViewerConfig'
 import { DataManager } from '../store/DataManager'
