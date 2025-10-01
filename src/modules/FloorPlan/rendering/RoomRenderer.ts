@@ -10,7 +10,7 @@ import {
   WallClickedPayload,
   RoomContextMenuPayload,
 } from '../../../types'
-
+import { multiplyMatrixAndVectors } from './temp'
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
 const ROOM_BORDER_COLOR = '#00bcd4'
@@ -95,9 +95,16 @@ export class RoomRenderer {
       draggable: true,
       //rotation: rotationDegrees,
     });
-
+    let vectors: number[][] =[];
+    room.polygon.forEach(p=>{
+      vectors.push([p.x,p.y])
+    })    
+    console.log(vectors)
+    const rotationMatrix=[[0,1],[-1,0]]
+    const rotatedVectors = multiplyMatrixAndVectors(rotationMatrix, vectors);
     const roomShape = new Konva.Line({
-      points: room.polygon.flatMap(p => [p.x, p.y]),
+       points: room.polygon.flatMap(p => [p.x, p.y]),
+      //points: rotatedVectors.flatMap(p => [p[0], p[1]]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : ROOM_COLOR_ACTIVE,
       stroke: ROOM_BORDER_COLOR,
       strokeWidth: 2 / this.scale,
@@ -124,7 +131,6 @@ export class RoomRenderer {
       offsetY: 7 / this.scale,
     })
     roomContainerGroup.add(label)
-
     roomContainerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleRoomClick(e, room))
     roomContainerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragStart(e, room))
     roomContainerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragMove(e))
