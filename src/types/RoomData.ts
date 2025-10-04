@@ -25,6 +25,7 @@ export interface RoomData extends IBaseData {
   status?: 'cancelled' | 'active'
   transform: number[],
   walls: Wall[]
+  zIndex?: number
 }
 
 export interface RawRoomData {

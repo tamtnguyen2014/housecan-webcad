@@ -5,6 +5,7 @@ import { RoomRenderer } from '../renderers/RoomRenderer'
 import { ArchitecturalElement } from './ArchitecturalElement'
 import { RawRoomData } from '../../types'
 import { JsonData, FlattenedData, Delta } from '@/types/Data'
+import { Wall } from './RoomElements'
 
 
 export class FloorPlan {
@@ -96,7 +97,7 @@ export class FloorPlan {
       console.warn(`Room ${roomId} not found for wall removal.`);
       return false;
     }
-    
+
     const wall = room.walls.find(w => w.id === wallId);
     if (!wall) {
       console.warn(`Wall ${wallId} not found in room ${roomId}.`);
@@ -106,10 +107,10 @@ export class FloorPlan {
     // Instead of removing the wall, mark it as deleted/invisible
     wall.isVisible = false;
     wall.isDeleted = true;
-    
+
     // Keep the polygon points intact - DON'T modify displayPolygon
     console.log(`Wall ${wallId} marked as deleted in room ${roomId}. Polygon points preserved.`);
-    
+
     return true;
   }
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -145,4 +146,113 @@ export class FloorPlan {
 
     return flattenedData
   }
+  public bringtofont(roomId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for bringing to front.`);
+      return false;
+    }
+
+    return true;
+  }
+
+  public sendtoback(roomId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for sending to back.`);
+      return false;
+    }
+
+    return true;
+  }
+  public duplicateRoom(roomId: string, offset?: Delta): Room | null {
+    console.log('DEBUG: duplicateRoom called with roomId =', roomId);
+    console.log('DEBUG: Available rooms =', this.rooms.map(r => ({ id: r.id, name: r.name })));
+
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for duplication.`);
+      return null;
+    }
+
+    // Tạo offset mặc định nếu không được cung cấp - offset nhỏ để gần nhau
+    const defaultOffset = new THREE.Vector3(1, 1, 0);
+    const offsetVector = offset ? new THREE.Vector3(offset.x, offset.y, offset.z || 0) : defaultOffset;
+
+    console.log('DEBUG: Offset vector =', { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z });
+
+    // Tạo tên mới với "_copy"
+    const newRoomName = `${room.name}_copy`;
+
+    const duplicatedRoom = room.duplicate(offsetVector, newRoomName);
+    this.rooms.push(duplicatedRoom);
+
+    console.log('=== OBJECT MỚI ĐÃ ĐƯỢC TẠO ===');
+    console.log(`Successfully duplicated room "${room.name}" (ID: ${roomId}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`);
+
+    // Hiển thị thông tin chi tiết như khi click room
+    const newCenter = duplicatedRoom.getCenter();
+    const newPolygon = duplicatedRoom.displayPolygon.map(p => ({ x: p.x, y: p.y }));
+    const newArea = this._calculateArea(newPolygon);
+    const newBounds = this._getRoomBounds(newPolygon);
+
+    // So sánh với phòng gốc
+    const originalCenter = room.getCenter();
+    const originalPolygon = room.displayPolygon.map(p => ({ x: p.x, y: p.y }));
+    const originalArea = this._calculateArea(originalPolygon);
+    const originalBounds = this._getRoomBounds(originalPolygon);
+
+    console.log('=== SO SÁNH VỚI PHÒNG GỐC ===');
+    console.log('Original room:', {
+      id: room.id,
+      name: room.name,
+      center: originalCenter,
+      area: originalArea,
+      bounds: originalBounds
+    });
+    console.log('Distance moved:', {
+      x: Number((newCenter.x - originalCenter.x).toFixed(2)),
+      y: Number((newCenter.y - originalCenter.y).toFixed(2))
+    });
+    console.log('Area difference:', Number((newArea - originalArea).toFixed(2)));
+
+    return duplicatedRoom;
+  }
+
+  // Helper method để tính diện tích polygon
+  private _calculateArea(polygon: { x: number, y: number }[]): number {
+    if (polygon.length < 3) return 0;
+
+    let area = 0;
+    for (let i = 0; i < polygon.length; i++) {
+      const j = (i + 1) % polygon.length;
+      area += polygon[i].x * polygon[j].y;
+      area -= polygon[j].x * polygon[i].y;
+    }
+    return Math.abs(area) / 2;
+  }
+
+  // Helper method để tính bounding box
+  private _getRoomBounds(polygon: { x: number, y: number }[]): { minX: number, minY: number, maxX: number, maxY: number, width: number, height: number } {
+    if (polygon.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    const xs = polygon.map(p => p.x);
+    const ys = polygon.map(p => p.y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+
+    return {
+      minX: Number(minX.toFixed(2)),
+      minY: Number(minY.toFixed(2)),
+      maxX: Number(maxX.toFixed(2)),
+      maxY: Number(maxY.toFixed(2)),
+      width: Number((maxX - minX).toFixed(2)),
+      height: Number((maxY - minY).toFixed(2))
+    };
+  }
+
 }

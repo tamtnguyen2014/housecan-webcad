@@ -41,6 +41,7 @@ export class ArchitecturalElement {
 
   move(delta: THREE.Vector3): void {
     const translationMatrix = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z)
-    this.transform.premultiply(translationMatrix) 
+    this.transform.premultiply(translationMatrix)
   }
+
 }

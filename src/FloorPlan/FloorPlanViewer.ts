@@ -104,6 +104,7 @@ export class FloorPlanViewer {
   private currentScale: number
   private scale: number
   private mainLayer: Konva.Layer | null
+  private nodeMoveListener: (() => void) | null = null  // ← THÊM MỚI: Lưu reference của listener
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance()
@@ -279,9 +280,17 @@ export class FloorPlanViewer {
 
     this.setupDimensionHelper()
 
-    this.eventBus.on('node-move', () => {
+    // Xóa listener cũ nếu tồn tại để tránh memory leak
+    if (this.nodeMoveListener) {
+      this.eventBus.off('node-move', this.nodeMoveListener)
+    }
+
+    // Tạo listener mới và lưu reference
+    this.nodeMoveListener = () => {
       this.dimensionHelper?.updateDimensions()
-    })
+    }
+
+    this.eventBus.on('node-move', this.nodeMoveListener)
   }
 
   private setupDimensionHelper(): void {
@@ -376,7 +385,7 @@ export class FloorPlanViewer {
   newMatrix(matrixArray: number[]): number[] {
     const originalMatrix = new THREE.Matrix4().fromArray(matrixArray)
     const rotationMatrix = new THREE.Matrix4()
-    
+
     if (this.globalRotation !== null) {
       const angleInRadians = THREE.MathUtils.degToRad(this.globalRotation)
       rotationMatrix.makeRotationZ(angleInRadians)
@@ -439,7 +448,24 @@ export class FloorPlanViewer {
   }
 
   destroy(): void {
+    // Xóa node-move listener để tránh memory leak
+    if (this.nodeMoveListener) {
+      this.eventBus.off('node-move', this.nodeMoveListener)
+      this.nodeMoveListener = null
+    }
+
     this.dimensionHelper?.hideDimensions()
     this.stage?.destroy()
+
+    // Cleanup các renderers
+    this.roomRenderer = null
+    this.wallRenderer = null
+    this.doorRenderer = null
+    this.windowRenderer = null
+    this.openingRenderer = null
+    this.furnitureRenderer = null
+    this.dimensionHelper = null
+
+    console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
 }

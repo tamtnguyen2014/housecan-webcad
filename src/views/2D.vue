@@ -2,14 +2,11 @@
 import IconVector from '@/components/icons/IconVector.vue'
 import IconEquipment from '@/components/icons/IconEquipment.vue'
 import IconClose from '@/components/icons/IconClose.vue'
-import { reactive, onMounted, ref, watch } from 'vue'
-import { useStageRenderer } from '@/composables/2D/useStageRenderer'
+import { reactive, onMounted, watch } from 'vue'
 import { FloorPlanViewer } from '@/FloorPlan/FloorPlanViewer'
 import { FloorPlan } from '@/FloorPlan/models/FloorPlan';
-import RoomContextMenu from '@/components/RoomContextMenu.vue'; 
+import RoomContextMenu from '@/components/RoomContextMenu.vue';
 import { Upload, ArrowDown } from '@element-plus/icons-vue';
-
-const { initStage } = useStageRenderer({ containerId: '2d-container' })
 
 const state = reactive({
   scanData: null,
@@ -54,7 +51,7 @@ const handleChooseMenu = (menu) => {
 watch(() => state.floorPlan, (newPlan) => {
   if (viewer && newPlan) {
     const flattenedData = newPlan.getFlattenedActiveElementsForViewer();
-    viewer.updateData(flattenedData); 
+    viewer.updateData(flattenedData);
   }
 }, { deep: true });
 
@@ -91,7 +88,7 @@ onMounted(async () => {
   });
   viewer.eventBus.on('wall-clicked', (payload) => {
     if (state.isDeleteWallMode && state.floorPlan) {
-      const { roomId, wallIndex, wallId } = payload;
+      const { roomId, wallId } = payload;
       const success = state.floorPlan.removeWall(roomId, wallId);
       if (success) {
         console.log(`Wall ${wallId} deleted from room ${roomId}`);
@@ -105,7 +102,7 @@ onMounted(async () => {
       state.floorPlan = FloorPlan.fromJson(jsonData);
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
       viewer.loadData(flattenedData);
-    }    
+    }
     viewer.render();
   }
 })
@@ -133,14 +130,14 @@ const handleChooseFile = (uploadFile) => {
   state.showUpload = false
   const reader = new FileReader()
   reader.onload = (e) => {
-    const data = JSON.parse(e.target.result)
-    setTimeout(async () => {
-      const container = document.getElementById('2d-container')
-      viewer = new FloorPlanViewer(container)
-      
-      // Convert to OOP model here as well
-      if (jsonData) {
-        state.floorPlan = FloorPlan.fromJson(jsonData);
+      const jsonData = JSON.parse(e.target.result)
+      setTimeout(async () => {
+        const container = document.getElementById('2d-container')
+        viewer = new FloorPlanViewer(container)
+
+        // Convert to OOP model here as well
+        if (jsonData) {
+          state.floorPlan = FloorPlan.fromJson(jsonData);
         const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
         viewer.loadData(flattenedData);
         viewer.render();
@@ -161,19 +158,7 @@ const handleToggleDimension = () => {
   viewer.toggleDimensions()
 }
 
-const handleShowDimensions = () => {
-  if (!viewer || !viewer.dimensionHelper) return
 
-  state.isDimensionVisible = true
-  viewer.showDimensions()
-}
-
-const handleHideDimensions = () => {
-  if (!viewer || !viewer.dimensionHelper) return
-
-  state.isDimensionVisible = false
-  viewer.hideDimensions()
-}
 
 // Dimension settings handlers
 const updateDimensionColors = () => {
@@ -207,10 +192,6 @@ const refreshDimensions = () => {
   viewer.refreshDimensions()
 }
 
-// Backward compatibility
-const handleRenderDimension = () => {
-  handleToggleDimension()
-}
 
 // Menu data
 const menus = {
@@ -295,7 +276,12 @@ const handleCreateNewRoom = () => {
 }
 function handleContextMenuAction(action) {
   const roomId = state.contextMenu.roomId;
-  if (!roomId) return;
+  console.log('DEBUG: contextMenu.roomId =', roomId);
+  console.log('DEBUG: contextMenu object =', state.contextMenu);
+  if (!roomId) {
+    console.error('ERROR: roomId is undefined in handleContextMenuAction');
+    return;
+  }
   console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
   // Add logic for delete, properties, etc. here
   switch (action){
@@ -305,23 +291,59 @@ function handleContextMenuAction(action) {
       }
       break;
     case 'addWall':
-      
+
       break;
     case 'removeWall':
       state.isDeleteWallMode = true;
       console.log('Delete wall mode activated. Click on a wall to delete it.');
+      break;
 
+    case 'top': {
+      const topSuccess = state.floorPlan.bringtofont(roomId);
+      if (topSuccess) {
+        console.log('Bring to front successful');
+        // Cập nhật viewer để hiển thị thay đổi zIndex
+        if (viewer && state.floorPlan) {
+          const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+          viewer.updateData(flattenedData);
+          viewer.render(true);
+          console.log('Viewer updated with zIndex change');
+        }
+      }
       break;
-    case 'top':
+    }
+    case 'bottom': {
+      const bottomSuccess = state.floorPlan.sendtoback(roomId);
+      if (bottomSuccess) {
+        console.log('Send to back successful');
+        // Cập nhật viewer để hiển thị thay đổi zIndex
+        if (viewer && state.floorPlan) {
+          const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+          viewer.updateData(flattenedData);
+          viewer.render(true);
+          console.log('Viewer updated with zIndex change');
+        }
+      }
       break;
-    case 'bottom':
+    }
+    case 'duplicate': {
+      const duplicatedRoom = state.floorPlan.duplicateRoom(roomId);
+      if (duplicatedRoom) {
+        console.log('Duplicate room successful');
+        // Cập nhật viewer để hiển thị phòng mới
+        if (viewer && state.floorPlan) {
+          const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+          viewer.updateData(flattenedData);
+          viewer.render(true); // Re-render với update flag
+          console.log('Viewer updated with duplicated room');
+        }
+      } else {
+        console.error('Failed to duplicate room');
+      }
       break;
+    }
   }
   state.contextMenu.visible = false;
-}
-const toggleDeleteWallMode = () => {
-  state.isDeleteWallMode = !state.isDeleteWallMode;
-  console.log('Delete wall mode:', state.isDeleteWallMode ? 'activated' : 'deactivated');
 }
 
 // Add function to cancel delete wall mode
