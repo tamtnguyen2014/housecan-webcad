@@ -269,7 +269,7 @@ export class FloorPlanViewer {
 
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
-    this.roomRenderer.drawRooms()
+    this.roomRenderer.drawAll()
 
     if (!isUpdate) {
       this.fitToScreen()

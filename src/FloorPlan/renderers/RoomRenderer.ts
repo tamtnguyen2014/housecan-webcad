@@ -11,6 +11,7 @@ import {
   RoomContextMenuPayload,
 } from '../../types'
 import { MathUtils } from '../utils/MathUtils'
+import { BaseRenderer } from './BaseRenderer'
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
 const ROOM_BORDER_COLOR = '#00bcd4'
@@ -24,48 +25,39 @@ const WALL_NODE_COLOR = '#ff6b6b';
 const WALL_NODE_RADIUS = 4;
 
 
-export class RoomRenderer {
-  private roomsData: RoomData[]
-  private roomGroup: Konva.Group
-  private eventBus: EventBus
-  private scale: number
-  private selectedRoomIds: Set<string>
-  private transformer: Konva.Transformer | null = null
+export class RoomRenderer extends BaseRenderer<RoomData> {
 
-  constructor(initialRoomsData: RoomData[], roomGroup: Konva.Group, eventBus: EventBus, scale: number) {
-    this.roomsData = initialRoomsData
-    this.roomGroup = roomGroup
-    this.eventBus = eventBus || EventBus.getInstance()
-    this.scale = scale
-    this.selectedRoomIds = new Set()
+  constructor(initialRoomsData: RoomData[], konvaGroup: Konva.Group, eventBus: EventBus, scale: number) {
+    super(initialRoomsData,konvaGroup,eventBus,scale);
   }
+  protected getType(): string { return 'room'; }
 
   updateRoomsData(newRoomsData: RoomData[]): void {
-    this.roomsData = newRoomsData
+    this.data = newRoomsData
   }
 
   updateRoomFloorTransform(roomId: string, floorTransform: number[]): void {
-    const room = this.roomsData.find(r => r.id === roomId)
+    const room = this.data.find(r => r.id === roomId)
     if (room) {
       room.transform = floorTransform
     }
   }
 
   setFloorTransformForAllRooms(floorTransform: number[]): void {
-    this.roomsData.forEach(room => {
+    this.data.forEach(room => {
       room.transform = floorTransform
     })
   }
 
-  drawRooms(): void {
-    this.roomGroup.destroyChildren()
-    this.roomsData.forEach(room => {
+  drawAll(): void {
+    this.konvaGroup.destroyChildren()
+    this.data.forEach(room => {
       if (room.polygon && room.polygon.length > 0) {
         this.drawSingleRoom(room)
       }
     })
-    this.selectedRoomIds.forEach(roomId => this._applyHighlight(roomId))
-    this.roomGroup.getLayer()?.batchDraw()
+    this.selectedIds.forEach(roomId => this._applyHighlight(roomId))
+    this.konvaGroup.getLayer()?.batchDraw()
   }
 
   private drawSingleRoom(room: RoomData): void {
@@ -123,7 +115,7 @@ export class RoomRenderer {
     roomContainerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => this.handleRoomContextMenu(e, room))
 
 
-    this.roomGroup.add(roomContainerGroup)
+    this.konvaGroup.add(roomContainerGroup)
   }
   drawRoomWalls(room: RoomData, roomContainerGroup: Konva.Group) {
     if (!room.polygon || room.polygon.length < 3) return;
@@ -242,9 +234,9 @@ export class RoomRenderer {
     const draggedGroupPos = draggedGroup.position()
     const draggedGroupId = draggedGroup.id()
 
-    this.selectedRoomIds.forEach(roomId => {
+    this.selectedIds.forEach(roomId => {
       if (roomId !== draggedGroupId) {
-        const otherGroup = this.roomGroup.findOne(`#${roomId}`)
+        const otherGroup = this.konvaGroup.findOne(`#${roomId}`)
         if (otherGroup) {
           otherGroup.position(draggedGroupPos)
         }
@@ -256,7 +248,7 @@ export class RoomRenderer {
     const draggedGroup = e.target as Konva.Group;
     const finalPos = draggedGroup.position();
     const roomId = draggedGroup.id();
-    const roomData = this.roomsData.find(r => r.id === roomId);
+    const roomData = this.data.find(r => r.id === roomId);
 
     if (!roomData) return;
 
@@ -270,18 +262,18 @@ export class RoomRenderer {
 
     if (delta.x === 0 && delta.y === 0) return; // No drag occurred
 
-    // Reset the group's position in Konva. It will be redrawn in the correct place by drawRooms().
+    // Reset the group's position in Konva. It will be redrawn in the correct place by drawAll().
     draggedGroup.position(originalPos);
 
-    this.selectedRoomIds.forEach(selectedRoomId => {
+    this.selectedIds.forEach(selectedRoomId => {
       this.updateRoomPosition(selectedRoomId, delta);
     });
 
-    this.drawRooms();
+    this.drawAll();
 
     // Prepare a delta payload for the main data model.
     const deltaForModel: Point = { x: delta.x, y: -delta.y }; // y is inverted for some models
-    const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(this.selectedRoomIds).map(id => ({
+    const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(this.selectedIds).map(id => ({
       roomId: id,
       delta: deltaForModel,
     }));
@@ -296,25 +288,25 @@ export class RoomRenderer {
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey
 
     if (!isCtrlPressed) {
-      if (this.selectedRoomIds.size !== 1 || !this.selectedRoomIds.has(id)) {
+      if (this.selectedIds.size !== 1 || !this.selectedIds.has(id)) {
         this.clearSelection()
       }
     }
     
-    if (this.selectedRoomIds.has(id)) {
-      this.selectedRoomIds.delete(id)
+    if (this.selectedIds.has(id)) {
+      this.selectedIds.delete(id)
       this._removeHighlight(id)
     } else {
-      this.selectedRoomIds.add(id)
+      this.selectedIds.add(id)
       this._applyHighlight(id)
     }
     this._updateTransformer()
-    this.eventBus.emit('room-selection-changed', Array.from(this.selectedRoomIds))
-    this.roomGroup.getLayer()?.batchDraw()
+    this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds))
+    this.konvaGroup.getLayer()?.batchDraw()
   }
   
   private updateRoomPosition(roomId: string, delta: Point): void {
-    const room = this.roomsData.find(r => r.id === roomId);
+    const room = this.data.find(r => r.id === roomId);
     if (!room) return;
 
     // Update the transform which stores the room's position
@@ -331,43 +323,43 @@ export class RoomRenderer {
 
   clearSelection(): void {
     // Only proceed if there are rooms currently selected.
-    if (this.selectedRoomIds.size > 0) {
-      this.selectedRoomIds.forEach(roomId => this._removeHighlight(roomId))
-      this.selectedRoomIds.clear()
+    if (this.selectedIds.size > 0) {
+      this.selectedIds.forEach(roomId => this._removeHighlight(roomId))
+      this.selectedIds.clear()
 
       // Notify the application that the selection is now empty.
       this.eventBus.emit('room-selection-changed', [])
 
-      this.roomGroup.getLayer()?.batchDraw()
+      this.konvaGroup.getLayer()?.batchDraw()
     }
   }
 
   private handleRoomDragStart(e: Konva.KonvaEventObject<DragEvent>, roomData: RoomData): void {
     e.cancelBubble = true
-    if (!this.selectedRoomIds.has(roomData.id)) {
+    if (!this.selectedIds.has(roomData.id)) {
       this.clearSelection()
-      this.selectedRoomIds.add(roomData.id)
+      this.selectedIds.add(roomData.id)
       this._applyHighlight(roomData.id)
-      this.eventBus.emit('room-selection-changed', Array.from(this.selectedRoomIds))
+      this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds))
     }
   }
   
   private _applyHighlight(roomId: string): void {
-    const roomGroup = this.roomGroup.findOne(`#${roomId}`) as Konva.Group
-    if (!roomGroup) return
-    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
+    const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group
+    if (!konvaGroup) return
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
     if (roomShape) {
       roomShape.stroke(ROOM_HIGHLIGHT_COLOR)
       roomShape.strokeWidth(4 / this.scale)
-      roomGroup.moveToTop()
+      konvaGroup.moveToTop()
     }
   }
 
   private _removeHighlight(roomId: string): void {
-    const roomGroup = this.roomGroup.findOne(`#${roomId}`) as Konva.Group
-    if (!roomGroup) return
-    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
-    const roomData = this.roomsData.find(r => r.id === roomId)
+    const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group
+    if (!konvaGroup) return
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
+    const roomData = this.data.find(r => r.id === roomId)
     if (roomShape && roomData) {
       roomShape.stroke(ROOM_BORDER_COLOR)
       roomShape.strokeWidth(2 / this.scale)
@@ -377,21 +369,21 @@ export class RoomRenderer {
   private _updateTransformer(): void {
     this._destroyTransformer()
     // Only show transformer when exactly ONE room is selected.
-    if (this.selectedRoomIds.size === 1) {
-      const roomId = this.selectedRoomIds.values().next().value
-      const roomGroup = this.roomGroup.findOne(`#${roomId}`)
-      if (roomGroup) {
+    if (this.selectedIds.size === 1) {
+      const roomId = this.selectedIds.values().next().value
+      const konvaGroup = this.konvaGroup.findOne(`#${roomId}`)
+      if (konvaGroup) {
         this.transformer = new Konva.Transformer({
-          nodes: [roomGroup],
+          nodes: [konvaGroup],
           keepRatio: false, // Allow non-uniform scaling
           borderDash: [3, 3],
           rotateEnabled: false,
         })
         
         // Listen for the end of a transform event
-        roomGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) => this.handleRoomResizeEnd(e))
+        konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) => this.handleRoomResizeEnd(e))
         
-        this.roomGroup.getLayer()?.add(this.transformer)
+        this.konvaGroup.getLayer()?.add(this.transformer)
       }
     }
   }
@@ -406,7 +398,7 @@ export class RoomRenderer {
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
     const resizedGroup = e.target as Konva.Group;
     const roomId = resizedGroup.id();
-    const roomData = this.roomsData.find(r => r.id === roomId);
+    const roomData = this.data.find(r => r.id === roomId);
     if (!roomData) return;
 
     const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
@@ -453,7 +445,7 @@ export class RoomRenderer {
     };
 
     // Redraw everything from the updated data source.
-    this.drawRooms();
+    this.drawAll();
     
     // Emit an event with the final data for the main model.
     const payload: RoomResizedPayload = {
@@ -510,7 +502,7 @@ export class RoomRenderer {
     room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
     
     // Redraw the entire room to ensure consistency
-    this.drawRooms()
+    this.drawAll()
     
     // Emit event for room shape change
     const payload: RoomNodeDraggedPayload = {
@@ -523,13 +515,13 @@ export class RoomRenderer {
     this.eventBus.emit('room-node-dragged', payload)
   }
 
-  private updateConnectedWalls(room: RoomData, nodeIndex: number, roomGroup: Konva.Group): void {
+  private updateConnectedWalls(room: RoomData, nodeIndex: number, konvaGroup: Konva.Group): void {
     const polygon = room.polygon
     const currentPoint = polygon[nodeIndex]
     
     // Update the wall that starts at this node
     const currentWallIndex = nodeIndex
-    const currentWall = roomGroup.findOne(`#${room.id}-wall-${currentWallIndex}`) as Konva.Line
+    const currentWall = konvaGroup.findOne(`#${room.id}-wall-${currentWallIndex}`) as Konva.Line
     if (currentWall) {
       const nextPoint = polygon[(nodeIndex + 1) % polygon.length]
       currentWall.points([currentPoint.x, currentPoint.y, nextPoint.x, nextPoint.y])
@@ -537,19 +529,19 @@ export class RoomRenderer {
     
     // Update the wall that ends at this node
     const prevWallIndex = (nodeIndex - 1 + polygon.length) % polygon.length
-    const prevWall = roomGroup.findOne(`#${room.id}-wall-${prevWallIndex}`) as Konva.Line
+    const prevWall = konvaGroup.findOne(`#${room.id}-wall-${prevWallIndex}`) as Konva.Line
     if (prevWall) {
       const prevPoint = polygon[prevWallIndex]
       prevWall.points([prevPoint.x, prevPoint.y, currentPoint.x, currentPoint.y])
     }
     
     // Update room shape
-    const roomShape = roomGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line
     if (roomShape) {
       roomShape.points(polygon.flatMap(p => [p.x, p.y]))
     }
     
-    roomGroup.getLayer()?.batchDraw()
+    konvaGroup.getLayer()?.batchDraw()
   }
 
 
@@ -569,7 +561,7 @@ export class RoomRenderer {
   }
   private handleRoomContextMenu(e: Konva.KonvaEventObject<PointerEvent>, roomData: RoomData): void {
     e.evt.preventDefault(); // Prevent the default browser context menu
-    const stage = this.roomGroup.getStage();
+    const stage = this.konvaGroup.getStage();
     if (!stage) return;
 
     const pointerPosition = stage.getPointerPosition();

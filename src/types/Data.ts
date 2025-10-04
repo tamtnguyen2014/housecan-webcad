@@ -27,3 +27,7 @@ export interface Delta {
   y: number
   z?: number
 }
+
+export interface IBaseData{
+  id: string
+}

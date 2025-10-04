@@ -4,6 +4,7 @@
  */
 import { Wall } from '@/FloorPlan/models/RoomElements'
 import * as THREE from 'three'
+import { IBaseData } from './Data'
 
 export interface Point {
   x: number
@@ -17,8 +18,7 @@ export interface BoundingBox {
   height: number
 }
 
-export interface RoomData {
-  id: string
+export interface RoomData extends IBaseData {
   name: string
   polygon: Point[]
   center: Point
