@@ -19,6 +19,7 @@ export interface FlattenedData {
     center: { x: number; y: number }
     transform: number[],
     walls: Wall[]
+    zIndex?: number // Thêm zIndex để hỗ trợ layering
   }[]
 }
 

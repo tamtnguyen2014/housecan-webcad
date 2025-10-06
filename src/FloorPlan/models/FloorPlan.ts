@@ -147,21 +147,47 @@ export class FloorPlan {
     return flattenedData
   }
   public bringtofont(roomId: string): boolean {
-    const room = this.getRoomById(roomId);
-    if (!room) {
+    const roomIndex = this.rooms.findIndex(r => r.id === roomId);
+    if (roomIndex === -1) {
       console.warn(`Room ${roomId} not found for bringing to front.`);
       return false;
     }
+
+    // Nếu room đã ở cuối danh sách (trên cùng) thì không cần làm gì
+    if (roomIndex === this.rooms.length - 1) {
+      console.log(`Room "${this.rooms[roomIndex].name}" is already at the front.`);
+      return true;
+    }
+
+    // Hoán đổi vị trí với room ngay phía trên (index + 1)
+    const roomAbove = this.rooms[roomIndex + 1];
+    [this.rooms[roomIndex], this.rooms[roomIndex + 1]] = [this.rooms[roomIndex + 1], this.rooms[roomIndex]];
+
+    console.log(`Room "${this.rooms[roomIndex + 1].name}" brought to front (swapped with "${roomAbove.name}")`);
+    console.log('New room order:', this.rooms.map((r, idx) => `${idx}: ${r.name}`));
 
     return true;
   }
 
   public sendtoback(roomId: string): boolean {
-    const room = this.getRoomById(roomId);
-    if (!room) {
+    const roomIndex = this.rooms.findIndex(r => r.id === roomId);
+    if (roomIndex === -1) {
       console.warn(`Room ${roomId} not found for sending to back.`);
       return false;
     }
+
+    // Nếu room đã ở đầu danh sách (dưới cùng) thì không cần làm gì
+    if (roomIndex === 0) {
+      console.log(`Room "${this.rooms[roomIndex].name}" is already at the back.`);
+      return true;
+    }
+
+    // Hoán đổi vị trí với room ngay phía dưới (index - 1)
+    const roomBelow = this.rooms[roomIndex - 1];
+    [this.rooms[roomIndex], this.rooms[roomIndex - 1]] = [this.rooms[roomIndex - 1], this.rooms[roomIndex]];
+
+    console.log(`Room "${this.rooms[roomIndex - 1].name}" sent to back (swapped with "${roomBelow.name}")`);
+    console.log('New room order:', this.rooms.map((r, idx) => `${idx}: ${r.name}`));
 
     return true;
   }
