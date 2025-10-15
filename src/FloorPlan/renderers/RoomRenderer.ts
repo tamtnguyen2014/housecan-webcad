@@ -73,6 +73,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
      const rotationMatrix=[[0,1],[-1,0]]
     let vectors: number[][] =[[konvaPosition.x,konvaPosition.y]];
     const rotatedVectors = MathUtils.multiplyMatrixAndVectors(rotationMatrix, vectors);
+    console.log('rotatedVectors', rotatedVectors);
     const roomContainerGroup = new Konva.Group({
       id: room.id,
       x: rotatedVectors[0][0],
@@ -638,5 +639,29 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     this.eventBus.emit('room-context-menu', payload);
+  }
+
+  /**
+   * Disable room dragging
+   */
+  public disableRoomDragging(): void {
+    this.konvaGroup.find('.room-shape').forEach((shape) => {
+      const group = shape.getParent() as Konva.Group;
+      if (group) {
+        group.draggable(false);
+      }
+    });
+  }
+
+  /**
+   * Enable room dragging
+   */
+  public enableRoomDragging(): void {
+    this.konvaGroup.find('.room-shape').forEach((shape) => {
+      const group = shape.getParent() as Konva.Group;
+      if (group) {
+        group.draggable(true);
+      }
+    });
   }
 }

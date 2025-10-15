@@ -13,10 +13,14 @@ export class GridHelper {
   private eventBus: EventBus;
   private stage: Konva.Stage;
   private gridLayer: Konva.Layer | null = null;
+  private gridVisualSize: number; // Kích thước visual cố định (pixels)
+  private gridUnit: number; // Đơn vị đo (mm per cell)
 
-  constructor(stage: Konva.Stage) {
+  constructor(stage: Konva.Stage, gridUnit?: number) {
     this.eventBus = EventBus.getInstance();
     this.stage = stage;
+    this.gridVisualSize = ViewerConfig.GRID.SIZE; // 50 pixels per cell (cố định)
+    this.gridUnit = gridUnit || ViewerConfig.GRID.DEFAULT_UNIT; // 1000mm per cell (default)
     this.init();
   }
 
@@ -42,7 +46,7 @@ export class GridHelper {
 
     this.gridLayer.destroyChildren();
     const scale = this.stage.scaleX();
-    const gridSize = ViewerConfig.GRID.SIZE;
+    const gridSize = this.gridVisualSize; // Kích thước visual CỐ ĐỊNH (không đổi)
     const stageWidth = this.stage.width();
     const stageHeight = this.stage.height();
 
@@ -85,6 +89,29 @@ export class GridHelper {
     }
 
     this.gridLayer.batchDraw();
+  }
+
+  /**
+   * Cập nhật đơn vị đo của lưới (mm per cell)
+   */
+  public setGridUnit(unit: number): void {
+    this.gridUnit = unit;
+    // Không cần redraw vì visual size không đổi
+    // Chỉ ảnh hưởng đến dimension/measurement display
+  }
+
+  /**
+   * Lấy đơn vị đo hiện tại (mm per cell)
+   */
+  public getGridUnit(): number {
+    return this.gridUnit;
+  }
+
+  /**
+   * Lấy kích thước visual của grid (pixels)
+   */
+  public getGridVisualSize(): number {
+    return this.gridVisualSize;
   }
 
   public destroy(): void {
