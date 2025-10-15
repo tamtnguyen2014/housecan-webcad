@@ -233,10 +233,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const draggedGroup = e.target
     const draggedGroupPos = draggedGroup.position()
     const draggedGroupId = draggedGroup.id()
-
+    console.log(this.konvaGroup)
     this.selectedIds.forEach(roomId => {
       if (roomId !== draggedGroupId) {
-        const otherGroup = this.konvaGroup.findOne(`#${roomId}`)
+
+        const otherGroup = this.konvaGroup.findOne(roomId)
         if (otherGroup) {
           otherGroup.position(draggedGroupPos)
         }
@@ -252,8 +253,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (!roomData) return;
 
-    // Get the original position from the data model
-    const originalPos = { x: roomData.transform[12], y: roomData.transform[14] };
+    const transform = roomData.transform;
+    const originalKonvaPos = { x: transform[12], y: transform[14] };
+    
+    // Apply rotation to get the rotated original position
+    const rotationMatrix = [[0, 1], [-1, 0]];
+    const originalRotatedVectors = MathUtils.multiplyMatrixAndVectors(rotationMatrix, [[originalKonvaPos.x, originalKonvaPos.y]]);
+    const originalPos = { x: originalRotatedVectors[0][0], y: originalRotatedVectors[0][1] };
 
     const delta = {
       x: finalPos.x - originalPos.x,
@@ -262,11 +268,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (delta.x === 0 && delta.y === 0) return; // No drag occurred
 
-    // Reset the group's position in Konva. It will be redrawn in the correct place by drawAll().
+    // Invert the rotation to get the delta in the original coordinate system
+    const inverseRotationMatrix = [[0, -1], [1, 0]]; // Inverse of [[0,1],[-1,0]]
+    const unrotatedDelta = MathUtils.multiplyMatrixAndVectors(inverseRotationMatrix, [[delta.x, delta.y]]);
+    const deltaForTransform = { x: unrotatedDelta[0][0], y: unrotatedDelta[0][1] };
+
+    // Reset the group's position
     draggedGroup.position(originalPos);
 
     this.selectedIds.forEach(selectedRoomId => {
-      this.updateRoomPosition(selectedRoomId, delta);
+      this.updateRoomPosition(selectedRoomId, deltaForTransform);
     });
 
     this.drawAll();
@@ -468,12 +479,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const roomShape = resizedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
 
-    // The group's transform now holds the combined scale and position change.
+    // Get the transform that includes scale and position changes
     const groupTransform = resizedGroup.getTransform();
-
-    // Apply this transform to the original polygon points to get the new shape.
     const newPolygon: Point[] = [];
-    const originalPolygon = roomData.polygon; // Use original data for calculation
+    const originalPolygon = roomData.polygon;
+    
+    // Transform all polygon points to absolute coordinates
     for (let i = 0; i < originalPolygon.length; i++) {
         const transformedPoint = groupTransform.point({
             x: originalPolygon[i].x,
@@ -482,31 +493,43 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         newPolygon.push(transformedPoint);
     }
 
-    // The new position of the room is the group's new absolute position.
-    const newPosition = resizedGroup.absolutePosition();
+    // Calculate bounding box of the transformed polygon (in absolute/stage coordinates)
+    const bbox = this._getPolygonBbox(newPolygon);
 
-    // IMPORTANT: Reset the Konva group's transform properties before redrawing.
+    // The top-left corner of the bounding box is now the new position
+    // This is already in rotated (Konva) coordinates
+    const newRotatedPosition = {
+      x: bbox.x,
+      y: bbox.y
+    };
+
+    // Invert rotation to get position in original coordinate system
+    const inverseRotationMatrix = [[0, -1], [1, 0]];
+    const unrotatedPosition = MathUtils.multiplyMatrixAndVectors(
+      inverseRotationMatrix, 
+      [[newRotatedPosition.x, newRotatedPosition.y]]
+    );
+
+    // Update the data model - normalize polygon to start at (0,0)
+    roomData.polygon = newPolygon.map(p => ({
+      x: p.x - bbox.x,
+      y: p.y - bbox.y,
+    }));
+
+    // Update position in transform matrix (unrotated coordinates)
+    roomData.transform[12] = unrotatedPosition[0][0];
+    roomData.transform[14] = unrotatedPosition[0][1];
+
+    // Recalculate center (relative to the normalized polygon)
+    roomData.center = {
+      x: bbox.width / 2,
+      y: bbox.height / 2,
+    };
+
+    // IMPORTANT: Reset the Konva group's transform properties
     resizedGroup.position({ x: 0, y: 0 });
     resizedGroup.scale({ x: 1, y: 1 });
     resizedGroup.rotation(0);
-
-    // Update the data model.
-    // The polygon points are now relative to the new top-left corner.
-    const bbox = this._getPolygonBbox(newPolygon);
-    roomData.polygon = newPolygon.map(p => ({
-        x: p.x - bbox.x,
-        y: p.y - bbox.y,
-    }));
-
-    // Update the room's main position in the transform matrix.
-    roomData.transform[12] = bbox.x;
-    roomData.transform[14] = bbox.y;
-
-    // Recalculate center based on the new polygon and position.
-    roomData.center = {
-        x: (bbox.width / 2),
-        y: (bbox.height / 2),
-    };
 
     // Redraw everything from the updated data source.
     this.drawAll();
@@ -638,5 +661,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     this.eventBus.emit('room-context-menu', payload);
+  }
+  public disableRoomDragging(): void {
+    this.konvaGroup.find('.room-shape').forEach((shape) => {
+      const group = shape.getParent() as Konva.Group;
+      if (group) {
+        group.draggable(false);
+      }
+    });
+  }
+
+  public enableRoomDragging(): void {
+    this.konvaGroup.find('.room-shape').forEach((shape) => {
+      const group = shape.getParent() as Konva.Group;
+      if (group) {
+        group.draggable(true);
+      }
+    });
   }
 }

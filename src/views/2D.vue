@@ -3,10 +3,10 @@ import IconVector from '@/components/icons/IconVector.vue'
 import IconEquipment from '@/components/icons/IconEquipment.vue'
 import IconClose from '@/components/icons/IconClose.vue'
 import { reactive, onMounted, watch } from 'vue'
-import { FloorPlanViewer } from '@/FloorPlan/FloorPlanViewer'
-import { FloorPlan } from '@/FloorPlan/models/FloorPlan';
-import RoomContextMenu from '@/components/RoomContextMenu.vue';
-import { Upload, ArrowDown } from '@element-plus/icons-vue';
+import { FloorPlanViewer, DrawMode } from '@/FloorPlan/FloorPlanViewer'
+import { FloorPlan, Room } from '@/FloorPlan/models/FloorPlan'
+import RoomContextMenu from '@/components/RoomContextMenu.vue'
+import { Upload, ArrowDown } from '@element-plus/icons-vue'
 
 const state = reactive({
   scanData: null,
@@ -41,6 +41,19 @@ const state = reactive({
     roomId: null,
   },
   isDeleteWallMode: false,
+  // Grid settings - Đơn vị đo (mm per cell)
+  gridUnit: 910, // Default 910mm per cell
+  availableGridUnits: [
+    { value: 900, label: '900mm' },
+    { value: 910, label: '910mm' },
+    { value: 1000, label: '1000mm' }
+  ],
+  // Zoom settings
+  currentZoom: 1.0,
+  // Room drawing settings
+  drawMode: 'none',
+  isDrawingRoom: false,
+  currentPoints: 0,
 })
 
 let viewer = null
@@ -58,6 +71,11 @@ watch(() => state.floorPlan, (newPlan) => {
 onMounted(async () => {
   const container = document.getElementById('2d-container')
   viewer = new FloorPlanViewer(container)
+
+  // Set initial grid unit
+  viewer.setGridUnit(state.gridUnit);
+  state.currentZoom = viewer.getZoom();
+  console.log('Initial grid unit set to:', state.gridUnit, 'mm/cell');
 
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
@@ -96,6 +114,10 @@ onMounted(async () => {
       }
     }
   });
+  
+  // Listen for room-created event
+  viewer.eventBus.on('room-created', handleRoomCreated)
+  
   if (state.isAutoLoad) {
    const jsonData = await loadScanData()
     if (jsonData) {
@@ -268,11 +290,142 @@ const handleClearMergeSelection = () => {
   console.log('Merge selection cleared.');
 }
 
+// Room drawing handlers
+const enableDragMode = () => {
+  console.log('Enabling drag mode')
+  state.drawMode = 'drag'
+  state.isDrawingRoom = true
+  state.currentPoints = 0
+  if (viewer) {
+    viewer.enableRoomDrawing(DrawMode.DRAG)
+  }
+}
+
+const enablePointMode = () => {
+  console.log('Enabling point mode')
+  state.drawMode = 'point'
+  state.isDrawingRoom = true
+  state.currentPoints = 0
+  if (viewer) {
+    viewer.enableRoomDrawing(DrawMode.POINT)
+  }
+}
+
+const disableDrawMode = () => {
+  console.log('Disabling draw mode')
+  state.drawMode = 'none'
+  state.isDrawingRoom = false
+  state.currentPoints = 0
+  if (viewer) {
+    viewer.disableRoomDrawing()
+  }
+}
+
+const finishDrawing = () => {
+  console.log('Finishing drawing')
+  if (viewer) {
+    viewer.finishDrawing()
+  }
+}
+
+const cancelDrawing = () => {
+  console.log('Canceling drawing')
+  if (viewer) {
+    viewer.cancelDrawing()
+  }
+  disableDrawMode()
+}
+
+const undoLastPoint = () => {
+  console.log('Undoing last point')
+  if (viewer) {
+    viewer.undoLastPoint()
+    state.currentPoints = viewer.getCurrentPointsCount()
+  }
+}
+
 const handleCreateNewRoom = () => {
-  // This is where you'd implement drawing a new room, similar to drawWall.
-  // This would typically involve user drawing a polygon on the canvas,
-  // then creating a new Room object and adding it to state.floorPlan.rooms.
-  alert('Feature "Create New Room" not implemented yet. (Requires drawing tools)');
+  // Show drawing mode selection
+  state.activeMenu = 'room-drawing'
+}
+
+const handleRoomCreated = (payload) => {
+  console.log('Room created:', payload)
+  console.log('payload.rawRoomData:', payload.rawRoomData)
+
+  if (state.floorPlan && viewer) {
+    try {
+      // Create Room instance from rawRoomData
+      console.log('Creating new Room instance...')
+      const newRoom = new Room(payload.rawRoomData)
+      console.log('New room created:', newRoom)
+
+      // Add to floor plan
+      state.floorPlan.rooms.push(newRoom)
+      console.log('Room added to floor plan. Total rooms:', state.floorPlan.rooms.length)
+
+      // Update viewer
+      const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+      console.log('Flattened data:', flattenedData)
+      viewer.updateData(flattenedData)
+      viewer.render(true)
+
+      console.log('New room added to floor plan successfully')
+    } catch (error) {
+      console.error('Error creating room:', error)
+    }
+  } else {
+    console.log('Cannot create room: floorPlan or viewer not available')
+  }
+
+  // Auto disable after completion
+  disableDrawMode()
+}
+
+// Grid unit handlers
+const handleGridUnitChange = (unit) => {
+  console.log('handleGridUnitChange called with unit:', unit);
+  state.gridUnit = unit;
+  if (viewer) {
+    viewer.setGridUnit(unit);
+    console.log(`Grid unit changed to: ${unit}mm per cell`);
+    console.log(`Example: 5 cells = ${5 * unit}mm = ${(5 * unit) / 1000}m`);
+  } else {
+    console.warn('Viewer not initialized yet');
+  }
+}
+
+// Zoom handlers
+const handleZoomIn = () => {
+  if (viewer) {
+    viewer.zoomIn();
+    state.currentZoom = viewer.getZoom();
+    console.log('Zoomed in to:', Math.round(state.currentZoom * 100) + '%');
+  }
+}
+
+const handleZoomOut = () => {
+  if (viewer) {
+    viewer.zoomOut();
+    state.currentZoom = viewer.getZoom();
+    console.log('Zoomed out to:', Math.round(state.currentZoom * 100) + '%');
+  }
+}
+
+const handleZoomReset = () => {
+  if (viewer) {
+    viewer.zoomReset();
+    state.currentZoom = 1.0;
+    console.log('Zoom reset to 100%');
+  }
+}
+
+const handleZoomToFit = () => {
+  if (viewer) {
+    viewer.fitToScreen();
+    state.currentZoom = viewer.getZoom();
+    console.log('Zoomed to fit');
+  }
 }
 function handleContextMenuAction(action) {
   const roomId = state.contextMenu.roomId;
@@ -368,7 +521,7 @@ const cancelDeleteWallMode = () => {
         <h1 class="text-xl font-bold">2D Floor Plan Viewer</h1>
 
         <!-- Dimension Controls -->
-        <div v-if="viewer" class="flex items-center space-x-4">
+        <div class="flex items-center space-x-4">
           <div class="flex items-center space-x-2">
             <label class="text-sm">Dimensions:</label>
             <el-switch
@@ -458,6 +611,30 @@ const cancelDeleteWallMode = () => {
                     </el-button>
                   </div>
                 </div>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <!-- Grid Unit Control -->
+          <el-dropdown trigger="click">
+            <el-button size="small" type="info">
+              Đơn Vị Lưới: {{ state.availableGridUnits.find(u => u.value === state.gridUnit)?.label || 'Custom' }}
+              <el-icon class="el-icon--right">
+                <ArrowDown />
+              </el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-for="unit in state.availableGridUnits"
+                  :key="unit.value"
+                  @click="handleGridUnitChange(unit.value)"
+                  :class="{ 'bg-blue-50': state.gridUnit === unit.value }"
+                >
+                  <span :class="{ 'font-bold text-blue-600': state.gridUnit === unit.value }">
+                    {{ unit.label }}
+                  </span>
+                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -595,6 +772,22 @@ const cancelDeleteWallMode = () => {
                 </div>
               </div>
 
+              <!-- Room Drawing Menu -->
+              <div v-if="state.activeMenu === 'room-drawing'" class="grid grid-cols-1 gap-2 p-2">
+                <div class="text-center text-sm font-semibold text-gray-700 mb-2">
+                  Chọn Chế Độ Vẽ Phòng
+                </div>
+                <el-button @click="enableDragMode" size="small" type="primary" class="w-full">
+                  🖱️ Vẽ Kéo Thả (Rectangle)
+                </el-button>
+                <el-button @click="enablePointMode" size="small" type="success" class="w-full">
+                  📍 Vẽ Chấm Điểm (Polygon)
+                </el-button>
+                <el-button @click="handleChooseMenu('room')" size="small" type="info" class="w-full">
+                  ← Quay Lại
+                </el-button>
+              </div>
+
               <!-- Equipment Menu -->
               <div v-if="state.activeMenu === 'equipment'" class="grid grid-cols-2 gap-2 p-2">
                 <div
@@ -614,7 +807,79 @@ const cancelDeleteWallMode = () => {
         </div>
 
         <!-- Main Canvas Area -->
-        <div id="2d-container" class="w-full h-full bg-[#f1f2f3]"></div>
+        <div class="w-full h-full bg-[#f1f2f3] relative">
+          <div id="2d-container" class="w-full h-full"></div>
+          
+          <!-- Room Drawing Mode Notification -->
+          <div v-if="state.isDrawingRoom" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <div class="flex items-center space-x-4">
+              <span v-if="state.drawMode === 'drag'" class="text-sm font-semibold">
+                🖱️ Chế Độ Kéo Thả: Click và kéo chuột để vẽ phòng hình chữ nhật
+              </span>
+              <span v-else-if="state.drawMode === 'point'" class="text-sm font-semibold">
+                📍 Chế Độ Chấm Điểm: Click để đặt điểm (tối thiểu 3 điểm), Double-click để hoàn thành
+              </span>
+              <div v-if="state.drawMode === 'point'" class="flex items-center space-x-2">
+                <button @click="undoLastPoint" class="px-3 py-1 bg-yellow-500 hover:bg-yellow-600 rounded text-xs font-semibold" title="Undo điểm cuối">↶ Undo</button>
+                <button @click="finishDrawing" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 rounded text-xs font-semibold" title="Hoàn thành vẽ">✓ Hoàn Thành</button>
+              </div>
+              <button @click="cancelDrawing" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold" title="Hủy vẽ">✕ Hủy</button>
+            </div>
+          </div>
+          
+          <!-- Zoom Controls Panel -->
+          <div class="absolute bottom-4 right-4 flex flex-col space-y-2 bg-white p-3 rounded-lg shadow-lg pointer-events-auto" style="z-index: 1000;">
+            <!-- Zoom In Button -->
+            <el-button 
+              size="large" 
+              circle 
+              @click="handleZoomIn"
+              title="Zoom In (Phóng To)"
+              class="!w-10 !h-10"
+            >
+              <span class="text-lg font-bold">+</span>
+            </el-button>
+            
+            <!-- Zoom Level Indicator -->
+            <div class="text-center py-1 px-2 bg-gray-100 rounded text-xs font-semibold">
+              {{ Math.round(state.currentZoom * 100) }}%
+            </div>
+            
+            <!-- Zoom Out Button -->
+            <el-button 
+              size="large" 
+              circle 
+              @click="handleZoomOut"
+              title="Zoom Out (Thu Nhỏ)"
+              class="!w-10 !h-10"
+            >
+              <span class="text-lg font-bold">−</span>
+            </el-button>
+            
+            <!-- Divider -->
+            <div class="border-t border-gray-300 my-1"></div>
+            
+            <!-- Reset Zoom Button -->
+            <el-button 
+              size="small" 
+              @click="handleZoomReset"
+              title="Reset Zoom (100%)"
+              class="!text-xs"
+            >
+              1:1
+            </el-button>
+            
+            <!-- Fit to Screen Button -->
+            <el-button 
+              size="small" 
+              @click="handleZoomToFit"
+              title="Fit to Screen"
+              class="!text-xs"
+            >
+              <span>⤢</span>
+            </el-button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

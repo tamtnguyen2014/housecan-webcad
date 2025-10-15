@@ -282,3 +282,6 @@ export class FloorPlan {
   }
 
 }
+
+// Re-export Room for external use
+export { Room } from './Room'

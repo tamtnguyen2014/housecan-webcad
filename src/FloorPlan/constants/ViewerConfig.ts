@@ -9,7 +9,9 @@ export interface CommonConfig {
 }
 
 export interface GridConfig {
-  readonly SIZE: number;
+  readonly SIZE: number; // Kích thước visual của grid (pixels)
+  readonly AVAILABLE_UNITS: readonly number[]; // Đơn vị đo (mm per grid cell)
+  readonly DEFAULT_UNIT: number; // Đơn vị mặc định
 }
 
 export interface CanvasConfig {
@@ -105,7 +107,9 @@ export class ViewerConfig {
 
   public static get GRID(): GridConfig {
     return {
-      SIZE: 25, // Kích thước ô lưới => 0.25m
+      SIZE: 50, // Kích thước visual cố định (50 pixels per cell)
+      AVAILABLE_UNITS: [900, 910, 1000], // Đơn vị: 900mm, 910mm, 1000mm per cell
+      DEFAULT_UNIT: 910, // Mặc định 910mm per cell
     };
   }
 
