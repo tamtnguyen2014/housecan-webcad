@@ -16,6 +16,9 @@ import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
 const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
+import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
+
+const METERS_TO_PIXELS = 100
 
 interface FloorData {
   transform: number[]
@@ -99,6 +102,7 @@ export class FloorPlanViewer {
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
   private dimensionHelper: DimensionHelper | null
+  private roomDrawHelper: RoomDrawHelper | null = null
   private roomDrawHelper: RoomDrawHelper | null = null
   private eventManager: EventManager | null
   private globalRotation: number | null
@@ -301,6 +305,13 @@ export class FloorPlanViewer {
         } else {
           console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
         }
+        // Only clear selection if not currently drawing a room
+        if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+          console.log('Empty stage area clicked, clearing selection.')
+          this.roomRenderer?.clearSelection()
+        } else {
+          console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
+        }
       }
     })
   }
@@ -314,6 +325,11 @@ export class FloorPlanViewer {
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
     this.roomRenderer.drawAll()
+    
+    // Enable room dragging if not currently drawing
+    if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+      this.roomRenderer.enableRoomDragging()
+    }
     
     // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
@@ -584,6 +600,71 @@ export class FloorPlanViewer {
     return this.stage?.scaleX() || 1.0
   }
 
+  /**
+   * Cập nhật đơn vị đo của lưới (mm per cell)
+   */
+  setGridUnit(unit: number): void {
+    this.gridHelper?.setGridUnit(unit)
+  }
+
+  /**
+   * Lấy đơn vị đo hiện tại (mm per cell)
+   */
+  getGridUnit(): number {
+    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_UNIT
+  }
+
+  /**
+   * Zoom methods
+   */
+  zoomIn(): void {
+    if (!this.stage) return
+    const currentScale = this.stage.scaleX()
+    const newScale = Math.min(ViewerConfig.ZOOM.MAX_SCALE, currentScale * 1.2)
+    this.setZoom(newScale)
+  }
+
+  zoomOut(): void {
+    if (!this.stage) return
+    const currentScale = this.stage.scaleX()
+    const newScale = Math.max(ViewerConfig.ZOOM.MIN_SCALE, currentScale / 1.2)
+    this.setZoom(newScale)
+  }
+
+  zoomReset(): void {
+    this.setZoom(1.0)
+  }
+
+  setZoom(scale: number): void {
+    if (!this.stage) return
+    const center = {
+      x: this.stage.width() / 2,
+      y: this.stage.height() / 2
+    }
+    const oldScale = this.stage.scaleX()
+    const mousePointTo = {
+      x: (center.x - this.stage.x()) / oldScale,
+      y: (center.y - this.stage.y()) / oldScale,
+    }
+    this.stage.scale({ x: scale, y: scale })
+    const newPos = {
+      x: center.x - mousePointTo.x * scale,
+      y: center.y - mousePointTo.y * scale,
+    }
+    this.stage.position(newPos)
+    this.stage.batchDraw()
+    this.currentScale = scale
+
+    // Update dimensions if visible
+    if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+      this.dimensionHelper.updateDimensionScale(scale)
+    }
+  }
+
+  getZoom(): number {
+    return this.stage?.scaleX() || 1.0
+  }
+
   destroy(): void {
     // Xóa node-move listener để tránh memory leak
     if (this.nodeMoveListener) {
@@ -609,9 +690,140 @@ export class FloorPlanViewer {
     this.furnitureRenderer = null
     this.dimensionHelper = null
     this.roomDrawHelper = null
+    this.roomDrawHelper = null
 
     console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
+
+  // ========== ROOM DRAWING METHODS ==========
+
+  /**
+   * Enable room drawing mode
+   */
+  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG): void {
+    console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
+    
+    // Lazy initialize RoomDrawHelper
+    if (!this.roomDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error('Cannot initialize RoomDrawHelper: stage/layers not ready')
+        return
+      }
+      
+      this.roomDrawHelper = new RoomDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+      
+      // Listen for room drawn events
+      this.eventBus.on('room-drawn', (payload: CreatedRoomPayload) => {
+        this.handleRoomDrawn(payload)
+      })
+      
+      console.log('RoomDrawHelper initialized')
+    }
+
+    // Disable stage dragging and room dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false)
+    }
+    
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+
+    this.roomDrawHelper.enable(mode)
+  }
+
+  /**
+   * Disable room drawing mode
+   */
+  public disableRoomDrawing(): void {
+    console.log('FloorPlanViewer: Disabling room drawing mode')
+    this.roomDrawHelper?.disable()
+
+    // Re-enable stage dragging and room dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+    
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Set drawing mode
+   */
+  public setDrawMode(mode: DrawMode): void {
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable()
+      this.roomDrawHelper.enable(mode)
+    }
+  }
+
+  /**
+   * Get current drawing mode
+   */
+  public getDrawMode(): DrawMode {
+    return this.roomDrawHelper?.getCurrentMode() || DrawMode.NONE
+  }
+
+  /**
+   * Finish drawing (for point mode)
+   */
+  public finishDrawing(): void {
+    this.roomDrawHelper?.finishDrawing()
+  }
+
+  /**
+   * Cancel current drawing
+   */
+  public cancelDrawing(): void {
+    this.roomDrawHelper?.cancelDrawing()
+  }
+
+  /**
+   * Undo last point (for point mode)
+   */
+  public undoLastPoint(): void {
+    this.roomDrawHelper?.undoLastPoint()
+  }
+
+  /**
+   * Check if currently drawing
+   */
+  public isDrawing(): boolean {
+    return this.roomDrawHelper?.isCurrentlyDrawing() || false
+  }
+
+  /**
+   * Get current points count
+   */
+  public getCurrentPointsCount(): number {
+    return this.roomDrawHelper?.getPointsCount() || 0
+  }
+
+  /**
+   * Get room draw helper instance
+   */
+  public getRoomDrawHelper(): RoomDrawHelper | null {
+    return this.roomDrawHelper
+  }
+
+  /**
+   * Handle room drawn event
+   */
+  private handleRoomDrawn(payload: CreatedRoomPayload): void {
+    console.log('FloorPlanViewer: Room drawn', payload)
+    this.eventBus.emit('room-created', payload)
+  }
+}
+
+// Re-export DrawMode và CreatedRoomPayload để sử dụng trong components
+export { DrawMode }
+export type { CreatedRoomPayload }
 
   // ========== ROOM DRAWING METHODS ==========
 
