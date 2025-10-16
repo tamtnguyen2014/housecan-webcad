@@ -355,17 +355,24 @@ export class RoomDrawHelper {
    * Convert polygon to RawRoomData format
    */
   private convertToRawRoomData(polygon: Point[]): any {
-    // Calculate center of polygon
-    const centerX = polygon.reduce((sum, p) => sum + p.x, 0) / polygon.length
-    const centerY = polygon.reduce((sum, p) => sum + p.y, 0) / polygon.length
+    // For new room, transform should be at origin (0, 0)
+    // The polygon points will be relative to this origin
+    console.log('RoomDrawHelper: Creating new room transform at origin (0, 0)')
+    console.log('  Polygon points:', polygon)
 
-    // Create transform matrix (identity matrix with translation)
+    // Create transform matrix (identity matrix with translation at origin)
     const transform = new THREE.Matrix4()
-    transform.setPosition(centerX, 0, centerY) // Y=0 for 2D, Z=centerY for BIM coordinate system
+    transform.setPosition(0, 0, 0) // Origin at (0, 0, 0)
 
     // Convert transform to array
     const transformArray = new Array(16)
     transform.toArray(transformArray)
+
+    console.log('RoomDrawHelper: Transform matrix for new room:')
+    console.log('  Transform array:', transformArray)
+    console.log('  transform[12] (X position):', transformArray[12], '(should be 0)')
+    console.log('  transform[13] (Y position):', transformArray[13], '(should be 0)')
+    console.log('  transform[14] (Z position):', transformArray[14], '(should be 0)')
 
     // Create walls from polygon
     const walls = this.createWallsFromPolygon(polygon)

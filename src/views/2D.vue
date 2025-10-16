@@ -377,8 +377,15 @@ const handleRoomCreated = (payload) => {
     try {
       // Create Room instance from rawRoomData
       console.log('Creating new Room instance...')
+      console.log('RawRoomData transform:', payload.rawRoomData.transform)
+      console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
+      console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
+      
       const newRoom = new Room(payload.rawRoomData)
       console.log('New room created:', newRoom)
+      console.log('New room floors[0].transform:', newRoom.floors[0].transform)
+      console.log('New room floors[0].transform[12]:', newRoom.floors[0].transform.elements[12])
+      console.log('New room floors[0].transform[14]:', newRoom.floors[0].transform.elements[14])
 
       // Add to floor plan
       state.floorPlan.rooms.push(newRoom)
