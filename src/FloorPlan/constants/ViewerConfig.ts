@@ -108,9 +108,9 @@ export class ViewerConfig {
 
   public static get GRID(): GridConfig {
     return {
-      SIZE: 100, // Kích thước visual cố định (100 pixels per cell)
+      SIZE: 50, // Kích thước visual cố định (50 pixels per cell)
       AVAILABLE_UNITS: [900, 910, 1000], // Đơn vị: 900mm, 910mm, 1000mm per cell
-      DEFAULT_UNIT: 1000, // Mặc định 1000mm per cell (1m = 100 pixels)
+      DEFAULT_UNIT: 910, // Mặc định 910mm per cell (0.91m = 50 pixels)
     };
   }
 

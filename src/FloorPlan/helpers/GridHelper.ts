@@ -19,8 +19,8 @@ export class GridHelper {
   constructor(stage: Konva.Stage, gridUnit?: number) {
     this.eventBus = EventBus.getInstance();
     this.stage = stage;
-    this.gridVisualSize = ViewerConfig.GRID.SIZE; // 100 pixels per cell (cố định)
-    this.gridUnit = gridUnit || ViewerConfig.GRID.DEFAULT_UNIT; // 1000mm per cell (default)
+    this.gridVisualSize = ViewerConfig.GRID.SIZE; // 50 pixels per cell (cố định)
+    this.gridUnit = gridUnit || ViewerConfig.GRID.DEFAULT_UNIT; // 910mm per cell (default)
     this.init();
   }
 
