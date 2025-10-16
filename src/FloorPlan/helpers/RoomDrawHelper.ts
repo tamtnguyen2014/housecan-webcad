@@ -334,7 +334,7 @@ export class RoomDrawHelper {
     }
 
     const rawRoomData = this.convertToRawRoomData(polygon)
-    
+    console.log('RoomDrawHelper: Raw room data:', rawRoomData)
     const payload: CreatedRoomPayload = {
       mode: this.currentMode,
       polygon,
@@ -383,7 +383,7 @@ export class RoomDrawHelper {
         parentIdentifier: `room_${Date.now()}`,
         transform: transformArray,
         dimensions: [0, 0, 0], // Floor doesn't need specific dimensions
-        polygonCorners: polygon.map(p => [p.x, 0, p.y]) // Convert to 3D coordinates
+        polygonCorners: polygon.map(p => [p.x, p.y, 0]) // Convert to 3D coordinates
       }],
       walls: walls
     }
