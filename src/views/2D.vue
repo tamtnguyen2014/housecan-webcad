@@ -358,6 +358,7 @@ const handleRoomCreated = (payload) => {
       // Create Room instance from rawRoomData
       console.log('Creating new Room instance...')
       const newRoom = new Room(payload.rawRoomData)
+      console.log('rawRoomData:', payload.rawRoomData)
       console.log('New room created:', newRoom)
 
       // Add to floor plan
@@ -778,7 +779,7 @@ const cancelDeleteWallMode = () => {
                   Chọn Chế Độ Vẽ Phòng
                 </div>
                 <el-button @click="enableDragMode" size="small" type="primary" class="w-full">
-                  🖱️ Vẽ Kéo Thả (Rectangle)
+                  🖱️ Vẽ Kéo Thả (Polygon)
                 </el-button>
                 <el-button @click="enablePointMode" size="small" type="success" class="w-full">
                   📍 Vẽ Chấm Điểm (Polygon)
@@ -814,7 +815,7 @@ const cancelDeleteWallMode = () => {
           <div v-if="state.isDrawingRoom" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
             <div class="flex items-center space-x-4">
               <span v-if="state.drawMode === 'drag'" class="text-sm font-semibold">
-                🖱️ Chế Độ Kéo Thả: Click và kéo chuột để vẽ phòng hình chữ nhật
+                🖱️ Chế Độ Kéo Thả: Click và kéo chuột để vẽ phòng polygon
               </span>
               <span v-else-if="state.drawMode === 'point'" class="text-sm font-semibold">
                 📍 Chế Độ Chấm Điểm: Click để đặt điểm (tối thiểu 3 điểm), Double-click để hoàn thành

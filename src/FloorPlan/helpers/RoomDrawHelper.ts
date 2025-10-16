@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 export enum DrawMode {
   NONE = 'none',
-  DRAG = 'drag',      // Kéo thả - vẽ rectangle
+  DRAG = 'drag',      // Kéo thả - vẽ polygon
   POINT = 'point'     // Chấm điểm - vẽ polygon
 }
 
@@ -228,13 +228,19 @@ export class RoomDrawHelper {
     const width = currentPos.x - this.startPoint.x
     const height = currentPos.y - this.startPoint.y
 
+    console.log('RoomDrawHelper: updateDragPreview:')
+    console.log('  startPoint:', this.startPoint)
+    console.log('  currentPos:', currentPos)
+    console.log('  calculated width:', width)
+    console.log('  calculated height:', height)
+
     this.previewShape.width(width)
     this.previewShape.height(height)
     this.layer.batchDraw()
   }
 
   /**
-   * Complete drag mode
+   * Complete drag mode - Convert rectangle to polygon
    */
   private completeDragMode(): void {
     if (!this.startPoint || !this.previewShape || !(this.previewShape instanceof Konva.Rect)) {
@@ -242,14 +248,31 @@ export class RoomDrawHelper {
     }
 
     const rect = this.previewShape
+    
+    // Log rectangle properties để debug
+    console.log('RoomDrawHelper: Rectangle properties:')
+    console.log('  rect.x():', rect.x())
+    console.log('  rect.y():', rect.y())
+    console.log('  rect.width():', rect.width())
+    console.log('  rect.height():', rect.height())
+    console.log('  startPoint:', this.startPoint)
+    
+    // Calculate actual start and end points based on rectangle bounds
+    const startX = Math.min(rect.x(), rect.x() + rect.width())
+    const endX = Math.max(rect.x(), rect.x() + rect.width())
+    const startY = Math.min(rect.y(), rect.y() + rect.height())
+    const endY = Math.max(rect.y(), rect.y() + rect.height())
+    
+    // Create rectangle polygon in correct order (clockwise)
     const polygon: Point[] = [
-      { x: rect.x(), y: rect.y() },
-      { x: rect.x() + rect.width(), y: rect.y() },
-      { x: rect.x() + rect.width(), y: rect.y() + rect.height() },
-      { x: rect.x(), y: rect.y() + rect.height() }
+      { x: startX, y: startY },     // Top-left
+      { x: endX, y: startY },       // Top-right
+      { x: endX, y: endY },         // Bottom-right
+      { x: startX, y: endY }        // Bottom-left
     ]
 
     console.log('RoomDrawHelper: Drag mode completed, polygon:', polygon)
+    console.log('RoomDrawHelper: Rectangle bounds - startX:', startX, 'endX:', endX, 'startY:', startY, 'endY:', endY)
     this.completeDrawing(polygon)
   }
 
@@ -356,6 +379,7 @@ export class RoomDrawHelper {
    */
   private convertToRawRoomData(polygon: Point[]): any {
     // Calculate center of polygon
+    console.log('convertToRawRoomData', polygon)
     const centerX = polygon.reduce((sum, p) => sum + p.x, 0) / polygon.length
     const centerY = polygon.reduce((sum, p) => sum + p.y, 0) / polygon.length
 
@@ -383,7 +407,7 @@ export class RoomDrawHelper {
         parentIdentifier: `room_${Date.now()}`,
         transform: transformArray,
         dimensions: [0, 0, 0], // Floor doesn't need specific dimensions
-        polygonCorners: polygon.map(p => [p.x, 0, p.y]) // Convert to 3D coordinates
+        polygonCorners: polygon.map(p => [p.x, p.y, 0]) // Convert to 3D coordinates: [X, Y, Z]
       }],
       walls: walls
     }

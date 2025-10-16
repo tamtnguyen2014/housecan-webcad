@@ -54,6 +54,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.data.forEach(room => {
       if (room.polygon && room.polygon.length > 0) {
         this.drawSingleRoom(room)
+        console.log('drawSingleRoom', room)
       }
     })
     this.selectedIds.forEach(roomId => this._applyHighlight(roomId))
@@ -61,7 +62,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   private drawSingleRoom(room: RoomData): void {
-
     let konvaPosition = { x: 0, y: 0 };
 
     if (room.transform && room.transform.length === 16) {
