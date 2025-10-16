@@ -15,7 +15,7 @@ import { EventBus } from './core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
-const METERS_TO_PIXELS = 100
+const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
 
 interface FloorData {
   transform: number[]
@@ -106,6 +106,7 @@ export class FloorPlanViewer {
   private scale: number
   private mainLayer: Konva.Layer | null
   private nodeMoveListener: (() => void) | null = null  // ← THÊM MỚI: Lưu reference của listener
+  private resizeObserver: ResizeObserver | null = null  // ← THÊM MỚI: ResizeObserver
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance()
@@ -129,8 +130,16 @@ export class FloorPlanViewer {
     this.scale = METERS_TO_PIXELS
     this.mainLayer = null
 
+    // Debug: Log zoom config
+    console.log('FloorPlanViewer: Zoom config loaded:', {
+      STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
+      MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
+      MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE
+    });
+
     this.init()
     this.addStageClickListener()
+    this.setupResizeObserver()
   }
 
   private init(): void {
@@ -213,11 +222,18 @@ export class FloorPlanViewer {
       }
       this.stage!.position(newPos)
       this.stage!.batchDraw()
+      this.currentScale = newScale
+
+      // Redraw grid after zoom
+      this.gridHelper?.drawGrid()
 
       // Update dimension scale immediately after zoom
       if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
         this.dimensionHelper.updateDimensionScale(newScale)
       }
+
+      // Emit zoom event để update UI
+      this.eventBus.emit('zoom-changed', { scale: newScale, percentage: Math.round(newScale * 100) })
     })
   }
 
@@ -228,6 +244,27 @@ export class FloorPlanViewer {
         this.dimensionHelper.updateDimensionScale(this.currentScale)
       }
     })
+  }
+
+  private setupResizeObserver(): void {
+    if (!this.container) return
+
+    this.resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect
+        if (this.stage && (width > 0 && height > 0)) {
+          this.stage.size({ width, height })
+          this.stage.batchDraw()
+          
+          // Redraw grid after resize
+          this.gridHelper?.drawGrid()
+          
+          console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
+        }
+      }
+    })
+
+    this.resizeObserver.observe(this.container)
   }
 
   loadData(flattenedData: FloorPlanData): void {
@@ -473,24 +510,42 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Zoom methods
+   * Zoom methods với step cố định
    */
   zoomIn(): void {
     if (!this.stage) return
     const currentScale = this.stage.scaleX()
-    const newScale = Math.min(ViewerConfig.ZOOM.MAX_SCALE, currentScale * 1.2)
+    const stepPercentage = ViewerConfig.ZOOM.STEP_PERCENTAGE
+    const currentPercentage = Math.round(currentScale * 100)
+    const newPercentage = Math.min(ViewerConfig.ZOOM.MAX_SCALE * 100, currentPercentage + stepPercentage)
+    const newScale = newPercentage / 100
+    
+    console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
+    console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
+    
     this.setZoom(newScale)
   }
 
   zoomOut(): void {
     if (!this.stage) return
     const currentScale = this.stage.scaleX()
-    const newScale = Math.max(ViewerConfig.ZOOM.MIN_SCALE, currentScale / 1.2)
+    const stepPercentage = ViewerConfig.ZOOM.STEP_PERCENTAGE
+    const currentPercentage = Math.round(currentScale * 100)
+    const newPercentage = Math.max(ViewerConfig.ZOOM.MIN_SCALE * 100, currentPercentage - stepPercentage)
+    const newScale = newPercentage / 100
+    
+    console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
+    console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
+    
     this.setZoom(newScale)
   }
 
   zoomReset(): void {
     this.setZoom(1.0)
+  }
+
+  zoomToFit(): void {
+    this.fitToScreen()
   }
 
   setZoom(scale: number): void {
@@ -513,10 +568,16 @@ export class FloorPlanViewer {
     this.stage.batchDraw()
     this.currentScale = scale
 
+    // Redraw grid after zoom
+    this.gridHelper?.drawGrid()
+
     // Update dimensions if visible
     if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
       this.dimensionHelper.updateDimensionScale(scale)
     }
+
+    // Emit zoom event để update UI
+    this.eventBus.emit('zoom-changed', { scale, percentage: Math.round(scale * 100) })
   }
 
   getZoom(): number {
@@ -528,6 +589,12 @@ export class FloorPlanViewer {
     if (this.nodeMoveListener) {
       this.eventBus.off('node-move', this.nodeMoveListener)
       this.nodeMoveListener = null
+    }
+
+    // Cleanup ResizeObserver
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect()
+      this.resizeObserver = null
     }
 
     this.dimensionHelper?.hideDimensions()

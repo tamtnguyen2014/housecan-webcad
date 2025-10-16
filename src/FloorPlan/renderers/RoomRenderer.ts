@@ -12,17 +12,18 @@ import {
 } from '../../types'
 import { MathUtils } from '../utils/MathUtils'
 import { BaseRenderer } from './BaseRenderer'
+import { ViewerConfig } from '../constants/ViewerConfig'
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
 const ROOM_BORDER_COLOR = '#00bcd4'
 const ROOM_HIGHLIGHT_COLOR = '#ffeb3b'
 const ROOM_NAME = 'room-shape'
 
-// Wall styling constants
-const WALL_COLOR = '#333333';
-const WALL_THICKNESS = 3;
-const WALL_NODE_COLOR = '#ff6b6b';
-const WALL_NODE_RADIUS = 4;
+// Wall styling constants - sử dụng ViewerConfig
+const WALL_COLOR = ViewerConfig.COLORS.WALL;
+const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
+const WALL_NODE_COLOR = ViewerConfig.COLORS.NODE.FILL;
+const WALL_NODE_RADIUS = ViewerConfig.RENDERING.NODE_RADIUS;
 
 
 export class RoomRenderer extends BaseRenderer<RoomData> {

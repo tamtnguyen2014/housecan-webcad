@@ -118,6 +118,12 @@ onMounted(async () => {
   // Listen for room-created event
   viewer.eventBus.on('room-created', handleRoomCreated)
   
+  // Listen for zoom changes để update UI
+  viewer.eventBus.on('zoom-changed', (payload) => {
+    state.currentZoom = payload.scale
+    console.log(`Zoom changed to: ${payload.percentage}%`)
+  })
+  
   if (state.isAutoLoad) {
    const jsonData = await loadScanData()
     if (jsonData) {
@@ -126,6 +132,13 @@ onMounted(async () => {
       viewer.loadData(flattenedData);
     }
     viewer.render();
+    
+    // Reset zoom to 80% after render (better overview)
+    setTimeout(() => {
+      viewer.setZoom(0.8);
+      state.currentZoom = 0.8;
+      console.log('Zoom reset to 80% after load');
+    }, 100);
   }
 })
 
@@ -163,6 +176,13 @@ const handleChooseFile = (uploadFile) => {
         const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
         viewer.loadData(flattenedData);
         viewer.render();
+        
+        // Reset zoom to 80% after render (better overview)
+        setTimeout(() => {
+          viewer.setZoom(0.8);
+          state.currentZoom = 0.8;
+          console.log('Zoom reset to 80% after file upload');
+        }, 100);
       }
     }, 100)
   }
@@ -422,7 +442,7 @@ const handleZoomReset = () => {
 
 const handleZoomToFit = () => {
   if (viewer) {
-    viewer.fitToScreen();
+    viewer.zoomToFit();
     state.currentZoom = viewer.getZoom();
     console.log('Zoomed to fit');
   }
