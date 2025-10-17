@@ -334,6 +334,7 @@ export class RoomDrawHelper {
     }
 
     const rawRoomData = this.convertToRawRoomData(polygon)
+    console.log('RoomDrawHelper: Raw room data transform:', rawRoomData.transform)
     console.log('RoomDrawHelper: Raw room data:', rawRoomData)
     const payload: CreatedRoomPayload = {
       mode: this.currentMode,

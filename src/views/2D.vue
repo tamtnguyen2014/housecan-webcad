@@ -415,19 +415,29 @@ const handleRoomCreated = (payload) => {
       console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
       console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
       
-      const newRoom = new Room(payload.rawRoomData)
+      const newRoom = new Room(payload.rawRoomData, 0) // Thêm rotation = 0
       console.log('New room created:', newRoom)
       console.log('New room floors[0].transform:', newRoom.floors[0].transform)
-      console.log('New room floors[0].transform[12]:', newRoom.floors[0].transform.elements[12])
-      console.log('New room floors[0].transform[14]:', newRoom.floors[0].transform.elements[14])
+      console.log('New room floors[0].transform.elements:', newRoom.floors[0].transform.elements)
+      console.log('New room floors[0].transform.elements[12]:', newRoom.floors[0].transform.elements[12])
+      console.log('New room floors[0].transform.elements[14]:', newRoom.floors[0].transform.elements[14])
 
       // Add to floor plan
+      console.log('Before adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+      
       state.floorPlan.rooms.push(newRoom)
-      console.log('Room added to floor plan. Total rooms:', state.floorPlan.rooms.length)
+      
+      console.log('After adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+      console.log('New room added successfully:', { id: newRoom.id, name: newRoom.name })
 
       // Update viewer
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-      console.log('Flattened data:', flattenedData)
+      console.log('Flattened data rooms count:', flattenedData.rooms.length)
+      console.log('Flattened data rooms list:', flattenedData.rooms.map(r => ({ id: r.id, name: r.name })))
+      console.log('Last room in flattened data:', flattenedData.rooms[flattenedData.rooms.length - 1])
+      
       viewer.updateData(flattenedData)
       viewer.render(true)
 
