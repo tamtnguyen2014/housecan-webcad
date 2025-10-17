@@ -4,7 +4,7 @@ import { ArchitecturalElement } from './ArchitecturalElement'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
 import { RawRoomData, RoomStatus } from '../../types'
-
+import { MathUtils } from '../utils/MathUtils'
 export class Room {
   id: string
   name: string
@@ -17,21 +17,38 @@ export class Room {
   furniture: Furniture[]
   floors: Floor[]
   displayPolygon: THREE.Vector2[]
-  zIndex: number
+  rotation: number
 
-  constructor(data: RawRoomData) {
+  constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4()
     this.name = data.sections?.[0]?.label || 'Unnamed Room'
     this.story = data.story || ''
     this.status = 'active'
-    this.zIndex = 0
-
-    this.walls = data.walls ? data.walls.map((w: any) => new Wall(w)) : []
-    this.doors = data.doors ? data.doors.map((d: any) => new Door(d)) : []
-    this.windows = data.windows ? data.windows.map((w: any) => new Window(w)) : []
-    this.openings = data.openings ? data.openings.map((o: any) => new Opening(o)) : []
-    this.furniture = data.objects ? data.objects.map((o: any) => new Furniture(o)) : []
-    this.floors = data.floors ? data.floors.map((f: any) => new Floor(f)) : []
+    this.rotation= rotation
+    this.walls = data.walls ? data.walls.map((w: any) => {
+      w.transform = MathUtils.rotateMatrix(w.transform, rotation)
+      return new Wall(w)
+    }) : []
+    this.doors = data.doors ? data.doors.map((d: any) => { 
+       d.transform = MathUtils.rotateMatrix(d.transform, rotation)
+      return new Door(d) 
+    }) : []
+    this.windows = data.windows ? data.windows.map((w: any) => { 
+       w.transform = MathUtils.rotateMatrix(w.transform, rotation)
+      return new Window(w) 
+    }) : []
+    this.openings = data.openings ? data.openings.map((o: any) => { 
+       o.transform = MathUtils.rotateMatrix(o.transform, rotation)
+      return new Opening(o) 
+    }) : []
+    this.furniture = data.objects ? data.objects.map((o: any) => { 
+       o.transform = MathUtils.rotateMatrix(o.transform, rotation)
+      return new Furniture(o) 
+    }) : []
+    this.floors = data.floors ? data.floors.map((f: any) => { 
+       f.transform = MathUtils.rotateMatrix(f.transform, rotation)
+      return new Floor(f) 
+    }) : []
     this.displayPolygon = this.floors.length > 0 ? this.floors[0].get2DPolygon() : []
   }
 
@@ -111,7 +128,7 @@ export class Room {
     }
 
     // Tạo phòng mới từ dữ liệu đã duplicate
-    const duplicatedRoom = new Room(duplicatedData)
+    const duplicatedRoom = new Room(duplicatedData, this.rotation)
 
     // Không cần gọi move() nữa vì đã dịch chuyển polygonCorners ở trên
     // duplicatedRoom.move(offset)  // ← COMMENT OUT để tránh dịch chuyển 2 lần

@@ -92,6 +92,40 @@ onMounted(async () => {
       state.floorPlan.moveRoom(roomId, delta);
     }
   });
+  
+  // Handle rooms-dragged event (plural - emitted after drag ends)
+  viewer.eventBus.on('rooms-dragged', (payload) => {
+    if (state.floorPlan) {
+      payload.forEach((draggedRoom) => {
+        // Update the room's transform in the model
+        const room = state.floorPlan.getRoomById(draggedRoom.roomId);
+        if (room && room.floors[0]) {
+          // Get current transform and update position
+          const transform = room.floors[0].transform.toArray();
+          transform[12] += draggedRoom.delta.x;
+          transform[14] += draggedRoom.delta.y;
+          state.floorPlan.updateRoomTransform(draggedRoom.roomId, transform);
+        }
+      });
+      console.log('Rooms transforms updated after drag');
+    }
+  });
+  
+  // Handle room-resized event
+  viewer.eventBus.on('room-resized', (payload) => {
+    if (state.floorPlan) {
+      const success = state.floorPlan.updateRoomGeometry(
+        payload.roomId,
+        payload.newPolygon,
+        payload.newCenter,
+        payload.newTransform
+      );
+      if (success) {
+        console.log(`Room ${payload.roomId} geometry updated after resize`);
+      }
+    }
+  });
+  
   viewer.eventBus.on('room-context-menu', (payload) => {
     state.contextMenu.visible = true;
     state.contextMenu.top = payload.top;
