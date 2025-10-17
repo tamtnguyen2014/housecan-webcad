@@ -1,5 +1,6 @@
 import Konva from 'konva'
 import { ViewerConfig } from '../constants/ViewerConfig'
+import * as THREE from 'three'
 
 interface Point {
   x: number
@@ -110,9 +111,9 @@ export class MathUtils {
    */
   static extractTransformData(transform: number[] | Float32Array): TransformData {
     return {
-      posX: transform[12] * 100, // Vị trí X (chuyển từ m sang cm)
-      posY: transform[13] * 100, // Vị trí Y (thêm góc y, chuyển từ m sang cm)
-      posZ: -transform[14] * 100, // Vị trí Z (đảo chiều Y)
+      posX: transform[12] , // Vị trí X (chuyển từ m sang cm)
+      posY: transform[13] , // Vị trí Y (thêm góc y, chuyển từ m sang cm)
+      posZ: -transform[14], // Vị trí Z (đảo chiều Y)
       rotation: (Math.atan2(transform[8], transform[10]) * 180) / Math.PI, // Góc xoay
     }
   }
@@ -195,5 +196,15 @@ export class MathUtils {
 
     // Kiểm tra xem giao điểm có nằm trên cả 2 đoạn thẳng không
     return ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1
+  }
+  static rotateMatrix(matrixArray: number[], rotation: number): number[] {
+    const originalMatrix = new THREE.Matrix4().fromArray(matrixArray)
+    const rotationMatrix = new THREE.Matrix4()
+    const angleInRadians = THREE.MathUtils.degToRad(rotation)
+    rotationMatrix.makeRotationY(angleInRadians)
+
+    const newMatrix = new THREE.Matrix4()
+    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix)
+    return newMatrix.toArray()
   }
 }

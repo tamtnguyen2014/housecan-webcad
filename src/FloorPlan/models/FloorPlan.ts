@@ -6,7 +6,7 @@ import { ArchitecturalElement } from './ArchitecturalElement'
 import { RawRoomData } from '../../types'
 import { JsonData, FlattenedData, Delta } from '@/types/Data'
 import { Wall } from './RoomElements'
-
+import { MathUtils } from '../utils/MathUtils'
 
 export class FloorPlan {
   rooms: Room[]
@@ -20,7 +20,13 @@ export class FloorPlan {
   static fromJson(jsonData: JsonData): FloorPlan {
     const plan = new FloorPlan()
     plan.version = jsonData.version
-    plan.rooms = jsonData.rooms ? jsonData.rooms.map(roomData => new Room(roomData)) : []
+    const floor = jsonData.rooms? jsonData.rooms[0].floors[0] : null;
+    const rotation = MathUtils.getRotationFromMatrix(floor.transform)
+    console.log(rotation)
+    plan.rooms = jsonData.rooms ? jsonData.rooms.map(roomData => {
+
+      return new Room(roomData,rotation)
+    }) : []
     return plan
   }
 
@@ -58,7 +64,7 @@ export class FloorPlan {
       story: roomA.story // Assume same story
     }
 
-    const newRoom = new Room(combinedElementsData)
+    const newRoom = new Room(combinedElementsData, roomA.rotation)
     newRoom.status = 'active' // The merged room is active
     this.rooms.push(newRoom)
 
@@ -243,6 +249,49 @@ export class FloorPlan {
     console.log('Area difference:', Number((newArea - originalArea).toFixed(2)));
 
     return duplicatedRoom;
+  }
+
+  /**
+   * Update room transform after drag operation
+   * @param roomId - ID of the room to update
+   * @param newTransform - New transform matrix (16-element array)
+   */
+  public updateRoomTransform(roomId: string, newTransform: number[]): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room || !room.floors[0]) {
+      console.warn(`Room ${roomId} or its floor not found for transform update.`);
+      return false;
+    }
+
+    // Update the floor's transform matrix
+    room.floors[0].transform.fromArray(newTransform);
+    console.log(`Updated transform for room "${room.name}" (ID: ${roomId})`);
+    return true;
+  }
+
+  /**
+   * Update room polygon and transform after resize operation
+   * @param roomId - ID of the room to update
+   * @param newPolygon - New polygon points
+   * @param newCenter - New center point
+   * @param newTransform - New transform matrix
+   */
+  public updateRoomGeometry(roomId: string, newPolygon: { x: number, y: number }[], newCenter: { x: number, y: number }, newTransform: number[]): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room || !room.floors[0]) {
+      console.warn(`Room ${roomId} or its floor not found for geometry update.`);
+      return false;
+    }
+
+    // Update the floor's polygon corners
+    // Convert from 2D {x, y} to 3D [x, y, z] format
+    room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
+
+    // Update the floor's transform matrix
+    room.floors[0].transform.fromArray(newTransform);
+
+    console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
+    return true;
   }
 
   // Helper method để tính diện tích polygon
