@@ -1,12 +1,12 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import { Room } from './Room'
 import * as THREE from 'three'
-import { RoomRenderer } from '../renderers/RoomRenderer'
+import { RoomRenderer } from '../../presentation/renderers/RoomRenderer'
 import { ArchitecturalElement } from './ArchitecturalElement'
-import { RawRoomData } from '../../types'
+import { RawRoomData } from '../../../types'
 import { JsonData, FlattenedData, Delta } from '@/types/Data'
 import { Wall } from './RoomElements'
-import { MathUtils } from '../utils/MathUtils'
+import { MathUtils } from '../../utils/MathUtils'
 
 export class FloorPlan {
   rooms: Room[]
@@ -22,7 +22,6 @@ export class FloorPlan {
     plan.version = jsonData.version
     const floor = jsonData.rooms? jsonData.rooms[0].floors[0] : null;
     const rotation = MathUtils.getRotationFromMatrix(floor.transform)
-    console.log(rotation)
     plan.rooms = jsonData.rooms ? jsonData.rooms.map(roomData => {
 
       return new Room(roomData,rotation)
@@ -265,7 +264,6 @@ export class FloorPlan {
 
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
-    console.log(`Updated transform for room "${room.name}" (ID: ${roomId})`);
     return true;
   }
 

@@ -1,6 +1,6 @@
 // src/FloorPlan/helpers/RoomDrawHelper.ts
 import Konva from 'konva'
-import { EventBus } from '../core/EventBus'
+import {EventBus} from '@/FloorPlan/core/EventBus'
 import * as THREE from 'three'
 
 export enum DrawMode {
@@ -357,8 +357,6 @@ export class RoomDrawHelper {
   private convertToRawRoomData(polygon: Point[]): any {
     // For new room, transform should be at origin (0, 0)
     // The polygon points will be relative to this origin
-    console.log('RoomDrawHelper: Creating new room transform at origin (0, 0)')
-    console.log('  Polygon points:', polygon)
 
     // Create transform matrix (identity matrix with translation at origin)
     const transform = new THREE.Matrix4()
@@ -368,11 +366,6 @@ export class RoomDrawHelper {
     const transformArray = new Array(16)
     transform.toArray(transformArray)
 
-    console.log('RoomDrawHelper: Transform matrix for new room:')
-    console.log('  Transform array:', transformArray)
-    console.log('  transform[12] (X position):', transformArray[12], '(should be 0)')
-    console.log('  transform[13] (Y position):', transformArray[13], '(should be 0)')
-    console.log('  transform[14] (Z position):', transformArray[14], '(should be 0)')
 
     // Create walls from polygon
     const walls = this.createWallsFromPolygon(polygon)

@@ -1,19 +1,19 @@
 import Konva from 'konva'
 import * as THREE from 'three'
-import { EventManager } from './core/EventManager'
-import { Stage } from './core/Stage'
+import { EventManager } from '../core/EventManager'
+import { Stage } from '../core/Stage'
 import { GridHelper } from './helpers/GridHelper'
 import { WallRenderer } from './renderers/WallRenderer'
-import { MathUtils } from './utils/MathUtils'
+import { MathUtils } from '../utils/MathUtils'
 import { DoorRenderer } from './renderers/DoorRenderer'
 import { WindowRenderer } from './renderers/WindowRenderer'
 import { OpeningRenderer } from './renderers/OpeningRenderer'
 import { FurnitureRenderer } from './renderers/FurnitureRenderer'
 import { DimensionHelper } from './helpers/DimensionHelper'
-import { ViewerConfig } from './constants/ViewerConfig'
-import { EventBus } from './core/EventBus'
+import { ViewerConfig } from '../constants/ViewerConfig'
+import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
-import { RoomData, Point } from '../types'
+import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
 
 const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
@@ -321,7 +321,6 @@ export class FloorPlanViewer {
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
     this.roomRenderer.drawAll()
     
-    // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging()
     }
@@ -334,12 +333,10 @@ export class FloorPlanViewer {
 
     this.setupDimensionHelper()
 
-    // Xóa listener cũ nếu tồn tại để tránh memory leak
     if (this.nodeMoveListener) {
       this.eventBus.off('node-move', this.nodeMoveListener)
     }
 
-    // Tạo listener mới và lưu reference
     this.nodeMoveListener = () => {
       this.dimensionHelper?.updateDimensions()
     }

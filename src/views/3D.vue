@@ -186,8 +186,6 @@ const updateObjectTransform = (object) => {
   if (object.userData.originalData) {
     const matrix = object.matrixWorld.clone()
     object.userData.originalData.transform = matrix.toArray()
-
-    console.log('Updated transform matrix:', object.userData.originalData.transform)
   }
 }
 

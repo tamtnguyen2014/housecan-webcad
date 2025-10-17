@@ -3,8 +3,8 @@ import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements'
 import { ArchitecturalElement } from './ArchitecturalElement'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
-import { RawRoomData, RoomStatus } from '../../types'
-import { MathUtils } from '../utils/MathUtils'
+import { RawRoomData, RoomStatus } from '../../../types'
+import { MathUtils } from '../../utils/MathUtils'
 export class Room {
   id: string
   name: string

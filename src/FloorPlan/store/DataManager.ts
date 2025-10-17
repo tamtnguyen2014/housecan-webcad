@@ -18,9 +18,6 @@ export class DataManager {
     }
   }
 
-  /**
-   * Get singleton instance
-   */
   static getInstance(): DataManager {
     if (!DataManager.instance) {
       DataManager.instance = new DataManager()
@@ -28,39 +25,24 @@ export class DataManager {
     return DataManager.instance
   }
 
-  /**
-   * Set giá trị cho một key trong state
-   */
   setState<T>(key: string, value: T): void {
     this.state[key] = value
   }
 
-  /**
-   * Lấy giá trị của một key từ state
-   */
   getState<T>(key: string): T | undefined {
     return this.state[key] as T | undefined
   }
 
-  /**
-   * Xóa một key khỏi state
-   */
   removeState(key: string): void {
     delete this.state[key]
   }
 
-  /**
-   * Xóa toàn bộ state
-   */
   clearState(): void {
     this.state = {
       outerWalls: {},
     }
   }
 
-  /**
-   * Lấy toàn bộ state
-   */
   getAllState(): Readonly<DataState> {
     return { ...this.state }
   }

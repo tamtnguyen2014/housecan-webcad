@@ -3,8 +3,8 @@ import IconVector from '@/components/icons/IconVector.vue'
 import IconEquipment from '@/components/icons/IconEquipment.vue'
 import IconClose from '@/components/icons/IconClose.vue'
 import { reactive, onMounted, watch } from 'vue'
-import { FloorPlanViewer, DrawMode } from '@/FloorPlan/FloorPlanViewer'
-import { FloorPlan, Room } from '@/FloorPlan/models/FloorPlan'
+import { FloorPlanViewer, DrawMode } from '@/FloorPlan/presentation/FloorPlanViewer'
+import { FloorPlan, Room } from '@/FloorPlan/domain/models/FloorPlan'
 import RoomContextMenu from '@/components/RoomContextMenu.vue'
 import { Upload, ArrowDown } from '@element-plus/icons-vue'
 
@@ -61,7 +61,18 @@ let viewer = null
 const handleChooseMenu = (menu) => {
   state.activeMenu = menu
 }
+
+// Flag to prevent watch from triggering during internal updates
+let isInternalUpdate = false
+
 watch(() => state.floorPlan, (newPlan) => {
+  // Skip update if it's an internal update (resize, drag, etc.)
+  if (isInternalUpdate) {
+    console.log('Skipping watch update - internal operation in progress')
+    isInternalUpdate = false
+    return
+  }
+  
   if (viewer && newPlan) {
     const flattenedData = newPlan.getFlattenedActiveElementsForViewer();
     viewer.updateData(flattenedData);
@@ -75,17 +86,14 @@ onMounted(async () => {
   // Set initial grid unit
   viewer.setGridUnit(state.gridUnit);
   state.currentZoom = viewer.getZoom();
-  console.log('Initial grid unit set to:', state.gridUnit, 'mm/cell');
 
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
-    console.log(`2D.vue: Room ${roomId} selected.`);
   });
   viewer.eventBus.on('room-deselected', (roomId) => {
     if (state.selectedRoomId === roomId) {
       state.selectedRoomId = null;
     }
-    console.log(`2D.vue: Room ${roomId} deselected.`);
   });
   viewer.eventBus.on('room-dragged', (roomId, delta) => {
     if (state.floorPlan) {
@@ -96,6 +104,7 @@ onMounted(async () => {
   // Handle rooms-dragged event (plural - emitted after drag ends)
   viewer.eventBus.on('rooms-dragged', (payload) => {
     if (state.floorPlan) {
+      isInternalUpdate = true // Prevent watch from triggering
       payload.forEach((draggedRoom) => {
         // Update the room's transform in the model
         const room = state.floorPlan.getRoomById(draggedRoom.roomId);
@@ -107,13 +116,14 @@ onMounted(async () => {
           state.floorPlan.updateRoomTransform(draggedRoom.roomId, transform);
         }
       });
-      console.log('Rooms transforms updated after drag');
+      
     }
   });
   
   // Handle room-resized event
   viewer.eventBus.on('room-resized', (payload) => {
     if (state.floorPlan) {
+      isInternalUpdate = true // Prevent watch from triggering
       const success = state.floorPlan.updateRoomGeometry(
         payload.roomId,
         payload.newPolygon,
@@ -122,6 +132,8 @@ onMounted(async () => {
       );
       if (success) {
         console.log(`Room ${payload.roomId} geometry updated after resize`);
+        // DO NOT call viewer.updateData() here - the renderer has already updated visuals
+        // The model is now in sync, no need to re-render
       }
     }
   });

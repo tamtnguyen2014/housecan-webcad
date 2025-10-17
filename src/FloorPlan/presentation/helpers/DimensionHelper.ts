@@ -1,8 +1,8 @@
 import Konva from 'konva'
-import { MathUtils } from '../utils/MathUtils'
-import { ViewerConfig } from '../constants/ViewerConfig'
-import { DataManager } from '../store/DataManager'
 
+import { DataManager } from '@/FloorPlan/store/DataManager'
+import { MathUtils } from '@/FloorPlan/utils/MathUtils'
+import { ViewerConfig } from '@/FloorPlan/constants/ViewerConfig'
 // Interfaces và Types
 interface Point {
   x: number
