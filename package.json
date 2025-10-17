@@ -1,0 +1,50 @@
+{
+  "name": "@housecan/webcad",
+  "version": "1.0.0",
+  "description": "WebCad - 2D Floor Plan Viewer and Editor",
+  "main": "dist/index.js",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rollup -c",
+    "build:watch": "rollup -c -w",
+    "clean": "rimraf dist",
+    "prebuild": "npm run clean",
+    "dev": "npm run build:watch"
+  },
+  "keywords": [
+    "floor-plan",
+    "2d",
+    "cad",
+    "viewer",
+    "editor",
+    "konva",
+    "typescript"
+  ],
+  "author": "HouseCan Team",
+  "license": "MIT",
+  "dependencies": {
+    "konva": "^9.2.0",
+    "three": "^0.158.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.5",
+    "@types/three": "^0.158.0",
+    "rimraf": "^5.0.5",
+    "rollup": "^4.9.1",
+    "rollup-plugin-dts": "^6.1.0",
+    "typescript": "^5.3.3"
+  },
+  "peerDependencies": {
+    "konva": "^9.0.0",
+    "three": "^0.158.0"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

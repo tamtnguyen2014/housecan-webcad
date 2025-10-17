@@ -1,0 +1,164 @@
+// src/modules/FloorPlan/models/Room.ts
+import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements';
+import { ArchitecturalElement } from './ArchitecturalElement';
+import { v4 as uuidv4 } from 'uuid';
+import * as THREE from 'three';
+import { RawRoomData, RoomStatus } from '../../types';
+import { MathUtils } from '../utils/MathUtils';
+export class Room {
+  id: string;
+  name: string;
+  story: string;
+  status: RoomStatus;
+  walls: Wall[];
+  doors: Door[];
+  windows: Window[];
+  openings: Opening[];
+  furniture: Furniture[];
+  floors: Floor[];
+  displayPolygon: THREE.Vector2[];
+  rotation: number;
+
+  constructor(data: RawRoomData, rotation: number) {
+    this.id = uuidv4();
+    this.name = data.sections?.[0]?.label || 'Unnamed Room';
+    this.story = data.story || '';
+    this.status = 'active';
+    this.rotation = rotation;
+    this.walls = data.walls
+      ? data.walls.map((w: any) => {
+          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          return new Wall(w);
+        })
+      : [];
+    this.doors = data.doors
+      ? data.doors.map((d: any) => {
+          d.transform = MathUtils.rotateMatrix(d.transform, rotation);
+          return new Door(d);
+        })
+      : [];
+    this.windows = data.windows
+      ? data.windows.map((w: any) => {
+          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          return new Window(w);
+        })
+      : [];
+    this.openings = data.openings
+      ? data.openings.map((o: any) => {
+          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          return new Opening(o);
+        })
+      : [];
+    this.furniture = data.objects
+      ? data.objects.map((o: any) => {
+          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          return new Furniture(o);
+        })
+      : [];
+    this.floors = data.floors
+      ? data.floors.map((f: any) => {
+          f.transform = MathUtils.rotateMatrix(f.transform, rotation);
+          return new Floor(f);
+        })
+      : [];
+    this.displayPolygon =
+      this.floors.length > 0 ? this.floors[0].get2DPolygon() : [];
+  }
+
+  getAllElements(): ArchitecturalElement[] {
+    return [
+      ...this.walls,
+      ...this.doors,
+      ...this.windows,
+      ...this.openings,
+      ...this.furniture,
+    ];
+  }
+
+  move(delta: THREE.Vector3): void {
+    this.getAllElements().forEach((element) => element.move(delta));
+    this.displayPolygon.forEach((p) =>
+      p.add(new THREE.Vector2(delta.x, delta.y))
+    );
+  }
+
+  getCenter(): THREE.Vector2 {
+    if (this.displayPolygon.length === 0) return new THREE.Vector2(0, 0);
+
+    let minX = Infinity,
+      minY = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity;
+
+    this.displayPolygon.forEach((p) => {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    });
+
+    return new THREE.Vector2((minX + maxX) / 2, (minY + maxY) / 2);
+  }
+
+  duplicate(
+    offset: THREE.Vector3 = new THREE.Vector3(100, 100, 0),
+    newName?: string
+  ): Room {
+    // Tạo dữ liệu mới cho phòng được duplicate
+    const duplicatedData: RawRoomData = {
+      walls: this.walls.map((wall) => ({
+        ...wall,
+        id: uuidv4(), // Tạo ID mới cho mỗi element
+        transform: wall.transform.toArray(),
+      })),
+      doors: this.doors.map((door) => ({
+        ...door,
+        id: uuidv4(),
+        transform: door.transform.toArray(),
+      })),
+      windows: this.windows.map((window) => ({
+        ...window,
+        id: uuidv4(),
+        transform: window.transform.toArray(),
+      })),
+      openings: this.openings.map((opening) => ({
+        ...opening,
+        id: uuidv4(),
+        transform: opening.transform.toArray(),
+      })),
+      objects: this.furniture.map((furniture) => ({
+        ...furniture,
+        id: uuidv4(),
+        transform: furniture.transform.toArray(),
+      })),
+      floors: this.floors.map((floor) => ({
+        ...floor,
+        id: uuidv4(),
+        polygonCorners: floor.polygonCorners.map((corner) => [
+          corner[0] + offset.x,
+          corner[1] + offset.y,
+          corner[2] + offset.z,
+        ]),
+        transform: floor.transform.toArray(),
+      })),
+      sections: [
+        {
+          label: newName || `${this.name}_copy`, // Sử dụng tên mới hoặc tên cũ + "_copy"
+        },
+      ],
+      story: this.story,
+    };
+
+    // Tạo phòng mới từ dữ liệu đã duplicate
+    const duplicatedRoom = new Room(duplicatedData, this.rotation);
+
+    // Không cần gọi move() nữa vì đã dịch chuyển polygonCorners ở trên
+    // duplicatedRoom.move(offset)  // ← COMMENT OUT để tránh dịch chuyển 2 lần
+
+    console.log(
+      `Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`
+    );
+
+    return duplicatedRoom;
+  }
+}
