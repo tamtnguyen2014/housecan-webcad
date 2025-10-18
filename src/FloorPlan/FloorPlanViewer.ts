@@ -625,8 +625,8 @@ export class FloorPlanViewer {
   /**
    * Enable room drawing mode
    */
-  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG): void {
-    console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
+  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG, roomType?: any): void {
+    console.log('FloorPlanViewer: Enabling room drawing mode:', mode, 'with room type:', roomType)
     
     // Lazy initialize RoomDrawHelper
     if (!this.roomDrawHelper) {
@@ -649,6 +649,11 @@ export class FloorPlanViewer {
       })
       
       console.log('RoomDrawHelper initialized')
+    }
+
+    // Set room type if provided
+    if (roomType) {
+      this.roomDrawHelper.setRoomType(roomType)
     }
 
     // Disable stage dragging and room dragging when drawing

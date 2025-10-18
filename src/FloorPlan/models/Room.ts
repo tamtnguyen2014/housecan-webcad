@@ -21,7 +21,8 @@ export class Room {
 
   constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4()
-    this.name = data.sections?.[0]?.label || 'Unnamed Room'
+    // Check if data.name exists first, then fallback to sections
+    this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room'
     this.story = data.story || ''
     this.status = 'active'
     this.rotation= rotation

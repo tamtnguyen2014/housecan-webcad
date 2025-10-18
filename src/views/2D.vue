@@ -54,6 +54,7 @@ const state = reactive({
   drawMode: 'none',
   isDrawingRoom: false,
   currentPoints: 0,
+  selectedRoomType: null,
 })
 
 let viewer = null
@@ -291,10 +292,59 @@ const menus = {
 
 const handleChooseObject = (type) => {
   state.rectangleType = type
+  
+  // If we're in room drawing main menu, handle room type selection
+  if (state.activeMenu === 'room-drawing-main-menu') {
+    const roomType = menus.room.find(room => room.key === type)
+    if (roomType) {
+      const roomTypeData = {
+        id: roomType.key,
+        name: roomType.name,
+        color: getRoomTypeColor(roomType.key),
+        icon: getRoomTypeIcon(roomType.key)
+      }
+      state.selectedRoomType = roomTypeData
+      console.log('Room type selected:', roomTypeData)
+
+      // Re-enable drawing mode with the new room type and current drawing mode
+      if (viewer && state.drawMode && state.selectedRoomType) {
+        viewer.enableRoomDrawing(state.drawMode, state.selectedRoomType)
+        state.isDrawingRoom = true
+        console.log(`Drawing mode re-enabled with mode: ${state.drawMode}, room type: ${state.selectedRoomType.name}`)
+      }
+    }
+  }
+  
   if (type === 'close') {
     state.activeMenu = ''
     state.rectangleType = ''
+    disableDrawMode() // Disable drawing when closing the menu
   }
+}
+
+// Helper functions to get room type color and icon
+const getRoomTypeColor = (key) => {
+  const colors = {
+    bedroom: '#e3f2fd',
+    living: '#f3e5f5', 
+    kitchen: '#fff3e0',
+    bathroom: '#e8f5e8',
+    office: '#f1f8e9',
+    storage: '#fafafa'
+  }
+  return colors[key] || '#f5f5f5'
+}
+
+const getRoomTypeIcon = (key) => {
+  const icons = {
+    bedroom: '🛏️',
+    living: '🛋️',
+    kitchen: '🍳', 
+    bathroom: '🚿',
+    office: '💼',
+    storage: '📦'
+  }
+  return icons[key] || '🏠'
 }
 const handleSelectRoomForMerge = () => {
   if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
@@ -345,25 +395,6 @@ const handleClearMergeSelection = () => {
 }
 
 // Room drawing handlers
-const enableDragMode = () => {
-  console.log('Enabling drag mode')
-  state.drawMode = 'drag'
-  state.isDrawingRoom = true
-  state.currentPoints = 0
-  if (viewer) {
-    viewer.enableRoomDrawing(DrawMode.DRAG)
-  }
-}
-
-const enablePointMode = () => {
-  console.log('Enabling point mode')
-  state.drawMode = 'point'
-  state.isDrawingRoom = true
-  state.currentPoints = 0
-  if (viewer) {
-    viewer.enableRoomDrawing(DrawMode.POINT)
-  }
-}
 
 const disableDrawMode = () => {
   console.log('Disabling draw mode')
@@ -399,8 +430,68 @@ const undoLastPoint = () => {
 }
 
 const handleCreateNewRoom = () => {
-  // Show drawing mode selection
-  state.activeMenu = 'room-drawing'
+  // Set default drawing mode and room type
+  state.drawMode = 'drag' // Default to drag mode
+  
+  // Find default room type (Bedroom) from existing menus.room
+  const defaultRoomKey = 'bedroom' // Assuming 'bedroom' is the key for Bedroom
+  const defaultRoomMenu = menus.room.find(room => room.key === defaultRoomKey)
+  
+  if (defaultRoomMenu) {
+    state.selectedRoomType = {
+      id: defaultRoomMenu.key,
+      name: defaultRoomMenu.name,
+      color: getRoomTypeColor(defaultRoomMenu.key),
+      icon: getRoomTypeIcon(defaultRoomMenu.key)
+    }
+    console.log('Default room type selected:', state.selectedRoomType)
+  } else {
+    // Fallback if 'bedroom' key is not found
+    state.selectedRoomType = { id: 'other', name: 'New Room', color: '#f5f5f5', icon: '🏠' }
+    console.warn('Default room type "bedroom" not found, falling back to "other".')
+  }
+
+  // Activate drawing mode with defaults
+  if (viewer && state.selectedRoomType) {
+    viewer.enableRoomDrawing(DrawMode.DRAG, state.selectedRoomType)
+    state.isDrawingRoom = true
+    console.log('Default drag mode enabled with room type:', state.selectedRoomType)
+  }
+
+  // Switch to the main room drawing menu
+  state.activeMenu = 'room-drawing-main-menu' // New menu state
+}
+
+const handleRoomTypeSelected = (roomType) => {
+  // This function is no longer needed as we use handleChooseObject
+  console.log('handleRoomTypeSelected called but not used')
+}
+
+const handleDrawingModeSelected = (mode) => {
+  if (viewer && state.selectedRoomType) {
+    viewer.enableRoomDrawing(mode, state.selectedRoomType)
+    state.drawMode = mode
+    state.isDrawingRoom = true
+    console.log(`Drawing mode changed to: ${mode} with room type: ${state.selectedRoomType.name}`)
+  }
+}
+
+const enableDragMode = () => {
+  if (viewer) {
+    viewer.enableRoomDrawing(DrawMode.DRAG, state.selectedRoomType)
+    state.drawMode = 'drag'
+    state.isDrawingRoom = true
+    console.log('Drag mode enabled with room type:', state.selectedRoomType)
+  }
+}
+
+const enablePointMode = () => {
+  if (viewer) {
+    viewer.enableRoomDrawing(DrawMode.POINT, state.selectedRoomType)
+    state.drawMode = 'point'
+    state.isDrawingRoom = true
+    console.log('Point mode enabled with room type:', state.selectedRoomType)
+  }
 }
 
 const handleRoomCreated = (payload) => {
@@ -409,11 +500,14 @@ const handleRoomCreated = (payload) => {
 
   if (state.floorPlan && viewer) {
     try {
-      // Create Room instance from rawRoomData
+      // Create Room instance from rawRoomData (already includes room type info)
       console.log('Creating new Room instance...')
       console.log('RawRoomData transform:', payload.rawRoomData.transform)
       console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
       console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
+      console.log('RawRoomData name:', payload.rawRoomData.name)
+      console.log('RawRoomData roomType:', payload.rawRoomData.roomType)
+      console.log('RawRoomData roomColor:', payload.rawRoomData.roomColor)
       
       const newRoom = new Room(payload.rawRoomData, 0) // Thêm rotation = 0
       console.log('New room created:', newRoom)
@@ -442,6 +536,12 @@ const handleRoomCreated = (payload) => {
       viewer.render(true)
 
       console.log('New room added to floor plan successfully')
+      
+      // Reset UI state
+      state.selectedRoomType = null
+      state.activeMenu = 'room'
+      disableDrawMode()
+      
     } catch (error) {
       console.error('Error creating room:', error)
     }
@@ -450,7 +550,7 @@ const handleRoomCreated = (payload) => {
   }
 
   // Auto disable after completion
-  disableDrawMode()
+  // disableDrawMode()
 }
 
 // Grid unit handlers
@@ -843,20 +943,53 @@ const cancelDeleteWallMode = () => {
                 </div>
               </div>
 
-              <!-- Room Drawing Menu -->
-              <div v-if="state.activeMenu === 'room-drawing'" class="grid grid-cols-1 gap-2 p-2">
+              <!-- Room Drawing Main Menu -->
+              <div v-if="state.activeMenu === 'room-drawing-main-menu'" class="grid grid-cols-1 gap-2 p-2">
+                <!-- Drawing Mode Selection -->
                 <div class="text-center text-sm font-semibold text-gray-700 mb-2">
-                  Chọn Chế Độ Vẽ Phòng
+                  Chế Độ Vẽ
                 </div>
-                <el-button @click="enableDragMode" size="small" type="primary" class="w-full">
-                  🖱️ Vẽ Kéo Thả (Rectangle)
-                </el-button>
-                <el-button @click="enablePointMode" size="small" type="success" class="w-full">
-                  📍 Vẽ Chấm Điểm (Polygon)
-                </el-button>
-                <el-button @click="handleChooseMenu('room')" size="small" type="info" class="w-full">
-                  ← Quay Lại
-                </el-button>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                  <el-button 
+                    @click="handleDrawingModeSelected('drag')" 
+                    size="small" 
+                    :type="state.drawMode === 'drag' ? 'primary' : 'default'"
+                    class="w-full"
+                  >
+                    🖱️ Kéo Thả
+                  </el-button>
+                  <el-button 
+                    @click="handleDrawingModeSelected('point')" 
+                    size="small" 
+                    :type="state.drawMode === 'point' ? 'primary' : 'default'"
+                    class="w-full"
+                  >
+                    📍 Chấm Điểm
+                  </el-button>
+                </div>
+                
+                <!-- Room Type Selection -->
+                <div class="text-center text-sm font-semibold text-gray-700 mb-2">
+                  Loại Phòng
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div
+                    v-for="room in menus.room"
+                    :key="room.key"
+                    class="border rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-full h-[4rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                    :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.selectedRoomType && state.selectedRoomType.id === room.key }"
+                    @click="handleChooseObject(room.key)"
+                  >
+                    <span class="text-xs">{{ room.name }}</span>
+                  </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="mt-4 grid grid-cols-1 gap-2">
+                  <el-button @click="handleChooseMenu('room')" size="small" type="warning" class="w-full">
+                    ❌ Hủy Vẽ
+                  </el-button>
+                </div>
               </div>
 
               <!-- Equipment Menu -->
