@@ -27,9 +27,21 @@ const WALL_NODE_RADIUS = ViewerConfig.RENDERING.NODE_RADIUS;
 
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
+  private isSnapActive: boolean = false; // Thêm snap state
+  private currentSnapValue: string = '1'; // Thêm snap value
 
   constructor(initialRoomsData: RoomData[], konvaGroup: Konva.Group, eventBus: EventBus, scale: number) {
     super(initialRoomsData,konvaGroup,eventBus,scale);
+
+    // Listen for snap state changes
+    this.eventBus.on('snap-state-changed', (isActive: boolean) => {
+      this.isSnapActive = isActive;
+    });
+
+    // Listen for snap value changes
+    this.eventBus.on('snap-value-changed', (snapValue: string) => {
+      this.currentSnapValue = snapValue;
+    });
   }
   protected getType(): string { return 'room'; }
 
@@ -66,9 +78,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       id: room.id,
       draggable: true,
     });
-    
+
     const transformPoints=this._applyTransform(room.polygon,room.transform)
-    
+
     const roomShape = new Konva.Line({
        points: transformPoints.flatMap(p => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : ROOM_COLOR_ACTIVE,
@@ -438,6 +450,131 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
+
+    // check event snap is active
+    if (this.isSnapActive) {
+      console.log('Snap is active during resize')
+      console.log('isSnapActive:', this.isSnapActive)
+      console.log(`Snap value changed to: ${this.currentSnapValue}`)
+
+      // Implement snap logic here
+      const konvaGroup = e.target as Konva.Group;
+      const roomId = konvaGroup.id();
+      const roomData = this.data.find(r => r.id === roomId);
+      if (!roomData) return;
+
+      const scaleX = konvaGroup.scaleX();
+      const scaleY = konvaGroup.scaleY();
+      const groupPos = konvaGroup.position();
+
+      // Get the room shape to see where points actually are after transformation
+      const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+      if (!roomShape) return;
+
+      // Get the original transformed points (before resize, in world space)
+      const transformData = MathUtils.extractTransformData(roomData.transform);
+      const originalWorldPoints = this._applyTransform(roomData.polygon, roomData.transform);
+
+      const shapePoints = roomShape.points();
+      const newWorldPoints: Point[] = [];
+
+      for (let i = 0; i < shapePoints.length; i += 2) {
+        const localX = shapePoints[i];
+        const localY = shapePoints[i + 1];
+
+        // Apply the group's transformation (scale + position)
+        const worldX = localX * scaleX + groupPos.x;
+        const worldY = localY * scaleY + groupPos.y;
+
+        newWorldPoints.push({ x: worldX, y: worldY });
+      }
+
+      // Apply snap to world points
+      const snapValue = parseFloat(this.currentSnapValue);
+      if (!isNaN(snapValue) && snapValue > 0) {
+        console.log(`Applying snap value ${snapValue} to resized polygon`);
+        newWorldPoints.forEach(point => {
+          point.x = Math.round(point.x / snapValue) * snapValue;
+          point.y = Math.round(point.y / snapValue) * snapValue;
+        });
+      }
+
+      // Calculate the center shift in world space
+      const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
+      const originalWorldCenter = {
+        x: originalWorldBbox.x + originalWorldBbox.width / 2,
+        y: originalWorldBbox.y + originalWorldBbox.height / 2
+      };
+
+      const newWorldBbox = this._getPolygonBbox(newWorldPoints);
+      const newWorldCenter = {
+        x: newWorldBbox.x + newWorldBbox.width / 2,
+        y: newWorldBbox.y + newWorldBbox.height / 2
+      };
+
+      const worldCenterDelta = {
+        x: newWorldCenter.x - originalWorldCenter.x,
+        y: newWorldCenter.y - originalWorldCenter.y
+      };
+
+      // Now convert new world points back to local space
+      const radians = (transformData.rotation * Math.PI) / 180;
+      const cos = Math.cos(radians);
+      const sin = Math.sin(radians);
+
+      // Calculate the new transform position
+      const newTransformPosX = transformData.posX + worldCenterDelta.x;
+      const newTransformPosZ = transformData.posZ + worldCenterDelta.y;
+
+      const newLocalPolygon: Point[] = newWorldPoints.map(point => {
+        // Remove translation with NEW transform position
+        const translatedX = point.x - newTransformPosX;
+        const translatedY = point.y - newTransformPosZ;
+
+        // Reverse rotation
+        const localX = translatedX * cos + translatedY * sin;
+        const localY = -translatedX * sin + translatedY * cos;
+
+        return { x: localX, y: localY };
+      });
+
+      // Calculate new local center
+      const newLocalBbox = this._getPolygonBbox(newLocalPolygon);
+      const newLocalCenter = {
+        x: newLocalBbox.x + newLocalBbox.width / 2,
+        y: newLocalBbox.y + newLocalBbox.height / 2
+      };
+
+      // Update transform matrix
+      const newTransform = [...roomData.transform];
+      newTransform[12] = newTransformPosX;
+      newTransform[14] = -newTransformPosZ; // Remember: transform[14] = -posZ
+
+      // Update room data
+      roomData.polygon = newLocalPolygon;
+      roomData.center = newLocalCenter;
+      roomData.transform = newTransform;
+
+      // Reset the group's transform properties
+      konvaGroup.scaleX(1);
+      konvaGroup.scaleY(1);
+      konvaGroup.position({ x: 0, y: 0 });
+
+      // Redraw everything to reflect the changes
+      this.drawAll();
+
+      // Emit the resize event
+      const payload: RoomResizedPayload = {
+        roomId: roomData.id,
+        newPolygon: roomData.polygon,
+        newCenter: roomData.center,
+        newTransform: roomData.transform
+      };
+
+      this.eventBus.emit('room-resized', payload);
+      return;
+    }
+
     const konvaGroup = e.target as Konva.Group;
     const roomId = konvaGroup.id();
     const roomData = this.data.find(r => r.id === roomId);
@@ -449,6 +586,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const scaleY = konvaGroup.scaleY();
     const groupPos = konvaGroup.position();
 
+    //test print
+    // console.log('scaleX:', scaleX)
+    // console.log('scaleY:', scaleY)
+    // console.log('groupPos:', groupPos)
+    // console.log('roomData.transform:', roomData.transform)
+    // console.log('roomData.polygon:', roomData.polygon)
+    // console.log('roomData.center:', roomData.center)
+    // console.log('roomData.id:', roomData.id)
+    // console.log('roomData.name:', roomData.name)
+
     // Get the room shape to see where points actually are after transformation
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
@@ -456,19 +603,19 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Get the original transformed points (before resize, in world space)
     const transformData = MathUtils.extractTransformData(roomData.transform);
     const originalWorldPoints = this._applyTransform(roomData.polygon, roomData.transform);
-    
-    
+
+
     const shapePoints = roomShape.points();
     const newWorldPoints: Point[] = [];
-    
+
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-      
+
       // Apply the group's transformation (scale + position)
       const worldX = localX * scaleX + groupPos.x;
       const worldY = localY * scaleY + groupPos.y;
-      
+
       newWorldPoints.push({ x: worldX, y: worldY });
     }
 
@@ -503,11 +650,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // Remove translation with NEW transform position
       const translatedX = point.x - newTransformPosX;
       const translatedY = point.y - newTransformPosZ;
-      
+
       // Reverse rotation
       const localX = translatedX * cos + translatedY * sin;
       const localY = -translatedX * sin + translatedY * cos;
-      
+
       return { x: localX, y: localY };
     });
 
@@ -550,7 +697,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   // --- Wall and Node Interaction Handlers ---
 
   private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
-    
+
     // Emit event for wall selection/editing
     const payload: WallClickedPayload = {
       roomId: room.id,
@@ -567,16 +714,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // IMPORTANT: node.position() is in world (transformed) coordinates
     // We need to convert it back to local (untransformed) coordinates
     const transformData = MathUtils.extractTransformData(room.transform);
-    
+
     // Reverse the transformation: remove translation first
     const translatedX = newPosition.x - transformData.posX;
     const translatedY = newPosition.y - transformData.posZ;
-    
+
     // Then reverse rotation
     const radians = (transformData.rotation * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    
+
     const localX = translatedX * cos + translatedY * sin;
     const localY = -translatedX * sin + translatedY * cos;
 
@@ -603,16 +750,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Convert from world (transformed) coordinates to local (untransformed) coordinates
     const transformData = MathUtils.extractTransformData(room.transform);
-    
+
     // Reverse the transformation: remove translation first
     const translatedX = newPosition.x - transformData.posX;
     const translatedY = newPosition.y - transformData.posZ;
-    
+
     // Then reverse rotation
     const radians = (transformData.rotation * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    
+
     const localX = translatedX * cos + translatedY * sin;
     const localY = -translatedX * sin + translatedY * cos;
 

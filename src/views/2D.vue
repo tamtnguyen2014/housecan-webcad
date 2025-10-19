@@ -317,6 +317,11 @@ const handleChooseObject = (type) => {
     state.rectangleType = ''
     state.isSnapActive = false
     console.log('isSnapActive:', state.isSnapActive)
+
+    // Emit snap state change event
+    if (viewer && viewer.eventBus) {
+      viewer.eventBus.emit('snap-state-changed', false);
+    }
   }
 }
 
@@ -327,6 +332,12 @@ const handleChooseSnapValue = (snapValue) => {
   state.isSnapActive = true // Thêm biến trạng thái snap
   console.log('isSnapActive:', state.isSnapActive)
   console.log(`Snap value changed to: ${snapValue}`)
+
+  // Emit snap state change event
+  if (viewer && viewer.eventBus) {
+    viewer.eventBus.emit('snap-state-changed', true);
+    viewer.eventBus.emit('snap-value-changed', snapValue);
+  }
 
   // In ra polygon của item được chọn và sắp xếp các điểm
   if (state.floorPlan && state.selectedRoomId) {
