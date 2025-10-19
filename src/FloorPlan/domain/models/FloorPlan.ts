@@ -328,6 +328,77 @@ export class FloorPlan {
     };
   }
 
+
+
+  // Sắp xếp các điểm polygon thành 4 array theo hướng
+  public sortPolygonPoints(roomId: string): { topPoints: any[], bottomPoints: any[], leftPoints: any[], rightPoints: any[] } | null {
+    const room = this.getRoomById(roomId);
+    if (!room || !room.displayPolygon || !room.displayPolygon.length) {
+      console.warn(`Room ${roomId} not found or no polygon data.`);
+      return null;
+    }
+
+    const points = room.displayPolygon;
+    const topPoints: any[] = [];
+    const bottomPoints: any[] = [];
+    const leftPoints: any[] = [];
+    const rightPoints: any[] = [];
+
+    // Tìm min/max để xác định ranh giới
+    let minX = points[0].x, maxX = points[0].x;
+    let minY = points[0].y, maxY = points[0].y;
+
+    points.forEach(point => {
+      minX = Math.min(minX, point.x);
+      maxX = Math.max(maxX, point.x);
+      minY = Math.min(minY, point.y);
+      maxY = Math.max(maxY, point.y);
+    });
+
+    console.log(`Boundaries - minX: ${minX}, maxX: ${maxX}, minY: ${minY}, maxY: ${maxY}`);
+
+    // Thêm tolerance cho việc so sánh
+    const tolerance = 0.1;
+
+    // Phân loại điểm theo vị trí - lấy tất cả điểm NHƯNG BỎ các điểm min/max (với tolerance)
+    points.forEach(point => {
+      // Top points: Lấy tất cả các điểm NHƯNG BỎ các điểm có y gần minY (với tolerance)
+      if (Math.abs(point.y - minY) > tolerance) {
+        topPoints.push(point);
+      }
+      // Bottom points: Lấy tất cả các điểm NHƯNG BỎ các điểm có y gần maxY (với tolerance)
+      if (Math.abs(point.y - maxY) > tolerance) {
+        bottomPoints.push(point);
+      }
+      // Left points: Lấy tất cả các điểm NHƯNG BỎ các điểm có x gần minX (với tolerance)
+      if (Math.abs(point.x - minX) > tolerance) {
+        leftPoints.push(point);
+      }
+      // Right points: Lấy tất cả các điểm NHƯNG BỎ các điểm có x gần maxX (với tolerance)
+      if (Math.abs(point.x - maxX) > tolerance) {
+        rightPoints.push(point);
+      }
+    });
+
+    console.log(`=== SẮP XẾP ĐIỂM POLYGON ROOM ${roomId} ===`);
+    console.log(`Top Points (bỏ y=${minY}, ${topPoints.length} điểm):`, topPoints);
+    console.log(`Bottom Points (bỏ y=${maxY}, ${bottomPoints.length} điểm):`, bottomPoints);
+    console.log(`Left Points (bỏ x=${minX}, ${leftPoints.length} điểm):`, leftPoints);
+    console.log(`Right Points (bỏ x=${maxX}, ${rightPoints.length} điểm):`, rightPoints);
+    console.log(`==========================================`);
+
+    return { topPoints, bottomPoints, leftPoints, rightPoints };
+  }
+  //snap value
+  public print_polygon(roomId: string): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for printing polygon.`);
+      return;
+    }
+    this.sortPolygonPoints(roomId);
+    console.log(`Polygon of room ${roomId}:`, room.displayPolygon);
+  }
 }
 
 // Re-export Room for external use

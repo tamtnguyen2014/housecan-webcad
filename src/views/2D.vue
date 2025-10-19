@@ -54,6 +54,8 @@ const state = reactive({
   drawMode: 'none',
   isDrawingRoom: false,
   currentPoints: 0,
+  // Snap settings
+  currentSnapValue: '1',
 })
 
 let viewer = null
@@ -72,7 +74,7 @@ watch(() => state.floorPlan, (newPlan) => {
     isInternalUpdate = false
     return
   }
-  
+
   if (viewer && newPlan) {
     const flattenedData = newPlan.getFlattenedActiveElementsForViewer();
     viewer.updateData(flattenedData);
@@ -87,12 +89,13 @@ onMounted(async () => {
   viewer.setGridUnit(state.gridUnit);
   state.currentZoom = viewer.getZoom();
 
-  viewer.eventBus.on('room-selected', (roomId) => {
-    state.selectedRoomId = roomId;
-  });
-  viewer.eventBus.on('room-deselected', (roomId) => {
-    if (state.selectedRoomId === roomId) {
+  viewer.eventBus.on('room-selection-changed', (selectedRoomIds) => {
+    if (selectedRoomIds.length === 1) {
+      state.selectedRoomId = selectedRoomIds[0];
+      console.log(`Room selected: ${state.selectedRoomId}`);
+    } else {
       state.selectedRoomId = null;
+      console.log('No room selected');
     }
   });
   viewer.eventBus.on('room-dragged', (roomId, delta) => {
@@ -100,7 +103,7 @@ onMounted(async () => {
       state.floorPlan.moveRoom(roomId, delta);
     }
   });
-  
+
   // Handle rooms-dragged event (plural - emitted after drag ends)
   viewer.eventBus.on('rooms-dragged', (payload) => {
     if (state.floorPlan) {
@@ -116,10 +119,10 @@ onMounted(async () => {
           state.floorPlan.updateRoomTransform(draggedRoom.roomId, transform);
         }
       });
-      
+
     }
   });
-  
+
   // Handle room-resized event
   viewer.eventBus.on('room-resized', (payload) => {
     if (state.floorPlan) {
@@ -137,7 +140,7 @@ onMounted(async () => {
       }
     }
   });
-  
+
   viewer.eventBus.on('room-context-menu', (payload) => {
     state.contextMenu.visible = true;
     state.contextMenu.top = payload.top;
@@ -160,16 +163,16 @@ onMounted(async () => {
       }
     }
   });
-  
+
   // Listen for room-created event
   viewer.eventBus.on('room-created', handleRoomCreated)
-  
+
   // Listen for zoom changes để update UI
   viewer.eventBus.on('zoom-changed', (payload) => {
     state.currentZoom = payload.scale
     console.log(`Zoom changed to: ${payload.percentage}%`)
   })
-  
+
   if (state.isAutoLoad) {
    const jsonData = await loadScanData()
     if (jsonData) {
@@ -178,7 +181,7 @@ onMounted(async () => {
       viewer.loadData(flattenedData);
     }
     viewer.render();
-    
+
     // Reset zoom to 80% after render (better overview)
     setTimeout(() => {
       viewer.setZoom(0.8);
@@ -222,7 +225,7 @@ const handleChooseFile = (uploadFile) => {
         const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
         viewer.loadData(flattenedData);
         viewer.render();
-        
+
         // Reset zoom to 80% after render (better overview)
         setTimeout(() => {
           viewer.setZoom(0.8);
@@ -299,6 +302,12 @@ const menus = {
     { key: 'cabinet', name: 'Cabinet' },
     { key: 'tv', name: 'Television' },
   ],
+  snapshot:[
+    { key: '1', name: '1' },
+    { key: '1/2', name: '1/2' },
+    { key: '1/4', name: '1/4' },
+    { key: '1/8', name: '1/8' },
+  ],
 }
 
 const handleChooseObject = (type) => {
@@ -306,8 +315,33 @@ const handleChooseObject = (type) => {
   if (type === 'close') {
     state.activeMenu = ''
     state.rectangleType = ''
+    state.isSnapActive = false
+    console.log('isSnapActive:', state.isSnapActive)
   }
 }
+
+
+// Snap value handler
+const handleChooseSnapValue = (snapValue) => {
+  state.currentSnapValue = snapValue
+  state.isSnapActive = true // Thêm biến trạng thái snap
+  console.log('isSnapActive:', state.isSnapActive)
+  console.log(`Snap value changed to: ${snapValue}`)
+
+  // In ra polygon của item được chọn và sắp xếp các điểm
+  if (state.floorPlan && state.selectedRoomId) {
+    state.floorPlan.print_polygon(state.selectedRoomId);
+    state.floorPlan.sortPolygonPoints(state.selectedRoomId);
+  } else {
+    console.log('Không có room nào được chọn hoặc floorPlan chưa được khởi tạo');
+  }
+
+  // Apply snap value to viewer if available
+  if (viewer && viewer.setSnapValue) {
+    viewer.setSnapValue(snapValue)
+  }
+}
+
 const handleSelectRoomForMerge = () => {
   if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
     if (state.roomsToMerge.length < 2) {
@@ -426,7 +460,7 @@ const handleRoomCreated = (payload) => {
       console.log('RawRoomData transform:', payload.rawRoomData.transform)
       console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
       console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
-      
+
       const newRoom = new Room(payload.rawRoomData)
       console.log('New room created:', newRoom)
       console.log('New room floors[0].transform:', newRoom.floors[0].transform)
@@ -805,6 +839,18 @@ const cancelDeleteWallMode = () => {
                 />
                 <span class="text-[0.9rem]">Equipment</span>
               </div>
+              <!-- Snap shot Tool -->
+              <div
+                class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.activeMenu === 'snapshot' }"
+                @click="handleChooseMenu('snapshot')"
+              >
+                <IconEquipment
+                  class="group-hover:text-[#053b58]"
+                  :class="state?.activeMenu === 'snapshot' ? 'text-[#053b58]' : 'text-[#7e8091]'"
+                />
+                <span class="text-[0.9rem]">Snap value</span>
+              </div>
 
               <!-- Close Tool -->
               <div
@@ -875,6 +921,24 @@ const cancelDeleteWallMode = () => {
                   <span class="text-xs">{{ equipment.name }}</span>
                 </div>
               </div>
+
+              <!-- Snap Value Menu -->
+              <div v-if="state.activeMenu === 'snapshot'" class="grid grid-cols-2 gap-2 p-2">
+                <div class="col-span-2 text-center text-sm font-semibold text-gray-700 mb-2">
+                  Chọn Giá Trị Snap
+                </div>
+                <div
+                  v-for="snap in menus.snapshot"
+                  :key="snap.key"
+                  class="border rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-full h-[5rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                  :class="{
+                    'bg-[#dbe5ec] border-[#053b58]': state.currentSnapValue === snap.key,
+                  }"
+                  @click="handleChooseSnapValue(snap.key)"
+                >
+                  <span class="text-xs font-semibold">{{ snap.name }}</span>
+                </div>
+              </div>
             </div>
           </el-aside>
         </div>
@@ -882,7 +946,7 @@ const cancelDeleteWallMode = () => {
         <!-- Main Canvas Area -->
         <div class="w-full h-full bg-[#f1f2f3] relative">
           <div id="2d-container" class="w-full h-full"></div>
-          
+
           <!-- Room Drawing Mode Notification -->
           <div v-if="state.isDrawingRoom" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
             <div class="flex items-center space-x-4">
@@ -899,52 +963,52 @@ const cancelDeleteWallMode = () => {
               <button @click="cancelDrawing" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold" title="Hủy vẽ">✕ Hủy</button>
             </div>
           </div>
-          
+
           <!-- Zoom Controls Panel -->
           <div class="absolute bottom-4 right-4 flex flex-col space-y-2 bg-white p-3 rounded-lg shadow-lg pointer-events-auto" style="z-index: 1000;">
             <!-- Zoom In Button -->
-            <el-button 
-              size="large" 
-              circle 
+            <el-button
+              size="large"
+              circle
               @click="handleZoomIn"
               title="Zoom In (Phóng To)"
               class="!w-10 !h-10"
             >
               <span class="text-lg font-bold">+</span>
             </el-button>
-            
+
             <!-- Zoom Level Indicator -->
             <div class="text-center py-1 px-2 bg-gray-100 rounded text-xs font-semibold">
               {{ Math.round(state.currentZoom * 100) }}%
             </div>
-            
+
             <!-- Zoom Out Button -->
-            <el-button 
-              size="large" 
-              circle 
+            <el-button
+              size="large"
+              circle
               @click="handleZoomOut"
               title="Zoom Out (Thu Nhỏ)"
               class="!w-10 !h-10"
             >
               <span class="text-lg font-bold">−</span>
             </el-button>
-            
+
             <!-- Divider -->
             <div class="border-t border-gray-300 my-1"></div>
-            
+
             <!-- Reset Zoom Button -->
-            <el-button 
-              size="small" 
+            <el-button
+              size="small"
               @click="handleZoomReset"
               title="Reset Zoom (100%)"
               class="!text-xs"
             >
               1:1
             </el-button>
-            
+
             <!-- Fit to Screen Button -->
-            <el-button 
-              size="small" 
+            <el-button
+              size="small"
               @click="handleZoomToFit"
               title="Fit to Screen"
               class="!text-xs"
