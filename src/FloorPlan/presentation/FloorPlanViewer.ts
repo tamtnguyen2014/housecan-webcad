@@ -15,6 +15,7 @@ import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
+import { FloorPlan } from '../domain/models/FloorPlan'
 
 const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
 
@@ -101,6 +102,7 @@ export class FloorPlanViewer {
   private furnitureRenderer: FurnitureRenderer | null
   private dimensionHelper: DimensionHelper | null
   private roomDrawHelper: RoomDrawHelper | null = null
+  private floorPlan: FloorPlan | null = null
   private eventManager: EventManager | null
   private globalRotation: number | null
   private currentScale: number
@@ -216,7 +218,7 @@ export class FloorPlanViewer {
       // Use ViewerConfig.ZOOM.FACTOR instead of hard-coded 1.05
       const factor = ViewerConfig.ZOOM.FACTOR
       let newScale = e.evt.deltaY > 0 ? oldScale * factor : oldScale / factor
-      
+
       // Apply MIN/MAX scale limits
       newScale = Math.max(ViewerConfig.ZOOM.MIN_SCALE, Math.min(ViewerConfig.ZOOM.MAX_SCALE, newScale))
       this.currentScale = newScale
@@ -261,10 +263,10 @@ export class FloorPlanViewer {
         if (this.stage && (width > 0 && height > 0)) {
           this.stage.size({ width, height })
           this.stage.batchDraw()
-          
+
           // Redraw grid after resize
           this.gridHelper?.drawGrid()
-          
+
           console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
         }
       }
@@ -318,9 +320,9 @@ export class FloorPlanViewer {
     }
 
     this.handleAlignmentFromFloors(this.data)
-    this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
+    this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale, this.floorPlan || undefined)
     this.roomRenderer.drawAll()
-    
+
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging()
     }
@@ -522,10 +524,10 @@ export class FloorPlanViewer {
     const currentPercentage = Math.round(currentScale * 100)
     const newPercentage = Math.min(ViewerConfig.ZOOM.MAX_SCALE * 100, currentPercentage + stepPercentage)
     const newScale = newPercentage / 100
-    
+
     console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
     console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
-    
+
     this.setZoom(newScale)
   }
 
@@ -536,10 +538,10 @@ export class FloorPlanViewer {
     const currentPercentage = Math.round(currentScale * 100)
     const newPercentage = Math.max(ViewerConfig.ZOOM.MIN_SCALE * 100, currentPercentage - stepPercentage)
     const newScale = newPercentage / 100
-    
+
     console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
     console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
-    
+
     this.setZoom(newScale)
   }
 
@@ -620,18 +622,29 @@ export class FloorPlanViewer {
   // ========== ROOM DRAWING METHODS ==========
 
   /**
+   * Set FloorPlan model reference
+   */
+  public setFloorPlan(floorPlan: FloorPlan): void {
+    this.floorPlan = floorPlan;
+    // Cập nhật FloorPlan cho RoomRenderer nếu đã được tạo
+    if (this.roomRenderer) {
+      (this.roomRenderer as any).floorPlan = floorPlan;
+    }
+  }
+
+  /**
    * Enable room drawing mode
    */
   public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG): void {
     console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
-    
+
     // Lazy initialize RoomDrawHelper
     if (!this.roomDrawHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
         console.error('Cannot initialize RoomDrawHelper: stage/layers not ready')
         return
       }
-      
+
       this.roomDrawHelper = new RoomDrawHelper(
         this.stage,
         this.mainLayer,
@@ -639,12 +652,12 @@ export class FloorPlanViewer {
         this.eventBus,
         this.scale
       )
-      
+
       // Listen for room drawn events
       this.eventBus.on('room-drawn', (payload: CreatedRoomPayload) => {
         this.handleRoomDrawn(payload)
       })
-      
+
       console.log('RoomDrawHelper initialized')
     }
 
@@ -652,7 +665,7 @@ export class FloorPlanViewer {
     if (this.stage) {
       this.stage.draggable(false)
     }
-    
+
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging()
 
@@ -670,7 +683,7 @@ export class FloorPlanViewer {
     if (this.stage) {
       this.stage.draggable(true)
     }
-    
+
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging()
   }

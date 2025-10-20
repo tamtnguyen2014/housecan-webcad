@@ -13,6 +13,7 @@ import {
 import { MathUtils } from '../../utils/MathUtils'
 import { BaseRenderer } from './BaseRenderer'
 import { ViewerConfig } from '../../constants/ViewerConfig'
+import { FloorPlan } from '../../domain/models/FloorPlan'
 const ROOM_COLOR_ACTIVE = '#e0f7fa'
 const ROOM_COLOR_CANCELLED = '#ffcdd2'
 const ROOM_BORDER_COLOR = '#00bcd4'
@@ -29,9 +30,12 @@ const WALL_NODE_RADIUS = ViewerConfig.RENDERING.NODE_RADIUS;
 export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
+  private floorPlan: FloorPlan | null = null;
 
-  constructor(initialRoomsData: RoomData[], konvaGroup: Konva.Group, eventBus: EventBus, scale: number) {
+  constructor(initialRoomsData: RoomData[], konvaGroup: Konva.Group, eventBus: EventBus, scale: number, floorPlan?: FloorPlan) {
     super(initialRoomsData,konvaGroup,eventBus,scale);
+
+    this.floorPlan = floorPlan || null;
 
     // Listen for snap state changes
     this.eventBus.on('snap-state-changed', (isActive: boolean) => {
@@ -463,6 +467,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       const roomData = this.data.find(r => r.id === roomId);
       if (!roomData) return;
 
+      // Lưu polygon cũ trước khi resize
+      const oldPolygon = roomData.polygon.map(p => ({ x: p.x, y: p.y }));
+      const oldCenter = { x: roomData.center.x, y: roomData.center.y };
+      const oldTransform = [...roomData.transform];
+
       const scaleX = konvaGroup.scaleX();
       const scaleY = konvaGroup.scaleY();
       const groupPos = konvaGroup.position();
@@ -572,6 +581,34 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       };
 
       this.eventBus.emit('room-resized', payload);
+
+      // Cập nhật FloorPlan model với polygon mới
+      if (this.floorPlan) {
+        // console.log('🔄 Updating FloorPlan model with new polygon...');
+        // console.log('Room ID:', roomData.id);
+        // console.log('New polygon:', roomData.polygon);
+        // console.log('New center:', roomData.center);
+        // console.log('New transform:', roomData.transform);
+        this.floorPlan.updateRoomGeometry(roomData.id, roomData.polygon, roomData.center, roomData.transform);
+        // console.log('✅ FloorPlan model đã được cập nhật với polygon mới');
+      } else {
+        console.warn('❌ FloorPlan model không có sẵn để cập nhật!');
+      }
+
+      // Cập nhật polygon của object sau khi resize với snap
+      console.log('=== SO SÁNH POLYGON CŨ VÀ MỚI SAU RESIZE VỚI SNAP ===');
+      console.log(`Room ID: ${roomData.id}`);
+      console.log(`Room Name: ${roomData.name}`);
+      console.log('--- POLYGON CŨ ---');
+      console.log('Old Polygon:', oldPolygon);
+      console.log('Old Center:', oldCenter);
+      console.log('Old Transform:', oldTransform);
+      console.log('--- POLYGON MỚI ---');
+      console.log('New Polygon (with snap):', roomData.polygon);
+      console.log('New Center:', roomData.center);
+      console.log('New Transform:', roomData.transform);
+      console.log('Snap Value Applied:', this.currentSnapValue);
+      console.log('==================================================');
       return;
     }
 
@@ -580,6 +617,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const roomData = this.data.find(r => r.id === roomId);
 
     if (!roomData) return;
+
+    // Lưu polygon cũ trước khi resize
+    const oldPolygon = roomData.polygon.map(p => ({ x: p.x, y: p.y }));
+    const oldCenter = { x: roomData.center.x, y: roomData.center.y };
+    const oldTransform = [...roomData.transform];
 
     // Get the current transform state from the group after resize
     const scaleX = konvaGroup.scaleX();
@@ -692,6 +734,33 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     this.eventBus.emit('room-resized', payload);
+
+    // Cập nhật FloorPlan model với polygon mới
+    if (this.floorPlan) {
+      // console.log('🔄 Updating FloorPlan model with new polygon...');
+      // console.log('Room ID:', roomData.id);
+      // console.log('New polygon:', roomData.polygon);
+      // console.log('New center:', roomData.center);
+      // console.log('New transform:', roomData.transform);
+      this.floorPlan.updateRoomGeometry(roomData.id, roomData.polygon, roomData.center, roomData.transform);
+      // console.log('✅ FloorPlan model đã được cập nhật với polygon mới');
+    } else {
+      console.warn('❌ FloorPlan model không có sẵn để cập nhật!');
+    }
+
+    // Cập nhật polygon của object sau khi resize
+    console.log('=== SO SÁNH POLYGON CŨ VÀ MỚI SAU RESIZE ===');
+    console.log(`Room ID: ${roomData.id}`);
+    console.log(`Room Name: ${roomData.name}`);
+    console.log('--- POLYGON CŨ ---');
+    console.log('Old Polygon:', oldPolygon);
+    console.log('Old Center:', oldCenter);
+    console.log('Old Transform:', oldTransform);
+    console.log('--- POLYGON MỚI ---');
+    console.log('New Polygon:', roomData.polygon);
+    console.log('New Center:', roomData.center);
+    console.log('New Transform:', roomData.transform);
+    console.log('==========================================');
   }
 
   // --- Wall and Node Interaction Handlers ---

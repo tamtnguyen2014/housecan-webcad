@@ -85,6 +85,9 @@ onMounted(async () => {
   const container = document.getElementById('2d-container')
   viewer = new FloorPlanViewer(container)
 
+  // Set FloorPlan reference
+  viewer.setFloorPlan(state.floorPlan);
+
   // Set initial grid unit
   viewer.setGridUnit(state.gridUnit);
   state.currentZoom = viewer.getZoom();
@@ -219,6 +222,9 @@ const handleChooseFile = (uploadFile) => {
         const container = document.getElementById('2d-container')
         viewer = new FloorPlanViewer(container)
 
+        // Set FloorPlan reference
+        viewer.setFloorPlan(state.floorPlan);
+
         // Convert to OOP model here as well
         if (jsonData) {
           state.floorPlan = FloorPlan.fromJson(jsonData);
@@ -303,10 +309,8 @@ const menus = {
     { key: 'tv', name: 'Television' },
   ],
   snapshot:[
-    { key: '1', name: '1' },
     { key: '1/2', name: '1/2' },
     { key: '1/4', name: '1/4' },
-    { key: '1/8', name: '1/8' },
   ],
 }
 
@@ -547,13 +551,13 @@ const handleZoomToFit = () => {
 }
 function handleContextMenuAction(action) {
   const roomId = state.contextMenu.roomId;
-  console.log('DEBUG: contextMenu.roomId =', roomId);
-  console.log('DEBUG: contextMenu object =', state.contextMenu);
+  // console.log('DEBUG: contextMenu.roomId =', roomId);
+  // console.log('DEBUG: contextMenu object =', state.contextMenu);
   if (!roomId) {
     console.error('ERROR: roomId is undefined in handleContextMenuAction');
     return;
   }
-  console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
+  // console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
   // Add logic for delete, properties, etc. here
   switch (action){
     case 'delete':

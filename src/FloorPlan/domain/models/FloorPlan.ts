@@ -206,6 +206,16 @@ export class FloorPlan {
       return null;
     }
 
+    // In ra polygon hiện tại của object được chọn
+    // console.log('=== POLYGON HIỆN TẠI CỦA OBJECT ĐƯỢC CHỌN ===');
+    // console.log(`Room ID: ${room.id}`);
+    // console.log(`Room Name: ${room.name}`);
+    // console.log('Current Polygon:', room.displayPolygon);
+    // console.log('Current Center:', room.getCenter());
+    // console.log('Current Transform:', room.floors[0]?.transform);
+    // console.log('Floor PolygonCorners:', room.floors[0]?.polygonCorners);
+    // console.log('==========================================');
+
     // Tạo offset mặc định nếu không được cung cấp - offset nhỏ để gần nhau
     const defaultOffset = new THREE.Vector3(1, 1, 0);
     const offsetVector = offset ? new THREE.Vector3(offset.x, offset.y, offset.z || 0) : defaultOffset;
@@ -218,8 +228,8 @@ export class FloorPlan {
     const duplicatedRoom = room.duplicate(offsetVector, newRoomName);
     this.rooms.push(duplicatedRoom);
 
-    console.log('=== OBJECT MỚI ĐÃ ĐƯỢC TẠO ===');
-    console.log(`Successfully duplicated room "${room.name}" (ID: ${roomId}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`);
+    // console.log('=== OBJECT MỚI ĐÃ ĐƯỢC TẠO ===');
+    // console.log(`Successfully duplicated room "${room.name}" (ID: ${roomId}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`);
 
     // Hiển thị thông tin chi tiết như khi click room
     const newCenter = duplicatedRoom.getCenter();
@@ -233,19 +243,25 @@ export class FloorPlan {
     const originalArea = this._calculateArea(originalPolygon);
     const originalBounds = this._getRoomBounds(originalPolygon);
 
-    console.log('=== SO SÁNH VỚI PHÒNG GỐC ===');
-    console.log('Original room:', {
-      id: room.id,
-      name: room.name,
-      center: originalCenter,
-      area: originalArea,
-      bounds: originalBounds
-    });
-    console.log('Distance moved:', {
-      x: Number((newCenter.x - originalCenter.x).toFixed(2)),
-      y: Number((newCenter.y - originalCenter.y).toFixed(2))
-    });
-    console.log('Area difference:', Number((newArea - originalArea).toFixed(2)));
+    // console.log('=== DEBUG AREA CALCULATION ===');
+    // console.log('Original polygon for area calculation:', originalPolygon);
+    // console.log('Original area calculated:', originalArea);
+    // console.log('Original center:', originalCenter);
+    // console.log('==============================');
+
+    // console.log('=== SO SÁNH VỚI PHÒNG GỐC ===');
+    // console.log('Original room:', {
+    //   id: room.id,
+    //   name: room.name,
+    //   center: originalCenter,
+    //   area: originalArea,
+    //   bounds: originalBounds
+    // });
+    // console.log('Distance moved:', {
+    //   x: Number((newCenter.x - originalCenter.x).toFixed(2)),
+    //   y: Number((newCenter.y - originalCenter.y).toFixed(2))
+    // });
+    // console.log('Area difference:', Number((newArea - originalArea).toFixed(2)));
 
     return duplicatedRoom;
   }
@@ -283,12 +299,21 @@ export class FloorPlan {
 
     // Update the floor's polygon corners
     // Convert from 2D {x, y} to 3D [x, y, z] format
-    room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
+    room.floors[0].polygonCorners = newPolygon.map(p => [p.x, p.y, 0]); // Z is up in 3D, so use 0
 
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
 
-    console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
+    // Cập nhật displayPolygon của room với polygon mới
+    room.displayPolygon = newPolygon.map(p => new THREE.Vector2(p.x, p.y));
+
+    // Force refresh displayPolygon từ floors data để đảm bảo đồng bộ
+    room.displayPolygon = room.floors[0].get2DPolygon();
+
+    // console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
+    // console.log(`Updated polygonCorners:`, room.floors[0].polygonCorners);
+    // console.log(`Updated displayPolygon:`, room.displayPolygon);
+    // console.log(`Updated center:`, room.getCenter());
     return true;
   }
 
@@ -327,78 +352,6 @@ export class FloorPlan {
       height: Number((maxY - minY).toFixed(2))
     };
   }
-
-
-
-  // // Sắp xếp các điểm polygon thành 4 array theo hướng
-  // public sortPolygonPoints(roomId: string): { topPoints: any[], bottomPoints: any[], leftPoints: any[], rightPoints: any[] } | null {
-  //   const room = this.getRoomById(roomId);
-  //   if (!room || !room.displayPolygon || !room.displayPolygon.length) {
-  //     console.warn(`Room ${roomId} not found or no polygon data.`);
-  //     return null;
-  //   }
-
-  //   const points = room.displayPolygon;
-  //   const topPoints: any[] = [];
-  //   const bottomPoints: any[] = [];
-  //   const leftPoints: any[] = [];
-  //   const rightPoints: any[] = [];
-
-  //   // Tìm min/max để xác định ranh giới
-  //   let minX = points[0].x, maxX = points[0].x;
-  //   let minY = points[0].y, maxY = points[0].y;
-
-  //   points.forEach(point => {
-  //     minX = Math.min(minX, point.x);
-  //     maxX = Math.max(maxX, point.x);
-  //     minY = Math.min(minY, point.y);
-  //     maxY = Math.max(maxY, point.y);
-  //   });
-
-  //   console.log(`Boundaries - minX: ${minX}, maxX: ${maxX}, minY: ${minY}, maxY: ${maxY}`);
-
-  //   // Thêm tolerance cho việc so sánh
-  //   const tolerance = 0.1;
-
-  //   // Phân loại điểm theo vị trí - lấy tất cả điểm NHƯNG BỎ các điểm min/max (với tolerance)
-  //   points.forEach(point => {
-  //     // Top points: Lấy tất cả các điểm NHƯNG BỎ các điểm có y gần minY (với tolerance)
-  //     if (Math.abs(point.y - minY) > tolerance) {
-  //       topPoints.push(point);
-  //     }
-  //     // Bottom points: Lấy tất cả các điểm NHƯNG BỎ các điểm có y gần maxY (với tolerance)
-  //     if (Math.abs(point.y - maxY) > tolerance) {
-  //       bottomPoints.push(point);
-  //     }
-  //     // Left points: Lấy tất cả các điểm NHƯNG BỎ các điểm có x gần minX (với tolerance)
-  //     if (Math.abs(point.x - minX) > tolerance) {
-  //       leftPoints.push(point);
-  //     }
-  //     // Right points: Lấy tất cả các điểm NHƯNG BỎ các điểm có x gần maxX (với tolerance)
-  //     if (Math.abs(point.x - maxX) > tolerance) {
-  //       rightPoints.push(point);
-  //     }
-  //   });
-
-  //   console.log(`=== SẮP XẾP ĐIỂM POLYGON ROOM ${roomId} ===`);
-  //   console.log(`Top Points (bỏ y=${minY}, ${topPoints.length} điểm):`, topPoints);
-  //   console.log(`Bottom Points (bỏ y=${maxY}, ${bottomPoints.length} điểm):`, bottomPoints);
-  //   console.log(`Left Points (bỏ x=${minX}, ${leftPoints.length} điểm):`, leftPoints);
-  //   console.log(`Right Points (bỏ x=${maxX}, ${rightPoints.length} điểm):`, rightPoints);
-  //   console.log(`==========================================`);
-
-  //   return { topPoints, bottomPoints, leftPoints, rightPoints };
-  // }
-  // //snap value
-  // public print_polygon(roomId: string): void {
-  //   const room = this.getRoomById(roomId);
-  //   if (!room) {
-  //     console.warn(`Room ${roomId} not found for printing polygon.`);
-  //     return;
-  //   }
-  //   this.sortPolygonPoints(roomId);
-  //   console.log(`Polygon of room ${roomId}:`, room.displayPolygon);
-  // }
 }
 
 // Re-export Room for external use
