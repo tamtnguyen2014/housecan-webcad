@@ -63,6 +63,16 @@
       <li>
         <a
           href="#"
+          class="block px-4 py-2 hover:bg-gray-100"
+          @click.prevent="$emit('action', 'rotate')"
+        >
+          Rotate
+        </a>
+      </li>
+      <li class="border-t my-1"></li>
+      <li>
+        <a
+          href="#"
           class="block px-4 py-2 text-red-600 hover:bg-gray-100"
           @click.prevent="$emit('action', 'delete')"
         >

@@ -73,7 +73,51 @@ export class FloorPlan {
 
     return newRoom
   }
+  rotateRoom(roomId: string, rotation: { angle: number; center?: { x: number; y: number; z?: number }; axis?: 'x' | 'y' | 'z' }): void {
+    const room = this.getRoomById(roomId)
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`)
+      return
+    }
 
+    const angle = rotation.angle
+    const center = rotation.center
+      ? new THREE.Vector3(rotation.center.x, rotation.center.y, rotation.center.z || 0)
+      : undefined
+    const axis = rotation.axis || 'z'
+
+    room.rotate(angle, center, axis)
+    console.log(`Room "${room.name}" (ID: ${roomId}) rotated by ${(angle * 180 / Math.PI).toFixed(2)}° around ${axis}-axis`)
+  }
+
+  /**
+   * Xoay element đơn lẻ trong một room
+   * @param roomId - ID của room chứa element
+   * @param elementId - ID của element cần xoay
+   * @param rotation - Thông tin xoay
+   */
+  rotateElement(roomId: string, elementId: string, rotation: { angle: number; center?: { x: number; y: number; z?: number }; axis?: 'x' | 'y' | 'z' }): void {
+    const room = this.getRoomById(roomId)
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`)
+      return
+    }
+
+    const element = room.getAllElements().find(el => el.id === elementId)
+    if (!element) {
+      console.error(`Element with ID ${elementId} not found in room ${roomId}.`)
+      return
+    }
+
+    const angle = rotation.angle
+    const center = rotation.center
+      ? new THREE.Vector3(rotation.center.x, rotation.center.y, rotation.center.z || 0)
+      : undefined
+    const axis = rotation.axis || 'z'
+
+    element.rotate(angle, center, axis)
+    console.log(`Element ${elementId} in room "${room.name}" rotated by ${(angle * 180 / Math.PI).toFixed(2)}° around ${axis}-axis`)
+  }
   moveRoom(roomId: string, delta: Delta): void {
     const room = this.getRoomById(roomId)
     if (!room) {

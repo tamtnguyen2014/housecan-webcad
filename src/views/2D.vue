@@ -178,7 +178,20 @@ viewer.eventBus.on('room-selected', (roomId) => {
       }
     }
   });
+  viewer.eventBus.on('room-rotated', (payload) => {
+    if (state.floorPlan && payload.roomId && payload.angle !== undefined) {
+      // Gọi rotateRoom từ FloorPlan model
+      state.floorPlan.rotateRoom(payload.roomId, {
+        angle: payload.angle,
+        center: payload.center
+      });
 
+      // Cập nhật viewer
+      const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+      viewer.updateData(flattenedData);
+      handleToggleRotateMode();
+    }
+  });
   // Listen for room-created event
   viewer.eventBus.on('room-created', handleRoomCreated)
 
@@ -783,14 +796,45 @@ function handleContextMenuAction(action) {
       }
       break;
     }
+    case 'rotate':
+      // Kích hoạt rotate mode cho room cụ thể
+      handleRoomRotate(roomId);
+      break;
   }
   state.contextMenu.visible = false;
 }
 
+const handleRoomRotate = (roomId) => {
+  // Chọn room cụ thể
+  state.selectedRoomId = roomId;
+
+  // Kích hoạt rotate mode
+  state.isRotateMode = true;
+
+  // Vẽ rotation control cho room được chọn
+  if (viewer && viewer.roomRenderer) {
+    viewer.roomRenderer.setRotateMode(true);
+    viewer.roomRenderer.drawRotationControl(roomId);
+  }
+
+  console.log(`Rotate mode activated for room ${roomId}`);
+};
+
+// End of Add by Long
 // Add function to cancel delete wall mode
 const cancelDeleteWallMode = () => {
   state.isDeleteWallMode = false;
   console.log('Delete wall mode deactivated');
+}
+
+// Add by Long - Handle rotate room
+const handleToggleRotateMode = () => {
+  state.isRotateMode = !state.isRotateMode
+  if (state.isRotateMode) {
+    console.log('Rotate mode activated. Select a room and drag to rotate.')
+  } else {
+    console.log('Rotate mode deactivated.')
+  }
 }
 </script>
 

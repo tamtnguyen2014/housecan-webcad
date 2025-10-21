@@ -35,7 +35,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
   private floorPlan: FloorPlan | null = null;
-
+   private isRotateMode: boolean = false;
+  private rotateStartAngle: number = 0;
+  private roomCenterOnRotateStart: { x: number, y: number } | null = null;
+  private currentRotationAngle: number = 0; // Thêm để track góc hiện tại
+  private rotationTrackCenter: { x: number, y: number } | null = null;
   constructor(initialRoomsData: RoomData[], konvaGroup: Konva.Group, eventBus: EventBus, scale: number, floorPlan?: FloorPlan) {
     super(initialRoomsData,konvaGroup,eventBus,scale);
 
@@ -1052,5 +1056,346 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
     });
   }
+  setRotateMode(enabled: boolean): void {
+    this.isRotateMode = enabled;
 
+    // Cập nhật draggable cho tất cả room groups
+    this.konvaGroup.getChildren().forEach(child => {
+      if (child instanceof Konva.Group) {
+        if (child.name() === 'rotation-control-group') {
+
+          // Show/hide rotation controls
+          const rotationTrack = child.findOne('.rotation-track') as Konva.Circle;
+          const rotationButton = child.findOne('.rotation-button') as Konva.Circle;
+          const centerDot = child.findOne('.center-dot') as Konva.Circle;
+
+          if (rotationTrack) rotationTrack.visible(enabled);
+          if (rotationButton) rotationButton.visible(enabled);
+          if (centerDot) centerDot.visible(enabled);
+        } else {
+          child.draggable(!enabled); // Tắt drag khi rotate mode bật
+        }
+      }
+    });
+
+    this.konvaGroup.getLayer()?.batchDraw();
+  }
+  private clearAllRotationControls(): void {
+    this.konvaGroup.getChildren().forEach(child => {
+      if (child instanceof Konva.Group && child.name() === 'rotation-control-group') {
+        child.destroy();
+      }
+    });
+  }
+  // End of Add by Long
+
+  // Add by Long - Draw Rotation Control
+  // Vẽ rotation control với circular track
+  public drawRotationControl(roomId: string): void {
+    const room = this.data.find(r => r.id === roomId)
+    if (!room) {
+      console.error(`Room with id ${roomId} not found`);
+      return;
+    }
+    const trackRadius = 60 / this.scale; // Bán kính đường tròn
+    const buttonRadius = 8 / this.scale; // Bán kính button
+
+
+    // Tính khoảng cách từ center đến edge xa nhất của polygon
+    const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
+
+    // Đặt track bên ngoài polygon với khoảng cách an toàn
+    const trackDistance = trackRadius + 100 / this.scale; // Khoảng cách từ center room
+
+    // Tạo rotation control group riêng biệt
+    const rotationControlGroup = new Konva.Group({
+      id: `rotation-control-${room.id}`,
+      name: 'rotation-control-group'
+    });
+
+
+    // Vẽ track circle
+    const rotationTrack = new Konva.Circle({
+      x: roomGroup.position().x ,
+      y: roomGroup.position().y + trackDistance,
+      radius: trackRadius,
+      stroke: '#3b82f6',
+      strokeWidth: 3 / this.scale,
+      dash: [8, 4],
+      listening: false,
+      name: 'rotation-track',
+      id: `track-${room.id}`,
+      opacity: 0.7
+    });
+
+    // Background track
+    const backgroundTrack = new Konva.Circle({
+      x: roomGroup.position().x,
+      y: roomGroup.position().y + trackDistance,
+      radius: trackRadius,
+      stroke: '#e5e7eb',
+      strokeWidth: 2 / this.scale,
+      listening: false,
+      name: 'background-track',
+      id: `bg-track-${room.id}`,
+      opacity: 0.3
+    });
+
+    // Rotation button
+    const rotationButton = new Konva.Group({
+      x: roomGroup.position().x,
+      y: roomGroup.position().y + trackRadius + trackDistance, // Vị trí ban đầu ở đỉnh
+      listening: true,
+      name: 'rotation-button',
+      id: `button-${room.id}`,
+      draggable: true,
+    });
+
+    // Background circle của button
+    const buttonBg = new Konva.Circle({
+      radius: buttonRadius,
+      fill: '#3b82f6',
+      stroke: '#ffffff',
+      strokeWidth: 2 / this.scale,
+      shadowColor: 'rgba(0,0,0,0.3)',
+      shadowBlur: 6,
+      shadowOffset: { x: 2, y: 2 }
+    });
+
+     // Icon xoay
+    const rotationIcon = new Konva.Path({
+      data: 'M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1zM3.5 6a.5.5 0 0 1 .5.5v1.5a.5.5 0 0 1-1 0V6.5a.5.5 0 0 1 .5-.5z',
+      fill: '#ffffff',
+      scale: { x: 0.8 / this.scale, y: 0.8 / this.scale },
+      offsetX: 8,
+      offsetY: 8
+    });
+
+    rotationButton.add(buttonBg);
+    rotationButton.add(rotationIcon);
+
+    // Text hiển thị góc
+    const angleText = new Konva.Text({
+      x: roomGroup.position().x ,
+      y: roomGroup.position().y + trackDistance,
+      text: '0°',
+      fontSize: 12 / this.scale,
+      fontFamily: 'Arial, sans-serif',
+      fill: '#374151',
+      align: 'center',
+      listening: false,
+      name: 'angle-text',
+      id: `angle-${room.id}`,
+      fontStyle: 'bold',
+      scaleX: 1,
+      scaleY: -1,
+    });
+
+    // Center dot circle
+    const centerDot = new Konva.Circle({
+      x: roomGroup.position().x,
+      y: roomGroup.position().y + trackDistance,
+      fill: '#3b82f6',
+      listening: false,
+      name: 'center-dot',
+      id: `center-${room.id}`,
+      shadowColor: 'rgba(59, 130, 246, 0.5)',
+      shadowBlur: 4,
+      shadowOffset: { x: 0, y: 0 }
+    });
+
+
+
+    // Hover effects cho rotation button
+    rotationButton.on('mouseenter', () => {
+      buttonBg.fill('#ff8c42');
+      rotationButton.scale({ x: 1.2, y: 1.2 });
+      centerDot.fill('#1d4ed8');
+      rotationControlGroup.getLayer()?.batchDraw();
+    });
+
+    rotationButton.on('mouseleave', () => {
+      buttonBg.fill('#ff6b35');
+      rotationButton.scale({ x: 1, y: 1 });
+      centerDot.fill('#3b82f6');
+      rotationControlGroup.getLayer()?.batchDraw();
+    });
+
+    // Drag start handler
+  rotationButton.on('dragstart', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+    const trackCenter = { x: rotationTrack.x(), y: rotationTrack.y() };
+    this.rotationTrackCenter = trackCenter;
+    this.rotateStartAngle = this.calculateAngle(trackCenter, rotationButton.position());
+
+
+    const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
+    if (roomGroup) {
+      roomGroup.offsetX(room.center.x);
+      roomGroup.offsetY(room.center.y);
+    }
+
+     // Start display angle text
+    angleText.visible(true);
+    angleText.text('0°');
+
+    // console.log('Rotation drag started:', {
+    //   trackCenter,
+    //   buttonPos: rotationButton.position(),
+    //   startAngle: (this.rotateStartAngle * 180 / Math.PI).toFixed(2) + '°'
+    // });
+  });
+
+  // Drag move handler
+  rotationButton.on('dragmove', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+    const buttonPos = rotationButton.position();
+    const trackCenter = { x: rotationTrack.x(), y: rotationTrack.y() };
+    // Set the group's offset to the room center (so rotation happens around center)
+
+
+    // Tính khoảng cách từ center đến button
+    const dx = buttonPos.x - trackCenter.x;
+    const dy = buttonPos.y - trackCenter.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    // Nếu button ở ngoài đường tròn, kéo nó về đường tròn
+    if (distance > trackRadius) {
+      const angle = Math.atan2(dy, dx);
+      const newX = trackCenter.x + Math.cos(angle) * trackRadius;
+      const newY = trackCenter.y + Math.sin(angle) * trackRadius;
+      rotationButton.position({ x: newX, y: newY });
+    }
+
+    // Tính góc và xoay room
+    const currentAngle = this.calculateAngle(trackCenter, rotationButton.position());
+    const angleInDegrees = Math.round(currentAngle * (180 / Math.PI));
+    let deltaAngle = currentAngle - this.rotateStartAngle;
+
+    // Cập nhật text hiển thị góc
+    angleText.text(`${angleInDegrees}°`);
+
+    // Thêm snap points (tự động dừng tại các góc đặc biệt)
+    const snapAngles = [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345];
+    const snapThreshold = 5; // Độ
+
+    for (const snapAngle of snapAngles) {
+      if (Math.abs(angleInDegrees - snapAngle) < snapThreshold) {
+        // Snap to exact angle
+        const snapRadians = (snapAngle * Math.PI) / 180;
+        const snapX = trackCenter.x + Math.cos(snapRadians + Math.PI / 2) * trackRadius;
+        const snapY = trackCenter.y + Math.sin(snapRadians + Math.PI / 2) * trackRadius;
+        rotationButton.position({ x: snapX, y: snapY });
+        angleText.text(`${snapAngle}°`);
+        break;
+      }
+    }
+
+    // Nếu delta angle > π, có nghĩa là đã xoay ngược chiều kim đồng hồ qua điểm 0°
+    if (deltaAngle > Math.PI) {
+      deltaAngle -= 2 * Math.PI;
+    }
+    // Nếu delta angle < -π, có nghĩa là đã xoay thuận chiều kim đồng hồ qua điểm 0°
+    else if (deltaAngle < -Math.PI) {
+      deltaAngle += 2 * Math.PI;
+    }
+
+    const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
+    if (roomGroup) {
+      roomGroup.rotation(currentAngle * (180 / Math.PI));
+      roomGroup.getLayer()?.batchDraw();
+    }
+
+  });
+
+  // Drag end handler
+  rotationButton.on('dragend', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+    if (!this.rotationTrackCenter) return;
+
+    const finalAngle = this.calculateAngle(this.rotationTrackCenter, rotationButton.position());
+    let totalRotation = finalAngle ;
+
+   // Xử lý việc chuyển đổi qua điểm 0°/360°
+  if (totalRotation > Math.PI) {
+    totalRotation -= 2 * Math.PI;
+  } else if (totalRotation < -Math.PI) {
+    totalRotation += 2 * Math.PI;
+  }
+
+    // Reset visual rotation
+    const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
+    if (roomGroup) {
+      roomGroup.rotation(0);
+    }
+    // Emit event
+    if (Math.abs(totalRotation) > Math.PI / 180) {
+      this.eventBus.emit('room-rotated', {
+        roomId: room.id,
+        angle: totalRotation,
+        center: { x: room.center.x, y: room.center.y, z: 0 }
+      });
+
+      console.log(`Room ${room.id} rotated by ${(totalRotation * 180 / Math.PI).toFixed(2)}°`);
+    }
+
+    // Reset state
+    this.rotateStartAngle = 0;
+    this.rotationTrackCenter = null;
+    this.currentRotationAngle = 0;
+
+    roomGroup?.getLayer()?.batchDraw();
+  });
+    // Thêm vào group
+    rotationControlGroup.add(rotationTrack);
+    rotationControlGroup.add(rotationButton);
+    rotationControlGroup.add(centerDot);
+    rotationControlGroup.add(backgroundTrack);
+    rotationControlGroup.add(angleText);
+
+     // Ban đầu ẩn angle text
+    angleText.visible(false);
+
+    // Ban đầu ẩn rotation control
+    rotationTrack.visible(true);
+    rotationButton.visible(true);
+    centerDot.visible(true);
+
+    // Thêm rotation control group vào main konva group
+    this.konvaGroup.add(rotationControlGroup);
+
+
+  }
+  // End of Add by Long
+
+  // Add by Long - Calculate angle between two points
+  private calculateAngle(center: { x: number, y: number }, point: { x: number, y: number }): number {
+    // Tính vector từ center đến point
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+
+
+    // Tính góc với Math.atan2 (trả về [-π, π])
+    let angle = Math.atan2(dy, dx);
+
+    // Chuyển đổi từ [-π, π] sang [0, 2π] để dễ tính toán
+    if (angle < 0) {
+      angle += 2 * Math.PI;
+    }
+
+    // Điều chỉnh để bắt đầu từ đỉnh (12 giờ) thay vì bên phải (3 giờ)
+    // Trừ đi π/2 để xoay hệ tọa độ
+    angle = angle - Math.PI / 2;
+
+    // Normalize lại về [0, 2π]
+    if (angle < 0) {
+    angle += 2 * Math.PI;
+  }
+
+    return angle;
+  }
+  // End of Add by Long
 }
