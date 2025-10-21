@@ -133,6 +133,12 @@ export class Room {
           ? this.displayPolygon
           : floor.get2DPolygon();
 
+        console.log('DEBUG: Using polygon for duplicate:', {
+          displayPolygonLength: this.displayPolygon.length,
+          floorPolygonLength: floor.get2DPolygon().length,
+          currentPolygonLength: currentPolygon.length
+        });
+
         // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
         const newPolygonCorners: [number, number, number][] = currentPolygon.map(point => [
           point.x + offset.x,

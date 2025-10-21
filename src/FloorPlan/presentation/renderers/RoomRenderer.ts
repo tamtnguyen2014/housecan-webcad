@@ -800,6 +800,15 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newCenter: room.center
     }
     this.eventBus.emit('room-node-dragged', payload)
+
+    // Emit room-resized event để đồng bộ với FloorPlan model
+    const resizePayload: RoomResizedPayload = {
+      roomId: room.id,
+      newPolygon: room.polygon,
+      newCenter: room.center,
+      newTransform: room.transform
+    }
+    this.eventBus.emit('room-resized', resizePayload)
   }
 
   private updateConnectedWalls(room: RoomData, nodeIndex: number, konvaGroup: Konva.Group): void {

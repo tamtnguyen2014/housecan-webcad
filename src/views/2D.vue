@@ -768,7 +768,17 @@ function handleContextMenuAction(action) {
       break;
     }
     case 'duplicate': {
-      const duplicatedRoom = state.floorPlan.duplicateRoom(roomId);
+      // Lấy polygon hiện tại từ RoomRenderer nếu có
+      let currentPolygon = null;
+      if (viewer && viewer.roomRenderer) {
+        const roomData = viewer.roomRenderer.data.find(r => r.id === roomId);
+        if (roomData && roomData.polygon) {
+          currentPolygon = roomData.polygon;
+          console.log('DEBUG: Found current polygon from RoomRenderer:', currentPolygon.length, 'points');
+        }
+      }
+
+      const duplicatedRoom = state.floorPlan.duplicateRoom(roomId, undefined, currentPolygon);
       if (duplicatedRoom) {
         console.log('Duplicate room successful');
         // Cập nhật viewer để hiển thị phòng mới
