@@ -83,8 +83,15 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
   /**
    * Get room color based on room name/type
+   * For duplicated rooms (ending with _copy), use the original room's color
    */
   private getRoomColor(roomName: string): string | null {
+    // Nếu phòng có tên kết thúc bằng "_copy", lấy màu từ tên gốc
+    let baseRoomName = roomName;
+    if (roomName.endsWith('_copy')) {
+      baseRoomName = roomName.replace('_copy', '');
+    }
+
     const roomColors: Record<string, string> = {
       'Bedroom': '#e3f2fd',                    // Light Blue - Phòng ngủ
       'Living Room': '#f3e5f5',               // Light Purple - Phòng khách
@@ -111,7 +118,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       'Other': '#f5f5f5'                      // Light Gray - Khác
     }
 
-    return roomColors[roomName] || null
+    return roomColors[baseRoomName] || null
   }
 
   private drawSingleRoom(room: RoomData): void {
