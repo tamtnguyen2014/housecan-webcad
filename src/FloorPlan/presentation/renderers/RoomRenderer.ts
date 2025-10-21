@@ -456,6 +456,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
 
     // check event snap is active
+    // ========== SMART SNAP METHODS ==========
     if (this.isSnapActive) {
 
       console.log('Snap is active during resize')
@@ -501,19 +502,24 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         newWorldPoints.push({ x: worldX, y: worldY });
       }
 
-      // Detect resize direction based on scale changes
-      const resizeDirection = this.detectResizeDirection(originalWorldPoints, newWorldPoints);
-      console.log(`🎯 Resize direction detected: ${resizeDirection}`);
-
-      // Apply smart snap based on resize direction
+      // Apply snap to all points (simple and effective approach)
       const snapValue = parseFloat(this.currentSnapValue);
       if (!isNaN(snapValue) && snapValue > 0) {
-        console.log(`🎯 Applying smart snap value ${snapValue} for direction: ${resizeDirection}`);
+        console.log(`🎯 Applying snap value ${snapValue} to resized polygon`);
         console.log('📍 Points before snap:', newWorldPoints);
 
-        this.applySmartSnap(newWorldPoints, resizeDirection, snapValue);
+        // Apply snap using the core snap function
+        newWorldPoints.forEach((point, index) => {
+          const oldX = point.x;
+          const oldY = point.y;
 
-        console.log('📍 Points after smart snap:', newWorldPoints);
+          point.x = this.snapValue(point.x, snapValue);
+          point.y = this.snapValue(point.y, snapValue);
+
+          console.log(`Point ${index}: (${oldX.toFixed(3)}, ${oldY.toFixed(3)}) → (${point.x.toFixed(3)}, ${point.y.toFixed(3)})`);
+        });
+
+        console.log('📍 Points after snap:', newWorldPoints);
       }
 
       // Calculate the center shift in world space
@@ -599,15 +605,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
 
       // Cập nhật polygon của object sau khi resize với snap
-      console.log('🎉 === KẾT QUẢ SMART SNAP HOÀN THÀNH ===');
+      console.log('🎉 === KẾT QUẢ SNAP HOÀN THÀNH ===');
       console.log(`Room ID: ${roomData.id}`);
       console.log(`Room Name: ${roomData.name}`);
       console.log(`Snap Value Applied: ${this.currentSnapValue}`);
-      console.log(`Resize Direction: ${resizeDirection}`);
       console.log('--- POLYGON CŨ ---');
       console.log('Old Polygon:', oldPolygon);
-      console.log('--- POLYGON MỚI (ĐÃ SMART SNAP) ---');
-      console.log('New Polygon (with smart snap):', roomData.polygon);
+      console.log('--- POLYGON MỚI (ĐÃ SNAP) ---');
+      console.log('New Polygon (with snap):', roomData.polygon);
       console.log('New Center:', roomData.center);
       console.log('==================================================');
       return;
@@ -766,8 +771,20 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
   }
 
-  // --- Wall and Node Interaction Handlers ---
+  /**
+   * Simple snap function: Math.round(value / step) * step
+   * This is the core snap logic used throughout the application
+   *
+   * Examples:
+   * - snapValue(3.7, 0.5) → 3.5
+   * - snapValue(5.8, 0.25) → 5.75
+   * - snapValue(2.2, 1) → 2
+   */
+  private snapValue(value: number, step: number): number {
+    return Math.round(value / step) * step;
+  }
 
+  // --- Wall and Node Interaction Handlers ---
   private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
 
     // Emit event for wall selection/editing
@@ -936,103 +953,4 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
   }
 
-  // ========== SMART SNAP METHODS ==========
-
-  /**
-   * Detect resize direction based on polygon changes
-   */
-  private detectResizeDirection(originalPoints: Point[], newPoints: Point[]): string {
-    if (originalPoints.length !== newPoints.length) return 'unknown';
-
-    // Calculate bounding boxes
-    const originalBbox = this._getPolygonBbox(originalPoints);
-    const newBbox = this._getPolygonBbox(newPoints);
-
-    // Calculate size changes
-    const widthChange = newBbox.width - originalBbox.width;
-    const heightChange = newBbox.height - originalBbox.height;
-
-    // Calculate position changes
-    const xChange = newBbox.x - originalBbox.x;
-    const yChange = newBbox.y - originalBbox.y;
-
-    console.log(`📊 Size changes: width=${widthChange.toFixed(2)}, height=${heightChange.toFixed(2)}`);
-    console.log(`📊 Position changes: x=${xChange.toFixed(2)}, y=${yChange.toFixed(2)}`);
-
-    // Determine primary resize direction
-    if (Math.abs(widthChange) > Math.abs(heightChange)) {
-      if (xChange < 0) return 'left';    // Expanding left
-      if (xChange > 0) return 'right';   // Expanding right
-      return widthChange > 0 ? 'right' : 'left';
-    } else {
-      if (yChange < 0) return 'top';     // Expanding up
-      if (yChange > 0) return 'bottom';  // Expanding down
-      return heightChange > 0 ? 'bottom' : 'top';
-    }
-  }
-
-  /**
-   * Apply smart snap based on resize direction
-   * - Kéo lên: Chỉ snap các điểm phía trên, giữ nguyên điểm phía dưới
-   * - Kéo xuống: Chỉ snap các điểm phía dưới, giữ nguyên điểm phía trên
-   * - Kéo sang trái: Chỉ snap các điểm bên trái, giữ nguyên điểm bên phải
-   * - Kéo sang phải: Chỉ snap các điểm bên phải, giữ nguyên điểm bên trái
-   */
-  private applySmartSnap(points: Point[], direction: string, snapValue: number): void {
-    if (points.length === 0) return;
-
-    // Calculate bounding box to determine boundaries
-    const bbox = this._getPolygonBbox(points);
-    const centerX = bbox.x + bbox.width / 2;
-    const centerY = bbox.y + bbox.height / 2;
-
-    console.log(`🎯 Smart snap for direction: ${direction}`);
-    console.log(`📐 Bbox: x=${bbox.x.toFixed(2)}, y=${bbox.y.toFixed(2)}, w=${bbox.width.toFixed(2)}, h=${bbox.height.toFixed(2)}`);
-    console.log(`📐 Center: x=${centerX.toFixed(2)}, y=${centerY.toFixed(2)}`);
-
-    points.forEach((point, index) => {
-      const oldX = point.x;
-      const oldY = point.y;
-      let shouldSnapX = false;
-      let shouldSnapY = false;
-
-      // Determine which coordinates to snap based on direction
-      switch (direction) {
-        case 'top':
-          // Kéo lên: snap các điểm phía trên (y < centerY)
-          shouldSnapY = point.y < centerY;
-          shouldSnapX = true; // Snap X for all points
-          break;
-        case 'bottom':
-          // Kéo xuống: snap các điểm phía dưới (y > centerY)
-          shouldSnapY = point.y > centerY;
-          shouldSnapX = true; // Snap X for all points
-          break;
-        case 'left':
-          // Kéo sang trái: snap các điểm bên trái (x < centerX)
-          shouldSnapX = point.x < centerX;
-          shouldSnapY = true; // Snap Y for all points
-          break;
-        case 'right':
-          // Kéo sang phải: snap các điểm bên phải (x > centerX)
-          shouldSnapX = point.x > centerX;
-          shouldSnapY = true; // Snap Y for all points
-          break;
-        default:
-          // Fallback: snap all points
-          shouldSnapX = true;
-          shouldSnapY = true;
-      }
-
-      // Apply snap function
-      if (shouldSnapX) {
-        point.x = Math.round(point.x / snapValue) * snapValue;
-      }
-      if (shouldSnapY) {
-        point.y = Math.round(point.y / snapValue) * snapValue;
-      }
-
-      console.log(`Point ${index}: (${oldX.toFixed(3)}, ${oldY.toFixed(3)}) → (${point.x.toFixed(3)}, ${point.y.toFixed(3)}) [snapX:${shouldSnapX}, snapY:${shouldSnapY}]`);
-    });
-  }
 }
