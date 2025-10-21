@@ -22,6 +22,7 @@ export class FloorPlan {
     plan.version = jsonData.version
     const floor = jsonData.rooms? jsonData.rooms[0].floors[0] : null;
     const rotation = MathUtils.getRotationFromMatrix(floor.transform)
+    console.log(rotation)
     plan.rooms = jsonData.rooms ? jsonData.rooms.map(roomData => {
 
       return new Room(roomData,rotation)
@@ -280,6 +281,7 @@ export class FloorPlan {
 
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
+    console.log(`Updated transform for room "${room.name}" (ID: ${roomId})`);
     return true;
   }
 
@@ -299,21 +301,12 @@ export class FloorPlan {
 
     // Update the floor's polygon corners
     // Convert from 2D {x, y} to 3D [x, y, z] format
-    room.floors[0].polygonCorners = newPolygon.map(p => [p.x, p.y, 0]); // Z is up in 3D, so use 0
-
+    //room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
+    room.floors[0].polygonCorners = newPolygon.map(p => [p.x, p.y, 0]);
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
 
-    // Cập nhật displayPolygon của room với polygon mới
-    room.displayPolygon = newPolygon.map(p => new THREE.Vector2(p.x, p.y));
-
-    // Force refresh displayPolygon từ floors data để đảm bảo đồng bộ
-    room.displayPolygon = room.floors[0].get2DPolygon();
-
-    // console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
-    // console.log(`Updated polygonCorners:`, room.floors[0].polygonCorners);
-    // console.log(`Updated displayPolygon:`, room.displayPolygon);
-    // console.log(`Updated center:`, room.getCenter());
+    console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
     return true;
   }
 

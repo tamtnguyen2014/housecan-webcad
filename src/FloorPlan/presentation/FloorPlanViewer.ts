@@ -335,10 +335,12 @@ export class FloorPlanViewer {
 
     this.setupDimensionHelper()
 
+    // Xóa listener cũ nếu tồn tại để tránh memory leak
     if (this.nodeMoveListener) {
       this.eventBus.off('node-move', this.nodeMoveListener)
     }
 
+    // Tạo listener mới và lưu reference
     this.nodeMoveListener = () => {
       this.dimensionHelper?.updateDimensions()
     }
@@ -635,7 +637,7 @@ export class FloorPlanViewer {
   /**
    * Enable room drawing mode
    */
-  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG): void {
+  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG,roomType?: any): void {
     console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
 
     // Lazy initialize RoomDrawHelper
@@ -659,6 +661,11 @@ export class FloorPlanViewer {
       })
 
       console.log('RoomDrawHelper initialized')
+    }
+
+    // Set room type if provided
+    if (roomType) {
+      this.roomDrawHelper.setRoomType(roomType)
     }
 
     // Disable stage dragging and room dragging when drawing

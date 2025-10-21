@@ -21,7 +21,8 @@ export class Room {
 
   constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4()
-    this.name = data.sections?.[0]?.label || 'Unnamed Room'
+    // Check if data.name exists first, then fallback to sections
+    this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room'
     this.story = data.story || ''
     this.status = 'active'
     this.rotation= rotation
@@ -130,9 +131,12 @@ export class Room {
 
     // Tạo phòng mới từ dữ liệu đã duplicate
     const duplicatedRoom = new Room(duplicatedData, this.rotation)
+
+    // Không cần gọi move() nữa vì đã dịch chuyển polygonCorners ở trên
     // duplicatedRoom.move(offset)  // ← COMMENT OUT để tránh dịch chuyển 2 lần
     console.log(`Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`)
 
+    console.log(`Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`)
 
     return duplicatedRoom
   }

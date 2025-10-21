@@ -56,6 +56,7 @@ const state = reactive({
   currentPoints: 0,
   // Snap settings
   currentSnapValue: '1',
+  selectedRoomType: null,
 })
 
 let viewer = null
@@ -91,6 +92,7 @@ onMounted(async () => {
   // Set initial grid unit
   viewer.setGridUnit(state.gridUnit);
   state.currentZoom = viewer.getZoom();
+  console.log('Initial grid unit set to:', state.gridUnit, 'mm/cell');
 
   viewer.eventBus.on('room-selection-changed', (selectedRoomIds) => {
     if (selectedRoomIds.length === 1) {
@@ -100,6 +102,16 @@ onMounted(async () => {
       state.selectedRoomId = null;
       console.log('No room selected');
     }
+  });
+viewer.eventBus.on('room-selected', (roomId) => {
+    state.selectedRoomId = roomId;
+    console.log(`2D.vue: Room ${roomId} selected.`);
+  });
+  viewer.eventBus.on('room-deselected', (roomId) => {
+    if (state.selectedRoomId === roomId) {
+      state.selectedRoomId = null;
+    }
+    console.log(`2D.vue: Room ${roomId} deselected.`);
   });
   viewer.eventBus.on('room-dragged', (roomId, delta) => {
     if (state.floorPlan) {
@@ -180,6 +192,7 @@ onMounted(async () => {
    const jsonData = await loadScanData()
     if (jsonData) {
       state.floorPlan = FloorPlan.fromJson(jsonData);
+      console.log("this is state floor plan: ",state.floorPlan)
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
       viewer.loadData(flattenedData);
     }
@@ -299,6 +312,23 @@ const menus = {
     { key: 'bathroom', name: 'Bathroom' },
     { key: 'office', name: 'Office' },
     { key: 'storage', name: 'Storage' },
+    { key: 'dining', name: 'Dining Room' },
+    { key: 'western', name: 'Western Style Room' },
+    { key: 'japanese', name: 'Japanese Style Room (Tatami)' },
+    { key: 'entrance', name: 'Entrance Hall / Main Entrance' },
+    { key: 'porch', name: 'Porch / Front Awning' },
+    { key: 'garage', name: 'Garage / Car Storage' },
+    { key: 'living_dining', name: 'Living & Dining Room' },
+    { key: 'living_dining_kitchen', name: 'Living + Dining + Kitchen' },
+    { key: 'toilet', name: 'Toilet' },
+    { key: 'washroom', name: 'Washroom / Lavatory' },
+    { key: 'corridor', name: 'Corridor / Hallway' },
+    { key: 'balcony', name: 'Balcony' },
+    { key: 'tokonoma', name: 'Decorative Alcove (Tokonoma)' },
+    { key: 'engawa', name: 'External Corridor (Engawa)' },
+    { key: 'loft', name: 'Loft / Open Space' },
+    { key: 'earth_floor', name: 'Earth Floor / Sunken Area' },
+    { key: 'other', name: 'Other' },
   ],
   equipment: [
     { key: 'table', name: 'Table' },
@@ -316,6 +346,29 @@ const menus = {
 
 const handleChooseObject = (type) => {
   state.rectangleType = type
+
+  // If we're in room drawing main menu, handle room type selection
+  if (state.activeMenu === 'room-drawing-main-menu') {
+    const roomType = menus.room.find(room => room.key === type)
+    if (roomType) {
+      const roomTypeData = {
+        id: roomType.key,
+        name: roomType.name,
+        color: getRoomTypeColor(roomType.key),
+        icon: getRoomTypeIcon(roomType.key)
+      }
+      state.selectedRoomType = roomTypeData
+      console.log('Room type selected:', roomTypeData)
+
+      // Re-enable drawing mode with the new room type and current drawing mode
+      if (viewer && state.drawMode && state.selectedRoomType) {
+        viewer.enableRoomDrawing(state.drawMode, state.selectedRoomType)
+        state.isDrawingRoom = true
+        console.log(`Drawing mode re-enabled with mode: ${state.drawMode}, room type: ${state.selectedRoomType.name}`)
+      }
+    }
+  }
+
   if (type === 'close') {
     state.activeMenu = ''
     state.rectangleType = ''
@@ -326,6 +379,7 @@ const handleChooseObject = (type) => {
     if (viewer && viewer.eventBus) {
       viewer.eventBus.emit('snap-state-changed', false);
     }
+    disableDrawMode()
   }
 }
 
@@ -356,7 +410,62 @@ const handleChooseSnapValue = (snapValue) => {
     viewer.setSnapValue(snapValue)
   }
 }
-
+const getRoomTypeColor = (key) => {
+  const colors = {
+    bedroom: '#e3f2fd',           // Light Blue - Phòng ngủ
+    living: '#f3e5f5',            // Light Purple - Phòng khách
+    kitchen: '#fff3e0',          // Light Orange - Bếp
+    bathroom: '#e8f5e8',         // Light Green - Phòng tắm
+    office: '#f1f8e9',           // Light Lime - Văn phòng
+    storage: '#fafafa',          // Light Gray - Kho chứa đồ
+    dining: '#fff8e1',           // Light Yellow - Phòng ăn
+    western: '#fce4ec',          // Light Pink - Phòng kiểu Tây
+    japanese: '#e0f2f1',         // Light Teal - Phòng kiểu Nhật
+    entrance: '#e1f5fe',         // Light Cyan - Sảnh vào
+    porch: '#f9fbe7',            // Light Lime Green - Hiên/Mái che
+    garage: '#efebe9',           // Light Brown - Garage
+    living_dining: '#e8eaf6',    // Light Indigo - Phòng khách + ăn
+    living_dining_kitchen: '#e0f7fa', // Light Cyan Blue - Phòng khách + ăn + bếp
+    toilet: '#f3e5f5',           // Light Purple - Nhà vệ sinh
+    washroom: '#e1f5fe',         // Light Cyan - Phòng rửa mặt
+    corridor: '#f5f5f5',         // Light Gray - Hành lang
+    balcony: '#fff3e0',          // Light Orange - Ban công
+    tokonoma: '#e8f5e8',         // Light Green - Hốc trang trí
+    engawa: '#fff8e1',           // Light Yellow - Hành lang ngoài
+    loft: '#f1f8e9',             // Light Lime - Gác thông tầng
+    earth_floor: '#efebe9',      // Light Brown - Sàn đất
+    other: '#f5f5f5'             // Light Gray - Khác
+  }
+  return colors[key] || '#f5f5f5'
+}
+const getRoomTypeIcon = (key) => {
+  const icons = {
+    bedroom: '🛏️',
+    living: '🛋️',
+    kitchen: '🍳',
+    bathroom: '🚿',
+    office: '💼',
+    storage: '📦',
+    dining: '🍽️',
+    western: '🏛️',
+    japanese: '🏮',
+    entrance: '🚪',
+    porch: '🏡',
+    garage: '🚗',
+    living_dining: '🛋️🍽️',
+    living_dining_kitchen: '🛋️🍽️🍳',
+    toilet: '🚽',
+    washroom: '🚰',
+    corridor: '🚶',
+    balcony: '🌅',
+    tokonoma: '🎌',
+    engawa: '🏯',
+    loft: '🏗️',
+    earth_floor: '🌱',
+    other: '🏠'
+  }
+  return icons[key] || '🏠'
+}
 const handleSelectRoomForMerge = () => {
   if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
     if (state.roomsToMerge.length < 2) {
@@ -406,25 +515,25 @@ const handleClearMergeSelection = () => {
 }
 
 // Room drawing handlers
-const enableDragMode = () => {
-  console.log('Enabling drag mode')
-  state.drawMode = 'drag'
-  state.isDrawingRoom = true
-  state.currentPoints = 0
-  if (viewer) {
-    viewer.enableRoomDrawing(DrawMode.DRAG)
-  }
-}
+// const enableDragMode = () => {
+//   console.log('Enabling drag mode')
+//   state.drawMode = 'drag'
+//   state.isDrawingRoom = true
+//   state.currentPoints = 0
+//   if (viewer) {
+//     viewer.enableRoomDrawing(DrawMode.DRAG)
+//   }
+// }
 
-const enablePointMode = () => {
-  console.log('Enabling point mode')
-  state.drawMode = 'point'
-  state.isDrawingRoom = true
-  state.currentPoints = 0
-  if (viewer) {
-    viewer.enableRoomDrawing(DrawMode.POINT)
-  }
-}
+// const enablePointMode = () => {
+//   console.log('Enabling point mode')
+//   state.drawMode = 'point'
+//   state.isDrawingRoom = true
+//   state.currentPoints = 0
+//   if (viewer) {
+//     viewer.enableRoomDrawing(DrawMode.POINT)
+//   }
+// }
 
 const disableDrawMode = () => {
   console.log('Disabling draw mode')
@@ -460,8 +569,46 @@ const undoLastPoint = () => {
 }
 
 const handleCreateNewRoom = () => {
-  // Show drawing mode selection
-  state.activeMenu = 'room-drawing'
+  // Set default drawing mode and room type
+  state.drawMode = 'drag' // Default to drag mode
+
+  // Find default room type (Bedroom) from existing menus.room
+  const defaultRoomKey = 'bedroom' // Assuming 'bedroom' is the key for Bedroom
+  const defaultRoomMenu = menus.room.find(room => room.key === defaultRoomKey)
+
+  if (defaultRoomMenu) {
+    state.selectedRoomType = {
+      id: defaultRoomMenu.key,
+      name: defaultRoomMenu.name,
+      color: getRoomTypeColor(defaultRoomMenu.key),
+      icon: getRoomTypeIcon(defaultRoomMenu.key)
+    }
+    console.log('Default room type selected:', state.selectedRoomType)
+  } else {
+    // Fallback if 'bedroom' key is not found
+    state.selectedRoomType = { id: 'other', name: 'New Room', color: '#f5f5f5', icon: '🏠' }
+    console.warn('Default room type "bedroom" not found, falling back to "other".')
+  }
+
+  // Activate drawing mode with defaults
+  if (viewer && state.selectedRoomType) {
+    viewer.enableRoomDrawing(DrawMode.DRAG, state.selectedRoomType)
+    state.isDrawingRoom = true
+    console.log('Default drag mode enabled with room type:', state.selectedRoomType)
+  }
+
+  // Switch to the main room drawing menu
+  state.activeMenu = 'room-drawing-main-menu' // New menu state
+}
+
+
+const handleDrawingModeSelected = (mode) => {
+  if (viewer && state.selectedRoomType) {
+    viewer.enableRoomDrawing(mode, state.selectedRoomType)
+    state.drawMode = mode
+    state.isDrawingRoom = true
+    console.log(`Drawing mode changed to: ${mode} with room type: ${state.selectedRoomType.name}`)
+  }
 }
 
 const handleRoomCreated = (payload) => {
@@ -470,29 +617,48 @@ const handleRoomCreated = (payload) => {
 
   if (state.floorPlan && viewer) {
     try {
-      // Create Room instance from rawRoomData
+      // Create Room instance from rawRoomData (already includes room type info)
       console.log('Creating new Room instance...')
       console.log('RawRoomData transform:', payload.rawRoomData.transform)
       console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
       console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
+      console.log('RawRoomData name:', payload.rawRoomData.name)
+      console.log('RawRoomData roomType:', payload.rawRoomData.roomType)
+      console.log('RawRoomData roomColor:', payload.rawRoomData.roomColor)
 
-      const newRoom = new Room(payload.rawRoomData)
+      const newRoom = new Room(payload.rawRoomData, 0) // Thêm rotation = 0
       console.log('New room created:', newRoom)
       console.log('New room floors[0].transform:', newRoom.floors[0].transform)
-      console.log('New room floors[0].transform[12]:', newRoom.floors[0].transform.elements[12])
-      console.log('New room floors[0].transform[14]:', newRoom.floors[0].transform.elements[14])
+      console.log('New room floors[0].transform.elements:', newRoom.floors[0].transform.elements)
+      console.log('New room floors[0].transform.elements[12]:', newRoom.floors[0].transform.elements[12])
+      console.log('New room floors[0].transform.elements[14]:', newRoom.floors[0].transform.elements[14])
 
       // Add to floor plan
+      console.log('Before adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+
       state.floorPlan.rooms.push(newRoom)
-      console.log('Room added to floor plan. Total rooms:', state.floorPlan.rooms.length)
+
+      console.log('After adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+      console.log('New room added successfully:', { id: newRoom.id, name: newRoom.name })
 
       // Update viewer
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-      console.log('Flattened data:', flattenedData)
+      console.log('Flattened data rooms count:', flattenedData.rooms.length)
+      console.log('Flattened data rooms list:', flattenedData.rooms.map(r => ({ id: r.id, name: r.name })))
+      console.log('Last room in flattened data:', flattenedData.rooms[flattenedData.rooms.length - 1])
+
       viewer.updateData(flattenedData)
       viewer.render(true)
 
       console.log('New room added to floor plan successfully')
+
+      // Reset UI state
+      state.selectedRoomType = null
+      state.activeMenu = 'room'
+      disableDrawMode()
+
     } catch (error) {
       console.error('Error creating room:', error)
     }
@@ -551,13 +717,13 @@ const handleZoomToFit = () => {
 }
 function handleContextMenuAction(action) {
   const roomId = state.contextMenu.roomId;
-  // console.log('DEBUG: contextMenu.roomId =', roomId);
-  // console.log('DEBUG: contextMenu object =', state.contextMenu);
+  console.log('DEBUG: contextMenu.roomId =', roomId);
+  console.log('DEBUG: contextMenu object =', state.contextMenu);
   if (!roomId) {
     console.error('ERROR: roomId is undefined in handleContextMenuAction');
     return;
   }
-  // console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
+  console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
   // Add logic for delete, properties, etc. here
   switch (action){
     case 'delete':
@@ -906,20 +1072,53 @@ const cancelDeleteWallMode = () => {
                 </div>
               </div>
 
-              <!-- Room Drawing Menu -->
-              <div v-if="state.activeMenu === 'room-drawing'" class="grid grid-cols-1 gap-2 p-2">
+              <!-- Room Drawing Main Menu -->
+              <div v-if="state.activeMenu === 'room-drawing-main-menu'" class="grid grid-cols-1 gap-2 p-2">
+                <!-- Drawing Mode Selection -->
                 <div class="text-center text-sm font-semibold text-gray-700 mb-2">
-                  Chọn Chế Độ Vẽ Phòng
+                  Chế Độ Vẽ
                 </div>
-                <el-button @click="enableDragMode" size="small" type="primary" class="w-full">
-                  🖱️ Vẽ Kéo Thả (Rectangle)
-                </el-button>
-                <el-button @click="enablePointMode" size="small" type="success" class="w-full">
-                  📍 Vẽ Chấm Điểm (Polygon)
-                </el-button>
-                <el-button @click="handleChooseMenu('room')" size="small" type="info" class="w-full">
-                  ← Quay Lại
-                </el-button>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                  <el-button
+                    @click="handleDrawingModeSelected('drag')"
+                    size="small"
+                    :type="state.drawMode === 'drag' ? 'primary' : 'default'"
+                    class="w-full"
+                  >
+                    🖱️ Kéo Thả
+                  </el-button>
+                  <el-button
+                    @click="handleDrawingModeSelected('point')"
+                    size="small"
+                    :type="state.drawMode === 'point' ? 'primary' : 'default'"
+                    class="w-full"
+                  >
+                    📍 Chấm Điểm
+                  </el-button>
+                </div>
+
+                <!-- Room Type Selection -->
+                <div class="text-center text-sm font-semibold text-gray-700 mb-2">
+                  Loại Phòng
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div
+                    v-for="room in menus.room"
+                    :key="room.key"
+                    class="border rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-full h-[4rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                    :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.selectedRoomType && state.selectedRoomType.id === room.key }"
+                    @click="handleChooseObject(room.key)"
+                  >
+                    <span class="text-xs">{{ room.name }}</span>
+                  </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="mt-4 grid grid-cols-1 gap-2">
+                  <el-button @click="handleChooseMenu('room')" size="small" type="warning" class="w-full">
+                    ❌ Hủy Vẽ
+                  </el-button>
+                </div>
               </div>
 
               <!-- Equipment Menu -->

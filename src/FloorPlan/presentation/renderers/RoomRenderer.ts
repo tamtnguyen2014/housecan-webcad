@@ -81,6 +81,39 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.konvaGroup.getLayer()?.batchDraw()
   }
 
+  /**
+   * Get room color based on room name/type
+   */
+  private getRoomColor(roomName: string): string | null {
+    const roomColors: Record<string, string> = {
+      'Bedroom': '#e3f2fd',                    // Light Blue - Phòng ngủ
+      'Living Room': '#f3e5f5',               // Light Purple - Phòng khách
+      'Kitchen': '#fff3e0',                   // Light Orange - Bếp
+      'Bathroom': '#e8f5e8',                  // Light Green - Phòng tắm
+      'Office': '#f1f8e9',                    // Light Lime - Văn phòng
+      'Storage': '#fafafa',                  // Light Gray - Kho chứa đồ
+      'Dining Room': '#fff8e1',              // Light Yellow - Phòng ăn
+      'Western Style Room': '#fce4ec',       // Light Pink - Phòng kiểu Tây
+      'Japanese Style Room (Tatami)': '#e8f5e8', // Light Green - Phòng kiểu Nhật
+      'Entrance Hall / Main Entrance': '#e1f5fe', // Light Cyan - Sảnh vào
+      'Porch / Front Awning': '#f3e5f5',     // Light Purple - Hiên/Mái che
+      'Garage / Car Storage': '#efebe9',      // Light Brown - Garage
+      'Living & Dining Room': '#f1f8e9',      // Light Lime - Phòng khách + ăn
+      'Living + Dining + Kitchen': '#fff3e0', // Light Orange - Phòng khách + ăn + bếp
+      'Toilet': '#e8f5e8',                    // Light Green - Nhà vệ sinh
+      'Washroom / Lavatory': '#e0f2f1',      // Light Teal - Phòng rửa mặt
+      'Corridor / Hallway': '#f5f5f5',       // Light Gray - Hành lang
+      'Balcony': '#e3f2fd',                  // Light Blue - Ban công
+      'Decorative Alcove (Tokonoma)': '#fff8e1', // Light Yellow - Hốc trang trí
+      'External Corridor (Engawa)': '#f3e5f5', // Light Purple - Hành lang ngoài
+      'Loft / Open Space': '#fce4ec',         // Light Pink - Gác thông tầng
+      'Earth Floor / Sunken Area': '#efebe9', // Light Brown - Sàn đất
+      'Other': '#f5f5f5'                      // Light Gray - Khác
+    }
+
+    return roomColors[roomName] || null
+  }
+
   private drawSingleRoom(room: RoomData): void {
     const roomContainerGroup = new Konva.Group({
       id: room.id,
@@ -89,9 +122,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const transformPoints=this._applyTransform(room.polygon,room.transform)
 
+    // Determine room color based on room name/type
+    const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE
+
     const roomShape = new Konva.Line({
        points: transformPoints.flatMap(p => [p.x, p.y]),
-      fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : ROOM_COLOR_ACTIVE,
+      fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
       stroke: ROOM_BORDER_COLOR,
       strokeWidth: 2 / this.scale,
       closed: true,
@@ -104,20 +140,20 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const center: Point[]=[{x:room.center.x, y: room.center.y}]
       const centerTransform=this._applyTransform(center,room.transform)
-      const label = new Konva.Text({
+    const label = new Konva.Text({
         x: centerTransform[0].x,
         y: centerTransform[0].y,
-        text: room.name,
-        fontSize: 14 / this.scale,
-        fontFamily: 'Arial',
-        fill: '#333',
-        align: 'center',
-        verticalAlign: 'middle',
-        listening: false,
-        scaleY: -1,
-        offsetX: room.name.length * (14 / 4) / this.scale,
-        offsetY: 7 / this.scale,
-      })
+        text: room.name || 'Room',
+      fontSize: 14 / this.scale,
+      fontFamily: 'Arial',
+      fill: '#333',
+      align: 'center',
+      verticalAlign: 'middle',
+      listening: false,
+      scaleY: -1,
+        offsetX: (room.name || 'Room').length * (14 / 4) / this.scale,
+      offsetY: 7 / this.scale,
+    })
     roomContainerGroup.add(label)
     roomContainerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleRoomClick(e, room))
     roomContainerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleRoomDragStart(e, room))
@@ -248,6 +284,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Trích xuất dữ liệu transform
     const transformData = MathUtils.extractTransformData(transform)
+    console.log('Transform data: ', transformData)
 
     // Áp dụng transform lên từng điểm
     return points.map((point) => {
@@ -300,6 +337,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Logic gốc: đồng bộ vị trí cho các room được chọn
     this.selectedIds.forEach(roomId => {
       if (roomId !== draggedGroupId) {
+
         const otherGroup = this.konvaGroup.findOne(roomId)
         if (otherGroup) {
           otherGroup.position(draggedGroupPos)
@@ -392,15 +430,57 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id)
       this._removeHighlight(id)
+      console.log('=== ROOM DESELECTED ===');
+      console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id)
       this._applyHighlight(id)
+
+      // Console log dữ liệu room khi được chọn
+      // console.log('=== ROOM SELECTED - HIỂN THỊ LƯỚI BAO QUANH ===');
+      // console.log('Room details:', {
+      //   id: roomData.id,
+      //   name: roomData.name,
+      //   status: roomData.status,
+      //   center: roomData.center,
+      //   polygon: roomData.polygon,
+      //   transform: roomData.transform,
+      //   zIndex: roomData.zIndex || 0,
+      //   wallsCount: roomData.walls?.length || 0,
+      //   polygonPoints: roomData.polygon?.length || 0,
+      //   area: this._calculateArea(roomData.polygon)
+      // });
+
+      // Thêm thông tin chi tiết về lưới bao quanh
+      if (roomData.polygon && roomData.polygon.length > 0) {
+        console.log('=== THÔNG TIN LƯỚI BAO QUANH ===');
+        console.log('Polygon points:', roomData.polygon.map((p, index) => `Point ${index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`));
+        console.log('Center position:', `(${roomData.center.x.toFixed(2)}, ${roomData.center.y.toFixed(2)})`);
+
+        // Tính kích thước bounding box
+        const bounds = this._getRoomBounds(roomData.polygon);
+        console.log('Bounding box:', bounds);
+      }
     }
     this._updateTransformer()
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds))
     this.konvaGroup.getLayer()?.batchDraw()
   }
 
+  // Helper method để tính diện tích polygon
+  private _calculateArea(polygon: Point[]): number {
+    if (polygon.length < 3) return 0;
+
+    let area = 0;
+    for (let i = 0; i < polygon.length; i++) {
+      const j = (i + 1) % polygon.length;
+      area += polygon[i].x * polygon[j].y;
+      area -= polygon[j].x * polygon[i].y;
+    }
+    return Math.abs(area) / 2;
+  }
+
+  // Helper method để tính bounding box
   private _getRoomBounds(polygon: Point[]): { minX: number, minY: number, maxX: number, maxY: number, width: number, height: number } {
     if (polygon.length === 0) {
       return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
@@ -803,8 +883,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   // --- Wall and Node Interaction Handlers ---
-  private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
 
+
+  private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
+    console.log(`Wall ${wallIndex} of room ${room.id} clicked`)
     // Emit event for wall selection/editing
     const payload: WallClickedPayload = {
       roomId: room.id,
