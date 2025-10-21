@@ -56,6 +56,9 @@ export class RoomDrawHelper {
   private previewShape: Konva.Shape | null = null;
   private pointShapes: Konva.Circle[] = [];
 
+  // Room type information
+  private selectedRoomType: any = null;
+
   constructor(
     stage: Konva.Stage,
     layer: Konva.Layer,
@@ -82,6 +85,12 @@ export class RoomDrawHelper {
     this.points = [];
     this.clearPreview();
 
+    // Set cursor to crosshair for drawing
+    if (this.stage && this.stage.container()) {
+      this.stage.container().style.cursor = 'crosshair';
+      console.log('RoomDrawHelper: Cursor set to crosshair');
+    }
+
     // Add event listeners
     this.stage.on('mousedown', this.handleMouseDown);
     this.stage.on('mousemove', this.handleMouseMove);
@@ -99,6 +108,12 @@ export class RoomDrawHelper {
     this.startPoint = null;
     this.points = [];
     this.clearPreview();
+
+    // Reset cursor to default
+    if (this.stage && this.stage.container()) {
+      this.stage.container().style.cursor = 'default';
+      console.log('RoomDrawHelper: Cursor reset to default');
+    }
 
     // Remove event listeners
     this.stage.off('mousedown', this.handleMouseDown);
@@ -351,6 +366,10 @@ export class RoomDrawHelper {
     }
 
     const rawRoomData = this.convertToRawRoomData(polygon);
+    console.log(
+      'RoomDrawHelper: Raw room data transform:',
+      rawRoomData.transform
+    );
     console.log('RoomDrawHelper: Raw room data:', rawRoomData);
     const payload: CreatedRoomPayload = {
       mode: this.currentMode,
@@ -408,6 +427,10 @@ export class RoomDrawHelper {
 
     // Create walls from polygon
     const walls = this.createWallsFromPolygon(polygon);
+    console.log('room type: ', this.selectedRoomType);
+    console.log('room name: ', this.selectedRoomType?.name);
+    console.log('room color: ', this.selectedRoomType?.color);
+    console.log('room id: ', this.selectedRoomType?.id);
 
     return {
       identifier: `room_${Date.now()}`,
@@ -415,6 +438,7 @@ export class RoomDrawHelper {
       story: 'default',
       parentIdentifier: null,
       transform: transformArray,
+      name: this.selectedRoomType?.name || 'New Room',
       floors: [
         {
           identifier: `floor_${Date.now()}`,
@@ -537,6 +561,21 @@ export class RoomDrawHelper {
    */
   public getCurrentMode(): DrawMode {
     return this.currentMode;
+  }
+
+  /**
+   * Set room type for drawing
+   */
+  public setRoomType(roomType: any): void {
+    this.selectedRoomType = roomType;
+    console.log('RoomDrawHelper: Room type set to:', roomType);
+  }
+
+  /**
+   * Get current room type
+   */
+  public getRoomType(): any {
+    return this.selectedRoomType;
   }
 
   /**

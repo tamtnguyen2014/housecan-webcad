@@ -66,6 +66,24 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.konvaGroup.getLayer()?.batchDraw();
   }
 
+  /**
+   * Get room color based on room name/type
+   */
+  private getRoomColor(roomName: string): string | null {
+    const roomColors: Record<string, string> = {
+      Bedroom: '#e3f2fd',
+      'Living Room': '#f3e5f5',
+      Kitchen: '#fff3e0',
+      Bathroom: '#e8f5e8',
+      Office: '#f1f8e9',
+      Storage: '#fafafa',
+      'Dining Room': '#fff8e1',
+      Other: '#f5f5f5',
+    };
+
+    return roomColors[roomName] || null;
+  }
+
   private drawSingleRoom(room: RoomData): void {
     const roomContainerGroup = new Konva.Group({
       id: room.id,
@@ -74,10 +92,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
+    // Determine room color based on room name/type
+    const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE;
+
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
-      fill:
-        room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : ROOM_COLOR_ACTIVE,
+      fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
       stroke: ROOM_BORDER_COLOR,
       strokeWidth: 2 / this.scale,
       closed: true,
@@ -93,7 +113,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const label = new Konva.Text({
       x: centerTransform[0].x,
       y: centerTransform[0].y,
-      text: room.name,
+      text: room.name || 'Room',
       fontSize: 14 / this.scale,
       fontFamily: 'Arial',
       fill: '#333',
@@ -101,7 +121,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       verticalAlign: 'middle',
       listening: false,
       scaleY: -1,
-      offsetX: (room.name.length * (14 / 4)) / this.scale,
+      offsetX: ((room.name || 'Room').length * (14 / 4)) / this.scale,
       offsetY: 7 / this.scale,
     });
     roomContainerGroup.add(label);
@@ -245,7 +265,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Trích xuất dữ liệu transform
     const transformData = MathUtils.extractTransformData(transform);
-    console.log('Transform data: ', transformData);
+    // console.log('Transform data: ', transformData);
 
     // Áp dụng transform lên từng điểm
     return points.map((point) => {
