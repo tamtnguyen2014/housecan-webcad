@@ -26,6 +26,10 @@ const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 const WALL_NODE_COLOR = ViewerConfig.COLORS.NODE.FILL;
 const WALL_NODE_RADIUS = ViewerConfig.RENDERING.NODE_RADIUS;
 
+// Snap constants
+const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
+const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
+
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
@@ -267,9 +271,35 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const draggedGroup = e.target
     const draggedGroupPos = draggedGroup.position()
     const draggedGroupId = draggedGroup.id()
+
+    // Áp dụng soft snap preview nếu snap đang active
+    if (this.isSnapActive) {
+      const step = this.getSnapStep();
+      const scale = this.getCurrentScale();
+      const snappedPos = this.calculateSnapPoint(draggedGroupPos, step, scale);
+
+      if (this.shouldApplySoftSnap(draggedGroupPos, snappedPos)) {
+        // Áp dụng soft snap preview cho group được kéo
+        draggedGroup.position(snappedPos);
+
+        // Áp dụng cùng vị trí cho các room khác được chọn
+        this.selectedIds.forEach(roomId => {
+          if (roomId !== draggedGroupId) {
+            const otherGroup = this.konvaGroup.findOne(roomId)
+            if (otherGroup) {
+              otherGroup.position(snappedPos)
+            }
+          }
+        });
+
+        draggedGroup.getLayer()?.batchDraw();
+        return;
+      }
+    }
+
+    // Logic gốc: đồng bộ vị trí cho các room được chọn
     this.selectedIds.forEach(roomId => {
       if (roomId !== draggedGroupId) {
-
         const otherGroup = this.konvaGroup.findOne(roomId)
         if (otherGroup) {
           otherGroup.position(draggedGroupPos)
@@ -280,11 +310,41 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
   private handleRoomDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
     const draggedGroup = e.target as Konva.Group;
-    const finalPos = draggedGroup.position();
+    let finalPos = draggedGroup.position();
     const roomId = draggedGroup.id();
     const roomData = this.data.find(r => r.id === roomId);
 
     if (!roomData) return;
+
+    // Áp dụng hard snap nếu snap đang active
+    if (this.isSnapActive) {
+      const step = this.getSnapStep();
+      const scale = this.getCurrentScale();
+      const snappedPos = this.calculateSnapPoint(finalPos, step, scale);
+
+      // Áp dụng hard snap cho group được kéo
+      draggedGroup.position(snappedPos);
+
+      // Áp dụng cùng vị trí cho các room khác được chọn
+      this.selectedIds.forEach(selectedRoomId => {
+        if (selectedRoomId !== roomId) {
+          const otherGroup = this.konvaGroup.findOne(selectedRoomId);
+          if (otherGroup) {
+            otherGroup.position(snappedPos);
+          }
+        }
+      });
+
+      finalPos = snappedPos;
+      draggedGroup.getLayer()?.batchDraw();
+
+      console.log('Hard snap applied:', {
+        isSnapActive: this.isSnapActive,
+        currentSnapValue: this.currentSnapValue,
+        originalPos: finalPos,
+        snappedPos: snappedPos
+      });
+    }
 
     const delta = {
       x: finalPos.x,
@@ -453,176 +513,76 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     }
   }
 
+  private handleDragMoveSnap(e: Konva.KonvaEventObject<DragEvent>): void {
+    // Kiểm tra điều kiện snap
+    if (!this.isSnapActive) return;
+
+    const konvaGroup = e.target as Konva.Group;
+    const roomId = konvaGroup.id();
+    const roomData = this.data.find(r => r.id === roomId);
+    if (!roomData) return;
+
+    const step = this.getSnapStep();
+    const scale = this.getCurrentScale();
+    const currentPos = konvaGroup.position();
+
+    // Tính toán snapped position
+    const snappedPos = this.calculateSnapPoint(currentPos, step, scale);
+
+    // Kiểm tra xem có nên áp dụng soft snap preview không
+    if (this.shouldApplySoftSnap(currentPos, snappedPos)) {
+      // Áp dụng soft snap preview
+      konvaGroup.position(snappedPos);
+      konvaGroup.getLayer()?.batchDraw();
+    }
+  }
+
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
+    const konvaGroup = e.target as Konva.Group;
+    const roomId = konvaGroup.id();
+    const roomData = this.data.find(r => r.id === roomId);
+
+    if (!roomData) return;
 
     // check event snap is active
     // ========== SMART SNAP METHODS ==========
     if (this.isSnapActive) {
+      console.log('Snap is active during resize');
+      console.log('isSnapActive:', this.isSnapActive);
+      console.log(`Snap value: ${this.currentSnapValue}`);
 
-      console.log('Snap is active during resize')
-      console.log('Feature Snap')
+      // Áp dụng snap cho resize
+      const step = this.getSnapStep();
+      const scale = this.getCurrentScale();
 
-      console.log('isSnapActive:', this.isSnapActive)
-      console.log(`Snap value changed to: ${this.currentSnapValue}`)
+      // Lấy vị trí hiện tại và áp dụng snap
+      const currentPos = konvaGroup.position();
+      const snappedPos = this.calculateSnapPoint(currentPos, step, scale);
 
-      // Implement snap logic here
-      const konvaGroup = e.target as Konva.Group;
-      const roomId = konvaGroup.id();
-      const roomData = this.data.find(r => r.id === roomId);
-      if (!roomData) return;
+      // Áp dụng snapped position
+      konvaGroup.position(snappedPos);
 
-      // Lưu polygon cũ trước khi resize
-      const oldPolygon = roomData.polygon.map(p => ({ x: p.x, y: p.y }));
-      const oldCenter = { x: roomData.center.x, y: roomData.center.y };
-      const oldTransform = [...roomData.transform];
+      // Lấy scale hiện tại và áp dụng snap cho scale
+      const currentScaleX = konvaGroup.scaleX();
+      const currentScaleY = konvaGroup.scaleY();
 
-      const scaleX = konvaGroup.scaleX();
-      const scaleY = konvaGroup.scaleY();
-      const groupPos = konvaGroup.position();
+      // Snap scale về các giá trị hợp lý (ví dụ: 0.5, 1, 1.5, 2, etc.)
+      const snappedScaleX = this.snapValue(currentScaleX, 0.25);
+      const snappedScaleY = this.snapValue(currentScaleY, 0.25);
 
-      // Get the room shape to see where points actually are after transformation
-      const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
-      if (!roomShape) return;
+      konvaGroup.scaleX(snappedScaleX);
+      konvaGroup.scaleY(snappedScaleY);
 
-      // Get the original transformed points (before resize, in world space)
-      const transformData = MathUtils.extractTransformData(roomData.transform);
-      const originalWorldPoints = this._applyTransform(roomData.polygon, roomData.transform);
-
-      const shapePoints = roomShape.points();
-      const newWorldPoints: Point[] = [];
-
-      for (let i = 0; i < shapePoints.length; i += 2) {
-        const localX = shapePoints[i];
-        const localY = shapePoints[i + 1];
-
-        // Apply the group's transformation (scale + position)
-        const worldX = localX * scaleX + groupPos.x;
-        const worldY = localY * scaleY + groupPos.y;
-
-        newWorldPoints.push({ x: worldX, y: worldY });
-      }
-
-      // Apply snap to all points (simple and effective approach)
-      const snapValue = parseFloat(this.currentSnapValue);
-      if (!isNaN(snapValue) && snapValue > 0) {
-        console.log(`🎯 Applying snap value ${snapValue} to resized polygon`);
-        console.log('📍 Points before snap:', newWorldPoints);
-
-        // Apply snap using the core snap function
-        newWorldPoints.forEach((point, index) => {
-          const oldX = point.x;
-          const oldY = point.y;
-
-          point.x = this.snapValue(point.x, snapValue);
-          point.y = this.snapValue(point.y, snapValue);
-
-          console.log(`Point ${index}: (${oldX.toFixed(3)}, ${oldY.toFixed(3)}) → (${point.x.toFixed(3)}, ${point.y.toFixed(3)})`);
-        });
-
-        console.log('📍 Points after snap:', newWorldPoints);
-      }
-
-      // Calculate the center shift in world space
-      const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
-      const originalWorldCenter = {
-        x: originalWorldBbox.x + originalWorldBbox.width / 2,
-        y: originalWorldBbox.y + originalWorldBbox.height / 2
-      };
-
-      const newWorldBbox = this._getPolygonBbox(newWorldPoints);
-      const newWorldCenter = {
-        x: newWorldBbox.x + newWorldBbox.width / 2,
-        y: newWorldBbox.y + newWorldBbox.height / 2
-      };
-
-      const worldCenterDelta = {
-        x: newWorldCenter.x - originalWorldCenter.x,
-        y: newWorldCenter.y - originalWorldCenter.y
-      };
-
-      // Now convert new world points back to local space
-      const radians = (transformData.rotation * Math.PI) / 180;
-      const cos = Math.cos(radians);
-      const sin = Math.sin(radians);
-
-      // Calculate the new transform position
-      const newTransformPosX = transformData.posX + worldCenterDelta.x;
-      const newTransformPosZ = transformData.posZ + worldCenterDelta.y;
-
-      const newLocalPolygon: Point[] = newWorldPoints.map(point => {
-        // Remove translation with NEW transform position
-        const translatedX = point.x - newTransformPosX;
-        const translatedY = point.y - newTransformPosZ;
-
-        // Reverse rotation
-        const localX = translatedX * cos + translatedY * sin;
-        const localY = -translatedX * sin + translatedY * cos;
-
-        return { x: localX, y: localY };
+      console.log('Snap applied during resize:', {
+        originalPos: currentPos,
+        snappedPos: snappedPos,
+        originalScale: { x: currentScaleX, y: currentScaleY },
+        snappedScale: { x: snappedScaleX, y: snappedScaleY }
       });
 
-      // Calculate new local center
-      const newLocalBbox = this._getPolygonBbox(newLocalPolygon);
-      const newLocalCenter = {
-        x: newLocalBbox.x + newLocalBbox.width / 2,
-        y: newLocalBbox.y + newLocalBbox.height / 2
-      };
-
-      // Update transform matrix
-      const newTransform = [...roomData.transform];
-      newTransform[12] = newTransformPosX;
-      newTransform[14] = -newTransformPosZ; // Remember: transform[14] = -posZ
-
-      // Update room data
-      roomData.polygon = newLocalPolygon;
-      roomData.center = newLocalCenter;
-      roomData.transform = newTransform;
-
-      // Reset the group's transform properties
-      konvaGroup.scaleX(1);
-      konvaGroup.scaleY(1);
-      konvaGroup.position({ x: 0, y: 0 });
-
-      // Redraw everything to reflect the changes
-      this.drawAll();
-
-      // Emit the resize event
-      const payload: RoomResizedPayload = {
-        roomId: roomData.id,
-        newPolygon: roomData.polygon,
-        newCenter: roomData.center,
-        newTransform: roomData.transform
-      };
-
-      this.eventBus.emit('room-resized', payload);
-
-      // Cập nhật FloorPlan model với polygon mới
-      if (this.floorPlan) {
-        this.floorPlan.updateRoomGeometry(roomData.id, roomData.polygon, roomData.center, roomData.transform);
-        console.log('✅ FloorPlan model đã được cập nhật với polygon mới');
-      } else {
-        console.warn('❌ FloorPlan model không có sẵn để cập nhật!');
-      }
-
-      // Cập nhật polygon của object sau khi resize với snap
-      console.log('🎉 === KẾT QUẢ SNAP HOÀN THÀNH ===');
-      console.log(`Room ID: ${roomData.id}`);
-      console.log(`Room Name: ${roomData.name}`);
-      console.log(`Snap Value Applied: ${this.currentSnapValue}`);
-      console.log('--- POLYGON CŨ ---');
-      console.log('Old Polygon:', oldPolygon);
-      console.log('--- POLYGON MỚI (ĐÃ SNAP) ---');
-      console.log('New Polygon (with snap):', roomData.polygon);
-      console.log('New Center:', roomData.center);
-      console.log('==================================================');
-      return;
-    }
-    else{
-      const konvaGroup = e.target as Konva.Group;
-      const roomId = konvaGroup.id();
-      const roomData = this.data.find(r => r.id === roomId);
-
-      if (!roomData) return;
+      konvaGroup.getLayer()?.batchDraw();
+    } else {
+      // Logic resize bình thường khi snap không active
 
       // Lưu polygon cũ trước khi resize
       const oldPolygon = roomData.polygon.map(p => ({ x: p.x, y: p.y }));
@@ -782,6 +742,63 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private snapValue(value: number, step: number): number {
     return Math.round(value / step) * step;
+  }
+
+  /**
+   * Tính toán snap position cho một điểm với step và scale hiện tại
+   * @param pos Position hiện tại (pixel)
+   * @param step Snap step (unit)
+   * @param scale Scale hiện tại của stage
+   * @returns Snapped position (pixel)
+   */
+  private calculateSnapPosition(pos: number, step: number, scale: number): number {
+    const stepPx = step * UNIT_TO_PX * scale;
+    return this.snapValue(pos, stepPx);
+  }
+
+  /**
+   * Tính toán snap cho một Point với step và scale hiện tại
+   * @param point Point hiện tại
+   * @param step Snap step (unit)
+   * @param scale Scale hiện tại của stage
+   * @returns Snapped point
+   */
+  private calculateSnapPoint(point: Point, step: number, scale: number): Point {
+    return {
+      x: this.calculateSnapPosition(point.x, step, scale),
+      y: this.calculateSnapPosition(point.y, step, scale)
+    };
+  }
+
+  /**
+   * Kiểm tra xem có nên áp dụng soft snap preview không
+   * @param currentPos Vị trí hiện tại
+   * @param snappedPos Vị trí đã snap
+   * @returns true nếu khoảng cách <= threshold
+   */
+  private shouldApplySoftSnap(currentPos: Point, snappedPos: Point): boolean {
+    const distance = Math.sqrt(
+      Math.pow(snappedPos.x - currentPos.x, 2) +
+      Math.pow(snappedPos.y - currentPos.y, 2)
+    );
+    return distance <= SNAP_THRESHOLD_PX;
+  }
+
+  /**
+   * Lấy snap step từ currentSnapValue string
+   * @returns Snap step dưới dạng number
+   */
+  private getSnapStep(): number {
+    return parseFloat(this.currentSnapValue) || 1;
+  }
+
+  /**
+   * Lấy scale hiện tại từ stage
+   * @returns Scale hiện tại
+   */
+  private getCurrentScale(): number {
+    const stage = this.konvaGroup.getStage();
+    return stage ? stage.scaleX() : 1; // Giả sử scale đồng nhất
   }
 
   // --- Wall and Node Interaction Handlers ---
