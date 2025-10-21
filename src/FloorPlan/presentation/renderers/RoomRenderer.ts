@@ -581,7 +581,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       });
 
       konvaGroup.getLayer()?.batchDraw();
-    } else {
+    }
+    else {
       // Logic resize bình thường khi snap không active
 
       // Lưu polygon cũ trước khi resize
