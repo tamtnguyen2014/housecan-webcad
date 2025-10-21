@@ -84,8 +84,21 @@ export class Room {
     return new THREE.Vector2((minX + maxX) / 2, (minY + maxY) / 2)
   }
 
+  /**
+   * Cập nhật displayPolygon từ polygonCorners hiện tại
+   * Được gọi sau khi phòng được resize hoặc modify
+   */
+  updateDisplayPolygon(): void {
+    if (this.floors.length > 0) {
+      this.displayPolygon = this.floors[0].get2DPolygon()
+    }
+  }
+
 
   duplicate(offset: THREE.Vector3 = new THREE.Vector3(100, 100, 0), newName?: string): Room {
+    // Đảm bảo displayPolygon được cập nhật trước khi duplicate
+    this.updateDisplayPolygon();
+
     // Tạo dữ liệu mới cho phòng được duplicate
     const duplicatedData: RawRoomData = {
       walls: this.walls.map(wall => ({
@@ -113,16 +126,27 @@ export class Room {
         id: uuidv4(),
         transform: furniture.transform.toArray()
       })),
-      floors: this.floors.map(floor => ({
-        ...floor,
-        id: uuidv4(),
-        polygonCorners: floor.polygonCorners.map(corner => [
-          corner[0] + offset.x,
-          corner[1] + offset.y,
-          corner[2] + offset.z
-        ]),
-        transform: floor.transform.toArray()
-      })),
+      floors: this.floors.map(floor => {
+        // Sử dụng displayPolygon hiện tại để copy chính xác hình dạng đã được modify
+        // (bao gồm cả Transformer và Corner Nodes modifications)
+        const currentPolygon = this.displayPolygon.length > 0
+          ? this.displayPolygon
+          : floor.get2DPolygon();
+
+        // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
+        const newPolygonCorners: [number, number, number][] = currentPolygon.map(point => [
+          point.x + offset.x,
+          point.y + offset.y,
+          offset.z // Z coordinate từ offset
+        ]);
+
+        return {
+          ...floor,
+          id: uuidv4(),
+          polygonCorners: newPolygonCorners,
+          transform: floor.transform.toArray()
+        };
+      }),
       sections: [{
         label: newName || `${this.name}_copy` // Sử dụng tên mới hoặc tên cũ + "_copy"
       }],
@@ -132,11 +156,11 @@ export class Room {
     // Tạo phòng mới từ dữ liệu đã duplicate
     const duplicatedRoom = new Room(duplicatedData, this.rotation)
 
-    // Không cần gọi move() nữa vì đã dịch chuyển polygonCorners ở trên
-    // duplicatedRoom.move(offset)  // ← COMMENT OUT để tránh dịch chuyển 2 lần
     console.log(`Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`)
-
-    console.log(`Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`)
+    console.log('Original displayPolygon points:', this.displayPolygon.length);
+    console.log('Duplicated displayPolygon points:', duplicatedRoom.displayPolygon.length);
+    console.log('Original polygon corners:', this.floors[0]?.polygonCorners?.length);
+    console.log('Duplicated polygon corners:', duplicatedRoom.floors[0]?.polygonCorners?.length);
 
     return duplicatedRoom
   }

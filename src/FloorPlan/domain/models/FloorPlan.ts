@@ -306,6 +306,9 @@ export class FloorPlan {
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
 
+    // Cập nhật displayPolygon để đồng bộ với polygonCorners mới
+    room.updateDisplayPolygon();
+
     console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
     return true;
   }
