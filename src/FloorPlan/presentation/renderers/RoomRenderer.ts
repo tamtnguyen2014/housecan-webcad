@@ -727,44 +727,74 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   private handleNodeDrag(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
-    const newPosition = node.position()
+    if(this.isSnapActive) {
+      // Snap is active
+      console.log('Snap is active:', this.isSnapActive)
+      console.log('Snap value:', this.currentSnapValue)
+      console.log('Node:', node)
+      console.log('Polygon:', room.polygon)
 
-    // IMPORTANT: node.position() is in world (transformed) coordinates
-    // We need to convert it back to local (untransformed) coordinates
-    const transformData = MathUtils.extractTransformData(room.transform);
+      const snapValue = Number(this.currentSnapValue);
+      const newPosition = node.position();
+      console.log('New position:', newPosition);
 
-    // Reverse the transformation: remove translation first
-    const translatedX = newPosition.x - transformData.posX;
-    const translatedY = newPosition.y - transformData.posZ;
+      // === IN RA 3 NODE LIÊN KẾT ===
+      const prevIndex = (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
+      const nextIndex = (nodeIndex + 1) % room.polygon.length;
 
-    // Then reverse rotation
-    const radians = (transformData.rotation * Math.PI) / 180;
-    const cos = Math.cos(radians);
-    const sin = Math.sin(radians);
+      console.log('=== 3 NODE LIÊN KẾT ===');
+      console.log(`Node trước (index ${prevIndex}):`, room.polygon[prevIndex]);
+      console.log(`Node hiện tại (index ${nodeIndex}):`, room.polygon[nodeIndex]);
+      console.log(`Node sau (index ${nextIndex}):`, room.polygon[nextIndex]);
+      console.log(`Vị trí tại (index ):`, newPosition);
+      console.log('========================');
 
-    const localX = translatedX * cos + translatedY * sin;
-    const localY = -translatedX * sin + translatedY * cos;
 
-    // Update the room polygon point with local coordinates
-    room.polygon[nodeIndex] = { x: localX, y: localY };
 
-    // Update connected walls in real-time
-    this.updateConnectedWalls(room, nodeIndex, node.getParent() as Konva.Group)
 
-    // Recalculate room center in local coordinates
-    const newBbox = this._getPolygonBbox(room.polygon)
-    room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+    }
+    else{
+      const newPosition = node.position()
+      // IMPORTANT: node.position() is in world (transformed) coordinates
+      // We need to convert it back to local (untransformed) coordinates
+      const transformData = MathUtils.extractTransformData(room.transform);
 
-    // Update label position (label uses transformed coordinates)
-    const centerTransformed = this._applyTransform([room.center], room.transform)[0];
-    const label = node.getParent()?.findOne('Text') as Konva.Text
-    if (label) {
-      label.position({ x: centerTransformed.x, y: centerTransformed.y })
+      // Reverse the transformation: remove translation first
+      const translatedX = newPosition.x - transformData.posX;
+      const translatedY = newPosition.y - transformData.posZ;
+
+      // Then reverse rotation
+      const radians = (transformData.rotation * Math.PI) / 180;
+      const cos = Math.cos(radians);
+      const sin = Math.sin(radians);
+
+      const localX = translatedX * cos + translatedY * sin;
+      const localY = -translatedX * sin + translatedY * cos;
+
+      // Update the room polygon point with local coordinates
+      room.polygon[nodeIndex] = { x: localX, y: localY };
+
+      // Update connected walls in real-time
+      this.updateConnectedWalls(room, nodeIndex, node.getParent() as Konva.Group)
+
+      // Recalculate room center in local coordinates
+      const newBbox = this._getPolygonBbox(room.polygon)
+      room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+
+      // Update label position (label uses transformed coordinates)
+      const centerTransformed = this._applyTransform([room.center], room.transform)[0];
+      const label = node.getParent()?.findOne('Text') as Konva.Text
+      if (label) {
+        label.position({ x: centerTransformed.x, y: centerTransformed.y })
+      }
     }
   }
 
+
   private handleNodeDragEnd(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
     const newPosition = node.position()
+
+
 
     // Convert from world (transformed) coordinates to local (untransformed) coordinates
     const transformData = MathUtils.extractTransformData(room.transform);
