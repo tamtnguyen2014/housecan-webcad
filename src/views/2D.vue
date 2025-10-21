@@ -279,6 +279,23 @@ const menus = {
     { key: 'bathroom', name: 'Bathroom' },
     { key: 'office', name: 'Office' },
     { key: 'storage', name: 'Storage' },
+    { key: 'dining', name: 'Dining Room' },
+    { key: 'western', name: 'Western Style Room' },
+    { key: 'japanese', name: 'Japanese Style Room (Tatami)' },
+    { key: 'entrance', name: 'Entrance Hall / Main Entrance' },
+    { key: 'porch', name: 'Porch / Front Awning' },
+    { key: 'garage', name: 'Garage / Car Storage' },
+    { key: 'living_dining', name: 'Living & Dining Room' },
+    { key: 'living_dining_kitchen', name: 'Living + Dining + Kitchen' },
+    { key: 'toilet', name: 'Toilet' },
+    { key: 'washroom', name: 'Washroom / Lavatory' },
+    { key: 'corridor', name: 'Corridor / Hallway' },
+    { key: 'balcony', name: 'Balcony' },
+    { key: 'tokonoma', name: 'Decorative Alcove (Tokonoma)' },
+    { key: 'engawa', name: 'External Corridor (Engawa)' },
+    { key: 'loft', name: 'Loft / Open Space' },
+    { key: 'earth_floor', name: 'Earth Floor / Sunken Area' },
+    { key: 'other', name: 'Other' },
   ],
   equipment: [
     { key: 'table', name: 'Table' },
@@ -325,12 +342,29 @@ const handleChooseObject = (type) => {
 // Helper functions to get room type color and icon
 const getRoomTypeColor = (key) => {
   const colors = {
-    bedroom: '#e3f2fd',
-    living: '#f3e5f5', 
-    kitchen: '#fff3e0',
-    bathroom: '#e8f5e8',
-    office: '#f1f8e9',
-    storage: '#fafafa'
+    bedroom: '#e3f2fd',           // Light Blue - Phòng ngủ
+    living: '#f3e5f5',            // Light Purple - Phòng khách
+    kitchen: '#fff3e0',          // Light Orange - Bếp
+    bathroom: '#e8f5e8',         // Light Green - Phòng tắm
+    office: '#f1f8e9',           // Light Lime - Văn phòng
+    storage: '#fafafa',          // Light Gray - Kho chứa đồ
+    dining: '#fff8e1',           // Light Yellow - Phòng ăn
+    western: '#fce4ec',          // Light Pink - Phòng kiểu Tây
+    japanese: '#e0f2f1',         // Light Teal - Phòng kiểu Nhật
+    entrance: '#e1f5fe',         // Light Cyan - Sảnh vào
+    porch: '#f9fbe7',            // Light Lime Green - Hiên/Mái che
+    garage: '#efebe9',           // Light Brown - Garage
+    living_dining: '#e8eaf6',    // Light Indigo - Phòng khách + ăn
+    living_dining_kitchen: '#e0f7fa', // Light Cyan Blue - Phòng khách + ăn + bếp
+    toilet: '#f3e5f5',           // Light Purple - Nhà vệ sinh
+    washroom: '#e1f5fe',         // Light Cyan - Phòng rửa mặt
+    corridor: '#f5f5f5',         // Light Gray - Hành lang
+    balcony: '#fff3e0',          // Light Orange - Ban công
+    tokonoma: '#e8f5e8',         // Light Green - Hốc trang trí
+    engawa: '#fff8e1',           // Light Yellow - Hành lang ngoài
+    loft: '#f1f8e9',             // Light Lime - Gác thông tầng
+    earth_floor: '#efebe9',      // Light Brown - Sàn đất
+    other: '#f5f5f5'             // Light Gray - Khác
   }
   return colors[key] || '#f5f5f5'
 }
@@ -342,7 +376,24 @@ const getRoomTypeIcon = (key) => {
     kitchen: '🍳', 
     bathroom: '🚿',
     office: '💼',
-    storage: '📦'
+    storage: '📦',
+    dining: '🍽️',
+    western: '🏛️',
+    japanese: '🏮',
+    entrance: '🚪',
+    porch: '🏡',
+    garage: '🚗',
+    living_dining: '🛋️🍽️',
+    living_dining_kitchen: '🛋️🍽️🍳',
+    toilet: '🚽',
+    washroom: '🚰',
+    corridor: '🚶',
+    balcony: '🌅',
+    tokonoma: '🎌',
+    engawa: '🏯',
+    loft: '🏗️',
+    earth_floor: '🌱',
+    other: '🏠'
   }
   return icons[key] || '🏠'
 }
