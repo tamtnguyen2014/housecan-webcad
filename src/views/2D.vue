@@ -41,6 +41,7 @@ const state = reactive({
     roomId: null,
   },
   isDeleteWallMode: false,
+  isAddWallMode: false,
   // Grid settings - Đơn vị đo (mm per cell)
   gridUnit: 910, // Default 910mm per cell
   availableGridUnits: [
@@ -163,9 +164,22 @@ viewer.eventBus.on('room-selected', (roomId) => {
     state.contextMenu.roomId = payload.roomId;
   });
 
-  window.addEventListener('click', () => {
+  window.addEventListener('click', (event) => {
     if (state.contextMenu.visible) {
       state.contextMenu.visible = false;
+    }
+    // Auto-cancel wall modes when clicking outside (on canvas/stage)
+    // Check if click is on the canvas area
+    const target = event.target;
+    if (target && (target.tagName === 'CANVAS' || target.closest('#2d-container'))) {
+      if (state.isDeleteWallMode) {
+        // Don't auto-cancel if we're clicking on a wall (let the wall-clicked handler deal with it)
+        // This will be handled by wall-clicked event
+      }
+      if (state.isAddWallMode) {
+        // Don't auto-cancel if we're clicking on a deleted wall
+        // This will be handled by wall-clicked event
+      }
     }
   });
   viewer.eventBus.on('wall-clicked', (payload) => {
@@ -174,7 +188,29 @@ viewer.eventBus.on('room-selected', (roomId) => {
       const success = state.floorPlan.removeWall(roomId, wallId);
       if (success) {
         console.log(`Wall ${wallId} deleted from room ${roomId}`);
+        // Update viewer to reflect wall deletion
+        const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+        viewer.updateData(flattenedData);
+        viewer.render(true);
         state.isDeleteWallMode = false;
+      }
+    } else if (state.isAddWallMode && state.floorPlan) {
+      const { roomId, wallId, room } = payload;
+      // Check if the wall is deleted before trying to add it back
+      const wall = room.walls.find(w => w.id === wallId);
+      if (wall && wall.isDeleted) {
+        const success = state.floorPlan.addWall(roomId, wallId);
+        if (success) {
+          console.log(`Wall ${wallId} restored in room ${roomId}`);
+          // Update viewer to reflect wall restoration
+          const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+          viewer.updateData(flattenedData);
+          viewer.render(true);
+          state.isAddWallMode = false;
+        }
+      } else {
+        console.warn(`Wall ${wallId} is not deleted. Cannot add it back.`);
+        alert('This wall is not deleted. You can only add back deleted walls.');
       }
     }
   });
@@ -745,7 +781,8 @@ function handleContextMenuAction(action) {
       }
       break;
     case 'addWall':
-
+      state.isAddWallMode = true;
+      console.log('Add wall mode activated. Click on a deleted wall (dashed line) to restore it.');
       break;
     case 'removeWall':
       state.isDeleteWallMode = true;
@@ -835,6 +872,12 @@ const handleRoomRotate = (roomId) => {
 const cancelDeleteWallMode = () => {
   state.isDeleteWallMode = false;
   console.log('Delete wall mode deactivated');
+}
+
+// Add function to cancel add wall mode
+const cancelAddWallMode = () => {
+  state.isAddWallMode = false;
+  console.log('Add wall mode deactivated');
 }
 
 // Add by Long - Handle rotate room
@@ -1229,6 +1272,26 @@ const handleToggleRotateMode = () => {
                 <button @click="finishDrawing" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 rounded text-xs font-semibold" title="Hoàn thành vẽ">✓ Hoàn Thành</button>
               </div>
               <button @click="cancelDrawing" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold" title="Hủy vẽ">✕ Hủy</button>
+            </div>
+          </div>
+
+          <!-- Delete Wall Mode Notification -->
+          <div v-if="state.isDeleteWallMode" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <div class="flex items-center space-x-4">
+              <span class="text-sm font-semibold">
+                🗑️ Chế Độ Xóa Tường: Click vào tường để xóa
+              </span>
+              <button @click="cancelDeleteWallMode" class="px-3 py-1 bg-red-700 hover:bg-red-800 rounded text-xs font-semibold" title="Hủy chế độ xóa">✕ Hủy</button>
+            </div>
+          </div>
+
+          <!-- Add Wall Mode Notification -->
+          <div v-if="state.isAddWallMode" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <div class="flex items-center space-x-4">
+              <span class="text-sm font-semibold">
+                ➕ Chế Độ Thêm Tường: Click vào tường đã xóa (đường đứt nét) để khôi phục
+              </span>
+              <button @click="cancelAddWallMode" class="px-3 py-1 bg-blue-700 hover:bg-blue-800 rounded text-xs font-semibold" title="Hủy chế độ thêm">✕ Hủy</button>
             </div>
           </div>
 

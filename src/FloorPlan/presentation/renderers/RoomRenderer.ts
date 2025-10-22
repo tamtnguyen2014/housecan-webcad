@@ -198,9 +198,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
         // Check if this wall should be rendered (not deleted)
         if (wall && (wall.isDeleted || !wall.isVisible)) {
-          console.log(`Skipping deleted wall ${wall.id} for polygon edge ${i}`);
+          console.log(`Rendering deleted wall ${wall.id} for polygon edge ${i}`);
 
-          // Optionally render a dashed line or different style for deleted walls
+          // Render a dashed line for deleted walls (still clickable for restoration)
           const deletedWallLine = new Konva.Line({
             points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
             stroke: '#cccccc',
@@ -208,10 +208,34 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             lineCap: 'round',
             lineJoin: 'round',
             dash: [10, 10], // Dashed line to show where wall was
-            listening: false,
+            listening: true, // Make it clickable so it can be restored
             name: 'deleted-wall',
-            opacity: 0.3
+            id: wallId,
+            opacity: 0.5
           });
+
+          // Add hover effect for deleted walls
+          deletedWallLine.on('mouseenter', () => {
+            deletedWallLine.strokeWidth(wallThickness / 2);
+            deletedWallLine.stroke('#4ade80'); // Green color to indicate it can be restored
+            deletedWallLine.opacity(0.8);
+            roomContainerGroup.getLayer()?.batchDraw();
+          });
+
+          deletedWallLine.on('mouseleave', () => {
+            deletedWallLine.strokeWidth(wallThickness / 3);
+            deletedWallLine.stroke('#cccccc');
+            deletedWallLine.opacity(0.5);
+            roomContainerGroup.getLayer()?.batchDraw();
+          });
+
+          // Click event for deleted wall
+          deletedWallLine.on('click', (e) => {
+            e.cancelBubble = true;
+            e.evt.stopPropagation();
+            this.handleWallClick(e, room, i, wallId);
+          });
+
           roomContainerGroup.add(deletedWallLine);
           continue; // Skip normal wall rendering
         }

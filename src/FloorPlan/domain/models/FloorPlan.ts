@@ -163,6 +163,34 @@ export class FloorPlan {
 
     return true;
   }
+
+  public addWall(roomId: string, wallId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for wall addition.`);
+      return false;
+    }
+
+    const wall = room.walls.find(w => w.id === wallId);
+    if (!wall) {
+      console.warn(`Wall ${wallId} not found in room ${roomId}.`);
+      return false;
+    }
+
+    // Check if the wall was previously deleted
+    if (!wall.isDeleted) {
+      console.warn(`Wall ${wallId} in room ${roomId} is not deleted. Cannot add it back.`);
+      return false;
+    }
+
+    // Restore the wall by marking it as visible and not deleted
+    wall.isVisible = true;
+    wall.isDeleted = false;
+
+    console.log(`Wall ${wallId} restored in room ${roomId}.`);
+
+    return true;
+  }
   getFlattenedActiveElementsForViewer(): FlattenedData {
     const flattenedData: FlattenedData = {
       walls: [],
