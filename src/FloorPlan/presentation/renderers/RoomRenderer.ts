@@ -264,7 +264,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         node.on('click', (e) => {
             e.cancelBubble = true;
             e.evt.stopPropagation();
-            console.log(`Node ${i} of room ${room.id} clicked`);
+
+            // Lấy thông tin chi tiết về vertex được click
+            const vertex = room.polygon[i];
+            console.log(`Vertex ${i} của room ${room.id} được click:`, {
+                roomId: room.id,
+                vertexIndex: i,
+                coordinates: {
+                    x: vertex.x,
+                    y: vertex.y
+                },
+                nodePosition: {
+                    x: node.x(),
+                    y: node.y()
+                },
+                totalVertices: room.polygon.length
+            });
         });
 
         // Node drag events
@@ -732,9 +747,29 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       console.log('Snap is active:', this.isSnapActive)
       console.log('Snap value:', this.currentSnapValue)
       console.log('Node:', node)
+      // === IN TỌA ĐỘ POLYGON CỦA NODE HIỆN TẠI ===
+      console.log('Node polygon coordinates:', room.polygon[nodeIndex]);
+      console.log('Node index:', nodeIndex);
       console.log('Polygon:', room.polygon)
 
-      const snapValue = Number(this.currentSnapValue);
+      // === SỬA LỖI PARSE SNAP VALUE ===
+      let snapValue: number;
+      if (typeof this.currentSnapValue === 'string' && this.currentSnapValue.includes('/')) {
+        // Xử lý fraction như "1/2"
+        const [numerator, denominator] = this.currentSnapValue.split('/').map(Number);
+        snapValue = numerator / denominator;
+      } else {
+        snapValue = Number(this.currentSnapValue);
+      }
+
+      // Kiểm tra snapValue hợp lệ
+      if (isNaN(snapValue) || snapValue <= 0) {
+        console.error('Invalid snap value:', this.currentSnapValue);
+        return; // Thoát khỏi function nếu snap value không hợp lệ
+      }
+
+      console.log('Parsed snap value:', snapValue);
+
       const newPosition = node.position();
       console.log('New position:', newPosition);
 
@@ -749,9 +784,128 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       console.log(`Vị trí tại (index ):`, newPosition);
       console.log('========================');
 
+      // === LẤY 3 ĐIỂM ABC ===
+      const pointA = room.polygon[prevIndex];  // Điểm trước
+      const pointB = room.polygon[nodeIndex];  // Điểm hiện tại (đang kéo)
+      const pointC = room.polygon[nextIndex];  // Điểm sau
 
+      console.log('=== 3 ĐIỂM ABC ===');
+      console.log('Điểm A (trước):', pointA);
+      console.log('Điểm B (hiện tại):', pointB);
+      console.log('Điểm C (sau):', pointC);
+      console.log('Vị trí mới:', newPosition);
 
+      // === KIỂM TRA TÍNH HỢP LỆ CỦA TỌA ĐỘ ===
+      if (isNaN(newPosition.x) || isNaN(newPosition.y) ||
+          isNaN(pointB.x) || isNaN(pointB.y)) {
+        console.error('Invalid coordinates detected:', {
+          newPosition,
+          pointB
+        });
+        return; // Thoát khỏi function nếu có NaN
+      }
 
+      // === TÍNH HƯỚNG DI CHUYỂN ===
+      const deltaX = newPosition.x - pointB.x;
+      const deltaY = newPosition.y - pointB.y;
+
+      console.log('Delta di chuyển:', { deltaX, deltaY });
+
+      let snappedX = newPosition.x;
+      let snappedY = newPosition.y;
+
+      // === LOGIC SNAP THEO HƯỚNG ===
+      if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        // KÉO SANG TRÁI/PHẢI - chỉ thay đổi cạnh BC
+        if (deltaX > 0) {
+          console.log('Kéo sang PHẢI - chỉ thay đổi cạnh BC');
+        } else {
+          console.log('Kéo sang TRÁI - chỉ thay đổi cạnh BC');
+        }
+
+        // Snap X, giữ nguyên Y từ điểm B
+        snappedX = Math.round(newPosition.x / snapValue) * snapValue;
+        snappedY = pointB.y; // Giữ nguyên Y từ điểm B
+
+      } else if (Math.abs(deltaY) > Math.abs(deltaX)) {
+        // KÉO LÊN/XUỐNG - chỉ thay đổi cạnh AB
+        if (deltaY > 0) {
+          console.log('Kéo XUỐNG - chỉ thay đổi cạnh AB');
+        } else {
+          console.log('Kéo LÊN - chỉ thay đổi cạnh AB');
+        }
+
+        // Snap Y, giữ nguyên X từ điểm B
+        snappedX = pointB.x; // Giữ nguyên X từ điểm B
+        snappedY = Math.round(newPosition.y / snapValue) * snapValue;
+
+      } else {
+        // KÉO CHÉO - thay đổi cả 2 cạnh AB và BC
+        console.log('Kéo CHÉO - thay đổi cả cạnh AB và BC');
+
+        // Snap cả X và Y
+        snappedX = Math.round(newPosition.x / snapValue) * snapValue;
+        snappedY = Math.round(newPosition.y / snapValue) * snapValue;
+      }
+
+      // === KIỂM TRA KẾT QUẢ SNAP ===
+      if (isNaN(snappedX) || isNaN(snappedY)) {
+        console.error('Snap calculation resulted in NaN:', {
+          snappedX,
+          snappedY,
+          snapValue,
+          newPosition
+        });
+        return; // Thoát khỏi function nếu kết quả snap là NaN
+      }
+
+      // Làm tròn để tránh lỗi floating point
+      const finalSnappedX = Math.round(snappedX * 100) / 100;
+      const finalSnappedY = Math.round(snappedY * 100) / 100;
+
+      console.log('Kết quả snap:', { finalSnappedX, finalSnappedY });
+
+      // Cập nhật vị trí node với giá trị đã snap
+      node.position({ x: finalSnappedX, y: finalSnappedY });
+
+      // Lấy vị trí mới sau khi snap
+      const finalPosition = node.position();
+
+      // IMPORTANT: node.position() is in world (transformed) coordinates
+      // We need to convert it back to local (untransformed) coordinates
+      const transformData = MathUtils.extractTransformData(room.transform);
+
+      // Reverse the transformation: remove translation first
+      const translatedX = finalPosition.x - transformData.posX;
+      const translatedY = finalPosition.y - transformData.posZ;
+
+      // Then reverse rotation
+      const radians = (transformData.rotation * Math.PI) / 180;
+      const cos = Math.cos(radians);
+      const sin = Math.sin(radians);
+
+      const localX = translatedX * cos + translatedY * sin;
+      const localY = -translatedX * sin + translatedY * cos;
+
+      // Update the room polygon point with local coordinates
+      room.polygon[nodeIndex] = { x: localX, y: localY };
+
+      // Update connected walls in real-time
+      this.updateConnectedWalls(room, nodeIndex, node.getParent() as Konva.Group)
+
+      // Recalculate room center in local coordinates
+      const newBbox = this._getPolygonBbox(room.polygon)
+      room.center = { x: newBbox.x + newBbox.width / 2, y: newBbox.y + newBbox.height / 2 }
+
+      // Update label position (label uses transformed coordinates)
+      const centerTransformed = this._applyTransform([room.center], room.transform)[0];
+      const label = node.getParent()?.findOne('Text') as Konva.Text
+      if (label) {
+        label.position({ x: centerTransformed.x, y: centerTransformed.y })
+      }
+
+      console.log('Snapped coordinates applied:', { finalSnappedX, finalSnappedY });
+      console.log('Updated polygon point:', room.polygon[nodeIndex]);
     }
     else{
       const newPosition = node.position()
@@ -792,10 +946,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
 
   private handleNodeDragEnd(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
+
     const newPosition = node.position()
-
-
-
     // Convert from world (transformed) coordinates to local (untransformed) coordinates
     const transformData = MathUtils.extractTransformData(room.transform);
 
