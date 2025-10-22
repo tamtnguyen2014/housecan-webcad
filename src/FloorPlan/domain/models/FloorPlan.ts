@@ -241,7 +241,7 @@ export class FloorPlan {
 
     return true;
   }
-  public duplicateRoom(roomId: string, offset?: Delta): Room | null {
+  public duplicateRoom(roomId: string, offset?: Delta, currentPolygon?: { x: number, y: number }[]): Room | null {
     console.log('DEBUG: duplicateRoom called with roomId =', roomId);
     console.log('DEBUG: Available rooms =', this.rooms.map(r => ({ id: r.id, name: r.name })));
 
@@ -251,15 +251,11 @@ export class FloorPlan {
       return null;
     }
 
-    // In ra polygon hiện tại của object được chọn
-    // console.log('=== POLYGON HIỆN TẠI CỦA OBJECT ĐƯỢC CHỌN ===');
-    // console.log(`Room ID: ${room.id}`);
-    // console.log(`Room Name: ${room.name}`);
-    // console.log('Current Polygon:', room.displayPolygon);
-    // console.log('Current Center:', room.getCenter());
-    // console.log('Current Transform:', room.floors[0]?.transform);
-    // console.log('Floor PolygonCorners:', room.floors[0]?.polygonCorners);
-    // console.log('==========================================');
+    // Nếu có currentPolygon từ RoomRenderer, cập nhật displayPolygon trước khi duplicate
+    if (currentPolygon && currentPolygon.length > 0) {
+      console.log('DEBUG: Updating displayPolygon with current polygon from RoomRenderer:', currentPolygon.length, 'points');
+      room.displayPolygon = currentPolygon.map(p => new THREE.Vector2(p.x, p.y));
+    }
 
     // Tạo offset mặc định nếu không được cung cấp - offset nhỏ để gần nhau
     const defaultOffset = new THREE.Vector3(1, 1, 0);
@@ -273,40 +269,9 @@ export class FloorPlan {
     const duplicatedRoom = room.duplicate(offsetVector, newRoomName);
     this.rooms.push(duplicatedRoom);
 
-    // console.log('=== OBJECT MỚI ĐÃ ĐƯỢC TẠO ===');
-    // console.log(`Successfully duplicated room "${room.name}" (ID: ${roomId}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`);
-
-    // Hiển thị thông tin chi tiết như khi click room
-    const newCenter = duplicatedRoom.getCenter();
-    const newPolygon = duplicatedRoom.displayPolygon.map(p => ({ x: p.x, y: p.y }));
-    const newArea = this._calculateArea(newPolygon);
-    const newBounds = this._getRoomBounds(newPolygon);
-
-    // So sánh với phòng gốc
-    const originalCenter = room.getCenter();
-    const originalPolygon = room.displayPolygon.map(p => ({ x: p.x, y: p.y }));
-    const originalArea = this._calculateArea(originalPolygon);
-    const originalBounds = this._getRoomBounds(originalPolygon);
-
-    // console.log('=== DEBUG AREA CALCULATION ===');
-    // console.log('Original polygon for area calculation:', originalPolygon);
-    // console.log('Original area calculated:', originalArea);
-    // console.log('Original center:', originalCenter);
-    // console.log('==============================');
-
-    // console.log('=== SO SÁNH VỚI PHÒNG GỐC ===');
-    // console.log('Original room:', {
-    //   id: room.id,
-    //   name: room.name,
-    //   center: originalCenter,
-    //   area: originalArea,
-    //   bounds: originalBounds
-    // });
-    // console.log('Distance moved:', {
-    //   x: Number((newCenter.x - originalCenter.x).toFixed(2)),
-    //   y: Number((newCenter.y - originalCenter.y).toFixed(2))
-    // });
-    // console.log('Area difference:', Number((newArea - originalArea).toFixed(2)));
+    console.log('DEBUG: Duplication completed');
+    console.log('Original displayPolygon points:', room.displayPolygon.length);
+    console.log('Duplicated displayPolygon points:', duplicatedRoom.displayPolygon.length);
 
     return duplicatedRoom;
   }
@@ -349,6 +314,9 @@ export class FloorPlan {
     room.floors[0].polygonCorners = newPolygon.map(p => [p.x, p.y, 0]);
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
+
+    // Cập nhật displayPolygon để đồng bộ với polygonCorners mới
+    room.updateDisplayPolygon();
 
     console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
     return true;
