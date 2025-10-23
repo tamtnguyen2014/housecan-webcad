@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { EventBus } from '../core/EventBus';
+import { EventBus } from '../../core/EventBus';
 import { Point, BoundingBox } from '@/types';
 
 export interface IRenderer<TData> {

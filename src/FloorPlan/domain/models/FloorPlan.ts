@@ -1,12 +1,12 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import { Room } from './Room';
 import * as THREE from 'three';
-import { RoomRenderer } from '../renderers/RoomRenderer';
+import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
 import { ArchitecturalElement } from './ArchitecturalElement';
-import { RawRoomData } from '../../types';
+import { RawRoomData } from '../../../types';
 import { JsonData, FlattenedData, Delta } from '@/types/Data';
 import { Wall } from './RoomElements';
-import { MathUtils } from '../utils/MathUtils';
+import { MathUtils } from '../../utils/MathUtils';
 
 export class FloorPlan {
   rooms: Room[];
@@ -104,7 +104,80 @@ export class FloorPlan {
 
     return newRoom;
   }
+  rotateRoom(
+    roomId: string,
+    rotation: {
+      angle: number;
+      center?: { x: number; y: number; z?: number };
+      axis?: 'x' | 'y' | 'z';
+    }
+  ): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
+    }
 
+    const angle = rotation.angle;
+    const center = rotation.center
+      ? new THREE.Vector3(
+          rotation.center.x,
+          rotation.center.y,
+          rotation.center.z || 0
+        )
+      : undefined;
+    const axis = rotation.axis || 'z';
+
+    room.rotate(angle, center, axis);
+    console.log(
+      `Room "${room.name}" (ID: ${roomId}) rotated by ${((angle * 180) / Math.PI).toFixed(2)}° around ${axis}-axis`
+    );
+  }
+
+  /**
+   * Xoay element đơn lẻ trong một room
+   * @param roomId - ID của room chứa element
+   * @param elementId - ID của element cần xoay
+   * @param rotation - Thông tin xoay
+   */
+  rotateElement(
+    roomId: string,
+    elementId: string,
+    rotation: {
+      angle: number;
+      center?: { x: number; y: number; z?: number };
+      axis?: 'x' | 'y' | 'z';
+    }
+  ): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
+    }
+
+    const element = room.getAllElements().find((el) => el.id === elementId);
+    if (!element) {
+      console.error(
+        `Element with ID ${elementId} not found in room ${roomId}.`
+      );
+      return;
+    }
+
+    const angle = rotation.angle;
+    const center = rotation.center
+      ? new THREE.Vector3(
+          rotation.center.x,
+          rotation.center.y,
+          rotation.center.z || 0
+        )
+      : undefined;
+    const axis = rotation.axis || 'z';
+
+    element.rotate(angle, center, axis);
+    console.log(
+      `Element ${elementId} in room "${room.name}" rotated by ${((angle * 180) / Math.PI).toFixed(2)}° around ${axis}-axis`
+    );
+  }
   moveRoom(roomId: string, delta: Delta): void {
     const room = this.getRoomById(roomId);
     if (!room) {
@@ -151,6 +224,36 @@ export class FloorPlan {
     console.log(
       `Wall ${wallId} marked as deleted in room ${roomId}. Polygon points preserved.`
     );
+
+    return true;
+  }
+
+  public addWall(roomId: string, wallId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for wall addition.`);
+      return false;
+    }
+
+    const wall = room.walls.find((w) => w.id === wallId);
+    if (!wall) {
+      console.warn(`Wall ${wallId} not found in room ${roomId}.`);
+      return false;
+    }
+
+    // Check if the wall was previously deleted
+    if (!wall.isDeleted) {
+      console.warn(
+        `Wall ${wallId} in room ${roomId} is not deleted. Cannot add it back.`
+      );
+      return false;
+    }
+
+    // Restore the wall by marking it as visible and not deleted
+    wall.isVisible = true;
+    wall.isDeleted = false;
+
+    console.log(`Wall ${wallId} restored in room ${roomId}.`);
 
     return true;
   }
@@ -288,7 +391,11 @@ export class FloorPlan {
 
     return true;
   }
-  public duplicateRoom(roomId: string, offset?: Delta): Room | null {
+  public duplicateRoom(
+    roomId: string,
+    offset?: Delta,
+    currentPolygon?: { x: number; y: number }[]
+  ): Room | null {
     console.log('DEBUG: duplicateRoom called with roomId =', roomId);
     console.log(
       'DEBUG: Available rooms =',
@@ -299,6 +406,18 @@ export class FloorPlan {
     if (!room) {
       console.warn(`Room ${roomId} not found for duplication.`);
       return null;
+    }
+
+    // Nếu có currentPolygon từ RoomRenderer, cập nhật displayPolygon trước khi duplicate
+    if (currentPolygon && currentPolygon.length > 0) {
+      console.log(
+        'DEBUG: Updating displayPolygon with current polygon from RoomRenderer:',
+        currentPolygon.length,
+        'points'
+      );
+      room.displayPolygon = currentPolygon.map(
+        (p) => new THREE.Vector2(p.x, p.y)
+      );
     }
 
     // Tạo offset mặc định nếu không được cung cấp - offset nhỏ để gần nhau
@@ -319,44 +438,11 @@ export class FloorPlan {
     const duplicatedRoom = room.duplicate(offsetVector, newRoomName);
     this.rooms.push(duplicatedRoom);
 
-    console.log('=== OBJECT MỚI ĐÃ ĐƯỢC TẠO ===');
+    console.log('DEBUG: Duplication completed');
+    console.log('Original displayPolygon points:', room.displayPolygon.length);
     console.log(
-      `Successfully duplicated room "${room.name}" (ID: ${roomId}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`
-    );
-
-    // Hiển thị thông tin chi tiết như khi click room
-    const newCenter = duplicatedRoom.getCenter();
-    const newPolygon = duplicatedRoom.displayPolygon.map((p) => ({
-      x: p.x,
-      y: p.y,
-    }));
-    const newArea = this._calculateArea(newPolygon);
-    const newBounds = this._getRoomBounds(newPolygon);
-
-    // So sánh với phòng gốc
-    const originalCenter = room.getCenter();
-    const originalPolygon = room.displayPolygon.map((p) => ({
-      x: p.x,
-      y: p.y,
-    }));
-    const originalArea = this._calculateArea(originalPolygon);
-    const originalBounds = this._getRoomBounds(originalPolygon);
-
-    console.log('=== SO SÁNH VỚI PHÒNG GỐC ===');
-    console.log('Original room:', {
-      id: room.id,
-      name: room.name,
-      center: originalCenter,
-      area: originalArea,
-      bounds: originalBounds,
-    });
-    console.log('Distance moved:', {
-      x: Number((newCenter.x - originalCenter.x).toFixed(2)),
-      y: Number((newCenter.y - originalCenter.y).toFixed(2)),
-    });
-    console.log(
-      'Area difference:',
-      Number((newArea - originalArea).toFixed(2))
+      'Duplicated displayPolygon points:',
+      duplicatedRoom.displayPolygon.length
     );
 
     return duplicatedRoom;
@@ -405,10 +491,13 @@ export class FloorPlan {
 
     // Update the floor's polygon corners
     // Convert from 2D {x, y} to 3D [x, y, z] format
-    room.floors[0].polygonCorners = newPolygon.map((p) => [p.x, 0, p.y]); // Y is up in 3D, so use 0
-
+    //room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
+    room.floors[0].polygonCorners = newPolygon.map((p) => [p.x, p.y, 0]);
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
+
+    // Cập nhật displayPolygon để đồng bộ với polygonCorners mới
+    room.updateDisplayPolygon();
 
     console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
     return true;

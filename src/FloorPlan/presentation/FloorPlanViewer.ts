@@ -1,24 +1,25 @@
 import Konva from 'konva';
 import * as THREE from 'three';
-import { EventManager } from './core/EventManager';
-import { Stage } from './core/Stage';
+import { EventManager } from '../core/EventManager';
+import { Stage } from '../core/Stage';
 import { GridHelper } from './helpers/GridHelper';
 import { WallRenderer } from './renderers/WallRenderer';
-import { MathUtils } from './utils/MathUtils';
+import { MathUtils } from '../utils/MathUtils';
 import { DoorRenderer } from './renderers/DoorRenderer';
 import { WindowRenderer } from './renderers/WindowRenderer';
 import { OpeningRenderer } from './renderers/OpeningRenderer';
 import { FurnitureRenderer } from './renderers/FurnitureRenderer';
 import { DimensionHelper } from './helpers/DimensionHelper';
-import { ViewerConfig } from './constants/ViewerConfig';
-import { EventBus } from './core/EventBus';
+import { ViewerConfig } from '../constants/ViewerConfig';
+import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
-import { RoomData, Point } from '../types';
+import { RoomData, Point } from '../../types';
 import {
   RoomDrawHelper,
   DrawMode,
   CreatedRoomPayload,
 } from './helpers/RoomDrawHelper';
+import { FloorPlan } from '../domain/models/FloorPlan';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -104,6 +105,7 @@ export class FloorPlanViewer {
   private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
   private roomDrawHelper: RoomDrawHelper | null = null;
+  private floorPlan: FloorPlan | null = null;
   private eventManager: EventManager | null;
   private globalRotation: number | null;
   private currentScale: number;
@@ -337,11 +339,11 @@ export class FloorPlanViewer {
       this.data.rooms,
       this.groups.rooms,
       this.eventBus,
-      this.scale
+      this.scale,
+      this.floorPlan || undefined
     );
     this.roomRenderer.drawAll();
 
-    // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging();
     }
@@ -659,18 +661,24 @@ export class FloorPlanViewer {
   // ========== ROOM DRAWING METHODS ==========
 
   /**
+   * Set FloorPlan model reference
+   */
+  public setFloorPlan(floorPlan: FloorPlan): void {
+    this.floorPlan = floorPlan;
+    // Cập nhật FloorPlan cho RoomRenderer nếu đã được tạo
+    if (this.roomRenderer) {
+      (this.roomRenderer as any).floorPlan = floorPlan;
+    }
+  }
+
+  /**
    * Enable room drawing mode
    */
   public enableRoomDrawing(
     mode: DrawMode = DrawMode.DRAG,
     roomType?: any
   ): void {
-    console.log(
-      'FloorPlanViewer: Enabling room drawing mode:',
-      mode,
-      'with room type:',
-      roomType
-    );
+    console.log('FloorPlanViewer: Enabling room drawing mode:', mode);
 
     // Lazy initialize RoomDrawHelper
     if (!this.roomDrawHelper) {
