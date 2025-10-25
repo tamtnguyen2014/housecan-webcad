@@ -10,10 +10,12 @@ import { MathUtils } from '../utils/MathUtils'
 
 export class FloorPlan {
   rooms: Room[]
+  openings: ArchitecturalElement[] // Standalone openings (doors, windows)
   version: string | null
 
   constructor() {
     this.rooms = []
+    this.openings = []
     this.version = null
   }
 
@@ -119,6 +121,26 @@ export class FloorPlan {
 
     return true;
   }
+
+  /**
+   * Add a standalone opening (door, window) to the floor plan
+   */
+  addOpening(opening: ArchitecturalElement): void {
+    this.openings.push(opening)
+  }
+
+  /**
+   * Remove a standalone opening from the floor plan
+   */
+  removeOpening(openingId: string): boolean {
+    const index = this.openings.findIndex(opening => opening.id === openingId)
+    if (index !== -1) {
+      this.openings.splice(index, 1)
+      return true
+    }
+    return false
+  }
+
   getFlattenedActiveElementsForViewer(): FlattenedData {
     const flattenedData: FlattenedData = {
       walls: [],
@@ -148,6 +170,11 @@ export class FloorPlan {
           walls: room.walls
         })
       }
+    })
+
+    // Add standalone openings (doors, windows) to flattened data
+    this.openings.forEach((opening: ArchitecturalElement) => {
+      flattenedData.openings.push({ ...opening, transform: opening.transform.toArray(), id: opening.id })
     })
 
     return flattenedData

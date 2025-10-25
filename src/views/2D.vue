@@ -41,6 +41,9 @@ const state = reactive({
     roomId: null,
   },
   isDeleteWallMode: false,
+  // Door drawing states
+  isDrawingDoor: false,
+  selectedDoorType: null,
   // Grid settings - Đơn vị đo (mm per cell)
   gridUnit: 910, // Default 910mm per cell
   availableGridUnits: [
@@ -304,11 +307,45 @@ const menus = {
     { key: 'bed', name: 'Bed' },
     { key: 'cabinet', name: 'Cabinet' },
     { key: 'tv', name: 'Television' },
+    { key: 'opening', name: 'Opening' },
+  ],
+  doorTypes: [
+    { key: 'single', name: 'Single Door (1 cánh)', width: 20, height: 4, thickness: 4 },
+    { key: 'double', name: 'Double Door (2 cánh)', width: 40, height: 4, thickness: 4 },
   ],
 }
 
 const handleChooseObject = (type) => {
   state.rectangleType = type
+  
+  // Handle equipment menu navigation
+  if (state.activeMenu === 'equipment') {
+    if (type === 'opening') {
+      state.activeMenu = 'door-types'
+      return
+    }
+  }
+  
+  // Handle door type selection
+  if (state.activeMenu === 'door-types') {
+    const doorType = menus.doorTypes.find(door => door.key === type)
+    if (doorType) {
+      state.selectedDoorType = doorType
+      state.isDrawingDoor = true
+      state.activeMenu = 'door-drawing'
+      
+      // Enable door drawing in viewer
+      if (viewer) {
+        viewer.enableDoorDrawing({
+          name: doorType.name,
+          width: doorType.width,
+          height: doorType.height,
+          thickness: doorType.thickness
+        })
+      }
+    }
+    return
+  }
   
   // If we're in room drawing main menu, handle room type selection
   if (state.activeMenu === 'room-drawing-main-menu') {
@@ -397,6 +434,30 @@ const getRoomTypeIcon = (key) => {
   }
   return icons[key] || '🏠'
 }
+
+const cancelDoorDrawing = () => {
+  state.isDrawingDoor = false
+  state.selectedDoorType = null
+  state.activeMenu = 'equipment'
+  
+  if (viewer) {
+    viewer.disableDoorDrawing()
+  }
+}
+
+const handleDoorCreated = (payload) => {
+  console.log('Door created:', payload)
+  
+  // Create new Opening instance and add to floor plan
+  const newOpening = payload.door
+  state.floorPlan.addOpening(newOpening)
+  
+  // Re-render the floor plan
+  if (viewer) {
+    viewer.renderFloorPlan(state.floorPlan)
+  }
+}
+
 const handleSelectRoomForMerge = () => {
   if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
     if (state.roomsToMerge.length < 2) {
@@ -1057,6 +1118,48 @@ const cancelDeleteWallMode = () => {
                   <span class="text-xs">{{ equipment.name }}</span>
                 </div>
               </div>
+
+              <!-- Door Types Menu -->
+              <div v-if="state.activeMenu === 'door-types'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm hover:bg-[#dbe5ec] hover:border-[#053b58]"
+                    @click="state.activeMenu = 'equipment'"
+                  >
+                    ← Back to Equipment
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 gap-2">
+                  <div
+                    v-for="doorType in menus.doorTypes"
+                    :key="doorType.key"
+                    class="border rounded-lg p-3 flex items-center justify-center flex-col cursor-pointer hover:border-[#053b58] hover:bg-[#dbe5ec]"
+                    :class="{
+                      'bg-[#dbe5ec] border-[#053b58]': state.selectedDoorType?.key === doorType.key,
+                    }"
+                    @click="handleChooseObject(doorType.key)"
+                  >
+                    <span class="text-sm font-semibold">{{ doorType.name }}</span>
+                    <span class="text-xs text-gray-500 mt-1">{{ doorType.width }}cm x {{ doorType.height }}cm</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Door Drawing Menu -->
+              <div v-if="state.activeMenu === 'door-drawing'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm bg-red-500 text-white hover:bg-red-600"
+                    @click="cancelDoorDrawing"
+                  >
+                    ✕ Cancel Door Drawing
+                  </button>
+                </div>
+                <div class="p-3 bg-blue-50 rounded-lg">
+                  <p class="text-sm font-semibold mb-2">Drawing: {{ state.selectedDoorType?.name }}</p>
+                  <p class="text-xs text-gray-600">Click on the canvas to place the door</p>
+                </div>
+              </div>
             </div>
           </el-aside>
         </div>
@@ -1079,6 +1182,16 @@ const cancelDeleteWallMode = () => {
                 <button @click="finishDrawing" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 rounded text-xs font-semibold" title="Hoàn thành vẽ">✓ Hoàn Thành</button>
               </div>
               <button @click="cancelDrawing" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold" title="Hủy vẽ">✕ Hủy</button>
+            </div>
+          </div>
+
+          <!-- Door Drawing Mode Notification -->
+          <div v-if="state.isDrawingDoor" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <div class="flex items-center space-x-4">
+              <span class="text-sm font-semibold">
+                🚪 Drawing Door: {{ state.selectedDoorType?.name }} - Click to place
+              </span>
+              <button @click="cancelDoorDrawing" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold">✕ Cancel</button>
             </div>
           </div>
           

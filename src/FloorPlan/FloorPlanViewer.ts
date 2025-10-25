@@ -5,7 +5,6 @@ import { Stage } from './core/Stage'
 import { GridHelper } from './helpers/GridHelper'
 import { WallRenderer } from './renderers/WallRenderer'
 import { MathUtils } from './utils/MathUtils'
-import { DoorRenderer } from './renderers/DoorRenderer'
 import { WindowRenderer } from './renderers/WindowRenderer'
 import { OpeningRenderer } from './renderers/OpeningRenderer'
 import { FurnitureRenderer } from './renderers/FurnitureRenderer'
@@ -15,6 +14,7 @@ import { EventBus } from './core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
+import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
 
 const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
 
@@ -89,18 +89,18 @@ export class FloorPlanViewer {
   private container: HTMLElement
   private stage: Konva.Stage | null
   private data: FloorPlanData | null
-  private doorRenderer: DoorRenderer | null
   private gridHelper: GridHelper | null
   private floorPlanGroup: Konva.Group | null
   private aiDetectGroup: Konva.Group | null
   private groups: Groups
   private wallRenderer: WallRenderer | null
   private roomRenderer: RoomRenderer | null
+  private roomDrawHelper: RoomDrawHelper | null
+  private doorDrawHelper: DoorDrawHelper | null
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
   private dimensionHelper: DimensionHelper | null
-  private roomDrawHelper: RoomDrawHelper | null = null
   private eventManager: EventManager | null
   private globalRotation: number | null
   private currentScale: number
@@ -114,13 +114,14 @@ export class FloorPlanViewer {
     this.container = container
     this.stage = null
     this.data = null
-    this.doorRenderer = null
     this.gridHelper = null
     this.floorPlanGroup = null
     this.aiDetectGroup = null
     this.groups = {} as Groups
     this.wallRenderer = null
     this.roomRenderer = null
+    this.roomDrawHelper = null
+    this.doorDrawHelper = null
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
@@ -284,7 +285,6 @@ export class FloorPlanViewer {
 
     // Reset renderers if they were initialized
     this.wallRenderer = null
-    this.doorRenderer = null
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
@@ -320,6 +320,12 @@ export class FloorPlanViewer {
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale)
     this.roomRenderer.drawAll()
+    
+    // Render openings (doors, windows)
+    if (this.data.openings && this.data.openings.length > 0) {
+      this.openingRenderer = new OpeningRenderer(this.data.openings, this.groups.openings, this.eventBus, this.scale)
+      this.openingRenderer.drawAll()
+    }
     
     // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
@@ -610,7 +616,6 @@ export class FloorPlanViewer {
     // Cleanup các renderers
     this.roomRenderer = null
     this.wallRenderer = null
-    this.doorRenderer = null
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
@@ -707,6 +712,85 @@ export class FloorPlanViewer {
     this.roomDrawHelper?.finishDrawing()
   }
 
+  // ========== DOOR DRAWING METHODS ==========
+
+  /**
+   * Enable door drawing mode
+   */
+  public enableDoorDrawing(doorType?: any): void {
+    console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+    
+    // Lazy initialize DoorDrawHelper
+    if (!this.doorDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error('Cannot initialize DoorDrawHelper: stage/layers not ready')
+        return
+      }
+      
+      this.doorDrawHelper = new DoorDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+      
+      // Listen for door created events
+      this.eventBus.on('door-created', (payload: CreatedDoorPayload) => {
+        this.handleDoorCreated(payload)
+      })
+      
+      console.log('DoorDrawHelper initialized')
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable()
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false)
+    }
+    
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+    
+    // Enable door drawing
+    this.doorDrawHelper.enableDoorDrawing(doorType)
+    
+    console.log('Door drawing mode enabled')
+  }
+
+  /**
+   * Disable door drawing mode
+   */
+  public disableDoorDrawing(): void {
+    console.log('FloorPlanViewer: Disabling door drawing mode')
+    
+    if (this.doorDrawHelper) {
+      this.doorDrawHelper.disableDoorDrawing()
+    }
+    
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+    
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Handle door created event
+   */
+  private handleDoorCreated(payload: CreatedDoorPayload): void {
+    console.log('FloorPlanViewer: Door created event received', payload)
+    
+    // The door Opening object will be added to FloorPlan in 2D.vue
+    // and re-rendered there
+  }
+
   /**
    * Cancel current drawing
    */
@@ -751,6 +835,6 @@ export class FloorPlanViewer {
   }
 }
 
-// Re-export DrawMode và CreatedRoomPayload để sử dụng trong components
+// Re-export DrawMode, CreatedRoomPayload và CreatedDoorPayload để sử dụng trong components
 export { DrawMode }
-export type { CreatedRoomPayload }
+export type { CreatedRoomPayload, CreatedDoorPayload }
