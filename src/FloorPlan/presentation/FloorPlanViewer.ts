@@ -4,7 +4,6 @@ import { EventManager } from '../core/EventManager'
 import { Stage } from '../core/Stage'
 import { GridHelper } from './helpers/GridHelper'
 import { WallRenderer } from './renderers/WallRenderer'
-import { MathUtils } from '../utils/MathUtils'
 import { WindowRenderer } from './renderers/WindowRenderer'
 import { OpeningRenderer } from './renderers/OpeningRenderer'
 import { FurnitureRenderer } from './renderers/FurnitureRenderer'
@@ -14,9 +13,9 @@ import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
-import { MathUtils } from '../utils/MathUtils'
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
+import { MathUtils } from '../utils/MathUtils'
 
 const METERS_TO_PIXELS = 100  // 1 mét = 100 pixels
 
@@ -103,11 +102,7 @@ export class FloorPlanViewer {
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
   private dimensionHelper: DimensionHelper | null
-<<<<<<< HEAD:src/FloorPlan/presentation/FloorPlanViewer.ts
-  private roomDrawHelper: RoomDrawHelper | null = null
   private floorPlan: FloorPlan | null = null
-=======
->>>>>>> dev/nghia:src/FloorPlan/FloorPlanViewer.ts
   private eventManager: EventManager | null
   private globalRotation: number | null
   private currentScale: number
@@ -327,9 +322,6 @@ export class FloorPlanViewer {
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale, this.floorPlan || undefined)
     this.roomRenderer.drawAll()
-<<<<<<< HEAD:src/FloorPlan/presentation/FloorPlanViewer.ts
-
-=======
     
     // Render openings (doors, windows)
     if (this.data.openings && this.data.openings.length > 0) {
@@ -338,7 +330,6 @@ export class FloorPlanViewer {
     }
     
     // Enable room dragging if not currently drawing
->>>>>>> dev/nghia:src/FloorPlan/FloorPlanViewer.ts
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging()
     }

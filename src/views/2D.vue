@@ -1352,8 +1352,6 @@ const handleToggleRotateMode = () => {
                   <p class="text-xs text-gray-600">Click on the canvas to place the door</p>
                 </div>
               </div>
-                </div>
-              </div>
             </div>
           </el-aside>
         </div>
