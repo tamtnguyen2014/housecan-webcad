@@ -14,6 +14,7 @@ import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
+import { StairDrawHelper, CreatedStairPayload } from './helpers/StairDrawHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -98,6 +99,7 @@ export class FloorPlanViewer {
   private roomRenderer: RoomRenderer | null
   private roomDrawHelper: RoomDrawHelper | null
   private doorDrawHelper: DoorDrawHelper | null
+  private stairDrawHelper: StairDrawHelper | null
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
@@ -124,6 +126,7 @@ export class FloorPlanViewer {
     this.roomRenderer = null
     this.roomDrawHelper = null
     this.doorDrawHelper = null
+    this.stairDrawHelper = null
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
@@ -815,6 +818,86 @@ export class FloorPlanViewer {
     // console.log('FloorPlanViewer: Door created event received', payload)
     
     // Re-render to show the new door
+    this.render(true)
+  }
+
+  // ========== STAIR DRAWING METHODS ==========
+
+  /**
+   * Enable stair drawing mode
+   */
+  public enableStairDrawing(stairType?: any): void {
+    // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
+    
+    // Lazy initialize StairDrawHelper
+    if (!this.stairDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error('Cannot initialize StairDrawHelper: stage/layers not ready')
+        return
+      }
+      
+      this.stairDrawHelper = new StairDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+      
+      // Listen for stair created events
+      this.eventBus.on('stair-created', (payload: CreatedStairPayload) => {
+        this.handleStairCreated(payload)
+      })
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable()
+    }
+
+    // Disable door drawing if active
+    if (this.doorDrawHelper) {
+      this.doorDrawHelper.disableDoorDrawing()
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false)
+    }
+    
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+    
+    // Enable stair drawing
+    this.stairDrawHelper.enableStairDrawing(stairType)
+  }
+
+  /**
+   * Disable stair drawing mode
+   */
+  public disableStairDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling stair drawing mode')
+    
+    if (this.stairDrawHelper) {
+      this.stairDrawHelper.disableStairDrawing()
+    }
+    
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+    
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Handle stair created event
+   */
+  private handleStairCreated(payload: CreatedStairPayload): void {
+    // console.log('FloorPlanViewer: Stair created event received', payload)
+    
+    // Re-render to show the new stair
     this.render(true)
   }
 

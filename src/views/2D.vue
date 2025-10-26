@@ -45,6 +45,9 @@ const state = reactive({
   // Door drawing states
   isDrawingDoor: false,
   selectedDoorType: null,
+  // Stair drawing states
+  isDrawingStair: false,
+  selectedStairType: null,
   // Grid settings - Module range (mm per cell)
   gridUnit: 900, // Default 900mm per cell (minimum value)
   // Zoom settings
@@ -102,6 +105,9 @@ onMounted(async () => {
       // //console.log('No room selected');
     }
   });
+  
+  // Listen for stair created events
+  viewer.eventBus.on('stair-created', handleStairCreated);
   
   // Listen for door created events
   viewer.eventBus.on('door-created', handleDoorCreated);
@@ -389,10 +395,17 @@ const menus = {
     { key: 'cabinet', name: 'Cabinet' },
     { key: 'tv', name: 'Television' },
     { key: 'opening', name: 'Opening' },
+    { key: 'stair', name: 'Stair' },
   ],
   doorTypes: [
     { key: 'single', name: 'Single Door (1 cánh)', width: 200, height: 40, thickness: 4 },
     { key: 'double', name: 'Double Door (2 cánh)', width: 400, height: 40, thickness: 4 },
+  ],
+  stairTypes: [
+    { key: 'straight', name: 'Straight Stair', width: 100, height: 200 },
+    { key: 'u_shaped', name: 'U-Shaped Stair', width: 150, height: 200 },
+    { key: 'l_shaped', name: 'L-Shaped Stair', width: 150, height: 200 },
+    { key: 'spiral', name: 'Spiral Stair', width: 120, height: 120 },
   ],
   snapshot:[
     { key: '1/2', name: '1/2' },
@@ -409,6 +422,30 @@ const handleChooseObject = (type) => {
       state.activeMenu = 'door-types'
       return
     }
+    if (type === 'stair') {
+      state.activeMenu = 'stair-types'
+      return
+    }
+  }
+  
+  // Handle stair type selection
+  if (state.activeMenu === 'stair-types') {
+    const stairType = menus.stairTypes.find(stair => stair.key === type)
+    if (stairType) {
+      state.selectedStairType = stairType
+      state.isDrawingStair = true
+      state.activeMenu = 'stair-drawing'
+      
+      // Enable stair drawing in viewer
+      if (viewer) {
+        viewer.enableStairDrawing({
+          name: stairType.name,
+          width: stairType.width,
+          height: stairType.height
+        })
+      }
+    }
+    return
   }
   
   // Handle door type selection
@@ -551,6 +588,16 @@ const getRoomTypeIcon = (key) => {
   return icons[key] || '🏠'
 }
 
+const cancelStairDrawing = () => {
+  state.isDrawingStair = false
+  state.selectedStairType = null
+  state.activeMenu = 'equipment'
+  
+  if (viewer) {
+    viewer.disableStairDrawing()
+  }
+}
+
 const cancelDoorDrawing = () => {
   state.isDrawingDoor = false
   state.selectedDoorType = null
@@ -559,6 +606,13 @@ const cancelDoorDrawing = () => {
   if (viewer) {
     viewer.disableDoorDrawing()
   }
+}
+
+const handleStairCreated = (payload) => {
+  console.log('Stair created:', payload)
+  
+  // For now, just re-render - we'll add a stair renderer later
+  viewer.render(true)
 }
 
 const handleDoorCreated = (payload) => {
@@ -1328,6 +1382,47 @@ const handleToggleRotateMode = () => {
                     <span class="text-sm font-semibold">{{ doorType.name }}</span>
                     <span class="text-xs text-gray-500 mt-1">{{ doorType.width }}cm x {{ doorType.height }}cm</span>
                   </div>
+                </div>
+              </div>
+
+              <!-- Stair Types Menu -->
+              <div v-if="state.activeMenu === 'stair-types'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm hover:bg-[#dbe5ec] hover:border-[#053b58]"
+                    @click="state.activeMenu = 'equipment'"
+                  >
+                    ← Back to Equipment
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 gap-2">
+                  <div
+                    v-for="stair in menus.stairTypes"
+                    :key="stair.key"
+                    class="border rounded-lg p-3 hover:bg-[#dbe5ec] hover:border-[#053b58] cursor-pointer"
+                    :class="{
+                      'bg-[#dbe5ec] border-[#053b58]': state.selectedStairType?.key === stair.key,
+                    }"
+                    @click="handleChooseObject(stair.key)"
+                  >
+                    <span class="text-xs font-semibold">{{ stair.name }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Stair Drawing Menu -->
+              <div v-if="state.activeMenu === 'stair-drawing'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm bg-red-500 text-white hover:bg-red-600"
+                    @click="cancelStairDrawing"
+                  >
+                    ✕ Cancel Stair Drawing
+                  </button>
+                </div>
+                <div class="p-3 bg-green-50 rounded-lg">
+                  <p class="text-sm font-semibold mb-2">Drawing: {{ state.selectedStairType?.name }}</p>
+                  <p class="text-xs text-gray-600">Click and drag to draw the stair</p>
                 </div>
               </div>
 
