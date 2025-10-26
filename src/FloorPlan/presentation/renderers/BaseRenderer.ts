@@ -1,7 +1,7 @@
 import { IRenderer } from './IRenderer';
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
-import { IBaseData } from '@/types/Data';
+import { IBaseData } from '../../../types/Data';
 export abstract class BaseRenderer<TData extends IBaseData>
   implements IRenderer<TData>
 {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
 import { ArchitecturalElement } from './ArchitecturalElement';
 import { RawRoomData } from '../../../types';
-import { JsonData, FlattenedData, Delta } from '@/types/Data';
+import { JsonData, FlattenedData, Delta } from '../../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 

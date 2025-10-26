@@ -1,0 +1,19 @@
+@use "./shadcn-theme.scss";
+* {
+    word-break: break-all;
+}
+html {
+    font-size: 62.5%;
+}
+body {
+    background-color: white;
+    color: var(--foreground);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    touch-action: manipulation;
+    -webkit-user-drag: none;
+    -ms-content-zooming: none;
+    font-size: 1.4rem;
+    font-weight: 400;
+}

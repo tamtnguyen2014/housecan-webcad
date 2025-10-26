@@ -1,6 +1,6 @@
 import Konva from 'konva';
-import { ViewerConfig } from '@/FloorPlan/constants/ViewerConfig';
-import { EventBus } from '@/FloorPlan/core/EventBus';
+import { ViewerConfig } from '../../constants/ViewerConfig';
+import { EventBus } from '../../core/EventBus';
 
 interface VisibleArea {
   x: number;

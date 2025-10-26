@@ -1,6 +1,6 @@
 // src/FloorPlan/helpers/RoomDrawHelper.ts
 import Konva from 'konva';
-import { EventBus } from '@/FloorPlan/core/EventBus';
+import { EventBus } from '../../core/EventBus';
 import * as THREE from 'three';
 
 export enum DrawMode {

@@ -2,7 +2,7 @@
  * Centralized Room Data Types
  * All room-related interfaces and types should be defined here
  */
-import { Wall } from '@/FloorPlan/domain/models/RoomElements'
+import { Wall } from '../FloorPlan/domain/models/RoomElements'
 import * as THREE from 'three'
 import { IBaseData } from './Data'
 
