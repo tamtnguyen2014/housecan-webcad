@@ -6,6 +6,7 @@ import { reactive, onMounted, watch } from 'vue'
 import { FloorPlanViewer, DrawMode } from '@/FloorPlan/presentation/FloorPlanViewer'
 import { FloorPlan, Room } from '@/FloorPlan/domain/models/FloorPlan'
 import RoomContextMenu from '@/components/RoomContextMenu.vue'
+import OpeningContextMenu from '@/components/OpeningContextMenu.vue'
 import { Upload, ArrowDown } from '@element-plus/icons-vue'
 
 const state = reactive({
@@ -39,6 +40,12 @@ const state = reactive({
     top: 0,
     left: 0,
     roomId: null,
+  },
+  openingContextMenu: {
+    visible: false,
+    top: 0,
+    left: 0,
+    openingId: null,
   },
   isDeleteWallMode: false,
   isAddWallMode: false,
@@ -102,7 +109,7 @@ onMounted(async () => {
       // //console.log('No room selected');
     }
   });
-  
+
   // Listen for door created events
   viewer.eventBus.on('door-created', handleDoorCreated);
 
@@ -165,10 +172,18 @@ onMounted(async () => {
     state.contextMenu.left = payload.left;
     state.contextMenu.roomId = payload.roomId;
   });
-
+  viewer.eventBus.on('opening-context-menu', (payload) => {
+    state.openingContextMenu.visible = true;
+    state.openingContextMenu.top = payload.top;
+    state.openingContextMenu.left = payload.left;
+    state.openingContextMenu.openingId = payload.openingId;
+  });
   window.addEventListener('click', (event) => {
     if (state.contextMenu.visible) {
       state.contextMenu.visible = false;
+    }
+    if (state.openingContextMenu.visible) {
+      state.openingContextMenu.visible = false;
     }
     // Auto-cancel wall modes when clicking outside (on canvas/stage)
     // Check if click is on the canvas area
@@ -402,7 +417,7 @@ const menus = {
 
 const handleChooseObject = (type) => {
   state.rectangleType = type
-  
+
   // Handle equipment menu navigation
   if (state.activeMenu === 'equipment') {
     if (type === 'opening') {
@@ -410,7 +425,7 @@ const handleChooseObject = (type) => {
       return
     }
   }
-  
+
   // Handle door type selection
   if (state.activeMenu === 'door-types') {
     const doorType = menus.doorTypes.find(door => door.key === type)
@@ -418,7 +433,7 @@ const handleChooseObject = (type) => {
       state.selectedDoorType = doorType
       state.isDrawingDoor = true
       state.activeMenu = 'door-drawing'
-      
+
       // Enable door drawing in viewer
       if (viewer) {
         viewer.enableDoorDrawing({
@@ -555,7 +570,7 @@ const cancelDoorDrawing = () => {
   state.isDrawingDoor = false
   state.selectedDoorType = null
   state.activeMenu = 'equipment'
-  
+
   if (viewer) {
     viewer.disableDoorDrawing()
   }
@@ -563,16 +578,21 @@ const cancelDoorDrawing = () => {
 
 const handleDoorCreated = (payload) => {
   // //console.log('Door created:', payload)
-  
+
   // Create new Opening instance and add to floor plan
   const newOpening = payload.door
   // //console.log('New opening created:', newOpening)
   // //console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
   state.floorPlan.addOpening(newOpening)
   // //console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
-    
+
   // Re-render the floor plan AFTER adding door
   viewer.render(true)
+
+  // Re-render the floor plan
+  if (viewer) {
+    viewer.renderFloorPlan(state.floorPlan)
+  }
 }
 
 const handleSelectRoomForMerge = () => {
@@ -910,7 +930,46 @@ function handleContextMenuAction(action) {
   }
   state.contextMenu.visible = false;
 }
+function handleOpeningContextMenuAction(action) {
+  const openingId = state.openingContextMenu.openingId;
+  console.log('DEBUG: contextMenu.openingId =', openingId);
+  console.log('DEBUG: contextMenu object =', state.openingContextMenu);
+  if (!openingId) {
+    console.error('ERROR: openingId is undefined in handleOpeningContextMenuAction');
+    return;
+  }
+  console.log(`Action: ${action} on opening: ${state.openingContextMenu.openingId}`);
+  switch (action){
+    case 'delete':
+      if (state.floorPlan) {
+        const success = state.floorPlan.deleteOpening(openingId);
+        if (success && viewer) {
+          // Update viewer to reflect the deletion
+          const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
+          viewer.updateData(flattenedData);
+          console.log(`Opening ${openingId} deleted and viewer updated.`);
+        }
+      }
+      break;
 
+    case 'top': {
+      // TODO: Implement bring to front for opening
+      break;
+    }
+    case 'bottom': {
+      // TODO: Implement send to back for opening
+      break;
+    }
+    case 'duplicate': {
+      // TODO: Implement duplicate for opening
+      break;
+    }
+    case 'rotate':
+      // TODO: Implement rotate for opening
+      break;
+  }
+  state.openingContextMenu.visible = false;
+}
 const handleRoomRotate = (roomId) => {
   // Chọn room cụ thể
   state.selectedRoomId = roomId;
@@ -1088,6 +1147,13 @@ const handleToggleRotateMode = () => {
         :left="state.contextMenu.left"
         :roomId="state.contextMenu.roomId"
         @action="handleContextMenuAction"
+      />
+      <OpeningContextMenu
+        v-if="state.openingContextMenu.visible"
+        :top="state.openingContextMenu.top"
+        :left="state.openingContextMenu.left"
+        :openingId="state.openingContextMenu.openingId"
+        @action="handleOpeningContextMenuAction"
       />
       <!-- Upload Section -->
       <div

@@ -309,6 +309,9 @@ export class FloorPlanViewer {
         } else {
           // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
         }
+        if(!this.doorDrawHelper){
+          this.openingRenderer?.clearSelection()
+        }
       }
     })
   }
@@ -322,7 +325,7 @@ export class FloorPlanViewer {
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale, this.floorPlan || undefined)
     this.roomRenderer.drawAll()
-    
+
     // Render openings (doors, windows)
     // console.log('🚪 FloorPlanViewer: Checking openings data:', {
     //   hasOpenings: !!(this.data.openings),
@@ -330,7 +333,7 @@ export class FloorPlanViewer {
     //   openings: this.data.openings
     // })
     // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
-    
+
     if (this.data.openings && this.data.openings.length > 0) {
       if (!this.openingRenderer) {
         // Chỉ tạo OpeningRenderer lần đầu
@@ -342,7 +345,7 @@ export class FloorPlanViewer {
         this.openingRenderer.drawAll()
       }
     }
-    
+
     // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging()
@@ -746,14 +749,14 @@ export class FloorPlanViewer {
    */
   public enableDoorDrawing(doorType?: any): void {
     // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
-    
+
     // Lazy initialize DoorDrawHelper
     if (!this.doorDrawHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
         console.error('Cannot initialize DoorDrawHelper: stage/layers not ready')
         return
       }
-      
+
       this.doorDrawHelper = new DoorDrawHelper(
         this.stage,
         this.mainLayer,
@@ -761,12 +764,12 @@ export class FloorPlanViewer {
         this.eventBus,
         this.scale
       )
-      
+
       // Listen for door created events
       this.eventBus.on('door-created', (payload: CreatedDoorPayload) => {
         this.handleDoorCreated(payload)
       })
-      
+
       // console.log('DoorDrawHelper initialized')
     }
 
@@ -779,13 +782,13 @@ export class FloorPlanViewer {
     if (this.stage) {
       this.stage.draggable(false)
     }
-    
+
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging()
-    
+
     // Enable door drawing
     this.doorDrawHelper.enableDoorDrawing(doorType)
-    
+
     // console.log('Door drawing mode enabled')
   }
 
@@ -794,16 +797,16 @@ export class FloorPlanViewer {
    */
   public disableDoorDrawing(): void {
     // console.log('FloorPlanViewer: Disabling door drawing mode')
-    
+
     if (this.doorDrawHelper) {
       this.doorDrawHelper.disableDoorDrawing()
     }
-    
+
     // Re-enable stage dragging
     if (this.stage) {
       this.stage.draggable(true)
     }
-    
+
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging()
   }
@@ -813,7 +816,7 @@ export class FloorPlanViewer {
    */
   private handleDoorCreated(payload: CreatedDoorPayload): void {
     // console.log('FloorPlanViewer: Door created event received', payload)
-    
+
     // Re-render to show the new door
     this.render(true)
   }
