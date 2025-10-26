@@ -35,7 +35,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
   private floorPlan: FloorPlan | null = null;
-   private isRotateMode: boolean = false;
+  private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
   private roomCenterOnRotateStart: { x: number, y: number } | null = null;
   private currentRotationAngle: number = 0; // Thêm để track góc hiện tại
@@ -198,7 +198,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
         // Check if this wall should be rendered (not deleted)
         if (wall && (wall.isDeleted || !wall.isVisible)) {
-          console.log(`Rendering deleted wall ${wall.id} for polygon edge ${i}`);
+          // console.log(`Rendering deleted wall ${wall.id} for polygon edge ${i}`);
 
           // Render a dashed line for deleted walls (still clickable for restoration)
           const deletedWallLine = new Konva.Line({
@@ -292,7 +292,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         node.on('click', (e) => {
             e.cancelBubble = true;
             e.evt.stopPropagation();
-            console.log(`Node ${i} of room ${room.id} clicked`);
+            // console.log(`Node ${i} of room ${room.id} clicked`);
         });
 
         // Node drag events
@@ -313,13 +313,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     }
     _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
-      console.log('Không có transform matrix, sử dụng điểm gốc')
+      // console.log('Không có transform matrix, sử dụng điểm gốc')
       return points
     }
 
     // Trích xuất dữ liệu transform
     const transformData = MathUtils.extractTransformData(transform)
-    console.log('Transform data: ', transformData)
+    // console.log('Transform data: ', transformData)
 
     // Áp dụng transform lên từng điểm
     return points.map((point) => {
@@ -410,8 +410,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id)
       this._removeHighlight(id)
-      console.log('=== ROOM DESELECTED ===');
-      console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
+      // console.log('=== ROOM DESELECTED ===');
+      // console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id)
       this._applyHighlight(id)

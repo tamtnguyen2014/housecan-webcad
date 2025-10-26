@@ -135,11 +135,11 @@ export class FloorPlanViewer {
     this.mainLayer = null
 
     // Debug: Log zoom config
-    console.log('FloorPlanViewer: Zoom config loaded:', {
-      STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
-      MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
-      MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE
-    });
+    // console.log('FloorPlanViewer: Zoom config loaded:', {
+    //   STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
+    //   MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
+    //   MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE
+    // });
 
     this.init()
     this.addStageClickListener()
@@ -268,7 +268,7 @@ export class FloorPlanViewer {
           // Redraw grid after resize
           this.gridHelper?.drawGrid()
 
-          console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
+          // console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
         }
       }
     })
@@ -296,7 +296,7 @@ export class FloorPlanViewer {
     this.loadData(newData)
     // Re-render everything
     this.render(true)
-    console.log('FloorPlanViewer: Data updated and re-rendered.')
+    // console.log('FloorPlanViewer: Data updated and re-rendered.')
   }
 
   private addStageClickListener(): void {
@@ -304,10 +304,10 @@ export class FloorPlanViewer {
       if (e.target === this.stage) {
         // Only clear selection if not currently drawing a room
         if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
-          console.log('Empty stage area clicked, clearing selection.')
+          // console.log('Empty stage area clicked, clearing selection.')
           this.roomRenderer?.clearSelection()
         } else {
-          console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
+          // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
         }
       }
     })
@@ -324,9 +324,23 @@ export class FloorPlanViewer {
     this.roomRenderer.drawAll()
     
     // Render openings (doors, windows)
+    // console.log('🚪 FloorPlanViewer: Checking openings data:', {
+    //   hasOpenings: !!(this.data.openings),
+    //   openingsLength: this.data.openings?.length || 0,
+    //   openings: this.data.openings
+    // })
+    // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
+    
     if (this.data.openings && this.data.openings.length > 0) {
-      this.openingRenderer = new OpeningRenderer(this.data.openings, this.groups.openings, this.eventBus, this.scale)
-      this.openingRenderer.drawAll()
+      if (!this.openingRenderer) {
+        // Chỉ tạo OpeningRenderer lần đầu
+        this.openingRenderer = new OpeningRenderer(this.data.openings, this.groups.openings, this.eventBus, this.scale)
+        this.openingRenderer.drawAll()
+      } else {
+        // Nếu đã có OpeningRenderer, chỉ render door mới
+        // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+        this.openingRenderer.drawAll()
+      }
     }
     
     // Enable room dragging if not currently drawing
@@ -416,7 +430,7 @@ export class FloorPlanViewer {
     setTimeout(() => {
       const bbox = this.floorPlanGroup!.getClientRect()
       if (bbox.width === 0 || bbox.height === 0) {
-        console.warn('FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.')
+        // console.warn('FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.')
         return
       }
 
@@ -520,7 +534,7 @@ export class FloorPlanViewer {
    * Lấy đơn vị đo hiện tại (mm per cell)
    */
   getGridUnit(): number {
-    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_UNIT
+    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_MODULE
   }
 
   /**
@@ -534,8 +548,8 @@ export class FloorPlanViewer {
     const newPercentage = Math.min(ViewerConfig.ZOOM.MAX_SCALE * 100, currentPercentage + stepPercentage)
     const newScale = newPercentage / 100
 
-    console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
-    console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
+    // console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
 
     this.setZoom(newScale)
   }
@@ -548,8 +562,8 @@ export class FloorPlanViewer {
     const newPercentage = Math.max(ViewerConfig.ZOOM.MIN_SCALE * 100, currentPercentage - stepPercentage)
     const newScale = newPercentage / 100
 
-    console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
-    console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
+    // console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
 
     this.setZoom(newScale)
   }
@@ -624,7 +638,7 @@ export class FloorPlanViewer {
     this.dimensionHelper = null
     this.roomDrawHelper = null
 
-    console.log('FloorPlanViewer destroyed and listeners cleaned up')
+    // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
 
   // ========== ROOM DRAWING METHODS ==========
@@ -644,7 +658,7 @@ export class FloorPlanViewer {
    * Enable room drawing mode
    */
   public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG,roomType?: any): void {
-    console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
+    // console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
 
     // Lazy initialize RoomDrawHelper
     if (!this.roomDrawHelper) {
@@ -666,7 +680,7 @@ export class FloorPlanViewer {
         this.handleRoomDrawn(payload)
       })
 
-      console.log('RoomDrawHelper initialized')
+      // console.log('RoomDrawHelper initialized')
     }
 
     // Set room type if provided
@@ -689,7 +703,7 @@ export class FloorPlanViewer {
    * Disable room drawing mode
    */
   public disableRoomDrawing(): void {
-    console.log('FloorPlanViewer: Disabling room drawing mode')
+    // console.log('FloorPlanViewer: Disabling room drawing mode')
     this.roomDrawHelper?.disable()
 
     // Re-enable stage dragging and room dragging
@@ -731,7 +745,7 @@ export class FloorPlanViewer {
    * Enable door drawing mode
    */
   public enableDoorDrawing(doorType?: any): void {
-    console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
     
     // Lazy initialize DoorDrawHelper
     if (!this.doorDrawHelper) {
@@ -753,7 +767,7 @@ export class FloorPlanViewer {
         this.handleDoorCreated(payload)
       })
       
-      console.log('DoorDrawHelper initialized')
+      // console.log('DoorDrawHelper initialized')
     }
 
     // Disable room drawing if active
@@ -772,14 +786,14 @@ export class FloorPlanViewer {
     // Enable door drawing
     this.doorDrawHelper.enableDoorDrawing(doorType)
     
-    console.log('Door drawing mode enabled')
+    // console.log('Door drawing mode enabled')
   }
 
   /**
    * Disable door drawing mode
    */
   public disableDoorDrawing(): void {
-    console.log('FloorPlanViewer: Disabling door drawing mode')
+    // console.log('FloorPlanViewer: Disabling door drawing mode')
     
     if (this.doorDrawHelper) {
       this.doorDrawHelper.disableDoorDrawing()
@@ -798,10 +812,10 @@ export class FloorPlanViewer {
    * Handle door created event
    */
   private handleDoorCreated(payload: CreatedDoorPayload): void {
-    console.log('FloorPlanViewer: Door created event received', payload)
+    // console.log('FloorPlanViewer: Door created event received', payload)
     
-    // The door Opening object will be added to FloorPlan in 2D.vue
-    // and re-rendered there
+    // Re-render to show the new door
+    this.render(true)
   }
 
   /**
@@ -843,7 +857,7 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    console.log('FloorPlanViewer: Room drawn', payload)
+    // console.log('FloorPlanViewer: Room drawn', payload)
     this.eventBus.emit('room-created', payload)
   }
 }

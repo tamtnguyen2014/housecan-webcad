@@ -45,13 +45,8 @@ const state = reactive({
   // Door drawing states
   isDrawingDoor: false,
   selectedDoorType: null,
-  // Grid settings - Đơn vị đo (mm per cell)
-  gridUnit: 910, // Default 910mm per cell
-  availableGridUnits: [
-    { value: 900, label: '900mm' },
-    { value: 910, label: '910mm' },
-    { value: 1000, label: '1000mm' }
-  ],
+  // Grid settings - Module range (mm per cell)
+  gridUnit: 900, // Default 900mm per cell (minimum value)
   // Zoom settings
   currentZoom: 1.0,
   // Room drawing settings
@@ -75,7 +70,7 @@ let isInternalUpdate = false
 watch(() => state.floorPlan, (newPlan) => {
   // Skip update if it's an internal update (resize, drag, etc.)
   if (isInternalUpdate) {
-    console.log('Skipping watch update - internal operation in progress')
+    // //console.log('Skipping watch update - internal operation in progress')
     isInternalUpdate = false
     return
   }
@@ -96,26 +91,30 @@ onMounted(async () => {
   // Set initial grid unit
   viewer.setGridUnit(state.gridUnit);
   state.currentZoom = viewer.getZoom();
-  console.log('Initial grid unit set to:', state.gridUnit, 'mm/cell');
+  // //console.log('Initial grid unit set to:', state.gridUnit, 'mm/cell');
 
   viewer.eventBus.on('room-selection-changed', (selectedRoomIds) => {
     if (selectedRoomIds.length === 1) {
       state.selectedRoomId = selectedRoomIds[0];
-      console.log(`Room selected: ${state.selectedRoomId}`);
+      // //console.log(`Room selected: ${state.selectedRoomId}`);
     } else {
       state.selectedRoomId = null;
-      console.log('No room selected');
+      // //console.log('No room selected');
     }
   });
+  
+  // Listen for door created events
+  viewer.eventBus.on('door-created', handleDoorCreated);
+
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
-    console.log(`2D.vue: Room ${roomId} selected.`);
+    // //console.log(`2D.vue: Room ${roomId} selected.`);
   });
   viewer.eventBus.on('room-deselected', (roomId) => {
     if (state.selectedRoomId === roomId) {
       state.selectedRoomId = null;
     }
-    console.log(`2D.vue: Room ${roomId} deselected.`);
+    // //console.log(`2D.vue: Room ${roomId} deselected.`);
   });
   viewer.eventBus.on('room-dragged', (roomId, delta) => {
     if (state.floorPlan) {
@@ -153,7 +152,7 @@ onMounted(async () => {
         payload.newTransform
       );
       if (success) {
-        console.log(`Room ${payload.roomId} geometry updated after resize`);
+        // //console.log(`Room ${payload.roomId} geometry updated after resize`);
         // DO NOT call viewer.updateData() here - the renderer has already updated visuals
         // The model is now in sync, no need to re-render
       }
@@ -190,7 +189,7 @@ onMounted(async () => {
       const { roomId, wallId } = payload;
       const success = state.floorPlan.removeWall(roomId, wallId);
       if (success) {
-        console.log(`Wall ${wallId} deleted from room ${roomId}`);
+        // //console.log(`Wall ${wallId} deleted from room ${roomId}`);
         // Update viewer to reflect wall deletion
         const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
         viewer.updateData(flattenedData);
@@ -204,7 +203,7 @@ onMounted(async () => {
       if (wall && wall.isDeleted) {
         const success = state.floorPlan.addWall(roomId, wallId);
         if (success) {
-          console.log(`Wall ${wallId} restored in room ${roomId}`);
+          // //console.log(`Wall ${wallId} restored in room ${roomId}`);
           // Update viewer to reflect wall restoration
           const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
           viewer.updateData(flattenedData);
@@ -212,7 +211,7 @@ onMounted(async () => {
           state.isAddWallMode = false;
         }
       } else {
-        console.warn(`Wall ${wallId} is not deleted. Cannot add it back.`);
+        // console.warn(`Wall ${wallId} is not deleted. Cannot add it back.`);
         alert('This wall is not deleted. You can only add back deleted walls.');
       }
     }
@@ -237,14 +236,14 @@ onMounted(async () => {
   // Listen for zoom changes để update UI
   viewer.eventBus.on('zoom-changed', (payload) => {
     state.currentZoom = payload.scale
-    console.log(`Zoom changed to: ${payload.percentage}%`)
+    // //console.log(`Zoom changed to: ${payload.percentage}%`)
   })
 
   if (state.isAutoLoad) {
    const jsonData = await loadScanData()
     if (jsonData) {
       state.floorPlan = FloorPlan.fromJson(jsonData);
-      console.log("this is state floor plan: ",state.floorPlan)
+      // //console.log("this is state floor plan: ",state.floorPlan)
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
       viewer.loadData(flattenedData);
     }
@@ -254,7 +253,7 @@ onMounted(async () => {
     setTimeout(() => {
       viewer.setZoom(0.8);
       state.currentZoom = 0.8;
-      console.log('Zoom reset to 80% after load');
+      // //console.log('Zoom reset to 80% after load');
     }, 100);
   }
 })
@@ -263,17 +262,17 @@ const loadScanData = async () => {
   try {
     const response = await fetch('/BIM.json')
     state.scanData = await response.json()
-    console.log('Loaded scan data:', state.scanData)
+    // //console.log('Loaded scan data:', state.scanData)
     return state.scanData
   } catch (error) {
-    console.error('Error loading scan data:', error)
+    // console.error('Error loading scan data:', error)
     return null
   }
 }
 
 
 const handleDrawWall = () => {
-  console.log('viewer:', viewer)
+  // //console.log('viewer:', viewer)
   viewer.drawWallChangeStatus()
 }
 
@@ -301,7 +300,7 @@ const handleChooseFile = (uploadFile) => {
         setTimeout(() => {
           viewer.setZoom(0.8);
           state.currentZoom = 0.8;
-          console.log('Zoom reset to 80% after file upload');
+          // //console.log('Zoom reset to 80% after file upload');
         }, 100);
       }
     }, 100)
@@ -392,8 +391,8 @@ const menus = {
     { key: 'opening', name: 'Opening' },
   ],
   doorTypes: [
-    { key: 'single', name: 'Single Door (1 cánh)', width: 20, height: 4, thickness: 4 },
-    { key: 'double', name: 'Double Door (2 cánh)', width: 40, height: 4, thickness: 4 },
+    { key: 'single', name: 'Single Door (1 cánh)', width: 200, height: 40, thickness: 4 },
+    { key: 'double', name: 'Double Door (2 cánh)', width: 400, height: 40, thickness: 4 },
   ],
   snapshot:[
     { key: '1/2', name: '1/2' },
@@ -443,13 +442,13 @@ const handleChooseObject = (type) => {
         icon: getRoomTypeIcon(roomType.key)
       }
       state.selectedRoomType = roomTypeData
-      console.log('Room type selected:', roomTypeData)
+      // //console.log('Room type selected:', roomTypeData)
 
       // Re-enable drawing mode with the new room type and current drawing mode
       if (viewer && state.drawMode && state.selectedRoomType) {
         viewer.enableRoomDrawing(state.drawMode, state.selectedRoomType)
         state.isDrawingRoom = true
-        console.log(`Drawing mode re-enabled with mode: ${state.drawMode}, room type: ${state.selectedRoomType.name}`)
+        // //console.log(`Drawing mode re-enabled with mode: ${state.drawMode}, room type: ${state.selectedRoomType.name}`)
       }
     }
   }
@@ -458,7 +457,7 @@ const handleChooseObject = (type) => {
     state.activeMenu = ''
     state.rectangleType = ''
     state.isSnapActive = false
-    console.log('isSnapActive:', state.isSnapActive)
+    // //console.log('isSnapActive:', state.isSnapActive)
 
     // Emit snap state change event
     if (viewer && viewer.eventBus) {
@@ -473,8 +472,8 @@ const handleChooseObject = (type) => {
 const handleChooseSnapValue = (snapValue) => {
   state.currentSnapValue = snapValue
   state.isSnapActive = true // Thêm biến trạng thái snap
-  console.log('isSnapActive:', state.isSnapActive)
-  console.log(`Snap value changed to: ${snapValue}`)
+  // //console.log('isSnapActive:', state.isSnapActive)
+  //console.log(`Snap value changed to: ${snapValue}`)
 
   // Emit snap state change event
   if (viewer && viewer.eventBus) {
@@ -487,7 +486,7 @@ const handleChooseSnapValue = (snapValue) => {
     state.floorPlan.print_polygon(state.selectedRoomId);
     state.floorPlan.sortPolygonPoints(state.selectedRoomId);
   } else {
-    console.log('Không có room nào được chọn hoặc floorPlan chưa được khởi tạo');
+    //console.log('Không có room nào được chọn hoặc floorPlan chưa được khởi tạo');
   }
 
   // Apply snap value to viewer if available
@@ -563,34 +562,35 @@ const cancelDoorDrawing = () => {
 }
 
 const handleDoorCreated = (payload) => {
-  console.log('Door created:', payload)
+  // //console.log('Door created:', payload)
   
   // Create new Opening instance and add to floor plan
   const newOpening = payload.door
+  // //console.log('New opening created:', newOpening)
+  // //console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
   state.floorPlan.addOpening(newOpening)
-  
-  // Re-render the floor plan
-  if (viewer) {
-    viewer.renderFloorPlan(state.floorPlan)
-  }
+  // //console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
+    
+  // Re-render the floor plan AFTER adding door
+  viewer.render(true)
 }
 
 const handleSelectRoomForMerge = () => {
   if (state.selectedRoomId && !state.roomsToMerge.includes(state.selectedRoomId)) {
     if (state.roomsToMerge.length < 2) {
       state.roomsToMerge.push(state.selectedRoomId);
-      console.log(`Room ${state.selectedRoomId} added for merge. Rooms selected: ${state.roomsToMerge.length}`);
+      // //console.log(`Room ${state.selectedRoomId} added for merge. Rooms selected: ${state.roomsToMerge.length}`);
     } else {
       // If two rooms are already selected, replace the oldest one or clear
       state.roomsToMerge.shift(); // Remove the first
       state.roomsToMerge.push(state.selectedRoomId); // Add the new one
-      console.log(`Room ${state.selectedRoomId} replaced oldest for merge. Rooms selected: ${state.roomsToMerge.length}`);
+      // //console.log(`Room ${state.selectedRoomId} replaced oldest for merge. Rooms selected: ${state.roomsToMerge.length}`);
     }
     // Optionally, visually indicate rooms selected for merge in the viewer
   } else if (state.roomsToMerge.includes(state.selectedRoomId)) {
     // If room is already in selection, remove it
     state.roomsToMerge = state.roomsToMerge.filter(id => id !== state.selectedRoomId);
-    console.log(`Room ${state.selectedRoomId} removed from merge selection.`);
+    // //console.log(`Room ${state.selectedRoomId} removed from merge selection.`);
   }
   // If a room is selected, ensure it's highlighted for merge
   if (viewer && state.selectedRoomId) {
@@ -604,7 +604,7 @@ const handlePerformMerge = () => {
     const newRoom = state.floorPlan.mergeRooms(roomAId, roomBId);
     if (newRoom) {
       // The watch effect on state.floorPlan will re-render the viewer
-      console.log('Merge successful, viewer will update.');
+      //console.log('Merge successful, viewer will update.');
       state.roomsToMerge = []; // Clear selection after merge
       state.selectedRoomId = null; // Clear individual room selection
       viewer.roomRenderer.clearSelection(); // Clear visual selection
@@ -620,12 +620,12 @@ const handleClearMergeSelection = () => {
   state.roomsToMerge = [];
   viewer.roomRenderer.clearSelection();
   state.selectedRoomId = null;
-  console.log('Merge selection cleared.');
+  //console.log('Merge selection cleared.');
 }
 
 // Room drawing handlers
 // const enableDragMode = () => {
-//   console.log('Enabling drag mode')
+//   //console.log('Enabling drag mode')
 //   state.drawMode = 'drag'
 //   state.isDrawingRoom = true
 //   state.currentPoints = 0
@@ -635,7 +635,7 @@ const handleClearMergeSelection = () => {
 // }
 
 // const enablePointMode = () => {
-//   console.log('Enabling point mode')
+//   //console.log('Enabling point mode')
 //   state.drawMode = 'point'
 //   state.isDrawingRoom = true
 //   state.currentPoints = 0
@@ -645,7 +645,7 @@ const handleClearMergeSelection = () => {
 // }
 
 const disableDrawMode = () => {
-  console.log('Disabling draw mode')
+  //console.log('Disabling draw mode')
   state.drawMode = 'none'
   state.isDrawingRoom = false
   state.currentPoints = 0
@@ -655,14 +655,14 @@ const disableDrawMode = () => {
 }
 
 const finishDrawing = () => {
-  console.log('Finishing drawing')
+  //console.log('Finishing drawing')
   if (viewer) {
     viewer.finishDrawing()
   }
 }
 
 const cancelDrawing = () => {
-  console.log('Canceling drawing')
+  //console.log('Canceling drawing')
   if (viewer) {
     viewer.cancelDrawing()
   }
@@ -670,7 +670,7 @@ const cancelDrawing = () => {
 }
 
 const undoLastPoint = () => {
-  console.log('Undoing last point')
+  //console.log('Undoing last point')
   if (viewer) {
     viewer.undoLastPoint()
     state.currentPoints = viewer.getCurrentPointsCount()
@@ -692,7 +692,7 @@ const handleCreateNewRoom = () => {
       color: getRoomTypeColor(defaultRoomMenu.key),
       icon: getRoomTypeIcon(defaultRoomMenu.key)
     }
-    console.log('Default room type selected:', state.selectedRoomType)
+    //console.log('Default room type selected:', state.selectedRoomType)
   } else {
     // Fallback if 'bedroom' key is not found
     state.selectedRoomType = { id: 'other', name: 'New Room', color: '#f5f5f5', icon: '🏠' }
@@ -703,7 +703,7 @@ const handleCreateNewRoom = () => {
   if (viewer && state.selectedRoomType) {
     viewer.enableRoomDrawing(DrawMode.DRAG, state.selectedRoomType)
     state.isDrawingRoom = true
-    console.log('Default drag mode enabled with room type:', state.selectedRoomType)
+    //console.log('Default drag mode enabled with room type:', state.selectedRoomType)
   }
 
   // Switch to the main room drawing menu
@@ -716,52 +716,52 @@ const handleDrawingModeSelected = (mode) => {
     viewer.enableRoomDrawing(mode, state.selectedRoomType)
     state.drawMode = mode
     state.isDrawingRoom = true
-    console.log(`Drawing mode changed to: ${mode} with room type: ${state.selectedRoomType.name}`)
+    //console.log(`Drawing mode changed to: ${mode} with room type: ${state.selectedRoomType.name}`)
   }
 }
 
 const handleRoomCreated = (payload) => {
-  console.log('Room created:', payload)
-  console.log('payload.rawRoomData:', payload.rawRoomData)
+  //console.log('Room created:', payload)
+  //console.log('payload.rawRoomData:', payload.rawRoomData)
 
   if (state.floorPlan && viewer) {
     try {
       // Create Room instance from rawRoomData (already includes room type info)
-      console.log('Creating new Room instance...')
-      console.log('RawRoomData transform:', payload.rawRoomData.transform)
-      console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
-      console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
-      console.log('RawRoomData name:', payload.rawRoomData.name)
-      console.log('RawRoomData roomType:', payload.rawRoomData.roomType)
-      console.log('RawRoomData roomColor:', payload.rawRoomData.roomColor)
+      //console.log('Creating new Room instance...')
+      //console.log('RawRoomData transform:', payload.rawRoomData.transform)
+      //console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
+      //console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
+      //console.log('RawRoomData name:', payload.rawRoomData.name)
+      //console.log('RawRoomData roomType:', payload.rawRoomData.roomType)
+      //console.log('RawRoomData roomColor:', payload.rawRoomData.roomColor)
 
       const newRoom = new Room(payload.rawRoomData, 0) // Thêm rotation = 0
-      console.log('New room created:', newRoom)
-      console.log('New room floors[0].transform:', newRoom.floors[0].transform)
-      console.log('New room floors[0].transform.elements:', newRoom.floors[0].transform.elements)
-      console.log('New room floors[0].transform.elements[12]:', newRoom.floors[0].transform.elements[12])
-      console.log('New room floors[0].transform.elements[14]:', newRoom.floors[0].transform.elements[14])
+      //console.log('New room created:', newRoom)
+      //console.log('New room floors[0].transform:', newRoom.floors[0].transform)
+      //console.log('New room floors[0].transform.elements:', newRoom.floors[0].transform.elements)
+      //console.log('New room floors[0].transform.elements[12]:', newRoom.floors[0].transform.elements[12])
+      //console.log('New room floors[0].transform.elements[14]:', newRoom.floors[0].transform.elements[14])
 
       // Add to floor plan
-      console.log('Before adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
-      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+      //console.log('Before adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      //console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
 
       state.floorPlan.rooms.push(newRoom)
 
-      console.log('After adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
-      console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
-      console.log('New room added successfully:', { id: newRoom.id, name: newRoom.name })
+      //console.log('After adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
+      //console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
+      //console.log('New room added successfully:', { id: newRoom.id, name: newRoom.name })
 
       // Update viewer
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-      console.log('Flattened data rooms count:', flattenedData.rooms.length)
-      console.log('Flattened data rooms list:', flattenedData.rooms.map(r => ({ id: r.id, name: r.name })))
-      console.log('Last room in flattened data:', flattenedData.rooms[flattenedData.rooms.length - 1])
+      //console.log('Flattened data rooms count:', flattenedData.rooms.length)
+      //console.log('Flattened data rooms list:', flattenedData.rooms.map(r => ({ id: r.id, name: r.name })))
+      //console.log('Last room in flattened data:', flattenedData.rooms[flattenedData.rooms.length - 1])
 
       viewer.updateData(flattenedData)
       viewer.render(true)
 
-      console.log('New room added to floor plan successfully')
+      //console.log('New room added to floor plan successfully')
 
       // Reset UI state
       state.selectedRoomType = null
@@ -772,7 +772,7 @@ const handleRoomCreated = (payload) => {
       console.error('Error creating room:', error)
     }
   } else {
-    console.log('Cannot create room: floorPlan or viewer not available')
+    //console.log('Cannot create room: floorPlan or viewer not available')
   }
 
   // Auto disable after completion
@@ -781,12 +781,12 @@ const handleRoomCreated = (payload) => {
 
 // Grid unit handlers
 const handleGridUnitChange = (unit) => {
-  console.log('handleGridUnitChange called with unit:', unit);
+  //console.log('handleGridUnitChange called with unit:', unit);
   state.gridUnit = unit;
   if (viewer) {
     viewer.setGridUnit(unit);
-    console.log(`Grid unit changed to: ${unit}mm per cell`);
-    console.log(`Example: 5 cells = ${5 * unit}mm = ${(5 * unit) / 1000}m`);
+    //console.log(`Grid unit changed to: ${unit}mm per cell`);
+    //console.log(`Example: 5 cells = ${5 * unit}mm = ${(5 * unit) / 1000}m`);
   } else {
     console.warn('Viewer not initialized yet');
   }
@@ -797,7 +797,7 @@ const handleZoomIn = () => {
   if (viewer) {
     viewer.zoomIn();
     state.currentZoom = viewer.getZoom();
-    console.log('Zoomed in to:', Math.round(state.currentZoom * 100) + '%');
+    //console.log('Zoomed in to:', Math.round(state.currentZoom * 100) + '%');
   }
 }
 
@@ -805,7 +805,7 @@ const handleZoomOut = () => {
   if (viewer) {
     viewer.zoomOut();
     state.currentZoom = viewer.getZoom();
-    console.log('Zoomed out to:', Math.round(state.currentZoom * 100) + '%');
+    //console.log('Zoomed out to:', Math.round(state.currentZoom * 100) + '%');
   }
 }
 
@@ -813,7 +813,7 @@ const handleZoomReset = () => {
   if (viewer) {
     viewer.zoomReset();
     state.currentZoom = 1.0;
-    console.log('Zoom reset to 100%');
+    //console.log('Zoom reset to 100%');
   }
 }
 
@@ -821,18 +821,18 @@ const handleZoomToFit = () => {
   if (viewer) {
     viewer.zoomToFit();
     state.currentZoom = viewer.getZoom();
-    console.log('Zoomed to fit');
+    //console.log('Zoomed to fit');
   }
 }
 function handleContextMenuAction(action) {
   const roomId = state.contextMenu.roomId;
-  console.log('DEBUG: contextMenu.roomId =', roomId);
-  console.log('DEBUG: contextMenu object =', state.contextMenu);
+  //console.log('DEBUG: contextMenu.roomId =', roomId);
+  //console.log('DEBUG: contextMenu object =', state.contextMenu);
   if (!roomId) {
     console.error('ERROR: roomId is undefined in handleContextMenuAction');
     return;
   }
-  console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
+  //console.log(`Action: ${action} on room: ${state.contextMenu.roomId}`);
   // Add logic for delete, properties, etc. here
   switch (action){
     case 'delete':
@@ -842,23 +842,23 @@ function handleContextMenuAction(action) {
       break;
     case 'addWall':
       state.isAddWallMode = true;
-      console.log('Add wall mode activated. Click on a deleted wall (dashed line) to restore it.');
+      //console.log('Add wall mode activated. Click on a deleted wall (dashed line) to restore it.');
       break;
     case 'removeWall':
       state.isDeleteWallMode = true;
-      console.log('Delete wall mode activated. Click on a wall to delete it.');
+      //console.log('Delete wall mode activated. Click on a wall to delete it.');
       break;
 
     case 'top': {
       const topSuccess = state.floorPlan.bringtofont(roomId);
       if (topSuccess) {
-        console.log('Bring to front successful');
+        //console.log('Bring to front successful');
         // Cập nhật viewer để hiển thị thay đổi zIndex
         if (viewer && state.floorPlan) {
           const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
           viewer.updateData(flattenedData);
           viewer.render(true);
-          console.log('Viewer updated with zIndex change');
+          //console.log('Viewer updated with zIndex change');
         }
       }
       break;
@@ -866,13 +866,13 @@ function handleContextMenuAction(action) {
     case 'bottom': {
       const bottomSuccess = state.floorPlan.sendtoback(roomId);
       if (bottomSuccess) {
-        console.log('Send to back successful');
+        //console.log('Send to back successful');
         // Cập nhật viewer để hiển thị thay đổi zIndex
         if (viewer && state.floorPlan) {
           const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
           viewer.updateData(flattenedData);
           viewer.render(true);
-          console.log('Viewer updated with zIndex change');
+          //console.log('Viewer updated with zIndex change');
         }
       }
       break;
@@ -884,19 +884,19 @@ function handleContextMenuAction(action) {
         const roomData = viewer.roomRenderer.data.find(r => r.id === roomId);
         if (roomData && roomData.polygon) {
           currentPolygon = roomData.polygon;
-          console.log('DEBUG: Found current polygon from RoomRenderer:', currentPolygon.length, 'points');
+          //console.log('DEBUG: Found current polygon from RoomRenderer:', currentPolygon.length, 'points');
         }
       }
 
       const duplicatedRoom = state.floorPlan.duplicateRoom(roomId, undefined, currentPolygon);
       if (duplicatedRoom) {
-        console.log('Duplicate room successful');
+        //console.log('Duplicate room successful');
         // Cập nhật viewer để hiển thị phòng mới
         if (viewer && state.floorPlan) {
           const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
           viewer.updateData(flattenedData);
           viewer.render(true); // Re-render với update flag
-          console.log('Viewer updated with duplicated room');
+          //console.log('Viewer updated with duplicated room');
         }
       } else {
         console.error('Failed to duplicate room');
@@ -924,29 +924,29 @@ const handleRoomRotate = (roomId) => {
     viewer.roomRenderer.drawRotationControl(roomId);
   }
 
-  console.log(`Rotate mode activated for room ${roomId}`);
+  //console.log(`Rotate mode activated for room ${roomId}`);
 };
 
 // End of Add by Long
 // Add function to cancel delete wall mode
 const cancelDeleteWallMode = () => {
   state.isDeleteWallMode = false;
-  console.log('Delete wall mode deactivated');
+  //console.log('Delete wall mode deactivated');
 }
 
 // Add function to cancel add wall mode
 const cancelAddWallMode = () => {
   state.isAddWallMode = false;
-  console.log('Add wall mode deactivated');
+  //console.log('Add wall mode deactivated');
 }
 
 // Add by Long - Handle rotate room
 const handleToggleRotateMode = () => {
   state.isRotateMode = !state.isRotateMode
   if (state.isRotateMode) {
-    console.log('Rotate mode activated. Select a room and drag to rotate.')
+    //console.log('Rotate mode activated. Select a room and drag to rotate.')
   } else {
-    console.log('Rotate mode deactivated.')
+    //console.log('Rotate mode deactivated.')
   }
 }
 </script>
@@ -1060,29 +1060,23 @@ const handleToggleRotateMode = () => {
             </template>
           </el-dropdown>
 
-          <!-- Grid Unit Control -->
-          <el-dropdown trigger="click">
-            <el-button size="small" type="info">
-              Đơn Vị Lưới: {{ state.availableGridUnits.find(u => u.value === state.gridUnit)?.label || 'Custom' }}
-              <el-icon class="el-icon--right">
-                <ArrowDown />
-              </el-icon>
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item
-                  v-for="unit in state.availableGridUnits"
-                  :key="unit.value"
-                  @click="handleGridUnitChange(unit.value)"
-                  :class="{ 'bg-blue-50': state.gridUnit === unit.value }"
-                >
-                  <span :class="{ 'font-bold text-blue-600': state.gridUnit === unit.value }">
-                    {{ unit.label }}
-                  </span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <!-- Grid Module Control -->
+          <div class="grid-module-control w-48">
+            <label class="block mb-1 text-xs font-medium">
+              Module: {{ state.gridUnit }}mm
+            </label>
+            <el-slider
+              v-model="state.gridUnit"
+              :min="900"
+              :max="1200"
+              :step="5"
+              @change="handleGridUnitChange"
+              size="small"
+              show-input
+              :show-input-controls="true"
+              :format-tooltip="(val) => `${val}mm`"
+            />
+          </div>
         </div>
       </div>
     </el-header>

@@ -79,12 +79,15 @@ export class Opening extends ArchitecturalElement {
   width: number
   height: number
   thickness: number
-
+  x?: number  
+  y?: number
   constructor(data: ElementData) {
     super(data)
     this.width = this._rawDimensions.d1
     this.height = this._rawDimensions.d3
     this.thickness = this._rawDimensions.d2
+    this.x = data.x
+    this.y = data.y
   }
 }
 

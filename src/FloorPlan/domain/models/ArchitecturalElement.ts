@@ -7,7 +7,9 @@ export interface ElementData {
   story: string
   parentIdentifier?: string
   transform: number[] | Float32Array
-  dimensions?: number[]
+  dimensions?: number[] 
+  x?: number
+  y?: number
 }
 
 interface RawDimensions {
