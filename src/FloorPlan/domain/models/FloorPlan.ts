@@ -143,6 +143,45 @@ export class FloorPlan {
     console.warn(`Room ${roomId} not found for deletion.`);
     return false;
   }
+  public deleteOpening(openingId: string): boolean {
+    // First, check standalone openings
+    const openingIndex = this.openings.findIndex(r => r.id === openingId);
+    if (openingIndex > -1) {
+      this.openings.splice(openingIndex, 1);
+      console.log(`Standalone opening ${openingId} deleted from FloorPlan model.`);
+      return true;
+    }
+
+    // If not found in standalone openings, search in rooms
+    for (const room of this.rooms) {
+      // Check in room doors
+      const doorIndex = room.doors.findIndex(d => d.id === openingId);
+      if (doorIndex > -1) {
+        room.doors.splice(doorIndex, 1);
+        console.log(`Opening ${openingId} (door) deleted from room "${room.name}" (ID: ${room.id}).`);
+        return true;
+      }
+
+      // Check in room windows
+      const windowIndex = room.windows.findIndex(w => w.id === openingId);
+      if (windowIndex > -1) {
+        room.windows.splice(windowIndex, 1);
+        console.log(`Opening ${openingId} (window) deleted from room "${room.name}" (ID: ${room.id}).`);
+        return true;
+      }
+
+      // Check in room openings
+      const openingInRoomIndex = room.openings.findIndex(o => o.id === openingId);
+      if (openingInRoomIndex > -1) {
+        room.openings.splice(openingInRoomIndex, 1);
+        console.log(`Opening ${openingId} deleted from room "${room.name}" (ID: ${room.id}).`);
+        return true;
+      }
+    }
+
+    console.warn(`Opening ${openingId} not found for deletion (searched in standalone openings and all rooms).`);
+    return false;
+  }
   public removeWall(roomId: string, wallId: string): boolean {
     const room = this.getRoomById(roomId);
     if (!room) {
@@ -204,14 +243,6 @@ export class FloorPlan {
   /**
    * Remove a standalone opening from the floor plan
    */
-  removeOpening(openingId: string): boolean {
-    const index = this.openings.findIndex(opening => opening.id === openingId)
-    if (index !== -1) {
-      this.openings.splice(index, 1)
-      return true
-    }
-    return false
-  }
   getFlattenedActiveElementsForViewer(): FlattenedData {
     const flattenedData: FlattenedData = {
       walls: [],

@@ -33,14 +33,14 @@ export class OpeningRenderer extends BaseRenderer<any> {
       const depth = !this.isFixedDepth
         ? Math.max(opening.thickness * 100 / this.scale, ViewerConfig.WALL.THICKNESS / this.scale)
         : Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)  // ✅ Tối thiểu 2 pixels
-      
+
       // Giới hạn kích thước door để phù hợp với phòng
       const maxWidth = 50  // Tối đa 50 pixels
       const maxDepth = 8   // Tối đa 8 pixels
-      
+
       const finalWidth = Math.min(width, maxWidth)
       const finalDepth = Math.min(depth, maxDepth)
-      
+
       console.log('🚪 OpeningRenderer: Drawing opening with:', {
         id: opening.id,
         originalWidth: opening.width,
@@ -53,7 +53,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
         rotation: rotation,
         source: 'JSON_FILE' // Đánh dấu để phân biệt
       })
-      
+
       // Tạo group cho door (rect + arc)
       const doorGroup = new Konva.Group({
         x: transformData.posX,
@@ -66,7 +66,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
         name: `opening-${opening.id}`,
         id: opening.id
       })
-      
+
       // Tạo rectangle (khung cửa) - hình chữ nhật dài, độ dày = độ dày tường
       const rect = new Konva.Rect({
         x: -finalWidth / 2,  // Offset để center trong group
@@ -78,7 +78,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
         strokeWidth: 0.02,   // Độ dày viền
         listening: true, // ✅ Cho phép click
       })
-      
+
       // Tạo arc (cánh cửa) - cung tròn có bán kính = chiều dài rect
       const arc = new Konva.Arc({
         x: -finalWidth / 2 + 0.02,   // Cùng vị trí với rect
@@ -89,22 +89,28 @@ export class OpeningRenderer extends BaseRenderer<any> {
         fill: undefined,
         stroke: '#9ca3af',
         strokeWidth: 0.02,
-        listening: true, // ✅ Cho phép click
+        listening: true, // ✅ Allow click on arc too
+        name: 'opening-arc' // Add name for identification
       })
-      
+
+      // Store reference to arc in rect for later updates
+      rect.setAttr('arcRef', arc)
+      rect.setAttr('name', 'opening-rect')
+
       // Thêm rect, tail và arc vào group
       doorGroup.add(rect)
       doorGroup.add(arc)
-      
+
       // Add event listeners to group
       doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleClick(e, opening))
       doorGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragStart(e, opening))
       doorGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragMove(e))
       doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragEnd(e))
-      
+      doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => this.handleOpeningContextMenu(e, opening))
+
       // Thêm doorGroup vào konvaGroup
       this.konvaGroup.add(doorGroup)
-      
+
       // Opening Lines
       // const doorGap = new Konva.Line({
       //   points: [door.tartX, door.startY, door.endX, door.endY],
@@ -135,7 +141,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
     //     id: `${opening.id}-arc`
     //   })
     //   this.konvaGroup.add(doorArc)
-      
+
       console.log('opening: ', opening)
       // if (originalData.category.opening.isOpen) {
       //   const openingArc = new Konva.Arc({
@@ -162,7 +168,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
   public handleClick(e: Konva.KonvaEventObject<MouseEvent>, opening: any): void {
     console.log('🚪 Door clicked:', opening.id)
     e.cancelBubble = true
-    
+
     const { id } = opening
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey
 
@@ -181,7 +187,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
       console.log('=== DOOR SELECTED ===')
       console.log(`Door "${opening.name}" (ID: ${id}) đã được chọn`)
     }
-    
+
     this._updateTransformer()
     this.konvaGroup.getLayer()?.batchDraw()
   }
@@ -225,23 +231,99 @@ export class OpeningRenderer extends BaseRenderer<any> {
     // Only show transformer when exactly ONE door is selected
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value
-      const doorGroup = this.konvaGroup.findOne(`#${doorId}`)
+      const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group
       console.log('doorGroup: ', doorGroup)
       if (doorGroup) {
-        this.transformer = new Konva.Transformer({
-          nodes: [doorGroup],
-          keepRatio: false,
-          borderDash: [3, 3], // Nét đứt như RoomRenderer
-          rotateEnabled: false,
-          centeredScaling: false,
-          enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right']
-        })
-        this.konvaGroup.getLayer()?.add(this.transformer)
+        // Find the rect component within the group
+        const rect = doorGroup.findOne('.opening-rect') as Konva.Rect
+        if (rect) {
+          // Store initial width for minimum constraint
+          const minWidth = 0.1 // Minimum width to prevent crossing - increased for safety
+
+          this.transformer = new Konva.Transformer({
+            nodes: [rect],
+            keepRatio: false,
+            borderDash: [3, 3],
+            rotateEnabled: false,
+            centeredScaling: false,
+            flipEnabled: false, // ✅ CRITICAL: Prevent flipping which causes crossing
+            // Only allow horizontal resizing (middle-left and middle-right)
+            enabledAnchors: ['middle-left', 'middle-right'],
+            // Add boundary function to prevent handles from crossing
+            boundBoxFunc: (oldBox, newBox) => {
+              // Prevent width from becoming too small
+              const minBoxWidth = minWidth * Math.abs(rect.scaleX() || 1)
+              if (Math.abs(newBox.width) < minBoxWidth) {
+                return oldBox
+              }
+              return newBox
+            }
+          })
+
+          // Listen to transform events to update the arc
+          this.transformer.on('transform', () => {
+            const arc = rect.getAttr('arcRef') as Konva.Arc
+            if (arc) {
+              // Prevent negative scaling (which causes flipping/crossing)
+              const currentScaleX = rect.scaleX()
+              if (currentScaleX < 0) {
+                rect.scaleX(0.01) // Set to minimum positive value
+                return
+              }
+
+              // Update arc's outerRadius based on rect's width
+              const newWidth = rect.width() * rect.scaleX()
+
+              // Ensure width doesn't go below minimum
+              if (newWidth >= minWidth) {
+                arc.outerRadius(newWidth)
+                // Update arc's x position to match the left edge of the rect
+                arc.x(rect.x() + 0.02)
+                arc.getLayer()?.batchDraw()
+              }
+            }
+          })
+
+          // Listen to transform end to apply the scale to actual dimensions
+          this.transformer.on('transformend', () => {
+            const arc = rect.getAttr('arcRef') as Konva.Arc
+            if (arc) {
+              // Apply scale to actual dimensions
+              const scaleX = rect.scaleX()
+              const newWidth = rect.width() * scaleX
+
+              // Ensure final width doesn't go below minimum
+              if (newWidth >= minWidth) {
+                // Store the current position before modifying dimensions
+                const currentX = rect.x()
+                const currentY = rect.y()
+
+                // Apply the scaled width to actual width and reset scale
+                rect.width(newWidth)
+                rect.scaleX(1)
+
+                // Restore the position to prevent jumping
+                rect.x(currentX)
+                rect.y(currentY)
+
+                // Update arc with final width and position
+                arc.outerRadius(rect.width())
+                arc.x(rect.x() + 0.02)
+                arc.getLayer()?.batchDraw()
+
+                console.log('Opening resized - new width:', rect.width())
+              } else {
+                // Revert to previous state if too small
+                rect.scaleX(1)
+              }
+            }
+          })
+
+          this.konvaGroup.getLayer()?.add(this.transformer)
+        }
       }
     }
-  }
-
-  /**
+  }  /**
    * Destroy current transformer
    */
   private _destroyTransformer(): void {
@@ -249,6 +331,34 @@ export class OpeningRenderer extends BaseRenderer<any> {
       this.transformer.destroy()
       this.transformer = null
     }
+  }
+
+  /**
+   * Handle right-click context menu for opening
+   */
+  private handleOpeningContextMenu(e: Konva.KonvaEventObject<PointerEvent>, openingData: any): void {
+    e.evt.preventDefault()
+    e.cancelBubble = true
+
+    const stage = this.konvaGroup.getStage()
+    if (!stage) return
+
+    const containerRect = stage.container().getBoundingClientRect()
+    const mousePos = {
+      x: e.evt.clientX - containerRect.left,
+      y: e.evt.clientY - containerRect.top
+    }
+
+    console.log('=== OPENING CONTEXT MENU ===')
+    console.log(`Opening ID: ${openingData.id}`)
+    console.log(`Mouse position: (${mousePos.x}, ${mousePos.y})`)
+
+    this.eventBus.emit('opening-context-menu', {
+      openingId: openingData.id,
+      openingData: openingData,
+      top: mousePos.y,
+      left: mousePos.x
+    })
   }
 
   protected getType(): string {
