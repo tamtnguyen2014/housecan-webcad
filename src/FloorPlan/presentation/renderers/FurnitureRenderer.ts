@@ -1,8 +1,5 @@
-import Konva from 'konva'
-import { ViewerConfig } from '../../constants/ViewerConfig'
-import { MathUtils } from '../../utils/MathUtils'
+import Konva from 'konva';
+import { ViewerConfig } from '../../constants/ViewerConfig';
+import { MathUtils } from '../../utils/MathUtils';
 
-
-export class FurnitureRenderer {
-  
-}
+export class FurnitureRenderer {}

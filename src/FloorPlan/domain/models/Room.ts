@@ -1,56 +1,69 @@
 // src/modules/FloorPlan/models/Room.ts
-import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements'
-import { ArchitecturalElement } from './ArchitecturalElement'
-import { v4 as uuidv4 } from 'uuid'
-import * as THREE from 'three'
-import { RawRoomData, RoomStatus } from '../../../types'
-import { MathUtils } from '../../utils/MathUtils'
+import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements';
+import { ArchitecturalElement } from './ArchitecturalElement';
+import { v4 as uuidv4 } from 'uuid';
+import * as THREE from 'three';
+import { RawRoomData, RoomStatus } from '../../types';
+import { MathUtils } from '../../utils/MathUtils';
 export class Room {
-  id: string
-  name: string
-  story: string
-  status: RoomStatus
-  walls: Wall[]
-  doors: Door[]
-  windows: Window[]
-  openings: Opening[]
-  furniture: Furniture[]
-  floors: Floor[]
-  displayPolygon: THREE.Vector2[]
-  rotation: number
+  id: string;
+  name: string;
+  story: string;
+  status: RoomStatus;
+  walls: Wall[];
+  doors: Door[];
+  windows: Window[];
+  openings: Opening[];
+  furniture: Furniture[];
+  floors: Floor[];
+  displayPolygon: THREE.Vector2[];
+  rotation: number;
 
   constructor(data: RawRoomData, rotation: number) {
-    this.id = uuidv4()
+    this.id = uuidv4();
     // Check if data.name exists first, then fallback to sections
-    this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room'
-    this.story = data.story || ''
-    this.status = 'active'
-    this.rotation= rotation
-    this.walls = data.walls ? data.walls.map((w: any) => {
-      w.transform = MathUtils.rotateMatrix(w.transform, rotation)
-      return new Wall(w)
-    }) : []
-    this.doors = data.doors ? data.doors.map((d: any) => {
-       d.transform = MathUtils.rotateMatrix(d.transform, rotation)
-      return new Door(d)
-    }) : []
-    this.windows = data.windows ? data.windows.map((w: any) => {
-       w.transform = MathUtils.rotateMatrix(w.transform, rotation)
-      return new Window(w)
-    }) : []
-    this.openings = data.openings ? data.openings.map((o: any) => {
-       o.transform = MathUtils.rotateMatrix(o.transform, rotation)
-      return new Opening(o)
-    }) : []
-    this.furniture = data.objects ? data.objects.map((o: any) => {
-       o.transform = MathUtils.rotateMatrix(o.transform, rotation)
-      return new Furniture(o)
-    }) : []
-    this.floors = data.floors ? data.floors.map((f: any) => {
-       f.transform = MathUtils.rotateMatrix(f.transform, rotation)
-      return new Floor(f)
-    }) : []
-    this.displayPolygon = this.floors.length > 0 ? this.floors[0].get2DPolygon() : []
+    this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
+    this.story = data.story || '';
+    this.status = 'active';
+    this.rotation = rotation;
+    this.walls = data.walls
+      ? data.walls.map((w: any) => {
+          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          return new Wall(w);
+        })
+      : [];
+    this.doors = data.doors
+      ? data.doors.map((d: any) => {
+          d.transform = MathUtils.rotateMatrix(d.transform, rotation);
+          return new Door(d);
+        })
+      : [];
+    this.windows = data.windows
+      ? data.windows.map((w: any) => {
+          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          return new Window(w);
+        })
+      : [];
+    this.openings = data.openings
+      ? data.openings.map((o: any) => {
+          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          return new Opening(o);
+        })
+      : [];
+    this.furniture = data.objects
+      ? data.objects.map((o: any) => {
+          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          return new Furniture(o);
+        })
+      : [];
+    this.floors = data.floors
+      ? data.floors.map((f: any) => {
+          f.transform = MathUtils.rotateMatrix(f.transform, rotation);
+          return new Floor(f);
+        })
+      : [];
+    this.displayPolygon =
+      this.floors.length > 0 ? this.floors[0].get2DPolygon() : [];
   }
 
   getAllElements(): ArchitecturalElement[] {
@@ -59,29 +72,33 @@ export class Room {
       ...this.doors,
       ...this.windows,
       ...this.openings,
-      ...this.furniture
-    ]
+      ...this.furniture,
+    ];
   }
 
   move(delta: THREE.Vector3): void {
-    this.getAllElements().forEach(element => element.move(delta))
-    this.displayPolygon.forEach(p => p.add(new THREE.Vector2(delta.x, delta.y)))
+    this.getAllElements().forEach((element) => element.move(delta));
+    this.displayPolygon.forEach((p) =>
+      p.add(new THREE.Vector2(delta.x, delta.y))
+    );
   }
 
   getCenter(): THREE.Vector2 {
-    if (this.displayPolygon.length === 0) return new THREE.Vector2(0, 0)
+    if (this.displayPolygon.length === 0) return new THREE.Vector2(0, 0);
 
-    let minX = Infinity, minY = Infinity
-    let maxX = -Infinity, maxY = -Infinity
+    let minX = Infinity,
+      minY = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity;
 
-    this.displayPolygon.forEach(p => {
-      minX = Math.min(minX, p.x)
-      minY = Math.min(minY, p.y)
-      maxX = Math.max(maxX, p.x)
-      maxY = Math.max(maxY, p.y)
-    })
+    this.displayPolygon.forEach((p) => {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    });
 
-    return new THREE.Vector2((minX + maxX) / 2, (minY + maxY) / 2)
+    return new THREE.Vector2((minX + maxX) / 2, (minY + maxY) / 2);
   }
 
   /**
@@ -90,119 +107,152 @@ export class Room {
    */
   updateDisplayPolygon(): void {
     if (this.floors.length > 0) {
-      this.displayPolygon = this.floors[0].get2DPolygon()
+      this.displayPolygon = this.floors[0].get2DPolygon();
     }
   }
 
-
-  duplicate(offset: THREE.Vector3 = new THREE.Vector3(100, 100, 0), newName?: string): Room {
+  duplicate(
+    offset: THREE.Vector3 = new THREE.Vector3(100, 100, 0),
+    newName?: string
+  ): Room {
     // Đảm bảo displayPolygon được cập nhật trước khi duplicate
     this.updateDisplayPolygon();
 
     // Tạo dữ liệu mới cho phòng được duplicate
     const duplicatedData: RawRoomData = {
-      walls: this.walls.map(wall => ({
+      walls: this.walls.map((wall) => ({
         ...wall,
         id: uuidv4(), // Tạo ID mới cho mỗi element
-        transform: wall.transform.toArray()
+        transform: wall.transform.toArray(),
       })),
-      doors: this.doors.map(door => ({
+      doors: this.doors.map((door) => ({
         ...door,
         id: uuidv4(),
-        transform: door.transform.toArray()
+        transform: door.transform.toArray(),
       })),
-      windows: this.windows.map(window => ({
+      windows: this.windows.map((window) => ({
         ...window,
         id: uuidv4(),
-        transform: window.transform.toArray()
+        transform: window.transform.toArray(),
       })),
-      openings: this.openings.map(opening => ({
+      openings: this.openings.map((opening) => ({
         ...opening,
         id: uuidv4(),
-        transform: opening.transform.toArray()
+        transform: opening.transform.toArray(),
       })),
-      objects: this.furniture.map(furniture => ({
+      objects: this.furniture.map((furniture) => ({
         ...furniture,
         id: uuidv4(),
-        transform: furniture.transform.toArray()
+        transform: furniture.transform.toArray(),
       })),
-      floors: this.floors.map(floor => {
+      floors: this.floors.map((floor) => {
         // Sử dụng displayPolygon hiện tại để copy chính xác hình dạng đã được modify
         // (bao gồm cả Transformer và Corner Nodes modifications)
-        const currentPolygon = this.displayPolygon.length > 0
-          ? this.displayPolygon
-          : floor.get2DPolygon();
+        const currentPolygon =
+          this.displayPolygon.length > 0
+            ? this.displayPolygon
+            : floor.get2DPolygon();
 
         console.log('DEBUG: Using polygon for duplicate:', {
           displayPolygonLength: this.displayPolygon.length,
           floorPolygonLength: floor.get2DPolygon().length,
-          currentPolygonLength: currentPolygon.length
+          currentPolygonLength: currentPolygon.length,
         });
 
         // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
-        const newPolygonCorners: [number, number, number][] = currentPolygon.map(point => [
-          point.x + offset.x,
-          point.y + offset.y,
-          offset.z // Z coordinate từ offset
-        ]);
+        const newPolygonCorners: [number, number, number][] =
+          currentPolygon.map((point) => [
+            point.x + offset.x,
+            point.y + offset.y,
+            offset.z, // Z coordinate từ offset
+          ]);
 
         return {
           ...floor,
           id: uuidv4(),
           polygonCorners: newPolygonCorners,
-          transform: floor.transform.toArray()
+          transform: floor.transform.toArray(),
         };
       }),
-      sections: [{
-        label: newName || `${this.name}_copy` // Sử dụng tên mới hoặc tên cũ + "_copy"
-      }],
-      story: this.story
-    }
+      sections: [
+        {
+          label: newName || `${this.name}_copy`, // Sử dụng tên mới hoặc tên cũ + "_copy"
+        },
+      ],
+      story: this.story,
+    };
 
     // Tạo phòng mới từ dữ liệu đã duplicate
-    const duplicatedRoom = new Room(duplicatedData, this.rotation)
+    const duplicatedRoom = new Room(duplicatedData, this.rotation);
 
-    console.log(`Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`)
+    console.log(
+      `Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`
+    );
     console.log('Original displayPolygon points:', this.displayPolygon.length);
-    console.log('Duplicated displayPolygon points:', duplicatedRoom.displayPolygon.length);
-    console.log('Original polygon corners:', this.floors[0]?.polygonCorners?.length);
-    console.log('Duplicated polygon corners:', duplicatedRoom.floors[0]?.polygonCorners?.length);
+    console.log(
+      'Duplicated displayPolygon points:',
+      duplicatedRoom.displayPolygon.length
+    );
+    console.log(
+      'Original polygon corners:',
+      this.floors[0]?.polygonCorners?.length
+    );
+    console.log(
+      'Duplicated polygon corners:',
+      duplicatedRoom.floors[0]?.polygonCorners?.length
+    );
 
-    return duplicatedRoom
+    return duplicatedRoom;
   }
-  rotate(angle: number, center?: THREE.Vector3, axis: 'x' | 'y' | 'z' = 'z'): void {
+  rotate(
+    angle: number,
+    center?: THREE.Vector3,
+    axis: 'x' | 'y' | 'z' = 'z'
+  ): void {
     // Nếu không có center, sử dụng center của room
-    const rotationCenter = center || new THREE.Vector3(this.getCenter().x, this.getCenter().y, 0)
+    const rotationCenter =
+      center || new THREE.Vector3(this.getCenter().x, this.getCenter().y, 0);
 
     // Xoay tất cả elements
-    this.getAllElements().forEach(element => element.rotate(angle, rotationCenter, axis))
+    this.getAllElements().forEach((element) =>
+      element.rotate(angle, rotationCenter, axis)
+    );
 
     // // Xoay floors
-    this.floors.forEach(floor => floor.polygonCorners = this._rotatePolygonCorners(floor.polygonCorners, angle, rotationCenter))
-    this.displayPolygon = this.floors[0]?.get2DPolygon() || []
-
+    this.floors.forEach(
+      (floor) =>
+        (floor.polygonCorners = this._rotatePolygonCorners(
+          floor.polygonCorners,
+          angle,
+          rotationCenter
+        ))
+    );
+    this.displayPolygon = this.floors[0]?.get2DPolygon() || [];
   }
 
   /**
    * Helper method để xoay polygon
    */
-  private _rotatePolygonCorners(polygonCorners: [number, number, number][], angle: number, center: THREE.Vector3): [number, number, number][] {
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
+  private _rotatePolygonCorners(
+    polygonCorners: [number, number, number][],
+    angle: number,
+    center: THREE.Vector3
+  ): [number, number, number][] {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
 
-
-    return polygonCorners.map(point => {
+    return polygonCorners.map((point) => {
       // Dịch chuyển về gốc tọa độ
-      const translatedX = point[0] - center.x
-      const translatedY = point[1] - center.y
-      const translatedZ = point[2] - center.z
+      const translatedX = point[0] - center.x;
+      const translatedY = point[1] - center.y;
+      const translatedZ = point[2] - center.z;
 
       // Xoay
-      const rotatedX = translatedX * cos - translatedY * sin
-      const rotatedY = translatedX * sin + translatedY * cos
-      const rotatedZ = translatedZ
+      const rotatedX = translatedX * cos - translatedY * sin;
+      const rotatedY = translatedX * sin + translatedY * cos;
+      const rotatedZ = translatedZ;
       // Dịch chuyển trở lại
-      return [rotatedX + center.x, rotatedY + center.y, rotatedZ + center.z]
-    })
+      return [rotatedX + center.x, rotatedY + center.y, rotatedZ + center.z];
+    });
   }
 }

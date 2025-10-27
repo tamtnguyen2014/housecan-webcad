@@ -1,19 +1,18 @@
-import Konva from 'konva'
-import { ViewerConfig } from '../constants/ViewerConfig'
-import * as THREE from 'three'
+import Konva from 'konva';
+import { ViewerConfig } from '../constants/ViewerConfig';
+import * as THREE from 'three';
 
 interface Point {
-  x: number
-  y: number
+  x: number;
+  y: number;
 }
 
 interface TransformData {
-  posX: number
-  posY: number
-  posZ: number
-  rotation: number
+  posX: number;
+  posY: number;
+  posZ: number;
+  rotation: number;
 }
-
 
 export class MathUtils {
   /**
@@ -24,33 +23,38 @@ export class MathUtils {
    * @param y2 - Tọa độ y điểm 2
    * @returns Khoảng cách Euclidean
    */
-  static calculateDistance(x1: number, y1: number, x2: number, y2: number): number {
-    return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2))
+  static calculateDistance(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
+  ): number {
+    return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
   }
-  static multiplyMatrixAndVectors(matrix:number[][], vectors: number[][]) {
-  return vectors.map(vector => {
-    const [x, y] = vector; 
-    const newX = matrix[0][0] * x + matrix[0][1] * y;
-    const newY = matrix[1][0] * x + matrix[1][1] * y;
-    
-    return [newX, newY];
-  });
-}
+  static multiplyMatrixAndVectors(matrix: number[][], vectors: number[][]) {
+    return vectors.map((vector) => {
+      const [x, y] = vector;
+      const newX = matrix[0][0] * x + matrix[0][1] * y;
+      const newY = matrix[1][0] * x + matrix[1][1] * y;
+
+      return [newX, newY];
+    });
+  }
   /**
    * Tính diện tích đa giác bằng công thức Shoelace
    * @param points - Mảng tọa độ [x1, y1, x2, y2, ...]
    * @returns Diện tích đa giác (pixel²)
    */
   static calculatePolygonArea(points: number[]): number {
-    let area = 0
+    let area = 0;
     for (let i = 0; i < points.length - 2; i += 2) {
-      const x1 = points[i]
-      const y1 = points[i + 1]
-      const x2 = points[i + 2] || points[0]
-      const y2 = points[i + 3] || points[1]
-      area += x1 * y2 - x2 * y1
+      const x1 = points[i];
+      const y1 = points[i + 1];
+      const x2 = points[i + 2] || points[0];
+      const y2 = points[i + 3] || points[1];
+      area += x1 * y2 - x2 * y1;
     }
-    return Math.abs(area) / 2
+    return Math.abs(area) / 2;
   }
 
   /**
@@ -61,13 +65,13 @@ export class MathUtils {
   static calculatePolygonCenter(points: number[]): Point {
     let x = 0,
       y = 0,
-      count = 0
+      count = 0;
     for (let i = 0; i < points.length; i += 2) {
-      x += points[i]
-      y += points[i + 1]
-      count++
+      x += points[i];
+      y += points[i + 1];
+      count++;
     }
-    return { x: x / count, y: y / count }
+    return { x: x / count, y: y / count };
   }
 
   /**
@@ -78,18 +82,18 @@ export class MathUtils {
    * @returns True nếu điểm nằm trong đa giác
    */
   static isPointInPolygon(x: number, y: number, polygon: number[]): boolean {
-    let inside = false
+    let inside = false;
     for (let i = 0, j = polygon.length - 2; i < polygon.length; j = i, i += 2) {
       const xi = polygon[i],
-        yi = polygon[i + 1]
+        yi = polygon[i + 1];
       const xj = polygon[j],
-        yj = polygon[j + 1]
+        yj = polygon[j + 1];
 
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-        inside = !inside
+        inside = !inside;
       }
     }
-    return inside
+    return inside;
   }
 
   /**
@@ -98,10 +102,10 @@ export class MathUtils {
    * @returns Góc xoay theo độ
    */
   static getRotationFromMatrix(matrix: number[]): number {
-    const m00 = matrix[0]
-    const m10 = matrix[4]
-    const rad = Math.atan2(m10, m00)
-    return rad * (180 / Math.PI)
+    const m00 = matrix[0];
+    const m10 = matrix[4];
+    const rad = Math.atan2(m10, m00);
+    return rad * (180 / Math.PI);
   }
 
   /**
@@ -109,13 +113,15 @@ export class MathUtils {
    * @param transform - Ma trận biến đổi từ file JSON
    * @returns Đối tượng chứa vị trí và góc xoay
    */
-  static extractTransformData(transform: number[] | Float32Array): TransformData {
+  static extractTransformData(
+    transform: number[] | Float32Array
+  ): TransformData {
     return {
-      posX: transform[12] , // Vị trí X (chuyển từ m sang cm)
-      posY: transform[13] , // Vị trí Y (thêm góc y, chuyển từ m sang cm)
+      posX: transform[12], // Vị trí X (chuyển từ m sang cm)
+      posY: transform[13], // Vị trí Y (thêm góc y, chuyển từ m sang cm)
       posZ: -transform[14], // Vị trí Z (đảo chiều Y)
       rotation: (Math.atan2(transform[8], transform[10]) * 180) / Math.PI, // Góc xoay
-    }
+    };
   }
 
   /**
@@ -124,8 +130,8 @@ export class MathUtils {
    * @returns Giá trị ưu tiên (càng thấp càng gần camera)
    */
   static getTopDownPriority(transform: number[] | Float32Array): number {
-    const worldY = transform[13] // vị trí theo trục Y (dòng thứ 2, cột 4)
-    return -worldY // càng thấp thì càng gần camera nhìn từ trên
+    const worldY = transform[13]; // vị trí theo trục Y (dòng thứ 2, cột 4)
+    return -worldY; // càng thấp thì càng gần camera nhìn từ trên
   }
 
   /**
@@ -134,16 +140,19 @@ export class MathUtils {
    * @param group - Konva Group
    * @returns Vị trí con trỏ theo local trong group hoặc null
    */
-  static getPointerPositionRelativeToGroup(stage: Konva.Stage, group: Konva.Group): Point | null {
+  static getPointerPositionRelativeToGroup(
+    stage: Konva.Stage,
+    group: Konva.Group
+  ): Point | null {
     // Lấy vị trí con trỏ theo global (toàn Stage)
-    const pointerPos = stage.getPointerPosition()
-    if (!pointerPos) return null
+    const pointerPos = stage.getPointerPosition();
+    if (!pointerPos) return null;
 
     // Dùng hàm chuyển đổi tọa độ toàn cục về local trong group
-    const transform = group.getAbsoluteTransform().copy().invert()
-    const localPos = transform.point(pointerPos)
+    const transform = group.getAbsoluteTransform().copy().invert();
+    const localPos = transform.point(pointerPos);
 
-    return localPos
+    return localPos;
   }
 
   /**
@@ -153,9 +162,9 @@ export class MathUtils {
    */
   static getPointerPositionRelativeToStage(stage: Konva.Stage): Point | null {
     // Lấy vị trí con trỏ theo global (toàn Stage)
-    const pointerPosition = stage.getPointerPosition()
-    if (!pointerPosition) return null
-    return pointerPosition
+    const pointerPosition = stage.getPointerPosition();
+    if (!pointerPosition) return null;
+    return pointerPosition;
   }
 
   /**
@@ -183,28 +192,28 @@ export class MathUtils {
   ): boolean {
     // Tính mẫu số của công thức giao điểm
     // Nếu mẫu số = 0 thì 2 đường thẳng song song hoặc trùng nhau
-    const denominator = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1)
+    const denominator = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1);
 
     if (denominator === 0) {
-      return false // Không có giao điểm
+      return false; // Không có giao điểm
     }
 
     // Tính các tham số ua, ub để xác định vị trí giao điểm
     // ua, ub phải nằm trong khoảng [0,1] để giao điểm nằm trên cả 2 đoạn thẳng
-    const ua = ((x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)) / denominator
-    const ub = ((x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)) / denominator
+    const ua = ((x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)) / denominator;
+    const ub = ((x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)) / denominator;
 
     // Kiểm tra xem giao điểm có nằm trên cả 2 đoạn thẳng không
-    return ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1
+    return ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1;
   }
   static rotateMatrix(matrixArray: number[], rotation: number): number[] {
-    const originalMatrix = new THREE.Matrix4().fromArray(matrixArray)
-    const rotationMatrix = new THREE.Matrix4()
-    const angleInRadians = THREE.MathUtils.degToRad(rotation)
-    rotationMatrix.makeRotationY(angleInRadians)
+    const originalMatrix = new THREE.Matrix4().fromArray(matrixArray);
+    const rotationMatrix = new THREE.Matrix4();
+    const angleInRadians = THREE.MathUtils.degToRad(rotation);
+    rotationMatrix.makeRotationY(angleInRadians);
 
-    const newMatrix = new THREE.Matrix4()
-    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix)
-    return newMatrix.toArray()
+    const newMatrix = new THREE.Matrix4();
+    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix);
+    return newMatrix.toArray();
   }
 }

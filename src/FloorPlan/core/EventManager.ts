@@ -76,7 +76,10 @@ export class EventManager {
     const direction = e.evt.deltaY > 0 ? -1 : 1;
     const newScale = Math.max(
       ViewerConfig.ZOOM.MIN_SCALE,
-      Math.min(ViewerConfig.ZOOM.MAX_SCALE, oldScale * (1 + direction * ViewerConfig.ZOOM.SPEED)),
+      Math.min(
+        ViewerConfig.ZOOM.MAX_SCALE,
+        oldScale * (1 + direction * ViewerConfig.ZOOM.SPEED)
+      )
     );
 
     // Update stage scale

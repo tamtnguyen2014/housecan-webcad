@@ -1,35 +1,78 @@
-# test-vue
+# HouseCan WebCAD
 
-This template should help get you started developing with Vue 3 in Vite.
+> **Cập nhật:** dev/nghia-22-10
 
-## Recommended IDE Setup
+## 🛠️ Tech Stack
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+- **Node.js** 22
+- **TypeScript**
+- **Next.js** (Demo app)
 
-## Customize configuration
+## 📋 Lưu ý quan trọng
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+### Import Paths
 
-## Project Setup
+Sử dụng **Relative Path** thay vì **alias** trong module:
 
-```sh
+✅ **Sử dụng:**
+
+```typescript
+import { FloorPlan } from '../../FloorPlan';
+```
+
+❌ **Thay vì:**
+
+```typescript
+import { FloorPlan } from '@/FloorPlan';
+```
+
+## 🚀 Cài đặt
+
+### Yêu cầu hệ thống
+
+- **Node.js** >= 22.0.0
+
+### 1. Cài đặt dependencies
+
+```bash
+# Cài đặt dependencies cho root project
+npm install
+
+# Cài đặt dependencies cho demo app
+cd demo-webcad/
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+### 2. Chạy development
 
-```sh
+```bash
+# Chạy demo app
+cd demo-webcad/
 npm run dev
 ```
 
-### Compile and Minify for Production
+## 🏗️ Build & Deploy
 
-```sh
+### Build Package
+
+```bash
+# Build package chính
 npm run build
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+### Build Demo App
 
-```sh
-npm run lint
+```bash
+# Build demo app
+cd demo-webcad/
+npm run build
 ```
+
+### ⚠️ Lưu ý khi Deploy
+
+Khi deploy, cần build cả 2:
+
+- Root package (`npm run build`)
+- Demo app (`cd demo-webcad/ && npm run build`)
+
+Kiểm tra kỹ để đảm bảo không có lỗi build.

@@ -83,14 +83,29 @@ export interface WaitForResult<T = any> {
 }
 
 export interface EventNamespace {
-  on<T = any>(eventName: string, callback: EventCallback<T>, options?: EventOptions): EventBus;
-  once<T = any>(eventName: string, callback: EventCallback<T>, options?: EventOptions): EventBus;
-  off(eventName: string, callback?: EventCallback, options?: EventOptions): EventBus;
+  on<T = any>(
+    eventName: string,
+    callback: EventCallback<T>,
+    options?: EventOptions
+  ): EventBus;
+  once<T = any>(
+    eventName: string,
+    callback: EventCallback<T>,
+    options?: EventOptions
+  ): EventBus;
+  off(
+    eventName: string,
+    callback?: EventCallback,
+    options?: EventOptions
+  ): EventBus;
   emit<T = any>(eventName: string, data?: T, options?: EmitOptions): EventBus;
   destroy(): EventBus;
 }
 
-export type EventCallback<T = any> = (data: T, event: EventData<T>) => void | Promise<void>;
+export type EventCallback<T = any> = (
+  data: T,
+  event: EventData<T>
+) => void | Promise<void>;
 
 export class EventBus {
   private static instance: EventBus | null = null;
@@ -152,9 +167,15 @@ export class EventBus {
   /**
    * Subscribe to event
    */
-  public on<T = any>(eventName: string, callback: EventCallback<T>, options: EventOptions = {}): EventBus {
+  public on<T = any>(
+    eventName: string,
+    callback: EventCallback<T>,
+    options: EventOptions = {}
+  ): EventBus {
     if (typeof eventName !== 'string' || typeof callback !== 'function') {
-      throw new Error('EventBus.on: eventName must be string and callback must be function');
+      throw new Error(
+        'EventBus.on: eventName must be string and callback must be function'
+      );
     }
 
     if (this.isDestroying) {
@@ -200,14 +221,22 @@ export class EventBus {
   /**
    * Subscribe to event (one-time only)
    */
-  public once<T = any>(eventName: string, callback: EventCallback<T>, options: EventOptions = {}): EventBus {
+  public once<T = any>(
+    eventName: string,
+    callback: EventCallback<T>,
+    options: EventOptions = {}
+  ): EventBus {
     return this.on(eventName, callback, { ...options, once: true });
   }
 
   /**
    * Unsubscribe from event
    */
-  public off(eventName: string, callback: EventCallback | null = null, options: EventOptions = {}): EventBus {
+  public off(
+    eventName: string,
+    callback: EventCallback | null = null,
+    options: EventOptions = {}
+  ): EventBus {
     if (typeof eventName !== 'string') {
       throw new Error('EventBus.off: eventName must be string');
     }
@@ -233,7 +262,7 @@ export class EventBus {
       const index = listeners.findIndex(
         (listener) =>
           listener.callback === callback ||
-          (options.context && listener.context === options.context),
+          (options.context && listener.context === options.context)
       );
 
       if (index !== -1) {
@@ -255,7 +284,11 @@ export class EventBus {
   /**
    * Emit event to all subscribers
    */
-  public emit<T = any>(eventName: string, data: T | null = null, options: EmitOptions = {}): EventBus {
+  public emit<T = any>(
+    eventName: string,
+    data: T | null = null,
+    options: EmitOptions = {}
+  ): EventBus {
     if (typeof eventName !== 'string') {
       throw new Error('EventBus.emit: eventName must be string');
     }
@@ -282,7 +315,11 @@ export class EventBus {
       return this;
     }
 
-    this.debugLog('emit', `Emitting "${eventName}" to ${listeners.length} listeners`, data);
+    this.debugLog(
+      'emit',
+      `Emitting "${eventName}" to ${listeners.length} listeners`,
+      data
+    );
 
     // Create event object
     const event = this.createEvent(normalizedName, data, emitOptions);
@@ -299,8 +336,13 @@ export class EventBus {
   /**
    * Emit event asynchronously
    */
-  private async emitAsync<T = any>(listeners: EventListener<T>[], event: EventData<T>): Promise<void> {
-    const promises = listeners.map((listener) => this.executeListener(listener, event));
+  private async emitAsync<T = any>(
+    listeners: EventListener<T>[],
+    event: EventData<T>
+  ): Promise<void> {
+    const promises = listeners.map((listener) =>
+      this.executeListener(listener, event)
+    );
 
     try {
       await Promise.allSettled(promises);
@@ -312,7 +354,10 @@ export class EventBus {
   /**
    * Emit event synchronously
    */
-  private emitSync<T = any>(listeners: EventListener<T>[], event: EventData<T>): void {
+  private emitSync<T = any>(
+    listeners: EventListener<T>[],
+    event: EventData<T>
+  ): void {
     for (const listener of listeners) {
       try {
         if (event.stopPropagation) break;
@@ -326,7 +371,10 @@ export class EventBus {
   /**
    * Execute individual listener
    */
-  private executeListener<T = any>(listener: EventListener<T>, event: EventData<T>): any {
+  private executeListener<T = any>(
+    listener: EventListener<T>,
+    event: EventData<T>
+  ): any {
     try {
       // Check if listener should be removed after execution
       const shouldRemoveAfter = this.onceEvents.has(listener.id);
@@ -389,7 +437,9 @@ export class EventBus {
    * Check if event name matches wildcard pattern
    */
   private matchesWildcard(eventName: string, pattern: string): boolean {
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    const regex = new RegExp(
+      '^' + pattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$'
+    );
     return regex.test(eventName);
   }
 
@@ -411,7 +461,10 @@ export class EventBus {
   /**
    * Create listener object
    */
-  private createListener<T = any>(callback: EventCallback<T>, options: EventOptions = {}): EventListener<T> {
+  private createListener<T = any>(
+    callback: EventCallback<T>,
+    options: EventOptions = {}
+  ): EventListener<T> {
     return {
       id: this.generateId(),
       callback,
@@ -426,7 +479,11 @@ export class EventBus {
   /**
    * Create event object
    */
-  private createEvent<T = any>(name: string, data: T | null, options: EmitOptions = {}): EventData<T> {
+  private createEvent<T = any>(
+    name: string,
+    data: T | null,
+    options: EmitOptions = {}
+  ): EventData<T> {
     return {
       name,
       data: data as T,
@@ -446,7 +503,11 @@ export class EventBus {
   /**
    * Namespace management
    */
-  private registerNamespace(namespace: string, eventName: string, listener: EventListener): void {
+  private registerNamespace(
+    namespace: string,
+    eventName: string,
+    listener: EventListener
+  ): void {
     if (!this.namespaces.has(namespace)) {
       this.namespaces.set(namespace, new Map());
     }
@@ -491,7 +552,10 @@ export class EventBus {
     });
 
     this.namespaces.delete(namespace);
-    this.debugLog('offNamespace', `Removed all listeners from namespace "${namespace}"`);
+    this.debugLog(
+      'offNamespace',
+      `Removed all listeners from namespace "${namespace}"`
+    );
 
     return this;
   }
@@ -512,13 +576,13 @@ export class EventBus {
 
     if (listeners.length >= this.config.maxListeners) {
       throw new Error(
-        `EventBus: Maximum listeners (${this.config.maxListeners}) exceeded for event "${eventName}"`,
+        `EventBus: Maximum listeners (${this.config.maxListeners}) exceeded for event "${eventName}"`
       );
     }
 
     if (listeners.length >= this.warningThreshold) {
       console.warn(
-        `EventBus: High number of listeners (${listeners.length}) for event "${eventName}". Consider reviewing your event architecture.`,
+        `EventBus: High number of listeners (${listeners.length}) for event "${eventName}". Consider reviewing your event architecture.`
       );
     }
   }
@@ -538,7 +602,12 @@ export class EventBus {
   /**
    * Error handling
    */
-  private handleError(operation: string, error: Error, event: EventData, listener: EventListener | null = null): void {
+  private handleError(
+    operation: string,
+    error: Error,
+    event: EventData,
+    listener: EventListener | null = null
+  ): void {
     const errorInfo: EventError = {
       operation,
       error,
@@ -577,7 +646,7 @@ export class EventBus {
       (data, event) => {
         console.log(`[EventBus Debug] ${event.name}:`, data);
       },
-      { priority: EventBus.PRIORITY_LOW },
+      { priority: EventBus.PRIORITY_LOW }
     );
   }
 
@@ -643,19 +712,35 @@ export class EventBus {
    */
   public namespace(namespace: string): EventNamespace {
     return {
-      on: <T = any>(eventName: string, callback: EventCallback<T>, options: EventOptions = {}) => {
+      on: <T = any>(
+        eventName: string,
+        callback: EventCallback<T>,
+        options: EventOptions = {}
+      ) => {
         return this.on(eventName, callback, { ...options, namespace });
       },
 
-      once: <T = any>(eventName: string, callback: EventCallback<T>, options: EventOptions = {}) => {
+      once: <T = any>(
+        eventName: string,
+        callback: EventCallback<T>,
+        options: EventOptions = {}
+      ) => {
         return this.once(eventName, callback, { ...options, namespace });
       },
 
-      off: (eventName: string, callback?: EventCallback, options: EventOptions = {}) => {
+      off: (
+        eventName: string,
+        callback?: EventCallback,
+        options: EventOptions = {}
+      ) => {
         return this.off(eventName, callback || null, { ...options, namespace });
       },
 
-      emit: <T = any>(eventName: string, data?: T, options: EmitOptions = {}) => {
+      emit: <T = any>(
+        eventName: string,
+        data?: T,
+        options: EmitOptions = {}
+      ) => {
         return this.emit(`${namespace}:${eventName}`, data || null, options);
       },
 
@@ -668,7 +753,10 @@ export class EventBus {
   /**
    * Wait for event promise
    */
-  public waitFor<T = any>(eventName: string, timeout = 5000): Promise<WaitForResult<T>> {
+  public waitFor<T = any>(
+    eventName: string,
+    timeout = 5000
+  ): Promise<WaitForResult<T>> {
     return new Promise((resolve, reject) => {
       let timeoutId: NodeJS.Timeout | null = null;
 
@@ -687,7 +775,11 @@ export class EventBus {
       if (timeout > 0) {
         timeoutId = setTimeout(() => {
           cleanup();
-          reject(new Error(`EventBus.waitFor: Timeout waiting for event "${eventName}"`));
+          reject(
+            new Error(
+              `EventBus.waitFor: Timeout waiting for event "${eventName}"`
+            )
+          );
         }, timeout);
       }
     });
@@ -704,14 +796,28 @@ export class EventBus {
         switch (op.type) {
           case 'on':
             if (op.callback) {
-              results.push(this.on(op.event, op.callback, op.options as EventOptions || {}));
+              results.push(
+                this.on(
+                  op.event,
+                  op.callback,
+                  (op.options as EventOptions) || {}
+                )
+              );
             }
             break;
           case 'off':
-            results.push(this.off(op.event, op.callback || null, op.options as EventOptions || {}));
+            results.push(
+              this.off(
+                op.event,
+                op.callback || null,
+                (op.options as EventOptions) || {}
+              )
+            );
             break;
           case 'emit':
-            results.push(this.emit(op.event, op.data, op.options as EmitOptions || {}));
+            results.push(
+              this.emit(op.event, op.data, (op.options as EmitOptions) || {})
+            );
             break;
           default:
             throw new Error(`Unknown operation type: ${(op as any).type}`);

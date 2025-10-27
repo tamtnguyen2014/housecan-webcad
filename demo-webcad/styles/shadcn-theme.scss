@@ -1,0 +1,103 @@
+:root {
+  // START CONFIG GLOBAL
+  --core-foreground: #1E2C58;
+  --core-primary: #395CA9;
+  --core-white: #F8F8F8;
+  --core-dark-grey: #C3C1C1;
+  --core-light-grey: #EEEEEE;
+  // END CONFIG GLOBAL //
+  --background: var(--core-light-grey);
+  --foreground: var(--core-foreground);
+  --card: var(--core-white);
+  --card-foreground: var(--core-foreground);
+  --popover: var(--core-white);
+  --popover-foreground: var(--core-foreground);
+  --primary: var(--core-primary);
+  --primary-foreground: var(--core-white);
+  --secondary: var(--core-light-grey);
+  --secondary-foreground: var(--core-foreground);
+  --muted: #f3f4f6;
+  --muted-foreground: #9FA3A8; //#9FA3A8
+  --label: #9FA3A8; //#898D94
+  --accent: var(--core-light-grey);
+  --accent-foreground: var(--core-foreground);
+  --destructive: #ef4444;
+  --destructive-foreground: var(--core-white);
+  --border: var(--core-dark-grey);
+  --input: var(--core-dark-grey);
+  --ring: var(--core-primary);
+  --chart-1: var(--core-primary);
+  --chart-2: var(--core-foreground);
+  --chart-3: #e1eaef;
+  --chart-4: var(--core-light-grey);
+  --chart-5: #f8f8f8;
+  --sidebar: var(--core-light-grey);
+  --sidebar-foreground: var(--core-foreground);
+  --sidebar-primary: var(--core-primary);
+  --sidebar-primary-foreground: var(--core-white);
+  --sidebar-accent: #cbd1e7;
+  --sidebar-accent-foreground: var(--core-foreground);
+  --sidebar-border: #e1eaef;
+  --sidebar-ring: var(--core-primary);
+  --font-sans: Inter, sans-serif;
+  --font-serif: Merriweather, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --radius: 0.8rem;
+  --shadow-2xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10);
+  --shadow: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0em;
+}
+
+.dark {
+  --background: var(--core-light-grey);
+  --foreground: var(--core-foreground);
+  --card: var(--core-white);
+  --card-foreground: var(--core-foreground);
+  --popover: var(--core-white);
+  --popover-foreground: var(--core-foreground);
+  --primary: var(--core-primary);
+  --primary-foreground: var(--core-white);
+  --secondary: var(--core-light-grey);
+  --secondary-foreground: var(--core-foreground);
+  --muted: #f3f4f6;
+  --muted-foreground: #9FA3A8;
+  --accent: var(--core-light-grey);
+  --accent-foreground: var(--core-foreground);
+  --destructive: #ef4444;
+  --destructive-foreground: var(--core-white);
+  --border: var(--core-dark-grey);
+  --input: var(--core-dark-grey);
+  --ring: var(--core-primary);
+  --chart-1: var(--core-primary);
+  --chart-2: var(--core-foreground);
+  --chart-3: #e1eaef;
+  --chart-4: var(--core-light-grey);
+  --chart-5: #f8f8f8;
+  --sidebar: var(--core-light-grey);
+  --sidebar-foreground: var(--core-foreground);
+  --sidebar-primary: var(--core-primary);
+  --sidebar-primary-foreground: var(--core-white);
+  --sidebar-accent: #cbd1e7;
+  --sidebar-accent-foreground: var(--core-foreground);
+  --sidebar-border: #e1eaef;
+  --sidebar-ring: var(--core-primary);
+  --font-sans: Inter, sans-serif;
+  --font-serif: Merriweather, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --radius: 0.8rem;
+  --shadow-2xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10);
+  --shadow: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 1px 2px -2px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 2px 4px -2px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 4px 6px -2px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.10), 0px 8px 10px -2px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0em;
+}
