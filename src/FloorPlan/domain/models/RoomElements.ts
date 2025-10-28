@@ -81,6 +81,7 @@ export class Opening extends ArchitecturalElement {
   thickness: number
   x?: number  
   y?: number
+  doorType?: 'single' | 'double'
   constructor(data: ElementData) {
     super(data)
     this.width = this._rawDimensions.d1
@@ -88,6 +89,7 @@ export class Opening extends ArchitecturalElement {
     this.thickness = this._rawDimensions.d2
     this.x = data.x
     this.y = data.y
+    this.doorType = (data as any).doorType
   }
 }
 

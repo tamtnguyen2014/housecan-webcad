@@ -15,6 +15,7 @@ import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
 import { StairDrawHelper, CreatedStairPayload } from './helpers/StairDrawHelper'
+import { DoorHelper } from './drawing/DoorHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -100,6 +101,7 @@ export class FloorPlanViewer {
   private roomRenderer: RoomRenderer | null
   private roomDrawHelper: RoomDrawHelper | null
   private doorDrawHelper: DoorDrawHelper | null
+  private doorHelper: DoorHelper | null
   private stairDrawHelper: StairDrawHelper | null
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
@@ -127,6 +129,7 @@ export class FloorPlanViewer {
     this.roomRenderer = null
     this.roomDrawHelper = null
     this.doorDrawHelper = null
+    this.doorHelper = null
     this.stairDrawHelper = null
     this.windowRenderer = null
     this.openingRenderer = null
@@ -824,19 +827,19 @@ export class FloorPlanViewer {
    * Enable door drawing mode
    */
   public enableDoorDrawing(doorType?: any): void {
-    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+    console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
 
-    // Lazy initialize DoorDrawHelper
-    if (!this.doorDrawHelper) {
+    // Lazy initialize DoorHelper
+    if (!this.doorHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize DoorDrawHelper: stage/layers not ready')
+        console.error('Cannot initialize DoorHelper: stage/layers not ready')
         return
       }
 
-      this.doorDrawHelper = new DoorDrawHelper(
+      this.doorHelper = new DoorHelper(
         this.stage,
-        this.mainLayer,
-        this.floorPlanGroup,
+        this.mainLayer, 
+        this.floorPlanGroup, 
         this.eventBus,
         this.scale
       )
@@ -846,7 +849,7 @@ export class FloorPlanViewer {
         this.handleDoorCreated(payload)
       })
 
-      // console.log('DoorDrawHelper initialized')
+      console.log('DoorHelper initialized')
     }
 
     // Disable room drawing if active
@@ -862,20 +865,22 @@ export class FloorPlanViewer {
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging()
 
-    // Enable door drawing
-    this.doorDrawHelper.enableDoorDrawing(doorType)
+    // Enable door drawing with door type
+    if (doorType) {
+      this.doorHelper.enable(doorType)
+    }
 
-    // console.log('Door drawing mode enabled')
+    console.log('Door drawing mode enabled')
   }
 
   /**
    * Disable door drawing mode
    */
   public disableDoorDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling door drawing mode')
+    console.log('FloorPlanViewer: Disabling door drawing mode')
 
-    if (this.doorDrawHelper) {
-      this.doorDrawHelper.disableDoorDrawing()
+    if (this.doorHelper) {
+      this.doorHelper.disable()
     }
 
     // Re-enable stage dragging

@@ -4,6 +4,7 @@ import { MathUtils } from '../../utils/MathUtils'
 import { Opening } from '../../domain/models/RoomElements'
 import { BaseRenderer } from './BaseRenderer'
 import { EventBus } from '../../core/EventBus'
+import { createDoorGroup, getDoorDimensions } from '../drawing/DoorHelper'
 
 export class OpeningRenderer extends BaseRenderer<any> {
   private isFixedDepth: boolean
@@ -45,46 +46,70 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
       let doorGroup: Konva.Group
 
+      // Determine door type (single or double)
+      const openingName = opening.name || opening.identifier || 'single door'
+      
+      // Kiểm tra doorType từ doorData trước
+      let doorType: 'single' | 'double'
+      if (opening.doorType) {
+        doorType = opening.doorType
+      } else {
+        // Fallback: check name
+        doorType = openingName.toLowerCase().includes('double') ? 'double' : 'single'
+      }
+      
+      // Get door dimensions based on door type
+      const dimensions = getDoorDimensions({ name: openingName })
+      const width = dimensions.width
+      const height = dimensions.height
+
+      console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
+        scale: this.scale,
+        width,
+        height,
+        doorType,
+        openingName,
+        isDouble: openingName.toLowerCase().includes('double')
+      })
+
       // ✅ Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-        const doorX = opening.x / 100 - 0.5
-        const doorY = -opening.y / 100
-        
-        console.log('🚪 [OPENING RENDER] Converting door position:', {
+        console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
           originalX: opening.x,
           originalY: opening.y,
-          convertedX: doorX,
-          convertedY: doorY,
-          id: opening.id
+          id: opening.id,
+          doorType
         })
         
-        doorGroup = new Konva.Group({
-          x: doorX,
-          y: doorY,
-          rotation: 0,
-          listening: true,
-          draggable: true,
-          name: `opening-${opening.id}`,
-          id: opening.id
+        // Use createDoorGroup for user-drawn doors
+        doorGroup = createDoorGroup({
+          x: opening.x,
+          y: opening.y,
+          width: width,
+          height: height,
+          type: doorType,
+          scale: this.scale // Pass scale to handle conversion
         })
+        
+        doorGroup.name(`opening-${opening.id}`)
+        doorGroup.id(opening.id)
+        doorGroup.listening(true)
+        doorGroup.draggable(true)
+        
+        // Add event listeners to group
+        doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleClick(e, opening))
+        doorGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragStart(e, opening))
+        doorGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragMove(e))
+        doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => this.handleDragEnd(e))
+        doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => this.handleOpeningContextMenu(e, opening))
       } else {
-        // ✅ Door từ JSON file (sử dụng transform)
+        // ✅ Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation
-        const width = Math.max(opening.width * 100 / this.scale, 10)  // ✅ Tối thiểu 10 pixels
-        const depth = !this.isFixedDepth
-          ? Math.max(opening.thickness * 100 / this.scale, ViewerConfig.WALL.THICKNESS / this.scale)
-          : Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)  // ✅ Tối thiểu 2 pixels
+        const finalWidth = Math.max(opening.width * 100 / this.scale, 10)
+        const finalDepth = this.isFixedDepth
+          ? Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)
+          : Math.max(opening.thickness * 100 / this.scale, ViewerConfig.WALL.THICKNESS / this.scale)
 
-        // Giới hạn kích thước door để phù hợp với phòng
-        const maxWidth = 50  // Tối đa 50 pixels
-        const maxDepth = 8   // Tối đa 8 pixels
-
-        const finalWidth = Math.min(width, maxWidth)
-        const finalDepth = Math.min(depth, maxDepth)
-
-
-
-        // Tạo group cho door từ transform
         doorGroup = new Konva.Group({
           x: transformData.posX,
           y: transformData.posZ,
@@ -96,52 +121,35 @@ export class OpeningRenderer extends BaseRenderer<any> {
           name: `opening-${opening.id}`,
           id: opening.id
         })
-      }
-
-      // Tính toán dimensions cho rectangle và arc
-      let rectWidth: number, rectHeight: number
-      rectWidth = 10  // Default width
-      rectHeight = 2  // Default height
-      
-
-      // Set offsetX và offsetY cho doorGroup nếu là user-drawn door
-      if (opening.x !== undefined && opening.y !== undefined) {
         
+        // Create manual rect and arc for JSON doors
+        const rect = new Konva.Rect({
+          x: 0,
+          y: 0,
+          width: finalWidth / 20,
+          height: finalDepth / 20,
+          fill: 'rgba(255, 0, 0, 0.2)',
+          stroke: '#9ca3af',
+          strokeWidth: 0.02,
+          listening: true,
+        })
+
+        const arc = new Konva.Arc({
+          x: 0.02,
+          y: finalDepth / 20,
+          innerRadius: 0,
+          outerRadius: finalWidth / 20 - 0.02,
+          angle: 30,
+          fill: undefined,
+          stroke: '#9ca3af',
+          strokeWidth: 0.02,
+          listening: true,
+          name: 'opening-arc'
+        })
+
+        doorGroup.add(rect)
+        doorGroup.add(arc)
       }
-
-      // Tạo rectangle (khung cửa) - hình chữ nhật dài, độ dày = độ dày tường
-      const rect = new Konva.Rect({
-        x: 0,
-        y: 0,
-        width: rectWidth/20,    // Chiều dài cửa
-        height: rectHeight/20,   // Độ dày = độ dày tường
-        fill: 'rgba(255, 0, 0, 0.2)',      // Không có màu nền
-        stroke: '#9ca3af', // Chỉ có viền
-        strokeWidth: 0.02,   // Độ dày viền
-        listening: true, // ✅ Cho phép click
-      })
-
-      // Tạo arc (cánh cửa) - cung tròn có bán kính = chiều dài rect
-      const arc = new Konva.Arc({
-        x: 0.02,   // Cùng vị trí với rect
-        y: rectHeight/20,   // Cùng vị trí với rect   // Center trong group
-        innerRadius: 0,
-        outerRadius: rectWidth / 20 - 0.02 ,  // Bán kính = chiều dài cửa / 20
-        angle: 30,  // 30 độ swing
-        fill: undefined,
-        stroke: '#9ca3af',
-        strokeWidth: 0.02,
-        listening: true, 
-        name: 'opening-arc' // Add name for identification
-      })
-
-      // Store reference to arc in rect for later updates
-      rect.setAttr('arcRef', arc)
-      rect.setAttr('name', 'opening-rect')
-
-      // Thêm rect, tail và arc vào group
-      doorGroup.add(rect)
-      doorGroup.add(arc)
 
       // Add event listeners to group
       doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => this.handleClick(e, opening))

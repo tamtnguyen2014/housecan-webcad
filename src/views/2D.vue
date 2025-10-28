@@ -5,6 +5,7 @@ import IconClose from '@/components/icons/IconClose.vue'
 import { reactive, onMounted, watch } from 'vue'
 import { FloorPlanViewer, DrawMode } from '@/FloorPlan/presentation/FloorPlanViewer'
 import { FloorPlan, Room } from '@/FloorPlan/domain/models/FloorPlan'
+import { Opening } from '@/FloorPlan/domain/models/RoomElements'
 import RoomContextMenu from '@/components/RoomContextMenu.vue'
 import OpeningContextMenu from '@/components/OpeningContextMenu.vue'
 import { Upload, ArrowDown } from '@element-plus/icons-vue'
@@ -670,17 +671,28 @@ const handleStairCreated = (payload) => {
 }
 
 const handleDoorCreated = (payload) => {
-  // //console.log('Door created:', payload)
+  console.log('🚪 2D.vue: handleDoorCreated - payload:', payload)
 
-  // Create new Opening instance and add to floor plan
-  const newOpening = payload.door
-  // //console.log('New opening created:', newOpening)
-  // //console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
+  // Create new Opening instance from door data
+  const doorData = payload.door || payload.element
+  console.log('🚪 2D.vue: doorData:', doorData)
+  
+  if (!doorData) {
+    console.error('⚠️ 2D.vue: No door data in payload')
+    return
+  }
+
+  // Tạo Opening instance từ door data
+  const newOpening = new Opening(doorData)
+  console.log('🚪 2D.vue: New opening created:', newOpening)
+  
+  console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
   state.floorPlan.addOpening(newOpening)
-  // //console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
+  console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
 
   // Update flattened data and render (same as handleRoomCreated)
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+  console.log('🚪 2D.vue: Flattened data:', flattenedData)
   viewer.updateData(flattenedData)
   viewer.render(true)
 }

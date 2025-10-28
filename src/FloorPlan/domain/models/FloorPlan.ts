@@ -286,6 +286,16 @@ export class FloorPlan {
 
     // Add standalone openings (doors, windows) to flattened data
     this.openings.forEach((opening: ArchitecturalElement) => {
+      if (!opening) {
+        console.warn('⚠️ FloorPlan: Opening is undefined, skipping')
+        return
+      }
+      
+      if (!opening.transform) {
+        console.warn('⚠️ FloorPlan: Opening has no transform:', opening)
+        return
+      }
+      
       flattenedData.openings.push({ ...opening, transform: opening.transform.toArray(), id: opening.id })
     })
 
