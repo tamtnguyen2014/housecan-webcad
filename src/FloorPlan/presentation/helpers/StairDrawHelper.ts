@@ -6,6 +6,7 @@ import * as THREE from 'three'
 
 export interface StairType {
   name: string
+  imagePath?: string  // Path to stair image
   width: number  // pixels
   height: number // pixels
 }
@@ -54,6 +55,11 @@ export class StairDrawHelper {
       name: 'Straight Stair',
       width: 2.0,  // Only used for preview size, will be replaced by image dimensions
       height: 2.0  // Only used for preview size, will be replaced by image dimensions
+    }
+    
+    // Set image path if provided
+    if (stairType?.imagePath) {
+      this.imagePath = stairType.imagePath
     }
     
     // Create preview immediately
@@ -286,8 +292,16 @@ export class StairDrawHelper {
       height: height, // Meters (preset size)
       x: pos.x,
       y: pos.y,
+      imagePath: this.imagePath, // Save image path to stair data
       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
     }
+    
+    console.log('🪜 Stair data created:', {
+      name: stairData.name,
+      imagePath: stairData.imagePath,
+      x: stairData.x,
+      y: stairData.y
+    })
     
     return stairData
   }

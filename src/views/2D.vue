@@ -417,10 +417,12 @@ const menus = {
     { key: 'double', name: 'Double Door (2 cánh)', width: 400, height: 40, thickness: 4 },
   ],
   stairTypes: [
-    { key: 'straight', name: 'Straight Stair', width: 100, height: 200 },
-    { key: 'u_shaped', name: 'U-Shaped Stair', width: 150, height: 200 },
-    { key: 'l_shaped', name: 'L-Shaped Stair', width: 150, height: 200 },
-    { key: 'spiral', name: 'Spiral Stair', width: 120, height: 120 },
+    { key: '1', name: 'Cầu thang 1', imagePath: '/Icon/Stair_1.png', width: 100, height: 100 },
+    { key: '2', name: 'Cầu thang 2', imagePath: '/Icon/Stair_2.png', width: 100, height: 100 },
+    { key: '3', name: 'Cầu thang 3', imagePath: '/Icon/Stair_3.png', width: 100, height: 100 },
+    { key: '4', name: 'Cầu thang 4', imagePath: '/Icon/Stair_4.png', width: 100, height: 100 },
+    { key: '5', name: 'Cầu thang 5', imagePath: '/Icon/Stair_5.png', width: 100, height: 100 },
+    { key: '6', name: 'Cầu thang 6', imagePath: '/Icon/Stair_6.png', width: 100, height: 100 },
   ],
   snapshot:[
     { key: '1/2', name: '1/2' },
@@ -455,6 +457,7 @@ const handleChooseObject = (type) => {
       if (viewer) {
         viewer.enableStairDrawing({
           name: stairType.name,
+          imagePath: stairType.imagePath,
           width: stairType.width,
           height: stairType.height
         })

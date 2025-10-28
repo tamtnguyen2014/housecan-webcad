@@ -20,13 +20,13 @@ export class FurnitureRenderer {
   private eventBus: EventBus
   private scale: number
   private stairs: StairData[] = []
-  private imagePath: string | null = null
+  private defaultImagePath: string | null = null
 
   constructor(group: Konva.Group, eventBus: EventBus, scale: number, imagePath?: string) {
     this.konvaGroup = group
     this.eventBus = eventBus
     this.scale = scale
-    this.imagePath = imagePath || null
+    this.defaultImagePath = imagePath || null
   }
 
   /**
@@ -76,8 +76,11 @@ export class FurnitureRenderer {
       
     //   console.log('🪜 FurnitureRenderer: Created stairGroup at position:', stair.x, stair.y)
 
+      // Get image path from stair data or use default
+      const imagePath = (stair as any).imagePath || this.defaultImagePath
+      
       // Load image first to get actual dimensions
-      if (this.imagePath) {
+      if (imagePath) {
         const img = new Image()
         img.onload = () => {
           // Get actual image dimensions in pixels
@@ -119,9 +122,9 @@ export class FurnitureRenderer {
           this.konvaGroup.getLayer()?.batchDraw()
         }
         img.onerror = () => {
-          console.warn('❌ [IMAGE] Failed to load stair image:', this.imagePath)
+          console.warn('❌ [IMAGE] Failed to load stair image:', imagePath)
         }
-        img.src = this.imagePath
+        img.src = imagePath
       } else {
         // Add text as fallback when no image
         const stairText = new Konva.Text({
@@ -203,13 +206,13 @@ export class FurnitureRenderer {
    * Set image path for stairs
    */
   public setImagePath(path: string): void {
-    this.imagePath = path
+    this.defaultImagePath = path
   }
 
   /**
    * Get image path
    */
   public getImagePath(): string | null {
-    return this.imagePath
+    return this.defaultImagePath
   }
 }
