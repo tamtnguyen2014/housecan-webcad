@@ -23,11 +23,12 @@ export class StairDrawHelper {
   private drawGroup: Konva.Group
   private eventBus: EventBus
   private scale: number
+  private imagePath: string = '/Icon/Stair_1.png' // Stair icon path
 
   // Drawing state
   private isEnabled: boolean = false
-  private previewRect: Konva.Rect | null = null
-  private startPoint: Point | null = null
+  private previewGroup: Konva.Group | null = null
+  private previewImage: Konva.Image | null = null
   private stairType: StairType | null = null
 
   constructor(
@@ -51,8 +52,17 @@ export class StairDrawHelper {
     this.isEnabled = true
     this.stairType = stairType || {
       name: 'Straight Stair',
-      width: 100,
-      height: 200
+      width: 2.0,  // Only used for preview size, will be replaced by image dimensions
+      height: 2.0  // Only used for preview size, will be replaced by image dimensions
+    }
+    
+    // Create preview immediately
+    this.createPreviewStair()
+    
+    // Move preview to current mouse position
+    const currentPos = this.getCurrentMousePosition()
+    if (currentPos) {
+      this.updatePreviewPosition(currentPos)
     }
     
     // Setup mouse event listeners
@@ -73,24 +83,22 @@ export class StairDrawHelper {
    * Setup mouse event listeners
    */
   private setupMouseListeners(): void {
-    this.stage.on('mousedown', this.handleMouseDown)
-    this.stage.on('mousemove', this.handleMouseMove)
-    this.stage.on('mouseup', this.handleMouseUp)
+    this.stage.on('mousedown', this.handleMouseDown.bind(this))
+    this.stage.on('mousemove', this.handleMouseMove.bind(this))
   }
 
   /**
    * Remove mouse event listeners
    */
   private removeMouseListeners(): void {
-    this.stage.off('mousedown', this.handleMouseDown)
-    this.stage.off('mousemove', this.handleMouseMove)
-    this.stage.off('mouseup', this.handleMouseUp)
+    this.stage.off('mousedown')
+    this.stage.off('mousemove')
   }
 
   /**
    * Handle mouse down event
    */
-  private handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
+  private handleMouseDown(e: Konva.KonvaEventObject<MouseEvent>): void {
     if (!this.isEnabled || !this.stairType) {
       return
     }
@@ -99,106 +107,154 @@ export class StairDrawHelper {
     e.evt.preventDefault()
     
     const pos = this.getCanvasPosition(e.evt)
-    this.startPoint = pos
-    
-    // Create preview rectangle
-    this.previewRect = new Konva.Rect({
-      x: pos.x,
-      y: pos.y,
-      width: 0,
-      height: 0,
-      stroke: '#22c55e', // Green border
-      strokeWidth: 2,
-      dash: [10, 5], // Dashed line
-      fill: 'rgba(34, 197, 94, 0.1)', // Green background with transparency
-      listening: false
-    })
-    
-    this.drawGroup.add(this.previewRect)
-    this.mainLayer.batchDraw()
+    this.placeStair(pos)
   }
 
   /**
    * Handle mouse move event
    */
-  private handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
-    if (!this.isEnabled || !this.previewRect || !this.startPoint) {
+  private handleMouseMove(e: Konva.KonvaEventObject<MouseEvent>): void {
+    if (!this.isEnabled || !this.previewGroup) {
       return
     }
     
-    const currentPos = this.getCanvasPosition(e.evt)
-    if (!currentPos) return
+    const pos = this.getCanvasPosition(e.evt)
+    this.updatePreviewPosition(pos)
+  }
+
+  /**
+   * Get current mouse position
+   */
+  private getCurrentMousePosition(): Point | null {
+    const pointer = this.stage.getPointerPosition()
+    if (!pointer) return null
     
-    const width = currentPos.x - this.startPoint.x
-    const height = currentPos.y - this.startPoint.y
+    const transform = this.stage.getAbsoluteTransform().copy().invert()
+    const localPos = transform.point(pointer)
     
-    this.previewRect.width(Math.abs(width))
-    this.previewRect.height(Math.abs(height))
-    
-    // Adjust position to maintain top-left corner
-    if (width < 0) {
-      this.previewRect.x(currentPos.x)
-    } else {
-      this.previewRect.x(this.startPoint.x)
+    return { x: localPos.x, y: localPos.y }
+  }
+
+  /**
+   * Create preview stair that follows mouse
+   */
+  private createPreviewStair(): void {
+    if (!this.stairType) {
+      return
     }
     
-    if (height < 0) {
-      this.previewRect.y(currentPos.y)
-    } else {
-      this.previewRect.y(this.startPoint.y)
+    // Clear existing preview
+    this.clearPreview()
+    
+    const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 }
+    
+    this.previewGroup = new Konva.Group({
+      x: currentPos.x,
+      y: currentPos.y,
+      width: this.stairType.width,
+      height: this.stairType.height,
+      listening: false,
+    })
+    
+    // Background rect with border
+    const rect = new Konva.Rect({
+      x: 0,
+      y: 0,
+      width: this.stairType.width,
+      height: this.stairType.height,
+      fill: undefined,
+      stroke: '#dc2626',
+      strokeWidth: 0.1,
+      listening: false,
+      draggable: false,
+      name: 'stair-preview-background'
+    })
+    
+    // Create image for preview
+    this.previewImage = new Konva.Image({
+      x: 0,
+      y: 0,
+      width: this.stairType.width,
+      height: this.stairType.height,
+      image: new Image()
+    })
+    
+    this.previewGroup.add(rect)
+    this.previewGroup.add(this.previewImage)
+    this.mainLayer.add(this.previewGroup)
+    
+    // Load preview image
+    if (this.imagePath) {
+      const img = new Image()
+      img.onload = () => {
+        if (this.previewImage) {
+          this.previewImage.image(img)
+          this.mainLayer.batchDraw()
+        }
+      }
+      img.src = this.imagePath
     }
     
     this.mainLayer.batchDraw()
   }
 
   /**
-   * Handle mouse up event
+   * Update preview position
    */
-  private handleMouseUp = (e: Konva.KonvaEventObject<MouseEvent>): void => {
-    if (!this.isEnabled || !this.previewRect || !this.startPoint) {
-      return
+  private updatePreviewPosition(pos: Point): void {
+    if (this.previewGroup) {
+      // Set position at top-left corner
+      this.previewGroup.position(pos)
+      this.mainLayer.batchDraw()
     }
-    
-    const width = this.previewRect.width()
-    const height = this.previewRect.height()
-    
-    // Only create stair if it has a minimum size
-    if (width > 10 && height > 10) {
-      this.completeStair()
-    }
-    
-    this.clearPreview()
-    this.startPoint = null
   }
 
   /**
-   * Complete stair drawing
+   * Place stair at clicked position
    */
-  private completeStair(): void {
-    if (!this.previewRect || !this.startPoint || !this.stairType) {
+  private placeStair(pos: Point): void {
+    if (!this.stairType) {
       return
     }
     
-    const width = Math.abs(this.previewRect.width())
-    const height = Math.abs(this.previewRect.height())
-    const x = this.previewRect.x()
-    const y = this.previewRect.y()
+    console.log('🪜 Placing stair at:', pos)
     
-    // Create stair data
-    const stairData = this.convertToRawStairData(x, y, width, height)
+    // Create stair data with preset dimensions
+    // DoorDrawHelper dùng trực tiếp pos mà không convert, vì họ dùng stage coordinates
+    const stairData = this.convertToRawStairData(pos, this.stairType.width, this.stairType.height)
     if (!stairData) {
       return
     }
-    
-    console.log('🪜 StairDrawHelper: Stair data created:', stairData)
     
     // Emit event
     this.eventBus.emit('stair-created', {
       stair: stairData,
       stairType: this.stairType,
-      width,
-      height
+      width: this.stairType.width,
+      height: this.stairType.height
     })
+  }
+
+  /**
+   * Convert stage coordinates to drawGroup coordinates
+   */
+  private convertToDrawGroupCoordinates(stagePos: Point): Point {
+    // Convert Point to Konva Point
+    const konvaPoint = { x: stagePos.x, y: stagePos.y }
+    
+    // Transform from stage coordinates to drawGroup coordinates
+    const transform = this.drawGroup.getAbsoluteTransform().copy().invert()
+    const localPos = transform.point(konvaPoint)
+    
+    console.log('🪜 Coordinate conversion:', {
+      stagePos,
+      localPos
+    })
+    
+    return {
+      x: localPos.x,
+      y: localPos.y
+    }
   }
 
   /**
@@ -210,8 +266,7 @@ export class StairDrawHelper {
       return { x: 0, y: 0 }
     }
     
-    // Convert từ stage coordinates sang floorPlanGroup coordinates
-    const transform = this.drawGroup.getAbsoluteTransform().copy().invert()
+    const transform = this.stage.getAbsoluteTransform().copy().invert()
     const localPos = transform.point(pointer)
     
     return { x: localPos.x, y: localPos.y }
@@ -220,18 +275,18 @@ export class StairDrawHelper {
   /**
    * Convert to raw stair data format
    */
-  private convertToRawStairData(x: number, y: number, width: number, height: number): any {
+  private convertToRawStairData(pos: Point, width: number, height: number): any {
     if (!this.stairType) return null
     
     const stairData = {
       identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: this.stairType.name,
       type: 'stair',
-      width: width / 100,  // Convert pixels to meters
-      height: height / 100, // Convert pixels to meters
-      x: x,  // FloorPlanGroup coordinates
-      y: y,  // FloorPlanGroup coordinates
-      transform: new THREE.Matrix4().setPosition(x, 0, y).toArray()
+      width: width,   // Meters (preset size)
+      height: height, // Meters (preset size)
+      x: pos.x,
+      y: pos.y,
+      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
     }
     
     return stairData
@@ -241,10 +296,9 @@ export class StairDrawHelper {
    * Clear preview shape
    */
   private clearPreview(): void {
-    if (this.previewRect) {
-      this.previewRect.destroy()
-      this.previewRect = null
-      this.mainLayer.batchDraw()
+    if (this.previewGroup) {
+      this.previewGroup.destroy()
+      this.previewGroup = null
     }
   }
 }

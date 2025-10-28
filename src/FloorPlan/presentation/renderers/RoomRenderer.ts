@@ -83,6 +83,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     })
     this.selectedIds.forEach(roomId => this._applyHighlight(roomId))
     this.konvaGroup.getLayer()?.batchDraw()
+    
+    // Log Stage and Group AFTER rendering rooms
+    // console.log('📝 [ROOM RENDERED]')
+    // const stage = this.konvaGroup.getStage()
+    // console.log('  Stage:', stage)
+    // console.log('  konvaGroup:', this.konvaGroup)
+    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
   }
 
   /**

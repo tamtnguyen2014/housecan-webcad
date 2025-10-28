@@ -47,19 +47,20 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
       // ✅ Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-        console.log('🚪 Drawing door from mouse coordinates:', {
-          center: { x: opening.x, y: opening.y },
-          source: 'USER_DRAWING'
+        const doorX = opening.x / 100 - 0.5
+        const doorY = -opening.y / 100
+        
+        console.log('🚪 [OPENING RENDER] Converting door position:', {
+          originalX: opening.x,
+          originalY: opening.y,
+          convertedX: doorX,
+          convertedY: doorY,
+          id: opening.id
         })
-
-        // Tạo group cho door từ mouse coordinates
-        // floorPlanGroup có scaleX=100, scaleY=-100 (xem FloorPlanViewer.ts:163-167)
-        // Vì opening.x và opening.y là stage local coordinates
-        // Cần divide cho 100 để offset scale effect
-        // Và đảo dấu Y vì scaleY âm (scaleY = -this.scale = -100)
+        
         doorGroup = new Konva.Group({
-          x: opening.x / 100 - 0.5, // Divide 100 để offset scaleX từ METERS_TO_PIXELS (FloorPlanViewer.ts:20)
-          y: -opening.y / 100, // Divide 100 và đảo dấu để offset scaleY=-100 (FloorPlanViewer.ts:166)
+          x: doorX,
+          y: doorY,
           rotation: 0,
           listening: true,
           draggable: true,
@@ -101,38 +102,11 @@ export class OpeningRenderer extends BaseRenderer<any> {
       let rectWidth: number, rectHeight: number
       rectWidth = 10  // Default width
       rectHeight = 2  // Default height
-      // if (opening.x !== undefined && opening.y !== undefined) {
-
-      // } else {
-      //   // ✅ Door từ JSON - tính toán lại dimensions
-      //   const width = Math.max(opening.width * 100 / this.scale, 10)
-      //   const depth = !this.isFixedDepth
-      //     ? Math.max(opening.thickness * 100 / this.scale, ViewerConfig.WALL.THICKNESS / this.scale)
-      //     : Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)
-
-      //   const maxWidth = 50
-      //   const maxDepth = 8
-
-      //   rectWidth = Math.min(width, maxWidth)
-      //   rectHeight = Math.min(depth, maxDepth)
-      // }
-      // console.log('🚪 Dimensions calculated:', {
-      //   rectWidth: rectWidth,
-      //   rectHeight: rectHeight,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE',
-      //   _rawDimensions: opening._rawDimensions
-      // })
+      
 
       // Set offsetX và offsetY cho doorGroup nếu là user-drawn door
       if (opening.x !== undefined && opening.y !== undefined) {
-        // doorGroup.offsetX(rectWidth / 2)
-        // doorGroup.offsetY(rectHeight / 2)
-
-        // console.log('🚪 Door position debug:', {
-        //   openingXY: { x: opening.x, y: opening.y },
-        //   doorGroupXY: { x: doorGroup.x(), y: doorGroup.y() },
-        //   rectSize: { width: rectWidth, height: rectHeight }
-        // })
+        
       }
 
       // Tạo rectangle (khung cửa) - hình chữ nhật dài, độ dày = độ dày tường
@@ -179,13 +153,16 @@ export class OpeningRenderer extends BaseRenderer<any> {
       // Thêm doorGroup vào konvaGroup
       this.konvaGroup.add(doorGroup)
 
-      // console.log('🚪 Door added to layer:', {
-      //   id: opening.id,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE',
-      //   layerChildrenCount: this.konvaGroup.children.length
-      // })
+      
 
     })
+    
+    // Log Stage and Group AFTER rendering openings
+    // console.log('🚪 [OPENING RENDERED]')
+    // const stage = this.konvaGroup.getStage()
+    // console.log('  Stage:', stage)
+    // console.log('  konvaGroup:', this.konvaGroup)
+    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
   }
 
   /**

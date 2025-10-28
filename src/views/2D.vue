@@ -624,10 +624,46 @@ const cancelDoorDrawing = () => {
 }
 
 const handleStairCreated = (payload) => {
-  console.log('Stair created:', payload)
+  // console.log('🪜 Stair created:', payload)
   
-  // For now, just re-render - we'll add a stair renderer later
-  viewer.render(true)
+  // Add stair to floor plan
+  if (payload.stair && state.floorPlan) {
+    state.floorPlan.addStair(payload.stair)
+    console.log('🪜 Stair added to floor plan. Total stairs:', state.floorPlan.stairs.length)
+    
+    // Update viewer's floorPlan reference FIRST
+    // viewer.setFloorPlan(state.floorPlan)
+    
+    // Then update flattened data and render
+    const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+    console.log('🪜 Flattened data:', flattenedData)
+    console.log('🪜 Flattened data furniture:', flattenedData.furniture?.length)
+    viewer.updateData(flattenedData)
+    viewer.render(true)
+    
+    // Auto focus on the newly created stair group AFTER render
+    // setTimeout(() => {
+    //   if (viewer && viewer.getFurnitureRenderer) {
+    //     const furnitureRenderer = viewer.getFurnitureRenderer()
+    //     if (furnitureRenderer) {
+    //       const konvaGroup = furnitureRenderer.getGroup()
+    //       const stairGroups = konvaGroup.find('.stair-group')
+          
+    //       if (stairGroups.length > 0) {
+    //         // Get the last stair group (most recently added)
+    //         const newStairGroup = stairGroups[stairGroups.length - 1]
+            
+    //         // Check bbox before focusing
+    //         const bbox = newStairGroup.getClientRect()
+            
+    //         if (bbox.width > 0 && bbox.height > 0 && viewer.focusOnNode) {
+    //           viewer.focusOnNode(newStairGroup)
+    //         }
+    //       }
+    //     }
+    //   }
+    // }, 500)
+  }
 }
 
 const handleDoorCreated = (payload) => {
@@ -640,13 +676,10 @@ const handleDoorCreated = (payload) => {
   state.floorPlan.addOpening(newOpening)
   // //console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
 
-  // Re-render the floor plan AFTER adding door
+  // Update flattened data and render (same as handleRoomCreated)
+  const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+  viewer.updateData(flattenedData)
   viewer.render(true)
-
-  // Re-render the floor plan
-  if (viewer) {
-    viewer.renderFloorPlan(state.floorPlan)
-  }
 }
 
 const handleSelectRoomForMerge = () => {
@@ -795,47 +828,17 @@ const handleDrawingModeSelected = (mode) => {
 }
 
 const handleRoomCreated = (payload) => {
-  //console.log('Room created:', payload)
-  //console.log('payload.rawRoomData:', payload.rawRoomData)
+  // console.log('🏗️ [2D.VUE: HANDLE ROOM CREATED]')
 
   if (state.floorPlan && viewer) {
     try {
-      // Create Room instance from rawRoomData (already includes room type info)
-      //console.log('Creating new Room instance...')
-      //console.log('RawRoomData transform:', payload.rawRoomData.transform)
-      //console.log('RawRoomData transform[12]:', payload.rawRoomData.transform[12])
-      //console.log('RawRoomData transform[14]:', payload.rawRoomData.transform[14])
-      //console.log('RawRoomData name:', payload.rawRoomData.name)
-      //console.log('RawRoomData roomType:', payload.rawRoomData.roomType)
-      //console.log('RawRoomData roomColor:', payload.rawRoomData.roomColor)
-
-      const newRoom = new Room(payload.rawRoomData, 0) // Thêm rotation = 0
-      //console.log('New room created:', newRoom)
-      //console.log('New room floors[0].transform:', newRoom.floors[0].transform)
-      //console.log('New room floors[0].transform.elements:', newRoom.floors[0].transform.elements)
-      //console.log('New room floors[0].transform.elements[12]:', newRoom.floors[0].transform.elements[12])
-      //console.log('New room floors[0].transform.elements[14]:', newRoom.floors[0].transform.elements[14])
-
-      // Add to floor plan
-      //console.log('Before adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
-      //console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
-
+      const newRoom = new Room(payload.rawRoomData, 0)
       state.floorPlan.rooms.push(newRoom)
-
-      //console.log('After adding room - FloorPlan rooms count:', state.floorPlan.rooms.length)
-      //console.log('FloorPlan rooms list:', state.floorPlan.rooms.map(r => ({ id: r.id, name: r.name })))
-      //console.log('New room added successfully:', { id: newRoom.id, name: newRoom.name })
 
       // Update viewer
       const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-      //console.log('Flattened data rooms count:', flattenedData.rooms.length)
-      //console.log('Flattened data rooms list:', flattenedData.rooms.map(r => ({ id: r.id, name: r.name })))
-      //console.log('Last room in flattened data:', flattenedData.rooms[flattenedData.rooms.length - 1])
-
       viewer.updateData(flattenedData)
       viewer.render(true)
-
-      //console.log('New room added to floor plan successfully')
 
       // Reset UI state
       state.selectedRoomType = null
@@ -843,10 +846,8 @@ const handleRoomCreated = (payload) => {
       disableDrawMode()
 
     } catch (error) {
-      console.error('Error creating room:', error)
+      console.error('❌ Error creating room:', error)
     }
-  } else {
-    //console.log('Cannot create room: floorPlan or viewer not available')
   }
 
   // Auto disable after completion

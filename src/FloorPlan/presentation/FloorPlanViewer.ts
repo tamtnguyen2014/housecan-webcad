@@ -65,6 +65,7 @@ interface FloorPlanData {
   windows?: RawWindow[]
   openings?: RawOpening[]
   objects?: RawFurniture[]
+  furniture?: any[] // Furniture (stairs, etc.)
   floors?: FloorData[]
   [key: string]: unknown
 }
@@ -285,8 +286,15 @@ export class FloorPlanViewer {
 
 
   updateData(newData: FloorPlanData): void {
+    // console.log('🔄 [UPDATE DATA]')
+    // console.log('  Rooms count:', newData.rooms.length)
+    // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
+    
     // Clear all existing shapes from their groups
-    Object.values(this.groups).forEach(group => group.destroyChildren())
+    Object.values(this.groups).forEach(group => {
+      // console.log(`  Clearing group: ${group.name()}, children: ${group.children.length}`)
+      group.destroyChildren()
+    })
 
     // Reset renderers if they were initialized
     this.wallRenderer = null
@@ -299,7 +307,8 @@ export class FloorPlanViewer {
     this.loadData(newData)
     // Re-render everything
     this.render(true)
-    // console.log('FloorPlanViewer: Data updated and re-rendered.')
+    
+    // console.log('  Groups.rooms children after render:', this.groups.rooms.children.length)
   }
 
   private addStageClickListener(): void {
@@ -320,14 +329,21 @@ export class FloorPlanViewer {
   }
 
   render(isUpdate: boolean = false): void {
+    // console.log('🎨 [RENDER]')
+    // console.log('  isUpdate:', isUpdate)
+    
     if (!this.data) {
-      console.warn('No data loaded for rendering.')
+      console.warn('⚠️ No data loaded for rendering.')
       return
     }
+
+    // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
 
     this.handleAlignmentFromFloors(this.data)
     this.roomRenderer = new RoomRenderer(this.data.rooms, this.groups.rooms, this.eventBus, this.scale, this.floorPlan || undefined)
     this.roomRenderer.drawAll()
+    
+    // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
 
     // Render openings (doors, windows)
     // console.log('🚪 FloorPlanViewer: Checking openings data:', {
@@ -347,6 +363,24 @@ export class FloorPlanViewer {
         // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
         this.openingRenderer.drawAll()
       }
+    }
+
+    // Initialize furniture renderer for stairs
+    if (!this.furnitureRenderer) {
+      this.furnitureRenderer = new FurnitureRenderer(
+        this.groups.furniture, 
+        this.eventBus, 
+        this.scale,
+        '/Icon/Stair_1.png'  // Public path: public/Icon/Stair_1.png
+      )
+    }
+    
+    // Update and render furniture (stairs) from flattened data OR floorPlan model
+    const furnitureToRender = this.data.furniture || (this.floorPlan?.stairs) || []
+    
+    if (furnitureToRender.length > 0) {
+      this.furnitureRenderer.updateStairs(furnitureToRender)
+      this.furnitureRenderer.drawStairs()
     }
 
     // Enable room dragging if not currently drawing
@@ -580,6 +614,45 @@ export class FloorPlanViewer {
 
   zoomToFit(): void {
     this.fitToScreen()
+  }
+
+  /**
+   * Focus on a specific node
+   */
+  focusOnNode(node: Konva.Node): void {
+    if (!this.stage || !node) return
+
+    setTimeout(() => {
+      const bbox = node.getClientRect()
+      if (bbox.width === 0 || bbox.height === 0) {
+        console.warn('Node bbox has zero width or height, cannot focus')
+        return
+      }
+
+      const containerWidth = this.stage!.width()
+      const containerHeight = this.stage!.height()
+
+      // Calculate scale to fit the node with some padding
+      const padding = 50
+      const scaleX = containerWidth / (bbox.width + padding * 2)
+      const scaleY = containerHeight / (bbox.height + padding * 2)
+      const scale = Math.min(scaleX, scaleY, 2.0) // Max zoom 2x
+
+      this.stage!.scale({ x: scale, y: scale })
+      this.currentScale = scale
+
+      // Center the node in viewport
+      const centerX = (containerWidth - bbox.width * scale) / 2 - bbox.x * scale
+      const centerY = (containerHeight - bbox.height * scale) / 2 - bbox.y * scale
+
+      this.stage!.position({ x: centerX, y: centerY })
+      this.stage!.batchDraw()
+      this.gridHelper?.drawGrid()
+
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(scale)
+      }
+    }, 50)
   }
 
   setZoom(scale: number): void {
@@ -905,6 +978,13 @@ export class FloorPlanViewer {
   }
 
   /**
+   * Get furniture renderer instance
+   */
+  public getFurnitureRenderer(): FurnitureRenderer | null {
+    return this.furnitureRenderer
+  }
+
+  /**
    * Cancel current drawing
    */
   public cancelDrawing(): void {
@@ -943,7 +1023,11 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // console.log('FloorPlanViewer: Room drawn', payload)
+    // console.log('🏠 [FLOORPLANVIEWER: HANDLE ROOM DRAWN]')
+    // console.log('  Stage:', this.stage)
+    // console.log('  FloorPlanGroup:', this.floorPlanGroup)
+    // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
+    
     this.eventBus.emit('room-created', payload)
   }
 }
