@@ -12,7 +12,13 @@ import { useState } from 'react';
 
 interface SidebarLeftProps {
   onDrawRoom?: (roomType: RoomType | null) => void;
-  onDrawDoor?: (doorType: string | null) => void;
+  onDrawDoor?: (doorType: DoorType | null) => void;
+}
+
+interface DoorType {
+  id: number;
+  name: string;
+  image: string;
 }
 
 interface RoomType {
@@ -24,7 +30,7 @@ interface RoomType {
 
 const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
-  const [selectedDoorType, setSelectedDoorType] = useState<string | null>(null);
+  const [selectedDoorType, setSelectedDoorType] = useState<DoorType | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -306,10 +312,10 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
     }
   };
 
-  const handleDoorClick = (doorType: string) => {
+  const handleDoorClick = (doorType: DoorType) => {
     console.log('Door clicked:', doorType);
     // Toggle: if already selected, deselect it
-    const newDoorType = selectedDoorType === doorType ? null : doorType;
+    const newDoorType = selectedDoorType?.id === doorType.id ? null : doorType;
     setSelectedDoorType(newDoorType);
     setSelectedRoomType(null); // Clear room selection
     // Always call callback to notify parent of state change (including deselection)
@@ -353,7 +359,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
                     {menu.items.map((item) => {
                       const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
                       const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
-                      const isDoorSelected = selectedDoorType === item.name;
+                      const isDoorSelected = selectedDoorType?.id === item.id;
                       const isSelected = menu.key === 'ROOM' ? isRoomSelected : isDoorSelected;
                       
                       return (
@@ -370,7 +376,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
                             if (menu.key === 'ROOM' && 'key' in item) {
                               handleRoomClick(item as RoomType);
                             } else if (menu.key === 'FITTING') {
-                              handleDoorClick(item.name);
+                              handleDoorClick(item as DoorType);
                             }
                           }}
                         >

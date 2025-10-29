@@ -13,12 +13,14 @@ export class FloorPlan {
   private eventBus: EventBus;
   rooms: Room[];
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
+  stairs: any[];
   version: string | null;
 
   constructor() {
     this.eventBus = EventBus.getInstance();
     this.rooms = [];
     this.openings = [];
+    this.stairs = [];
     this.version = null;
   }
 
@@ -331,6 +333,13 @@ export class FloorPlan {
   }
 
   /**
+   * Add a stair to the floor plan
+   */
+  addStair(stair: any): void {
+    this.stairs.push(stair);
+  }
+
+  /**
    * Remove a standalone opening from the floor plan
    */
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -339,7 +348,8 @@ export class FloorPlan {
       doors: [],
       windows: [],
       openings: [],
-      objects: [], // FloorPlanViewer uses 'objects' for furniture
+      objects: [], // Furniture from rooms
+      furniture: [], // Furniture from floor plan (stairs, etc.)
       rooms: [], // To pass room polygons to the new RoomRenderer
     };
 
@@ -402,10 +412,29 @@ export class FloorPlan {
 
     // Add standalone openings (doors, windows) to flattened data
     this.openings.forEach((opening: ArchitecturalElement) => {
+      if (!opening) {
+        console.warn('⚠️ FloorPlan: Opening is undefined, skipping');
+        return;
+      }
+
+      if (!opening.transform) {
+        console.warn('⚠️ FloorPlan: Opening has no transform:', opening);
+        return;
+      }
+
       flattenedData.openings.push({
         ...opening,
         transform: opening.transform.toArray(),
         id: opening.id,
+      });
+    });
+
+    // Add furniture (stairs) to flattened data
+    this.stairs.forEach((stair) => {
+      flattenedData.furniture.push({
+        ...stair,
+        transform: stair.transform || new THREE.Matrix4().toArray(),
+        id: stair.identifier || stair.id,
       });
     });
 

@@ -18,6 +18,11 @@ import {
   CreatedRoomPayload,
 } from './helpers/RoomDrawHelper';
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper';
+import {
+  StairDrawHelper,
+  CreatedStairPayload,
+} from './helpers/StairDrawHelper';
+import { DoorHelper } from './drawing/DoorHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 
@@ -67,6 +72,7 @@ interface FloorPlanData {
   windows?: RawWindow[];
   openings?: RawOpening[];
   objects?: RawFurniture[];
+  furniture?: any[]; // Furniture (stairs, etc.)
   floors?: FloorData[];
   [key: string]: unknown;
 }
@@ -101,6 +107,8 @@ export class FloorPlanViewer {
   private roomRenderer: RoomRenderer | null;
   private roomDrawHelper: RoomDrawHelper | null;
   private doorDrawHelper: DoorDrawHelper | null;
+  private doorHelper: DoorHelper | null;
+  private stairDrawHelper: StairDrawHelper | null;
   private windowRenderer: WindowRenderer | null;
   private openingRenderer: OpeningRenderer | null;
   private furnitureRenderer: FurnitureRenderer | null;
@@ -127,6 +135,8 @@ export class FloorPlanViewer {
     this.roomRenderer = null;
     this.roomDrawHelper = null;
     this.doorDrawHelper = null;
+    this.doorHelper = null;
+    this.stairDrawHelper = null;
     this.windowRenderer = null;
     this.openingRenderer = null;
     this.furnitureRenderer = null;
@@ -293,8 +303,15 @@ export class FloorPlanViewer {
   }
 
   updateData(newData: FloorPlanData): void {
+    // console.log('🔄 [UPDATE DATA]')
+    // console.log('  Rooms count:', newData.rooms.length)
+    // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
+
     // Clear all existing shapes from their groups
-    Object.values(this.groups).forEach((group) => group.destroyChildren());
+    Object.values(this.groups).forEach((group) => {
+      // console.log(`  Clearing group: ${group.name()}, children: ${group.children.length}`)
+      group.destroyChildren();
+    });
 
     // Reset renderers if they were initialized
     this.wallRenderer = null;
@@ -307,7 +324,8 @@ export class FloorPlanViewer {
     this.loadData(newData);
     // Re-render everything
     this.render(true);
-    // console.log('FloorPlanViewer: Data updated and re-rendered.')
+
+    // console.log('  Groups.rooms children after render:', this.groups.rooms.children.length)
   }
 
   private addStageClickListener(): void {
@@ -328,13 +346,17 @@ export class FloorPlanViewer {
   }
 
   render(isUpdate: boolean = false): void {
+    // console.log('🎨 [RENDER]')
+    // console.log('  isUpdate:', isUpdate)
+
     if (!this.data) {
-      console.warn('No data loaded for rendering.');
+      console.warn('⚠️ No data loaded for rendering.');
       return;
     }
 
+    // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
+
     this.handleAlignmentFromFloors(this.data);
-    console.log("floorPlan is: ", this.floorPlan)
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,
       this.groups.rooms,
@@ -343,6 +365,8 @@ export class FloorPlanViewer {
       this.floorPlan || undefined
     );
     this.roomRenderer.drawAll();
+
+    // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
 
     // Render openings (doors, windows)
     // console.log('🚪 FloorPlanViewer: Checking openings data:', {
@@ -367,6 +391,25 @@ export class FloorPlanViewer {
         // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
         this.openingRenderer.drawAll();
       }
+    }
+
+    // Initialize furniture renderer for stairs
+    if (!this.furnitureRenderer) {
+      this.furnitureRenderer = new FurnitureRenderer(
+        this.groups.furniture,
+        this.eventBus,
+        this.scale,
+        '/Icon/Stair_1.png' // Public path: public/Icon/Stair_1.png
+      );
+    }
+
+    // Update and render furniture (stairs) from flattened data OR floorPlan model
+    const furnitureToRender =
+      this.data.furniture || this.floorPlan?.stairs || [];
+
+    if (furnitureToRender.length > 0) {
+      this.furnitureRenderer.updateStairs(furnitureToRender);
+      this.furnitureRenderer.drawStairs();
     }
 
     // Enable room dragging if not currently drawing
@@ -610,6 +653,47 @@ export class FloorPlanViewer {
     this.fitToScreen();
   }
 
+  /**
+   * Focus on a specific node
+   */
+  focusOnNode(node: Konva.Node): void {
+    if (!this.stage || !node) return;
+
+    setTimeout(() => {
+      const bbox = node.getClientRect();
+      if (bbox.width === 0 || bbox.height === 0) {
+        console.warn('Node bbox has zero width or height, cannot focus');
+        return;
+      }
+
+      const containerWidth = this.stage!.width();
+      const containerHeight = this.stage!.height();
+
+      // Calculate scale to fit the node with some padding
+      const padding = 50;
+      const scaleX = containerWidth / (bbox.width + padding * 2);
+      const scaleY = containerHeight / (bbox.height + padding * 2);
+      const scale = Math.min(scaleX, scaleY, 2.0); // Max zoom 2x
+
+      this.stage!.scale({ x: scale, y: scale });
+      this.currentScale = scale;
+
+      // Center the node in viewport
+      const centerX =
+        (containerWidth - bbox.width * scale) / 2 - bbox.x * scale;
+      const centerY =
+        (containerHeight - bbox.height * scale) / 2 - bbox.y * scale;
+
+      this.stage!.position({ x: centerX, y: centerY });
+      this.stage!.batchDraw();
+      this.gridHelper?.drawGrid();
+
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(scale);
+      }
+    }, 50);
+  }
+
   setZoom(scale: number): void {
     if (!this.stage) return;
     const center = {
@@ -788,16 +872,14 @@ export class FloorPlanViewer {
   public enableDoorDrawing(doorType?: any): void {
     // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
 
-    // Lazy initialize DoorDrawHelper
-    if (!this.doorDrawHelper) {
+    // Lazy initialize DoorHelper
+    if (!this.doorHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error(
-          'Cannot initialize DoorDrawHelper: stage/layers not ready'
-        );
+        console.error('Cannot initialize DoorHelper: stage/layers not ready');
         return;
       }
 
-      this.doorDrawHelper = new DoorDrawHelper(
+      this.doorHelper = new DoorHelper(
         this.stage,
         this.mainLayer,
         this.floorPlanGroup,
@@ -810,7 +892,7 @@ export class FloorPlanViewer {
         this.handleDoorCreated(payload);
       });
 
-      // console.log('DoorDrawHelper initialized')
+      console.log('DoorHelper initialized');
     }
 
     // Disable room drawing if active
@@ -826,8 +908,10 @@ export class FloorPlanViewer {
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging();
 
-    // Enable door drawing
-    this.doorDrawHelper.enableDoorDrawing(doorType);
+    // Enable door drawing with door type
+    if (doorType) {
+      this.doorHelper.enable(doorType);
+    }
 
     // console.log('Door drawing mode enabled')
   }
@@ -838,8 +922,8 @@ export class FloorPlanViewer {
   public disableDoorDrawing(): void {
     // console.log('FloorPlanViewer: Disabling door drawing mode')
 
-    if (this.doorDrawHelper) {
-      this.doorDrawHelper.disableDoorDrawing();
+    if (this.doorHelper) {
+      this.doorHelper.disable();
     }
 
     // Re-enable stage dragging
@@ -859,6 +943,95 @@ export class FloorPlanViewer {
 
     // Re-render to show the new door
     this.render(true);
+  }
+
+  // ========== STAIR DRAWING METHODS ==========
+
+  /**
+   * Enable stair drawing mode
+   */
+  public enableStairDrawing(stairType?: any): void {
+    // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
+
+    // Lazy initialize StairDrawHelper
+    if (!this.stairDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error(
+          'Cannot initialize StairDrawHelper: stage/layers not ready'
+        );
+        return;
+      }
+
+      this.stairDrawHelper = new StairDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+
+      // Listen for stair created events
+      this.eventBus.on('stair-created', (payload: CreatedStairPayload) => {
+        this.handleStairCreated(payload);
+      });
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable();
+    }
+
+    // Disable door drawing if active
+    if (this.doorDrawHelper) {
+      this.doorDrawHelper.disableDoorDrawing();
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+
+    // Enable stair drawing
+    this.stairDrawHelper.enableStairDrawing(stairType);
+  }
+
+  /**
+   * Disable stair drawing mode
+   */
+  public disableStairDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling stair drawing mode')
+
+    if (this.stairDrawHelper) {
+      this.stairDrawHelper.disableStairDrawing();
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
+
+  /**
+   * Handle stair created event
+   */
+  private handleStairCreated(payload: CreatedStairPayload): void {
+    // console.log('FloorPlanViewer: Stair created event received', payload)
+
+    // Re-render to show the new stair
+    this.render(true);
+  }
+
+  /**
+   * Get furniture renderer instance
+   */
+  public getFurnitureRenderer(): FurnitureRenderer | null {
+    return this.furnitureRenderer;
   }
 
   /**
@@ -900,7 +1073,11 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // console.log('FloorPlanViewer: Room drawn', payload)
+    // console.log('🏠 [FLOORPLANVIEWER: HANDLE ROOM DRAWN]')
+    // console.log('  Stage:', this.stage)
+    // console.log('  FloorPlanGroup:', this.floorPlanGroup)
+    // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
+
     this.eventBus.emit('room-created', payload);
   }
 }

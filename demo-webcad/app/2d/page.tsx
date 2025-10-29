@@ -24,11 +24,6 @@ import {
 } from '@/components/ui/tooltip';
 
 const Page2D = () => {
-  const [form, setForm] = useState({
-    gridSize: '900',
-    snapSize: '1/2',
-    floor: '1F',
-  });
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
   const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
@@ -152,7 +147,7 @@ const Page2D = () => {
         }
       }
     };
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     const handleRoomCreated = (payload: any) => {
       console.log('Room created:', payload);
       const currentFloorPlan = floorPlanRef.current;
@@ -269,11 +264,11 @@ const Page2D = () => {
   };
 
   // Handle door drawing from sidebar
-  const handleDrawDoor = (doorType: string | null) => {
+  const handleDrawDoor = (doorType: { id: number; name: string; image: string } | null) => {
     console.log('Draw door:', doorType);
     if (viewerRef.current) {
       if (doorType) {
-        // Enable drawing mode
+        // Enable drawing mode with door type object
         viewerRef.current.enableDoorDrawing(doorType);
         setIsDrawing(true);
       } else {

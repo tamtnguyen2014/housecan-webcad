@@ -35,6 +35,11 @@ module.exports = [
         module: 'ESNext',
         moduleResolution: 'node',
         exclude: ['**/*.test.ts', '**/*.spec.ts', 'node_modules'],
+        compilerOptions: {
+          declaration: true,
+          declarationDir: './dist/types',
+          emitDeclarationOnly: false,
+        }
       }),
     ],
     external: ['konva', 'three', 'canvas'],
