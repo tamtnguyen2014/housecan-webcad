@@ -15,7 +15,7 @@ import {
   Undo,
   Redo,
 } from 'lucide-react';
-import { FloorPlanViewer, DrawMode, FloorPlan, Room } from '../../../src';
+import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus } from '../../../src';
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -30,28 +30,161 @@ const Page2D = () => {
     floor: '1F',
   });
   const viewerRef = useRef<FloorPlanViewer | null>(null);
-  const [floorPlan, setFloorPlan] = useState<FloorPlan>(new FloorPlan());
+  const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
   const [gridUnit, setGridUnit] = useState<number>(910);
   const [scanData, setScanData] = useState<unknown>(null);
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
+  const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
 
   useEffect(() => {
     renderFloorPlan();
+  
+    const eventBus = EventBus.getInstance();
+    const handleRoomSelected = (selectedRoomIds: string[]) => {
+      setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
+    };
+
+    const handleRoomDeleted = (event: { 
+      roomId: string; 
+      roomName: string;
+      roomsRemaining: number;
+    }) => {
+      setSelectedRoomId(null);
+    };
     
-    // Listen for room selection events
-    // const handleRoomSelected = (event: { roomId: string }) => {
-    //   console.log('Room selected:', event);
-    //   setSelectedRoomId(event.roomId || null);
-    // };
+    const handleRoomDuplicated = (event: { 
+      originalRoomId: string;
+      newRoomId: string;
+      newRoomName: string;
+    }) => {
+      setSelectedRoomId(event.newRoomId);
+    };
     
-    // Subscribe to selection events via EventBus (if available)
-    // viewerRef.current?.eventBus.on('room-selected', handleRoomSelected);
+    const handleRoomOrderChanged = (event: {
+      roomId: string;
+      roomName: string;
+      action: string;
+    }) => {
+      console.log('Room order changed:', event);
+    };
+    
+    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number } }>) => {
+      payload.forEach(({ roomId, delta }) => {
+        const room = floorPlanRef.current.getRoomById(roomId);
+        if (room && room.floors.length > 0) {
+          const transform = room.floors[0].transform;
+          const currentTransform = transform.toArray();
+          currentTransform[12] += delta.x;
+          currentTransform[14] += delta.y;
+          transform.fromArray(currentTransform);
+        }
+      });
+    };
+    
+    const handleRoomResized = (payload: { 
+      roomId: string; 
+      newPolygon: { x: number; y: number }[];
+      newCenter: { x: number; y: number };
+      newTransform: number[];
+    }) => {
+      console.log('Room resized:', payload);
+      floorPlanRef.current.updateRoomGeometry(
+        payload.roomId,
+        payload.newPolygon,
+        payload.newCenter,
+        payload.newTransform
+      );
+    };
+    
+    const handleZoomChanged = (event: { scale: number; percentage: number }) => {
+      setCurrentZoom(event.scale);
+    };
+    
+    const handleWallClicked = (payload: { 
+      roomId: string; 
+      wallIndex: number; 
+      wallId: string;
+    }) => {
+      console.log('Wall clicked:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      
+      if (!currentFloorPlan) return;
+      
+      // Handle based on current wall edit mode - use ref to get latest value
+      const currentMode = wallEditModeRef.current;
+      console.log('Current wallEditMode from ref:', currentMode);
+      
+      if (currentMode === 'add') {
+        // Add/restore the wall
+        console.log("add walled")
+        const success = currentFloorPlan.addWall(payload.roomId, payload.wallId);
+        if (success) {
+          const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+          viewerRef.current?.loadData(
+            flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          );
+          viewerRef.current?.render(true);
+        }
+      } else if (currentMode === 'remove') {
+        // Remove/delete the wall
+        console.log("remove walled")
+        const success = currentFloorPlan.removeWall(payload.roomId, payload.wallId);
+        if (success) {
+          const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+          viewerRef.current?.loadData(
+            flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          );
+          viewerRef.current?.render(true);
+        }
+      }
+    };
+
+    const handleRoomCreated = (payload: any) => {
+      console.log('Room created:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Create new room from raw data
+      const newRoom = new Room(payload.rawRoomData, 0);
+      
+      // Add the new room to the floor plan
+      currentFloorPlan.rooms.push(newRoom);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+      
+      // Optionally select the new room
+      setSelectedRoomId(newRoom.id);
+    };
+    
+    eventBus.on('room-selection-changed', handleRoomSelected);
+    eventBus.on('room-deleted', handleRoomDeleted);
+    eventBus.on('room-duplicated', handleRoomDuplicated);
+    eventBus.on('room-order-changed', handleRoomOrderChanged);
+    eventBus.on('rooms-dragged', handleRoomsDragged);
+    eventBus.on('room-resized', handleRoomResized);
+    eventBus.on('zoom-changed', handleZoomChanged);
+    eventBus.on('wall-clicked', handleWallClicked);
+    eventBus.on('room-created', handleRoomCreated);
     
     return () => {
-      // Cleanup listeners
-      // viewerRef.current?.eventBus.off('room-selected', handleRoomSelected);
+      eventBus.off('room-selection-changed', handleRoomSelected);
+      eventBus.off('room-deleted', handleRoomDeleted);
+      eventBus.off('room-duplicated', handleRoomDuplicated);
+      eventBus.off('room-order-changed', handleRoomOrderChanged);
+      eventBus.off('rooms-dragged', handleRoomsDragged);
+      eventBus.off('room-resized', handleRoomResized);
+      eventBus.off('zoom-changed', handleZoomChanged);
+      eventBus.off('wall-clicked', handleWallClicked);
+      eventBus.off('room-created', handleRoomCreated);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -60,16 +193,19 @@ const Page2D = () => {
     const container = document.getElementById('2d-container');
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
     const viewerInstance = viewerRef?.current;
-    viewerInstance.render();
-    viewerInstance.setFloorPlan(floorPlan);
     viewerInstance.setGridUnit(gridUnit);
     handleAutoLoad();
   };
   const handleAutoLoad = async () => {
     const jsonData = await loadScanData();
     if (jsonData) {
-      const floorPlan = FloorPlan.fromJson(jsonData) as FloorPlan;
-      const flattenedData = floorPlan?.getFlattenedActiveElementsForViewer();
+      const loadedFloorPlan = FloorPlan.fromJson(jsonData) as FloorPlan;
+      
+      floorPlanRef.current = loadedFloorPlan;
+      
+      viewerRef.current?.setFloorPlan(loadedFloorPlan);
+      
+      const flattenedData = loadedFloorPlan?.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
@@ -104,50 +240,75 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: string) => {
+  const handleDrawRoom = (roomType: { id: number; key: string; name: string; image: string } | null) => {
     console.log('Draw room:', roomType);
     if (viewerRef.current) {
-      viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
-      setIsDrawing(true);
+      if (roomType) {
+        // Enable drawing mode with room type object
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
+        setIsDrawing(true);
+      } else {
+        // Disable drawing mode when deselected
+        viewerRef.current.disableRoomDrawing();
+        setIsDrawing(false);
+      }
+    }
+  };
+
+  // Handle door drawing from sidebar
+  const handleDrawDoor = (doorType: string | null) => {
+    console.log('Draw door:', doorType);
+    if (viewerRef.current) {
+      if (doorType) {
+        // Enable drawing mode
+        viewerRef.current.enableDoorDrawing(doorType);
+        setIsDrawing(true);
+      } else {
+        // Disable drawing mode when deselected
+        viewerRef.current.disableDoorDrawing();
+        setIsDrawing(false);
+      }
     }
   };
 
   // Handle duplicate room
   const handleDuplicate = () => {
-    if (!selectedRoomId || !floorPlan) {
-      console.warn('No room selected for duplication');
+    const currentFloorPlan = floorPlanRef.current;
+    if (!selectedRoomId || !currentFloorPlan) {
       return;
     }
-
-    console.log('Duplicating room:', selectedRoomId);
-    const duplicatedRoom = floorPlan.duplicateRoom(selectedRoomId, {
-      x: 50,
-      y: 50,
+    // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
+    const duplicatedRoom = currentFloorPlan.duplicateRoom(selectedRoomId, {
+      x: 0.5,  // 0.5 meters (50 cm) to the right
+      y: 0.5,  // 0.5 meters (50 cm) up
       z: 0,
     });
 
     if (duplicatedRoom) {
-      console.log('Room duplicated successfully:', duplicatedRoom);
-      const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
+      
+      
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current?.render(true);
+      
     }
   };
 
   // Handle bring to front
   const handleBringToFront = () => {
-    if (!selectedRoomId || !floorPlan) {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!selectedRoomId || !currentFloorPlan) {
       console.warn('No room selected for bringing to front');
       return;
     }
 
-    console.log('Bringing room to front:', selectedRoomId);
-    const success = floorPlan.bringtofont(selectedRoomId);
+    const success = currentFloorPlan.bringtofont(selectedRoomId);
 
     if (success) {
-      const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
@@ -157,16 +318,16 @@ const Page2D = () => {
 
   // Handle send to back
   const handleSendToBack = () => {
-    if (!selectedRoomId || !floorPlan) {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!selectedRoomId || !currentFloorPlan) {
       console.warn('No room selected for sending to back');
       return;
     }
 
-    console.log('Sending room to back:', selectedRoomId);
-    const success = floorPlan.sendtoback(selectedRoomId);
+    const success = currentFloorPlan.sendtoback(selectedRoomId);
 
     if (success) {
-      const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
@@ -176,16 +337,16 @@ const Page2D = () => {
 
   // Handle delete room
   const handleDeleteRoom = () => {
-    if (!selectedRoomId || !floorPlan) {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!selectedRoomId || !currentFloorPlan) {
       console.warn('No room selected for deletion');
       return;
     }
 
-    console.log('Deleting room:', selectedRoomId);
-    const success = floorPlan.deleteRoom(selectedRoomId);
+    const success = currentFloorPlan.deleteRoom(selectedRoomId);
 
     if (success) {
-      const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
@@ -202,6 +363,35 @@ const Page2D = () => {
     }
   };
 
+  // Toggle add wall mode
+  const handleAddWall = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (wallEditMode === 'add') {
+      // Exit add wall mode
+      setWallEditMode(null);
+      wallEditModeRef.current = null;
+    } else {
+      // Enter add wall mode
+      setWallEditMode('add');
+      wallEditModeRef.current = 'add';
+    }
+  };
+
+  // Toggle remove wall mode
+  const handleDeleteWall = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    console.log('handleDeleteWall called, current wallEditMode:', wallEditMode);
+    if (wallEditMode === 'remove') {
+      // Exit remove wall mode
+      setWallEditMode(null);
+      wallEditModeRef.current = null;
+    } else {
+      // Enter remove wall mode
+      setWallEditMode('remove');
+      wallEditModeRef.current = 'remove';
+    }
+  };
+
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
       <Header />
@@ -210,8 +400,33 @@ const Page2D = () => {
           'relative grid h-[calc(100dvh-4rem)] min-h-[40rem] overflow-hidden transition-all duration-500 grid-cols-[24rem_1fr]'
         )}
       >
-        <SidebarLeft onDrawRoom={handleDrawRoom} />
+        <SidebarLeft onDrawRoom={handleDrawRoom} onDrawDoor={handleDrawDoor} />
         <div className='relative h-[inherit]'>
+          {/* Wall Edit Mode Indicator */}
+          {wallEditMode && (
+            <div className={cn(
+              'absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-3',
+              wallEditMode === 'add' ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
+            )}>
+              <div className='font-semibold'>
+                {wallEditMode === 'add' ? '🔧 Add Wall Mode' : '✂️ Remove Wall Mode'}
+              </div>
+              <div className='text-sm opacity-90'>
+                {wallEditMode === 'add' 
+                  ? 'Click on deleted walls to restore them' 
+                  : 'Click on walls to delete them'}
+              </div>
+              <button 
+                onClick={() => {
+                  setWallEditMode(null);
+                  wallEditModeRef.current = null;
+                }}
+                className='ml-2 px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-sm font-medium'
+              >
+                Exit
+              </button>
+            </div>
+          )}
           <div
             id='2d-container'
             className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
@@ -285,22 +500,44 @@ const Page2D = () => {
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className='size-8 flex items-center justify-center hover:bg-[#D1DBF0] rounded-md cursor-pointer'>
+                    <div 
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        wallEditMode === 'add'
+                          ? 'bg-blue-500 text-white hover:bg-blue-600' 
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAddWall(e);
+                      }}
+                    >
                       <SquarePlus className='size-4' />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Add Wall
+                    {wallEditMode === 'add' ? 'Exit Add Wall Mode' : 'Add Wall Mode (Click to activate)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className='size-8 flex items-center justify-center hover:bg-[#D1DBF0] rounded-md cursor-pointer'>
+                    <div 
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        wallEditMode === 'remove'
+                          ? 'bg-red-500 text-white hover:bg-red-600' 
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteWall(e);
+                      }}
+                    >
                       <SquareMinus className='size-4' />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Delete Wall
+                    {wallEditMode === 'remove' ? 'Exit Remove Wall Mode' : 'Remove Wall Mode (Click to activate)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

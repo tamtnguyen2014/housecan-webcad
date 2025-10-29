@@ -334,6 +334,7 @@ export class FloorPlanViewer {
     }
 
     this.handleAlignmentFromFloors(this.data);
+    console.log("floorPlan is: ", this.floorPlan)
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,
       this.groups.rooms,

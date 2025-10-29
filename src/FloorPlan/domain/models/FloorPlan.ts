@@ -7,13 +7,16 @@ import { RawRoomData } from '../../types';
 import { JsonData, FlattenedData, Delta } from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
+import { EventBus } from '../../core/EventBus';
 
 export class FloorPlan {
+  private eventBus: EventBus;
   rooms: Room[];
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
   version: string | null;
 
   constructor() {
+    this.eventBus = EventBus.getInstance();
     this.rooms = [];
     this.openings = [];
     this.version = null;
@@ -197,8 +200,17 @@ export class FloorPlan {
   public deleteRoom(roomId: string): boolean {
     const roomIndex = this.rooms.findIndex((r) => r.id === roomId);
     if (roomIndex > -1) {
+      const deletedRoom = this.rooms[roomIndex];
       this.rooms.splice(roomIndex, 1);
-      // Here you might need to add logic to update walls or other connected elements
+
+      // Emit event for UI to react
+      this.eventBus.emit('room-deleted', {
+        roomId,
+        roomName: deletedRoom.name,
+        roomsRemaining: this.rooms.length,
+        timestamp: Date.now(),
+      });
+
       console.log(`Room ${roomId} deleted from FloorPlan model.`);
       return true;
     }
@@ -414,6 +426,7 @@ export class FloorPlan {
       return true;
     }
 
+    const room = this.rooms[roomIndex];
     // Hoán đổi vị trí với room ngay phía trên (index + 1)
     const roomAbove = this.rooms[roomIndex + 1];
     [this.rooms[roomIndex], this.rooms[roomIndex + 1]] = [
@@ -428,6 +441,15 @@ export class FloorPlan {
       'New room order:',
       this.rooms.map((r, idx) => `${idx}: ${r.name}`)
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'bring-to-front',
+      newIndex: roomIndex + 1,
+      timestamp: Date.now(),
+    });
 
     return true;
   }
@@ -447,6 +469,7 @@ export class FloorPlan {
       return true;
     }
 
+    const room = this.rooms[roomIndex];
     // Hoán đổi vị trí với room ngay phía dưới (index - 1)
     const roomBelow = this.rooms[roomIndex - 1];
     [this.rooms[roomIndex], this.rooms[roomIndex - 1]] = [
@@ -461,6 +484,15 @@ export class FloorPlan {
       'New room order:',
       this.rooms.map((r, idx) => `${idx}: ${r.name}`)
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'send-to-back',
+      newIndex: roomIndex - 1,
+      timestamp: Date.now(),
+    });
 
     return true;
   }
@@ -517,6 +549,16 @@ export class FloorPlan {
       'Duplicated displayPolygon points:',
       duplicatedRoom.displayPolygon.length
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-duplicated', {
+      originalRoomId: roomId,
+      originalRoomName: room.name,
+      newRoomId: duplicatedRoom.id,
+      newRoomName: duplicatedRoom.name,
+      offset: { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z },
+      timestamp: Date.now(),
+    });
 
     return duplicatedRoom;
   }

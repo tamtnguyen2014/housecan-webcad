@@ -47,7 +47,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     floorPlan?: FloorPlan
   ) {
     super(initialRoomsData, konvaGroup, eventBus, scale);
-
+    
     this.floorPlan = floorPlan || null;
 
     // Listen for snap state changes
@@ -604,7 +604,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           rotateEnabled: false,
           centeredScaling: false, // Scale from edges/corners, not center
         });
-
+        
         // Listen for the end of a transform event
         konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
           this.handleRoomResizeEnd(e)
@@ -739,6 +739,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Redraw everything to reflect the changes
     this.drawAll();
+    
+    // ✅ Recreate transformer for the selected room (drawAll destroys it)
+    this._updateTransformer();
+    
     // Emit the resize event
     const payload: RoomResizedPayload = {
       roomId: roomData.id,

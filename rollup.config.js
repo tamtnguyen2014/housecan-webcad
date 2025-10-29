@@ -23,22 +23,26 @@ module.exports = [
     plugins: [
       resolve({
         browser: true,
+        extensions: ['.js', '.ts'],
       }),
       commonjs(),
       typescript({
         tsconfig: './tsconfig.json',
         declaration: true,
-        declarationDir: './dist',
+        declarationDir: './dist/types',
         outDir: './dist',
         rootDir: './src',
+        module: 'ESNext',
+        moduleResolution: 'node',
+        exclude: ['**/*.test.ts', '**/*.spec.ts', 'node_modules'],
       }),
     ],
     external: ['konva', 'three', 'canvas'],
   },
   {
-    input: 'dist/index.d.ts',
+    input: 'dist/types/index.d.ts',
     output: [{ file: 'dist/index.d.ts', format: 'esm' }],
     plugins: [dts()],
-    external: [/\.css$/],
+    external: [/\.css$/, 'konva', 'three', 'canvas'],
   },
 ];

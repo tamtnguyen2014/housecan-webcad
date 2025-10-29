@@ -11,11 +11,20 @@ import { cn } from '@/lib/utils';
 import { useState } from 'react';
 
 interface SidebarLeftProps {
-  onDrawRoom?: (roomType: string) => void;
+  onDrawRoom?: (roomType: RoomType | null) => void;
+  onDrawDoor?: (doorType: string | null) => void;
 }
 
-const SidebarLeft = ({ onDrawRoom }: SidebarLeftProps) => {
-  const [selectedRoomType, setSelectedRoomType] = useState<string | null>(null);
+interface RoomType {
+  id: number;
+  key: string;
+  name: string;
+  image: string;
+}
+
+const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
+  const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
+  const [selectedDoorType, setSelectedDoorType] = useState<string | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -285,11 +294,27 @@ const SidebarLeft = ({ onDrawRoom }: SidebarLeftProps) => {
     },
   ];
 
-  const handleRoomClick = (roomKey: string) => {
-    console.log('Room clicked:', roomKey);
-    setSelectedRoomType(roomKey);
+  const handleRoomClick = (room: RoomType) => {
+    console.log('Room clicked:', room);
+    // Toggle: if already selected, deselect it
+    const newRoomType = selectedRoomType?.key === room.key ? null : room;
+    setSelectedRoomType(newRoomType);
+    setSelectedDoorType(null); // Clear door selection
+    // Always call callback to notify parent of state change (including deselection)
     if (onDrawRoom) {
-      onDrawRoom(roomKey);
+      onDrawRoom(newRoomType);
+    }
+  };
+
+  const handleDoorClick = (doorType: string) => {
+    console.log('Door clicked:', doorType);
+    // Toggle: if already selected, deselect it
+    const newDoorType = selectedDoorType === doorType ? null : doorType;
+    setSelectedDoorType(newDoorType);
+    setSelectedRoomType(null); // Clear room selection
+    // Always call callback to notify parent of state change (including deselection)
+    if (onDrawDoor) {
+      onDrawDoor(newDoorType);
     }
   };
 
@@ -327,7 +352,9 @@ const SidebarLeft = ({ onDrawRoom }: SidebarLeftProps) => {
                   <div className='grid grid-cols-2 gap-0.5'>
                     {menu.items.map((item) => {
                       const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
-                      const isSelected = selectedRoomType === itemKey;
+                      const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
+                      const isDoorSelected = selectedDoorType === item.name;
+                      const isSelected = menu.key === 'ROOM' ? isRoomSelected : isDoorSelected;
                       
                       return (
                         <Button
@@ -340,8 +367,10 @@ const SidebarLeft = ({ onDrawRoom }: SidebarLeftProps) => {
                           )}
                           variant='default'
                           onClick={() => {
-                            if (menu.key === 'ROOM' && itemKey) {
-                              handleRoomClick(itemKey);
+                            if (menu.key === 'ROOM' && 'key' in item) {
+                              handleRoomClick(item as RoomType);
+                            } else if (menu.key === 'FITTING') {
+                              handleDoorClick(item.name);
                             }
                           }}
                         >
