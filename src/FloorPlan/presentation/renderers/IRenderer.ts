@@ -1,6 +1,5 @@
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
-import { Point, BoundingBox } from '../../../types';
 
 export interface IRenderer<TData> {
   data: TData[]; // Array of data for this object type (e.g., RoomData[])

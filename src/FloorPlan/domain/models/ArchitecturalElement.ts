@@ -8,6 +8,8 @@ export interface ElementData {
   parentIdentifier?: string;
   transform: number[] | Float32Array;
   dimensions?: number[];
+  x?: number;
+  y?: number;
 }
 
 interface RawDimensions {

@@ -3,17 +3,22 @@ import { Room } from './Room';
 import * as THREE from 'three';
 import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
 import { ArchitecturalElement } from './ArchitecturalElement';
-import { RawRoomData } from '../../../types';
-import { JsonData, FlattenedData, Delta } from '../../../types/Data';
+import { RawRoomData } from '../../types';
+import { JsonData, FlattenedData, Delta } from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
+import { EventBus } from '../../core/EventBus';
 
 export class FloorPlan {
+  private eventBus: EventBus;
   rooms: Room[];
+  openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
   version: string | null;
 
   constructor() {
+    this.eventBus = EventBus.getInstance();
     this.rooms = [];
+    this.openings = [];
     this.version = null;
   }
 
@@ -195,12 +200,72 @@ export class FloorPlan {
   public deleteRoom(roomId: string): boolean {
     const roomIndex = this.rooms.findIndex((r) => r.id === roomId);
     if (roomIndex > -1) {
+      const deletedRoom = this.rooms[roomIndex];
       this.rooms.splice(roomIndex, 1);
-      // Here you might need to add logic to update walls or other connected elements
+
+      // Emit event for UI to react
+      this.eventBus.emit('room-deleted', {
+        roomId,
+        roomName: deletedRoom.name,
+        roomsRemaining: this.rooms.length,
+        timestamp: Date.now(),
+      });
+
       console.log(`Room ${roomId} deleted from FloorPlan model.`);
       return true;
     }
     console.warn(`Room ${roomId} not found for deletion.`);
+    return false;
+  }
+  public deleteOpening(openingId: string): boolean {
+    // First, check standalone openings
+    const openingIndex = this.openings.findIndex((r) => r.id === openingId);
+    if (openingIndex > -1) {
+      this.openings.splice(openingIndex, 1);
+      console.log(
+        `Standalone opening ${openingId} deleted from FloorPlan model.`
+      );
+      return true;
+    }
+
+    // If not found in standalone openings, search in rooms
+    for (const room of this.rooms) {
+      // Check in room doors
+      const doorIndex = room.doors.findIndex((d) => d.id === openingId);
+      if (doorIndex > -1) {
+        room.doors.splice(doorIndex, 1);
+        console.log(
+          `Opening ${openingId} (door) deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+
+      // Check in room windows
+      const windowIndex = room.windows.findIndex((w) => w.id === openingId);
+      if (windowIndex > -1) {
+        room.windows.splice(windowIndex, 1);
+        console.log(
+          `Opening ${openingId} (window) deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+
+      // Check in room openings
+      const openingInRoomIndex = room.openings.findIndex(
+        (o) => o.id === openingId
+      );
+      if (openingInRoomIndex > -1) {
+        room.openings.splice(openingInRoomIndex, 1);
+        console.log(
+          `Opening ${openingId} deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+    }
+
+    console.warn(
+      `Opening ${openingId} not found for deletion (searched in standalone openings and all rooms).`
+    );
     return false;
   }
   public removeWall(roomId: string, wallId: string): boolean {
@@ -257,6 +322,17 @@ export class FloorPlan {
 
     return true;
   }
+
+  /**
+   * Add a standalone opening (door, window) to the floor plan
+   */
+  addOpening(opening: ArchitecturalElement): void {
+    this.openings.push(opening);
+  }
+
+  /**
+   * Remove a standalone opening from the floor plan
+   */
   getFlattenedActiveElementsForViewer(): FlattenedData {
     const flattenedData: FlattenedData = {
       walls: [],
@@ -324,6 +400,15 @@ export class FloorPlan {
       }
     });
 
+    // Add standalone openings (doors, windows) to flattened data
+    this.openings.forEach((opening: ArchitecturalElement) => {
+      flattenedData.openings.push({
+        ...opening,
+        transform: opening.transform.toArray(),
+        id: opening.id,
+      });
+    });
+
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {
@@ -341,6 +426,7 @@ export class FloorPlan {
       return true;
     }
 
+    const room = this.rooms[roomIndex];
     // Hoán đổi vị trí với room ngay phía trên (index + 1)
     const roomAbove = this.rooms[roomIndex + 1];
     [this.rooms[roomIndex], this.rooms[roomIndex + 1]] = [
@@ -355,6 +441,15 @@ export class FloorPlan {
       'New room order:',
       this.rooms.map((r, idx) => `${idx}: ${r.name}`)
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'bring-to-front',
+      newIndex: roomIndex + 1,
+      timestamp: Date.now(),
+    });
 
     return true;
   }
@@ -374,6 +469,7 @@ export class FloorPlan {
       return true;
     }
 
+    const room = this.rooms[roomIndex];
     // Hoán đổi vị trí với room ngay phía dưới (index - 1)
     const roomBelow = this.rooms[roomIndex - 1];
     [this.rooms[roomIndex], this.rooms[roomIndex - 1]] = [
@@ -388,6 +484,15 @@ export class FloorPlan {
       'New room order:',
       this.rooms.map((r, idx) => `${idx}: ${r.name}`)
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'send-to-back',
+      newIndex: roomIndex - 1,
+      timestamp: Date.now(),
+    });
 
     return true;
   }
@@ -444,6 +549,16 @@ export class FloorPlan {
       'Duplicated displayPolygon points:',
       duplicatedRoom.displayPolygon.length
     );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-duplicated', {
+      originalRoomId: roomId,
+      originalRoomName: room.name,
+      newRoomId: duplicatedRoom.id,
+      newRoomName: duplicatedRoom.name,
+      offset: { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z },
+      timestamp: Date.now(),
+    });
 
     return duplicatedRoom;
   }

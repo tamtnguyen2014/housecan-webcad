@@ -9,9 +9,10 @@ export interface CommonConfig {
 }
 
 export interface GridConfig {
-  readonly SIZE: number; // Kích thước visual của grid (pixels)
-  readonly AVAILABLE_UNITS: readonly number[]; // Đơn vị đo (mm per grid cell)
-  readonly DEFAULT_UNIT: number; // Đơn vị mặc định
+  readonly MIN_MODULE: number; // Minimum module value (mm)
+  readonly MAX_MODULE: number; // Maximum module value (mm)
+  readonly MODULE_INCREMENT: number; // Step size for module (mm)
+  readonly DEFAULT_MODULE: number; // Default module value (mm)
 }
 
 export interface CanvasConfig {
@@ -108,9 +109,10 @@ export class ViewerConfig {
 
   public static get GRID(): GridConfig {
     return {
-      SIZE: 50, // Kích thước visual cố định (50 pixels per cell)
-      AVAILABLE_UNITS: [900, 910, 1000], // Đơn vị: 900mm, 910mm, 1000mm per cell
-      DEFAULT_UNIT: 910, // Mặc định 910mm per cell (0.91m = 50 pixels)
+      MIN_MODULE: 900, // Minimum module value (mm)
+      MAX_MODULE: 1200, // Maximum module value (mm)
+      MODULE_INCREMENT: 5, // Step size (mm)
+      DEFAULT_MODULE: 900, // Default module value (mm)
     };
   }
 

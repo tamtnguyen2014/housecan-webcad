@@ -3,7 +3,7 @@ import { Wall, Door, Window, Opening, Furniture, Floor } from './RoomElements';
 import { ArchitecturalElement } from './ArchitecturalElement';
 import { v4 as uuidv4 } from 'uuid';
 import * as THREE from 'three';
-import { RawRoomData, RoomStatus } from '../../../types';
+import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 export class Room {
   id: string;
@@ -81,6 +81,16 @@ export class Room {
     this.displayPolygon.forEach((p) =>
       p.add(new THREE.Vector2(delta.x, delta.y))
     );
+    
+    // Update the floor's transform matrix to reflect the move
+    if (this.floors.length > 0 && this.floors[0].transform) {
+      const transform = this.floors[0].transform;
+      // Update translation components (indices 12 and 14 for x and z in the 4x4 matrix)
+      const currentTransform = transform.toArray();
+      currentTransform[12] += delta.x;
+      currentTransform[14] += delta.y;
+      transform.fromArray(currentTransform);
+    }
   }
 
   getCenter(): THREE.Vector2 {
@@ -167,11 +177,16 @@ export class Room {
             offset.z, // Z coordinate từ offset
           ]);
 
+        // Update the transform matrix to include the offset
+        const newTransform = floor.transform.toArray();
+        newTransform[12] += offset.x; // X translation
+        newTransform[14] += offset.y; // Z translation (Y in 2D space)
+
         return {
           ...floor,
           id: uuidv4(),
           polygonCorners: newPolygonCorners,
-          transform: floor.transform.toArray(),
+          transform: newTransform,
         };
       }),
       sections: [

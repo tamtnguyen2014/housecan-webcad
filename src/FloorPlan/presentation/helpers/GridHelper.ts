@@ -13,15 +13,37 @@ export class GridHelper {
   private eventBus: EventBus;
   private stage: Konva.Stage;
   private gridLayer: Konva.Layer | null = null;
-  private gridVisualSize: number; // Kích thước visual cố định (pixels)
-  private gridUnit: number; // Đơn vị đo (mm per cell)
+  private gridModule: number; // Module value (mm per cell)
 
   constructor(stage: Konva.Stage, gridUnit?: number) {
     this.eventBus = EventBus.getInstance();
     this.stage = stage;
-    this.gridVisualSize = ViewerConfig.GRID.SIZE; // 50 pixels per cell (cố định)
-    this.gridUnit = gridUnit || ViewerConfig.GRID.DEFAULT_UNIT; // 910mm per cell (default)
+    // Round to nearest valid step (5mm increments)
+    this.gridModule = this.roundToNearestStep(
+      gridUnit || ViewerConfig.GRID.DEFAULT_MODULE,
+      ViewerConfig.GRID.MODULE_INCREMENT
+    );
     this.init();
+  }
+
+  /**
+   * Round value to nearest step
+   * @param value - Value to round
+   * @param step - Step size (e.g., 5mm)
+   * @returns Rounded value
+   */
+  private roundToNearestStep(value: number, step: number): number {
+    return Math.round(value / step) * step;
+  }
+
+  /**
+   * Calculate grid visual size based on module
+   * @returns Grid size in pixels
+   */
+  private calculateGridVisualSize(): number {
+    // 1 pixel = 10mm (theo METERS_TO_PIXELS = 100)
+    // module (mm) -> pixels
+    return this.gridModule / 10;
   }
 
   private init(): void {
@@ -46,7 +68,7 @@ export class GridHelper {
 
     this.gridLayer.destroyChildren();
     const scale = this.stage.scaleX();
-    const gridSize = this.gridVisualSize; // Kích thước visual CỐ ĐỊNH (không đổi)
+    const gridSize = this.calculateGridVisualSize(); // Dynamic size based on module
     const stageWidth = this.stage.width();
     const stageHeight = this.stage.height();
 
@@ -94,26 +116,35 @@ export class GridHelper {
   }
 
   /**
-   * Cập nhật đơn vị đo của lưới (mm per cell)
+   * Cập nhật module value với rounding
    */
   public setGridUnit(unit: number): void {
-    this.gridUnit = unit;
-    // Không cần redraw vì visual size không đổi
-    // Chỉ ảnh hưởng đến dimension/measurement display
+    // Round to nearest valid step
+    const roundedValue = this.roundToNearestStep(
+      unit,
+      ViewerConfig.GRID.MODULE_INCREMENT
+    );
+    this.gridModule = Math.max(
+      ViewerConfig.GRID.MIN_MODULE,
+      Math.min(ViewerConfig.GRID.MAX_MODULE, roundedValue)
+    );
+
+    // Redraw grid with new size
+    this.drawGrid();
   }
 
   /**
-   * Lấy đơn vị đo hiện tại (mm per cell)
+   * Lấy module value hiện tại (mm per cell)
    */
   public getGridUnit(): number {
-    return this.gridUnit;
+    return this.gridModule;
   }
 
   /**
    * Lấy kích thước visual của grid (pixels)
    */
   public getGridVisualSize(): number {
-    return this.gridVisualSize;
+    return this.calculateGridVisualSize();
   }
 
   public destroy(): void {

@@ -8,8 +8,23 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
-const SidebarLeft = () => {
+interface SidebarLeftProps {
+  onDrawRoom?: (roomType: RoomType | null) => void;
+  onDrawDoor?: (doorType: string | null) => void;
+}
+
+interface RoomType {
+  id: number;
+  key: string;
+  name: string;
+  image: string;
+}
+
+const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
+  const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
+  const [selectedDoorType, setSelectedDoorType] = useState<string | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -278,6 +293,31 @@ const SidebarLeft = () => {
       ],
     },
   ];
+
+  const handleRoomClick = (room: RoomType) => {
+    console.log('Room clicked:', room);
+    // Toggle: if already selected, deselect it
+    const newRoomType = selectedRoomType?.key === room.key ? null : room;
+    setSelectedRoomType(newRoomType);
+    setSelectedDoorType(null); // Clear door selection
+    // Always call callback to notify parent of state change (including deselection)
+    if (onDrawRoom) {
+      onDrawRoom(newRoomType);
+    }
+  };
+
+  const handleDoorClick = (doorType: string) => {
+    console.log('Door clicked:', doorType);
+    // Toggle: if already selected, deselect it
+    const newDoorType = selectedDoorType === doorType ? null : doorType;
+    setSelectedDoorType(newDoorType);
+    setSelectedRoomType(null); // Clear room selection
+    // Always call callback to notify parent of state change (including deselection)
+    if (onDrawDoor) {
+      onDrawDoor(newDoorType);
+    }
+  };
+
   return (
     <div className='border-light-grey relative border-r'>
       <div className='border-light-grey flex h-12 items-center overflow-x-hidden overflow-y-auto border-b'>
@@ -310,27 +350,45 @@ const SidebarLeft = () => {
                 </AccordionTrigger>
                 <AccordionContent className='flex flex-col gap-2 pt-1 pb-0 text-balance'>
                   <div className='grid grid-cols-2 gap-0.5'>
-                    {menu.items.map((item) => (
-                      <Button
-                        key={`sidebar-left-${item.id}`}
-                        className='hover:border-primary flex h-auto w-full border border-white bg-white py-2 text-xs shadow-none hover:border hover:bg-white'
-                        variant='default'
-                        asChild
-                      >
-                        <div className='flex flex-col items-center justify-center'>
-                          {item.image && (
-                            <img
-                              src={item.image}
-                              alt=''
-                              className='h-[3.8rem]'
-                            />
+                    {menu.items.map((item) => {
+                      const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
+                      const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
+                      const isDoorSelected = selectedDoorType === item.name;
+                      const isSelected = menu.key === 'ROOM' ? isRoomSelected : isDoorSelected;
+                      
+                      return (
+                        <Button
+                          key={`sidebar-left-${item.id}`}
+                          className={cn(
+                            'flex h-auto w-full border py-2 text-xs shadow-none hover:border',
+                            isSelected 
+                              ? 'border-primary bg-blue-50' 
+                              : 'border-white bg-white hover:border-primary hover:bg-white'
                           )}
-                          <span className='text-foreground text-center whitespace-pre-line'>
-                            {item.name}
-                          </span>
-                        </div>
-                      </Button>
-                    ))}
+                          variant='default'
+                          onClick={() => {
+                            if (menu.key === 'ROOM' && 'key' in item) {
+                              handleRoomClick(item as RoomType);
+                            } else if (menu.key === 'FITTING') {
+                              handleDoorClick(item.name);
+                            }
+                          }}
+                        >
+                          <div className='flex flex-col items-center justify-center'>
+                            {item.image && (
+                              <img
+                                src={item.image}
+                                alt=''
+                                className='h-[3.8rem]'
+                              />
+                            )}
+                            <span className='text-foreground text-center whitespace-pre-line'>
+                              {item.name}
+                            </span>
+                          </div>
+                        </Button>
+                      );
+                    })}
                   </div>
                 </AccordionContent>
               </AccordionItem>

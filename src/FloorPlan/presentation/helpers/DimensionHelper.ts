@@ -3,7 +3,6 @@ import Konva from 'konva';
 import { DataManager } from '../../store/DataManager';
 import { MathUtils } from '../../utils/MathUtils';
 import { ViewerConfig } from '../../constants/ViewerConfig';
-// Interfaces và Types
 interface Point {
   x: number;
   y: number;

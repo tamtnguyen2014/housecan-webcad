@@ -4,8 +4,6 @@ import { EventManager } from '../core/EventManager';
 import { Stage } from '../core/Stage';
 import { GridHelper } from './helpers/GridHelper';
 import { WallRenderer } from './renderers/WallRenderer';
-import { MathUtils } from '../utils/MathUtils';
-import { DoorRenderer } from './renderers/DoorRenderer';
 import { WindowRenderer } from './renderers/WindowRenderer';
 import { OpeningRenderer } from './renderers/OpeningRenderer';
 import { FurnitureRenderer } from './renderers/FurnitureRenderer';
@@ -13,13 +11,15 @@ import { DimensionHelper } from './helpers/DimensionHelper';
 import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
-import { RoomData, Point } from '../../types';
+import { RoomData, Point } from '../types';
 import {
   RoomDrawHelper,
   DrawMode,
   CreatedRoomPayload,
 } from './helpers/RoomDrawHelper';
+import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
+import { MathUtils } from '../utils/MathUtils';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -93,18 +93,18 @@ export class FloorPlanViewer {
   private container: HTMLElement;
   private stage: Konva.Stage | null;
   private data: FloorPlanData | null;
-  private doorRenderer: DoorRenderer | null;
   private gridHelper: GridHelper | null;
   private floorPlanGroup: Konva.Group | null;
   private aiDetectGroup: Konva.Group | null;
   private groups: Groups;
   private wallRenderer: WallRenderer | null;
   private roomRenderer: RoomRenderer | null;
+  private roomDrawHelper: RoomDrawHelper | null;
+  private doorDrawHelper: DoorDrawHelper | null;
   private windowRenderer: WindowRenderer | null;
   private openingRenderer: OpeningRenderer | null;
   private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
-  private roomDrawHelper: RoomDrawHelper | null = null;
   private floorPlan: FloorPlan | null = null;
   private eventManager: EventManager | null;
   private globalRotation: number | null;
@@ -119,13 +119,14 @@ export class FloorPlanViewer {
     this.container = container;
     this.stage = null;
     this.data = null;
-    this.doorRenderer = null;
     this.gridHelper = null;
     this.floorPlanGroup = null;
     this.aiDetectGroup = null;
     this.groups = {} as Groups;
     this.wallRenderer = null;
     this.roomRenderer = null;
+    this.roomDrawHelper = null;
+    this.doorDrawHelper = null;
     this.windowRenderer = null;
     this.openingRenderer = null;
     this.furnitureRenderer = null;
@@ -137,11 +138,11 @@ export class FloorPlanViewer {
     this.mainLayer = null;
 
     // Debug: Log zoom config
-    console.log('FloorPlanViewer: Zoom config loaded:', {
-      STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
-      MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
-      MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE,
-    });
+    // console.log('FloorPlanViewer: Zoom config loaded:', {
+    //   STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
+    //   MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
+    //   MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE
+    // });
 
     this.init();
     this.addStageClickListener();
@@ -279,9 +280,7 @@ export class FloorPlanViewer {
           // Redraw grid after resize
           this.gridHelper?.drawGrid();
 
-          console.log(
-            `FloorPlanViewer: Container resized to ${width}x${height}`
-          );
+          // console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
         }
       }
     });
@@ -299,7 +298,6 @@ export class FloorPlanViewer {
 
     // Reset renderers if they were initialized
     this.wallRenderer = null;
-    this.doorRenderer = null;
     this.windowRenderer = null;
     this.openingRenderer = null;
     this.furnitureRenderer = null;
@@ -309,7 +307,7 @@ export class FloorPlanViewer {
     this.loadData(newData);
     // Re-render everything
     this.render(true);
-    console.log('FloorPlanViewer: Data updated and re-rendered.');
+    // console.log('FloorPlanViewer: Data updated and re-rendered.')
   }
 
   private addStageClickListener(): void {
@@ -317,12 +315,13 @@ export class FloorPlanViewer {
       if (e.target === this.stage) {
         // Only clear selection if not currently drawing a room
         if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
-          console.log('Empty stage area clicked, clearing selection.');
+          // console.log('Empty stage area clicked, clearing selection.')
           this.roomRenderer?.clearSelection();
         } else {
-          console.log(
-            'Empty stage area clicked, but currently drawing room - not clearing selection.'
-          );
+          // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
+        }
+        if (!this.doorDrawHelper) {
+          this.openingRenderer?.clearSelection();
         }
       }
     });
@@ -335,6 +334,7 @@ export class FloorPlanViewer {
     }
 
     this.handleAlignmentFromFloors(this.data);
+    console.log("floorPlan is: ", this.floorPlan)
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,
       this.groups.rooms,
@@ -344,6 +344,32 @@ export class FloorPlanViewer {
     );
     this.roomRenderer.drawAll();
 
+    // Render openings (doors, windows)
+    // console.log('🚪 FloorPlanViewer: Checking openings data:', {
+    //   hasOpenings: !!(this.data.openings),
+    //   openingsLength: this.data.openings?.length || 0,
+    //   openings: this.data.openings
+    // })
+    // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
+
+    if (this.data.openings && this.data.openings.length > 0) {
+      if (!this.openingRenderer) {
+        // Chỉ tạo OpeningRenderer lần đầu
+        this.openingRenderer = new OpeningRenderer(
+          this.data.openings,
+          this.groups.openings,
+          this.eventBus,
+          this.scale
+        );
+        this.openingRenderer.drawAll();
+      } else {
+        // Nếu đã có OpeningRenderer, chỉ render door mới
+        // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+        this.openingRenderer.drawAll();
+      }
+    }
+
+    // Enable room dragging if not currently drawing
     if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
       this.roomRenderer.enableRoomDragging();
     }
@@ -430,9 +456,7 @@ export class FloorPlanViewer {
     setTimeout(() => {
       const bbox = this.floorPlanGroup!.getClientRect();
       if (bbox.width === 0 || bbox.height === 0) {
-        console.warn(
-          'FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.'
-        );
+        // console.warn('FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.')
         return;
       }
 
@@ -538,7 +562,7 @@ export class FloorPlanViewer {
    * Lấy đơn vị đo hiện tại (mm per cell)
    */
   getGridUnit(): number {
-    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_UNIT;
+    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_MODULE;
   }
 
   /**
@@ -555,10 +579,8 @@ export class FloorPlanViewer {
     );
     const newScale = newPercentage / 100;
 
-    console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`);
-    console.log(
-      `STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`
-    );
+    // console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
 
     this.setZoom(newScale);
   }
@@ -574,10 +596,8 @@ export class FloorPlanViewer {
     );
     const newScale = newPercentage / 100;
 
-    console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`);
-    console.log(
-      `STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`
-    );
+    // console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
 
     this.setZoom(newScale);
   }
@@ -648,14 +668,13 @@ export class FloorPlanViewer {
     // Cleanup các renderers
     this.roomRenderer = null;
     this.wallRenderer = null;
-    this.doorRenderer = null;
     this.windowRenderer = null;
     this.openingRenderer = null;
     this.furnitureRenderer = null;
     this.dimensionHelper = null;
     this.roomDrawHelper = null;
 
-    console.log('FloorPlanViewer destroyed and listeners cleaned up');
+    // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
 
   // ========== ROOM DRAWING METHODS ==========
@@ -678,7 +697,7 @@ export class FloorPlanViewer {
     mode: DrawMode = DrawMode.DRAG,
     roomType?: any
   ): void {
-    console.log('FloorPlanViewer: Enabling room drawing mode:', mode);
+    // console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
 
     // Lazy initialize RoomDrawHelper
     if (!this.roomDrawHelper) {
@@ -702,7 +721,7 @@ export class FloorPlanViewer {
         this.handleRoomDrawn(payload);
       });
 
-      console.log('RoomDrawHelper initialized');
+      // console.log('RoomDrawHelper initialized')
     }
 
     // Set room type if provided
@@ -725,7 +744,7 @@ export class FloorPlanViewer {
    * Disable room drawing mode
    */
   public disableRoomDrawing(): void {
-    console.log('FloorPlanViewer: Disabling room drawing mode');
+    // console.log('FloorPlanViewer: Disabling room drawing mode')
     this.roomDrawHelper?.disable();
 
     // Re-enable stage dragging and room dragging
@@ -759,6 +778,87 @@ export class FloorPlanViewer {
    */
   public finishDrawing(): void {
     this.roomDrawHelper?.finishDrawing();
+  }
+
+  // ========== DOOR DRAWING METHODS ==========
+
+  /**
+   * Enable door drawing mode
+   */
+  public enableDoorDrawing(doorType?: any): void {
+    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+
+    // Lazy initialize DoorDrawHelper
+    if (!this.doorDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error(
+          'Cannot initialize DoorDrawHelper: stage/layers not ready'
+        );
+        return;
+      }
+
+      this.doorDrawHelper = new DoorDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+
+      // Listen for door created events
+      this.eventBus.on('door-created', (payload: CreatedDoorPayload) => {
+        this.handleDoorCreated(payload);
+      });
+
+      // console.log('DoorDrawHelper initialized')
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable();
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+
+    // Enable door drawing
+    this.doorDrawHelper.enableDoorDrawing(doorType);
+
+    // console.log('Door drawing mode enabled')
+  }
+
+  /**
+   * Disable door drawing mode
+   */
+  public disableDoorDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling door drawing mode')
+
+    if (this.doorDrawHelper) {
+      this.doorDrawHelper.disableDoorDrawing();
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
+
+  /**
+   * Handle door created event
+   */
+  private handleDoorCreated(payload: CreatedDoorPayload): void {
+    // console.log('FloorPlanViewer: Door created event received', payload)
+
+    // Re-render to show the new door
+    this.render(true);
   }
 
   /**
@@ -800,11 +900,11 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    console.log('FloorPlanViewer: Room drawn', payload);
+    // console.log('FloorPlanViewer: Room drawn', payload)
     this.eventBus.emit('room-created', payload);
   }
 }
 
-// Re-export DrawMode và CreatedRoomPayload để sử dụng trong components
+// Re-export DrawMode, CreatedRoomPayload và CreatedDoorPayload để sử dụng trong components
 export { DrawMode };
-export type { CreatedRoomPayload };
+export type { CreatedRoomPayload, CreatedDoorPayload };
