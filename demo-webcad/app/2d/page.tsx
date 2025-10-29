@@ -31,7 +31,7 @@ const Page2D = () => {
   });
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
-  const [gridUnit, setGridUnit] = useState<number>(910);
+  const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
   const [scanData, setScanData] = useState<unknown>(null);
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -43,6 +43,17 @@ const Page2D = () => {
     renderFloorPlan();
   
     const eventBus = EventBus.getInstance();
+    
+    // Listen for grid module changes from Header
+    const handleGridModuleChanged = (module: number) => {
+      console.log('Grid module changed in Page:', module);
+      setGridUnit(module);
+      if (viewerRef.current) {
+        viewerRef.current.setGridUnit(module);
+        console.log('Grid unit updated in viewer:', module);
+      }
+    };
+    
     const handleRoomSelected = (selectedRoomIds: string[]) => {
       setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
     };
@@ -165,6 +176,7 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
     
+    eventBus.on('grid-module-changed', handleGridModuleChanged);
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
     eventBus.on('room-duplicated', handleRoomDuplicated);
@@ -176,6 +188,7 @@ const Page2D = () => {
     eventBus.on('room-created', handleRoomCreated);
     
     return () => {
+      eventBus.off('grid-module-changed', handleGridModuleChanged);
       eventBus.off('room-selection-changed', handleRoomSelected);
       eventBus.off('room-deleted', handleRoomDeleted);
       eventBus.off('room-duplicated', handleRoomDuplicated);

@@ -7,7 +7,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { EventBus } from '../../../../src';
 
 const Header = () => {
   const [form, setForm] = useState({
@@ -15,6 +16,49 @@ const Header = () => {
     snapSize: '1/2',
     floor: '1F',
   });
+  const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
+
+  const eventBus = EventBus.getInstance();
+
+  // Emit initial values on component mount to sync with RoomRenderer
+  useEffect(() => {
+    // Emit initial snap state
+    eventBus.emit('snap-state-changed', isSnapActive);
+    console.log('Initial snap state emitted:', isSnapActive);
+
+    // Emit initial snap value
+    eventBus.emit('snap-value-changed', form.snapSize);
+    console.log('Initial snap value emitted:', form.snapSize);
+
+    // Emit initial grid module
+    const gridModule = parseInt(form.gridSize);
+    eventBus.emit('grid-module-changed', gridModule);
+    console.log('Initial grid module emitted:', gridModule);
+  }, []); // Empty dependency array = run once on mount
+
+  // Handle grid size change
+  const handleGridSizeChange = (value: string) => {
+    setForm({ ...form, gridSize: value });
+    const gridModule = parseInt(value);
+    eventBus.emit('grid-module-changed', gridModule);
+    console.log('Grid module changed to:', gridModule);
+  };
+
+  // Handle snap size change
+  const handleSnapSizeChange = (value: string) => {
+    setForm({ ...form, snapSize: value });
+    eventBus.emit('snap-value-changed', value);
+    console.log('Snap value changed to:', value);
+  };
+
+  // Toggle snap active/inactive
+  const toggleSnap = () => {
+    const newSnapState = !isSnapActive;
+    setIsSnapActive(newSnapState);
+    eventBus.emit('snap-state-changed', newSnapState);
+    console.log('Snap state changed to:', newSnapState ? 'ACTIVE' : 'INACTIVE');
+  };
+
   return (
     <div>
       <div className='border-light-grey flex h-10 w-full items-center border-b'>
@@ -55,7 +99,7 @@ const Header = () => {
                   },
                 ]}
                 value={form.gridSize}
-                onValueChange={(value) => setForm({ ...form, gridSize: value })}
+                onValueChange={handleGridSizeChange}
                 className={cn('w-full border-none')}
               />
             </div>
@@ -76,9 +120,23 @@ const Header = () => {
                   },
                 ]}
                 value={form.snapSize}
-                onValueChange={(value) => setForm({ ...form, snapSize: value })}
+                onValueChange={handleSnapSizeChange}
                 className={cn('w-full border-none')}
               />
+            </div>
+            <div className='flex h-full items-center border-r pl-3.5'>
+              <button
+                onClick={toggleSnap}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-3 text-sm font-medium transition-colors',
+                  isSnapActive
+                    ? 'bg-primary text-white hover:bg-primary/90'
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+              >
+                <span>🧲</span>
+                <span>Snap: {isSnapActive ? 'ON' : 'OFF'}</span>
+              </button>
             </div>
           </div>
           <div className='flex h-full items-center'>
