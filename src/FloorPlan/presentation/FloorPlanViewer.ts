@@ -15,7 +15,7 @@ import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
 import { StairDrawHelper, CreatedStairPayload } from './helpers/StairDrawHelper'
-import { DoorHelper } from './drawing/DoorHelper'
+import { DoorHelper, BIMHelper, PillarHelper } from './drawing/DoorHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -101,7 +101,9 @@ export class FloorPlanViewer {
   private roomRenderer: RoomRenderer | null
   private roomDrawHelper: RoomDrawHelper | null
   private doorDrawHelper: DoorDrawHelper | null
-  private doorHelper: DoorHelper | null
+  private doorHelper: DoorHelper | null = null
+  private bimHelper: BIMHelper | null = null
+  private pillarHelper: PillarHelper | null = null
   private stairDrawHelper: StairDrawHelper | null
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
@@ -378,12 +380,12 @@ export class FloorPlanViewer {
       )
     }
     
-    // Update and render furniture (stairs) from flattened data OR floorPlan model
-    const furnitureToRender = this.data.furniture || (this.floorPlan?.stairs) || []
+    // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
+    const furnitureToRender = this.data.furniture || []
     
-    if (furnitureToRender.length > 0) {
-      this.furnitureRenderer.updateStairs(furnitureToRender)
-      this.furnitureRenderer.drawStairs()
+    if (furnitureToRender.length > 0 || this.furnitureRenderer) {
+      this.furnitureRenderer?.updateFurniture(furnitureToRender)
+      this.furnitureRenderer?.drawAll()
     }
 
     // Enable room dragging if not currently drawing
@@ -890,6 +892,172 @@ export class FloorPlanViewer {
 
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Enable BIM drawing mode
+   */
+  public enableBimDrawing(bimType?: any): void {
+    console.log('FloorPlanViewer: Enabling BIM drawing mode with type:', bimType)
+
+    // Lazy initialize BIMHelper
+    if (!this.bimHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error('Cannot initialize BIMHelper: stage/layers not ready')
+        return
+      }
+
+      this.bimHelper = new BIMHelper(
+        this.stage,
+        this.mainLayer, 
+        this.floorPlanGroup, 
+        this.eventBus,
+        this.scale
+      )
+
+      // Listen for BIM created events
+      this.eventBus.on('bim-created', (payload: any) => {
+        this.handleBimCreated(payload)
+      })
+
+      console.log('BIMHelper initialized')
+    }
+
+    // Disable other drawing modes if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable()
+    }
+    if (this.doorHelper) {
+      this.doorHelper.disable()
+    }
+    if (this.pillarHelper) {
+      this.pillarHelper.disable()
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false)
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+
+    // Enable BIM drawing with BIM type
+    if (bimType) {
+      this.bimHelper.enable(bimType)
+    }
+
+    console.log('BIM drawing mode enabled')
+  }
+
+  /**
+   * Disable BIM drawing mode
+   */
+  public disableBimDrawing(): void {
+    console.log('FloorPlanViewer: Disabling BIM drawing mode')
+
+    if (this.bimHelper) {
+      this.bimHelper.disable()
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Enable Pillar drawing mode
+   */
+  public enablePillarDrawing(pillarType?: any): void {
+    console.log('FloorPlanViewer: Enabling Pillar drawing mode with type:', pillarType)
+
+    // Lazy initialize PillarHelper
+    if (!this.pillarHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error('Cannot initialize PillarHelper: stage/layers not ready')
+        return
+      }
+
+      this.pillarHelper = new PillarHelper(
+        this.stage,
+        this.mainLayer, 
+        this.floorPlanGroup, 
+        this.eventBus,
+        this.scale
+      )
+
+      // Listen for Pillar created events
+      this.eventBus.on('pillar-created', (payload: any) => {
+        this.handlePillarCreated(payload)
+      })
+
+      console.log('PillarHelper initialized')
+    }
+
+    // Disable other drawing modes if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable()
+    }
+    if (this.doorHelper) {
+      this.doorHelper.disable()
+    }
+    if (this.bimHelper) {
+      this.bimHelper.disable()
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false)
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+
+    // Enable Pillar drawing with Pillar type
+    if (pillarType) {
+      this.pillarHelper.enable(pillarType)
+    }
+
+    console.log('Pillar drawing mode enabled')
+  }
+
+  /**
+   * Disable Pillar drawing mode
+   */
+  public disablePillarDrawing(): void {
+    console.log('FloorPlanViewer: Disabling Pillar drawing mode')
+
+    if (this.pillarHelper) {
+      this.pillarHelper.disable()
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Handle BIM created event
+   */
+  private handleBimCreated(payload: any): void {
+    // Re-render to show the new BIM
+    this.render(true)
+  }
+
+  /**
+   * Handle Pillar created event
+   */
+  private handlePillarCreated(payload: any): void {
+    // Re-render to show the new Pillar
+    this.render(true)
   }
 
   /**

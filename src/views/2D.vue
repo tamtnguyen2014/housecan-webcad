@@ -56,6 +56,10 @@ const state = reactive({
   // Stair drawing states
   isDrawingStair: false,
   selectedStairType: null,
+  // BIM drawing states
+  isDrawingBim: false,
+  // Pillar drawing states
+  isDrawingPillar: false,
   // Grid settings - Module range (mm per cell)
   gridUnit: 900, // Default 900mm per cell (minimum value)
   // Zoom settings
@@ -119,6 +123,12 @@ onMounted(async () => {
   
   // Listen for door created events
   viewer.eventBus.on('door-created', handleDoorCreated);
+  
+  // Listen for BIM created events
+  viewer.eventBus.on('bim-created', handleBimCreated);
+  
+  // Listen for Pillar created events
+  viewer.eventBus.on('pillar-created', handlePillarCreated);
 
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
@@ -412,6 +422,8 @@ const menus = {
     { key: 'tv', name: 'Television' },
     { key: 'opening', name: 'Opening' },
     { key: 'stair', name: 'Stair' },
+    { key: 'bim', name: 'Dầm (BIM)' },
+    { key: 'pillar', name: 'Cột (Pillar)' },
   ],
   doorTypes: [
     { key: 'single', name: 'Single Door (1 cánh)', width: 200, height: 40, thickness: 4 },
@@ -442,6 +454,33 @@ const handleChooseObject = (type) => {
     }
     if (type === 'stair') {
       state.activeMenu = 'stair-types'
+      return
+    }
+    if (type === 'bim') {
+      state.isDrawingBim = true
+      state.activeMenu = 'bim-drawing'
+      
+      // Enable BIM drawing in viewer
+      if (viewer) {
+        viewer.enableBimDrawing({
+          name: 'Dầm',
+          width: 200,
+          height: 40
+        })
+      }
+      return
+    }
+    if (type === 'pillar') {
+      state.isDrawingPillar = true
+      state.activeMenu = 'pillar-drawing'
+      
+      // Enable Pillar drawing in viewer
+      if (viewer) {
+        viewer.enablePillarDrawing({
+          name: 'Cột',
+          size: 50
+        })
+      }
       return
     }
   }
@@ -627,6 +666,24 @@ const cancelDoorDrawing = () => {
   }
 }
 
+const cancelBimDrawing = () => {
+  state.isDrawingBim = false
+  state.activeMenu = 'equipment'
+
+  if (viewer) {
+    viewer.disableBimDrawing()
+  }
+}
+
+const cancelPillarDrawing = () => {
+  state.isDrawingPillar = false
+  state.activeMenu = 'equipment'
+
+  if (viewer) {
+    viewer.disablePillarDrawing()
+  }
+}
+
 const handleStairCreated = (payload) => {
   // console.log('🪜 Stair created:', payload)
   
@@ -693,6 +750,50 @@ const handleDoorCreated = (payload) => {
   // Update flattened data and render (same as handleRoomCreated)
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
   console.log('🚪 2D.vue: Flattened data:', flattenedData)
+  viewer.updateData(flattenedData)
+  viewer.render(true)
+}
+
+const handleBimCreated = (payload) => {
+  console.log('🏗️ 2D.vue: handleBimCreated - payload:', payload)
+
+  const bimData = payload.bim || payload.element
+  console.log('🏗️ 2D.vue: bimData:', bimData)
+  
+  if (!bimData) {
+    console.error('⚠️ 2D.vue: No BIM data in payload')
+    return
+  }
+
+  console.log('🏗️ 2D.vue: bims count before:', state.floorPlan.bims.length)
+  state.floorPlan.addBim(bimData)
+  console.log('🏗️ 2D.vue: bims count after:', state.floorPlan.bims.length)
+
+  // Update flattened data and render
+  const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+  console.log('🏗️ 2D.vue: Flattened data:', flattenedData)
+  viewer.updateData(flattenedData)
+  viewer.render(true)
+}
+
+const handlePillarCreated = (payload) => {
+  console.log('🏛️ 2D.vue: handlePillarCreated - payload:', payload)
+
+  const pillarData = payload.pillar || payload.element
+  console.log('🏛️ 2D.vue: pillarData:', pillarData)
+  
+  if (!pillarData) {
+    console.error('⚠️ 2D.vue: No Pillar data in payload')
+    return
+  }
+
+  console.log('🏛️ 2D.vue: pillars count before:', state.floorPlan.pillars.length)
+  state.floorPlan.addPillar(pillarData)
+  console.log('🏛️ 2D.vue: pillars count after:', state.floorPlan.pillars.length)
+
+  // Update flattened data and render
+  const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+  console.log('🏛️ 2D.vue: Flattened data:', flattenedData)
   viewer.updateData(flattenedData)
   viewer.render(true)
 }
@@ -1521,6 +1622,38 @@ const handleToggleRotateMode = () => {
                 <div class="p-3 bg-blue-50 rounded-lg">
                   <p class="text-sm font-semibold mb-2">Drawing: {{ state.selectedDoorType?.name }}</p>
                   <p class="text-xs text-gray-600">Click on the canvas to place the door</p>
+                </div>
+              </div>
+
+              <!-- BIM Drawing Menu -->
+              <div v-if="state.activeMenu === 'bim-drawing'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm bg-red-500 text-white hover:bg-red-600"
+                    @click="cancelBimDrawing"
+                  >
+                    ✕ Cancel BIM Drawing
+                  </button>
+                </div>
+                <div class="p-3 bg-blue-50 rounded-lg">
+                  <p class="text-sm font-semibold mb-2">Drawing: Dầm (BIM)</p>
+                  <p class="text-xs text-gray-600">Click on the canvas to place the beam</p>
+                </div>
+              </div>
+
+              <!-- Pillar Drawing Menu -->
+              <div v-if="state.activeMenu === 'pillar-drawing'" class="p-2">
+                <div class="mb-2">
+                  <button
+                    class="w-full border rounded-lg p-2 text-sm bg-red-500 text-white hover:bg-red-600"
+                    @click="cancelPillarDrawing"
+                  >
+                    ✕ Cancel Pillar Drawing
+                  </button>
+                </div>
+                <div class="p-3 bg-blue-50 rounded-lg">
+                  <p class="text-sm font-semibold mb-2">Drawing: Cột (Pillar)</p>
+                  <p class="text-xs text-gray-600">Click on the canvas to place the pillar</p>
                 </div>
               </div>
             </div>

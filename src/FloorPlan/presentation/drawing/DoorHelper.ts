@@ -54,6 +54,21 @@ export interface DoorGroupOptions {
   scale?: number
 }
 
+export interface PillarGroupOptions {
+  x: number
+  y: number
+  size: number  // Size cho hình vuông
+  scale?: number
+}
+
+export interface BimGroupOptions {
+  x: number
+  y: number
+  width: number  // Chiều dài dầm
+  height: number // Chiều cao dầm
+  scale?: number
+}
+
 /**
  * Create door konva group with position and dimensions
  * Tự động vẽ rect và arc bên trong group
@@ -155,6 +170,157 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
     group.add(doorArc1)
     group.add(doorArc2)
   }
+  
+  return group
+}
+
+/**
+ * Create pillar konva group with position and size
+ * Tạo group chứa rect hình vuông và dấu cộng ở giữa
+ */
+export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
+  const { x, y, size, scale } = options
+  
+  // Apply scale: scale dùng để chia (floorPlan context)
+  const scaledSize = scale ? size / scale : size
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y  // Đảo dấu y vì Konva coordinate system
+  
+  const group = new Konva.Group({
+    x: scaledX,
+    y: scaledY,
+    width: scaledSize,
+    height: scaledSize,
+    name: 'pillar-group',
+    listening: true  // Cho phép click trên group
+  })
+  
+  // Tính strokeWidth theo scale
+  const strokeWidth = scale ? 0.02 : 2
+  
+  // Tạo rect hình vuông cho pillar
+  const rect = new Konva.Rect({
+    x: 0,
+    y: 0,
+    width: scaledSize,
+    height: scaledSize,
+    fill: 'rgba(200, 200, 200, 0.3)',
+    stroke: '#9ca3af',
+    strokeWidth: strokeWidth,
+    listening: true,
+    name: 'pillar-rect'
+  })
+  
+  group.add(rect)
+  
+  // Tính toán vị trí và kích thước cho dấu cộng
+  const centerX = scaledSize / 2
+  const centerY = scaledSize / 2
+  const crossLength = scaledSize * 0.6  // 60% của size
+  const crossThickness = scaledSize * 0.1  // 10% của size cho độ dày
+  
+  // Vẽ đường ngang (horizontal line) của dấu cộng
+  const horizontalLine = new Konva.Line({
+    points: [
+      centerX - crossLength / 2, centerY - crossThickness / 2,
+      centerX + crossLength / 2, centerY - crossThickness / 2,
+      centerX + crossLength / 2, centerY + crossThickness / 2,
+      centerX - crossLength / 2, centerY + crossThickness / 2
+    ],
+    closed: true,
+    fill: '#9ca3af',
+    stroke: '#9ca3af',
+    strokeWidth: strokeWidth,
+    listening: true,
+    name: 'pillar-cross-horizontal'
+  })
+  
+  // Vẽ đường dọc (vertical line) của dấu cộng
+  const verticalLine = new Konva.Line({
+    points: [
+      centerX - crossThickness / 2, centerY - crossLength / 2,
+      centerX + crossThickness / 2, centerY - crossLength / 2,
+      centerX + crossThickness / 2, centerY + crossLength / 2,
+      centerX - crossThickness / 2, centerY + crossLength / 2
+    ],
+    closed: true,
+    fill: '#9ca3af',
+    stroke: '#9ca3af',
+    strokeWidth: strokeWidth,
+    listening: true,
+    name: 'pillar-cross-vertical'
+  })
+  
+  group.add(horizontalLine)
+  group.add(verticalLine)
+  
+  return group
+}
+
+/**
+ * Create BIM (dầm) konva group with position and dimensions
+ * Tạo group chứa rect hình chữ nhật dài và hai đường gạch dài bên trong
+ */
+export function createBimGroup(options: BimGroupOptions): Konva.Group {
+  const { x, y, width, height, scale } = options
+  
+  // Apply scale: scale dùng để chia (floorPlan context)
+  const scaledWidth = scale ? width / scale : width
+  const scaledHeight = scale ? height / scale : height
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y  // Đảo dấu y vì Konva coordinate system
+  
+  const group = new Konva.Group({
+    x: scaledX,
+    y: scaledY,
+    width: scaledWidth,
+    height: scaledHeight,
+    name: 'bim-group',
+    listening: true  // Cho phép click trên group
+  })
+  
+  // Tính strokeWidth theo scale
+  const strokeWidth = scale ? 0.02 : 2
+  
+  // Tạo rect hình chữ nhật cho dầm
+  const rect = new Konva.Rect({
+    x: 0,
+    y: 0,
+    width: scaledWidth,
+    height: scaledHeight,
+    fill: 'rgba(200, 200, 200, 0.3)',
+    stroke: '#9ca3af',
+    strokeWidth: strokeWidth,
+    listening: true,
+    name: 'bim-rect'
+  })
+  
+  group.add(rect)
+  
+  // Tính toán vị trí cho 2 đường gạch dài bên trong
+  const linePadding = scaledHeight / 4  // Khoảng cách từ mép đến đường gạch
+  const lineStrokeWidth = strokeWidth * 1.5  // Độ dày của đường gạch
+  
+  // Vẽ đường gạch trên
+  const topLine = new Konva.Line({
+    points: [0, linePadding, scaledWidth, linePadding],
+    stroke: '#9ca3af',
+    strokeWidth: lineStrokeWidth,
+    listening: true,
+    name: 'bim-line-top'
+  })
+  
+  // Vẽ đường gạch dưới
+  const bottomLine = new Konva.Line({
+    points: [0, scaledHeight - linePadding, scaledWidth, scaledHeight - linePadding],
+    stroke: '#9ca3af',
+    strokeWidth: lineStrokeWidth,
+    listening: true,
+    name: 'bim-line-bottom'
+  })
+  
+  group.add(topLine)
+  group.add(bottomLine)
   
   return group
 }
@@ -285,6 +451,188 @@ export class DoorHelper {
    */
   static createDoorGroup(options: DoorGroupOptions): Konva.Group {
     return createDoorGroup(options)
+  }
+}
+
+export interface BIMType {
+  name: string
+  width?: number
+  height?: number
+}
+
+export interface PillarType {
+  name: string
+  size?: number
+}
+
+export class BIMHelper {
+  private stage: Konva.Stage
+  private mainLayer: Konva.Layer
+  private drawGroup: Konva.Group
+  private eventBus: EventBus
+  private scale: number
+
+  // Composition: sử dụng PlaceableDrawingHelper
+  private placeableHelper: PlaceableDrawingHelper
+
+  constructor(
+    stage: Konva.Stage,
+    mainLayer: Konva.Layer,
+    drawGroup: Konva.Group,
+    eventBus: EventBus,
+    scale: number
+  ) {
+    this.stage = stage
+    this.mainLayer = mainLayer
+    this.drawGroup = drawGroup
+    this.eventBus = eventBus
+    this.scale = scale
+
+    // Initialize PlaceableDrawingHelper
+    this.placeableHelper = new PlaceableDrawingHelper(stage, mainLayer, drawGroup, eventBus, scale)
+  }
+
+  /**
+   * Enable BIM drawing with BIM type
+   */
+  enable(bimType: BIMType): void {
+    const width = bimType.width || 200  // Default width
+    const height = bimType.height || 40  // Default height
+    
+    const config: PlaceableConfig = {
+      name: bimType.name,
+      width: width,
+      height: height,
+      eventName: 'bim-created',
+      createDataCallback: (pos: Point) => {
+        const bimData = {
+          identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          name: bimType.name,
+          type: 'bim',
+          width: width,
+          height: height,
+          x: pos.x,
+          y: pos.y,
+          transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+        }
+        
+        console.log('🏗️ BIMHelper: BIM data created:', bimData)
+        
+        return bimData
+      }
+    }
+
+    // Tạo preview group trước
+    const initialPos = { x: 0, y: 0 }
+    const previewGroup = createBimGroup({
+      x: initialPos.x,
+      y: initialPos.y,
+      width: width,
+      height: height,
+      // Không truyền scale để preview hiển thị đúng
+      scale: undefined
+    })
+
+    // Enable PlaceableDrawingHelper với previewGroup
+    this.placeableHelper.enable(config, previewGroup)
+  }
+
+  /**
+   * Disable BIM drawing
+   */
+  disable(): void {
+    this.placeableHelper.disable()
+  }
+
+  /**
+   * Check if currently drawing
+   */
+  isDrawing(): boolean {
+    return (this.placeableHelper as any).isEnabled || false
+  }
+}
+
+export class PillarHelper {
+  private stage: Konva.Stage
+  private mainLayer: Konva.Layer
+  private drawGroup: Konva.Group
+  private eventBus: EventBus
+  private scale: number
+
+  // Composition: sử dụng PlaceableDrawingHelper
+  private placeableHelper: PlaceableDrawingHelper
+
+  constructor(
+    stage: Konva.Stage,
+    mainLayer: Konva.Layer,
+    drawGroup: Konva.Group,
+    eventBus: EventBus,
+    scale: number
+  ) {
+    this.stage = stage
+    this.mainLayer = mainLayer
+    this.drawGroup = drawGroup
+    this.eventBus = eventBus
+    this.scale = scale
+
+    // Initialize PlaceableDrawingHelper
+    this.placeableHelper = new PlaceableDrawingHelper(stage, mainLayer, drawGroup, eventBus, scale)
+  }
+
+  /**
+   * Enable Pillar drawing with Pillar type
+   */
+  enable(pillarType: PillarType): void {
+    const size = pillarType.size || 50  // Default size
+    
+    const config: PlaceableConfig = {
+      name: pillarType.name,
+      width: size,
+      height: size,
+      eventName: 'pillar-created',
+      createDataCallback: (pos: Point) => {
+        const pillarData = {
+          identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          name: pillarType.name,
+          type: 'pillar',
+          size: size,
+          x: pos.x,
+          y: pos.y,
+          transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+        }
+        
+        console.log('🏛️ PillarHelper: Pillar data created:', pillarData)
+        
+        return pillarData
+      }
+    }
+
+    // Tạo preview group trước
+    const initialPos = { x: 0, y: 0 }
+    const previewGroup = createPillarGroup({
+      x: initialPos.x,
+      y: initialPos.y,
+      size: size,
+      // Không truyền scale để preview hiển thị đúng
+      scale: undefined
+    })
+
+    // Enable PlaceableDrawingHelper với previewGroup
+    this.placeableHelper.enable(config, previewGroup)
+  }
+
+  /**
+   * Disable Pillar drawing
+   */
+  disable(): void {
+    this.placeableHelper.disable()
+  }
+
+  /**
+   * Check if currently drawing
+   */
+  isDrawing(): boolean {
+    return (this.placeableHelper as any).isEnabled || false
   }
 }
 

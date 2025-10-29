@@ -12,12 +12,16 @@ export class FloorPlan {
   rooms: Room[]
   openings: ArchitecturalElement[] // Standalone openings (doors, windows)
   stairs: any[] // Stairs
+  bims: any[] // BIM (dầm)
+  pillars: any[] // Pillars (cột)
   version: string | null
 
   constructor() {
     this.rooms = []
     this.openings = []
     this.stairs = []
+    this.bims = []
+    this.pillars = []
     this.version = null
   }
 
@@ -250,6 +254,20 @@ export class FloorPlan {
   }
 
   /**
+   * Add a BIM to the floor plan
+   */
+  addBim(bim: any): void {
+    this.bims.push(bim)
+  }
+
+  /**
+   * Add a pillar to the floor plan
+   */
+  addPillar(pillar: any): void {
+    this.pillars.push(pillar)
+  }
+
+  /**
    * Remove a standalone opening from the floor plan
    */
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -299,12 +317,31 @@ export class FloorPlan {
       flattenedData.openings.push({ ...opening, transform: opening.transform.toArray(), id: opening.id })
     })
 
-    // Add furniture (stairs) to flattened data
+    // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {
       flattenedData.furniture.push({
         ...stair,
+        type: 'stair',
         transform: stair.transform || new THREE.Matrix4().toArray(),
         id: stair.identifier || stair.id
+      })
+    })
+
+    this.bims.forEach((bim) => {
+      flattenedData.furniture.push({
+        ...bim,
+        type: 'bim',
+        transform: bim.transform || new THREE.Matrix4().toArray(),
+        id: bim.identifier || bim.id
+      })
+    })
+
+    this.pillars.forEach((pillar) => {
+      flattenedData.furniture.push({
+        ...pillar,
+        type: 'pillar',
+        transform: pillar.transform || new THREE.Matrix4().toArray(),
+        id: pillar.identifier || pillar.id
       })
     })
 
