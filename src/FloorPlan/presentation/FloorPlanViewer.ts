@@ -938,8 +938,25 @@ export class FloorPlanViewer {
   /**
    * Handle door created event
    */
-  private handleDoorCreated(payload: CreatedDoorPayload): void {
-    // console.log('FloorPlanViewer: Door created event received', payload)
+  private handleDoorCreated(payload: any): void {
+    console.log('🚪 FloorPlanViewer: Door created event received', payload);
+
+    // Add the door to the data.openings array
+    if (this.data) {
+      if (!this.data.openings) {
+        this.data.openings = [];
+      }
+      
+      // Add the new door to openings array
+      this.data.openings.push(payload.element);
+      
+      console.log('🚪 FloorPlanViewer: Door added to data.openings', {
+        doorData: payload.element,
+        totalOpenings: this.data.openings.length,
+      });
+    } else {
+      console.warn('🚪 FloorPlanViewer: Cannot add door - no data loaded');
+    }
 
     // Re-render to show the new door
     this.render(true);
