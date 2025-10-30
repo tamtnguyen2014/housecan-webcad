@@ -1,0 +1,402 @@
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
+import { useState } from 'react';
+
+interface SidebarLeftProps {
+  onDrawRoom?: (roomType: RoomType | null) => void;
+  onDrawDoor?: (doorType: string | null) => void;
+}
+
+interface RoomType {
+  id: number;
+  key: string;
+  name: string;
+  image: string;
+}
+
+const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
+  const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
+  const [selectedDoorType, setSelectedDoorType] = useState<string | null>(null);
+  const sidebarLeftData = [
+    {
+      id: 1,
+      key: 'ROOM',
+      icon: 'IconLayerOutline',
+      name: 'Room',
+      items: [
+        {
+          id: 1,
+          key: 'bedroom',
+          name: '洋室',
+          image: '',
+        },
+        {
+          id: 2,
+          key: 'japanese',
+          name: '和室',
+          image: '',
+        },
+        {
+          id: 3,
+          key: 'entrance',
+          name: '玄関',
+          image: '',
+        },
+        {
+          id: 4,
+          key: 'porch',
+          name: 'ポーチ',
+          image: '',
+        },
+        {
+          id: 5,
+          key: 'garage',
+          name: 'ガレージ',
+          image: '',
+        },
+        {
+          id: 6,
+          key: 'living',
+          name: 'リビング',
+          image: '',
+        },
+        {
+          id: 7,
+          key: 'dining',
+          name: 'ダイニング',
+          image: '',
+        },
+        {
+          id: 8,
+          key: 'kitchen',
+          name: 'キッチン',
+          image: '',
+        },
+        {
+          id: 9,
+          key: 'living_dining',
+          name: 'リビングダイニング',
+          image: '',
+        },
+        {
+          id: 10,
+          key: 'living_dining_kitchen',
+          name: 'LDK',
+          image: '',
+        },
+        {
+          id: 11,
+          key: 'bathroom',
+          name: '浴室',
+          image: '',
+        },
+        {
+          id: 12,
+          key: 'toilet',
+          name: 'トイレ',
+          image: '',
+        },
+        {
+          id: 13,
+          key: 'washroom',
+          name: '洗面所',
+          image: '',
+        },
+        {
+          id: 14,
+          key: 'corridor',
+          name: '廊下',
+          image: '',
+        },
+        {
+          id: 15,
+          key: 'balcony',
+          name: 'バルコニー',
+          image: '',
+        },
+        {
+          id: 16,
+          key: 'tokonoma',
+          name: '床の間',
+          image: '',
+        },
+        {
+          id: 17,
+          key: 'engawa',
+          name: '縁側',
+          image: '',
+        },
+        {
+          id: 18,
+          key: 'loft',
+          name: '吹き抜け',
+          image: '',
+        },
+        {
+          id: 19,
+          key: 'storage',
+          name: '収納',
+          image: '',
+        },
+        {
+          id: 20,
+          key: 'earth_floor',
+          name: '土間',
+          image: '',
+        },
+      ],
+    },
+    {
+      id: 2,
+      key: 'STAIR',
+      icon: 'IconSwatchesOutline',
+      name: '階段',
+      items: [
+        { id: 1, name: '直階段', image: '' },
+        { id: 2, name: '折返し階段', image: '' },
+        { id: 3, name: 'かね折れ階段', image: '' },
+        { id: 4, name: 'らせん階段', image: '' },
+        { id: 5, name: 'Uターン階段', image: '' },
+        { id: 6, name: 'L型階段', image: '' },
+        { id: 7, name: '曲がり階段', image: '' },
+        { id: 8, name: '片持ち階段', image: '' },
+        { id: 9, name: '段違い階段', image: '' },
+        { id: 10, name: '踊り場付き階段', image: '' },
+        { id: 11, name: 'スケルトン階段', image: '' },
+        { id: 12, name: '二方向階段', image: '' },
+        { id: 13, name: 'ストレート階段', image: '' },
+        { id: 14, name: '箱階段', image: '' },
+        { id: 15, name: '交互踏板階段', image: '' },
+        { id: 16, name: '片廻り階段', image: '' },
+        { id: 17, name: '二層吹抜け階段', image: '' },
+      ],
+    },
+    {
+      id: 3,
+      key: 'FITTING',
+      icon: 'IconPaintRollerOutline',
+      name: '建具',
+      items: [
+        { id: 1, name: '洋-片開戸', image: '' },
+        { id: 2, name: '洋‐親子戸', image: '' },
+        { id: 3, name: '洋‐両開戸', image: '' },
+        { id: 4, name: '洋‐片引戸', image: '' },
+        { id: 5, name: '洋‐2枚片引戸', image: '' },
+        { id: 6, name: '洋‐3枚片引戸', image: '' },
+        { id: 7, name: '洋‐引込戸', image: '' },
+        { id: 8, name: '洋‐アウトセット引戸', image: '' },
+        { id: 9, name: '洋‐2枚引違戸', image: '' },
+        { id: 10, name: '洋‐3枚引違戸', image: '' },
+        { id: 11, name: '洋‐4枚引違戸', image: '' },
+        { id: 12, name: '洋‐2枚折戸', image: '' },
+        { id: 13, name: '洋‐4枚折戸', image: '' },
+        { id: 14, name: '洋‐6枚折戸', image: '' },
+        { id: 15, name: '洋‐8枚折戸', image: '' },
+        { id: 16, name: '和-片開戸　襖', image: '' },
+        { id: 17, name: '和‐親子戸　襖', image: '' },
+        { id: 18, name: '和‐両開戸　襖', image: '' },
+        { id: 19, name: '和‐片引戸　襖', image: '' },
+        { id: 20, name: '和‐2枚片引戸　襖', image: '' },
+        { id: 21, name: '和‐3枚片引戸　襖', image: '' },
+        { id: 22, name: '和‐引込戸　襖', image: '' },
+        { id: 23, name: '和‐2枚引違戸　襖', image: '' },
+        { id: 24, name: '和‐3枚引違戸　襖', image: '' },
+        { id: 25, name: '和‐4枚引違戸　襖', image: '' },
+        { id: 26, name: '和‐2枚引違天袋　襖', image: '' },
+        { id: 27, name: '和‐2枚引違地袋　襖', image: '' },
+        { id: 28, name: '和‐4枚引違天袋　襖', image: '' },
+        { id: 29, name: '和‐4枚引違地袋　襖', image: '' },
+        { id: 30, name: '和‐2枚引違戸　障子', image: '' },
+        { id: 31, name: '和‐3枚引違戸　障子', image: '' },
+        { id: 32, name: '和‐4枚引違戸　障子', image: '' },
+        { id: 33, name: '和‐2枚引違欄間　障子', image: '' },
+        { id: 34, name: '和‐2枚引違書院　障子', image: '' },
+        { id: 35, name: '和‐4枚引違書院　障子', image: '' },
+        { id: 36, name: '和‐2枚中連引違　内障子', image: '' },
+        { id: 37, name: '和‐3枚中連引違　内障子', image: '' },
+        { id: 38, name: '和‐4枚中連引違　内障子', image: '' },
+      ],
+    },
+    {
+      id: 4,
+      key: 'EQUIPMENT',
+      icon: 'IconEraserOutline',
+      name: '住宅機器',
+      items: [
+        { id: 1, name: 'キッチン I型 右シンク', image: '' },
+        { id: 2, name: 'キッチン I型 左シンク', image: '' },
+        { id: 3, name: 'キッチン L型 右シンク', image: '' },
+        { id: 4, name: 'キッチン L型 左シンク', image: '' },
+        { id: 5, name: 'ユニットバス0.75坪', image: '' },
+        { id: 6, name: 'ユニットバス1坪', image: '' },
+        { id: 7, name: 'ユニットバス1.25坪', image: '' },
+        { id: 8, name: '洗面台', image: '' },
+        { id: 9, name: '手洗器', image: '' },
+        { id: 10, name: '洋風便器', image: '' },
+        { id: 11, name: '和式便器', image: '' },
+        { id: 12, name: '洗濯パン', image: '' },
+        { id: 13, name: 'ガス給湯器', image: '' },
+        { id: 14, name: '灯油ボイラー', image: '' },
+        { id: 15, name: '電気温水器', image: '' },
+        { id: 16, name: 'エコキュート', image: '' },
+        { id: 17, name: '壁掛けエアコン', image: '' },
+        { id: 18, name: '天井埋込エアコン', image: '' },
+      ],
+    },
+    {
+      id: 5,
+      key: 'ELECTRICAL',
+      icon: 'IconEraserOutline',
+      name: '電気',
+      items: [
+        { id: 1, name: '給湯器リモコン', image: '' },
+        { id: 2, name: 'インターフォン', image: '' },
+        { id: 3, name: '分電盤', image: '' },
+        { id: 4, name: '防災無線', image: '' },
+        { id: 5, name: '1口コンセント', image: '' },
+        { id: 6, name: '2口コンセント', image: '' },
+        { id: 7, name: 'アース付コンセント', image: '' },
+        { id: 8, name: 'エアコンコンセント', image: '' },
+        { id: 9, name: '防水コンセント', image: '' },
+        { id: 10, name: 'テレビコンセント', image: '' },
+        { id: 11, name: '電話コンセント', image: '' },
+        { id: 12, name: 'インターネットコンセント', image: '' },
+        { id: 12, name: '天井付け照明器具', image: '' },
+        { id: 12, name: 'ダウン照明器具', image: '' },
+        { id: 12, name: 'ブラケット照明器具', image: '' },
+        { id: 12, name: 'ボタン数(1)', image: '' },
+        { id: 12, name: 'ボタン数(2)', image: '' },
+        { id: 12, name: 'ボタン数(3)', image: '' },
+        { id: 12, name: 'ボタン数(4)', image: '' },
+      ],
+    },
+    {
+      id: 6,
+      key: 'VENTILATION',
+      icon: 'IconEraserOutline',
+      name: '換気設備',
+      items: [
+        { id: 1, name: '壁排気ファンφ100', image: '' },
+        { id: 1, name: 'レンジフード排気φ150', image: '' },
+        { id: 1, name: '天井排気ファン', image: '' },
+        { id: 1, name: '全熱交換器', image: '' },
+        { id: 1, name: '壁排気ファンφ100', image: '' },
+        { id: 1, name: '壁排気ファンφ100', image: '' },
+      ],
+    },
+  ];
+
+  const handleRoomClick = (room: RoomType) => {
+    console.log('Room clicked:', room);
+    // Toggle: if already selected, deselect it
+    const newRoomType = selectedRoomType?.key === room.key ? null : room;
+    setSelectedRoomType(newRoomType);
+    setSelectedDoorType(null); // Clear door selection
+    // Always call callback to notify parent of state change (including deselection)
+    if (onDrawRoom) {
+      onDrawRoom(newRoomType);
+    }
+  };
+
+  const handleDoorClick = (doorType: string) => {
+    console.log('Door clicked:', doorType);
+    // Toggle: if already selected, deselect it
+    const newDoorType = selectedDoorType === doorType ? null : doorType;
+    setSelectedDoorType(newDoorType);
+    setSelectedRoomType(null); // Clear room selection
+    // Always call callback to notify parent of state change (including deselection)
+    if (onDrawDoor) {
+      onDrawDoor(newDoorType);
+    }
+  };
+
+  return (
+    <div className='border-light-grey relative border-r'>
+      <div className='border-light-grey flex h-12 items-center overflow-x-hidden overflow-y-auto border-b'>
+        <Input
+          type='text'
+          className={cn(
+            'h-10 text-sm placeholder:text-foreground border-background shadow-none border-0 pl-10 rounded-none'
+          )}
+          placeholder='Search'
+        />
+      </div>
+      <ScrollArea className='h-[calc(100vh-21.6rem)]'>
+        <div className='px-1 pt-1 pb-2'>
+          <Accordion
+            type='single'
+            collapsible
+            className='w-full'
+            defaultValue='item-1'
+          >
+            {sidebarLeftData.map((menu) => (
+              <AccordionItem
+                key={`sidebar-left-${menu.id}`}
+                value={`item-${menu.id}`}
+                className='border-none py-1'
+              >
+                <AccordionTrigger className='data-[state=open]:bg-primary hover:bg-primary flex h-10 items-center py-0 pr-4 pl-2 text-base hover:text-white hover:no-underline data-[state=open]:text-white'>
+                  <div className='flex items-center'>
+                    <span className='ml-2'>{menu.name}</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className='flex flex-col gap-2 pt-1 pb-0 text-balance'>
+                  <div className='grid grid-cols-2 gap-0.5'>
+                    {menu.items.map((item) => {
+                      const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
+                      const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
+                      const isDoorSelected = selectedDoorType === item.name;
+                      const isSelected = menu.key === 'ROOM' ? isRoomSelected : isDoorSelected;
+                      
+                      return (
+                        <Button
+                          key={`sidebar-left-${item.id}`}
+                          className={cn(
+                            'flex h-auto w-full border py-2 text-xs shadow-none hover:border',
+                            isSelected 
+                              ? 'border-primary bg-blue-50' 
+                              : 'border-white bg-white hover:border-primary hover:bg-white'
+                          )}
+                          variant='default'
+                          onClick={() => {
+                            if (menu.key === 'ROOM' && 'key' in item) {
+                              handleRoomClick(item as RoomType);
+                            } else if (menu.key === 'FITTING') {
+                              handleDoorClick(item.name);
+                            }
+                          }}
+                        >
+                          <div className='flex flex-col items-center justify-center'>
+                            {item.image && (
+                              <img
+                                src={item.image}
+                                alt=''
+                                className='h-[3.8rem]'
+                              />
+                            )}
+                            <span className='text-foreground text-center whitespace-pre-line'>
+                              {item.name}
+                            </span>
+                          </div>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      </ScrollArea>
+    </div>
+  );
+};
+export default SidebarLeft;

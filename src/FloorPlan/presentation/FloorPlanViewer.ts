@@ -1,0 +1,910 @@
+import Konva from 'konva';
+import * as THREE from 'three';
+import { EventManager } from '../core/EventManager';
+import { Stage } from '../core/Stage';
+import { GridHelper } from './helpers/GridHelper';
+import { WallRenderer } from './renderers/WallRenderer';
+import { WindowRenderer } from './renderers/WindowRenderer';
+import { OpeningRenderer } from './renderers/OpeningRenderer';
+import { FurnitureRenderer } from './renderers/FurnitureRenderer';
+import { DimensionHelper } from './helpers/DimensionHelper';
+import { ViewerConfig } from '../constants/ViewerConfig';
+import { EventBus } from '../core/EventBus';
+import { RoomRenderer } from './renderers/RoomRenderer';
+import { RoomData, Point } from '../types';
+import {
+  RoomDrawHelper,
+  DrawMode,
+  CreatedRoomPayload,
+} from './helpers/RoomDrawHelper';
+import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper';
+import { FloorPlan } from '../domain/models/FloorPlan';
+import { MathUtils } from '../utils/MathUtils';
+
+const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
+
+interface FloorData {
+  transform: number[];
+  [key: string]: unknown;
+}
+
+interface RawWall {
+  id: string;
+  transform: unknown;
+  dimensions: number[];
+  [key: string]: unknown;
+}
+
+interface RawDoor {
+  transform: unknown;
+  dimensions: number[];
+  [key: string]: unknown;
+}
+
+interface RawWindow {
+  transform: unknown;
+  dimensions: number[];
+  [key: string]: unknown;
+}
+
+interface RawOpening {
+  transform: unknown;
+  dimensions: number[];
+  [key: string]: unknown;
+}
+
+interface RawFurniture {
+  transform: unknown;
+  dimensions: number[];
+  category?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+interface FloorPlanData {
+  rooms: RoomData[];
+  walls?: RawWall[];
+  doors?: RawDoor[];
+  windows?: RawWindow[];
+  openings?: RawOpening[];
+  objects?: RawFurniture[];
+  floors?: FloorData[];
+  [key: string]: unknown;
+}
+
+interface Groups {
+  rooms: Konva.Group;
+  walls: Konva.Group;
+  doors: Konva.Group;
+  windows: Konva.Group;
+  openings: Konva.Group;
+  furniture: Konva.Group;
+  dimension: Konva.Group;
+  AIDetect: Konva.Group;
+}
+
+interface StageConfig {
+  width: number;
+  height: number;
+  draggable: boolean;
+}
+
+export class FloorPlanViewer {
+  private eventBus: EventBus;
+  private container: HTMLElement;
+  private stage: Konva.Stage | null;
+  private data: FloorPlanData | null;
+  private gridHelper: GridHelper | null;
+  private floorPlanGroup: Konva.Group | null;
+  private aiDetectGroup: Konva.Group | null;
+  private groups: Groups;
+  private wallRenderer: WallRenderer | null;
+  private roomRenderer: RoomRenderer | null;
+  private roomDrawHelper: RoomDrawHelper | null;
+  private doorDrawHelper: DoorDrawHelper | null;
+  private windowRenderer: WindowRenderer | null;
+  private openingRenderer: OpeningRenderer | null;
+  private furnitureRenderer: FurnitureRenderer | null;
+  private dimensionHelper: DimensionHelper | null;
+  private floorPlan: FloorPlan | null = null;
+  private eventManager: EventManager | null;
+  private globalRotation: number | null;
+  private currentScale: number;
+  private scale: number;
+  private mainLayer: Konva.Layer | null;
+  private nodeMoveListener: (() => void) | null = null; // ← THÊM MỚI: Lưu reference của listener
+  private resizeObserver: ResizeObserver | null = null; // ← THÊM MỚI: ResizeObserver
+
+  constructor(container: HTMLElement) {
+    this.eventBus = EventBus.getInstance();
+    this.container = container;
+    this.stage = null;
+    this.data = null;
+    this.gridHelper = null;
+    this.floorPlanGroup = null;
+    this.aiDetectGroup = null;
+    this.groups = {} as Groups;
+    this.wallRenderer = null;
+    this.roomRenderer = null;
+    this.roomDrawHelper = null;
+    this.doorDrawHelper = null;
+    this.windowRenderer = null;
+    this.openingRenderer = null;
+    this.furnitureRenderer = null;
+    this.dimensionHelper = null;
+    this.eventManager = null;
+    this.globalRotation = null;
+    this.currentScale = 1;
+    this.scale = METERS_TO_PIXELS;
+    this.mainLayer = null;
+
+    // Debug: Log zoom config
+    // console.log('FloorPlanViewer: Zoom config loaded:', {
+    //   STEP_PERCENTAGE: ViewerConfig.ZOOM.STEP_PERCENTAGE,
+    //   MIN_SCALE: ViewerConfig.ZOOM.MIN_SCALE,
+    //   MAX_SCALE: ViewerConfig.ZOOM.MAX_SCALE
+    // });
+
+    this.init();
+    this.addStageClickListener();
+    this.setupResizeObserver();
+  }
+
+  private init(): void {
+    const stageConfig: StageConfig = {
+      width: this.container.clientWidth,
+      height: this.container.clientHeight,
+      draggable: true,
+    };
+
+    const stage = new Stage(this.container.id, stageConfig);
+    this.stage = stage.getStage();
+    this.gridHelper = new GridHelper(this.stage);
+    this.eventManager = new EventManager(this.stage);
+    this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
+    this.stage.add(this.mainLayer);
+
+    this.floorPlanGroup = new Konva.Group({
+      name: 'floorPlanGroup',
+      scaleX: this.scale,
+      scaleY: -this.scale,
+    });
+
+    this.aiDetectGroup = new Konva.Group({ name: 'aiDetectGroup' });
+
+    // Create sub-groups
+    this.groups = {
+      rooms: new Konva.Group({ name: 'roomsGroup', listening: true }),
+      walls: new Konva.Group({ name: 'wallsGroup' }),
+      doors: new Konva.Group({ name: 'doorsGroup' }),
+      windows: new Konva.Group({ name: 'windowsGroup' }),
+      openings: new Konva.Group({ name: 'openingsGroup' }),
+      furniture: new Konva.Group({ name: 'furnitureGroup' }),
+      dimension: new Konva.Group({ name: 'dimensionGroup' }),
+      AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
+    };
+
+    // Add all sub-groups to the main floor plan group
+    this.floorPlanGroup.add(this.groups.rooms);
+    this.floorPlanGroup.add(this.groups.walls);
+    this.floorPlanGroup.add(this.groups.doors);
+    this.floorPlanGroup.add(this.groups.windows);
+    this.floorPlanGroup.add(this.groups.openings);
+    this.floorPlanGroup.add(this.groups.furniture);
+    this.aiDetectGroup.add(this.groups.AIDetect);
+
+    // Dimension group được thêm vào mainLayer (không bị scaleY = -1)
+    this.mainLayer.add(this.groups.dimension);
+    this.mainLayer.add(this.floorPlanGroup);
+    this.mainLayer.add(this.aiDetectGroup);
+
+    // Khởi tạo DimensionHelper với floorPlanGroup reference
+    this.dimensionHelper = new DimensionHelper(
+      this.stage,
+      this.groups.dimension
+    );
+    this.dimensionHelper.setScale(this.scale);
+    this.dimensionHelper.floorPlanGroup = this.floorPlanGroup;
+
+    this.setupWheelEvent();
+    this.setupTransformEvent();
+  }
+
+  private setupWheelEvent(): void {
+    this.stage?.on('wheel', (e) => {
+      e.evt.preventDefault();
+      const oldScale = this.stage!.scaleX();
+      const pointer = this.stage!.getPointerPosition();
+
+      if (!pointer) return;
+
+      const mousePointTo = {
+        x: (pointer.x - this.stage!.x()) / oldScale,
+        y: (pointer.y - this.stage!.y()) / oldScale,
+      };
+
+      // Use ViewerConfig.ZOOM.FACTOR instead of hard-coded 1.05
+      const factor = ViewerConfig.ZOOM.FACTOR;
+      let newScale = e.evt.deltaY > 0 ? oldScale * factor : oldScale / factor;
+
+      // Apply MIN/MAX scale limits
+      newScale = Math.max(
+        ViewerConfig.ZOOM.MIN_SCALE,
+        Math.min(ViewerConfig.ZOOM.MAX_SCALE, newScale)
+      );
+      this.currentScale = newScale;
+      this.stage!.scale({ x: newScale, y: newScale });
+
+      const newPos = {
+        x: pointer.x - mousePointTo.x * newScale,
+        y: pointer.y - mousePointTo.y * newScale,
+      };
+      this.stage!.position(newPos);
+      this.stage!.batchDraw();
+      this.currentScale = newScale;
+
+      // Redraw grid after zoom
+      this.gridHelper?.drawGrid();
+
+      // Update dimension scale immediately after zoom
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(newScale);
+      }
+
+      // Emit zoom event để update UI
+      this.eventBus.emit('zoom-changed', {
+        scale: newScale,
+        percentage: Math.round(newScale * 100),
+      });
+    });
+  }
+
+  private setupTransformEvent(): void {
+    this.stage?.on('transformend', () => {
+      this.currentScale = this.stage!.scaleX();
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(this.currentScale);
+      }
+    });
+  }
+
+  private setupResizeObserver(): void {
+    if (!this.container) return;
+
+    this.resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (this.stage && width > 0 && height > 0) {
+          this.stage.size({ width, height });
+          this.stage.batchDraw();
+
+          // Redraw grid after resize
+          this.gridHelper?.drawGrid();
+
+          // console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
+        }
+      }
+    });
+
+    this.resizeObserver.observe(this.container);
+  }
+
+  loadData(flattenedData: FloorPlanData): void {
+    this.data = flattenedData;
+  }
+
+  updateData(newData: FloorPlanData): void {
+    // Clear all existing shapes from their groups
+    Object.values(this.groups).forEach((group) => group.destroyChildren());
+
+    // Reset renderers if they were initialized
+    this.wallRenderer = null;
+    this.windowRenderer = null;
+    this.openingRenderer = null;
+    this.furnitureRenderer = null;
+    this.roomRenderer = null;
+
+    // Load the new data
+    this.loadData(newData);
+    // Re-render everything
+    this.render(true);
+    // console.log('FloorPlanViewer: Data updated and re-rendered.')
+  }
+
+  private addStageClickListener(): void {
+    this.stage?.on('click', (e) => {
+      if (e.target === this.stage) {
+        // Only clear selection if not currently drawing a room
+        if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+          // console.log('Empty stage area clicked, clearing selection.')
+          this.roomRenderer?.clearSelection();
+        } else {
+          // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
+        }
+        if (!this.doorDrawHelper) {
+          this.openingRenderer?.clearSelection();
+        }
+      }
+    });
+  }
+
+  render(isUpdate: boolean = false): void {
+    if (!this.data) {
+      console.warn('No data loaded for rendering.');
+      return;
+    }
+
+    this.handleAlignmentFromFloors(this.data);
+    console.log("floorPlan is: ", this.floorPlan)
+    this.roomRenderer = new RoomRenderer(
+      this.data.rooms,
+      this.groups.rooms,
+      this.eventBus,
+      this.scale,
+      this.floorPlan || undefined
+    );
+    this.roomRenderer.drawAll();
+
+    // Render openings (doors, windows)
+    // console.log('🚪 FloorPlanViewer: Checking openings data:', {
+    //   hasOpenings: !!(this.data.openings),
+    //   openingsLength: this.data.openings?.length || 0,
+    //   openings: this.data.openings
+    // })
+    // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
+
+    if (this.data.openings && this.data.openings.length > 0) {
+      if (!this.openingRenderer) {
+        // Chỉ tạo OpeningRenderer lần đầu
+        this.openingRenderer = new OpeningRenderer(
+          this.data.openings,
+          this.groups.openings,
+          this.eventBus,
+          this.scale
+        );
+        this.openingRenderer.drawAll();
+      } else {
+        // Nếu đã có OpeningRenderer, chỉ render door mới
+        // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+        this.openingRenderer.drawAll();
+      }
+    }
+
+    // Enable room dragging if not currently drawing
+    if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+      this.roomRenderer.enableRoomDragging();
+    }
+
+    if (!isUpdate) {
+      this.fitToScreen();
+    } else {
+      this.stage?.batchDraw();
+    }
+
+    this.setupDimensionHelper();
+
+    // Xóa listener cũ nếu tồn tại để tránh memory leak
+    if (this.nodeMoveListener) {
+      this.eventBus.off('node-move', this.nodeMoveListener);
+    }
+
+    // Tạo listener mới và lưu reference
+    this.nodeMoveListener = () => {
+      this.dimensionHelper?.updateDimensions();
+    };
+
+    this.eventBus.on('node-move', this.nodeMoveListener);
+  }
+
+  private setupDimensionHelper(): void {
+    if (!this.dimensionHelper) return;
+
+    this.dimensionHelper.wallGroup = this.groups.walls;
+    this.dimensionHelper.furnitureGroup = this.groups.furniture;
+    this.dimensionHelper.floorPlanGroup = this.floorPlanGroup!;
+    this.dimensionHelper.roomGroup = this.groups.rooms;
+
+    // if (this.wallRenderer) {
+    //   this.dimensionHelper.setWallRenderer(this.wallRenderer)
+    //   this.wallRenderer.setWallSelectCallback((wallId: string) => {
+    //     this.createWallDimensions(wallId)
+    //   })
+    // }
+    this.setupDimensionUpdateListeners();
+  }
+
+  private setupDimensionUpdateListeners(): void {
+    this.stage?.on('transformend', () => {
+      if (this.dimensionHelper?.getVisibility()) {
+        setTimeout(() => {
+          this.dimensionHelper?.updateDimensions();
+        }, 100);
+      }
+    });
+
+    this.stage?.on('dragend', () => {
+      if (this.dimensionHelper?.getVisibility()) {
+        setTimeout(() => {
+          this.dimensionHelper?.updateDimensions();
+        }, 100);
+      }
+    });
+
+    if (this.wallRenderer) {
+      this.stage?.on('wallsUpdated', () => {
+        if (this.dimensionHelper?.getVisibility()) {
+          setTimeout(() => {
+            this.dimensionHelper?.updateDimensions();
+          }, 100);
+        }
+      });
+    }
+  }
+
+  private handleAlignmentFromFloors(data: FloorPlanData): void {
+    if (data?.floors && data.floors[0]) {
+      const floor = data.floors[0];
+      const rotation = MathUtils.getRotationFromMatrix(floor.transform);
+      this.globalRotation = rotation;
+    } else {
+      this.globalRotation = 0;
+    }
+  }
+
+  fitToScreen(): void {
+    if (!this.floorPlanGroup || !this.stage) return;
+
+    setTimeout(() => {
+      const bbox = this.floorPlanGroup!.getClientRect();
+      if (bbox.width === 0 || bbox.height === 0) {
+        // console.warn('FloorPlanViewer: Bounding box has zero width or height, cannot fit to screen.')
+        return;
+      }
+
+      const containerWidth = this.stage!.width();
+      const containerHeight = this.stage!.height();
+
+      const padding = 100;
+      const scaleX = containerWidth / (bbox.width + padding);
+      const scaleY = containerHeight / (bbox.height + padding);
+      const scale = Math.min(scaleX, scaleY, 1.8);
+
+      this.stage!.scale({ x: scale, y: scale });
+      this.currentScale = scale;
+
+      const centerX =
+        (containerWidth - bbox.width * scale) / 2 - bbox.x * scale;
+      const centerY =
+        (containerHeight - bbox.height * scale) / 2 - bbox.y * scale;
+
+      this.stage!.position({ x: centerX, y: centerY });
+      this.stage!.batchDraw();
+      this.gridHelper?.drawGrid();
+
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(scale);
+      }
+    }, 50);
+  }
+
+  newMatrix(matrixArray: number[]): number[] {
+    const originalMatrix = new THREE.Matrix4().fromArray(matrixArray);
+    const rotationMatrix = new THREE.Matrix4();
+
+    if (this.globalRotation !== null) {
+      const angleInRadians = THREE.MathUtils.degToRad(this.globalRotation);
+      rotationMatrix.makeRotationZ(angleInRadians);
+    }
+
+    const newMatrix = new THREE.Matrix4();
+    newMatrix.multiplyMatrices(rotationMatrix, originalMatrix);
+    return newMatrix.toArray();
+  }
+
+  drawWallChangeStatus(): void {
+    //this.wallRenderer?.setCreateWallChangeStatus()
+  }
+
+  // Dimension methods
+  toggleDimensions(): void {
+    this.dimensionHelper?.toggle();
+  }
+
+  showDimensions(): void {
+    this.dimensionHelper?.show();
+  }
+
+  hideDimensions(): void {
+    this.dimensionHelper?.hide();
+  }
+
+  getDimensionHelper(): DimensionHelper | null {
+    return this.dimensionHelper;
+  }
+
+  setDimensionColors(lineColor: string, textColor: string): void {
+    this.dimensionHelper?.setColors(lineColor, textColor);
+  }
+
+  setDimensionFontSize(fontSize: number): void {
+    this.dimensionHelper?.setFontSize(fontSize);
+  }
+
+  setDimensionOffset(distance: number): void {
+    this.dimensionHelper?.setOffsetDistance(distance);
+  }
+
+  setGlobalDimensionOffset(distance: number): void {
+    this.dimensionHelper?.setGlobalOffsetDistance(distance);
+  }
+
+  refreshDimensions(): void {
+    if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+      this.dimensionHelper.updateDimensions();
+    }
+  }
+
+  createWallDimensions(wallId: string): void {
+    this.dimensionHelper?.createSelectedWallDimensions(wallId);
+  }
+
+  clearWallDimensions(): void {
+    this.dimensionHelper?.clearSelectedWallDimensions();
+  }
+
+  /**
+   * Cập nhật đơn vị đo của lưới (mm per cell)
+   */
+  setGridUnit(unit: number): void {
+    this.gridHelper?.setGridUnit(unit);
+  }
+
+  /**
+   * Lấy đơn vị đo hiện tại (mm per cell)
+   */
+  getGridUnit(): number {
+    return this.gridHelper?.getGridUnit() || ViewerConfig.GRID.DEFAULT_MODULE;
+  }
+
+  /**
+   * Zoom methods với step cố định
+   */
+  zoomIn(): void {
+    if (!this.stage) return;
+    const currentScale = this.stage.scaleX();
+    const stepPercentage = ViewerConfig.ZOOM.STEP_PERCENTAGE;
+    const currentPercentage = Math.round(currentScale * 100);
+    const newPercentage = Math.min(
+      ViewerConfig.ZOOM.MAX_SCALE * 100,
+      currentPercentage + stepPercentage
+    );
+    const newScale = newPercentage / 100;
+
+    // console.log(`Zoom In: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} + ${stepPercentage} = ${newPercentage}`)
+
+    this.setZoom(newScale);
+  }
+
+  zoomOut(): void {
+    if (!this.stage) return;
+    const currentScale = this.stage.scaleX();
+    const stepPercentage = ViewerConfig.ZOOM.STEP_PERCENTAGE;
+    const currentPercentage = Math.round(currentScale * 100);
+    const newPercentage = Math.max(
+      ViewerConfig.ZOOM.MIN_SCALE * 100,
+      currentPercentage - stepPercentage
+    );
+    const newScale = newPercentage / 100;
+
+    // console.log(`Zoom Out: ${currentPercentage}% → ${newPercentage}%`)
+    // console.log(`STEP_PERCENTAGE: ${stepPercentage}, Calculation: ${currentPercentage} - ${stepPercentage} = ${newPercentage}`)
+
+    this.setZoom(newScale);
+  }
+
+  zoomReset(): void {
+    this.setZoom(1.0);
+  }
+
+  zoomToFit(): void {
+    this.fitToScreen();
+  }
+
+  setZoom(scale: number): void {
+    if (!this.stage) return;
+    const center = {
+      x: this.stage.width() / 2,
+      y: this.stage.height() / 2,
+    };
+    const oldScale = this.stage.scaleX();
+    const mousePointTo = {
+      x: (center.x - this.stage.x()) / oldScale,
+      y: (center.y - this.stage.y()) / oldScale,
+    };
+    this.stage.scale({ x: scale, y: scale });
+    const newPos = {
+      x: center.x - mousePointTo.x * scale,
+      y: center.y - mousePointTo.y * scale,
+    };
+    this.stage.position(newPos);
+    this.stage.batchDraw();
+    this.currentScale = scale;
+
+    // Redraw grid after zoom
+    this.gridHelper?.drawGrid();
+
+    // Update dimensions if visible
+    if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+      this.dimensionHelper.updateDimensionScale(scale);
+    }
+
+    // Emit zoom event để update UI
+    this.eventBus.emit('zoom-changed', {
+      scale,
+      percentage: Math.round(scale * 100),
+    });
+  }
+
+  getZoom(): number {
+    return this.stage?.scaleX() || 1.0;
+  }
+
+  destroy(): void {
+    // Xóa node-move listener để tránh memory leak
+    if (this.nodeMoveListener) {
+      this.eventBus.off('node-move', this.nodeMoveListener);
+      this.nodeMoveListener = null;
+    }
+
+    // Cleanup ResizeObserver
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+
+    this.dimensionHelper?.hideDimensions();
+    this.stage?.destroy();
+
+    // Cleanup các renderers
+    this.roomRenderer = null;
+    this.wallRenderer = null;
+    this.windowRenderer = null;
+    this.openingRenderer = null;
+    this.furnitureRenderer = null;
+    this.dimensionHelper = null;
+    this.roomDrawHelper = null;
+
+    // console.log('FloorPlanViewer destroyed and listeners cleaned up')
+  }
+
+  // ========== ROOM DRAWING METHODS ==========
+
+  /**
+   * Set FloorPlan model reference
+   */
+  public setFloorPlan(floorPlan: FloorPlan): void {
+    this.floorPlan = floorPlan;
+    // Cập nhật FloorPlan cho RoomRenderer nếu đã được tạo
+    if (this.roomRenderer) {
+      (this.roomRenderer as any).floorPlan = floorPlan;
+    }
+  }
+
+  /**
+   * Enable room drawing mode
+   */
+  public enableRoomDrawing(
+    mode: DrawMode = DrawMode.DRAG,
+    roomType?: any
+  ): void {
+    // console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
+
+    // Lazy initialize RoomDrawHelper
+    if (!this.roomDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error(
+          'Cannot initialize RoomDrawHelper: stage/layers not ready'
+        );
+        return;
+      }
+
+      this.roomDrawHelper = new RoomDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+
+      // Listen for room drawn events
+      this.eventBus.on('room-drawn', (payload: CreatedRoomPayload) => {
+        this.handleRoomDrawn(payload);
+      });
+
+      // console.log('RoomDrawHelper initialized')
+    }
+
+    // Set room type if provided
+    if (roomType) {
+      this.roomDrawHelper.setRoomType(roomType);
+    }
+
+    // Disable stage dragging and room dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+
+    this.roomDrawHelper.enable(mode);
+  }
+
+  /**
+   * Disable room drawing mode
+   */
+  public disableRoomDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling room drawing mode')
+    this.roomDrawHelper?.disable();
+
+    // Re-enable stage dragging and room dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
+
+  /**
+   * Set drawing mode
+   */
+  public setDrawMode(mode: DrawMode): void {
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable();
+      this.roomDrawHelper.enable(mode);
+    }
+  }
+
+  /**
+   * Get current drawing mode
+   */
+  public getDrawMode(): DrawMode {
+    return this.roomDrawHelper?.getCurrentMode() || DrawMode.NONE;
+  }
+
+  /**
+   * Finish drawing (for point mode)
+   */
+  public finishDrawing(): void {
+    this.roomDrawHelper?.finishDrawing();
+  }
+
+  // ========== DOOR DRAWING METHODS ==========
+
+  /**
+   * Enable door drawing mode
+   */
+  public enableDoorDrawing(doorType?: any): void {
+    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+
+    // Lazy initialize DoorDrawHelper
+    if (!this.doorDrawHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error(
+          'Cannot initialize DoorDrawHelper: stage/layers not ready'
+        );
+        return;
+      }
+
+      this.doorDrawHelper = new DoorDrawHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+
+      // Listen for door created events
+      this.eventBus.on('door-created', (payload: CreatedDoorPayload) => {
+        this.handleDoorCreated(payload);
+      });
+
+      // console.log('DoorDrawHelper initialized')
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable();
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+
+    // Enable door drawing
+    this.doorDrawHelper.enableDoorDrawing(doorType);
+
+    // console.log('Door drawing mode enabled')
+  }
+
+  /**
+   * Disable door drawing mode
+   */
+  public disableDoorDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling door drawing mode')
+
+    if (this.doorDrawHelper) {
+      this.doorDrawHelper.disableDoorDrawing();
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
+
+  /**
+   * Handle door created event
+   */
+  private handleDoorCreated(payload: CreatedDoorPayload): void {
+    // console.log('FloorPlanViewer: Door created event received', payload)
+
+    // Re-render to show the new door
+    this.render(true);
+  }
+
+  /**
+   * Cancel current drawing
+   */
+  public cancelDrawing(): void {
+    this.roomDrawHelper?.cancelDrawing();
+  }
+
+  /**
+   * Undo last point (for point mode)
+   */
+  public undoLastPoint(): void {
+    this.roomDrawHelper?.undoLastPoint();
+  }
+
+  /**
+   * Check if currently drawing
+   */
+  public isDrawing(): boolean {
+    return this.roomDrawHelper?.isCurrentlyDrawing() || false;
+  }
+
+  /**
+   * Get current points count
+   */
+  public getCurrentPointsCount(): number {
+    return this.roomDrawHelper?.getPointsCount() || 0;
+  }
+
+  /**
+   * Get room draw helper instance
+   */
+  public getRoomDrawHelper(): RoomDrawHelper | null {
+    return this.roomDrawHelper;
+  }
+
+  /**
+   * Handle room drawn event
+   */
+  private handleRoomDrawn(payload: CreatedRoomPayload): void {
+    // console.log('FloorPlanViewer: Room drawn', payload)
+    this.eventBus.emit('room-created', payload);
+  }
+}
+
+// Re-export DrawMode, CreatedRoomPayload và CreatedDoorPayload để sử dụng trong components
+export { DrawMode };
+export type { CreatedRoomPayload, CreatedDoorPayload };

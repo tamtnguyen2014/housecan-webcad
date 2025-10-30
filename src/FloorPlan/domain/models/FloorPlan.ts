@@ -1,0 +1,666 @@
+// src/modules/FloorPlan/models/FloorPlan.ts
+import { Room } from './Room';
+import * as THREE from 'three';
+import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
+import { ArchitecturalElement } from './ArchitecturalElement';
+import { RawRoomData } from '../../types';
+import { JsonData, FlattenedData, Delta } from '../../types/Data';
+import { Wall } from './RoomElements';
+import { MathUtils } from '../../utils/MathUtils';
+import { EventBus } from '../../core/EventBus';
+
+export class FloorPlan {
+  private eventBus: EventBus;
+  rooms: Room[];
+  openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
+  version: string | null;
+
+  constructor() {
+    this.eventBus = EventBus.getInstance();
+    this.rooms = [];
+    this.openings = [];
+    this.version = null;
+  }
+
+  static fromJson(jsonData: JsonData): FloorPlan {
+    const plan = new FloorPlan();
+    plan.version = jsonData.version;
+    const floor = jsonData.rooms ? jsonData.rooms[0].floors[0] : null;
+    const rotation = MathUtils.getRotationFromMatrix(floor.transform);
+    console.log(rotation);
+    plan.rooms = jsonData.rooms
+      ? jsonData.rooms.map((roomData) => {
+          return new Room(roomData, rotation);
+        })
+      : [];
+    return plan;
+  }
+
+  getRoomById(roomId: string): Room | undefined {
+    return this.rooms.find((r) => r.id === roomId);
+  }
+
+  mergeRooms(
+    roomAId: string,
+    roomBId: string,
+    newRoomName: string = 'Merged Room'
+  ): Room | null {
+    const roomA = this.getRoomById(roomAId);
+    const roomB = this.getRoomById(roomBId);
+
+    if (
+      !roomA ||
+      !roomB ||
+      roomA.status === 'cancelled' ||
+      roomB.status === 'cancelled'
+    ) {
+      console.error(
+        'Cannot merge: One or both rooms not found or already cancelled.'
+      );
+      return null;
+    }
+
+    roomA.status = 'cancelled';
+    roomB.status = 'cancelled';
+
+    const combinedElementsData: RawRoomData = {
+      walls: [...roomA.walls, ...roomB.walls].map((e) => ({
+        ...e,
+        transform: e.transform.toArray(),
+      })),
+      doors: [...roomA.doors, ...roomB.doors].map((e) => ({
+        ...e,
+        transform: e.transform.toArray(),
+      })),
+      windows: [...roomA.windows, ...roomB.windows].map((e) => ({
+        ...e,
+        transform: e.transform.toArray(),
+      })),
+      openings: [...roomA.openings, ...roomB.openings].map((e) => ({
+        ...e,
+        transform: e.transform.toArray(),
+      })),
+      objects: [...roomA.furniture, ...roomB.furniture].map((e) => ({
+        ...e,
+        transform: e.transform.toArray(),
+      })),
+      floors: [
+        {
+          polygonCorners: [
+            ...roomA.displayPolygon.map((p: THREE.Vector2) => [p.x, p.y, 0]),
+            ...roomB.displayPolygon.map((p: THREE.Vector2) => [p.x, p.y, 0]),
+          ],
+        },
+      ],
+      sections: [{ label: newRoomName }], // Set the new room name
+      story: roomA.story, // Assume same story
+    };
+
+    const newRoom = new Room(combinedElementsData, roomA.rotation);
+    newRoom.status = 'active'; // The merged room is active
+    this.rooms.push(newRoom);
+
+    console.log(
+      `Merged room "${roomA.name}" and "${roomB.name}" into "${newRoom.name}" (ID: ${newRoom.id})`
+    );
+    console.log(
+      `Old rooms "${roomA.name}" (ID: ${roomA.id}) and "${roomB.name}" (ID: ${roomB.id}) marked as cancelled.`
+    );
+
+    return newRoom;
+  }
+  rotateRoom(
+    roomId: string,
+    rotation: {
+      angle: number;
+      center?: { x: number; y: number; z?: number };
+      axis?: 'x' | 'y' | 'z';
+    }
+  ): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
+    }
+
+    const angle = rotation.angle;
+    const center = rotation.center
+      ? new THREE.Vector3(
+          rotation.center.x,
+          rotation.center.y,
+          rotation.center.z || 0
+        )
+      : undefined;
+    const axis = rotation.axis || 'z';
+
+    room.rotate(angle, center, axis);
+    console.log(
+      `Room "${room.name}" (ID: ${roomId}) rotated by ${((angle * 180) / Math.PI).toFixed(2)}° around ${axis}-axis`
+    );
+  }
+
+  /**
+   * Xoay element đơn lẻ trong một room
+   * @param roomId - ID của room chứa element
+   * @param elementId - ID của element cần xoay
+   * @param rotation - Thông tin xoay
+   */
+  rotateElement(
+    roomId: string,
+    elementId: string,
+    rotation: {
+      angle: number;
+      center?: { x: number; y: number; z?: number };
+      axis?: 'x' | 'y' | 'z';
+    }
+  ): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
+    }
+
+    const element = room.getAllElements().find((el) => el.id === elementId);
+    if (!element) {
+      console.error(
+        `Element with ID ${elementId} not found in room ${roomId}.`
+      );
+      return;
+    }
+
+    const angle = rotation.angle;
+    const center = rotation.center
+      ? new THREE.Vector3(
+          rotation.center.x,
+          rotation.center.y,
+          rotation.center.z || 0
+        )
+      : undefined;
+    const axis = rotation.axis || 'z';
+
+    element.rotate(angle, center, axis);
+    console.log(
+      `Element ${elementId} in room "${room.name}" rotated by ${((angle * 180) / Math.PI).toFixed(2)}° around ${axis}-axis`
+    );
+  }
+  moveRoom(roomId: string, delta: Delta): void {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
+    }
+
+    const deltaVector = new THREE.Vector3(delta.x, delta.y, delta.z || 0);
+    room.move(deltaVector);
+    console.log(
+      `Room "${room.name}" (ID: ${roomId}) moved by (${delta.x}, ${delta.y})`
+    );
+  }
+
+  public deleteRoom(roomId: string): boolean {
+    const roomIndex = this.rooms.findIndex((r) => r.id === roomId);
+    if (roomIndex > -1) {
+      const deletedRoom = this.rooms[roomIndex];
+      this.rooms.splice(roomIndex, 1);
+
+      // Emit event for UI to react
+      this.eventBus.emit('room-deleted', {
+        roomId,
+        roomName: deletedRoom.name,
+        roomsRemaining: this.rooms.length,
+        timestamp: Date.now(),
+      });
+
+      console.log(`Room ${roomId} deleted from FloorPlan model.`);
+      return true;
+    }
+    console.warn(`Room ${roomId} not found for deletion.`);
+    return false;
+  }
+  public deleteOpening(openingId: string): boolean {
+    // First, check standalone openings
+    const openingIndex = this.openings.findIndex((r) => r.id === openingId);
+    if (openingIndex > -1) {
+      this.openings.splice(openingIndex, 1);
+      console.log(
+        `Standalone opening ${openingId} deleted from FloorPlan model.`
+      );
+      return true;
+    }
+
+    // If not found in standalone openings, search in rooms
+    for (const room of this.rooms) {
+      // Check in room doors
+      const doorIndex = room.doors.findIndex((d) => d.id === openingId);
+      if (doorIndex > -1) {
+        room.doors.splice(doorIndex, 1);
+        console.log(
+          `Opening ${openingId} (door) deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+
+      // Check in room windows
+      const windowIndex = room.windows.findIndex((w) => w.id === openingId);
+      if (windowIndex > -1) {
+        room.windows.splice(windowIndex, 1);
+        console.log(
+          `Opening ${openingId} (window) deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+
+      // Check in room openings
+      const openingInRoomIndex = room.openings.findIndex(
+        (o) => o.id === openingId
+      );
+      if (openingInRoomIndex > -1) {
+        room.openings.splice(openingInRoomIndex, 1);
+        console.log(
+          `Opening ${openingId} deleted from room "${room.name}" (ID: ${room.id}).`
+        );
+        return true;
+      }
+    }
+
+    console.warn(
+      `Opening ${openingId} not found for deletion (searched in standalone openings and all rooms).`
+    );
+    return false;
+  }
+  public removeWall(roomId: string, wallId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for wall removal.`);
+      return false;
+    }
+
+    const wall = room.walls.find((w) => w.id === wallId);
+    if (!wall) {
+      console.warn(`Wall ${wallId} not found in room ${roomId}.`);
+      return false;
+    }
+
+    // Instead of removing the wall, mark it as deleted/invisible
+    wall.isVisible = false;
+    wall.isDeleted = true;
+
+    // Keep the polygon points intact - DON'T modify displayPolygon
+    console.log(
+      `Wall ${wallId} marked as deleted in room ${roomId}. Polygon points preserved.`
+    );
+
+    return true;
+  }
+
+  public addWall(roomId: string, wallId: string): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for wall addition.`);
+      return false;
+    }
+
+    const wall = room.walls.find((w) => w.id === wallId);
+    if (!wall) {
+      console.warn(`Wall ${wallId} not found in room ${roomId}.`);
+      return false;
+    }
+
+    // Check if the wall was previously deleted
+    if (!wall.isDeleted) {
+      console.warn(
+        `Wall ${wallId} in room ${roomId} is not deleted. Cannot add it back.`
+      );
+      return false;
+    }
+
+    // Restore the wall by marking it as visible and not deleted
+    wall.isVisible = true;
+    wall.isDeleted = false;
+
+    console.log(`Wall ${wallId} restored in room ${roomId}.`);
+
+    return true;
+  }
+
+  /**
+   * Add a standalone opening (door, window) to the floor plan
+   */
+  addOpening(opening: ArchitecturalElement): void {
+    this.openings.push(opening);
+  }
+
+  /**
+   * Remove a standalone opening from the floor plan
+   */
+  getFlattenedActiveElementsForViewer(): FlattenedData {
+    const flattenedData: FlattenedData = {
+      walls: [],
+      doors: [],
+      windows: [],
+      openings: [],
+      objects: [], // FloorPlanViewer uses 'objects' for furniture
+      rooms: [], // To pass room polygons to the new RoomRenderer
+    };
+
+    this.rooms.forEach((room) => {
+      if (room.status === 'active' || room.status === 'cancelled') {
+        // Include cancelled for drawing them red
+        room.walls.forEach((w: ArchitecturalElement) =>
+          flattenedData.walls.push({
+            ...w,
+            transform: w.transform.toArray(),
+            id: w.id,
+          })
+        );
+        room.doors.forEach((d: ArchitecturalElement) =>
+          flattenedData.doors.push({
+            ...d,
+            transform: d.transform.toArray(),
+            id: d.id,
+          })
+        );
+        room.windows.forEach((w: ArchitecturalElement) =>
+          flattenedData.windows.push({
+            ...w,
+            transform: w.transform.toArray(),
+            id: w.id,
+          })
+        );
+        room.openings.forEach((o: ArchitecturalElement) =>
+          flattenedData.openings.push({
+            ...o,
+            transform: o.transform.toArray(),
+            id: o.id,
+          })
+        );
+        room.furniture.forEach((f: ArchitecturalElement) =>
+          flattenedData.objects.push({
+            ...f,
+            transform: f.transform.toArray(),
+            id: f.id,
+          })
+        );
+
+        // Add room itself for drawing its polygon and label
+        flattenedData.rooms.push({
+          id: room.id,
+          name: room.name,
+          status: room.status,
+          polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
+            x: p.x,
+            y: p.y,
+          })), // Convert Vector2 to {x,y} for Konva
+          center: room.getCenter(),
+          transform:
+            room.floors[0]?.transform.toArray() ||
+            new THREE.Matrix4().toArray(),
+          walls: room.walls,
+        });
+      }
+    });
+
+    // Add standalone openings (doors, windows) to flattened data
+    this.openings.forEach((opening: ArchitecturalElement) => {
+      flattenedData.openings.push({
+        ...opening,
+        transform: opening.transform.toArray(),
+        id: opening.id,
+      });
+    });
+
+    return flattenedData;
+  }
+  public bringtofont(roomId: string): boolean {
+    const roomIndex = this.rooms.findIndex((r) => r.id === roomId);
+    if (roomIndex === -1) {
+      console.warn(`Room ${roomId} not found for bringing to front.`);
+      return false;
+    }
+
+    // Nếu room đã ở cuối danh sách (trên cùng) thì không cần làm gì
+    if (roomIndex === this.rooms.length - 1) {
+      console.log(
+        `Room "${this.rooms[roomIndex].name}" is already at the front.`
+      );
+      return true;
+    }
+
+    const room = this.rooms[roomIndex];
+    // Hoán đổi vị trí với room ngay phía trên (index + 1)
+    const roomAbove = this.rooms[roomIndex + 1];
+    [this.rooms[roomIndex], this.rooms[roomIndex + 1]] = [
+      this.rooms[roomIndex + 1],
+      this.rooms[roomIndex],
+    ];
+
+    console.log(
+      `Room "${this.rooms[roomIndex + 1].name}" brought to front (swapped with "${roomAbove.name}")`
+    );
+    console.log(
+      'New room order:',
+      this.rooms.map((r, idx) => `${idx}: ${r.name}`)
+    );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'bring-to-front',
+      newIndex: roomIndex + 1,
+      timestamp: Date.now(),
+    });
+
+    return true;
+  }
+
+  public sendtoback(roomId: string): boolean {
+    const roomIndex = this.rooms.findIndex((r) => r.id === roomId);
+    if (roomIndex === -1) {
+      console.warn(`Room ${roomId} not found for sending to back.`);
+      return false;
+    }
+
+    // Nếu room đã ở đầu danh sách (dưới cùng) thì không cần làm gì
+    if (roomIndex === 0) {
+      console.log(
+        `Room "${this.rooms[roomIndex].name}" is already at the back.`
+      );
+      return true;
+    }
+
+    const room = this.rooms[roomIndex];
+    // Hoán đổi vị trí với room ngay phía dưới (index - 1)
+    const roomBelow = this.rooms[roomIndex - 1];
+    [this.rooms[roomIndex], this.rooms[roomIndex - 1]] = [
+      this.rooms[roomIndex - 1],
+      this.rooms[roomIndex],
+    ];
+
+    console.log(
+      `Room "${this.rooms[roomIndex - 1].name}" sent to back (swapped with "${roomBelow.name}")`
+    );
+    console.log(
+      'New room order:',
+      this.rooms.map((r, idx) => `${idx}: ${r.name}`)
+    );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-order-changed', {
+      roomId,
+      roomName: room.name,
+      action: 'send-to-back',
+      newIndex: roomIndex - 1,
+      timestamp: Date.now(),
+    });
+
+    return true;
+  }
+  public duplicateRoom(
+    roomId: string,
+    offset?: Delta,
+    currentPolygon?: { x: number; y: number }[]
+  ): Room | null {
+    console.log('DEBUG: duplicateRoom called with roomId =', roomId);
+    console.log(
+      'DEBUG: Available rooms =',
+      this.rooms.map((r) => ({ id: r.id, name: r.name }))
+    );
+
+    const room = this.getRoomById(roomId);
+    if (!room) {
+      console.warn(`Room ${roomId} not found for duplication.`);
+      return null;
+    }
+
+    // Nếu có currentPolygon từ RoomRenderer, cập nhật displayPolygon trước khi duplicate
+    if (currentPolygon && currentPolygon.length > 0) {
+      console.log(
+        'DEBUG: Updating displayPolygon with current polygon from RoomRenderer:',
+        currentPolygon.length,
+        'points'
+      );
+      room.displayPolygon = currentPolygon.map(
+        (p) => new THREE.Vector2(p.x, p.y)
+      );
+    }
+
+    // Tạo offset mặc định nếu không được cung cấp - offset nhỏ để gần nhau
+    const defaultOffset = new THREE.Vector3(1, 1, 0);
+    const offsetVector = offset
+      ? new THREE.Vector3(offset.x, offset.y, offset.z || 0)
+      : defaultOffset;
+
+    console.log('DEBUG: Offset vector =', {
+      x: offsetVector.x,
+      y: offsetVector.y,
+      z: offsetVector.z,
+    });
+
+    // Tạo tên mới với "_copy"
+    const newRoomName = `${room.name}_copy`;
+
+    const duplicatedRoom = room.duplicate(offsetVector, newRoomName);
+    this.rooms.push(duplicatedRoom);
+
+    console.log('DEBUG: Duplication completed');
+    console.log('Original displayPolygon points:', room.displayPolygon.length);
+    console.log(
+      'Duplicated displayPolygon points:',
+      duplicatedRoom.displayPolygon.length
+    );
+
+    // Emit event for UI to react
+    this.eventBus.emit('room-duplicated', {
+      originalRoomId: roomId,
+      originalRoomName: room.name,
+      newRoomId: duplicatedRoom.id,
+      newRoomName: duplicatedRoom.name,
+      offset: { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z },
+      timestamp: Date.now(),
+    });
+
+    return duplicatedRoom;
+  }
+
+  /**
+   * Update room transform after drag operation
+   * @param roomId - ID of the room to update
+   * @param newTransform - New transform matrix (16-element array)
+   */
+  public updateRoomTransform(roomId: string, newTransform: number[]): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room || !room.floors[0]) {
+      console.warn(
+        `Room ${roomId} or its floor not found for transform update.`
+      );
+      return false;
+    }
+
+    // Update the floor's transform matrix
+    room.floors[0].transform.fromArray(newTransform);
+    console.log(`Updated transform for room "${room.name}" (ID: ${roomId})`);
+    return true;
+  }
+
+  /**
+   * Update room polygon and transform after resize operation
+   * @param roomId - ID of the room to update
+   * @param newPolygon - New polygon points
+   * @param newCenter - New center point
+   * @param newTransform - New transform matrix
+   */
+  public updateRoomGeometry(
+    roomId: string,
+    newPolygon: { x: number; y: number }[],
+    newCenter: { x: number; y: number },
+    newTransform: number[]
+  ): boolean {
+    const room = this.getRoomById(roomId);
+    if (!room || !room.floors[0]) {
+      console.warn(
+        `Room ${roomId} or its floor not found for geometry update.`
+      );
+      return false;
+    }
+
+    // Update the floor's polygon corners
+    // Convert from 2D {x, y} to 3D [x, y, z] format
+    //room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
+    room.floors[0].polygonCorners = newPolygon.map((p) => [p.x, p.y, 0]);
+    // Update the floor's transform matrix
+    room.floors[0].transform.fromArray(newTransform);
+
+    // Cập nhật displayPolygon để đồng bộ với polygonCorners mới
+    room.updateDisplayPolygon();
+
+    console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
+    return true;
+  }
+
+  // Helper method để tính diện tích polygon
+  private _calculateArea(polygon: { x: number; y: number }[]): number {
+    if (polygon.length < 3) return 0;
+
+    let area = 0;
+    for (let i = 0; i < polygon.length; i++) {
+      const j = (i + 1) % polygon.length;
+      area += polygon[i].x * polygon[j].y;
+      area -= polygon[j].x * polygon[i].y;
+    }
+    return Math.abs(area) / 2;
+  }
+
+  // Helper method để tính bounding box
+  private _getRoomBounds(polygon: { x: number; y: number }[]): {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+    width: number;
+    height: number;
+  } {
+    if (polygon.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    const xs = polygon.map((p) => p.x);
+    const ys = polygon.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+
+    return {
+      minX: Number(minX.toFixed(2)),
+      minY: Number(minY.toFixed(2)),
+      maxX: Number(maxX.toFixed(2)),
+      maxY: Number(maxY.toFixed(2)),
+      width: Number((maxX - minX).toFixed(2)),
+      height: Number((maxY - minY).toFixed(2)),
+    };
+  }
+}
+
+// Re-export Room for external use
+export { Room } from './Room';
