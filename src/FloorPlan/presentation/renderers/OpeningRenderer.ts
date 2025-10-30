@@ -201,7 +201,31 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   public handleDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
-
+    
+    const doorGroup = e.target as Konva.Group;
+    const doorId = doorGroup.id();
+    console.log(doorId)
+    // Update the door's position in the data array
+    const doorData = this.data.find(d => (d.id === doorId || d.identifier === doorId));
+    console.log(doorData)
+    if (doorData && doorData.x !== undefined && doorData.y !== undefined) {
+      // Update the stored x/y coordinates
+      
+      doorData.x = doorGroup.x();
+      doorData.y = doorGroup.y();
+      
+      console.log(`🚪 Door ${doorId} position updated:`, {
+        x: doorData.x,
+        y: doorData.y
+      });
+      
+      // Emit event to notify the system about the position change
+      this.eventBus.emit('door-position-changed', {
+        doorId,
+        x: doorData.x,
+        y: doorData.y
+      });
+    }
   }
 
   public clearSelection(): void {

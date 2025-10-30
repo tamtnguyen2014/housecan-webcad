@@ -960,20 +960,62 @@ export class FloorPlanViewer {
 
     // Add the door to the data.openings array for immediate rendering
     if (this.data) {
-      if (!this.data.openings) {
-        this.data.openings = [];
+      const existingPositions = new Map<string, { x: number; y: number }>();
+      
+      // Store current positions of user-created doors
+      if (this.data.openings) {
+        this.data.openings.forEach(opening => {
+          if (opening.x !== undefined && opening.y !== undefined) {
+            existingPositions.set(opening.id || opening.identifier || '', {
+              x: opening.x,
+              y: opening.y
+            });
+          }
+        });
       }
-
-      // Add the new door to openings array
-      this.data.openings.push(payload.element);
-
-      console.log('🚪 FloorPlanViewer: Door added to data.openings', {
-        doorData: payload.element,
-        totalOpenings: this.data.openings.length,
+      
+      this.data.openings = currentFloorPlan?.openings.map(o => {
+        const doorId = o.id || (o as any).identifier;
+        
+        // Check if this door already has a stored position
+        const existingPos = existingPositions.get(doorId);
+        
+        // Check if the opening is already in RawOpening format (user-created)
+        const isRawOpening = 'width' in o && 'thickness' in o && 'height' in o;
+        
+        if (isRawOpening) {
+          // Already in correct format, preserve x/y if exists
+          return {
+            ...(o as any),
+            transform: Array.isArray(o.transform) ? o.transform : o.transform.toArray(),
+            id: doorId,
+            // ✅ Preserve x/y coordinates if they exist
+            x: existingPos?.x ?? (o as any).x,
+            y: existingPos?.y ?? (o as any).y,
+          } as RawOpening;
+        } else {
+          // Convert ArchitecturalElement to RawOpening format
+          const rawDims = (o as any)._rawDimensions || { d1: 0, d2: 0, d3: 0 };
+          return {
+            id: doorId,
+            identifier: (o as any).identifier || doorId,
+            category: o.category,
+            story: o.story,
+            parentIdentifier: o.parentIdentifier,
+            transform: o.transform.toArray(),
+            width: rawDims.d1 || 0,
+            thickness: rawDims.d2 || 0,
+            height: rawDims.d3 || 0,
+            _rawDimensions: rawDims,
+            dimensions: [rawDims.d1, rawDims.d2, rawDims.d3],
+            // ✅ Preserve x/y coordinates if they exist in stored positions
+            ...(existingPos && { x: existingPos.x, y: existingPos.y })
+          } as RawOpening;
+        }
       });
 
       // Update the openingRenderer's data and render only the new door
-      if (this.openingRenderer) {
+      if (this.openingRenderer && this.data.openings) {
         this.openingRenderer.updateData(this.data.openings);
         this.openingRenderer.drawSingleOpening(payload.element);
         
@@ -1191,6 +1233,15 @@ export class FloorPlanViewer {
         success = currentFloorPlan.deleteOpening(this.selectedElementId);
         console.log('🚪 Delete result:', success);
         console.log('🚪 Remaining openings in FloorPlan:', currentFloorPlan.openings.length);
+        if (success && this.data?.openings) {
+          const doorIndex = this.data.openings.findIndex(
+            (o) => o.id === this.selectedElementId || o.identifier === this.selectedElementId
+          );
+          if (doorIndex > -1) {
+            this.data.openings.splice(doorIndex, 1);
+            console.log('🚪 Door removed from viewer data. Remaining:', this.data.openings.length);
+          }
+        }
         break;
       case 'stair':
         success = currentFloorPlan.deleteStair(this.selectedElementId);
@@ -1278,7 +1329,30 @@ export class FloorPlanViewer {
         elementType: null,
       });
     });
-
+    this.eventBus.on('door-position-changed', (payload: { 
+      doorId: string; 
+      x: number; 
+      y: number 
+    }) => {
+      console.log('🚪 Door position changed:', payload);
+      
+      // Update the door position in FloorPlan model if needed
+      if (this.floorPlan) {
+        const opening = this.floorPlan.openings.find(
+          o => o.id === payload.doorId || (o as any).identifier === payload.doorId
+        );
+        
+        if (opening) {
+          // Store the position in the opening's data
+          (opening as any).x = payload.x;
+          (opening as any).y = payload.y;
+          console.log('🚪 Door position updated in FloorPlan model');
+        }
+      }
+      
+      // The position is already updated in this.data.openings by OpeningRenderer
+      // So we don't need to do anything else here
+    });
     // Listen for stage click (deselect)
     if (this.stage) {
       this.stage.on('click', (e) => {
