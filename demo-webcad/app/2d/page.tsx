@@ -11,7 +11,6 @@ import {
   Trash,
   ZoomIn,
   ZoomOut,
-  Maximize,
   Undo,
   Redo,
 } from 'lucide-react';
@@ -27,14 +26,28 @@ const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
   const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
-  const [scanData, setScanData] = useState<unknown>(null);
+  // Removed unused scanData state
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<'room' | 'door' | 'stair' | null>(null);
+  // [ADD] Context menu state for Room right-click
+  const [roomCtxMenu, setRoomCtxMenu] = useState<{ visible: boolean; x: number; y: number; roomId: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    roomId: null,
+  });
+  // [ADD] Context menu state for Door right-click
+  const [doorCtxMenu, setDoorCtxMenu] = useState<{ visible: boolean; x: number; y: number; doorId: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    doorId: null,
+  });
 
   useEffect(() => {
     renderFloorPlan();
@@ -53,7 +66,7 @@ const Page2D = () => {
       setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
     };
 
-    const handleRoomDeleted = (event: { 
+    const handleRoomDeleted = (_e: { 
       roomId: string; 
       roomName: string;
       roomsRemaining: number;
@@ -170,7 +183,7 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
 
-    const handleStairCreated = (payload: any) => {
+    const handleStairCreated = (payload: unknown) => {
       console.log('🪜 Stair created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
@@ -186,7 +199,8 @@ const Page2D = () => {
     };
 
     // Listen for selection changes
-    const handleSelectionChanged = (payload: any) => {
+    type SelectionChangedPayload = { elementId: string | null; elementType: 'room' | 'door' | 'stair' | null };
+    const handleSelectionChanged = (payload: SelectionChangedPayload) => {
       console.log('Selection changed:', payload);
       setSelectedElementId(payload.elementId);
       setSelectedElementType(payload.elementType);
@@ -197,6 +211,34 @@ const Page2D = () => {
       } else {
         setSelectedRoomId(null);
       }
+    };
+    
+    // [ADD] Show room context menu on right-click
+    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
+      // Log room info to console for debugging/requested output
+      const room = floorPlanRef.current?.getRoomById(payload.roomId);
+      console.log('🖱️ Room context menu:', {
+        roomId: payload.roomId,
+        roomName: room?.name,
+        center: room?.getCenter?.(),
+        // Display polygon points length to avoid dumping huge arrays
+        displayPolygonPoints: room?.displayPolygon?.length,
+        floors: room?.floors?.length,
+      });
+
+      setSelectedRoomId(payload.roomId);
+      setRoomCtxMenu({
+        visible: true,
+        x: payload.left,
+        y: payload.top,
+        roomId: payload.roomId,
+      });
+    };
+
+    // [ADD] Global click to hide context menu
+    const handleGlobalClick = () => {
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      setDoorCtxMenu((s) => ({ ...s, visible: false }));
     };
     
     eventBus.on('grid-module-changed', handleGridModuleChanged);
@@ -211,6 +253,22 @@ const Page2D = () => {
     eventBus.on('room-created', handleRoomCreated);
     eventBus.on('stair-created', handleStairCreated);
     eventBus.on('selection-changed', handleSelectionChanged);
+    eventBus.on('room-context-menu', handleRoomContextMenu);
+    
+    // [ADD] Show door context menu on right-click
+    const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
+      // Log door info to console for debugging/requested output
+      console.log('🖱️ Door context menu:', {
+        doorId: payload.openingId,
+        data: payload.openingData,
+      });
+
+      setSelectedElementId(payload.openingId);
+      setSelectedElementType('door');
+      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
+    };
+    eventBus.on('opening-context-menu', handleDoorContextMenu);
+    window.addEventListener('click', handleGlobalClick);
     
     return () => {
       eventBus.off('grid-module-changed', handleGridModuleChanged);
@@ -225,6 +283,9 @@ const Page2D = () => {
       eventBus.off('room-created', handleRoomCreated);
       eventBus.off('stair-created', handleStairCreated);
       eventBus.off('selection-changed', handleSelectionChanged);
+      eventBus.off('room-context-menu', handleRoomContextMenu);
+      eventBus.off('opening-context-menu', handleDoorContextMenu);
+      window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -256,7 +317,6 @@ const Page2D = () => {
     try {
       const response = await fetch('/assets/BIM2.json');
       const data = await response.json();
-      setScanData(data);
       return data;
     } catch (error) {
       console.error('Error loading scan data:', error);
@@ -286,11 +346,9 @@ const Page2D = () => {
       if (roomType) {
         // Enable drawing mode with room type object
         viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
-        setIsDrawing(true);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
-        setIsDrawing(false);
       }
     }
   };
@@ -302,11 +360,9 @@ const Page2D = () => {
       if (doorType) {
         // Enable drawing mode with door type object
         viewerRef.current.enableDoorDrawing(doorType);
-        setIsDrawing(true);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableDoorDrawing();
-        setIsDrawing(false);
       }
     }
   };
@@ -324,11 +380,9 @@ const Page2D = () => {
       if (stairType) {
         // Enable stair drawing mode
         viewerRef.current.enableStairDrawing(stairType);
-        setIsDrawing(true);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableStairDrawing();
-        setIsDrawing(false);
       }
     }
   };
@@ -357,6 +411,25 @@ const Page2D = () => {
       viewerRef.current?.render(true);
       
     }
+  };
+
+  // [ADD] Context menu action handlers using specific roomId
+  const handleCtxDuplicate = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleDuplicate();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleCtxBringToFront = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleBringToFront();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleCtxSendToBack = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleSendToBack();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
   // Handle bring to front
@@ -416,13 +489,7 @@ const Page2D = () => {
     }
   };
 
-  // Stop drawing mode
-  const handleStopDrawing = () => {
-    if (viewerRef.current) {
-      viewerRef.current.disableRoomDrawing();
-      setIsDrawing(false);
-    }
-  };
+  // Removed unused handleStopDrawing
 
   // Toggle add wall mode
   const handleAddWall = (e?: React.MouseEvent) => {
@@ -467,6 +534,99 @@ const Page2D = () => {
           onDrawStair={handleDrawStair}
         />
         <div className='relative h-[inherit]'>
+          {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}
+          {roomCtxMenu.visible && roomCtxMenu.roomId && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxDuplicate(roomCtxMenu.roomId)}
+              >
+                Duplicate
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxBringToFront(roomCtxMenu.roomId)}
+              >
+                Bring to Front
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxSendToBack(roomCtxMenu.roomId)}
+              >
+                Send to Back
+              </button>
+            </div>
+          )}
+          {/* [ADD] Door Context Menu: Log info / Delete */}
+          {doorCtxMenu.visible && doorCtxMenu.doorId && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Door ID: {doorCtxMenu.doorId}</div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('[UI] Duplicate Door clicked:', doorCtxMenu.doorId);
+                  // [ADD] Duplicate door via OpeningRenderer
+                  EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Duplicate Door
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Bring door to front in Konva layer
+                  EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Bring to Front
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Send door to back in Konva layer
+                  EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Send to Back
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('🗒️ Door info requested:', doorCtxMenu.doorId);
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Log Door Info
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                onClick={() => {
+                  // [ADD] Delete selected door via viewer API
+                  setSelectedElementId(doorCtxMenu.doorId!);
+                  setSelectedElementType('door');
+                  const success = viewerRef.current?.deleteSelectedElement();
+                  if (success) {
+                    console.log('🚪 Door deleted:', doorCtxMenu.doorId);
+                  }
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Delete Door
+              </button>
+            </div>
+          )}
           {/* Wall Edit Mode Indicator */}
           {wallEditMode && (
             <div className={cn(
