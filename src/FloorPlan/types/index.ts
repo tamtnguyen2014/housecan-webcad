@@ -7,6 +7,7 @@ export * from './RoomData';
 export * from './WallData';
 export * from './StairType';
 export * from './Config';
+export * from './Opening';
 // You can add other type files here as the project grows
 // export * from './WallData'
 // export * from './FloorData'

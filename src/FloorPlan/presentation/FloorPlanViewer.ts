@@ -23,6 +23,7 @@ import { CreatedStairPayload } from '../types';
 import { DoorHelper } from './drawing/DoorHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
+import { RawOpening } from '../types/Opening';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -50,11 +51,12 @@ interface RawWindow {
   [key: string]: unknown;
 }
 
-interface RawOpening {
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
+// RawOpening is replaced by Door interface from types/Door.ts
+// interface RawOpening {
+//   transform: unknown;
+//   dimensions: number[];
+//   [key: string]: unknown;
+// }
 
 interface RawFurniture {
   transform: unknown;
@@ -68,7 +70,7 @@ interface FloorPlanData {
   walls?: RawWall[];
   doors?: RawDoor[];
   windows?: RawWindow[];
-  openings?: RawOpening[];
+  openings?: RawOpening[]; // Use Door interface instead of RawOpening
   objects?: RawFurniture[];
   furniture?: any[]; // Furniture (stairs, etc.)
   floors?: FloorData[];
@@ -1228,7 +1230,6 @@ export class FloorPlanViewer {
    * Setup event listeners for element selection
    */
   private setupSelectionListeners(): void {
-    // Listen for room selection
     this.eventBus.on('room-selection-changed', (selectedRoomIds: string[]) => {
       if (selectedRoomIds.length > 0) {
         this.selectedElementId = selectedRoomIds[0];
@@ -1249,7 +1250,6 @@ export class FloorPlanViewer {
 
     // Listen for stair selection
     this.eventBus.on('stair-selected', (stairId: string) => {
-      console.log('🪜 Stair selected:', stairId);
       this.selectedElementId = stairId;
       this.selectedElementType = 'stair';
       this.eventBus.emit('selection-changed', {
@@ -1260,7 +1260,6 @@ export class FloorPlanViewer {
 
     // Listen for door selection
     this.eventBus.on('door-selected', (payload: any) => {
-      console.log('🚪 Door selected:', payload.doorId);
       this.selectedElementId = payload.doorId;
       this.selectedElementType = 'door';
       this.eventBus.emit('selection-changed', {
