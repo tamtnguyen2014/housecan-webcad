@@ -43,11 +43,9 @@ const Page2D = () => {
     
     // Listen for grid module changes from Header
     const handleGridModuleChanged = (module: number) => {
-      console.log('Grid module changed in Page:', module);
       setGridUnit(module);
       if (viewerRef.current) {
         viewerRef.current.setGridUnit(module);
-        console.log('Grid unit updated in viewer:', module);
       }
     };
     
