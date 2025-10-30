@@ -3,20 +3,7 @@ import { EventBus } from '../../core/EventBus';
 import { Point } from '../../types/RoomData';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import * as THREE from 'three';
-
-export interface StairType {
-  name: string;
-  imagePath?: string; // Path to stair image
-  width: number; // pixels
-  height: number; // pixels
-}
-
-export interface CreatedStairPayload {
-  stair: any;
-  stairType: StairType;
-  width: number;
-  height: number;
-}
+import { StairType } from '../../types';
 
 export class StairDrawHelper {
   private stage: Konva.Stage;

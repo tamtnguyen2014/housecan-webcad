@@ -15,7 +15,7 @@ import {
   Undo,
   Redo,
 } from 'lucide-react';
-import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus } from '../../../src';
+import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -147,8 +147,7 @@ const Page2D = () => {
         }
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const handleRoomCreated = (payload: any) => {
+    const handleRoomCreated = (payload: CreatedRoomPayload) => {
       console.log('Room created:', payload);
       const currentFloorPlan = floorPlanRef.current;
       

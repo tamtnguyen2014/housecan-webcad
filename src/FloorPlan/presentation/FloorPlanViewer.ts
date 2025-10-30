@@ -18,10 +18,8 @@ import {
   CreatedRoomPayload,
 } from './helpers/RoomDrawHelper';
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper';
-import {
-  StairDrawHelper,
-  CreatedStairPayload,
-} from './helpers/StairDrawHelper';
+import { StairDrawHelper } from './helpers/StairDrawHelper';
+import { CreatedStairPayload } from '../types';
 import { DoorHelper } from './drawing/DoorHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
@@ -946,10 +944,10 @@ export class FloorPlanViewer {
       if (!this.data.openings) {
         this.data.openings = [];
       }
-      
+
       // Add the new door to openings array
       this.data.openings.push(payload.element);
-      
+
       console.log('🚪 FloorPlanViewer: Door added to data.openings', {
         doorData: payload.element,
         totalOpenings: this.data.openings.length,

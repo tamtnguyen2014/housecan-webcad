@@ -3,7 +3,8 @@
  * Dùng cho: Room (drag mode - vẽ rectangle)
  */
 
-import { BaseDrawingHelper, Point } from './BaseDrawingHelper';
+import { BaseDrawingHelper } from './BaseDrawingHelper';
+import { Point } from '../../types';
 import Konva from 'konva';
 
 export interface DragConfig {

@@ -721,21 +721,25 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             const snapFraction = this.parseSnapValue(this.currentSnapValue);
             const gridSizeMm = ViewerConfig.GRID.DEFAULT_MODULE; // 900mm
             const pixelsPerMeter = ViewerConfig.COMMON.SCALE; // 100
-            const snapSizePx = (gridSizeMm / 1000) * pixelsPerMeter * snapFraction;
+            const snapSizePx =
+              (gridSizeMm / 1000) * pixelsPerMeter * snapFraction;
 
             // Snap the anchor position to grid
             const snappedX = Math.round(newAbsPos.x / snapSizePx) * snapSizePx;
             const snappedY = Math.round(newAbsPos.y / snapSizePx) * snapSizePx;
 
             console.log('[Transformer Snap]:', {
-              original: { x: newAbsPos.x.toFixed(2), y: newAbsPos.y.toFixed(2) },
+              original: {
+                x: newAbsPos.x.toFixed(2),
+                y: newAbsPos.y.toFixed(2),
+              },
               snapped: { x: snappedX.toFixed(2), y: snappedY.toFixed(2) },
               snapFraction,
-              snapSizePx: snapSizePx.toFixed(2)
+              snapSizePx: snapSizePx.toFixed(2),
             });
 
             return { x: snappedX, y: snappedY };
-          }
+          },
         });
 
         // Listen for the end of a transform event

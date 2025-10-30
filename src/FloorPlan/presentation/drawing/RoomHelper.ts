@@ -8,7 +8,7 @@ import { EventBus } from '../../core/EventBus';
 import { Room } from '../../domain/models/FloorPlan';
 import { DragDrawingHelper } from './DragDrawingHelper';
 import { PointDrawingHelper } from './PointDrawingHelper';
-import { Point } from './BaseDrawingHelper';
+import { Point } from '../../types';
 
 export enum RoomDrawMode {
   DRAG = 'drag',

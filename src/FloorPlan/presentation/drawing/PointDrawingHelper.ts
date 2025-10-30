@@ -3,7 +3,8 @@
  * Dùng cho: Room (point mode - vẽ polygon)
  */
 
-import { BaseDrawingHelper, Point } from './BaseDrawingHelper';
+import { BaseDrawingHelper } from './BaseDrawingHelper';
+import { Point } from '../../types';
 import Konva from 'konva';
 
 export interface PointConfig {

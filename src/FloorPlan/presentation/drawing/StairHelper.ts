@@ -5,11 +5,9 @@
 
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
-import {
-  PlaceableDrawingHelper,
-  PlaceableConfig,
-} from './PlaceableDrawingHelper';
-import { Point } from './BaseDrawingHelper';
+import { PlaceableDrawingHelper } from './PlaceableDrawingHelper';
+import { PlaceableConfig } from '../../types';
+import { Point } from '../../types';
 
 export interface StairType {
   name: string;

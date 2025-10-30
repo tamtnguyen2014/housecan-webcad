@@ -25,7 +25,11 @@ export class OpeningRenderer extends BaseRenderer<any> {
    * Vẽ tất cả openings
    */
   drawAll(): void {
-    console.log('🚪 OpeningRenderer: drawAll() called with', this.data.length, 'openings');
+    console.log(
+      '🚪 OpeningRenderer: drawAll() called with',
+      this.data.length,
+      'openings'
+    );
 
     // Clear existing doors trước khi render mới
     this.konvaGroup.destroyChildren();
@@ -48,7 +52,10 @@ export class OpeningRenderer extends BaseRenderer<any> {
         y: opening.y,
         dimensions: opening.dimensions,
         transformData: transformData,
-        source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE'
+        source:
+          opening.x !== undefined && opening.y !== undefined
+            ? 'USER_DRAWING'
+            : 'JSON_FILE',
       });
 
       let doorGroup: Konva.Group;
@@ -85,7 +92,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
       if (opening.x !== undefined && opening.y !== undefined) {
         // Use identifier if id is not available
         const doorId = opening.id || opening.identifier;
-        
+
         console.log(
           '🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:',
           {
@@ -280,18 +287,18 @@ export class OpeningRenderer extends BaseRenderer<any> {
    * Update transformer based on current selection
    */
   private _updateTransformer(): void {
-    this._destroyTransformer()
+    this._destroyTransformer();
     // Only show transformer when exactly ONE door is selected
     if (this.selectedIds.size === 1) {
-      const doorId = this.selectedIds.values().next().value
-      const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group
-      console.log('doorGroup: ', doorGroup)
+      const doorId = this.selectedIds.values().next().value;
+      const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
+      console.log('doorGroup: ', doorGroup);
       if (doorGroup) {
         // Find the rect component within the group
-        const rect = doorGroup.findOne('.opening-rect') as Konva.Rect
+        const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
         if (rect) {
           // Store initial width for minimum constraint
-          const minWidth = 0.1 // Minimum width to prevent crossing - increased for safety
+          const minWidth = 0.1; // Minimum width to prevent crossing - increased for safety
 
           this.transformer = new Konva.Transformer({
             nodes: [rect],
@@ -305,74 +312,74 @@ export class OpeningRenderer extends BaseRenderer<any> {
             // Add boundary function to prevent handles from crossing
             boundBoxFunc: (oldBox, newBox) => {
               // Prevent width from becoming too small
-              const minBoxWidth = minWidth * Math.abs(rect.scaleX() || 1)
+              const minBoxWidth = minWidth * Math.abs(rect.scaleX() || 1);
               if (Math.abs(newBox.width) < minBoxWidth) {
-                return oldBox
+                return oldBox;
               }
-              return newBox
-            }
-          })
+              return newBox;
+            },
+          });
 
           // Listen to transform events to update the arc
           this.transformer.on('transform', () => {
-            const arc = rect.getAttr('arcRef') as Konva.Arc
+            const arc = rect.getAttr('arcRef') as Konva.Arc;
             if (arc) {
               // Prevent negative scaling (which causes flipping/crossing)
-              const currentScaleX = rect.scaleX()
+              const currentScaleX = rect.scaleX();
               if (currentScaleX < 0) {
-                rect.scaleX(0.01) // Set to minimum positive value
-                return
+                rect.scaleX(0.01); // Set to minimum positive value
+                return;
               }
 
               // Update arc's outerRadius based on rect's width
-              const newWidth = rect.width() * rect.scaleX()
+              const newWidth = rect.width() * rect.scaleX();
 
               // Ensure width doesn't go below minimum
               if (newWidth >= minWidth) {
-                arc.outerRadius(newWidth)
+                arc.outerRadius(newWidth);
                 // Update arc's x position to match the left edge of the rect
-                arc.x(rect.x() + 0.02)
-                arc.getLayer()?.batchDraw()
+                arc.x(rect.x() + 0.02);
+                arc.getLayer()?.batchDraw();
               }
             }
-          })
+          });
 
           // Listen to transform end to apply the scale to actual dimensions
           this.transformer.on('transformend', () => {
-            const arc = rect.getAttr('arcRef') as Konva.Arc
+            const arc = rect.getAttr('arcRef') as Konva.Arc;
             if (arc) {
               // Apply scale to actual dimensions
-              const scaleX = rect.scaleX()
-              const newWidth = rect.width() * scaleX
+              const scaleX = rect.scaleX();
+              const newWidth = rect.width() * scaleX;
 
               // Ensure final width doesn't go below minimum
               if (newWidth >= minWidth) {
                 // Store the current position before modifying dimensions
-                const currentX = rect.x()
-                const currentY = rect.y()
+                const currentX = rect.x();
+                const currentY = rect.y();
 
                 // Apply the scaled width to actual width and reset scale
-                rect.width(newWidth)
-                rect.scaleX(1)
+                rect.width(newWidth);
+                rect.scaleX(1);
 
                 // Restore the position to prevent jumping
-                rect.x(currentX)
-                rect.y(currentY)
+                rect.x(currentX);
+                rect.y(currentY);
 
                 // Update arc with final width and position
-                arc.outerRadius(rect.width())
-                arc.x(rect.x() + 0.02)
-                arc.getLayer()?.batchDraw()
+                arc.outerRadius(rect.width());
+                arc.x(rect.x() + 0.02);
+                arc.getLayer()?.batchDraw();
 
-                console.log('Opening resized - new width:', rect.width())
+                console.log('Opening resized - new width:', rect.width());
               } else {
                 // Revert to previous state if too small
-                rect.scaleX(1)
+                rect.scaleX(1);
               }
             }
-          })
+          });
 
-          this.konvaGroup.getLayer()?.add(this.transformer)
+          this.konvaGroup.getLayer()?.add(this.transformer);
         }
       }
     }

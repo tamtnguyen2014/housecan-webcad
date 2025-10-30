@@ -5,14 +5,7 @@
 
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
-
-/**
- * Point interface - shared by all drawing helpers
- */
-export interface Point {
-  x: number;
-  y: number;
-}
+import { Point } from '../../types';
 
 export abstract class BaseDrawingHelper {
   protected stage: Konva.Stage;

@@ -143,21 +143,26 @@ export class SnapManager {
    * Tìm grid snap gần nhất
    */
   private findGridSnap(point: Point): SnapResult | null {
-    // Tính kích thước grid trong pixels
+    // Tính kích thước snap increment trong pixels
     // 1mm = scale/1000 pixels (vì scale là pixels per meter)
-    const gridSizePixels =
+    // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25, 1/8 = 0.125
+    // Snap increment = gridModule * snapValue (e.g., 900mm * 0.5 = 450mm increment)
+    const snapIncrementPixels =
       (this.gridModule / 1000) * this.scale * this.snapValue;
 
     console.log('Grid snap calculation:', {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
-      gridSizePixels: gridSizePixels.toFixed(2),
+      snapIncrementPixels: snapIncrementPixels.toFixed(2),
+      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${(this.gridModule * this.snapValue).toFixed(0)}mm increments`,
     });
 
-    // Snap về grid intersection gần nhất
-    const snappedX = Math.round(point.x / gridSizePixels) * gridSizePixels;
-    const snappedY = Math.round(point.y / gridSizePixels) * gridSizePixels;
+    // Snap về snap increment gần nhất
+    const snappedX =
+      Math.round(point.x / snapIncrementPixels) * snapIncrementPixels;
+    const snappedY =
+      Math.round(point.y / snapIncrementPixels) * snapIncrementPixels;
 
     const snappedPoint: Point = { x: snappedX, y: snappedY };
     const distance = this.calculateDistance(point, snappedPoint);
@@ -171,7 +176,7 @@ export class SnapManager {
       type: SnapType.GRID,
       distance: distance,
       metadata: {
-        gridUnit: gridSizePixels,
+        gridUnit: snapIncrementPixels,
         realCoordinates: { x: realX, y: realY },
       },
     };
@@ -303,12 +308,12 @@ export class SnapManager {
    * Snap một điểm về grid (sử dụng snap value)
    */
   public snapToGrid(point: Point): Point {
-    const gridSizePixels =
+    const snapIncrementPixels =
       (this.gridModule / 1000) * this.scale * this.snapValue;
 
     return {
-      x: Math.round(point.x / gridSizePixels) * gridSizePixels,
-      y: Math.round(point.y / gridSizePixels) * gridSizePixels,
+      x: Math.round(point.x / snapIncrementPixels) * snapIncrementPixels,
+      y: Math.round(point.y / snapIncrementPixels) * snapIncrementPixels,
     };
   }
 

@@ -8,7 +8,7 @@ import { EventBus } from '../../core/EventBus';
 import { PlaceableDrawingHelper } from './PlaceableDrawingHelper';
 import { DragDrawingHelper } from './DragDrawingHelper';
 import { PointDrawingHelper } from './PointDrawingHelper';
-import { Point } from './BaseDrawingHelper';
+import { Point } from '../../types';
 
 export enum DrawMode {
   CLICK_TO_PLACE = 'click-to-place', // Door, Stair, Window
