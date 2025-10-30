@@ -221,7 +221,9 @@ export class FloorPlan {
   }
   public deleteOpening(openingId: string): boolean {
     // First, check standalone openings
-    const openingIndex = this.openings.findIndex((r) => r.id === openingId);
+    const openingIndex = this.openings.findIndex(
+      (r) => r.id === openingId || (r as any).identifier === openingId
+    );
     if (openingIndex > -1) {
       this.openings.splice(openingIndex, 1);
       console.log(
@@ -233,7 +235,9 @@ export class FloorPlan {
     // If not found in standalone openings, search in rooms
     for (const room of this.rooms) {
       // Check in room doors
-      const doorIndex = room.doors.findIndex((d) => d.id === openingId);
+      const doorIndex = room.doors.findIndex(
+        (d) => d.id === openingId || (d as any).identifier === openingId
+      );
       if (doorIndex > -1) {
         room.doors.splice(doorIndex, 1);
         console.log(
@@ -243,7 +247,9 @@ export class FloorPlan {
       }
 
       // Check in room windows
-      const windowIndex = room.windows.findIndex((w) => w.id === openingId);
+      const windowIndex = room.windows.findIndex(
+        (w) => w.id === openingId || (w as any).identifier === openingId
+      );
       if (windowIndex > -1) {
         room.windows.splice(windowIndex, 1);
         console.log(
@@ -254,7 +260,7 @@ export class FloorPlan {
 
       // Check in room openings
       const openingInRoomIndex = room.openings.findIndex(
-        (o) => o.id === openingId
+        (o) => o.id === openingId || (o as any).identifier === openingId
       );
       if (openingInRoomIndex > -1) {
         room.openings.splice(openingInRoomIndex, 1);
@@ -337,6 +343,32 @@ export class FloorPlan {
    */
   addStair(stair: any): void {
     this.stairs.push(stair);
+  }
+
+  /**
+   * Delete a stair by its identifier
+   */
+  public deleteStair(stairId: string): boolean {
+    const stairIndex = this.stairs.findIndex(
+      (s: any) => s.identifier === stairId || s.id === stairId
+    );
+
+    if (stairIndex > -1) {
+      const deletedStair = this.stairs[stairIndex];
+      this.stairs.splice(stairIndex, 1);
+      console.log(`Stair ${stairId} deleted from FloorPlan model.`);
+
+      // Emit event
+      this.eventBus.emit('stair-deleted', {
+        stairId,
+        stairName: deletedStair.name,
+      });
+
+      return true;
+    }
+
+    console.warn(`Stair ${stairId} not found in FloorPlan.`);
+    return false;
   }
 
   /**
@@ -425,7 +457,7 @@ export class FloorPlan {
       flattenedData.openings.push({
         ...opening,
         transform: opening.transform.toArray(),
-        id: opening.id,
+        id: opening.id || (opening as any).identifier,
       });
     });
 

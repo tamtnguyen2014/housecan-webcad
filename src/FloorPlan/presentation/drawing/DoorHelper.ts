@@ -164,6 +164,7 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
       stroke: '#9ca3af',
       strokeWidth: strokeWidth,
       listening: true, // Cho phép click
+      name: 'opening-arc-1',
     });
 
     // Cung phải - clockwise
@@ -179,7 +180,12 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
       stroke: '#9ca3af',
       strokeWidth: strokeWidth,
       listening: true, // Cho phép click
+      name: 'opening-arc-2',
     });
+
+    // Store arc references in rect for transformer (for double doors, store both arcs)
+    rect.setAttr('arcRef', doorArc1); // Primary arc reference
+    rect.setAttr('arcRef2', doorArc2); // Secondary arc reference
 
     group.add(doorArc1);
     group.add(doorArc2);

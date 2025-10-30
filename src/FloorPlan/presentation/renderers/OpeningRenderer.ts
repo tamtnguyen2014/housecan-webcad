@@ -37,6 +37,28 @@ export class OpeningRenderer extends BaseRenderer<any> {
     // Không cần background toàn màn hình
 
     this.data.forEach((opening) => {
+      this.drawSingleOpening(opening);
+    });
+
+    // Log Stage and Group AFTER rendering openings
+    // console.log('🚪 [OPENING RENDERED]')
+    // const stage = this.konvaGroup.getStage()
+    // console.log('  Stage:', stage)
+    // console.log('  konvaGroup:', this.konvaGroup)
+    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
+  }
+
+  /**
+   * Update data reference without re-rendering
+   */
+  updateData(newData: any[]): void {
+    this.data = newData;
+  }
+
+  /**
+   * Draw a single opening without clearing existing ones
+   */
+  drawSingleOpening(opening: any): void {
       // Debug: Render all doors (both JSON and USER_DRAWING)
 
       // Extract position from transform matrix
@@ -168,6 +190,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
           stroke: '#9ca3af',
           strokeWidth: 0.02,
           listening: true,
+          name: 'opening-rect', // Add name for transformer to find
         });
 
         const arc = new Konva.Arc({
@@ -182,6 +205,9 @@ export class OpeningRenderer extends BaseRenderer<any> {
           listening: true,
           name: 'opening-arc',
         });
+
+        // Store arc reference in rect for transformer to update
+        rect.setAttr('arcRef', arc);
 
         doorGroup.add(rect);
         doorGroup.add(arc);
@@ -206,14 +232,12 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
       // Thêm doorGroup vào konvaGroup
       this.konvaGroup.add(doorGroup);
-    });
-
-    // Log Stage and Group AFTER rendering openings
-    // console.log('🚪 [OPENING RENDERED]')
-    // const stage = this.konvaGroup.getStage()
-    // console.log('  Stage:', stage)
-    // console.log('  konvaGroup:', this.konvaGroup)
-    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
+      
+      console.log('🚪 [OPENING RENDER] Door group added to konvaGroup:', {
+        doorId: doorGroup.id(),
+        doorName: doorGroup.name(),
+        groupChildrenCount: this.konvaGroup.getChildren().length
+      });
   }
 
   /**
@@ -226,7 +250,10 @@ export class OpeningRenderer extends BaseRenderer<any> {
     // console.log('🚪 Door clicked:', opening.id)
     e.cancelBubble = true;
 
-    const { id } = opening;
+    // Use id or identifier as fallback
+    const id = opening.id || opening.identifier;
+    console.log('🚪 [CLICK] Door clicked with ID:', id, 'Opening data:', opening);
+    
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
@@ -237,12 +264,20 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
+      console.log('🚪 [CLICK] Door deselected:', id);
       // console.log('=== DOOR DESELECTED ===')
       // console.log(`Door "${opening.name}" (ID: ${id}) đã được hủy chọn`)
+      
+      // Emit deselection event
+      this.eventBus.emit('door-deselected', { doorId: id });
     } else {
       this.selectedIds.add(id);
+      console.log('🚪 [CLICK] Door selected:', id);
       // console.log('=== DOOR SELECTED ===')
       // console.log(`Door "${opening.name}" (ID: ${id}) đã được chọn`)
+      
+      // Emit selection event
+      this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
 
     this._updateTransformer();
@@ -280,6 +315,9 @@ export class OpeningRenderer extends BaseRenderer<any> {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
       this._updateTransformer();
+      
+      // Emit deselection event
+      this.eventBus.emit('door-deselected', { doorId: null });
     }
   }
 
@@ -292,11 +330,25 @@ export class OpeningRenderer extends BaseRenderer<any> {
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value;
       const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-      console.log('doorGroup: ', doorGroup);
+      console.log('🚪 [TRANSFORMER] Looking for door with ID:', doorId);
+      console.log('🚪 [TRANSFORMER] doorGroup found:', doorGroup);
+      
       if (doorGroup) {
+        // Log all children of the door group
+        console.log('🚪 [TRANSFORMER] Door group children:', doorGroup.getChildren().map(child => ({
+          className: child.getClassName(),
+          name: child.name(),
+          id: child.id()
+        })));
+        
         // Find the rect component within the group
         const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
+        console.log('🚪 [TRANSFORMER] rect found:', rect);
+        
         if (rect) {
+          console.log('🚪 [TRANSFORMER] Creating transformer for rect');
+          console.log('🚪 [TRANSFORMER] Rect has arcRef:', !!rect.getAttr('arcRef'));
+          
           // Store initial width for minimum constraint
           const minWidth = 0.1; // Minimum width to prevent crossing - increased for safety
 
@@ -371,7 +423,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
                 arc.x(rect.x() + 0.02);
                 arc.getLayer()?.batchDraw();
 
-                console.log('Opening resized - new width:', rect.width());
+                console.log('🚪 [TRANSFORMER] Opening resized - new width:', rect.width());
               } else {
                 // Revert to previous state if too small
                 rect.scaleX(1);
@@ -380,6 +432,9 @@ export class OpeningRenderer extends BaseRenderer<any> {
           });
 
           this.konvaGroup.getLayer()?.add(this.transformer);
+          console.log('🚪 [TRANSFORMER] Transformer added to layer');
+        } else {
+          console.warn('🚪 [TRANSFORMER] Could not find rect with class .opening-rect');
         }
       }
     }
