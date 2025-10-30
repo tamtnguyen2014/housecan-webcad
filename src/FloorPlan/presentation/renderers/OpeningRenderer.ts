@@ -6,20 +6,24 @@ import { BaseRenderer } from './BaseRenderer';
 import { EventBus } from '../../core/EventBus';
 import { createDoorGroup, getDoorDimensions } from '../drawing/DoorHelper';
 import { RawOpening } from '../../types';
+import { FloorPlan } from '../../domain/models/FloorPlan';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
+  public floorPlan: FloorPlan | null = null; // ✅ Add floorPlan reference
 
   constructor(
     data: RawOpening[],
     group: Konva.Group,
     eventBus: EventBus,
-    scale: number
+    scale: number,
+    floorPlan?: FloorPlan | null
   ) {
     super(data, group, eventBus, scale);
     this.isFixedDepth = true; // true: chiều sâu cố định, false: chiều sâu tự động theo dữ liệu
+    this.floorPlan = floorPlan || null; // ✅ Store floorPlan reference
   }
 
   drawAll(): void {
@@ -36,11 +40,13 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
   drawSingleOpening(opening: RawOpening): void {
 
-      const transform = Array.isArray(opening.transform) 
-        ? opening.transform 
-        : opening.transform.elements;
+      const transform = opening.transform;
       
-      const transformData = MathUtils.extractTransformData(transform);
+      // Handle both Matrix4 object and plain array
+      const transformArray = Array.isArray(transform) 
+        ? transform 
+        : transform.toArray();
+      const transformData = MathUtils.extractTransformData(transformArray);
       let doorGroup: Konva.Group;
       const openingName = opening.name || 'single door';
 
@@ -73,21 +79,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         doorGroup.listening(true);
         doorGroup.draggable(true);
 
-        doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
-          this.handleClick(e, opening)
-        );
-        doorGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) =>
-          this.handleDragStart(e, opening)
-        );
-        doorGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) =>
-          this.handleDragMove(e)
-        );
-        doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
-          this.handleDragEnd(e)
-        );
-        doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
-          this.handleOpeningContextMenu(e, opening)
-        );
+        
       } else {
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
@@ -166,7 +158,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     
     e.cancelBubble = true;
 
-    
+    console.log(this.selectedIds)
     const id = opening.id;    
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
@@ -201,31 +193,55 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   public handleDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
+    // Có thể thêm logic khi kết thúc drag
+    const doorGroup = e.target as Konva.Group
+    const doorId = doorGroup.id()
+    const door = this.data.find(d => d.id === doorId)
+    if (!door) return
+
     
-    const doorGroup = e.target as Konva.Group;
-    const doorId = doorGroup.id();
-    console.log(doorId)
-    // Update the door's position in the data array
-    const doorData = this.data.find(d => (d.id === doorId || d.identifier === doorId));
-    console.log(doorData)
-    if (doorData && doorData.x !== undefined && doorData.y !== undefined) {
-      // Update the stored x/y coordinates
-      
-      doorData.x = doorGroup.x();
-      doorData.y = doorGroup.y();
-      
-      console.log(`🚪 Door ${doorId} position updated:`, {
-        x: doorData.x,
-        y: doorData.y
-      });
-      
-      // Emit event to notify the system about the position change
-      this.eventBus.emit('door-position-changed', {
-        doorId,
-        x: doorData.x,
-        y: doorData.y
-      });
+    
+    // Lấy vị trí mới sau khi drag
+    const newX = doorGroup.x()
+    const newY = doorGroup.y()
+
+
+    
+    console.log('🚪 Door dragged to new position:', { x: newX, y: newY })
+    // Tìm door trong data
+    
+    
+    // Cập nhật position dựa trên source
+    if (door.x !== undefined && door.y !== undefined) {
+      // Door từ user drawing - cập nhật x, y (stage coordinates)
+      door.x = newX * 100 + 50  // Convert back to stage coords (scale factor 100)
+      door.y = -newY * 100       // Convert back với scaleY âm
+    } else {
+      // Door từ JSON - cập nhật transform matrix
+      if (door.transform) {
+        // Handle both Matrix4 object and plain array
+        if (Array.isArray(door.transform)) {
+          // Plain array - direct access
+          door.transform[12] = newX;   // posX
+          door.transform[14] = -newY;  // posZ (negative because of scaleY = -1)
+        } else {
+          // Three.js Matrix4 object - access elements property
+          const elements = door.transform.elements;
+          elements[12] = newX;   // posX
+          elements[14] = -newY;  // posZ (negative because of scaleY = -1)
+        }
+      }
     }
+
+    
+    // Emit event để notify outside
+    this.eventBus.emit('opening-moved', {
+      id: doorId,
+      x: newX,
+      y: newY,
+      door: door,
+      roomId: door.parentIdentifier || null
+    })
   }
 
   public clearSelection(): void {

@@ -382,18 +382,25 @@ export class FloorPlanViewer {
     if (this.data.openings && this.data.openings.length > 0) {
       if (!this.openingRenderer) {
         // Chỉ tạo OpeningRenderer lần đầu
+        // ✅ Pass floorPlan reference to OpeningRenderer
         this.openingRenderer = new OpeningRenderer(
           this.data.openings,
           this.groups.openings,
           this.eventBus,
-          this.scale
+          this.scale,
+          this.floorPlan
         );
         this.openingRenderer.drawAll();
       } else {
         // Nếu đã có OpeningRenderer, chỉ render door mới
         // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+        this.openingRenderer.updateData(this.data.openings);  // ← THIS IS MISSING!
         this.openingRenderer.drawAll();
       }
+    }else if (this.openingRenderer) {
+      // ✅ Handle empty case: clear all visual doors
+      this.openingRenderer.updateData([]);
+      this.openingRenderer.drawAll();  // This will call destroyChildren() with empty array
     }
 
     // Initialize furniture renderer for stairs
@@ -777,6 +784,10 @@ export class FloorPlanViewer {
     if (this.roomRenderer) {
       (this.roomRenderer as any).floorPlan = floorPlan;
     }
+    // ✅ Cập nhật FloorPlan cho OpeningRenderer nếu đã được tạo
+    if (this.openingRenderer) {
+      this.openingRenderer.floorPlan = floorPlan;
+    }
   }
 
   /**
@@ -987,7 +998,7 @@ export class FloorPlanViewer {
           // Already in correct format, preserve x/y if exists
           return {
             ...(o as any),
-            transform: Array.isArray(o.transform) ? o.transform : o.transform.toArray(),
+            transform: o.transform,
             id: doorId,
             // ✅ Preserve x/y coordinates if they exist
             x: existingPos?.x ?? (o as any).x,
@@ -996,19 +1007,19 @@ export class FloorPlanViewer {
         } else {
           // Convert ArchitecturalElement to RawOpening format
           const rawDims = (o as any)._rawDimensions || { d1: 0, d2: 0, d3: 0 };
+          
           return {
             id: doorId,
             identifier: (o as any).identifier || doorId,
             category: o.category,
             story: o.story,
             parentIdentifier: o.parentIdentifier,
-            transform: o.transform.toArray(),
+            transform:o.transform,
             width: rawDims.d1 || 0,
             thickness: rawDims.d2 || 0,
             height: rawDims.d3 || 0,
             _rawDimensions: rawDims,
             dimensions: [rawDims.d1, rawDims.d2, rawDims.d3],
-            // ✅ Preserve x/y coordinates if they exist in stored positions
             ...(existingPos && { x: existingPos.x, y: existingPos.y })
           } as RawOpening;
         }
@@ -1032,11 +1043,6 @@ export class FloorPlanViewer {
     this.stage?.batchDraw();
   }
 
-  // ========== STAIR DRAWING METHODS ==========
-
-  /**
-   * Enable stair drawing mode
-   */
   public enableStairDrawing(stairType?: any): void {
     // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
 

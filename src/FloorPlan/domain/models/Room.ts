@@ -219,55 +219,39 @@ export class Room {
 
     return duplicatedRoom;
   }
-  rotate(
-    angle: number,
-    center?: THREE.Vector3,
-    axis: 'x' | 'y' | 'z' = 'z'
-  ): void {
+  rotate(angle: number, center?: THREE.Vector3, axis: 'x' | 'y' | 'z' = 'z'): void {
     // Nếu không có center, sử dụng center của room
-    const rotationCenter =
-      center || new THREE.Vector3(this.getCenter().x, this.getCenter().y, 0);
+    const rotationCenter = center || new THREE.Vector3(this.getCenter().x, this.getCenter().y, 0)
 
     // Xoay tất cả elements
-    this.getAllElements().forEach((element) =>
-      element.rotate(angle, rotationCenter, axis)
-    );
+    this.getAllElements().forEach(element => element.rotate(angle))
 
     // // Xoay floors
-    this.floors.forEach(
-      (floor) =>
-        (floor.polygonCorners = this._rotatePolygonCorners(
-          floor.polygonCorners,
-          angle,
-          rotationCenter
-        ))
-    );
-    this.displayPolygon = this.floors[0]?.get2DPolygon() || [];
+    this.floors.forEach(floor => floor.polygonCorners = this._rotatePolygonCorners(floor.polygonCorners, angle, rotationCenter))
+    this.displayPolygon = this.floors[0]?.get2DPolygon() || []
+
   }
 
   /**
    * Helper method để xoay polygon
    */
-  private _rotatePolygonCorners(
-    polygonCorners: [number, number, number][],
-    angle: number,
-    center: THREE.Vector3
-  ): [number, number, number][] {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+  private _rotatePolygonCorners(polygonCorners: [number, number, number][], angle: number, center: THREE.Vector3): [number, number, number][] {
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
 
-    return polygonCorners.map((point) => {
+
+    return polygonCorners.map(point => {
       // Dịch chuyển về gốc tọa độ
-      const translatedX = point[0] - center.x;
-      const translatedY = point[1] - center.y;
-      const translatedZ = point[2] - center.z;
+      const translatedX = point[0] - center.x
+      const translatedY = point[1] - center.y
+      const translatedZ = point[2] - center.z
 
       // Xoay
-      const rotatedX = translatedX * cos - translatedY * sin;
-      const rotatedY = translatedX * sin + translatedY * cos;
-      const rotatedZ = translatedZ;
+      const rotatedX = translatedX * cos - translatedY * sin
+      const rotatedY = translatedX * sin + translatedY * cos
+      const rotatedZ = translatedZ
       // Dịch chuyển trở lại
-      return [rotatedX + center.x, rotatedY + center.y, rotatedZ + center.z];
-    });
+      return [rotatedX + center.x, rotatedY + center.y, rotatedZ + center.z]
+    })
   }
 }
