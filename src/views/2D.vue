@@ -685,22 +685,22 @@ const cancelPillarDrawing = () => {
 }
 
 const handleStairCreated = (payload) => {
-  // console.log('🪜 Stair created:', payload)
+  console.log('🪜 Stair created payload:', payload)
   
   // Add stair to floor plan
-  if (payload.stair && state.floorPlan) {
-    state.floorPlan.addStair(payload.stair)
-    console.log('🪜 Stair added to floor plan. Total stairs:', state.floorPlan.stairs.length)
+  const stairData = payload.element || payload.stair
+  if (stairData && state.floorPlan) {
+    console.log('🪜 Before addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
+    state.floorPlan.addStair(stairData)
+    console.log('🪜 After addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
     
     // Update viewer's floorPlan reference FIRST
     // viewer.setFloorPlan(state.floorPlan)
     
     // Then update flattened data and render
     const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-    console.log('🪜 Flattened data:', flattenedData)
-    console.log('🪜 Flattened data furniture:', flattenedData.furniture?.length)
+    console.log('🪜 Flattened data furniture count:', flattenedData.furniture?.length, 'furniture:', flattenedData.furniture)
     viewer.updateData(flattenedData)
-    viewer.render(true)
     
     // Auto focus on the newly created stair group AFTER render
     // setTimeout(() => {

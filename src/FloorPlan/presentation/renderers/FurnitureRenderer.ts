@@ -2,7 +2,7 @@ import Konva from 'konva'
 import { ViewerConfig } from '../../constants/ViewerConfig'
 import { MathUtils } from '../../utils/MathUtils'
 import { EventBus } from '../../core/EventBus'
-import { createBimGroup, createPillarGroup } from '../drawing/DoorHelper'
+import { createBimGroup, createPillarGroup, createGroup } from '../drawing/DrawingHelper'
 
 interface StairData {
   id?: string
@@ -75,98 +75,30 @@ export class FurnitureRenderer {
     // console.log('  konvaGroup children AFTER clear:', this.konvaGroup.children.length)
 
     this.stairs.forEach((stair) => {
-      // Create group for stair (contains both image and rect)
-      // Convert position like OpeningRenderer
-      const stairX = (stair.x || 0) / 100 
-      const stairY = -(stair.y || 0) / 100
-      
-      console.log('🪜 [STAIR RENDER] Converting stair position:', {
-        originalX: stair.x,
-        originalY: stair.y,
-        convertedX: stairX,
-        convertedY: stairY,
-        id: stair.identifier
-      })
-      
-      const stairGroup = new Konva.Group({
-        x: stairX,
-        y: stairY,
-        listening: true,
-        draggable: true,
-        name: 'stair-group',
-        id: stair.identifier
-      })
-      
-    //   console.log('🪜 FurnitureRenderer: Created stairGroup at position:', stair.x, stair.y)
-
       // Get image path from stair data or use default
       const imagePath = (stair as any).imagePath || this.defaultImagePath
       
-      // Load image first to get actual dimensions
-      if (imagePath) {
-        const img = new Image()
-        img.onload = () => {
-          // Get actual image dimensions in pixels
-          const imgWidth = img.width
-          const imgHeight = img.height
-          
-          // Convert pixels to meters (floorPlanGroup scale is 100)
-          const rectWidth = imgWidth / 200
-          const rectHeight = imgHeight / 200
-          
-          console.log('🪜 Image dimensions:', { imgWidth, imgHeight, rectWidth, rectHeight })
-          
-          // Create background rect with image dimensions
-          const backgroundRect = new Konva.Rect({
-            x: 0,
-            y: 0,
-            width: rectWidth,
-            height: rectHeight,
-            fill: undefined, // Transparent background
-            stroke: '#dc2626', // Red border
-            strokeWidth: 0.1, // Border width
-            listening: false,
-            name: 'stair-rect',
-            id: `stair-rect-${stair.identifier}`
-          })
-
-          // Create image with actual dimensions
-          const stairImage = new Konva.Image({
-            x: 0,
-            y: 0,
-            width: rectWidth,
-            height: rectHeight,
-            image: img
-          })
-          
-          stairGroup.add(backgroundRect)
-          stairGroup.add(stairImage)
-          
-          this.konvaGroup.getLayer()?.batchDraw()
-        }
-        img.onerror = () => {
-          console.warn('❌ [IMAGE] Failed to load stair image:', imagePath)
-        }
-        img.src = imagePath
-      } else {
-        // Add text as fallback when no image
-        const stairText = new Konva.Text({
-          x: 0,
-          y: 0,
-          width: 1,
-          height: 1,
-          text: '🪜',
-          fontSize: 0.6,
-          fontFamily: 'Arial',
-          align: 'center',
-          verticalAlign: 'middle',
-          listening: false,
-          name: 'stair-text'
-        })
-        stairGroup.add(stairText)
-      }
-
-      // Add click handler to stairGroup only after elements are added
+      console.log('🪜 [STAIR RENDER] Rendering stair:', {
+        originalX: stair.x,
+        originalY: stair.y,
+        id: stair.identifier,
+        imagePath,
+        scale: this.scale
+      })
+      
+      // Use createGroup from DrawingHelper
+      const stairGroup = createGroup({
+        x: stair.x || 0,
+        y: stair.y || 0,
+        type: 'stair',
+        imagePath,
+        scale: this.scale,
+        identifier: stair.identifier,
+        width: 0, // Not used for stair
+        height: 0 // Not used for stair
+      })
+      
+      // Add click handler to stairGroup
       setTimeout(() => {
         stairGroup.on('click', (e) => {
           e.evt.stopPropagation()
@@ -187,12 +119,6 @@ export class FurnitureRenderer {
           y: newY
         })
       })
-
-      // Background rect and image are already added in the onload callback
-
-      // console.log('🪜 [BEFORE ADD STAIR GROUP TO KONVAGROUP]')
-      // console.log('  konvaGroup before add:', this.konvaGroup.children.length, 'children')
-      // console.log('  stairGroup children:', stairGroup.children.length)
       
       this.konvaGroup.add(stairGroup)
       
@@ -222,6 +148,8 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
+    console.log('🪜 [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group')
     const existingPillars = this.konvaGroup.find('.pillar-group')
@@ -230,6 +158,7 @@ export class FurnitureRenderer {
 
     // Separate stairs from other furniture for drawStairs()
     const stairs = this.furniture.filter(item => item.type === 'stair') as StairData[]
+    console.log('🪜 [DRAWALL] stairs filtered:', stairs.length)
     this.stairs = stairs
     this.drawStairs()
 

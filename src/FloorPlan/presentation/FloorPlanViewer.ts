@@ -13,9 +13,10 @@ import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../../types'
 import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
-import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper'
-import { StairDrawHelper, CreatedStairPayload } from './helpers/StairDrawHelper'
-import { DoorHelper, BIMHelper, PillarHelper } from './drawing/DoorHelper'
+import { Opening } from '../domain/models/RoomElements'
+// Helpers for placeable unified flow
+import { PlaceableDrawingHelper, PlaceableConfig } from './drawing/PlaceableDrawingHelper'
+import { createGroup, createBimConfig, createPillarConfig, createDoorConfig, createStairConfig } from './drawing/DrawingHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -100,11 +101,7 @@ export class FloorPlanViewer {
   private wallRenderer: WallRenderer | null
   private roomRenderer: RoomRenderer | null
   private roomDrawHelper: RoomDrawHelper | null
-  private doorDrawHelper: DoorDrawHelper | null
-  private doorHelper: DoorHelper | null = null
-  private bimHelper: BIMHelper | null = null
-  private pillarHelper: PillarHelper | null = null
-  private stairDrawHelper: StairDrawHelper | null
+  private placeableHelper: PlaceableDrawingHelper | null
   private windowRenderer: WindowRenderer | null
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
@@ -130,9 +127,7 @@ export class FloorPlanViewer {
     this.wallRenderer = null
     this.roomRenderer = null
     this.roomDrawHelper = null
-    this.doorDrawHelper = null
-    this.doorHelper = null
-    this.stairDrawHelper = null
+    this.placeableHelper = null
     this.windowRenderer = null
     this.openingRenderer = null
     this.furnitureRenderer = null
@@ -326,9 +321,8 @@ export class FloorPlanViewer {
         } else {
           // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
         }
-        if(!this.doorDrawHelper){
-          this.openingRenderer?.clearSelection()
-        }
+        // Always clear selection on empty stage click
+        this.openingRenderer?.clearSelection()
       }
     })
   }
@@ -382,6 +376,7 @@ export class FloorPlanViewer {
     
     // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
     const furnitureToRender = this.data.furniture || []
+    console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
     
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
       this.furnitureRenderer?.updateFurniture(furnitureToRender)
@@ -831,27 +826,24 @@ export class FloorPlanViewer {
   public enableDoorDrawing(doorType?: any): void {
     console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
 
-    // Lazy initialize DoorHelper
-    if (!this.doorHelper) {
+    // Initialize unified placeable helper
+    if (!this.placeableHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize DoorHelper: stage/layers not ready')
+        console.error('Cannot initialize Door placeable drawing: stage/layers not ready')
         return
       }
-
-      this.doorHelper = new DoorHelper(
+      this.placeableHelper = new PlaceableDrawingHelper(
         this.stage,
-        this.mainLayer, 
-        this.floorPlanGroup, 
+        this.mainLayer,
+        this.floorPlanGroup,
         this.eventBus,
         this.scale
       )
 
-      // Listen for door created events
-      this.eventBus.on('door-created', (payload: CreatedDoorPayload) => {
+      // Listen for door created events (ensure once)
+      this.eventBus.on('door-created', (payload: any) => {
         this.handleDoorCreated(payload)
       })
-
-      console.log('DoorHelper initialized')
     }
 
     // Disable room drawing if active
@@ -869,7 +861,26 @@ export class FloorPlanViewer {
 
     // Enable door drawing with door type
     if (doorType) {
-      this.doorHelper.enable(doorType)
+      const cfg = createDoorConfig(doorType) as any
+      const placeableCfg: PlaceableConfig = {
+        name: cfg.name,
+        width: cfg.width,
+        height: cfg.height,
+        eventName: 'door-created',
+        createDataCallback: cfg.createDataCallback
+      }
+
+      const previewGroup = createGroup({
+        x: 0,
+        y: 0,
+        width: cfg.width,
+        height: cfg.height,
+        type: 'door',
+        doorType: cfg.doorType,
+        scale: undefined
+      })
+
+      this.placeableHelper.enable(placeableCfg, previewGroup)
     }
 
     console.log('Door drawing mode enabled')
@@ -881,9 +892,7 @@ export class FloorPlanViewer {
   public disableDoorDrawing(): void {
     console.log('FloorPlanViewer: Disabling door drawing mode')
 
-    if (this.doorHelper) {
-      this.doorHelper.disable()
-    }
+    this.placeableHelper?.disable()
 
     // Re-enable stage dragging
     if (this.stage) {
@@ -900,17 +909,16 @@ export class FloorPlanViewer {
   public enableBimDrawing(bimType?: any): void {
     console.log('FloorPlanViewer: Enabling BIM drawing mode with type:', bimType)
 
-    // Lazy initialize BIMHelper
-    if (!this.bimHelper) {
-      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize BIMHelper: stage/layers not ready')
-        return
-      }
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize BIM placeable drawing: stage/layers not ready')
+      return
+    }
 
-      this.bimHelper = new BIMHelper(
+    if (!this.placeableHelper) {
+      this.placeableHelper = new PlaceableDrawingHelper(
         this.stage,
-        this.mainLayer, 
-        this.floorPlanGroup, 
+        this.mainLayer,
+        this.floorPlanGroup,
         this.eventBus,
         this.scale
       )
@@ -919,35 +927,37 @@ export class FloorPlanViewer {
       this.eventBus.on('bim-created', (payload: any) => {
         this.handleBimCreated(payload)
       })
-
-      console.log('BIMHelper initialized')
     }
 
     // Disable other drawing modes if active
-    if (this.roomDrawHelper) {
-      this.roomDrawHelper.disable()
-    }
-    if (this.doorHelper) {
-      this.doorHelper.disable()
-    }
-    if (this.pillarHelper) {
-      this.pillarHelper.disable()
-    }
+    this.roomDrawHelper?.disable()
+    this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
-    if (this.stage) {
-      this.stage.draggable(false)
-    }
-
-    // Disable room dragging
+    this.stage.draggable(false)
     this.roomRenderer?.disableRoomDragging()
 
-    // Enable BIM drawing with BIM type
     if (bimType) {
-      this.bimHelper.enable(bimType)
-    }
+      const cfg = createBimConfig(bimType) as any
+      const placeableCfg: PlaceableConfig = {
+        name: cfg.name,
+        width: cfg.width,
+        height: cfg.height,
+        eventName: 'bim-created',
+        createDataCallback: cfg.createDataCallback
+      }
 
-    console.log('BIM drawing mode enabled')
+      const previewGroup = createGroup({
+        x: 0,
+        y: 0,
+        width: cfg.width,
+        height: cfg.height,
+        type: 'bim',
+        scale: undefined
+      })
+
+      this.placeableHelper.enable(placeableCfg, previewGroup)
+    }
   }
 
   /**
@@ -956,8 +966,9 @@ export class FloorPlanViewer {
   public disableBimDrawing(): void {
     console.log('FloorPlanViewer: Disabling BIM drawing mode')
 
-    if (this.bimHelper) {
-      this.bimHelper.disable()
+    // Disable placeableHelper if using unified flow
+    if (this.placeableHelper) {
+      this.placeableHelper.disable()
     }
 
     // Re-enable stage dragging
@@ -975,17 +986,16 @@ export class FloorPlanViewer {
   public enablePillarDrawing(pillarType?: any): void {
     console.log('FloorPlanViewer: Enabling Pillar drawing mode with type:', pillarType)
 
-    // Lazy initialize PillarHelper
-    if (!this.pillarHelper) {
-      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize PillarHelper: stage/layers not ready')
-        return
-      }
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize Pillar placeable drawing: stage/layers not ready')
+      return
+    }
 
-      this.pillarHelper = new PillarHelper(
+    if (!this.placeableHelper) {
+      this.placeableHelper = new PlaceableDrawingHelper(
         this.stage,
-        this.mainLayer, 
-        this.floorPlanGroup, 
+        this.mainLayer,
+        this.floorPlanGroup,
         this.eventBus,
         this.scale
       )
@@ -994,35 +1004,39 @@ export class FloorPlanViewer {
       this.eventBus.on('pillar-created', (payload: any) => {
         this.handlePillarCreated(payload)
       })
-
-      console.log('PillarHelper initialized')
     }
 
     // Disable other drawing modes if active
-    if (this.roomDrawHelper) {
-      this.roomDrawHelper.disable()
-    }
-    if (this.doorHelper) {
-      this.doorHelper.disable()
-    }
-    if (this.bimHelper) {
-      this.bimHelper.disable()
-    }
+    this.roomDrawHelper?.disable()
+    this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
-    if (this.stage) {
-      this.stage.draggable(false)
-    }
-
-    // Disable room dragging
+    this.stage.draggable(false)
     this.roomRenderer?.disableRoomDragging()
 
-    // Enable Pillar drawing with Pillar type
     if (pillarType) {
-      this.pillarHelper.enable(pillarType)
-    }
+      const cfg = createPillarConfig(pillarType) as any
+      const size = cfg.size || cfg.width || 50
+      const placeableCfg: PlaceableConfig = {
+        name: cfg.name,
+        width: size,
+        height: size,
+        eventName: 'pillar-created',
+        createDataCallback: cfg.createDataCallback
+      }
 
-    console.log('Pillar drawing mode enabled')
+      const previewGroup = createGroup({
+        x: 0,
+        y: 0,
+        width: size,
+        height: size,
+        size: size,
+        type: 'pillar',
+        scale: undefined
+      })
+
+      this.placeableHelper.enable(placeableCfg, previewGroup)
+    }
   }
 
   /**
@@ -1031,8 +1045,9 @@ export class FloorPlanViewer {
   public disablePillarDrawing(): void {
     console.log('FloorPlanViewer: Disabling Pillar drawing mode')
 
-    if (this.pillarHelper) {
-      this.pillarHelper.disable()
+    // Disable placeableHelper if using unified flow
+    if (this.placeableHelper) {
+      this.placeableHelper.disable()
     }
 
     // Re-enable stage dragging
@@ -1063,7 +1078,7 @@ export class FloorPlanViewer {
   /**
    * Handle door created event
    */
-  private handleDoorCreated(payload: CreatedDoorPayload): void {
+  private handleDoorCreated(payload: any): void {
     // console.log('FloorPlanViewer: Door created event received', payload)
 
     // Re-render to show the new door
@@ -1077,48 +1092,59 @@ export class FloorPlanViewer {
    */
   public enableStairDrawing(stairType?: any): void {
     // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
-    
-    // Lazy initialize StairDrawHelper
-    if (!this.stairDrawHelper) {
-      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize StairDrawHelper: stage/layers not ready')
-        return
-      }
-      
-      this.stairDrawHelper = new StairDrawHelper(
+
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize Stair placeable drawing: stage/layers not ready')
+      return
+    }
+
+    if (!this.placeableHelper) {
+      this.placeableHelper = new PlaceableDrawingHelper(
         this.stage,
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
         this.scale
       )
-      
+
       // Listen for stair created events
-      this.eventBus.on('stair-created', (payload: CreatedStairPayload) => {
+      this.eventBus.on('stair-created', (payload: any) => {
         this.handleStairCreated(payload)
       })
     }
 
-    // Disable room drawing if active
-    if (this.roomDrawHelper) {
-      this.roomDrawHelper.disable()
-    }
-
-    // Disable door drawing if active
-    if (this.doorDrawHelper) {
-      this.doorDrawHelper.disableDoorDrawing()
-    }
+    // Disable room/door drawing if active
+    this.roomDrawHelper?.disable()
+    this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
-    if (this.stage) {
-      this.stage.draggable(false)
-    }
-    
-    // Disable room dragging
+    this.stage.draggable(false)
     this.roomRenderer?.disableRoomDragging()
-    
-    // Enable stair drawing
-    this.stairDrawHelper.enableStairDrawing(stairType)
+
+    // Build config and preview group
+    if (stairType) {
+      const cfg = createStairConfig(stairType)
+      const placeableCfg: PlaceableConfig = {
+        name: cfg.name,
+        width: cfg.width || 1,
+        height: cfg.height || 1,
+        eventName: 'stair-created',
+        createDataCallback: cfg.createDataCallback
+      }
+
+      const previewGroup = createGroup({
+        x: 0,
+        y: 0,
+        type: 'stair',
+        imagePath: stairType.imagePath,
+        scale: undefined,
+        width: 0,
+        height: 0,
+        listening: false,
+        draggable: false
+      })
+      this.placeableHelper.enable(placeableCfg, previewGroup)
+    }
   }
 
   /**
@@ -1127,8 +1153,9 @@ export class FloorPlanViewer {
   public disableStairDrawing(): void {
     // console.log('FloorPlanViewer: Disabling stair drawing mode')
     
-    if (this.stairDrawHelper) {
-      this.stairDrawHelper.disableStairDrawing()
+    // Disable placeableHelper if using unified flow
+    if (this.placeableHelper) {
+      this.placeableHelper.disable()
     }
     
     // Re-enable stage dragging
@@ -1143,7 +1170,7 @@ export class FloorPlanViewer {
   /**
    * Handle stair created event
    */
-  private handleStairCreated(payload: CreatedStairPayload): void {
+  private handleStairCreated(payload: any): void {
     // console.log('FloorPlanViewer: Stair created event received', payload)
     
     // Re-render to show the new stair
@@ -1205,6 +1232,6 @@ export class FloorPlanViewer {
   }
 }
 
-// Re-export DrawMode, CreatedRoomPayload và CreatedDoorPayload để sử dụng trong components
+// Re-export DrawMode, CreatedRoomPayload để sử dụng trong components
 export { DrawMode }
-export type { CreatedRoomPayload, CreatedDoorPayload }
+export type { CreatedRoomPayload }

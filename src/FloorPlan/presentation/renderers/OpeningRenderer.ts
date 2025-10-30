@@ -4,7 +4,7 @@ import { MathUtils } from '../../utils/MathUtils'
 import { Opening } from '../../domain/models/RoomElements'
 import { BaseRenderer } from './BaseRenderer'
 import { EventBus } from '../../core/EventBus'
-import { createDoorGroup, getDoorDimensions } from '../drawing/DoorHelper'
+import { createDoorGroup, getDoorDimensions } from '../drawing/DrawingHelper'
 
 export class OpeningRenderer extends BaseRenderer<any> {
   private isFixedDepth: boolean
