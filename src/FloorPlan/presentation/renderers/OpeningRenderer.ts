@@ -4,6 +4,7 @@ import { MathUtils } from '../../utils/MathUtils';
 import { Opening } from '../../domain/models/RoomElements';
 import { BaseRenderer } from './BaseRenderer';
 import { EventBus } from '../../core/EventBus';
+import { createDoorGroup, getDoorDimensions } from '../drawing/DoorHelper';
 
 export class OpeningRenderer extends BaseRenderer<any> {
   private isFixedDepth: boolean;
@@ -24,7 +25,11 @@ export class OpeningRenderer extends BaseRenderer<any> {
    * Vẽ tất cả openings
    */
   drawAll(): void {
-    // console.log('🚪 OpeningRenderer: drawAll() called with', this.data.length, 'openings')
+    console.log(
+      '🚪 OpeningRenderer: drawAll() called with',
+      this.data.length,
+      'openings'
+    );
 
     // Clear existing doors trước khi render mới
     this.konvaGroup.destroyChildren();
@@ -32,6 +37,28 @@ export class OpeningRenderer extends BaseRenderer<any> {
     // Không cần background toàn màn hình
 
     this.data.forEach((opening) => {
+      this.drawSingleOpening(opening);
+    });
+
+    // Log Stage and Group AFTER rendering openings
+    // console.log('🚪 [OPENING RENDERED]')
+    // const stage = this.konvaGroup.getStage()
+    // console.log('  Stage:', stage)
+    // console.log('  konvaGroup:', this.konvaGroup)
+    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
+  }
+
+  /**
+   * Update data reference without re-rendering
+   */
+  updateData(newData: any[]): void {
+    this.data = newData;
+  }
+
+  /**
+   * Draw a single opening without clearing existing ones
+   */
+  drawSingleOpening(opening: any): void {
       // Debug: Render all doors (both JSON and USER_DRAWING)
 
       // Extract position from transform matrix
@@ -39,59 +66,108 @@ export class OpeningRenderer extends BaseRenderer<any> {
         opening.transform.elements || opening.transform
       );
 
-      // console.log('🚪 OpeningRenderer: Drawing opening with:', {
-      //   id: opening.id,
-      //   hasXY: !!(opening.x !== undefined && opening.y !== undefined),
-      //   x: opening.x,
-      //   y: opening.y,
-      //   dimensions: opening.dimensions,
-      //   _rawDimensions: opening._rawDimensions,
-      //   transformData: transformData,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE'
-      // })
+      console.log('🚪 OpeningRenderer: Drawing opening with:', {
+        id: opening.id,
+        identifier: opening.identifier,
+        hasXY: !!(opening.x !== undefined && opening.y !== undefined),
+        x: opening.x,
+        y: opening.y,
+        dimensions: opening.dimensions,
+        transformData: transformData,
+        source:
+          opening.x !== undefined && opening.y !== undefined
+            ? 'USER_DRAWING'
+            : 'JSON_FILE',
+      });
 
       let doorGroup: Konva.Group;
 
+      // Determine door type (single or double)
+      const openingName = opening.name || opening.identifier || 'single door';
+
+      // Kiểm tra doorType từ doorData trước
+      let doorType: 'single' | 'double';
+      if (opening.doorType) {
+        doorType = opening.doorType;
+      } else {
+        // Fallback: check name
+        doorType = openingName.toLowerCase().includes('double')
+          ? 'double'
+          : 'single';
+      }
+
+      // Get door dimensions based on door type
+      const dimensions = getDoorDimensions({ name: openingName });
+      const width = dimensions.width;
+      const height = dimensions.height;
+
+      console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
+        scale: this.scale,
+        width,
+        height,
+        doorType,
+        openingName,
+        isDouble: openingName.toLowerCase().includes('double'),
+      });
+
       // ✅ Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-        console.log('🚪 Drawing door from mouse coordinates:', {
-          center: { x: opening.x, y: opening.y },
-          source: 'USER_DRAWING',
+        // Use identifier if id is not available
+        const doorId = opening.id || opening.identifier;
+
+        console.log(
+          '🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:',
+          {
+            originalX: opening.x,
+            originalY: opening.y,
+            id: doorId,
+            identifier: opening.identifier,
+            doorType,
+          }
+        );
+
+        // Use createDoorGroup for user-drawn doors
+        doorGroup = createDoorGroup({
+          x: opening.x,
+          y: opening.y,
+          width: width,
+          height: height,
+          type: doorType,
+          scale: this.scale, // Pass scale to handle conversion
         });
 
-        // Tạo group cho door từ mouse coordinates
-        // floorPlanGroup có scaleX=100, scaleY=-100 (xem FloorPlanViewer.ts:163-167)
-        // Vì opening.x và opening.y là stage local coordinates
-        // Cần divide cho 100 để offset scale effect
-        // Và đảo dấu Y vì scaleY âm (scaleY = -this.scale = -100)
-        doorGroup = new Konva.Group({
-          x: opening.x / 100 - 0.5, // Divide 100 để offset scaleX từ METERS_TO_PIXELS (FloorPlanViewer.ts:20)
-          y: -opening.y / 100, // Divide 100 và đảo dấu để offset scaleY=-100 (FloorPlanViewer.ts:166)
-          rotation: 0,
-          listening: true,
-          draggable: true,
-          name: `opening-${opening.id}`,
-          id: opening.id,
-        });
+        doorGroup.name(`opening-${doorId}`);
+        doorGroup.id(doorId);
+        doorGroup.listening(true);
+        doorGroup.draggable(true);
+
+        // Add event listeners to group
+        doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
+          this.handleClick(e, opening)
+        );
+        doorGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) =>
+          this.handleDragStart(e, opening)
+        );
+        doorGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) =>
+          this.handleDragMove(e)
+        );
+        doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
+          this.handleDragEnd(e)
+        );
+        doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+          this.handleOpeningContextMenu(e, opening)
+        );
       } else {
-        // ✅ Door từ JSON file (sử dụng transform)
+        // ✅ Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
-        const width = Math.max((opening.width * 100) / this.scale, 10); // ✅ Tối thiểu 10 pixels
-        const depth = !this.isFixedDepth
-          ? Math.max(
+        const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
+        const finalDepth = this.isFixedDepth
+          ? Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)
+          : Math.max(
               (opening.thickness * 100) / this.scale,
               ViewerConfig.WALL.THICKNESS / this.scale
-            )
-          : Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2); // ✅ Tối thiểu 2 pixels
+            );
 
-        // Giới hạn kích thước door để phù hợp với phòng
-        const maxWidth = 50; // Tối đa 50 pixels
-        const maxDepth = 8; // Tối đa 8 pixels
-
-        const finalWidth = Math.min(width, maxWidth);
-        const finalDepth = Math.min(depth, maxDepth);
-
-        // Tạo group cho door từ transform
         doorGroup = new Konva.Group({
           x: transformData.posX,
           y: transformData.posZ,
@@ -103,78 +179,39 @@ export class OpeningRenderer extends BaseRenderer<any> {
           name: `opening-${opening.id}`,
           id: opening.id,
         });
+
+        // Create manual rect and arc for JSON doors
+        const rect = new Konva.Rect({
+          x: 0,
+          y: 0,
+          width: finalWidth / 20,
+          height: finalDepth / 20,
+          fill: 'rgba(255, 0, 0, 0.2)',
+          stroke: '#9ca3af',
+          strokeWidth: 0.02,
+          listening: true,
+          name: 'opening-rect', // Add name for transformer to find
+        });
+
+        const arc = new Konva.Arc({
+          x: 0.02,
+          y: finalDepth / 20,
+          innerRadius: 0,
+          outerRadius: finalWidth / 20 - 0.02,
+          angle: 30,
+          fill: undefined,
+          stroke: '#9ca3af',
+          strokeWidth: 0.02,
+          listening: true,
+          name: 'opening-arc',
+        });
+
+        // Store arc reference in rect for transformer to update
+        rect.setAttr('arcRef', arc);
+
+        doorGroup.add(rect);
+        doorGroup.add(arc);
       }
-
-      // Tính toán dimensions cho rectangle và arc
-      let rectWidth: number, rectHeight: number;
-      rectWidth = 10; // Default width
-      rectHeight = 2; // Default height
-      // if (opening.x !== undefined && opening.y !== undefined) {
-
-      // } else {
-      //   // ✅ Door từ JSON - tính toán lại dimensions
-      //   const width = Math.max(opening.width * 100 / this.scale, 10)
-      //   const depth = !this.isFixedDepth
-      //     ? Math.max(opening.thickness * 100 / this.scale, ViewerConfig.WALL.THICKNESS / this.scale)
-      //     : Math.max(ViewerConfig.WALL.THICKNESS / this.scale, 2)
-
-      //   const maxWidth = 50
-      //   const maxDepth = 8
-
-      //   rectWidth = Math.min(width, maxWidth)
-      //   rectHeight = Math.min(depth, maxDepth)
-      // }
-      // console.log('🚪 Dimensions calculated:', {
-      //   rectWidth: rectWidth,
-      //   rectHeight: rectHeight,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE',
-      //   _rawDimensions: opening._rawDimensions
-      // })
-
-      // Set offsetX và offsetY cho doorGroup nếu là user-drawn door
-      if (opening.x !== undefined && opening.y !== undefined) {
-        // doorGroup.offsetX(rectWidth / 2)
-        // doorGroup.offsetY(rectHeight / 2)
-        // console.log('🚪 Door position debug:', {
-        //   openingXY: { x: opening.x, y: opening.y },
-        //   doorGroupXY: { x: doorGroup.x(), y: doorGroup.y() },
-        //   rectSize: { width: rectWidth, height: rectHeight }
-        // })
-      }
-
-      // Tạo rectangle (khung cửa) - hình chữ nhật dài, độ dày = độ dày tường
-      const rect = new Konva.Rect({
-        x: 0,
-        y: 0,
-        width: rectWidth / 20, // Chiều dài cửa
-        height: rectHeight / 20, // Độ dày = độ dày tường
-        fill: 'rgba(255, 0, 0, 0.2)', // Không có màu nền
-        stroke: '#9ca3af', // Chỉ có viền
-        strokeWidth: 0.02, // Độ dày viền
-        listening: true, // ✅ Cho phép click
-      });
-
-      // Tạo arc (cánh cửa) - cung tròn có bán kính = chiều dài rect
-      const arc = new Konva.Arc({
-        x: 0.02, // Cùng vị trí với rect
-        y: rectHeight / 20, // Cùng vị trí với rect   // Center trong group
-        innerRadius: 0,
-        outerRadius: rectWidth / 20 - 0.02, // Bán kính = chiều dài cửa / 20
-        angle: 30, // 30 độ swing
-        fill: undefined,
-        stroke: '#9ca3af',
-        strokeWidth: 0.02,
-        listening: true,
-        name: 'opening-arc', // Add name for identification
-      });
-
-      // Store reference to arc in rect for later updates
-      rect.setAttr('arcRef', arc);
-      rect.setAttr('name', 'opening-rect');
-
-      // Thêm rect, tail và arc vào group
-      doorGroup.add(rect);
-      doorGroup.add(arc);
 
       // Add event listeners to group
       doorGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
@@ -195,13 +232,12 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
       // Thêm doorGroup vào konvaGroup
       this.konvaGroup.add(doorGroup);
-
-      // console.log('🚪 Door added to layer:', {
-      //   id: opening.id,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE',
-      //   layerChildrenCount: this.konvaGroup.children.length
-      // })
-    });
+      
+      console.log('🚪 [OPENING RENDER] Door group added to konvaGroup:', {
+        doorId: doorGroup.id(),
+        doorName: doorGroup.name(),
+        groupChildrenCount: this.konvaGroup.getChildren().length
+      });
   }
 
   /**
@@ -214,7 +250,10 @@ export class OpeningRenderer extends BaseRenderer<any> {
     // console.log('🚪 Door clicked:', opening.id)
     e.cancelBubble = true;
 
-    const { id } = opening;
+    // Use id or identifier as fallback
+    const id = opening.id || opening.identifier;
+    console.log('🚪 [CLICK] Door clicked with ID:', id, 'Opening data:', opening);
+    
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
@@ -225,12 +264,20 @@ export class OpeningRenderer extends BaseRenderer<any> {
 
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
+      console.log('🚪 [CLICK] Door deselected:', id);
       // console.log('=== DOOR DESELECTED ===')
       // console.log(`Door "${opening.name}" (ID: ${id}) đã được hủy chọn`)
+      
+      // Emit deselection event
+      this.eventBus.emit('door-deselected', { doorId: id });
     } else {
       this.selectedIds.add(id);
+      console.log('🚪 [CLICK] Door selected:', id);
       // console.log('=== DOOR SELECTED ===')
       // console.log(`Door "${opening.name}" (ID: ${id}) đã được chọn`)
+      
+      // Emit selection event
+      this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
 
     this._updateTransformer();
@@ -268,6 +315,9 @@ export class OpeningRenderer extends BaseRenderer<any> {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
       this._updateTransformer();
+      
+      // Emit deselection event
+      this.eventBus.emit('door-deselected', { doorId: null });
     }
   }
 
@@ -280,11 +330,25 @@ export class OpeningRenderer extends BaseRenderer<any> {
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value;
       const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-      console.log('doorGroup: ', doorGroup);
+      console.log('🚪 [TRANSFORMER] Looking for door with ID:', doorId);
+      console.log('🚪 [TRANSFORMER] doorGroup found:', doorGroup);
+      
       if (doorGroup) {
+        // Log all children of the door group
+        console.log('🚪 [TRANSFORMER] Door group children:', doorGroup.getChildren().map(child => ({
+          className: child.getClassName(),
+          name: child.name(),
+          id: child.id()
+        })));
+        
         // Find the rect component within the group
         const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
+        console.log('🚪 [TRANSFORMER] rect found:', rect);
+        
         if (rect) {
+          console.log('🚪 [TRANSFORMER] Creating transformer for rect');
+          console.log('🚪 [TRANSFORMER] Rect has arcRef:', !!rect.getAttr('arcRef'));
+          
           // Store initial width for minimum constraint
           const minWidth = 0.1; // Minimum width to prevent crossing - increased for safety
 
@@ -359,7 +423,7 @@ export class OpeningRenderer extends BaseRenderer<any> {
                 arc.x(rect.x() + 0.02);
                 arc.getLayer()?.batchDraw();
 
-                console.log('Opening resized - new width:', rect.width());
+                console.log('🚪 [TRANSFORMER] Opening resized - new width:', rect.width());
               } else {
                 // Revert to previous state if too small
                 rect.scaleX(1);
@@ -368,6 +432,9 @@ export class OpeningRenderer extends BaseRenderer<any> {
           });
 
           this.konvaGroup.getLayer()?.add(this.transformer);
+          console.log('🚪 [TRANSFORMER] Transformer added to layer');
+        } else {
+          console.warn('🚪 [TRANSFORMER] Could not find rect with class .opening-rect');
         }
       }
     }

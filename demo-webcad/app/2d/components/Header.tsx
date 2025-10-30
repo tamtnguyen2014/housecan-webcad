@@ -13,7 +13,7 @@ import { EventBus } from '../../../../src';
 const Header = () => {
   const [form, setForm] = useState({
     gridSize: '900',
-    snapSize: '1/2',
+    snapSize: '1',
     floor: '1F',
   });
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
@@ -83,59 +83,61 @@ const Header = () => {
         <div className='flex h-full w-full justify-between'>
           <div className='flex h-full items-center'>
             <div className='flex h-full w-[17rem] items-center border-r pl-3.5'>
-              <CustomSelect
-                options={[
-                  {
-                    label: '900 mm',
-                    value: '900',
-                  },
-                  {
-                    label: '910 mm',
-                    value: '910',
-                  },
-                  {
-                    label: '1000 mm',
-                    value: '1000',
-                  },
-                ]}
-                value={form.gridSize}
-                onValueChange={handleGridSizeChange}
-                className={cn('w-full border-none')}
-              />
+              <div className='flex items-center gap-2 w-full'>
+                <span className='text-sm text-gray-600 font-medium'>Grid:</span>
+                <CustomSelect
+                  options={[
+                    {
+                      label: '900 mm',
+                      value: '900',
+                    },
+                    {
+                      label: '910 mm',
+                      value: '910',
+                    },
+                    {
+                      label: '1000 mm',
+                      value: '1000',
+                    },
+                  ]}
+                  value={form.gridSize}
+                  onValueChange={handleGridSizeChange}
+                  className={cn('flex-1 border-none')}
+                />
+              </div>
             </div>
-            <div className='flex h-full w-[11rem] items-center border-r pl-3.5'>
-              <CustomSelect
-                options={[
-                  {
-                    label: '1/2',
-                    value: '1/2',
-                  },
-                  {
-                    label: '1/4',
-                    value: '1/4',
-                  },
-                  {
-                    label: '1/8',
-                    value: '1/8',
-                  },
-                ]}
-                value={form.snapSize}
-                onValueChange={handleSnapSizeChange}
-                className={cn('w-full border-none')}
-              />
+            <div className='flex h-full w-[13rem] items-center border-r pl-3.5'>
+              <div className='flex items-center gap-2 w-full'>
+                <span className='text-sm text-gray-600 font-medium'>Snap:</span>
+                <CustomSelect
+                  options={[
+                    {
+                      label: '1/2',
+                      value: '1/2',
+                    },
+                    {
+                      label: '1/4',
+                      value: '1/4',
+                    }
+                  ]}
+                  value={form.snapSize}
+                  onValueChange={handleSnapSizeChange}
+                  className={cn('flex-1 border-none')}
+                  disabled={!isSnapActive}
+                />
+              </div>
             </div>
-            <div className='flex h-full items-center border-r pl-3.5'>
+            <div className='flex h-full items-center border-r px-3.5'>
               <button
                 onClick={toggleSnap}
                 className={cn(
-                  'flex h-8 items-center gap-2 rounded px-3 text-sm font-medium transition-colors',
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
                   isSnapActive
-                    ? 'bg-primary text-white hover:bg-primary/90'
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm'
                     : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
                 )}
               >
-                <span>🧲</span>
-                <span>Snap: {isSnapActive ? 'ON' : 'OFF'}</span>
+                <span className='font-semibold'>Snap {isSnapActive ? 'ON' : 'OFF'}</span>
               </button>
             </div>
           </div>

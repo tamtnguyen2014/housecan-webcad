@@ -78,7 +78,11 @@ export class RoomDrawHelper {
    * Enable drawing mode
    */
   public enable(mode: DrawMode): void {
-    console.log('RoomDrawHelper: Enabling drawing mode:', mode);
+    // console.log('📝 [ROOM DRAW ENABLE]')
+    // console.log('  Stage:', this.stage)
+    // console.log('  DrawGroup:', this.drawGroup)
+    // console.log('  DrawGroup children:', this.drawGroup.children.length)
+
     this.currentMode = mode;
     this.isDrawing = false;
     this.startPoint = null;
@@ -88,7 +92,6 @@ export class RoomDrawHelper {
     // Set cursor to crosshair for drawing
     if (this.stage && this.stage.container()) {
       this.stage.container().style.cursor = 'crosshair';
-      console.log('RoomDrawHelper: Cursor set to crosshair');
     }
 
     // Add event listeners
@@ -135,7 +138,8 @@ export class RoomDrawHelper {
     const pos = this.getCanvasPosition(e);
     if (!pos) return;
 
-    console.log('RoomDrawHelper: Mouse down at', pos);
+    // console.log('🖱️ [MOUSE DOWN]')
+    // console.log('  DrawGroup children:', this.drawGroup.children.length)
 
     if (this.currentMode === DrawMode.DRAG) {
       this.startDragMode(pos);
@@ -215,7 +219,9 @@ export class RoomDrawHelper {
    * Start drag mode
    */
   private startDragMode(pos: Point): void {
-    console.log('RoomDrawHelper: Starting drag mode at', pos);
+    // console.log('🖼️ [START DRAG MODE]')
+    // console.log('  DrawGroup children before:', this.drawGroup.children.length)
+
     this.isDrawing = true;
     this.startPoint = pos;
 
@@ -233,9 +239,8 @@ export class RoomDrawHelper {
 
     this.drawGroup.add(this.previewShape);
     this.layer.batchDraw();
-    console.log(
-      'RoomDrawHelper: Preview rectangle created and added to drawGroup'
-    );
+
+    // console.log('  DrawGroup children after:', this.drawGroup.children.length)
   }
 
   /**
@@ -361,26 +366,21 @@ export class RoomDrawHelper {
    */
   private completeDrawing(polygon: Point[]): void {
     if (polygon.length < this.config.minPoints) {
-      console.log('RoomDrawHelper: Polygon has insufficient points');
+      console.log('❌ Polygon has insufficient points');
       return;
     }
 
+    // console.log('✅ [COMPLETE DRAWING]')
+    // console.log('  DrawGroup children before clear:', this.drawGroup.children.length)
+
     const rawRoomData = this.convertToRawRoomData(polygon);
-    console.log(
-      'RoomDrawHelper: Raw room data transform:',
-      rawRoomData.transform
-    );
-    console.log('RoomDrawHelper: Raw room data:', rawRoomData);
+
     const payload: CreatedRoomPayload = {
       mode: this.currentMode,
       polygon,
       rawRoomData,
     };
 
-    console.log(
-      'RoomDrawHelper: Emitting room-drawn event with payload:',
-      payload
-    );
     this.eventBus.emit('room-drawn', payload);
 
     // Clear drawing state
@@ -388,6 +388,8 @@ export class RoomDrawHelper {
     this.points = [];
     this.isDrawing = false;
     this.startPoint = null;
+
+    // console.log('  DrawGroup children after clear:', this.drawGroup.children.length)
   }
 
   /**

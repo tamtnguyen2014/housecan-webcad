@@ -11,6 +11,7 @@ export interface FlattenedData {
   windows: any[];
   openings: any[];
   objects: any[];
+  furniture: any[];
   rooms: {
     id: string;
     name: string;

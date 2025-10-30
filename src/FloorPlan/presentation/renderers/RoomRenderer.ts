@@ -72,11 +72,15 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.snapManager.setGridModule(module);
       console.log('[RoomRenderer] Grid module changed:', module, 'mm');
     });
+
+    // Listen for grid module changes
+    this.eventBus.on('grid-module-changed', (module: number) => {
+      this.snapManager.setGridModule(module);
+      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
+    });
   }
 
-  /**
-   * Parse snap value string (e.g., "1/4", "1/2", "1") to numeric value
-   */
+  
   private parseSnapValue(snapValue: string): number {
     if (snapValue.includes('/')) {
       const [numerator, denominator] = snapValue.split('/').map(Number);

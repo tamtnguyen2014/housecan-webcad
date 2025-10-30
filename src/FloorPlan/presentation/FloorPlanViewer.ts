@@ -18,6 +18,9 @@ import {
   CreatedRoomPayload,
 } from './helpers/RoomDrawHelper';
 import { DoorDrawHelper, CreatedDoorPayload } from './helpers/DoorDrawHelper';
+import { StairHelper } from './drawing/StairHelper';
+import { CreatedStairPayload } from '../types';
+import { DoorHelper } from './drawing/DoorHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 
@@ -67,6 +70,7 @@ interface FloorPlanData {
   windows?: RawWindow[];
   openings?: RawOpening[];
   objects?: RawFurniture[];
+  furniture?: any[]; // Furniture (stairs, etc.)
   floors?: FloorData[];
   [key: string]: unknown;
 }
@@ -101,6 +105,8 @@ export class FloorPlanViewer {
   private roomRenderer: RoomRenderer | null;
   private roomDrawHelper: RoomDrawHelper | null;
   private doorDrawHelper: DoorDrawHelper | null;
+  private doorHelper: DoorHelper | null;
+  private stairHelper: StairHelper | null;
   private windowRenderer: WindowRenderer | null;
   private openingRenderer: OpeningRenderer | null;
   private furnitureRenderer: FurnitureRenderer | null;
@@ -113,6 +119,8 @@ export class FloorPlanViewer {
   private mainLayer: Konva.Layer | null;
   private nodeMoveListener: (() => void) | null = null; // ← THÊM MỚI: Lưu reference của listener
   private resizeObserver: ResizeObserver | null = null; // ← THÊM MỚI: ResizeObserver
+  private selectedElementId: string | null = null;
+  private selectedElementType: 'room' | 'door' | 'stair' | null = null;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -127,6 +135,8 @@ export class FloorPlanViewer {
     this.roomRenderer = null;
     this.roomDrawHelper = null;
     this.doorDrawHelper = null;
+    this.doorHelper = null;
+    this.stairHelper = null;
     this.windowRenderer = null;
     this.openingRenderer = null;
     this.furnitureRenderer = null;
@@ -207,6 +217,7 @@ export class FloorPlanViewer {
 
     this.setupWheelEvent();
     this.setupTransformEvent();
+    this.setupSelectionListeners();
   }
 
   private setupWheelEvent(): void {
@@ -293,8 +304,15 @@ export class FloorPlanViewer {
   }
 
   updateData(newData: FloorPlanData): void {
+    // console.log('🔄 [UPDATE DATA]')
+    // console.log('  Rooms count:', newData.rooms.length)
+    // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
+
     // Clear all existing shapes from their groups
-    Object.values(this.groups).forEach((group) => group.destroyChildren());
+    Object.values(this.groups).forEach((group) => {
+      // console.log(`  Clearing group: ${group.name()}, children: ${group.children.length}`)
+      group.destroyChildren();
+    });
 
     // Reset renderers if they were initialized
     this.wallRenderer = null;
@@ -307,7 +325,8 @@ export class FloorPlanViewer {
     this.loadData(newData);
     // Re-render everything
     this.render(true);
-    // console.log('FloorPlanViewer: Data updated and re-rendered.')
+
+    // console.log('  Groups.rooms children after render:', this.groups.rooms.children.length)
   }
 
   private addStageClickListener(): void {
@@ -328,13 +347,17 @@ export class FloorPlanViewer {
   }
 
   render(isUpdate: boolean = false): void {
+    // console.log('🎨 [RENDER]')
+    // console.log('  isUpdate:', isUpdate)
+
     if (!this.data) {
-      console.warn('No data loaded for rendering.');
+      console.warn('⚠️ No data loaded for rendering.');
       return;
     }
 
+    // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
+
     this.handleAlignmentFromFloors(this.data);
-    console.log("floorPlan is: ", this.floorPlan)
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,
       this.groups.rooms,
@@ -343,6 +366,8 @@ export class FloorPlanViewer {
       this.floorPlan || undefined
     );
     this.roomRenderer.drawAll();
+
+    // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
 
     // Render openings (doors, windows)
     // console.log('🚪 FloorPlanViewer: Checking openings data:', {
@@ -367,6 +392,25 @@ export class FloorPlanViewer {
         // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
         this.openingRenderer.drawAll();
       }
+    }
+
+    // Initialize furniture renderer for stairs
+    if (!this.furnitureRenderer) {
+      this.furnitureRenderer = new FurnitureRenderer(
+        this.groups.furniture,
+        this.eventBus,
+        this.scale,
+        '/Icon/Stair_1.png' // Public path: public/Icon/Stair_1.png
+      );
+    }
+
+    // Update and render furniture (stairs) from flattened data OR floorPlan model
+    const furnitureToRender =
+      this.data.furniture || this.floorPlan?.stairs || [];
+
+    if (furnitureToRender.length > 0) {
+      this.furnitureRenderer.updateStairs(furnitureToRender);
+      this.furnitureRenderer.drawStairs();
     }
 
     // Enable room dragging if not currently drawing
@@ -610,6 +654,47 @@ export class FloorPlanViewer {
     this.fitToScreen();
   }
 
+  /**
+   * Focus on a specific node
+   */
+  focusOnNode(node: Konva.Node): void {
+    if (!this.stage || !node) return;
+
+    setTimeout(() => {
+      const bbox = node.getClientRect();
+      if (bbox.width === 0 || bbox.height === 0) {
+        console.warn('Node bbox has zero width or height, cannot focus');
+        return;
+      }
+
+      const containerWidth = this.stage!.width();
+      const containerHeight = this.stage!.height();
+
+      // Calculate scale to fit the node with some padding
+      const padding = 50;
+      const scaleX = containerWidth / (bbox.width + padding * 2);
+      const scaleY = containerHeight / (bbox.height + padding * 2);
+      const scale = Math.min(scaleX, scaleY, 2.0); // Max zoom 2x
+
+      this.stage!.scale({ x: scale, y: scale });
+      this.currentScale = scale;
+
+      // Center the node in viewport
+      const centerX =
+        (containerWidth - bbox.width * scale) / 2 - bbox.x * scale;
+      const centerY =
+        (containerHeight - bbox.height * scale) / 2 - bbox.y * scale;
+
+      this.stage!.position({ x: centerX, y: centerY });
+      this.stage!.batchDraw();
+      this.gridHelper?.drawGrid();
+
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(scale);
+      }
+    }, 50);
+  }
+
   setZoom(scale: number): void {
     if (!this.stage) return;
     const center = {
@@ -673,6 +758,8 @@ export class FloorPlanViewer {
     this.furnitureRenderer = null;
     this.dimensionHelper = null;
     this.roomDrawHelper = null;
+    this.doorHelper = null;
+    this.stairHelper = null;
 
     // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
@@ -788,16 +875,14 @@ export class FloorPlanViewer {
   public enableDoorDrawing(doorType?: any): void {
     // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
 
-    // Lazy initialize DoorDrawHelper
-    if (!this.doorDrawHelper) {
+    // Lazy initialize DoorHelper
+    if (!this.doorHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error(
-          'Cannot initialize DoorDrawHelper: stage/layers not ready'
-        );
+        console.error('Cannot initialize DoorHelper: stage/layers not ready');
         return;
       }
 
-      this.doorDrawHelper = new DoorDrawHelper(
+      this.doorHelper = new DoorHelper(
         this.stage,
         this.mainLayer,
         this.floorPlanGroup,
@@ -810,7 +895,7 @@ export class FloorPlanViewer {
         this.handleDoorCreated(payload);
       });
 
-      // console.log('DoorDrawHelper initialized')
+      console.log('DoorHelper initialized');
     }
 
     // Disable room drawing if active
@@ -826,8 +911,10 @@ export class FloorPlanViewer {
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging();
 
-    // Enable door drawing
-    this.doorDrawHelper.enableDoorDrawing(doorType);
+    // Enable door drawing with door type
+    if (doorType) {
+      this.doorHelper.enable(doorType);
+    }
 
     // console.log('Door drawing mode enabled')
   }
@@ -838,8 +925,8 @@ export class FloorPlanViewer {
   public disableDoorDrawing(): void {
     // console.log('FloorPlanViewer: Disabling door drawing mode')
 
-    if (this.doorDrawHelper) {
-      this.doorDrawHelper.disableDoorDrawing();
+    if (this.doorHelper) {
+      this.doorHelper.disable();
     }
 
     // Re-enable stage dragging
@@ -854,11 +941,160 @@ export class FloorPlanViewer {
   /**
    * Handle door created event
    */
-  private handleDoorCreated(payload: CreatedDoorPayload): void {
-    // console.log('FloorPlanViewer: Door created event received', payload)
+  private handleDoorCreated(payload: any): void {
+    console.log('🚪 FloorPlanViewer: Door created event received', payload);
 
-    // Re-render to show the new door
+    // Ensure the door has an id property (use identifier as fallback)
+    if (!payload.element.id && payload.element.identifier) {
+      payload.element.id = payload.element.identifier;
+    }
+
+    // Add the door to the FloorPlan model first
+    const currentFloorPlan = this.floorPlan;
+    if (currentFloorPlan) {
+      currentFloorPlan.addOpening(payload.element);
+      console.log('🚪 FloorPlanViewer: Door added to FloorPlan model with id:', payload.element.id || payload.element.identifier);
+    }
+
+    // Add the door to the data.openings array for immediate rendering
+    if (this.data) {
+      if (!this.data.openings) {
+        this.data.openings = [];
+      }
+
+      // Add the new door to openings array
+      this.data.openings.push(payload.element);
+
+      console.log('🚪 FloorPlanViewer: Door added to data.openings', {
+        doorData: payload.element,
+        totalOpenings: this.data.openings.length,
+      });
+
+      // Update the openingRenderer's data and render only the new door
+      if (this.openingRenderer) {
+        this.openingRenderer.updateData(this.data.openings);
+        this.openingRenderer.drawSingleOpening(payload.element);
+        
+        console.log('🚪 FloorPlanViewer: New door rendered. Total doors in renderer:', this.data.openings.length);
+      }
+    } else {
+      console.warn('🚪 FloorPlanViewer: Cannot add door - no data loaded');
+    }
+
+    // Batch draw and ensure layer is updated
+    if (this.mainLayer) {
+      this.mainLayer.batchDraw();
+    }
+    this.stage?.batchDraw();
+  }
+
+  // ========== STAIR DRAWING METHODS ==========
+
+  /**
+   * Enable stair drawing mode
+   */
+  public enableStairDrawing(stairType?: any): void {
+    // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
+
+    // Lazy initialize StairHelper
+    if (!this.stairHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        console.error(
+          'Cannot initialize StairHelper: stage/layers not ready'
+        );
+        return;
+      }
+
+      this.stairHelper = new StairHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+
+      // Listen for stair created events
+      this.eventBus.on('stair-created', (payload: any) => {
+        this.handleStairCreated(payload);
+      });
+    }
+
+    // Disable room drawing if active
+    if (this.roomDrawHelper) {
+      this.roomDrawHelper.disable();
+    }
+
+    // Disable door drawing if active
+    if (this.doorHelper) {
+      this.doorHelper.disable();
+    }
+
+    // Disable stage dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+
+    // Enable stair drawing
+    this.stairHelper.enable(stairType);
+  }
+
+  /**
+   * Disable stair drawing mode
+   */
+  public disableStairDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling stair drawing mode')
+
+    if (this.stairHelper) {
+      this.stairHelper.disable();
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
+
+  /**
+   * Handle stair created event
+   */
+  private handleStairCreated(payload: any): void {
+    console.log('🪜 FloorPlanViewer: Stair created event received', payload);
+
+    const currentFloorPlan = this.floorPlan;
+    if (!currentFloorPlan) {
+      console.warn('No floor plan available');
+      return;
+    }
+
+    // Extract the stair data from payload
+    // PlaceableDrawingHelper emits: { element, elementType }
+    const stairData = payload.element || payload.stair || payload;
+    
+    if (!stairData) {
+      console.error('No stair data in payload:', payload);
+      return;
+    }
+
+    // Add stair to floor plan model
+    currentFloorPlan.addStair(stairData);
+
+    // Re-render to show the new stair
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
     this.render(true);
+  }
+
+  /**
+   * Get furniture renderer instance
+   */
+  public getFurnitureRenderer(): FurnitureRenderer | null {
+    return this.furnitureRenderer;
   }
 
   /**
@@ -900,8 +1136,164 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // console.log('FloorPlanViewer: Room drawn', payload)
+    // console.log('🏠 [FLOORPLANVIEWER: HANDLE ROOM DRAWN]')
+    // console.log('  Stage:', this.stage)
+    // console.log('  FloorPlanGroup:', this.floorPlanGroup)
+    // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
+
     this.eventBus.emit('room-created', payload);
+  }
+
+  /**
+   * Get currently selected element info
+   */
+  public getSelectedElement(): {
+    id: string | null;
+    type: 'room' | 'door' | 'stair' | null;
+  } {
+    return {
+      id: this.selectedElementId,
+      type: this.selectedElementType,
+    };
+  }
+
+  /**
+   * Delete selected element (room, door, or stair)
+   */
+  public deleteSelectedElement(): boolean {
+    if (!this.selectedElementId || !this.selectedElementType) {
+      console.warn('No element selected for deletion');
+      return false;
+    }
+
+    console.log('🗑️ Deleting element:', {
+      id: this.selectedElementId,
+      type: this.selectedElementType,
+    });
+
+    const currentFloorPlan = this.floorPlan;
+    if (!currentFloorPlan) {
+      console.warn('No floor plan available');
+      return false;
+    }
+
+    let success = false;
+
+    switch (this.selectedElementType) {
+      case 'room':
+        success = currentFloorPlan.deleteRoom(this.selectedElementId);
+        break;
+      case 'door':
+        console.log('🚪 Attempting to delete door from FloorPlan model...');
+        console.log('🚪 Current openings in FloorPlan:', currentFloorPlan.openings.length);
+        success = currentFloorPlan.deleteOpening(this.selectedElementId);
+        console.log('🚪 Delete result:', success);
+        console.log('🚪 Remaining openings in FloorPlan:', currentFloorPlan.openings.length);
+        break;
+      case 'stair':
+        success = currentFloorPlan.deleteStair(this.selectedElementId);
+        break;
+    }
+
+    if (success) {
+      // Clear selection
+      this.selectedElementId = null;
+      this.selectedElementType = null;
+
+      // Re-render
+      const flattenedData =
+        currentFloorPlan.getFlattenedActiveElementsForViewer();
+      
+      console.log('🔄 Flattened data after deletion:', {
+        openingsCount: flattenedData.openings?.length,
+        doorsCount: flattenedData.doors?.length,
+      });
+      
+      this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
+      this.render(true);
+
+      // Emit selection changed event
+      this.eventBus.emit('selection-changed', {
+        elementId: null,
+        elementType: null,
+      });
+    } else {
+      console.error('❌ Failed to delete element');
+    }
+
+    return success;
+  }
+
+  /**
+   * Setup event listeners for element selection
+   */
+  private setupSelectionListeners(): void {
+    // Listen for room selection
+    this.eventBus.on('room-selection-changed', (selectedRoomIds: string[]) => {
+      if (selectedRoomIds.length > 0) {
+        this.selectedElementId = selectedRoomIds[0];
+        this.selectedElementType = 'room';
+        this.eventBus.emit('selection-changed', {
+          elementId: selectedRoomIds[0],
+          elementType: 'room',
+        });
+      } else {
+        this.selectedElementId = null;
+        this.selectedElementType = null;
+        this.eventBus.emit('selection-changed', {
+          elementId: null,
+          elementType: null,
+        });
+      }
+    });
+
+    // Listen for stair selection
+    this.eventBus.on('stair-selected', (stairId: string) => {
+      console.log('🪜 Stair selected:', stairId);
+      this.selectedElementId = stairId;
+      this.selectedElementType = 'stair';
+      this.eventBus.emit('selection-changed', {
+        elementId: stairId,
+        elementType: 'stair',
+      });
+    });
+
+    // Listen for door selection
+    this.eventBus.on('door-selected', (payload: any) => {
+      console.log('🚪 Door selected:', payload.doorId);
+      this.selectedElementId = payload.doorId;
+      this.selectedElementType = 'door';
+      this.eventBus.emit('selection-changed', {
+        elementId: payload.doorId,
+        elementType: 'door',
+      });
+    });
+
+    // Listen for door deselection
+    this.eventBus.on('door-deselected', (payload: any) => {
+      console.log('🚪 Door deselected:', payload.doorId);
+      this.selectedElementId = null;
+      this.selectedElementType = null;
+      this.eventBus.emit('selection-changed', {
+        elementId: null,
+        elementType: null,
+      });
+    });
+
+    // Listen for stage click (deselect)
+    if (this.stage) {
+      this.stage.on('click', (e) => {
+        // Only deselect if clicking on empty space (stage itself)
+        if (e.target === this.stage) {
+          this.selectedElementId = null;
+          this.selectedElementType = null;
+          this.eventBus.emit('selection-changed', {
+            elementId: null,
+            elementType: null,
+          });
+        }
+      });
+    }
   }
 }
 

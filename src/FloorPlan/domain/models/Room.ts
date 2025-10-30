@@ -81,7 +81,7 @@ export class Room {
     this.displayPolygon.forEach((p) =>
       p.add(new THREE.Vector2(delta.x, delta.y))
     );
-    
+
     // Update the floor's transform matrix to reflect the move
     if (this.floors.length > 0 && this.floors[0].transform) {
       const transform = this.floors[0].transform;
