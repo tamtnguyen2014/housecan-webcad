@@ -15,7 +15,7 @@ import {
   Undo,
   Redo,
 } from 'lucide-react';
-import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus } from '../../../src';
+import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -24,25 +24,31 @@ import {
 } from '@/components/ui/tooltip';
 
 const Page2D = () => {
-  const [form, setForm] = useState({
-    gridSize: '900',
-    snapSize: '1/2',
-    floor: '1F',
-  });
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
-  const [gridUnit, setGridUnit] = useState<number>(910);
+  const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
   const [scanData, setScanData] = useState<unknown>(null);
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<'room' | 'door' | 'stair' | null>(null);
 
   useEffect(() => {
     renderFloorPlan();
   
     const eventBus = EventBus.getInstance();
+    
+    // Listen for grid module changes from Header
+    const handleGridModuleChanged = (module: number) => {
+      setGridUnit(module);
+      if (viewerRef.current) {
+        viewerRef.current.setGridUnit(module);
+      }
+    };
+    
     const handleRoomSelected = (selectedRoomIds: string[]) => {
       setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
     };
@@ -141,8 +147,7 @@ const Page2D = () => {
         }
       }
     };
-
-    const handleRoomCreated = (payload: any) => {
+    const handleRoomCreated = (payload: CreatedRoomPayload) => {
       console.log('Room created:', payload);
       const currentFloorPlan = floorPlanRef.current;
       
@@ -164,7 +169,37 @@ const Page2D = () => {
       // Optionally select the new room
       setSelectedRoomId(newRoom.id);
     };
+
+    const handleStairCreated = (payload: any) => {
+      console.log('🪜 Stair created:', payload);
+      
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Stair is already added to floorPlan by FloorPlanViewer
+      // Just re-render to reflect changes
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+    };
+
+    // Listen for selection changes
+    const handleSelectionChanged = (payload: any) => {
+      console.log('Selection changed:', payload);
+      setSelectedElementId(payload.elementId);
+      setSelectedElementType(payload.elementType);
+      
+      // Update old selectedRoomId for backward compatibility
+      if (payload.elementType === 'room') {
+        setSelectedRoomId(payload.elementId);
+      } else {
+        setSelectedRoomId(null);
+      }
+    };
     
+    eventBus.on('grid-module-changed', handleGridModuleChanged);
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
     eventBus.on('room-duplicated', handleRoomDuplicated);
@@ -174,8 +209,11 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('stair-created', handleStairCreated);
+    eventBus.on('selection-changed', handleSelectionChanged);
     
     return () => {
+      eventBus.off('grid-module-changed', handleGridModuleChanged);
       eventBus.off('room-selection-changed', handleRoomSelected);
       eventBus.off('room-deleted', handleRoomDeleted);
       eventBus.off('room-duplicated', handleRoomDuplicated);
@@ -185,6 +223,8 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
+      eventBus.off('stair-created', handleStairCreated);
+      eventBus.off('selection-changed', handleSelectionChanged);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -256,16 +296,38 @@ const Page2D = () => {
   };
 
   // Handle door drawing from sidebar
-  const handleDrawDoor = (doorType: string | null) => {
+  const handleDrawDoor = (doorType: { id: number; name: string; image: string } | null) => {
     console.log('Draw door:', doorType);
     if (viewerRef.current) {
       if (doorType) {
-        // Enable drawing mode
+        // Enable drawing mode with door type object
         viewerRef.current.enableDoorDrawing(doorType);
         setIsDrawing(true);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableDoorDrawing();
+        setIsDrawing(false);
+      }
+    }
+  };
+
+  // Handle stair drawing from sidebar
+  const handleDrawStair = (stairType: { 
+    id: number; 
+    name: string; 
+    image: string;
+    width: number;
+    height: number;
+  } | null) => {
+    console.log('Draw stair:', stairType);
+    if (viewerRef.current) {
+      if (stairType) {
+        // Enable stair drawing mode
+        viewerRef.current.enableStairDrawing(stairType);
+        setIsDrawing(true);
+      } else {
+        // Disable drawing mode when deselected
+        viewerRef.current.disableStairDrawing();
         setIsDrawing(false);
       }
     }
@@ -337,21 +399,20 @@ const Page2D = () => {
 
   // Handle delete room
   const handleDeleteRoom = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
-      console.warn('No room selected for deletion');
+    if (!selectedElementId || !selectedElementType) {
+      console.warn('No element selected');
       return;
     }
 
-    const success = currentFloorPlan.deleteRoom(selectedRoomId);
-
-    if (success) {
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
-      setSelectedRoomId(null);
+    if (viewerRef.current) {
+      const success = viewerRef.current.deleteSelectedElement();
+      
+      if (success) {
+        console.log(`${selectedElementType} deleted successfully`);
+        setSelectedElementId(null);
+        setSelectedElementType(null);
+        setSelectedRoomId(null);
+      }
     }
   };
 
@@ -400,7 +461,11 @@ const Page2D = () => {
           'relative grid h-[calc(100dvh-4rem)] min-h-[40rem] overflow-hidden transition-all duration-500 grid-cols-[24rem_1fr]'
         )}
       >
-        <SidebarLeft onDrawRoom={handleDrawRoom} onDrawDoor={handleDrawDoor} />
+        <SidebarLeft 
+          onDrawRoom={handleDrawRoom} 
+          onDrawDoor={handleDrawDoor}
+          onDrawStair={handleDrawStair}
+        />
         <div className='relative h-[inherit]'>
           {/* Wall Edit Mode Indicator */}
           {wallEditMode && (
@@ -545,7 +610,7 @@ const Page2D = () => {
                     <div 
                       className={cn(
                         'size-8 flex items-center justify-center rounded-md cursor-pointer',
-                        selectedRoomId 
+                        selectedElementId 
                           ? 'hover:bg-[#D1DBF0]' 
                           : 'opacity-50 cursor-not-allowed'
                       )}
@@ -555,7 +620,7 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Delete Room {!selectedRoomId && '(Select a room)'}
+                    Delete {selectedElementType ? selectedElementType.charAt(0).toUpperCase() + selectedElementType.slice(1) : 'Element'} {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
                 </Tooltip>
               </div>

@@ -12,7 +12,14 @@ import { useState } from 'react';
 
 interface SidebarLeftProps {
   onDrawRoom?: (roomType: RoomType | null) => void;
-  onDrawDoor?: (doorType: string | null) => void;
+  onDrawDoor?: (doorType: DoorType | null) => void;
+  onDrawStair?: (stairType: StairType | null) => void;
+}
+
+interface DoorType {
+  id: number;
+  name: string;
+  image: string;
 }
 
 interface RoomType {
@@ -22,9 +29,18 @@ interface RoomType {
   image: string;
 }
 
-const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
+interface StairType {
+  id: number;
+  name: string;
+  image: string;
+  width: number;
+  height: number;
+}
+
+const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) => {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
-  const [selectedDoorType, setSelectedDoorType] = useState<string | null>(null);
+  const [selectedDoorType, setSelectedDoorType] = useState<DoorType | null>(null);
+  const [selectedStairType, setSelectedStairType] = useState<StairType | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -300,21 +316,37 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
     const newRoomType = selectedRoomType?.key === room.key ? null : room;
     setSelectedRoomType(newRoomType);
     setSelectedDoorType(null); // Clear door selection
+    setSelectedStairType(null); // Clear stair selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawRoom) {
       onDrawRoom(newRoomType);
     }
   };
 
-  const handleDoorClick = (doorType: string) => {
+  const handleDoorClick = (doorType: DoorType) => {
     console.log('Door clicked:', doorType);
     // Toggle: if already selected, deselect it
-    const newDoorType = selectedDoorType === doorType ? null : doorType;
+    const newDoorType = selectedDoorType?.id === doorType.id ? null : doorType;
     setSelectedDoorType(newDoorType);
     setSelectedRoomType(null); // Clear room selection
+    setSelectedStairType(null); // Clear stair selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawDoor) {
       onDrawDoor(newDoorType);
+    }
+  };
+
+  const handleStairClick = (stairType: StairType) => {
+    console.log('Stair clicked:', stairType);
+    // Toggle: if already selected, deselect it
+    const newStairType = selectedStairType?.id === stairType.id ? null : stairType;
+    setSelectedStairType(newStairType);
+    setSelectedRoomType(null); // Clear room selection
+    setSelectedDoorType(null); // Clear door selection
+    
+    // Call callback to notify parent
+    if (onDrawStair) {
+      onDrawStair(newStairType);
     }
   };
 
@@ -353,8 +385,11 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
                     {menu.items.map((item) => {
                       const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
                       const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
-                      const isDoorSelected = selectedDoorType === item.name;
-                      const isSelected = menu.key === 'ROOM' ? isRoomSelected : isDoorSelected;
+                      const isDoorSelected = menu.key === 'FITTING' && selectedDoorType?.id === item.id;
+                      const isStairSelected = menu.key === 'STAIR' && selectedStairType?.id === item.id;
+                      const isSelected = menu.key === 'ROOM' ? isRoomSelected : 
+                                        menu.key === 'FITTING' ? isDoorSelected : 
+                                        isStairSelected;
                       
                       return (
                         <Button
@@ -370,7 +405,13 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor }: SidebarLeftProps) => {
                             if (menu.key === 'ROOM' && 'key' in item) {
                               handleRoomClick(item as RoomType);
                             } else if (menu.key === 'FITTING') {
-                              handleDoorClick(item.name);
+                              handleDoorClick(item as DoorType);
+                            } else if (menu.key === 'STAIR') {
+                              handleStairClick({
+                                ...item,
+                                width: 200,  // Default width in pixels
+                                height: 300, // Default height in pixels
+                              } as StairType);
                             }
                           }}
                         >
