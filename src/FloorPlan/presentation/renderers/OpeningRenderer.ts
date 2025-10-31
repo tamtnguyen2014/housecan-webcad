@@ -58,10 +58,10 @@ export class OpeningRenderer extends BaseRenderer<any> {
         doorType = openingName.toLowerCase().includes('double') ? 'double' : 'single'
       }
       
-      // Get door dimensions based on door type
-      const dimensions = getDoorDimensions({ name: openingName })
-      const width = dimensions.width
-      const height = dimensions.height
+      // Get door dimensions - use opening.width/height if available, otherwise use default
+      const defaultDimensions = getDoorDimensions({ name: doorType === 'double' ? 'double door' : 'single door' })
+      const width = opening.width || defaultDimensions.width
+      const height = opening.height || defaultDimensions.height
 
       console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
         scale: this.scale,
@@ -69,6 +69,10 @@ export class OpeningRenderer extends BaseRenderer<any> {
         height,
         doorType,
         openingName,
+        openingWidth: opening.width,
+        openingHeight: opening.height,
+        defaultWidth: defaultDimensions.width,
+        defaultHeight: defaultDimensions.height,
         isDouble: openingName.toLowerCase().includes('double')
       })
 

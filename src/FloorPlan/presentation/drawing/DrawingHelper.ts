@@ -41,21 +41,64 @@ export interface StairGroupOptions { x: number; y: number; imagePath: string; sc
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
   const { x, y, width, height, type = 'single', scale } = options
-  const scaledWidth = scale ? width / scale : width
-  const scaledHeight = scale ? height / scale : height
+  console.log('🚪 createDoorGroup:', { type, width, height, scale })
   const scaledX = scale ? x / scale : x
   const scaledY = scale ? -y / scale : -y
-  const group = new Konva.Group({ x: scaledX, y: scaledY, width: scaledWidth, height: scaledHeight, name: type === 'single' ? 'door-single-group' : 'door-double-group', rotation: 0, listening: true })
-  const arcRotation = scale ? 0 : 180
-  const strokeWidth = scale ? 0.02 : 2
-  const rect = new Konva.Rect({ x: 0, y: 0, width: scaledWidth, height: scaledHeight, rotation: arcRotation, fill: 'rgba(255,0,0,0.2)', stroke: '#9ca3af', strokeWidth, listening: true, name: 'opening-rect' })
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    // width: width,
+    // height: height,
+    name: type === 'single' ? 'door-single-group' : 'door-double-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ 
+    x: 0, 
+    y: 0, 
+    width: width, 
+    height: height, 
+    fill: 'rgba(255,0,0,0.2)', 
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true, 
+    name: 'opening-rect' })
   group.add(rect)
   if (type === 'single') {
-    const doorArc = new Konva.Arc({ x: 0, y: scale ? scaledHeight : -scaledHeight, innerRadius: 0, outerRadius: scaledWidth, angle: 90, rotation: arcRotation, stroke: '#9ca3af', strokeWidth, listening: true })
+    const doorArc = new Konva.Arc({ 
+      x: width, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width, 
+      angle: 90,
+      rotation: 180,
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
     group.add(doorArc)
   } else {
-    const doorArc1 = new Konva.Arc({ x: 0, y: scale ? scaledHeight : -scaledHeight, innerRadius: 0, outerRadius: scaledWidth / 2, angle: 90, rotation: scale ? 0 : 180, stroke: '#9ca3af', strokeWidth, listening: true })
-    const doorArc2 = new Konva.Arc({ x: scale ? scaledWidth : -scaledWidth, y: scale ? scaledHeight : -scaledHeight, innerRadius: 0, outerRadius: scaledWidth / 2, angle: 270, clockwise: true, rotation: scale ? 180 : 0, stroke: '#9ca3af', strokeWidth, listening: true })
+    const doorArc1 = new Konva.Arc({ 
+      x: width, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width / 2, 
+      angle: 90,
+      rotation: 180,
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
+    const doorArc2 = new Konva.Arc({ 
+      x: 0, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width / 2, 
+      angle: 270,
+      clockwise: true,
+      // rotation: 180,
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
     group.add(doorArc1)
     group.add(doorArc2)
   }
@@ -64,15 +107,20 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
 
 export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
   const { x, y, size, scale } = options
-  const scaledSize = scale ? size / scale : size
   const scaledX = scale ? x / scale : x
   const scaledY = scale ? -y / scale : -y
-  const group = new Konva.Group({ x: scaledX, y: scaledY, width: scaledSize, height: scaledSize, name: 'pillar-group', listening: true })
-  const strokeWidth = scale ? 0.02 : 2
-  const rect = new Konva.Rect({ x: 0, y: 0, width: scaledSize, height: scaledSize, fill: 'rgba(200,200,200,0.3)', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-rect' })
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'pillar-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ x: 0, y: 0, width: size, height: size, fill: 'rgba(200,200,200,0.3)', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-rect' })
   group.add(rect)
-  const centerX = scaledSize / 2, centerY = scaledSize / 2
-  const crossLength = scaledSize * 0.6, crossThickness = scaledSize * 0.1
+  const centerX = size / 2, centerY = size / 2
+  const crossLength = size * 0.6, crossThickness = size * 0.1
   const horizontalLine = new Konva.Line({ points: [ centerX - crossLength / 2, centerY - crossThickness / 2, centerX + crossLength / 2, centerY - crossThickness / 2, centerX + crossLength / 2, centerY + crossThickness / 2, centerX - crossLength / 2, centerY + crossThickness / 2 ], closed: true, fill: '#9ca3af', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-cross-horizontal' })
   const verticalLine = new Konva.Line({ points: [ centerX - crossThickness / 2, centerY - crossLength / 2, centerX + crossThickness / 2, centerY - crossLength / 2, centerX + crossThickness / 2, centerY + crossLength / 2, centerX - crossThickness / 2, centerY + crossLength / 2 ], closed: true, fill: '#9ca3af', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-cross-vertical' })
   group.add(horizontalLine)
@@ -82,18 +130,41 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
 
 export function createBimGroup(options: BimGroupOptions): Konva.Group {
   const { x, y, width, height, scale } = options
-  const scaledWidth = scale ? width / scale : width
-  const scaledHeight = scale ? height / scale : height
   const scaledX = scale ? x / scale : x
   const scaledY = scale ? -y / scale : -y
-  const group = new Konva.Group({ x: scaledX, y: scaledY, width: scaledWidth, height: scaledHeight, name: 'bim-group', listening: true })
-  const strokeWidth = scale ? 0.02 : 2
-  const rect = new Konva.Rect({ x: 0, y: 0, width: scaledWidth, height: scaledHeight, fill: 'rgba(200,200,200,0.3)', stroke: '#9ca3af', strokeWidth, listening: true, name: 'bim-rect' })
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'bim-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ 
+    x: 0, 
+    y: 0, 
+    width: width, 
+    height: height, 
+    fill: 'rgba(200,200,200,0.3)', 
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true, 
+    name: 'bim-rect' })
   group.add(rect)
-  const linePadding = scaledHeight / 4
+  const linePadding = height / 4
   const lineStrokeWidth = strokeWidth * 1.5
-  const topLine = new Konva.Line({ points: [0, linePadding, scaledWidth, linePadding], stroke: '#9ca3af', strokeWidth: lineStrokeWidth, listening: true, name: 'bim-line-top' })
-  const bottomLine = new Konva.Line({ points: [0, scaledHeight - linePadding, scaledWidth, scaledHeight - linePadding], stroke: '#9ca3af', strokeWidth: lineStrokeWidth, listening: true, name: 'bim-line-bottom' })
+  const topLine = new Konva.Line({ 
+    points: [0, linePadding, width, linePadding], 
+    stroke: '#9ca3af', 
+    strokeWidth: lineStrokeWidth, 
+    listening: true, name: 'bim-line-top' })
+  const bottomLine = new Konva.Line({ 
+    points: [0, height - linePadding, width, height - linePadding], 
+    stroke: '#9ca3af', 
+    strokeWidth: 
+    lineStrokeWidth, 
+    listening: true, 
+    name: 'bim-line-bottom' })
   group.add(topLine)
   group.add(bottomLine)
   return group
@@ -105,11 +176,13 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const scaledY = scale ? -y / scale : -y
   const group = new Konva.Group({ 
     x: scaledX, 
-    y: scaledY, 
+    y: scaledY,
+    scaleX: scale? 1/scale : 1,
+    scaleY: scale? -1/scale : 1, 
     listening: listening, 
     draggable: draggable, 
     name: 'stair-group',
-    id: identifier 
+    id: identifier
   })
   
   // Load image to get dimensions
@@ -122,29 +195,20 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       // Convert pixels to meters using scale (like BIM/Pillar)
       const baseWidth = imgWidth / 2
       const baseHeight = imgHeight / 2
-      const rectWidth = scale ? baseWidth / scale : baseWidth
-      const rectHeight = scale ? baseHeight / scale : baseHeight
+      // const rectWidth = scale ? baseWidth / scale : baseWidth
+      // const rectHeight = scale ? baseHeight / scale : baseHeight
       
-      console.log('🪜 [CREATE STAIR GROUP] Image dimensions:', {
-        imgWidth,
-        imgHeight,
-        baseWidth,
-        baseHeight,
-        rectWidth,
-        rectHeight,
-        scale
-      })
       
       // Create background rect with image dimensions
-      const strokeWidth = scale ? 0.02 : 2
+      // const strokeWidth = scale ? 0.02 : 2
       const backgroundRect = new Konva.Rect({
         x: 0,
         y: 0,
-        width: rectWidth,
-        height: rectHeight,
+        width: baseWidth,
+        height: baseHeight,
         fill: undefined, // Transparent background
         stroke: '#dc2626', // Red border
-        strokeWidth: strokeWidth,
+        strokeWidth: 2,
         listening: false,
         name: 'stair-rect',
         id: identifier ? `stair-rect-${identifier}` : undefined
@@ -154,8 +218,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       const stairImage = new Konva.Image({
         x: 0,
         y: 0,
-        width: rectWidth,
-        height: rectHeight,
+        width: baseWidth,
+        height: baseHeight,
         image: img,
         listening: false,
         name: 'stair-image'
@@ -163,6 +227,10 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       
       group.add(backgroundRect)
       group.add(stairImage)
+      
+      // Update group y position to account for baseHeight
+      group.y(scaledY - baseHeight)
+      
       group.getLayer()?.batchDraw()
     }
     img.onerror = () => {
@@ -278,7 +346,9 @@ export function createStairPreviewGroup(options: { imagePath?: string; x?: numbe
 export function createDoorConfig(doorType: DoorType) {
   const nameLower = doorType.name?.toLowerCase() || ''
   const doorTypeValue: 'single' | 'double' = nameLower.includes('double') ? 'double' : 'single'
-  const { width, height } = getDoorDimensions(doorType)
+  // Use provided width/height if available, otherwise use default dimensions
+  const width = doorType.width || getDoorDimensions(doorType).width
+  const height = doorType.height || getDoorDimensions(doorType).height
   const thickness = doorType.thickness || 10
   return {
     type: 'door' as const,

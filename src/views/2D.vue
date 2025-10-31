@@ -426,8 +426,8 @@ const menus = {
     { key: 'pillar', name: 'Cột (Pillar)' },
   ],
   doorTypes: [
-    { key: 'single', name: 'Single Door (1 cánh)', width: 200, height: 40, thickness: 4 },
-    { key: 'double', name: 'Double Door (2 cánh)', width: 400, height: 40, thickness: 4 },
+    { key: 'single', name: 'Single Door (1 cánh)', width: 50, height: 10, thickness: 4 },
+    { key: 'double', name: 'Double Door (2 cánh)', width: 100, height: 10, thickness: 4 },
   ],
   stairTypes: [
     { key: '1', name: 'Cầu thang 1', imagePath: '/Icon/Stair_1.png', width: 100, height: 100 },
