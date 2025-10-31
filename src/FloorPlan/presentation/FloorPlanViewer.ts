@@ -1171,7 +1171,7 @@ export class FloorPlanViewer {
    * Handle stair created event
    */
   private handleStairCreated(payload: any): void {
-    // console.log('FloorPlanViewer: Stair created event received', payload)
+    console.log('FloorPlanViewer: Stair created event received', payload)
     
     // Re-render to show the new stair
     this.render(true)

@@ -292,7 +292,7 @@ onMounted(async () => {
 
 const loadScanData = async () => {
   try {
-    const response = await fetch('/BIM.json')
+    const response = await fetch('/bim-test-20251022.json')
     state.scanData = await response.json()
     // //console.log('Loaded scan data:', state.scanData)
     return state.scanData

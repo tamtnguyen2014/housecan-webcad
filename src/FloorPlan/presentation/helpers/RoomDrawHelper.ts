@@ -395,10 +395,6 @@ export class RoomDrawHelper {
 
     // Create walls from polygon
     const walls = this.createWallsFromPolygon(polygon)
-    console.log("room type: ", this.selectedRoomType)
-    console.log("room name: ", this.selectedRoomType?.name)
-    console.log("room color: ", this.selectedRoomType?.color)
-    console.log("room id: ", this.selectedRoomType?.id)
 
     return {
       identifier: `room_${Date.now()}`,

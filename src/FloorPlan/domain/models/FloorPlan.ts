@@ -31,8 +31,7 @@ export class FloorPlan {
     const floor = jsonData.rooms? jsonData.rooms[0].floors[0] : null;
     const rotation = MathUtils.getRotationFromMatrix(floor.transform)
     console.log(rotation)
-    plan.rooms = jsonData.rooms ? jsonData.rooms.map(roomData => {
-
+    plan.rooms = jsonData.rooms ? jsonData.rooms.map((roomData, idx) => {
       return new Room(roomData,rotation)
     }) : []
     return plan

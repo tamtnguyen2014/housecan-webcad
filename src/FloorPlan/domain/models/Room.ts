@@ -47,10 +47,61 @@ export class Room {
       return new Furniture(o)
     }) : []
     this.floors = data.floors ? data.floors.map((f: any) => {
-       f.transform = MathUtils.rotateMatrix(f.transform, rotation)
+      f.transform = MathUtils.rotateMatrix(f.transform, rotation)
       return new Floor(f)
     }) : []
     this.displayPolygon = this.floors.length > 0 ? this.floors[0].get2DPolygon() : []
+    
+    // If walls from JSON don't match polygon edges, create walls from polygon instead
+    if (this.displayPolygon.length > 0 && this.walls.length !== this.displayPolygon.length) {
+      this.walls = Room.createWallsFromPolygon(this.displayPolygon, rotation)
+    }
+  }
+  
+  /**
+   * Create walls from polygon points
+   */
+  static createWallsFromPolygon(polygon: THREE.Vector2[], rotation: number = 0): Wall[] {
+    const walls: Wall[] = []
+    
+    for (let i = 0; i < polygon.length; i++) {
+      const start = polygon[i]
+      const end = polygon[(i + 1) % polygon.length]
+      
+      // Calculate wall center
+      const centerX = (start.x + end.x) / 2
+      const centerY = (start.y + end.y) / 2
+      
+      // Calculate wall length
+      const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2)
+      
+      // Calculate rotation angle
+      const angle = Math.atan2(end.y - start.y, end.x - start.x)
+      
+      // Create wall transform
+      const wallTransform = new THREE.Matrix4()
+      wallTransform.setPosition(centerX, 0, centerY)
+      wallTransform.makeRotationY(angle)
+      
+      const wallTransformArray = new Array(16)
+      wallTransform.toArray(wallTransformArray)
+      
+      // Apply room rotation to wall transform
+      const rotatedTransform = MathUtils.rotateMatrix(wallTransformArray, rotation)
+      
+      walls.push(new Wall({
+        identifier: `wall_${Date.now()}_${i}`,
+        category: { wall: {} },
+        story: 'default',
+        parentIdentifier: undefined,
+        transform: rotatedTransform,
+        dimensions: [length, 3000, 200], // [length, height, thickness] as array
+        isVisible: true,
+        isDeleted: false
+      }))
+    }
+    
+    return walls
   }
 
   getAllElements(): ArchitecturalElement[] {
