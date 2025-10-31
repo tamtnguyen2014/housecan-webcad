@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import * as THREE from 'three';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
 import { Opening } from '../../domain/models/RoomElements';
@@ -193,25 +194,18 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   public handleDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
-    // Có thể thêm logic khi kết thúc drag
     const doorGroup = e.target as Konva.Group
     const doorId = doorGroup.id()
     const door = this.data.find(d => d.id === doorId)
     if (!door) return
 
-    
-    
     // Lấy vị trí mới sau khi drag
     const newX = doorGroup.x()
     const newY = doorGroup.y()
 
-
-    
     console.log('🚪 Door dragged to new position:', { x: newX, y: newY })
-    // Tìm door trong data
     
-    
-    // Cập nhật position dựa trên source
+    // ✅ Step 1: Update position in renderer's local data (this.data)
     if (door.x !== undefined && door.y !== undefined) {
       // Door từ user drawing - cập nhật x, y (stage coordinates)
       door.x = newX * 100 + 50  // Convert back to stage coords (scale factor 100)
@@ -233,8 +227,70 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
     }
 
+    // ✅ Step 2: Update position in FloorPlan model (source of truth)
+    if (this.floorPlan) {
+      // Find the opening in FloorPlan.openings (standalone openings)
+      let opening = this.floorPlan.openings.find(
+        o => o.id === doorId || (o as any).identifier === doorId
+      );
+
+      // If not found in standalone openings, search in rooms
+      if (!opening) {
+        for (const room of this.floorPlan.rooms) {
+          // Check in room doors
+          opening = room.doors.find(
+            d => d.id === doorId || (d as any).identifier === doorId
+          );
+          if (opening) break;
+
+          // Check in room windows
+          if (!opening) {
+            opening = room.windows.find(
+              w => w.id === doorId || (w as any).identifier === doorId
+            );
+          }
+          if (opening) break;
+
+          // Check in room openings
+          if (!opening) {
+            opening = room.openings.find(
+              o => o.id === doorId || (o as any).identifier === doorId
+            );
+          }
+          if (opening) break;
+        }
+      }
+
+      // Update the opening's transform in FloorPlan model
+      if (opening) {
+        if (door.x !== undefined && door.y !== undefined) {
+          // Store x, y properties on the ArchitecturalElement
+          (opening as any).x = door.x;
+          (opening as any).y = door.y;
+          console.log('🚪 Updated user-drawn door position in FloorPlan model:', {
+            id: doorId,
+            x: door.x,
+            y: door.y
+          });
+        } else {
+          // Update the transform matrix
+          if (opening.transform) {
+            // Update the position in the transform matrix
+            const position = new THREE.Vector3(newX, 0, -newY);
+            opening.transform.setPosition(position);
+            console.log('🚪 Updated door transform in FloorPlan model:', {
+              id: doorId,
+              x: newX,
+              y: newY
+            });
+          }
+        }
+      } else {
+        console.warn('🚪 Door not found in FloorPlan model:', doorId);
+      }
+    }
     
-    // Emit event để notify outside
+    // ✅ Step 3: Emit event để notify outside
     this.eventBus.emit('opening-moved', {
       id: doorId,
       x: newX,

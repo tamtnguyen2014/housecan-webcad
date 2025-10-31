@@ -278,8 +278,64 @@ export class FloorPlan {
   /**
    * Add a standalone opening (door, window) to the floor plan
    */
-  addOpening(opening: ArchitecturalElement): void {
-    this.openings.push(opening);
+  addOpening(opening: ArchitecturalElement | any): void {
+    // ✅ Ensure the opening is converted to ArchitecturalElement if it's raw data
+    if (opening instanceof ArchitecturalElement) {
+      // Already an ArchitecturalElement, just add it
+      this.openings.push(opening);
+    } else {
+      // Raw data - convert to ArchitecturalElement first
+      // Prepare the data in ElementData format
+      const elementData = {
+        identifier: opening.identifier || opening.id,
+        category: typeof opening.category === 'string' 
+          ? { [opening.category]: {} } 
+          : opening.category,
+        story: opening.story || '0',
+        parentIdentifier: opening.parentIdentifier || null,
+        transform: Array.isArray(opening.transform) 
+          ? opening.transform 
+          : opening.transform.toArray(),
+        dimensions: opening.dimensions || [
+          opening.width || 0,
+          opening.thickness || 0,
+          opening.height || 0
+        ],
+        x: opening.x,
+        y: opening.y,
+      };
+      
+      // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
+      const architecturalElement = new ArchitecturalElement(elementData);
+      
+      // ✅ Preserve x, y properties if they exist (for user-drawn doors)
+      if (opening.x !== undefined) {
+        (architecturalElement as any).x = opening.x;
+      }
+      if (opening.y !== undefined) {
+        (architecturalElement as any).y = opening.y;
+      }
+      
+      // Copy any additional properties
+      if (opening.doorType) {
+        (architecturalElement as any).doorType = opening.doorType;
+      }
+      if (opening.name) {
+        (architecturalElement as any).name = opening.name;
+      }
+      if (opening._rawDimensions) {
+        (architecturalElement as any)._rawDimensions = opening._rawDimensions;
+      }
+      
+      this.openings.push(architecturalElement);
+      
+      console.log('✅ FloorPlan: Converted raw opening to ArchitecturalElement:', {
+        id: architecturalElement.id,
+        hasX: opening.x !== undefined,
+        hasY: opening.y !== undefined,
+        transformType: architecturalElement.transform.constructor.name
+      });
+    }
   }
 
   /**
@@ -339,13 +395,23 @@ export class FloorPlan {
             id: w.id,
           })
         );
-        room.doors.forEach((d: ArchitecturalElement) =>
-          flattenedData.doors.push({
+        room.doors.forEach((d: ArchitecturalElement) => {
+          const doorData: any = {
             ...d,
             transform: d.transform.toArray(),
             id: d.id,
-          })
-        );
+          };
+          
+          // ✅ Preserve x, y properties if they exist (from dragging)
+          if ((d as any).x !== undefined) {
+            doorData.x = (d as any).x;
+          }
+          if ((d as any).y !== undefined) {
+            doorData.y = (d as any).y;
+          }
+          
+          flattenedData.doors.push(doorData);
+        });
         room.windows.forEach((w: ArchitecturalElement) =>
           flattenedData.windows.push({
             ...w,
@@ -353,13 +419,23 @@ export class FloorPlan {
             id: w.id,
           })
         );
-        room.openings.forEach((o: ArchitecturalElement) =>
-          flattenedData.openings.push({
+        room.openings.forEach((o: ArchitecturalElement) => {
+          const openingData: any = {
             ...o,
             transform: o.transform.toArray(),
             id: o.id,
-          })
-        );
+          };
+          
+          // ✅ Preserve x, y properties if they exist (from dragging)
+          if ((o as any).x !== undefined) {
+            openingData.x = (o as any).x;
+          }
+          if ((o as any).y !== undefined) {
+            openingData.y = (o as any).y;
+          }
+          
+          flattenedData.openings.push(openingData);
+        });
         room.furniture.forEach((f: ArchitecturalElement) =>
           flattenedData.objects.push({
             ...f,
@@ -398,11 +474,22 @@ export class FloorPlan {
         return;
       }
 
-      flattenedData.openings.push({
+      // ✅ Preserve x, y properties if they exist (user-drawn doors)
+      const openingData: any = {
         ...opening,
         transform: opening.transform,
         id: opening.id || (opening as any).identifier,
-      });
+      };
+      
+      // Check if this opening has x, y properties (from user drawing or drag)
+      if ((opening as any).x !== undefined) {
+        openingData.x = (opening as any).x;
+      }
+      if ((opening as any).y !== undefined) {
+        openingData.y = (opening as any).y;
+      }
+
+      flattenedData.openings.push(openingData);
     });
 
     // Add furniture (stairs) to flattened data
