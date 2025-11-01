@@ -41,7 +41,6 @@ export interface StairGroupOptions { x: number; y: number; imagePath: string; sc
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
   const { x, y, width, height, type = 'single', scale } = options
-  console.log('🚪 createDoorGroup:', { type, width, height, scale })
   const scaledX = scale ? x / scale : x
   const scaledY = scale ? -y / scale : -y
   const group = new Konva.Group({ 
@@ -285,62 +284,6 @@ export function createStairConfig(stairType: StairType): {
       transform: new (THREE as any).Matrix4().setPosition(pos.x, 0, pos.y).toArray()
     })
   }
-}
-
-/**
- * Create preview group for stair with border and image fit/center
- * Note: image load is async; returns group immediately and adjusts onload
- */
-export function createStairPreviewGroup(options: { imagePath?: string; x?: number; y?: number; defaultSize?: number; scale?: number }): Konva.Group {
-  const { imagePath, x = 0, y = 0, defaultSize = 1, scale } = options
-  const group = new Konva.Group({ x, y, listening: false, name: 'stair-preview-group' })
-  const border = new Konva.Rect({ x: 0, y: 0, width: defaultSize, height: defaultSize, stroke: '#9ca3af', strokeWidth: 2, listening: false, name: 'stair-preview-border' })
-  group.add(border)
-
-  if (imagePath) {
-    const img = new Image()
-    img.onload = () => {
-      // Base conversion from px to meters for preview
-      const baseWidth = img.width / 2
-      const baseHeight = img.height / 2
-      const rectWidth = scale ? baseWidth / scale : baseWidth / 20
-      const rectHeight = scale ? baseHeight / scale : baseHeight / 20
-      // Clamp kích thước tối thiểu để nhìn rõ
-      const minSize = 0.4
-      const w = Math.max(rectWidth, minSize)
-      const h = Math.max(rectHeight, minSize)
-      
-      console.log('🪜 [CREATE STAIR PREVIEW GROUP] Image dimensions:', {
-        imgWidth: img.width,
-        imgHeight: img.height,
-        baseWidth,
-        baseHeight,
-        rectWidth,
-        rectHeight,
-        w,
-        h,
-        minSize,
-        scale
-      })
-      
-      border.size({ width: w, height: h })
-
-      const stairImage = new Konva.Image({ image: img, x: 0, y: 0, listening: false, name: 'stair-preview-image' })
-      const scaleX = w / img.width
-      const scaleY = h / img.height
-      const imgScale = Math.min(scaleX, scaleY)
-      stairImage.scale({ x: imgScale, y: imgScale })
-      const offsetX = (w - img.width * imgScale) / 2
-      const offsetY = (h - img.height * imgScale) / 2
-      stairImage.x(offsetX)
-      stairImage.y(offsetY)
-      group.add(stairImage)
-      group.getLayer()?.batchDraw()
-    }
-    img.src = imagePath
-  }
-
-  return group
 }
 
 export function createDoorConfig(doorType: DoorType) {
