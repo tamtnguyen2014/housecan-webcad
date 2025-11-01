@@ -14,6 +14,7 @@ export class FloorPlan {
   stairs: any[] // Stairs
   bims: any[] // BIM (dầm)
   pillars: any[] // Pillars (cột)
+  walls: any[] // Standalone walls
   version: string | null
 
   constructor() {
@@ -22,6 +23,7 @@ export class FloorPlan {
     this.stairs = []
     this.bims = []
     this.pillars = []
+    this.walls = []
     this.version = null
   }
 
@@ -267,6 +269,13 @@ export class FloorPlan {
   }
 
   /**
+   * Add a standalone wall to the floor plan
+   */
+  addStandaloneWall(wall: any): void {
+    this.walls.push(wall)
+  }
+
+  /**
    * Remove a standalone opening from the floor plan
    */
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -341,6 +350,15 @@ export class FloorPlan {
         type: 'pillar',
         transform: pillar.transform || new THREE.Matrix4().toArray(),
         id: pillar.identifier || pillar.id
+      })
+    })
+
+    this.walls.forEach((wall) => {
+      flattenedData.furniture.push({
+        ...wall,
+        type: 'wall',
+        transform: wall.transform || new THREE.Matrix4().toArray(),
+        id: wall.identifier || wall.id
       })
     })
 

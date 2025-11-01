@@ -2,7 +2,7 @@ import Konva from 'konva'
 import { ViewerConfig } from '../../constants/ViewerConfig'
 import { MathUtils } from '../../utils/MathUtils'
 import { EventBus } from '../../core/EventBus'
-import { createBimGroup, createPillarGroup, createGroup } from '../drawing/DrawingHelper'
+import { createBimGroup, createPillarGroup, createWallGroup, createGroup } from '../drawing/DrawingHelper'
 
 interface StairData {
   id?: string
@@ -78,13 +78,13 @@ export class FurnitureRenderer {
       // Get image path from stair data or use default
       const imagePath = (stair as any).imagePath || this.defaultImagePath
       
-      console.log('🪜 [STAIR RENDER] Rendering stair:', {
-        originalX: stair.x,
-        originalY: stair.y,
-        id: stair.identifier,
-        imagePath,
-        scale: this.scale
-      })
+      // console.log('🪜 [STAIR RENDER] Rendering stair:', {
+      //   originalX: stair.x,
+      //   originalY: stair.y,
+      //   id: stair.identifier,
+      //   imagePath,
+      //   scale: this.scale
+      // })
       
       // Use createGroup from DrawingHelper
       const stairGroup = createGroup({
@@ -148,13 +148,15 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    // console.log('🪜 [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    console.log('🛋️ [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
     
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group')
     const existingPillars = this.konvaGroup.find('.pillar-group')
+    const existingWalls = this.konvaGroup.find('.wall-group')
     existingBims.forEach(node => node.destroy())
     existingPillars.forEach(node => node.destroy())
+    existingWalls.forEach(node => node.destroy())
 
     // Separate stairs from other furniture for drawStairs()
     const stairs = this.furniture.filter(item => item.type === 'stair') as StairData[]
@@ -162,12 +164,15 @@ export class FurnitureRenderer {
     this.stairs = stairs
     this.drawStairs()
 
-    // Draw BIMs and Pillars
+    // Draw BIMs, Pillars, and Walls
     this.furniture.forEach((item) => {
       if (item.type === 'bim') {
         this.drawBim(item)
       } else if (item.type === 'pillar') {
         this.drawPillar(item)
+      } else if (item.type === 'wall') {
+        console.log('🧱 [WALL RENDER] Calling drawWall for item:', item)
+        this.drawWall(item)
       }
     })
 
@@ -246,6 +251,60 @@ export class FurnitureRenderer {
     })
 
     this.konvaGroup.add(pillarGroup)
+  }
+
+  /**
+   * Draw a single Wall
+   */
+  private drawWall(wall: FurnitureData): void {
+    console.log('🧱 [WALL RENDER] drawWall called with wall data:', wall)
+    
+    // Extract width and thickness from dimensions or use defaults
+    const width = wall.width || 400
+    const thickness = wall.height || 10  // Using height as thickness
+    
+    console.log('🧱 [WALL RENDER] Creating wall group with:', {
+      x: wall.x || 0,
+      y: wall.y || 0,
+      width,
+      thickness,
+      scale: this.scale
+    })
+    
+    const wallGroup = createWallGroup({
+      x: wall.x || 0,
+      y: wall.y || 0,
+      width,
+      thickness,
+      scale: this.scale
+    })
+
+    console.log('🧱 [WALL RENDER] Wall group created:', wallGroup.getClassName(), wallGroup.id())
+
+    wallGroup.setAttrs({
+      id: wall.identifier || wall.id,
+      listening: true,
+      draggable: true
+    })
+
+    // Add event handlers
+    wallGroup.on('click', (e) => {
+      e.evt.stopPropagation()
+      this.eventBus.emit('wall-selected', wall.identifier || wall.id)
+    })
+
+    wallGroup.on('dragend', () => {
+      const newX = wallGroup.x() * 100
+      const newY = -wallGroup.y() * 100
+      this.eventBus.emit('wall-dragged', {
+        id: wall.identifier || wall.id,
+        x: newX,
+        y: newY
+      })
+    })
+
+    this.konvaGroup.add(wallGroup)
+    console.log('🧱 [WALL RENDER] Wall group added to konvaGroup. Children count:', this.konvaGroup.children.length)
   }
 
   /**

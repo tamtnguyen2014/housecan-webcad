@@ -38,6 +38,7 @@ export interface DoorGroupOptions { x: number; y: number; width: number; height:
 export interface PillarGroupOptions { x: number; y: number; size: number; scale?: number }
 export interface BimGroupOptions { x: number; y: number; width: number; height: number; scale?: number }
 export interface StairGroupOptions { x: number; y: number; imagePath: string; scale?: number; identifier?: string; listening?: boolean; draggable?: boolean }
+export interface WallGroupOptions { x: number; y: number; width: number; thickness: number; scale?: number }
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
   const { x, y, width, height, type = 'single', scale } = options
@@ -258,6 +259,61 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   return group
 }
 
+export function createWallGroup(options: WallGroupOptions): Konva.Group {
+  const { x, y, width, thickness, scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'wall-group', 
+    listening: true 
+  })
+  
+  // Create wall line (horizontal by default)
+  const wallLine = new Konva.Line({
+    points: [0, 0, width, 0],
+    stroke: '#4a5568',
+    strokeWidth: thickness,
+    lineCap: 'round',
+    lineJoin: 'round',
+    listening: true,
+    name: 'room-wall'
+  })
+  group.add(wallLine)
+  
+  // Add 2 nodes at ends
+  const nodeRadius = 5
+  const startNode = new Konva.Circle({
+    x: 0,
+    y: 0,
+    radius: nodeRadius,
+    fill: '#ef4444',
+    stroke: '#ffffff',
+    strokeWidth: 1,
+    listening: true,
+    name: 'wall-node-start',
+    draggable: true
+  })
+  const endNode = new Konva.Circle({
+    x: width,
+    y: 0,
+    radius: nodeRadius,
+    fill: '#ef4444',
+    stroke: '#ffffff',
+    strokeWidth: 1,
+    listening: true,
+    name: 'wall-node-end',
+    draggable: true
+  })
+  group.add(startNode)
+  group.add(endNode)
+  
+  return group
+}
+
 // ========= CONFIG FACTORIES =========
 
 export function createStairConfig(stairType: StairType) {
@@ -350,14 +406,35 @@ export function createPillarConfig(pillarType: { name: string; size?: number }) 
   }
 }
 
+export function createWallConfig(): any {
+  const width = 400
+  const thickness = 10
+  return {
+    type: 'wall' as const,
+    name: 'Wall',
+    width,
+    height: thickness, // For PlaceableConfig compatibility
+    createDataCallback: (pos: Point) => ({
+      identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: 'Wall',
+      type: 'wall',
+      dimensions: [width, thickness, 3000],
+      x: pos.x,
+      y: pos.y,
+      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+    })
+  }
+}
+
 // ========= UNIFIED GROUP CREATOR =========
 
-export function createGroup(options: { x: number; y: number; width: number; height: number; size?: number; type: 'door'|'bim'|'pillar'|'stair'; doorType?: 'single'|'double'; scale?: number; imagePath?: string; identifier?: string; listening?: boolean; draggable?: boolean }): Konva.Group {
-  const { x, y, width, height, size, type, doorType, scale, imagePath, identifier, listening, draggable } = options
+export function createGroup(options: { x: number; y: number; width: number; height: number; thickness?: number; size?: number; type: 'door'|'bim'|'pillar'|'stair'|'wall'; doorType?: 'single'|'double'; scale?: number; imagePath?: string; identifier?: string; listening?: boolean; draggable?: boolean }): Konva.Group {
+  const { x, y, width, height, thickness, size, type, doorType, scale, imagePath, identifier, listening, draggable } = options
   if (type === 'door') return createDoorGroup({ x, y, width, height, type: doorType || 'single', scale })
   if (type === 'bim') return createBimGroup({ x, y, width, height, scale })
   if (type === 'pillar') return createPillarGroup({ x, y, size: size || width, scale })
   if (type === 'stair') return createStairGroup({ x, y, imagePath: imagePath || '', scale, identifier, listening, draggable })
+  if (type === 'wall') return createWallGroup({ x, y, width, thickness: thickness || height, scale })
   throw new Error(`Unknown group type: ${type}`)
 }
  

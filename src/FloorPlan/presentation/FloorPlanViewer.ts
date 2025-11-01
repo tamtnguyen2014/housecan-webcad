@@ -18,7 +18,7 @@ import { Opening } from '../domain/models/RoomElements'
 import { PlaceableDrawingHelper, PlaceableConfig } from './drawing/PlaceableDrawingHelper'
 import { DragDrawingHelper } from './drawing/DragDrawingHelper'
 import { PointDrawingHelper } from './drawing/PointDrawingHelper'
-import { createGroup, createBimConfig, createPillarConfig, createDoorConfig, createStairConfig } from './drawing/DrawingHelper'
+import { createGroup, createBimConfig, createPillarConfig, createDoorConfig, createStairConfig, createWallConfig } from './drawing/DrawingHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -1195,6 +1195,93 @@ export class FloorPlanViewer {
     // console.log('FloorPlanViewer: Stair created event received', payload)
     
     // Re-render to show the new stair
+    this.render(true)
+  }
+
+  // ========== WALL DRAWING METHODS ==========
+
+  /**
+   * Enable wall drawing mode
+   */
+  public enableWallDrawing(): void {
+    // console.log('FloorPlanViewer: Enabling wall drawing mode')
+
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize Wall placeable drawing: stage/layers not ready')
+      return
+    }
+
+    if (!this.placeableHelper) {
+      this.placeableHelper = new PlaceableDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+
+      // Listen for wall created events
+      this.eventBus.on('wall-created', (payload: any) => {
+        this.handleWallCreated(payload)
+      })
+    }
+
+    // Disable other drawing modes
+    this.disableRoomDrawing()
+    this.placeableHelper?.disable()
+
+    // Disable stage dragging when drawing
+    this.stage.draggable(false)
+    this.roomRenderer?.disableRoomDragging()
+
+    // Build config and preview group
+    const cfg = createWallConfig()
+    const placeableCfg: PlaceableConfig = {
+      name: cfg.name,
+      width: cfg.width,
+      height: cfg.height,
+      eventName: 'wall-created',
+      createDataCallback: cfg.createDataCallback
+    }
+
+    const previewGroup = createGroup({
+      x: 0,
+      y: 0,
+      width: cfg.width,
+      height: cfg.height,
+      type: 'wall',
+      scale: undefined
+    })
+    
+    this.placeableHelper.enable(placeableCfg, previewGroup)
+  }
+
+  /**
+   * Disable wall drawing mode
+   */
+  public disableWallDrawing(): void {
+    // console.log('FloorPlanViewer: Disabling wall drawing mode')
+    
+    if (this.placeableHelper) {
+      this.placeableHelper.disable()
+    }
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
+
+  /**
+   * Handle wall created event
+   */
+  private handleWallCreated(payload: any): void {
+    console.log('🏗️ FloorPlanViewer: Wall created event received', payload)
+    
+    // Re-render to show the new wall
     this.render(true)
   }
 

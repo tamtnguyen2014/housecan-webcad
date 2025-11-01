@@ -138,10 +138,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       draggable: true,
     });
 
-    console.log('🎨 [RENDER] id:', room.id, 'name:', room.name, 'polygon:', room.polygon, 'transform:', room.transform)
+    // console.log('🎨 [RENDER] id:', room.id, 'name:', room.name, 'polygon:', room.polygon, 'transform:', room.transform)
 
     const transformPoints=this._applyTransform(room.polygon,room.transform)
-    console.log('🎨 [TRANSFORM POINTS]', transformPoints)
+    // console.log('🎨 [TRANSFORM POINTS]', transformPoints)
     // Determine room color based on room name/type
     const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE
 

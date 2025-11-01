@@ -50,6 +50,8 @@ const state = reactive({
   },
   isDeleteWallMode: false,
   isAddWallMode: false,
+  // Wall drawing states
+  isDrawingWall: false,
   // Door drawing states
   isDrawingDoor: false,
   selectedDoorType: null,
@@ -129,6 +131,9 @@ onMounted(async () => {
   
   // Listen for Pillar created events
   viewer.eventBus.on('pillar-created', handlePillarCreated);
+  
+  // Listen for Wall created events
+  viewer.eventBus.on('wall-created', handleWallCreated);
 
   viewer.eventBus.on('room-selected', (roomId) => {
     state.selectedRoomId = roomId;
@@ -304,8 +309,27 @@ const loadScanData = async () => {
 
 
 const handleDrawWall = () => {
-  // //console.log('viewer:', viewer)
-  viewer.drawWallChangeStatus()
+  // Toggle wall drawing mode
+  state.isDrawingWall = !state.isDrawingWall
+  
+  if (state.isDrawingWall) {
+    // Disable other drawing modes
+    state.isDrawingDoor = false
+    state.isDrawingStair = false
+    state.isDrawingBim = false
+    state.isDrawingPillar = false
+    state.isDrawingRoom = false
+    
+    // Enable wall drawing in viewer
+    if (viewer) {
+      viewer.enableWallDrawing()
+    }
+  } else {
+    // Disable wall drawing
+    if (viewer) {
+      viewer.disableWallDrawing()
+    }
+  }
 }
 
 const handleChooseFile = (uploadFile) => {
@@ -794,6 +818,28 @@ const handlePillarCreated = (payload) => {
   // Update flattened data and render
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
   // console.log('🏛️ 2D.vue: Flattened data:', flattenedData)
+  viewer.updateData(flattenedData)
+  viewer.render(true)
+}
+
+const handleWallCreated = (payload) => {
+  console.log('🏗️ 2D.vue: handleWallCreated - payload:', payload)
+
+  const wallData = payload.wall || payload.element
+  console.log('🏗️ 2D.vue: wallData:', wallData)
+  
+  if (!wallData) {
+    console.error('⚠️ 2D.vue: No Wall data in payload')
+    return
+  }
+
+  // Add wall to floor plan
+  state.floorPlan.addStandaloneWall(wallData)
+  console.log('🏗️ 2D.vue: Walls count after adding:', state.floorPlan.walls.length)
+
+  // Update flattened data and render
+  const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
+  console.log('🏗️ 2D.vue: Flattened data furniture:', flattenedData.furniture.filter(f => f.type === 'wall'))
   viewer.updateData(flattenedData)
   viewer.render(true)
 }
@@ -1364,9 +1410,13 @@ const handleToggleRotateMode = () => {
               <!-- Draw Wall Tool -->
               <div
                 class="border border-[#ebebeb] rounded-lg p-2 flex items-center justify-center flex-col cursor-pointer w-[6rem] h-[6rem] hover:border-[#053b58] hover:bg-[#dbe5ec] group"
+                :class="{ 'bg-[#dbe5ec] border-[#053b58]': state.isDrawingWall }"
                 @click="handleDrawWall()"
               >
-                <IconVector class="group-hover:text-[#053b58] text-[#7e8091]" />
+                <IconVector
+                  class="group-hover:text-[#053b58]"
+                  :class="state.isDrawingWall ? 'text-[#053b58]' : 'text-[#7e8091]'"
+                />
                 <span class="text-[0.9rem]">Draw Wall</span>
               </div>
 
@@ -1698,6 +1748,16 @@ const handleToggleRotateMode = () => {
                 ➕ Chế Độ Thêm Tường: Click vào tường đã xóa (đường đứt nét) để khôi phục
               </span>
               <button @click="cancelAddWallMode" class="px-3 py-1 bg-blue-700 hover:bg-blue-800 rounded text-xs font-semibold" title="Hủy chế độ thêm">✕ Hủy</button>
+            </div>
+          </div>
+
+          <!-- Wall Drawing Mode Notification -->
+          <div v-if="state.isDrawingWall" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-purple-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+            <div class="flex items-center space-x-4">
+              <span class="text-sm font-semibold">
+                🧱 Drawing Wall - Click to place
+              </span>
+              <button @click="handleDrawWall" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-xs font-semibold">✕ Cancel</button>
             </div>
           </div>
 
