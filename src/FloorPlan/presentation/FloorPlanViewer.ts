@@ -12,10 +12,12 @@ import { ViewerConfig } from '../constants/ViewerConfig'
 import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
 import { RoomData, Point } from '../../types'
-import { RoomDrawHelper, DrawMode, CreatedRoomPayload } from './helpers/RoomDrawHelper'
+import { DrawMode, CreatedRoomPayload, createDragRoomConfig, createPointRoomConfig } from './helpers/RoomDrawHelper'
 import { Opening } from '../domain/models/RoomElements'
 // Helpers for placeable unified flow
 import { PlaceableDrawingHelper, PlaceableConfig } from './drawing/PlaceableDrawingHelper'
+import { DragDrawingHelper } from './drawing/DragDrawingHelper'
+import { PointDrawingHelper } from './drawing/PointDrawingHelper'
 import { createGroup, createBimConfig, createPillarConfig, createDoorConfig, createStairConfig } from './drawing/DrawingHelper'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
@@ -100,9 +102,12 @@ export class FloorPlanViewer {
   private groups: Groups
   private wallRenderer: WallRenderer | null
   private roomRenderer: RoomRenderer | null
-  private roomDrawHelper: RoomDrawHelper | null
+  private dragHelper: DragDrawingHelper | null
+  private pointHelper: PointDrawingHelper | null
   private placeableHelper: PlaceableDrawingHelper | null
   private windowRenderer: WindowRenderer | null
+  private currentRoomDrawMode: DrawMode = DrawMode.NONE
+  private selectedRoomType: any = null
   private openingRenderer: OpeningRenderer | null
   private furnitureRenderer: FurnitureRenderer | null
   private dimensionHelper: DimensionHelper | null
@@ -126,7 +131,8 @@ export class FloorPlanViewer {
     this.groups = {} as Groups
     this.wallRenderer = null
     this.roomRenderer = null
-    this.roomDrawHelper = null
+    this.dragHelper = null
+    this.pointHelper = null
     this.placeableHelper = null
     this.windowRenderer = null
     this.openingRenderer = null
@@ -315,7 +321,7 @@ export class FloorPlanViewer {
     this.stage?.on('click', (e) => {
       if (e.target === this.stage) {
         // Only clear selection if not currently drawing a room
-        if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+        if (this.currentRoomDrawMode === DrawMode.NONE) {
           // console.log('Empty stage area clicked, clearing selection.')
           this.roomRenderer?.clearSelection()
         } else {
@@ -384,7 +390,7 @@ export class FloorPlanViewer {
     }
 
     // Enable room dragging if not currently drawing
-    if (!this.roomDrawHelper || !this.roomDrawHelper.isCurrentlyDrawing()) {
+    if (this.currentRoomDrawMode === DrawMode.NONE) {
       this.roomRenderer.enableRoomDragging()
     }
 
@@ -715,7 +721,8 @@ export class FloorPlanViewer {
     this.openingRenderer = null
     this.furnitureRenderer = null
     this.dimensionHelper = null
-    this.roomDrawHelper = null
+    this.dragHelper = null
+    this.pointHelper = null
 
     // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
@@ -736,36 +743,53 @@ export class FloorPlanViewer {
   /**
    * Enable room drawing mode
    */
-  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG,roomType?: any): void {
-    // console.log('FloorPlanViewer: Enabling room drawing mode:', mode)
+  public enableRoomDrawing(mode: DrawMode = DrawMode.DRAG, roomType?: any): void {
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize room drawing: stage/layers not ready')
+      return
+    }
 
-    // Lazy initialize RoomDrawHelper
-    if (!this.roomDrawHelper) {
-      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize RoomDrawHelper: stage/layers not ready')
-        return
-      }
-
-      this.roomDrawHelper = new RoomDrawHelper(
+    // Lazy initialize helpers
+    if (!this.dragHelper) {
+      this.dragHelper = new DragDrawingHelper(
         this.stage,
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
         this.scale
       )
+    }
 
-      // Listen for room drawn events
-      this.eventBus.on('room-drawn', (payload: CreatedRoomPayload) => {
-        this.handleRoomDrawn(payload)
+    if (!this.pointHelper) {
+      this.pointHelper = new PointDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+    }
+
+    // Listen for room drawn events (only once)
+    if (!this.eventBus.getListenerCount('room-drawn')) {
+      this.eventBus.on('room-drawn', (payload: any) => {
+        this.handleRoomDrawn(payload.element)
       })
-
-      // console.log('RoomDrawHelper initialized')
     }
 
-    // Set room type if provided
-    if (roomType) {
-      this.roomDrawHelper.setRoomType(roomType)
+    // Store room type
+    this.selectedRoomType = roomType
+
+    // Disable the other mode first
+    if (mode === DrawMode.DRAG) {
+      this.pointHelper?.disable()
+      this.dragHelper.enable(createDragRoomConfig(roomType))
+    } else if (mode === DrawMode.POINT) {
+      this.dragHelper?.disable()
+      this.pointHelper.enable(createPointRoomConfig(roomType))
     }
+
+    this.currentRoomDrawMode = mode
 
     // Disable stage dragging and room dragging when drawing
     if (this.stage) {
@@ -774,16 +798,15 @@ export class FloorPlanViewer {
 
     // Disable room dragging
     this.roomRenderer?.disableRoomDragging()
-
-    this.roomDrawHelper.enable(mode)
   }
 
   /**
    * Disable room drawing mode
    */
   public disableRoomDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling room drawing mode')
-    this.roomDrawHelper?.disable()
+    this.currentRoomDrawMode = DrawMode.NONE
+    this.dragHelper?.disable()
+    this.pointHelper?.disable()
 
     // Re-enable stage dragging and room dragging
     if (this.stage) {
@@ -798,9 +821,9 @@ export class FloorPlanViewer {
    * Set drawing mode
    */
   public setDrawMode(mode: DrawMode): void {
-    if (this.roomDrawHelper) {
-      this.roomDrawHelper.disable()
-      this.roomDrawHelper.enable(mode)
+    if (this.currentRoomDrawMode !== DrawMode.NONE) {
+      this.disableRoomDrawing()
+      this.enableRoomDrawing(mode)
     }
   }
 
@@ -808,14 +831,14 @@ export class FloorPlanViewer {
    * Get current drawing mode
    */
   public getDrawMode(): DrawMode {
-    return this.roomDrawHelper?.getCurrentMode() || DrawMode.NONE
+    return this.currentRoomDrawMode
   }
 
   /**
    * Finish drawing (for point mode)
    */
   public finishDrawing(): void {
-    this.roomDrawHelper?.finishDrawing()
+    // PointDrawingHelper uses double-click to complete, no separate finish method needed
   }
 
   // ========== DOOR DRAWING METHODS ==========
@@ -847,9 +870,7 @@ export class FloorPlanViewer {
     }
 
     // Disable room drawing if active
-    if (this.roomDrawHelper) {
-      this.roomDrawHelper.disable()
-    }
+    this.disableRoomDrawing()
 
     // Disable stage dragging when drawing
     if (this.stage) {
@@ -930,7 +951,7 @@ export class FloorPlanViewer {
     }
 
     // Disable other drawing modes if active
-    this.roomDrawHelper?.disable()
+    this.disableRoomDrawing()
     this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
@@ -1007,7 +1028,7 @@ export class FloorPlanViewer {
     }
 
     // Disable other drawing modes if active
-    this.roomDrawHelper?.disable()
+    this.disableRoomDrawing()
     this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
@@ -1114,7 +1135,7 @@ export class FloorPlanViewer {
     }
 
     // Disable room/door drawing if active
-    this.roomDrawHelper?.disable()
+    this.disableRoomDrawing()
     this.placeableHelper?.disable()
 
     // Disable stage dragging when drawing
@@ -1188,35 +1209,31 @@ export class FloorPlanViewer {
    * Cancel current drawing
    */
   public cancelDrawing(): void {
-    this.roomDrawHelper?.cancelDrawing()
+    this.dragHelper?.disable()
+    this.pointHelper?.disable()
   }
 
   /**
    * Undo last point (for point mode)
    */
   public undoLastPoint(): void {
-    this.roomDrawHelper?.undoLastPoint()
+    // PointDrawingHelper doesn't have undo method yet
+    // Could be added if needed
   }
 
   /**
    * Check if currently drawing
    */
   public isDrawing(): boolean {
-    return this.roomDrawHelper?.isCurrentlyDrawing() || false
+    return this.currentRoomDrawMode !== DrawMode.NONE
   }
 
   /**
    * Get current points count
    */
   public getCurrentPointsCount(): number {
-    return this.roomDrawHelper?.getPointsCount() || 0
-  }
-
-  /**
-   * Get room draw helper instance
-   */
-  public getRoomDrawHelper(): RoomDrawHelper | null {
-    return this.roomDrawHelper
+    // PointDrawingHelper doesn't expose points count yet
+    return 0
   }
 
   /**
