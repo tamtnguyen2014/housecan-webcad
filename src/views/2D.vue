@@ -685,21 +685,21 @@ const cancelPillarDrawing = () => {
 }
 
 const handleStairCreated = (payload) => {
-  console.log('🪜 Stair created payload:', payload)
+  // console.log('🪜 Stair created payload:', payload)
   
   // Add stair to floor plan
   const stairData = payload.element || payload.stair
   if (stairData && state.floorPlan) {
-    console.log('🪜 Before addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
+    // console.log('🪜 Before addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
     state.floorPlan.addStair(stairData)
-    console.log('🪜 After addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
+    // console.log('🪜 After addStair, state.floorPlan.stairs.length:', state.floorPlan.stairs.length, 'stairs:', state.floorPlan.stairs)
     
     // Update viewer's floorPlan reference FIRST
     // viewer.setFloorPlan(state.floorPlan)
     
     // Then update flattened data and render
     const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-    console.log('🪜 Flattened data furniture count:', flattenedData.furniture?.length, 'furniture:', flattenedData.furniture)
+    // console.log('🪜 Flattened data furniture count:', flattenedData.furniture?.length, 'furniture:', flattenedData.furniture)
     viewer.updateData(flattenedData)
     
     // Auto focus on the newly created stair group AFTER render
@@ -728,72 +728,72 @@ const handleStairCreated = (payload) => {
 }
 
 const handleDoorCreated = (payload) => {
-  console.log('🚪 2D.vue: handleDoorCreated - payload:', payload)
+  // console.log('🚪 2D.vue: handleDoorCreated - payload:', payload)
 
   // Create new Opening instance from door data
   const doorData = payload.door || payload.element
-  console.log('🚪 2D.vue: doorData:', doorData)
+  // console.log('🚪 2D.vue: doorData:', doorData)
   
   if (!doorData) {
-    console.error('⚠️ 2D.vue: No door data in payload')
+    // console.error('⚠️ 2D.vue: No door data in payload')
     return
   }
 
   // Tạo Opening instance từ door data
   const newOpening = new Opening(doorData)
-  console.log('🚪 2D.vue: New opening created:', newOpening)
+  // console.log('🚪 2D.vue: New opening created:', newOpening)
   
-  console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
+  // console.log('🚪 2D.vue: openings count before:', state.floorPlan.openings.length)
   state.floorPlan.addOpening(newOpening)
-  console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
+  // console.log('🚪 2D.vue: openings count after:', state.floorPlan.openings.length)
 
   // Update flattened data and render (same as handleRoomCreated)
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-  console.log('🚪 2D.vue: Flattened data:', flattenedData)
+  // console.log('🚪 2D.vue: Flattened data:', flattenedData)
   viewer.updateData(flattenedData)
   viewer.render(true)
 }
 
 const handleBimCreated = (payload) => {
-  console.log('🏗️ 2D.vue: handleBimCreated - payload:', payload)
+  // console.log('🏗️ 2D.vue: handleBimCreated - payload:', payload)
 
   const bimData = payload.bim || payload.element
-  console.log('🏗️ 2D.vue: bimData:', bimData)
+  // console.log('🏗️ 2D.vue: bimData:', bimData)
   
   if (!bimData) {
-    console.error('⚠️ 2D.vue: No BIM data in payload')
+    // console.error('⚠️ 2D.vue: No BIM data in payload')
     return
   }
 
-  console.log('🏗️ 2D.vue: bims count before:', state.floorPlan.bims.length)
+  // console.log('🏗️ 2D.vue: bims count before:', state.floorPlan.bims.length)
   state.floorPlan.addBim(bimData)
-  console.log('🏗️ 2D.vue: bims count after:', state.floorPlan.bims.length)
+  // console.log('🏗️ 2D.vue: bims count after:', state.floorPlan.bims.length)
 
   // Update flattened data and render
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-  console.log('🏗️ 2D.vue: Flattened data:', flattenedData)
+  // console.log('🏗️ 2D.vue: Flattened data:', flattenedData)
   viewer.updateData(flattenedData)
   viewer.render(true)
 }
 
 const handlePillarCreated = (payload) => {
-  console.log('🏛️ 2D.vue: handlePillarCreated - payload:', payload)
+  // console.log('🏛️ 2D.vue: handlePillarCreated - payload:', payload)
 
   const pillarData = payload.pillar || payload.element
-  console.log('🏛️ 2D.vue: pillarData:', pillarData)
+  // console.log('🏛️ 2D.vue: pillarData:', pillarData)
   
   if (!pillarData) {
-    console.error('⚠️ 2D.vue: No Pillar data in payload')
+    // console.error('⚠️ 2D.vue: No Pillar data in payload')
     return
   }
 
-  console.log('🏛️ 2D.vue: pillars count before:', state.floorPlan.pillars.length)
+  // console.log('🏛️ 2D.vue: pillars count before:', state.floorPlan.pillars.length)
   state.floorPlan.addPillar(pillarData)
-  console.log('🏛️ 2D.vue: pillars count after:', state.floorPlan.pillars.length)
+  // console.log('🏛️ 2D.vue: pillars count after:', state.floorPlan.pillars.length)
 
   // Update flattened data and render
   const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer()
-  console.log('🏛️ 2D.vue: Flattened data:', flattenedData)
+  // console.log('🏛️ 2D.vue: Flattened data:', flattenedData)
   viewer.updateData(flattenedData)
   viewer.render(true)
 }
@@ -1103,13 +1103,13 @@ function handleContextMenuAction(action) {
 }
 function handleOpeningContextMenuAction(action) {
   const openingId = state.openingContextMenu.openingId;
-  console.log('DEBUG: contextMenu.openingId =', openingId);
-  console.log('DEBUG: contextMenu object =', state.openingContextMenu);
+  // console.log('DEBUG: contextMenu.openingId =', openingId);
+  // console.log('DEBUG: contextMenu object =', state.openingContextMenu);
   if (!openingId) {
-    console.error('ERROR: openingId is undefined in handleOpeningContextMenuAction');
+    // console.error('ERROR: openingId is undefined in handleOpeningContextMenuAction');
     return;
   }
-  console.log(`Action: ${action} on opening: ${state.openingContextMenu.openingId}`);
+  // console.log(`Action: ${action} on opening: ${state.openingContextMenu.openingId}`);
   switch (action){
     case 'delete':
       if (state.floorPlan) {
@@ -1118,7 +1118,7 @@ function handleOpeningContextMenuAction(action) {
           // Update viewer to reflect the deletion
           const flattenedData = state.floorPlan.getFlattenedActiveElementsForViewer();
           viewer.updateData(flattenedData);
-          console.log(`Opening ${openingId} deleted and viewer updated.`);
+          // console.log(`Opening ${openingId} deleted and viewer updated.`);
         }
       }
       break;

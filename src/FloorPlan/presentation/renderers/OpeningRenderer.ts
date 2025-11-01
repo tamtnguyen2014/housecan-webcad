@@ -63,27 +63,27 @@ export class OpeningRenderer extends BaseRenderer<any> {
       const width = opening.width || defaultDimensions.width
       const height = opening.height || defaultDimensions.height
 
-      console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
-        scale: this.scale,
-        width,
-        height,
-        doorType,
-        openingName,
-        openingWidth: opening.width,
-        openingHeight: opening.height,
-        defaultWidth: defaultDimensions.width,
-        defaultHeight: defaultDimensions.height,
-        isDouble: openingName.toLowerCase().includes('double')
-      })
+      // console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
+      //   scale: this.scale,
+      //   width,
+      //   height,
+      //   doorType,
+      //   openingName,
+      //   openingWidth: opening.width,
+      //   openingHeight: opening.height,
+      //   defaultWidth: defaultDimensions.width,
+      //   defaultHeight: defaultDimensions.height,
+      //   isDouble: openingName.toLowerCase().includes('double')
+      // })
 
       // ✅ Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-        console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
-          originalX: opening.x,
-          originalY: opening.y,
-          id: opening.id,
-          doorType
-        })
+        // console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
+        //   originalX: opening.x,
+        //   originalY: opening.y,
+        //   id: opening.id,
+        //   doorType
+        // })
         
         // Use createDoorGroup for user-drawn doors
         doorGroup = createDoorGroup({

@@ -148,7 +148,7 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    console.log('🪜 [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    // console.log('🪜 [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
     
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group')
@@ -158,7 +158,7 @@ export class FurnitureRenderer {
 
     // Separate stairs from other furniture for drawStairs()
     const stairs = this.furniture.filter(item => item.type === 'stair') as StairData[]
-    console.log('🪜 [DRAWALL] stairs filtered:', stairs.length)
+    // console.log('🪜 [DRAWALL] stairs filtered:', stairs.length)
     this.stairs = stairs
     this.drawStairs()
 

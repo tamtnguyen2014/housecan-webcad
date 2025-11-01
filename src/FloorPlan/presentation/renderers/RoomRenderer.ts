@@ -138,13 +138,15 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       draggable: true,
     });
 
-    const transformPoints=this._applyTransform(room.polygon,room.transform)
+    console.log('🎨 [RENDER] id:', room.id, 'name:', room.name, 'polygon:', room.polygon, 'transform:', room.transform)
 
+    const transformPoints=this._applyTransform(room.polygon,room.transform)
+    console.log('🎨 [TRANSFORM POINTS]', transformPoints)
     // Determine room color based on room name/type
     const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE
 
     const roomShape = new Konva.Line({
-       points: transformPoints.flatMap(p => [p.x, p.y]),
+      points: transformPoints.flatMap(p => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
       stroke: ROOM_BORDER_COLOR,
       strokeWidth: 2 / this.scale,
@@ -338,7 +340,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // Rotate point around origin
       const rotatedX = point.x * cos - point.y * sin
       const rotatedY = point.x * sin + point.y * cos
-
+      // console.log('🎨 [ROTATED POINT]', {
+      //   x: rotatedX,
+      //   y: rotatedY,
+      //   posX: transformData.posX,
+      //   posZ: transformData.posZ,
+      // })
       // Apply translation
       return {
         x: rotatedX + transformData.posX,
@@ -439,15 +446,15 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // });
 
       // Thêm thông tin chi tiết về lưới bao quanh
-      if (roomData.polygon && roomData.polygon.length > 0) {
-        console.log('=== THÔNG TIN LƯỚI BAO QUANH ===');
-        console.log('Polygon points:', roomData.polygon.map((p, index) => `Point ${index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`));
-        console.log('Center position:', `(${roomData.center.x.toFixed(2)}, ${roomData.center.y.toFixed(2)})`);
+      // if (roomData.polygon && roomData.polygon.length > 0) {
+      //   console.log('=== THÔNG TIN LƯỚI BAO QUANH ===');
+      //   console.log('Polygon points:', roomData.polygon.map((p, index) => `Point ${index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`));
+      //   console.log('Center position:', `(${roomData.center.x.toFixed(2)}, ${roomData.center.y.toFixed(2)})`);
 
-        // Tính kích thước bounding box
-        const bounds = this._getRoomBounds(roomData.polygon);
-        console.log('Bounding box:', bounds);
-      }
+      //   // Tính kích thước bounding box
+      //   const bounds = this._getRoomBounds(roomData.polygon);
+      //   console.log('Bounding box:', bounds);
+      // }
     }
     this._updateTransformer()
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds))
@@ -750,7 +757,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
 
   private handleWallClick(e: Konva.KonvaEventObject<MouseEvent>, room: RoomData, wallIndex: number, wallId: string): void {
-    console.log(`Wall ${wallIndex} of room ${room.id} clicked`)
+    // console.log(`Wall ${wallIndex} of room ${room.id} clicked`)
     // Emit event for wall selection/editing
     const payload: WallClickedPayload = {
       roomId: room.id,
@@ -764,25 +771,25 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private handleNodeDrag(e: Konva.KonvaEventObject<DragEvent>, room: RoomData, nodeIndex: number, node: Konva.Circle): void {
     if(this.isSnapActive) {
       // Snap is active
-      console.log('Snap is active:', this.isSnapActive)
-      console.log('Snap value:', this.currentSnapValue)
-      console.log('Node:', node)
-      console.log('Polygon:', room.polygon)
+      // console.log('Snap is active:', this.isSnapActive)
+      // console.log('Snap value:', this.currentSnapValue)
+      // console.log('Node:', node)
+      // console.log('Polygon:', room.polygon)
 
       const snapValue = Number(this.currentSnapValue);
       const newPosition = node.position();
-      console.log('New position:', newPosition);
+      // console.log('New position:', newPosition);
 
       // === IN RA 3 NODE LIÊN KẾT ===
       const prevIndex = (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
       const nextIndex = (nodeIndex + 1) % room.polygon.length;
 
-      console.log('=== 3 NODE LIÊN KẾT ===');
-      console.log(`Node trước (index ${prevIndex}):`, room.polygon[prevIndex]);
-      console.log(`Node hiện tại (index ${nodeIndex}):`, room.polygon[nodeIndex]);
-      console.log(`Node sau (index ${nextIndex}):`, room.polygon[nextIndex]);
-      console.log(`Vị trí tại (index ):`, newPosition);
-      console.log('========================');
+      // console.log('=== 3 NODE LIÊN KẾT ===');
+      // console.log(`Node trước (index ${prevIndex}):`, room.polygon[prevIndex]);
+      // console.log(`Node hiện tại (index ${nodeIndex}):`, room.polygon[nodeIndex]);
+      // console.log(`Node sau (index ${nextIndex}):`, room.polygon[nextIndex]);
+      // console.log(`Vị trí tại (index ):`, newPosition);
+      // console.log('========================');
 
 
 
@@ -1238,7 +1245,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         center: { x: room.center.x, y: room.center.y, z: 0 }
       });
 
-      console.log(`Room ${room.id} rotated by ${(totalRotation * 180 / Math.PI).toFixed(2)}°`);
+      // console.log(`Room ${room.id} rotated by ${(totalRotation * 180 / Math.PI).toFixed(2)}°`);
     }
 
     // Reset state

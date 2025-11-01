@@ -382,7 +382,7 @@ export class FloorPlanViewer {
     
     // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
     const furnitureToRender = this.data.furniture || []
-    console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
+    // console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
     
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
       this.furnitureRenderer?.updateFurniture(furnitureToRender)
@@ -847,12 +847,12 @@ export class FloorPlanViewer {
    * Enable door drawing mode
    */
   public enableDoorDrawing(doorType?: any): void {
-    console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
+    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
 
     // Initialize unified placeable helper
     if (!this.placeableHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        console.error('Cannot initialize Door placeable drawing: stage/layers not ready')
+        // console.error('Cannot initialize Door placeable drawing: stage/layers not ready')
         return
       }
       this.placeableHelper = new PlaceableDrawingHelper(
@@ -904,14 +904,14 @@ export class FloorPlanViewer {
       this.placeableHelper.enable(placeableCfg, previewGroup)
     }
 
-    console.log('Door drawing mode enabled')
+    // console.log('Door drawing mode enabled')
   }
 
   /**
    * Disable door drawing mode
    */
   public disableDoorDrawing(): void {
-    console.log('FloorPlanViewer: Disabling door drawing mode')
+    // console.log('FloorPlanViewer: Disabling door drawing mode')
 
     this.placeableHelper?.disable()
 
@@ -928,10 +928,10 @@ export class FloorPlanViewer {
    * Enable BIM drawing mode
    */
   public enableBimDrawing(bimType?: any): void {
-    console.log('FloorPlanViewer: Enabling BIM drawing mode with type:', bimType)
+    // console.log('FloorPlanViewer: Enabling BIM drawing mode with type:', bimType)
 
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-      console.error('Cannot initialize BIM placeable drawing: stage/layers not ready')
+      // console.error('Cannot initialize BIM placeable drawing: stage/layers not ready')
       return
     }
 
@@ -985,7 +985,7 @@ export class FloorPlanViewer {
    * Disable BIM drawing mode
    */
   public disableBimDrawing(): void {
-    console.log('FloorPlanViewer: Disabling BIM drawing mode')
+    // console.log('FloorPlanViewer: Disabling BIM drawing mode')
 
     // Disable placeableHelper if using unified flow
     if (this.placeableHelper) {
@@ -1005,10 +1005,10 @@ export class FloorPlanViewer {
    * Enable Pillar drawing mode
    */
   public enablePillarDrawing(pillarType?: any): void {
-    console.log('FloorPlanViewer: Enabling Pillar drawing mode with type:', pillarType)
+    // console.log('FloorPlanViewer: Enabling Pillar drawing mode with type:', pillarType)
 
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-      console.error('Cannot initialize Pillar placeable drawing: stage/layers not ready')
+      // console.error('Cannot initialize Pillar placeable drawing: stage/layers not ready')
       return
     }
 
@@ -1064,7 +1064,7 @@ export class FloorPlanViewer {
    * Disable Pillar drawing mode
    */
   public disablePillarDrawing(): void {
-    console.log('FloorPlanViewer: Disabling Pillar drawing mode')
+    // console.log('FloorPlanViewer: Disabling Pillar drawing mode')
 
     // Disable placeableHelper if using unified flow
     if (this.placeableHelper) {
@@ -1192,7 +1192,7 @@ export class FloorPlanViewer {
    * Handle stair created event
    */
   private handleStairCreated(payload: any): void {
-    console.log('FloorPlanViewer: Stair created event received', payload)
+    // console.log('FloorPlanViewer: Stair created event received', payload)
     
     // Re-render to show the new stair
     this.render(true)

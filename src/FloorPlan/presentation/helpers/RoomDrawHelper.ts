@@ -36,6 +36,8 @@ export function createDragRoomConfig(roomType?: any): DragConfig {
         { x: rect.x, y: rect.y + rect.height }
       ]
       
+      console.log('📦 [PREVIEW] rect:', rect, 'polygon:', polygon)
+      
       const rawRoomData = convertToRawRoomData(polygon, roomType)
       
       // Return data that will be wrapped by DragDrawingHelper
