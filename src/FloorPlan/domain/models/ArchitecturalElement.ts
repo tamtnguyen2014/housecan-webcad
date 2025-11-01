@@ -51,44 +51,46 @@ export class ArchitecturalElement {
   }
   rotate(angleDegrees: number): void {
     // Lưu position hiện tại
-    const currentPosition = this.getPosition()
-    
+    const currentPosition = this.getPosition();
+
     // Lấy rotation hiện tại từ matrix
     // Rotation được lưu trong elements[8] và elements[10]
     const currentRotationRad = Math.atan2(
-      this.transform.elements[8], 
+      this.transform.elements[8],
       this.transform.elements[10]
-    )
-    
+    );
+
     // Tính rotation mới (incremental)
-    const newRotationRad = currentRotationRad + (angleDegrees * Math.PI / 180)
-    
+    const newRotationRad = currentRotationRad + (angleDegrees * Math.PI) / 180;
+
     // Lưu scale và position trước khi update rotation
-    const tempTransform = new THREE.Matrix4().copy(this.transform)
-    const scale = new THREE.Vector3()
-    const position = new THREE.Vector3()
-    const quaternion = new THREE.Quaternion()
-    
+    const tempTransform = new THREE.Matrix4().copy(this.transform);
+    const scale = new THREE.Vector3();
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+
     // Decompose để lấy scale và position
-    tempTransform.decompose(position, quaternion, scale)
-    
+    tempTransform.decompose(position, quaternion, scale);
+
     // Build lại matrix với rotation mới
-    const newTransform = new THREE.Matrix4()
-    
+    const newTransform = new THREE.Matrix4();
+
     // Thứ tự: Rotation -> Scale -> Translation
     // 1. Apply rotation (around Y axis for 2D floor plan)
-    newTransform.makeRotationY(newRotationRad)
-    
+    newTransform.makeRotationY(newRotationRad);
+
     // 2. Apply scale
-    newTransform.scale(scale)
-    
+    newTransform.scale(scale);
+
     // 3. Apply position (keep original position)
-    newTransform.setPosition(currentPosition)
-    
+    newTransform.setPosition(currentPosition);
+
     // Update
-    this.transform.copy(newTransform)
-    
-    console.log(`Rotated by ${angleDegrees}°: ${currentRotationRad * 180 / Math.PI}° -> ${newRotationRad * 180 / Math.PI}°`)
+    this.transform.copy(newTransform);
+
+    console.log(
+      `Rotated by ${angleDegrees}°: ${(currentRotationRad * 180) / Math.PI}° -> ${(newRotationRad * 180) / Math.PI}°`
+    );
   }
   // End add by Long
 
@@ -98,11 +100,14 @@ export class ArchitecturalElement {
    * @returns Góc xoay (radians)
    */
   getRotation(axis: 'x' | 'y' | 'z' = 'z'): number {
-    const euler = new THREE.Euler().setFromRotationMatrix(this.transform)
+    const euler = new THREE.Euler().setFromRotationMatrix(this.transform);
     switch (axis) {
-      case 'x': return euler.x
-      case 'y': return euler.y
-      case 'z': return euler.z
+      case 'x':
+        return euler.x;
+      case 'y':
+        return euler.y;
+      case 'z':
+        return euler.z;
     }
   }
 }

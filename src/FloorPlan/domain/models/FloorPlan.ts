@@ -10,18 +10,23 @@ import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 
 export class FloorPlan {
-  private eventBus: EventBus;
   rooms: Room[];
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
-  stairs: any[];
+  stairs: any[]; // Stairs
+  bims: any[]; // BIM (dầm)
+  pillars: any[]; // Pillars (cột)
+  walls: any[]; // Standalone walls
   version: string | null;
-
+  eventBus: EventBus;
   constructor() {
-    this.eventBus = EventBus.getInstance();
     this.rooms = [];
     this.openings = [];
     this.stairs = [];
+    this.bims = [];
+    this.pillars = [];
+    this.walls = [];
     this.version = null;
+    this.eventBus = EventBus.getInstance();
   }
 
   static fromJson(jsonData: JsonData): FloorPlan {
@@ -31,7 +36,7 @@ export class FloorPlan {
     const rotation = MathUtils.getRotationFromMatrix(floor.transform);
     console.log(rotation);
     plan.rooms = jsonData.rooms
-      ? jsonData.rooms.map((roomData) => {
+      ? jsonData.rooms.map((roomData, idx) => {
           return new Room(roomData, rotation);
         })
       : [];
@@ -111,24 +116,36 @@ export class FloorPlan {
 
     return newRoom;
   }
-  rotateRoom(roomId: string, rotation: { angle: number; center?: { x: number; y: number; z?: number }; axis?: 'x' | 'y' | 'z' }): void {
-    const room = this.getRoomById(roomId)
+  rotateRoom(
+    roomId: string,
+    rotation: {
+      angle: number;
+      center?: { x: number; y: number; z?: number };
+      axis?: 'x' | 'y' | 'z';
+    }
+  ): void {
+    const room = this.getRoomById(roomId);
     if (!room) {
-      console.error(`Room with ID ${roomId} not found.`)
-      return
+      console.error(`Room with ID ${roomId} not found.`);
+      return;
     }
 
-    const angle = rotation.angle
+    const angle = rotation.angle;
     const center = rotation.center
-      ? new THREE.Vector3(rotation.center.x, rotation.center.y, rotation.center.z || 0)
-      : undefined
-    const axis = rotation.axis || 'z'
+      ? new THREE.Vector3(
+          rotation.center.x,
+          rotation.center.y,
+          rotation.center.z || 0
+        )
+      : undefined;
+    const axis = rotation.axis || 'z';
 
-    room.rotate(angle, center, axis)
-    console.log(`Room "${room.name}" (ID: ${roomId}) rotated by ${(angle * 180 / Math.PI).toFixed(2)}° around ${axis}-axis`)
+    room.rotate(angle, center, axis);
+    console.log(
+      `Room "${room.name}" (ID: ${roomId}) rotated by ${((angle * 180) / Math.PI).toFixed(2)}° around ${axis}-axis`
+    );
   }
 
-  
   moveRoom(roomId: string, delta: Delta): void {
     const room = this.getRoomById(roomId);
     if (!room) {
@@ -288,26 +305,27 @@ export class FloorPlan {
       // Prepare the data in ElementData format
       const elementData = {
         identifier: opening.identifier || opening.id,
-        category: typeof opening.category === 'string' 
-          ? { [opening.category]: {} } 
-          : opening.category,
+        category:
+          typeof opening.category === 'string'
+            ? { [opening.category]: {} }
+            : opening.category,
         story: opening.story || '0',
         parentIdentifier: opening.parentIdentifier || null,
-        transform: Array.isArray(opening.transform) 
-          ? opening.transform 
+        transform: Array.isArray(opening.transform)
+          ? opening.transform
           : opening.transform.toArray(),
         dimensions: opening.dimensions || [
           opening.width || 0,
           opening.thickness || 0,
-          opening.height || 0
+          opening.height || 0,
         ],
         x: opening.x,
         y: opening.y,
       };
-      
+
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
       const architecturalElement = new ArchitecturalElement(elementData);
-      
+
       // ✅ Preserve x, y properties if they exist (for user-drawn doors)
       if (opening.x !== undefined) {
         (architecturalElement as any).x = opening.x;
@@ -315,7 +333,7 @@ export class FloorPlan {
       if (opening.y !== undefined) {
         (architecturalElement as any).y = opening.y;
       }
-      
+
       // Copy any additional properties
       if (opening.doorType) {
         (architecturalElement as any).doorType = opening.doorType;
@@ -326,15 +344,18 @@ export class FloorPlan {
       if (opening._rawDimensions) {
         (architecturalElement as any)._rawDimensions = opening._rawDimensions;
       }
-      
+
       this.openings.push(architecturalElement);
-      
-      console.log('✅ FloorPlan: Converted raw opening to ArchitecturalElement:', {
-        id: architecturalElement.id,
-        hasX: opening.x !== undefined,
-        hasY: opening.y !== undefined,
-        transformType: architecturalElement.transform.constructor.name
-      });
+
+      console.log(
+        '✅ FloorPlan: Converted raw opening to ArchitecturalElement:',
+        {
+          id: architecturalElement.id,
+          hasX: opening.x !== undefined,
+          hasY: opening.y !== undefined,
+          transformType: architecturalElement.transform.constructor.name,
+        }
+      );
     }
   }
 
@@ -372,6 +393,27 @@ export class FloorPlan {
   }
 
   /**
+   * Add a BIM to the floor plan
+   */
+  addBim(bim: any): void {
+    this.bims.push(bim);
+  }
+
+  /**
+   * Add a pillar to the floor plan
+   */
+  addPillar(pillar: any): void {
+    this.pillars.push(pillar);
+  }
+
+  /**
+   * Add a standalone wall to the floor plan
+   */
+  addStandaloneWall(wall: any): void {
+    this.walls.push(wall);
+  }
+
+  /**
    * Remove a standalone opening from the floor plan
    */
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -401,7 +443,7 @@ export class FloorPlan {
             transform: d.transform.toArray(),
             id: d.id,
           };
-          
+
           // ✅ Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
             doorData.x = (d as any).x;
@@ -409,7 +451,7 @@ export class FloorPlan {
           if ((d as any).y !== undefined) {
             doorData.y = (d as any).y;
           }
-          
+
           flattenedData.doors.push(doorData);
         });
         room.windows.forEach((w: ArchitecturalElement) =>
@@ -425,7 +467,7 @@ export class FloorPlan {
             transform: o.transform.toArray(),
             id: o.id,
           };
-          
+
           // ✅ Preserve x, y properties if they exist (from dragging)
           if ((o as any).x !== undefined) {
             openingData.x = (o as any).x;
@@ -433,7 +475,7 @@ export class FloorPlan {
           if ((o as any).y !== undefined) {
             openingData.y = (o as any).y;
           }
-          
+
           flattenedData.openings.push(openingData);
         });
         room.furniture.forEach((f: ArchitecturalElement) =>
@@ -480,7 +522,7 @@ export class FloorPlan {
         transform: opening.transform,
         id: opening.id || (opening as any).identifier,
       };
-      
+
       // Check if this opening has x, y properties (from user drawing or drag)
       if ((opening as any).x !== undefined) {
         openingData.x = (opening as any).x;
@@ -492,12 +534,40 @@ export class FloorPlan {
       flattenedData.openings.push(openingData);
     });
 
-    // Add furniture (stairs) to flattened data
+    // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {
       flattenedData.furniture.push({
         ...stair,
+        type: 'stair',
         transform: stair.transform || new THREE.Matrix4().toArray(),
         id: stair.identifier || stair.id,
+      });
+    });
+
+    this.bims.forEach((bim) => {
+      flattenedData.furniture.push({
+        ...bim,
+        type: 'bim',
+        transform: bim.transform || new THREE.Matrix4().toArray(),
+        id: bim.identifier || bim.id,
+      });
+    });
+
+    this.pillars.forEach((pillar) => {
+      flattenedData.furniture.push({
+        ...pillar,
+        type: 'pillar',
+        transform: pillar.transform || new THREE.Matrix4().toArray(),
+        id: pillar.identifier || pillar.id,
+      });
+    });
+
+    this.walls.forEach((wall) => {
+      flattenedData.furniture.push({
+        ...wall,
+        type: 'wall',
+        transform: wall.transform || new THREE.Matrix4().toArray(),
+        id: wall.identifier || wall.id,
       });
     });
 
