@@ -431,9 +431,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         e.evt.stopPropagation();
         this.handleNodeDragEnd(e, room, i, node);
       });
-
-      roomContainerGroup.add(node);
+      nodes.push(node);
     }
+    nodes.forEach((node) => {
+      roomContainerGroup.add(node);
+    });
   }
   _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
