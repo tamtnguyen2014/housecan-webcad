@@ -353,7 +353,7 @@ export class FloorPlanViewer {
     // console.log('  isUpdate:', isUpdate)
 
     if (!this.data) {
-      console.warn('⚠️ No data loaded for rendering.');
+      console.warn('[VIEWER] No data loaded for rendering.');
       return;
     }
 
@@ -955,7 +955,7 @@ export class FloorPlanViewer {
    * Handle door created event
    */
   private handleDoorCreated(payload: any): void {
-    console.log('🚪 FloorPlanViewer: Door created event received', payload);
+    console.log('[DOOR] FloorPlanViewer: Door created event received', payload);
 
     // Ensure the door has an id property (use identifier as fallback)
     if (!payload.element.id && payload.element.identifier) {
@@ -966,7 +966,7 @@ export class FloorPlanViewer {
     const currentFloorPlan = this.floorPlan;
     if (currentFloorPlan) {
       currentFloorPlan.addOpening(payload.element);
-      console.log('🚪 FloorPlanViewer: Door added to FloorPlan model with id:', payload.element.id || payload.element.identifier);
+      console.log('[DOOR] FloorPlanViewer: Door added to FloorPlan model with id:', payload.element.id || payload.element.identifier);
     }
 
     // Add the door to the data.openings array for immediate rendering
@@ -1030,10 +1030,10 @@ export class FloorPlanViewer {
         this.openingRenderer.updateData(this.data.openings);
         this.openingRenderer.drawSingleOpening(payload.element);
         
-        console.log('🚪 FloorPlanViewer: New door rendered. Total doors in renderer:', this.data.openings.length);
+        console.log('[DOOR] FloorPlanViewer: New door rendered. Total doors in renderer:', this.data.openings.length);
       }
     } else {
-      console.warn('🚪 FloorPlanViewer: Cannot add door - no data loaded');
+      console.warn('[DOOR] FloorPlanViewer: Cannot add door - no data loaded');
     }
 
     // Batch draw and ensure layer is updated
@@ -1114,7 +1114,7 @@ export class FloorPlanViewer {
    * Handle stair created event
    */
   private handleStairCreated(payload: any): void {
-    console.log('🪜 FloorPlanViewer: Stair created event received', payload);
+    console.log('[STAIR] FloorPlanViewer: Stair created event received', payload);
 
     const currentFloorPlan = this.floorPlan;
     if (!currentFloorPlan) {
@@ -1216,7 +1216,7 @@ export class FloorPlanViewer {
       return false;
     }
 
-    console.log('🗑️ Deleting element:', {
+    console.log('[DELETE] Deleting element:', {
       id: this.selectedElementId,
       type: this.selectedElementType,
     });
@@ -1234,18 +1234,18 @@ export class FloorPlanViewer {
         success = currentFloorPlan.deleteRoom(this.selectedElementId);
         break;
       case 'door':
-        console.log('🚪 Attempting to delete door from FloorPlan model...');
-        console.log('🚪 Current openings in FloorPlan:', currentFloorPlan.openings.length);
+        console.log('[DOOR] Attempting to delete door from FloorPlan model...');
+        console.log('[DOOR] Current openings in FloorPlan:', currentFloorPlan.openings.length);
         success = currentFloorPlan.deleteOpening(this.selectedElementId);
-        console.log('🚪 Delete result:', success);
-        console.log('🚪 Remaining openings in FloorPlan:', currentFloorPlan.openings.length);
+        console.log('[DOOR] Delete result:', success);
+        console.log('[DOOR] Remaining openings in FloorPlan:', currentFloorPlan.openings.length);
         if (success && this.data?.openings) {
           const doorIndex = this.data.openings.findIndex(
             (o) => o.id === this.selectedElementId || o.identifier === this.selectedElementId
           );
           if (doorIndex > -1) {
             this.data.openings.splice(doorIndex, 1);
-            console.log('🚪 Door removed from viewer data. Remaining:', this.data.openings.length);
+            console.log('[DOOR] Door removed from viewer data. Remaining:', this.data.openings.length);
           }
         }
         break;
@@ -1277,7 +1277,7 @@ export class FloorPlanViewer {
         elementType: null,
       });
     } else {
-      console.error('❌ Failed to delete element');
+      console.error('[DELETE] Failed to delete element');
     }
 
     return success;
@@ -1327,7 +1327,7 @@ export class FloorPlanViewer {
 
     // Listen for door deselection
     this.eventBus.on('door-deselected', (payload: any) => {
-      console.log('🚪 Door deselected:', payload.doorId);
+      console.log('[DOOR] Door deselected:', payload.doorId);
       this.selectedElementId = null;
       this.selectedElementType = null;
       this.eventBus.emit('selection-changed', {
@@ -1340,7 +1340,7 @@ export class FloorPlanViewer {
       x: number; 
       y: number 
     }) => {
-      console.log('🚪 Door position changed:', payload);
+      console.log('[DOOR] Door position changed:', payload);
       
       // Update the door position in FloorPlan model if needed
       if (this.floorPlan) {
@@ -1352,7 +1352,7 @@ export class FloorPlanViewer {
           // Store the position in the opening's data
           (opening as any).x = payload.x;
           (opening as any).y = payload.y;
-          console.log('🚪 Door position updated in FloorPlan model');
+          console.log('[DOOR] Door position updated in FloorPlan model');
         }
       }
       

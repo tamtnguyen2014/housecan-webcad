@@ -210,7 +210,7 @@ export class StairDrawHelper {
       return;
     }
 
-    console.log('🪜 Placing stair at:', pos);
+    console.log('[STAIR] Placing stair at:', pos);
 
     // Create stair data with preset dimensions
     // DoorDrawHelper dùng trực tiếp pos mà không convert, vì họ dùng stage coordinates
@@ -243,7 +243,7 @@ export class StairDrawHelper {
     const transform = this.drawGroup.getAbsoluteTransform().copy().invert();
     const localPos = transform.point(konvaPoint);
 
-    console.log('🪜 Coordinate conversion:', {
+    console.log('[STAIR] Coordinate conversion:', {
       stagePos,
       localPos,
     });
@@ -291,7 +291,7 @@ export class StairDrawHelper {
       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
     };
 
-    console.log('🪜 Stair data created:', {
+    console.log('[STAIR] Stair data created:', {
       name: stairData.name,
       imagePath: stairData.imagePath,
       x: stairData.x,

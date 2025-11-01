@@ -366,7 +366,7 @@ export class RoomDrawHelper {
    */
   private completeDrawing(polygon: Point[]): void {
     if (polygon.length < this.config.minPoints) {
-      console.log('❌ Polygon has insufficient points');
+      console.log('[ROOM] Polygon has insufficient points');
       return;
     }
 
