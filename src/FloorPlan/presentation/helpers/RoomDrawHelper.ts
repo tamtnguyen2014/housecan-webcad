@@ -27,16 +27,16 @@ export interface CreatedRoomPayload {
 export function createDragRoomConfig(roomType?: any): DragConfig {
   return {
     eventName: 'room-drawn',
-    createDataCallback: (rect: { x: number, y: number, width: number, height: number }) => {
-      // Convert rectangle to polygon
+    createDataCallback: ({ startPos, endPos }) => {
+      // Convert 2 points to polygon (rectangle)
       const polygon: Point[] = [
-        { x: rect.x, y: rect.y },
-        { x: rect.x + rect.width, y: rect.y },
-        { x: rect.x + rect.width, y: rect.y + rect.height },
-        { x: rect.x, y: rect.y + rect.height }
+        { x: startPos.x, y: startPos.y },
+        { x: endPos.x, y: startPos.y },
+        { x: endPos.x, y: endPos.y },
+        { x: startPos.x, y: endPos.y }
       ]
       
-      console.log('📦 [PREVIEW] rect:', rect, 'polygon:', polygon)
+      console.log('📦 [PREVIEW] startPos:', startPos, 'endPos:', endPos, 'polygon:', polygon)
       
       const rawRoomData = convertToRawRoomData(polygon, roomType)
       
@@ -58,6 +58,7 @@ export function createPointRoomConfig(roomType?: any): PointConfig {
     minPoints: 3,
     eventName: 'room-drawn',
     createDataCallback: (points: Point[]) => {
+      console.log('📦 [PREVIEW POINT] points:', points)
       const rawRoomData = convertToRawRoomData(points, roomType)
       
       // Return data that will be wrapped by PointDrawingHelper

@@ -10,7 +10,7 @@ export interface DragConfig {
   minWidth?: number
   minHeight?: number
   eventName: string
-  createDataCallback: (rect: { x: number, y: number, width: number, height: number }) => any
+  createDataCallback: (points: { startPos: Point, endPos: Point }) => any
 }
 
 export class DragDrawingHelper extends BaseDrawingHelper {
@@ -53,6 +53,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     
     this.stopEvent(e)
     const pos = this.getCanvasPosition(e.evt)
+    console.log('🖱️ [MOUSE DOWN] pos:', pos)
     this.startPoint = pos
     this.createPreviewRect(pos)
   }
@@ -68,6 +69,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     if (!this.startPoint || !this.config) return
     
     const currentPos = this.getCanvasPosition(e.evt)
+    console.log('🖱️ [MOUSE UP] currentPos:', currentPos)
     const width = currentPos.x - this.startPoint.x
     const height = currentPos.y - this.startPoint.y
     
@@ -132,17 +134,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
   private completeRectangle(startPos: Point, endPos: Point): void {
     if (!this.config) return
     
-    const width = endPos.x - startPos.x
-    const height = endPos.y - startPos.y
-    
-    const rectData = {
-      x: startPos.x,
-      y: startPos.y,
-      width: Math.abs(width),
-      height: Math.abs(height)
-    }
-    
-    const elementData = this.config.createDataCallback(rectData)
+    const elementData = this.config.createDataCallback({ startPos, endPos })
     
     this.eventBus.emit(this.config.eventName, {
       element: elementData,

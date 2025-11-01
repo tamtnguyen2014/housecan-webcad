@@ -40,17 +40,20 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   private setupListeners(): void {
     this.stage.on('mousedown', this.handleMouseDown)
     this.stage.on('mousemove', this.handleMouseMove)
-    this.stage.on('dblclick', this.handleDblClick)
+    this.stage.on('contextmenu', this.handleContextMenu)
   }
 
   private removeListeners(): void {
     this.stage.off('mousedown', this.handleMouseDown)
     this.stage.off('mousemove', this.handleMouseMove)
-    this.stage.off('dblclick', this.handleDblClick)
+    this.stage.off('contextmenu', this.handleContextMenu)
   }
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled) return
+    
+    // Only handle left mouse button (button 0)
+    if (e.evt.button !== 0) return
     
     this.stopEvent(e)
     const pos = this.getCanvasPosition(e.evt)
@@ -68,8 +71,14 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     // Not needed
   }
 
-  handleDblClick = (e: Konva.KonvaEventObject<MouseEvent>): void => {
-    if (!this.config) return
+  handleDblClick? = (e: Konva.KonvaEventObject<MouseEvent>): void => {
+    // Not used
+  }
+
+  handleContextMenu = (e: Konva.KonvaEventObject<PointerEvent>): void => {
+    if (!this.isEnabled || !this.config) return
+    
+    e.evt.preventDefault()
     
     const minPoints = this.config.minPoints || 3
     
@@ -85,10 +94,10 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     const pointCircle = new Konva.Circle({
       x: pos.x,
       y: pos.y,
-      radius: 6,
+      radius: 6/this.scale,
       fill: '#ef4444',
       stroke: '#fff',
-      strokeWidth: 1,
+      strokeWidth: 1/this.scale,
       listening: false
     })
     
