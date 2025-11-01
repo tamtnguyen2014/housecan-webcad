@@ -416,8 +416,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         
         if (rect) {
           
-          const minWidth = 0.1; // Minimum width to prevent crossing - increased for safety
-
           this.transformer = new Konva.Transformer({
             nodes: [rect],
             keepRatio: false,
@@ -426,14 +424,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
             centeredScaling: false,
             flipEnabled: false, 
             enabledAnchors: ['middle-left', 'middle-right'],
-
-            boundBoxFunc: (oldBox, newBox) => {
-              const minBoxWidth = minWidth * Math.abs(rect.scaleX() || 1);
-              if (Math.abs(newBox.width) < minBoxWidth) {
-                return oldBox;
-              }
-              return newBox;
-            },
           });
 
           
@@ -446,50 +436,15 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
                 rect.scaleX(0.01); 
                 return;
               }
+              console.log("current data: ",this.data)
+              console.log("data inside floor plan: ",this.floorPlan?.openings)
               const newWidth = rect.width() * rect.scaleX();
 
-              if (newWidth >= minWidth) {
-                arc.outerRadius(newWidth);
-                arc.x(rect.x() + 0.02);
-                arc.getLayer()?.batchDraw();
-              }
+              arc.outerRadius(newWidth);
+              arc.x(rect.x() + 0.02);
+              arc.getLayer()?.batchDraw();
             }
           });
-
-          // Listen to transform end to apply the scale to actual dimensions
-          this.transformer.on('transformend', () => {
-            const arc = rect.getAttr('arcRef') as Konva.Arc;
-            if (arc) {
-              // Apply scale to actual dimensions
-              const scaleX = rect.scaleX();
-              const newWidth = rect.width() * scaleX;
-
-              // Ensure final width doesn't go below minimum
-              if (newWidth >= minWidth) {
-                // Store the current position before modifying dimensions
-                const currentX = rect.x();
-                const currentY = rect.y();
-
-                // Apply the scaled width to actual width and reset scale
-                rect.width(newWidth);
-                rect.scaleX(1);
-
-                // Restore the position to prevent jumping
-                rect.x(currentX);
-                rect.y(currentY);
-
-                // Update arc with final width and position
-                arc.outerRadius(rect.width());
-                arc.x(rect.x() + 0.02);
-                arc.getLayer()?.batchDraw();
-
-              } else {
-                // Revert to previous state if too small
-                rect.scaleX(1);
-              }
-            }
-          });
-
           this.konvaGroup.getLayer()?.add(this.transformer);
         } 
       }
