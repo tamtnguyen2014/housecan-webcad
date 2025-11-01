@@ -191,7 +191,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const wallColor = WALL_COLOR;
 
     const transformPoints=this._applyTransform(room.polygon,room.transform)
-
+    let nodes: Konva.Circle[] = []
     for (let i = 0; i < transformPoints.length; i++) {
         const startPoint = transformPoints[i];
         const endPoint = transformPoints[(i + 1) % transformPoints.length];
@@ -316,11 +316,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             e.evt.stopPropagation();
             this.handleNodeDragEnd(e, room, i, node);
         });
-
-        roomContainerGroup.add(node);
+        nodes.push(node);
+        // nodes.push(node);
       }
-    }
-    _applyTransform(points: Point[], transform: number[]) {
+      nodes.forEach(node => roomContainerGroup.add(node));
+  }
+  _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
       // console.log('Không có transform matrix, sử dụng điểm gốc')
       return points
@@ -1305,3 +1306,4 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
   // End of Add by Long
 }
+
