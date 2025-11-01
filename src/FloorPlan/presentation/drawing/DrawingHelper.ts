@@ -260,16 +260,9 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 
 // ========= CONFIG FACTORIES =========
 
-export function createStairConfig(stairType: StairType): {
-  type: 'stair';
-  name: string;
-  imagePath?: string;
-  width?: number;
-  height?: number;
-  createDataCallback: (pos: Point) => any;
-} {
+export function createStairConfig(stairType: StairType) {
   return {
-    type: 'stair',
+    type: 'stair' as const,
     name: stairType.name,
     imagePath: stairType.imagePath,
     width: stairType.width,
