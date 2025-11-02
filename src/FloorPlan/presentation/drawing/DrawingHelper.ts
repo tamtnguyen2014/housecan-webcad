@@ -45,6 +45,7 @@ function create_door_western_single_hinged_group(
     listening: true, 
     name: 'opening-rect' 
   })
+  
   group.add(rect)
   
   // Single door: one arc
@@ -59,6 +60,7 @@ function create_door_western_single_hinged_group(
     strokeWidth, 
     listening: true 
   })
+  rect.setAttr('arcRef', doorArc);
   group.add(doorArc)
 }
 
@@ -105,6 +107,8 @@ function create_door_western_double_hinged_group(
     strokeWidth, 
     listening: true 
   })
+  rect.setAttr('arcRef1', doorArc1);
+  rect.setAttr('arcRef2', doorArc2);
   group.add(doorArc1)
   group.add(doorArc2)
 }

@@ -85,7 +85,14 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    // console.log('🛋️ [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    console.log('🛋️ [DRAWALL] furniture count:', this.furniture.length)
+    console.log('🛋️ [DRAWALL] furniture data:', this.furniture.map(f => ({ 
+      type: f.type, 
+      id: f.identifier, 
+      width: f.width, 
+      height: f.height,
+      size: f.size 
+    })))
     
     // Clear transformer before clearing furniture (will be recreated if selected)
     this.destroyTransformer()
@@ -302,24 +309,96 @@ export class FurnitureRenderer {
         const groupName = furnitureGroup.name() || ''
         const isDoor = groupName.includes('door') && groupName.endsWith('-group')
         
+        // Get furniture type from data
+        const furnitureData = this.furniture.find(f => (f.identifier || f.id) === furnitureId)
+        const furnitureType = furnitureData?.type
+        
         // Configure transformer based on furniture type
-        const transformerConfig: any = {
-          nodes: [furnitureGroup],
-          keepRatio: false,
-          borderDash: [3, 3],
-          rotateEnabled: false,
-          centeredScaling: false,
-        }
+        
         
         // For doors: only enable bottom-left and bottom-right anchors
         if (isDoor) {
-          transformerConfig.enabledAnchors = ['bottom-left', 'bottom-right']
+          const rect = furnitureGroup.findOne('.opening-rect') as Konva.Rect;
+          const transformerConfig: any = {
+            nodes: [rect],
+            keepRatio: false,
+            borderDash: [3, 3],
+            rotateEnabled: false,
+            centeredScaling: false,
+            flipEnabled: false,
+            enabledAnchors: ['middle-left', 'middle-right'],
+          }
+          this.transformer = new Konva.Transformer(transformerConfig)
+          this.transformer.on('transform', () => {
+            const currentScaleX = rect.scaleX();
+            if (currentScaleX < 0) {
+              rect.scaleX(0.01);
+              return;
+            }
+
+            const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
+            const baseWidth = rect.width();
+            const newWidth = baseWidth * currentScaleX;
+
+            const arc = rect.getAttr('arcRef') as Konva.Arc;
+            if (arc) {
+              if (isSmallCoordSystem) {
+                arc.outerRadius(newWidth - 0.02);
+                arc.x(0.02);
+              } else {
+                arc.outerRadius(newWidth);
+                arc.x(newWidth);
+              }
+            }
+
+            const arc1 = rect.getAttr('arcRef1') as Konva.Arc;
+            if (arc1) {
+              const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
+              const halfWidth = newWidth / 2;
+              if (isSmallCoordSystem) {
+                arc1.outerRadius(halfWidth - 0.01);
+                arc1.x(halfWidth + 0.01);
+                arc2.outerRadius(halfWidth - 0.01);
+                arc2.x(0.01);
+              } else {
+                // UI door coordinate system
+                arc1.outerRadius(halfWidth);
+                arc1.x(newWidth);
+                arc2.outerRadius(halfWidth);
+                arc2.x(0);
+              }
+            }
+
+            rect.getLayer()?.batchDraw();
+          });
+          
+          // Add transformend event to persist size changes for doors
+          this.transformer.on('transformend', () => {
+            this.handleDoorResizeEnd(rect, furnitureId)
+          });
+          
+          this.konvaGroup.getLayer()?.add(this.transformer)
+          this.konvaGroup.getLayer()?.batchDraw()
+        }else{
+          const transformerConfig: any = {
+            nodes: [furnitureGroup],
+            keepRatio: false,
+            borderDash: [3, 3],
+            rotateEnabled: false,
+            centeredScaling: false,
+          }
+          this.transformer = new Konva.Transformer(transformerConfig)
+          
+          // Add transformend event to persist size changes for non-door furniture
+          this.transformer.on('transformend', () => {
+            this.handleFurnitureResizeEnd(furnitureGroup, furnitureId, furnitureType)
+          });
+        
+          this.konvaGroup.getLayer()?.add(this.transformer)
+          this.konvaGroup.getLayer()?.batchDraw()
         }
         
-        this.transformer = new Konva.Transformer(transformerConfig)
         
-        this.konvaGroup.getLayer()?.add(this.transformer)
-        this.konvaGroup.getLayer()?.batchDraw()
       }
     } else {
       this.selectedId = null
@@ -334,6 +413,335 @@ export class FurnitureRenderer {
       this.transformer.destroy()
       this.transformer = null
     }
+  }
+
+  /**
+   * Handle door resize end - persist width changes
+   * Similar pattern to OpeningRenderer.transformend
+   */
+  private handleDoorResizeEnd(rect: Konva.Rect, doorId: string): void {
+    const currentScaleX = rect.scaleX()
+    
+    if (currentScaleX <= 0) return
+
+    // Validate door still exists in data
+    const doorInData = this.furniture.find((f) => (f.identifier || f.id) === doorId)
+    if (!doorInData) {
+      return
+    }
+    
+    // Calculate new width in local coordinate space (inside the scaled group)
+    // The data width is stored in local coordinates, same as the rect width
+    const baseWidth = rect.width()
+    const newLocalWidth = baseWidth * currentScaleX
+    
+    console.log('🚪 [DOOR RESIZE]', {
+      doorId,
+      currentScaleX,
+      baseWidth,
+      newLocalWidth,
+      doorInData
+    })
+    
+    // Update renderer's local data (this.furniture)
+    // Store in local coordinates (same space as rect.width)
+    const door = this.furniture.find((f) => (f.identifier || f.id) === doorId)
+    
+    if (door) {
+      console.log('🚪 [DOOR UPDATE] Before:', { width: door.width })
+      door.width = newLocalWidth
+      console.log('🚪 [DOOR UPDATE] After:', { width: door.width })
+      // Update raw dimensions if they exist
+      if ((door as any)._rawDimensions) {
+        (door as any)._rawDimensions.d1 = newLocalWidth
+      }
+      // Update dimensions array if it exists
+      if ((door as any).dimensions) {
+        (door as any).dimensions[0] = newLocalWidth
+      }
+    }
+
+    // Update rect width in local coordinate space and reset scale
+    rect.width(newLocalWidth)
+    rect.scaleX(1)
+    rect.scaleY(1)
+    
+    // Update arcs to match the new rect width (in local coordinates)
+    const arc = rect.getAttr('arcRef') as Konva.Arc
+    if (arc) {
+      arc.outerRadius(newLocalWidth)
+      arc.x(newLocalWidth)
+    }
+
+    const arc1 = rect.getAttr('arcRef1') as Konva.Arc
+    if (arc1) {
+      const arc2 = rect.getAttr('arcRef2') as Konva.Arc
+      const halfWidth = newLocalWidth / 2
+      arc1.outerRadius(halfWidth)
+      arc1.x(newLocalWidth)
+      arc2.outerRadius(halfWidth)
+      arc2.x(0)
+    }
+
+    // Emit event to notify that door was resized
+    // Include the updated furniture data so FloorPlanViewer can update its source data
+    this.eventBus.emit('furniture-resized', {
+      id: doorId,
+      type: 'door',
+      width: newLocalWidth,
+      furnitureData: door, // Include full data object
+    })
+
+    // Batch draw
+    this.konvaGroup.getLayer()?.batchDraw()
+  }
+
+  /**
+   * Handle non-door furniture resize end - persist size changes
+   * For stairs, bims, pillars, walls
+   */
+  private handleFurnitureResizeEnd(
+    group: Konva.Group,
+    furnitureId: string,
+    furnitureType?: string
+  ): void {
+    const scaleX = group.scaleX()
+    const scaleY = group.scaleY()
+
+    console.log('🛋️ [FURNITURE RESIZE] Start', {
+      furnitureId,
+      furnitureType,
+      scaleX,
+      scaleY
+    })
+
+    // Validate furniture still exists in data
+    const furnitureInData = this.furniture.find((f) => (f.identifier || f.id) === furnitureId)
+    if (!furnitureInData) {
+      console.log('🛋️ [FURNITURE RESIZE] Not found in data')
+      return
+    }
+
+    // Update renderer's local data (this.furniture)
+    const furnitureItem = this.furniture.find((f) => (f.identifier || f.id) === furnitureId)
+    
+    if (!furnitureItem) {
+      console.log('🛋️ [FURNITURE RESIZE] Item not found')
+      return
+    }
+
+    // Get the group's base scale (should be 1/this.scale = 0.01)
+    const baseScaleX = Math.abs(1 / this.scale) // 0.01
+    const baseScaleY = Math.abs(1 / this.scale) // 0.01
+    
+    console.log('🛋️ [FURNITURE RESIZE] Scales', {
+      baseScaleX,
+      baseScaleY,
+      this_scale: this.scale
+    })
+    
+    // The transformer has applied additional scale on top of the group's base scale
+    // We need to extract just the transformer's scale contribution
+    const transformerScaleX = Math.abs(scaleX) / baseScaleX
+    const transformerScaleY = Math.abs(scaleY) / baseScaleY
+
+    console.log('🛋️ [FURNITURE RESIZE] Transformer scales', {
+      transformerScaleX,
+      transformerScaleY
+    })
+
+    // Calculate new dimensions in LOCAL coordinate space and update shapes
+    // The data is stored in local coordinates (same as shape dimensions)
+    if (furnitureType === 'bim') {
+      // For bim: update width and height
+      const rect = group.findOne('.bim-rect') as Konva.Rect
+      const topLine = group.findOne('.bim-line-top') as Konva.Line
+      const bottomLine = group.findOne('.bim-line-bottom') as Konva.Line
+      
+      if (rect) {
+        // Get original dimensions in local coordinate space
+        const originalLocalWidth = rect.width()
+        const originalLocalHeight = rect.height()
+        
+        // Calculate new local dimensions (apply transformer scale only)
+        const newLocalWidth = originalLocalWidth * transformerScaleX
+        const newLocalHeight = originalLocalHeight * transformerScaleY
+        
+        console.log('🛋️ [BIM RESIZE]', {
+          originalLocalWidth,
+          originalLocalHeight,
+          newLocalWidth,
+          newLocalHeight,
+          oldDataWidth: furnitureItem.width,
+          oldDataHeight: furnitureItem.height
+        })
+        
+        // Update data (store in local coordinates)
+        furnitureItem.width = newLocalWidth
+        furnitureItem.height = newLocalHeight
+        
+        console.log('🛋️ [BIM RESIZE] Updated data', {
+          newDataWidth: furnitureItem.width,
+          newDataHeight: furnitureItem.height
+        })
+        
+        // Update shapes in local coordinate space
+        rect.width(newLocalWidth)
+        rect.height(newLocalHeight)
+        
+        if (topLine && bottomLine) {
+          const linePadding = newLocalHeight / 4
+          topLine.points([0, linePadding, newLocalWidth, linePadding])
+          bottomLine.points([0, newLocalHeight - linePadding, newLocalWidth, newLocalHeight - linePadding])
+        }
+      }
+    } else if (furnitureType === 'pillar') {
+      // For pillar: update size (use average of scales for uniform scaling)
+      const rect = group.findOne('.pillar-rect') as Konva.Rect
+      const horizontalLine = group.findOne('.pillar-cross-horizontal') as Konva.Line
+      const verticalLine = group.findOne('.pillar-cross-vertical') as Konva.Line
+      
+      if (rect) {
+        // Get original size in local coordinate space
+        const originalLocalSize = rect.width()
+        
+        // Calculate average transformer scale
+        const avgTransformerScale = (transformerScaleX + transformerScaleY) / 2
+        
+        // Calculate new local size
+        const newLocalSize = originalLocalSize * avgTransformerScale
+        
+        // Update data (store in local coordinates)
+        furnitureItem.size = newLocalSize
+        furnitureItem.width = newLocalSize
+        furnitureItem.height = newLocalSize
+        
+        // Update shapes in local coordinate space
+        rect.width(newLocalSize)
+        rect.height(newLocalSize)
+        
+        // Update cross lines
+        const centerX = newLocalSize / 2
+        const centerY = newLocalSize / 2
+        const crossLength = newLocalSize * 0.6
+        const crossThickness = newLocalSize * 0.1
+        
+        if (horizontalLine) {
+          horizontalLine.points([
+            centerX - crossLength / 2, centerY - crossThickness / 2,
+            centerX + crossLength / 2, centerY - crossThickness / 2,
+            centerX + crossLength / 2, centerY + crossThickness / 2,
+            centerX - crossLength / 2, centerY + crossThickness / 2
+          ])
+        }
+        
+        if (verticalLine) {
+          verticalLine.points([
+            centerX - crossThickness / 2, centerY - crossLength / 2,
+            centerX + crossThickness / 2, centerY - crossLength / 2,
+            centerX + crossThickness / 2, centerY + crossLength / 2,
+            centerX - crossThickness / 2, centerY + crossLength / 2
+          ])
+        }
+      }
+    } else if (furnitureType === 'wall') {
+      // For wall: update width (length) and thickness (stroke width)
+      const wallLine = group.findOne('.room-wall') as Konva.Line
+      const startNode = group.findOne('.wall-node-start') as Konva.Circle
+      const endNode = group.findOne('.wall-node-end') as Konva.Circle
+      
+      if (wallLine) {
+        // Get original dimensions in local coordinate space
+        const points = wallLine.points()
+        const originalLocalWidth = points[2] - points[0] // x2 - x1
+        const originalLocalThickness = wallLine.strokeWidth() || 10
+        
+        // Calculate new local dimensions
+        const newLocalWidth = originalLocalWidth * transformerScaleX
+        const newLocalThickness = originalLocalThickness * transformerScaleY
+        
+        // Update data (store in local coordinates)
+        furnitureItem.width = newLocalWidth
+        furnitureItem.height = newLocalThickness
+        
+        // Update wall line in local coordinate space
+        wallLine.points([0, 0, newLocalWidth, 0])
+        wallLine.strokeWidth(newLocalThickness)
+        
+        // Update end node position
+        if (endNode) {
+          endNode.x(newLocalWidth)
+        }
+      }
+    } else if (furnitureType === 'stair') {
+      // For stair: update image or text dimensions
+      const stairImage = group.findOne('.stair-image') as Konva.Image
+      const stairText = group.findOne('.stair-text') as Konva.Text
+      const backgroundRect = group.findOne('.stair-background-rect') as Konva.Rect
+      
+      if (stairImage) {
+        // Get original dimensions in local coordinate space
+        const originalLocalWidth = stairImage.width()
+        const originalLocalHeight = stairImage.height()
+        
+        // Calculate new local dimensions
+        const newLocalWidth = originalLocalWidth * transformerScaleX
+        const newLocalHeight = originalLocalHeight * transformerScaleY
+        
+        // Update data (store in local coordinates)
+        furnitureItem.width = newLocalWidth
+        furnitureItem.height = newLocalHeight
+        
+        // Update shapes in local coordinate space
+        stairImage.width(newLocalWidth)
+        stairImage.height(newLocalHeight)
+        
+        if (backgroundRect) {
+          backgroundRect.width(newLocalWidth)
+          backgroundRect.height(newLocalHeight)
+        }
+      } else if (stairText) {
+        // Get original dimensions in local coordinate space
+        const originalLocalWidth = stairText.width()
+        const originalLocalHeight = stairText.height()
+        
+        // Calculate new local dimensions
+        const newLocalWidth = originalLocalWidth * transformerScaleX
+        const newLocalHeight = originalLocalHeight * transformerScaleY
+        
+        // Update data (store in local coordinates)
+        furnitureItem.width = newLocalWidth
+        furnitureItem.height = newLocalHeight
+        
+        // Update text in local coordinate space
+        stairText.width(newLocalWidth)
+        stairText.height(newLocalHeight)
+      }
+    }
+
+    // Reset scale to base group scale after persisting the changes
+    group.scaleX(baseScaleX)
+    group.scaleY(-baseScaleY) // Negative for Y to maintain coordinate system
+
+    // Emit event to notify that furniture was resized
+    // Include the updated furniture data so FloorPlanViewer can update its source data
+    this.eventBus.emit('furniture-resized', {
+      id: furnitureId,
+      type: furnitureType,
+      width: furnitureItem.width,
+      height: furnitureItem.height,
+      size: furnitureItem.size,
+      furnitureData: furnitureItem, // Include full data object
+    })
+
+    console.log('🛋️ [FURNITURE RESIZE] Complete, emitted event with', {
+      id: furnitureId,
+      width: furnitureItem.width,
+      height: furnitureItem.height
+    })
+
+    // Batch draw to show the changes
+    this.konvaGroup.getLayer()?.batchDraw()
   }
 
   /**
