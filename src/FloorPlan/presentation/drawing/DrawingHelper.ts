@@ -3,305 +3,203 @@
  * Group factory and config factories for door, BIM, pillar
  */
 
-import Konva from 'konva';
-import { Point } from '../../types';
-import * as THREE from 'three';
+import Konva from 'konva'
+import { Point } from './BaseDrawingHelper'
+import * as THREE from 'three'
 
 export interface DoorType {
-  name: string;
-  width?: number;
-  height?: number;
-  thickness?: number;
+  name: string
+  width?: number
+  height?: number
+  thickness?: number
 }
 
 export interface StairType {
-  name: string;
-  imagePath?: string;
-  width?: number;
-  height?: number;
+  name: string
+  imagePath?: string
+  width?: number
+  height?: number
 }
 
 export const DOOR_DIMENSIONS = {
-  single: { width: 50, height: 10 },
-  double: { width: 100, height: 10 },
-  default: { width: 50, height: 10 },
-};
-
-export function getDoorDimensions(doorType: DoorType): {
-  width: number;
-  height: number;
-} {
-  const name = doorType.name?.toLowerCase() || '';
-  if (name.includes('double')) return DOOR_DIMENSIONS.double;
-  if (name.includes('single')) return DOOR_DIMENSIONS.single;
-  return {
-    width: doorType.width || DOOR_DIMENSIONS.default.width,
-    height: doorType.height || DOOR_DIMENSIONS.default.height,
-  };
+  'single': { width: 50, height: 10 },
+  'double': { width: 100, height: 10 },
+  'default': { width: 50, height: 10 }
 }
 
-export interface DoorGroupOptions {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  type?: 'single' | 'double';
-  scale?: number;
+export function getDoorDimensions(doorType: DoorType): { width: number; height: number } {
+  const name = doorType.name?.toLowerCase() || ''
+  if (name.includes('double')) return DOOR_DIMENSIONS.double
+  if (name.includes('single')) return DOOR_DIMENSIONS.single
+  return { width: doorType.width || DOOR_DIMENSIONS.default.width, height: doorType.height || DOOR_DIMENSIONS.default.height }
 }
-export interface PillarGroupOptions {
-  x: number;
-  y: number;
-  size: number;
-  scale?: number;
-}
-export interface BimGroupOptions {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  scale?: number;
-}
-export interface StairGroupOptions {
-  x: number;
-  y: number;
-  imagePath: string;
-  scale?: number;
-  identifier?: string;
-  listening?: boolean;
-  draggable?: boolean;
-}
-export interface WallGroupOptions {
-  x: number;
-  y: number;
-  width: number;
-  thickness: number;
-  scale?: number;
-}
+
+export interface DoorGroupOptions { x: number; y: number; width: number; height: number; type?: 'single'|'double'; scale?: number }
+export interface PillarGroupOptions { x: number; y: number; size: number; scale?: number }
+export interface BimGroupOptions { x: number; y: number; width: number; height: number; scale?: number }
+export interface StairGroupOptions { x: number; y: number; imagePath: string; scale?: number; identifier?: string; listening?: boolean; draggable?: boolean }
+export interface WallGroupOptions { x: number; y: number; width: number; thickness: number; scale?: number }
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
-  const { x, y, width, height, type = 'single', scale } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
+  const { x, y, width, height, type = 'single', scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
     y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
     // width: width,
     // height: height,
-    name: type === 'single' ? 'door-single-group' : 'door-double-group',
-    listening: true,
-  });
-  const strokeWidth = 2;
-  const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
-    width: width,
-    height: height,
-    fill: 'rgba(255,0,0,0.2)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'opening-rect',
-  });
-  group.add(rect);
+    name: type === 'single' ? 'door-single-group' : 'door-double-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ 
+    x: 0, 
+    y: 0, 
+    width: width, 
+    height: height, 
+    fill: 'rgba(255,0,0,0.2)', 
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true, 
+    name: 'opening-rect' })
+  group.add(rect)
   if (type === 'single') {
-    const doorArc = new Konva.Arc({
-      x: width,
-      y: 0,
-      innerRadius: 0,
-      outerRadius: width,
+    const doorArc = new Konva.Arc({ 
+      x: width, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width, 
       angle: 90,
       rotation: 180,
-      stroke: '#9ca3af',
-      strokeWidth,
-      listening: true,
-    });
-    group.add(doorArc);
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
+    group.add(doorArc)
   } else {
-    const doorArc1 = new Konva.Arc({
-      x: width,
-      y: 0,
-      innerRadius: 0,
-      outerRadius: width / 2,
+    const doorArc1 = new Konva.Arc({ 
+      x: width, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width / 2, 
       angle: 90,
       rotation: 180,
-      stroke: '#9ca3af',
-      strokeWidth,
-      listening: true,
-    });
-    const doorArc2 = new Konva.Arc({
-      x: 0,
-      y: 0,
-      innerRadius: 0,
-      outerRadius: width / 2,
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
+    const doorArc2 = new Konva.Arc({ 
+      x: 0, 
+      y: 0, 
+      innerRadius: 0, 
+      outerRadius: width / 2, 
       angle: 270,
       clockwise: true,
       // rotation: 180,
-      stroke: '#9ca3af',
-      strokeWidth,
-      listening: true,
-    });
-    group.add(doorArc1);
-    group.add(doorArc2);
+      stroke: '#9ca3af', 
+      strokeWidth, 
+      listening: true })
+    group.add(doorArc1)
+    group.add(doorArc2)
   }
-  return group;
+  return group
 }
 
 export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
-  const { x, y, size, scale } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
+  const { x, y, size, scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
     y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'pillar-group',
-    listening: true,
-  });
-  const strokeWidth = 2;
-  const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
-    width: size,
-    height: size,
-    fill: 'rgba(200,200,200,0.3)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'pillar-rect',
-  });
-  group.add(rect);
-  const centerX = size / 2,
-    centerY = size / 2;
-  const crossLength = size * 0.6,
-    crossThickness = size * 0.1;
-  const horizontalLine = new Konva.Line({
-    points: [
-      centerX - crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY + crossThickness / 2,
-      centerX - crossLength / 2,
-      centerY + crossThickness / 2,
-    ],
-    closed: true,
-    fill: '#9ca3af',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'pillar-cross-horizontal',
-  });
-  const verticalLine = new Konva.Line({
-    points: [
-      centerX - crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY + crossLength / 2,
-      centerX - crossThickness / 2,
-      centerY + crossLength / 2,
-    ],
-    closed: true,
-    fill: '#9ca3af',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'pillar-cross-vertical',
-  });
-  group.add(horizontalLine);
-  group.add(verticalLine);
-  return group;
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'pillar-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ x: 0, y: 0, width: size, height: size, fill: 'rgba(200,200,200,0.3)', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-rect' })
+  group.add(rect)
+  const centerX = size / 2, centerY = size / 2
+  const crossLength = size * 0.6, crossThickness = size * 0.1
+  const horizontalLine = new Konva.Line({ points: [ centerX - crossLength / 2, centerY - crossThickness / 2, centerX + crossLength / 2, centerY - crossThickness / 2, centerX + crossLength / 2, centerY + crossThickness / 2, centerX - crossLength / 2, centerY + crossThickness / 2 ], closed: true, fill: '#9ca3af', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-cross-horizontal' })
+  const verticalLine = new Konva.Line({ points: [ centerX - crossThickness / 2, centerY - crossLength / 2, centerX + crossThickness / 2, centerY - crossLength / 2, centerX + crossThickness / 2, centerY + crossLength / 2, centerX - crossThickness / 2, centerY + crossLength / 2 ], closed: true, fill: '#9ca3af', stroke: '#9ca3af', strokeWidth, listening: true, name: 'pillar-cross-vertical' })
+  group.add(horizontalLine)
+  group.add(verticalLine)
+  return group
 }
 
 export function createBimGroup(options: BimGroupOptions): Konva.Group {
-  const { x, y, width, height, scale } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
+  const { x, y, width, height, scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
     y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'bim-group',
-    listening: true,
-  });
-  const strokeWidth = 2;
-  const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
-    width: width,
-    height: height,
-    fill: 'rgba(200,200,200,0.3)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'bim-rect',
-  });
-  group.add(rect);
-  const linePadding = height / 4;
-  const lineStrokeWidth = strokeWidth * 1.5;
-  const topLine = new Konva.Line({
-    points: [0, linePadding, width, linePadding],
-    stroke: '#9ca3af',
-    strokeWidth: lineStrokeWidth,
-    listening: true,
-    name: 'bim-line-top',
-  });
-  const bottomLine = new Konva.Line({
-    points: [0, height - linePadding, width, height - linePadding],
-    stroke: '#9ca3af',
-    strokeWidth: lineStrokeWidth,
-    listening: true,
-    name: 'bim-line-bottom',
-  });
-  group.add(topLine);
-  group.add(bottomLine);
-  return group;
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'bim-group', 
+    listening: true })
+  const strokeWidth = 2
+  const rect = new Konva.Rect({ 
+    x: 0, 
+    y: 0, 
+    width: width, 
+    height: height, 
+    fill: 'rgba(200,200,200,0.3)', 
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true, 
+    name: 'bim-rect' })
+  group.add(rect)
+  const linePadding = height / 4
+  const lineStrokeWidth = strokeWidth * 1.5
+  const topLine = new Konva.Line({ 
+    points: [0, linePadding, width, linePadding], 
+    stroke: '#9ca3af', 
+    strokeWidth: lineStrokeWidth, 
+    listening: true, name: 'bim-line-top' })
+  const bottomLine = new Konva.Line({ 
+    points: [0, height - linePadding, width, height - linePadding], 
+    stroke: '#9ca3af', 
+    strokeWidth: 
+    lineStrokeWidth, 
+    listening: true, 
+    name: 'bim-line-bottom' })
+  group.add(topLine)
+  group.add(bottomLine)
+  return group
 }
 
 export function createStairGroup(options: StairGroupOptions): Konva.Group {
-  const {
-    x,
-    y,
-    imagePath,
-    scale,
-    identifier,
-    listening = true,
-    draggable = true,
-  } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    listening: listening,
-    draggable: draggable,
-    name: 'stair-group',
-    id: identifier,
-  });
+  const { x, y, imagePath, scale, identifier, listening = true, draggable = true } = options
+  console.log('🪜 [STAIR GROUP] scale:', scale)
+  console.log('🪜 [STAIR GROUP] x:', x)
+  console.log('🪜 [STAIR GROUP] y:', y)
 
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale? 1/scale : 1,
+    scaleY: scale? -1/scale : 1, 
+    listening: listening, 
+    draggable: draggable, 
+    name: 'stair-group',
+    id: identifier
+  })
+  
   // Load image to get dimensions
   if (imagePath) {
-    const img = new Image();
+    const img = new Image()
     img.onload = () => {
-      const imgWidth = img.width;
-      const imgHeight = img.height;
-
+      const imgWidth = img.width
+      const imgHeight = img.height
+      
       // Convert pixels to meters using scale (like BIM/Pillar)
-      const baseWidth = imgWidth / 2;
-      const baseHeight = imgHeight / 2;
-      // const rectWidth = scale ? baseWidth / scale : baseWidth
-      // const rectHeight = scale ? baseHeight / scale : baseHeight
-
-      // Create background rect with image dimensions
-      // const strokeWidth = scale ? 0.02 : 2
+      const baseWidth = imgWidth / 2
+      const baseHeight = imgHeight / 2
+      
       const backgroundRect = new Konva.Rect({
         x: 0,
         y: 0,
@@ -312,9 +210,9 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         strokeWidth: 2,
         listening: false,
         name: 'stair-rect',
-        id: identifier ? `stair-rect-${identifier}` : undefined,
-      });
-
+        id: identifier ? `stair-rect-${identifier}` : undefined
+      })
+      
       // Create image with actual dimensions
       const stairImage = new Konva.Image({
         x: 0,
@@ -323,20 +221,20 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         height: baseHeight,
         image: img,
         listening: false,
-        name: 'stair-image',
-      });
-
-      group.add(backgroundRect);
-      group.add(stairImage);
-
+        name: 'stair-image'
+      })
+      
+      group.add(backgroundRect)
+      group.add(stairImage)
+      
       // Update group y position to account for baseHeight
-      group.y(scaledY - baseHeight);
-
-      group.getLayer()?.batchDraw();
-    };
+      // group.y(scaledY - baseHeight)
+      
+      group.getLayer()?.batchDraw()
+    }
     img.onerror = () => {
-      console.warn('❌ [IMAGE] Failed to load stair image:', imagePath);
-
+      console.warn('❌ [IMAGE] Failed to load stair image:', imagePath)
+      
       // Add text as fallback
       const stairText = new Konva.Text({
         x: 0,
@@ -349,30 +247,30 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         align: 'center',
         verticalAlign: 'middle',
         listening: false,
-        name: 'stair-text',
-      });
-      group.add(stairText);
-      group.getLayer()?.batchDraw();
-    };
-    img.src = imagePath;
+        name: 'stair-text'
+      })
+      group.add(stairText)
+      group.getLayer()?.batchDraw()
+    }
+    img.src = imagePath
   }
-
-  return group;
+  
+  return group
 }
 
 export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const { x, y, width, thickness, scale } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
+  const { x, y, width, thickness, scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
     y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'wall-group',
-    listening: true,
-  });
-
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: 'wall-group', 
+    listening: true 
+  })
+  
   // Create wall line (horizontal by default)
   const wallLine = new Konva.Line({
     points: [0, 0, width, 0],
@@ -381,12 +279,12 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
     lineCap: 'round',
     lineJoin: 'round',
     listening: true,
-    name: 'room-wall',
-  });
-  group.add(wallLine);
-
+    name: 'room-wall'
+  })
+  group.add(wallLine)
+  
   // Add 2 nodes at ends
-  const nodeRadius = 5;
+  const nodeRadius = 5
   const startNode = new Konva.Circle({
     x: 0,
     y: 0,
@@ -396,8 +294,8 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
     strokeWidth: 1,
     listening: true,
     name: 'wall-node-start',
-    draggable: true,
-  });
+    draggable: true
+  })
   const endNode = new Konva.Circle({
     x: width,
     y: 0,
@@ -407,12 +305,12 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
     strokeWidth: 1,
     listening: true,
     name: 'wall-node-end',
-    draggable: true,
-  });
-  group.add(startNode);
-  group.add(endNode);
-
-  return group;
+    draggable: true
+  })
+  group.add(startNode)
+  group.add(endNode)
+  
+  return group
 }
 
 // ========= CONFIG FACTORIES =========
@@ -431,22 +329,18 @@ export function createStairConfig(stairType: StairType) {
       x: pos.x,
       y: pos.y,
       imagePath: stairType.imagePath,
-      transform: new (THREE as any).Matrix4()
-        .setPosition(pos.x, 0, pos.y)
-        .toArray(),
-    }),
-  };
+      transform: new (THREE as any).Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+    })
+  }
 }
 
 export function createDoorConfig(doorType: DoorType) {
-  const nameLower = doorType.name?.toLowerCase() || '';
-  const doorTypeValue: 'single' | 'double' = nameLower.includes('double')
-    ? 'double'
-    : 'single';
+  const nameLower = doorType.name?.toLowerCase() || ''
+  const doorTypeValue: 'single' | 'double' = nameLower.includes('double') ? 'double' : 'single'
   // Use provided width/height if available, otherwise use default dimensions
-  const width = doorType.width || getDoorDimensions(doorType).width;
-  const height = doorType.height || getDoorDimensions(doorType).height;
-  const thickness = doorType.thickness || 10;
+  const width = doorType.width || getDoorDimensions(doorType).width
+  const height = doorType.height || getDoorDimensions(doorType).height
+  const thickness = doorType.thickness || 10
   return {
     type: 'door' as const,
     name: doorType.name,
@@ -465,18 +359,14 @@ export function createDoorConfig(doorType: DoorType) {
       category: { opening: { isOpen: false, swingAngle: 0 } },
       story: '0',
       parentIdentifier: null,
-      doorType: doorTypeValue,
-    }),
-  };
+      doorType: doorTypeValue
+    })
+  }
 }
 
-export function createBimConfig(bimType: {
-  name: string;
-  width?: number;
-  height?: number;
-}) {
-  const width = bimType.width || 200;
-  const height = bimType.height || 40;
+export function createBimConfig(bimType: { name: string; width?: number; height?: number }) {
+  const width = bimType.width || 200
+  const height = bimType.height || 40
   return {
     type: 'bim' as const,
     name: bimType.name,
@@ -490,16 +380,13 @@ export function createBimConfig(bimType: {
       height,
       x: pos.x,
       y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
+      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+    })
+  }
 }
 
-export function createPillarConfig(pillarType: {
-  name: string;
-  size?: number;
-}) {
-  const size = pillarType.size || 50;
+export function createPillarConfig(pillarType: { name: string; size?: number }) {
+  const size = pillarType.size || 50
   return {
     type: 'pillar' as const,
     name: pillarType.name,
@@ -513,14 +400,14 @@ export function createPillarConfig(pillarType: {
       size,
       x: pos.x,
       y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
+      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+    })
+  }
 }
 
 export function createWallConfig(): any {
-  const width = 400;
-  const thickness = 10;
+  const width = 400
+  const thickness = 10
   return {
     type: 'wall' as const,
     name: 'Wall',
@@ -533,72 +420,21 @@ export function createWallConfig(): any {
       dimensions: [width, thickness, 3000],
       x: pos.x,
       y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
+      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray()
+    })
+  }
 }
 
 // ========= UNIFIED GROUP CREATOR =========
 
-export function createGroup(options: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  thickness?: number;
-  size?: number;
-  type: 'door' | 'bim' | 'pillar' | 'stair' | 'wall';
-  doorType?: 'single' | 'double';
-  scale?: number;
-  imagePath?: string;
-  identifier?: string;
-  listening?: boolean;
-  draggable?: boolean;
-}): Konva.Group {
-  const {
-    x,
-    y,
-    width,
-    height,
-    thickness,
-    size,
-    type,
-    doorType,
-    scale,
-    imagePath,
-    identifier,
-    listening,
-    draggable,
-  } = options;
-  if (type === 'door')
-    return createDoorGroup({
-      x,
-      y,
-      width,
-      height,
-      type: doorType || 'single',
-      scale,
-    });
-  if (type === 'bim') return createBimGroup({ x, y, width, height, scale });
-  if (type === 'pillar')
-    return createPillarGroup({ x, y, size: size || width, scale });
-  if (type === 'stair')
-    return createStairGroup({
-      x,
-      y,
-      imagePath: imagePath || '',
-      scale,
-      identifier,
-      listening,
-      draggable,
-    });
-  if (type === 'wall')
-    return createWallGroup({
-      x,
-      y,
-      width,
-      thickness: thickness || height,
-      scale,
-    });
-  throw new Error(`Unknown group type: ${type}`);
+export function createGroup(options: { x: number; y: number; width: number; height: number; thickness?: number; size?: number; type: 'door'|'bim'|'pillar'|'stair'|'wall'; doorType?: 'single'|'double'; scale?: number; imagePath?: string; identifier?: string; listening?: boolean; draggable?: boolean }): Konva.Group {
+  const { x, y, width, height, thickness, size, type, doorType, scale, imagePath, identifier, listening, draggable } = options
+  if (type === 'door') return createDoorGroup({ x, y, width, height, type: doorType || 'single', scale })
+  if (type === 'bim') return createBimGroup({ x, y, width, height, scale })
+  if (type === 'pillar') return createPillarGroup({ x, y, size: size || width, scale })
+  if (type === 'stair') return createStairGroup({ x, y, imagePath: imagePath || '', scale, identifier, listening, draggable })
+  if (type === 'wall') return createWallGroup({ x, y, width, thickness: thickness || height, scale })
+  throw new Error(`Unknown group type: ${type}`)
 }
+ 
+
