@@ -238,6 +238,24 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
     id: identifier
   })
   
+  // Add temporary rect with default size so group has hitbox immediately (before image loads)
+  // Default size: 200x300 pixels (same as defaultWidth/defaultHeight in createStairConfig)
+  const defaultWidth = 200 / 2  // Convert to meters (divide by 2 like image dimensions)
+  const defaultHeight = 300 / 2
+  const tempRect = new Konva.Rect({
+    x: 0,
+    y: 0,
+    width: defaultWidth,
+    height: defaultHeight,
+    fill: undefined, // Transparent
+    stroke: '#dc2626', // Red border
+    strokeWidth: 2,
+    listening: true,
+    name: 'stair-rect-temp',
+    id: identifier ? `stair-rect-temp-${identifier}` : undefined
+  })
+  group.add(tempRect)
+  
   // Load image to get dimensions
   if (imagePath) {
     const img = new Image()
@@ -257,7 +275,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         fill: undefined, // Transparent background
         stroke: '#dc2626', // Red border
         strokeWidth: 2,
-        listening: false,
+        listening: true, // Enable listening so group can be dragged
         name: 'stair-rect',
         id: identifier ? `stair-rect-${identifier}` : undefined
       })
@@ -269,9 +287,15 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         width: baseWidth,
         height: baseHeight,
         image: img,
-        listening: false,
+        listening: true, // Enable listening so group can be dragged
         name: 'stair-image'
       })
+      
+      // Remove temporary rect and add actual rect and image
+      const tempRect = group.findOne((node: Konva.Node) => node.name() === 'stair-rect-temp')
+      if (tempRect) {
+        tempRect.destroy()
+      }
       
       group.add(backgroundRect)
       group.add(stairImage)
@@ -284,6 +308,12 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
     img.onerror = () => {
       console.warn('❌ [IMAGE] Failed to load stair image:', imagePath)
       
+      // Remove temporary rect if exists
+      const tempRect = group.findOne((node: Konva.Node) => node.name() === 'stair-rect-temp')
+      if (tempRect) {
+        tempRect.destroy()
+      }
+      
       // Add text as fallback
       const stairText = new Konva.Text({
         x: 0,
@@ -295,7 +325,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
         fontFamily: 'Arial',
         align: 'center',
         verticalAlign: 'middle',
-        listening: false,
+        listening: true, // Enable listening so group can be dragged
         name: 'stair-text'
       })
       group.add(stairText)

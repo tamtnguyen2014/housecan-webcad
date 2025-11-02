@@ -294,6 +294,113 @@ const Page2D = () => {
       viewerRef.current.render(true);
     };
 
+    // Handle furniture drag events - update position in FloorPlan model
+    const handleStairDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🪜 Stair dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update stair position in FloorPlan model
+      const stair = currentFloorPlan.stairs.find(
+        (s: any) => s.identifier === payload.id || s.id === payload.id
+      );
+      if (stair) {
+        stair.x = payload.x;
+        stair.y = payload.y;
+        // Reload data from updated FloorPlan model and render
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+
+    const handleBimDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🏗️ BIM dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update BIM position in FloorPlan model
+      const bim = currentFloorPlan.bims.find(
+        (b: any) => b.identifier === payload.id || b.id === payload.id
+      );
+      if (bim) {
+        bim.x = payload.x;
+        bim.y = payload.y;
+        // Reload data from updated FloorPlan model and render
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+
+    const handlePillarDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🏛️ Pillar dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update pillar position in FloorPlan model
+      const pillar = currentFloorPlan.pillars.find(
+        (p: any) => p.identifier === payload.id || p.id === payload.id
+      );
+      if (pillar) {
+        pillar.x = payload.x;
+        pillar.y = payload.y;
+        // Reload data from updated FloorPlan model and render
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+
+    const handleWallDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🧱 Wall dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update wall position in FloorPlan model
+      const wall = currentFloorPlan.walls.find(
+        (w: any) => w.identifier === payload.id || w.id === payload.id
+      );
+      if (wall) {
+        wall.x = payload.x;
+        wall.y = payload.y;
+        // Reload data from updated FloorPlan model and render
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+
+    const handleDoorDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🚪 Door dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update door position in openings array
+      const opening = currentFloorPlan.openings.find(
+        (o: any) => o.id === payload.id || o.identifier === payload.id
+      );
+      if (opening) {
+        // Update position for user-drawn doors (have x, y properties)
+        (opening as any).x = payload.x;
+        (opening as any).y = payload.y;
+        // Reload data from updated FloorPlan model and render
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+
     // Listen for selection changes
     type SelectionChangedPayload = { elementId: string | null; elementType: 'room' | 'door' | 'stair' | null };
     const handleSelectionChanged = (payload: SelectionChangedPayload) => {
@@ -352,6 +459,11 @@ const Page2D = () => {
     eventBus.on('bim-created', handleBimCreated);
     eventBus.on('pillar-created', handlePillarCreated);
     eventBus.on('wall-created', handleWallCreated);
+    eventBus.on('stair-dragged', handleStairDragged);
+    eventBus.on('bim-dragged', handleBimDragged);
+    eventBus.on('pillar-dragged', handlePillarDragged);
+    eventBus.on('wall-dragged', handleWallDragged);
+    eventBus.on('door-dragged', handleDoorDragged);
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     
@@ -386,6 +498,11 @@ const Page2D = () => {
       eventBus.off('bim-created', handleBimCreated);
       eventBus.off('pillar-created', handlePillarCreated);
       eventBus.off('wall-created', handleWallCreated);
+      eventBus.off('stair-dragged', handleStairDragged);
+      eventBus.off('bim-dragged', handleBimDragged);
+      eventBus.off('pillar-dragged', handlePillarDragged);
+      eventBus.off('wall-dragged', handleWallDragged);
+      eventBus.off('door-dragged', handleDoorDragged);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
