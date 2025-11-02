@@ -312,6 +312,98 @@ const Page2D = () => {
       }
     };
 
+    // Handle furniture resize events - update dimensions in FloorPlan model
+    // Similar to handleFurnitureDragged but for width/height/size
+    const handleFurnitureResized = (payload: { 
+      id: string; 
+      type?: string; 
+      width?: number; 
+      height?: number; 
+      size?: number;
+      furnitureData?: any;
+    }) => {
+      console.log('🔧 Furniture resized:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update dimensions in the corresponding FloorPlan model array
+      const furnitureType = payload.type;
+      let found = false;
+      
+      if (furnitureType === 'stair') {
+        const stair = currentFloorPlan.stairs.find(
+          (s: any) => s.identifier === payload.id || s.id === payload.id
+        );
+        if (stair) {
+          if (payload.width !== undefined) stair.width = payload.width;
+          if (payload.height !== undefined) stair.height = payload.height;
+          found = true;
+        }
+      } else if (furnitureType === 'door') {
+        const opening = currentFloorPlan.openings.find(
+          (o: any) => o.id === payload.id || o.identifier === payload.id
+        );
+        if (opening) {
+          if (payload.width !== undefined) {
+            opening.width = payload.width;
+            // Update raw dimensions if they exist
+            if ((opening as any)._rawDimensions) {
+              (opening as any)._rawDimensions.d1 = payload.width;
+            }
+            // Update dimensions array if it exists
+            if ((opening as any).dimensions) {
+              (opening as any).dimensions[0] = payload.width;
+            }
+          }
+          found = true;
+        }
+      } else if (furnitureType === 'bim') {
+        const bim = currentFloorPlan.bims.find(
+          (b: any) => b.identifier === payload.id || b.id === payload.id
+        );
+        if (bim) {
+          if (payload.width !== undefined) bim.width = payload.width;
+          if (payload.height !== undefined) bim.height = payload.height;
+          found = true;
+        }
+      } else if (furnitureType === 'pillar') {
+        const pillar = currentFloorPlan.pillars.find(
+          (p: any) => p.identifier === payload.id || p.id === payload.id
+        );
+        if (pillar) {
+          if (payload.size !== undefined) {
+            pillar.size = payload.size;
+            pillar.width = payload.size;
+            pillar.height = payload.size;
+          }
+          found = true;
+        }
+      } else if (furnitureType === 'wall') {
+        const wall = currentFloorPlan.walls.find(
+          (w: any) => w.identifier === payload.id || w.id === payload.id
+        );
+        if (wall) {
+          if (payload.width !== undefined) wall.width = payload.width;
+          if (payload.height !== undefined) wall.height = payload.height;
+          found = true;
+        }
+      }
+      
+      if (found) {
+        console.log('🔧 Furniture resized - updating data');
+        // Reload data from updated FloorPlan model and render
+        const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        // Use render without drawAll to avoid recreating everything
+        // Just update the data and redraw
+        viewerRef.current.render(true);
+      } else {
+        console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
+      }
+    };
+
     // Handle furniture selection (unified for all furniture types)
     // Giống room-selection-changed của room
     const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
@@ -389,6 +481,7 @@ const Page2D = () => {
     eventBus.on('room-created', handleRoomCreated);
     eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
+    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
@@ -421,6 +514,7 @@ const Page2D = () => {
       eventBus.off('room-created', handleRoomCreated);
       eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
+      eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
