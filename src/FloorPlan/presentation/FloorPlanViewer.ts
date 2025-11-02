@@ -838,83 +838,19 @@ export class FloorPlanViewer {
   }
 
   // ========== DOOR DRAWING METHODS ==========
-
+  // DEPRECATED: Use enableEquipmentDrawing instead
   /**
-   * Enable door drawing mode
+   * @deprecated Use enableEquipmentDrawing instead
    */
-  public enableDoorDrawing(doorType?: any): void {
-    // console.log('FloorPlanViewer: Enabling door drawing mode with type:', doorType)
-
-    // Initialize unified placeable helper
-    if (!this.placeableHelper) {
-      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-        // console.error('Cannot initialize Door placeable drawing: stage/layers not ready')
-        return
-      }
-      this.placeableHelper = new PlaceableDrawingHelper(
-        this.stage,
-        this.mainLayer,
-        this.floorPlanGroup,
-        this.eventBus,
-        this.scale
-      )
-
-      // Door creation is now handled in page.tsx to add door to FloorPlan model
-    }
-
-    // Disable room drawing if active
-    this.disableRoomDrawing()
-
-    // Disable stage dragging when drawing
-    if (this.stage) {
-      this.stage.draggable(false)
-    }
-
-    // Disable room dragging
-    this.roomRenderer?.disableRoomDragging()
-
-    // Enable door drawing with door type
-    if (doorType) {
-      const cfg = createDoorConfig(doorType) as any
-      const placeableCfg: PlaceableConfig = {
-        name: cfg.name,
-        width: cfg.width,
-        height: cfg.height,
-        eventName: 'furniture-created',
-        createDataCallback: cfg.createDataCallback
-      }
-
-      const previewGroup = createGroup({
-        x: 0,
-        y: 0,
-        width: cfg.width,
-        height: cfg.height,
-        type: 'door',
-        doorType: cfg.doorType,
-        scale: undefined
-      })
-
-      this.placeableHelper.enable(placeableCfg, previewGroup)
-    }
-
-    // console.log('Door drawing mode enabled')
-  }
+  // public enableDoorDrawing(doorType?: any): void {
+  //   this.enableEquipmentDrawing(doorType as any)
+  // }
 
   /**
-   * Disable door drawing mode
+   * @deprecated Use disableEquipmentDrawing instead
    */
   public disableDoorDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling door drawing mode')
-
-    this.placeableHelper?.disable()
-
-    // Re-enable stage dragging
-    if (this.stage) {
-      this.stage.draggable(true)
-    }
-
-    // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging()
+    this.disableEquipmentDrawing()
   }
 
   /**
@@ -1068,47 +1004,100 @@ export class FloorPlanViewer {
   // ========== EQUIPMENT DRAWING METHODS ==========
 
   /**
-   * Enable equipment drawing mode (BIM, Pillar, Wall)
+   * Enable furniture drawing mode (Stair, Door, BIM, Pillar, Wall)
+   * Unified function for all furniture types
    */
-  public enableEquipmentDrawing(equipmentType: EquipmentType): void {
-    switch (equipmentType.key) {
-      case 'bim':
-        this.enableBimDrawing(equipmentType)
+  public enableEquipmentDrawing(furnitureType: any): void {
+    if (!furnitureType || !furnitureType.key) return
+
+    const key = furnitureType.key
+
+    // Route to appropriate drawing method based on key
+    switch (true) {
+      // Door types: keys starting with 'door_'
+      case key.startsWith('door_'):
+        this.enableDoorDrawing(furnitureType)
         break
-      case 'pillar':
-        this.enablePillarDrawing(equipmentType)
+
+      // Stair types: keys starting with 'stair_'
+      case key.startsWith('stair_'):
+        this.enableStairDrawing(furnitureType)
         break
-      case 'wall':
-        this.enableWallDrawing(equipmentType)
+
+      // Equipment types (bim, pillar, wall)
+      case key === 'bim':
+        this.enableBimDrawing(furnitureType as EquipmentType)
         break
+      case key === 'pillar':
+        this.enablePillarDrawing(furnitureType as EquipmentType)
+        break
+      case key === 'wall':
+        this.enableWallDrawing(furnitureType as EquipmentType)
+        break
+
       default:
-        console.error(`Unknown equipment type: ${equipmentType.key}`)
+        console.error(`Unknown furniture type: ${key}`)
     }
   }
 
   /**
-   * Disable equipment drawing mode
+   * Internal method to enable door drawing
    */
-  public disableEquipmentDrawing(): void {
-    this.placeableHelper?.disable()
+  private enableDoorDrawing(doorType: any): void {
+    // Initialize unified placeable helper
+    if (!this.placeableHelper) {
+      if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+        return
+      }
+      this.placeableHelper = new PlaceableDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      )
+    }
 
-    // Re-enable stage dragging
+    // Disable room drawing if active
+    this.disableRoomDrawing()
+
+    // Disable stage dragging when drawing
     if (this.stage) {
-      this.stage.draggable(true)
+      this.stage.draggable(false)
     }
 
-    // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging()
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging()
+
+    // Enable door drawing with door type
+    if (doorType) {
+      const cfg = createDoorConfig(doorType) as any
+      const placeableCfg: PlaceableConfig = {
+        name: cfg.name,
+        width: cfg.width,
+        height: cfg.height,
+        eventName: 'furniture-created',
+        createDataCallback: cfg.createDataCallback
+      }
+
+      const previewGroup = createGroup({
+        x: 0,
+        y: 0,
+        width: cfg.width,
+        height: cfg.height,
+        type: 'door',
+        doorType: cfg.doorType,
+        scale: undefined
+      })
+
+      this.placeableHelper.enable(placeableCfg, previewGroup)
+    }
   }
 
-  // ========== STAIR DRAWING METHODS ==========
-
   /**
-   * Enable stair drawing mode
+   * Internal method to enable stair drawing
    */
-  public enableStairDrawing(stairType?: any): void {
-    // console.log('FloorPlanViewer: Enabling stair drawing mode with type:', stairType)
-
+  private enableStairDrawing(stairType: any): void {
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error('Cannot initialize Stair placeable drawing: stage/layers not ready')
       return
@@ -1159,24 +1148,35 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Disable stair drawing mode
+   * Disable equipment drawing mode
    */
-  public disableStairDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling stair drawing mode')
-    
-    // Disable placeableHelper if using unified flow
-    if (this.placeableHelper) {
-      this.placeableHelper.disable()
-    }
-    
+  public disableEquipmentDrawing(): void {
+    this.placeableHelper?.disable()
+
     // Re-enable stage dragging
     if (this.stage) {
       this.stage.draggable(true)
     }
-    
+
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging()
   }
+
+  // ========== STAIR DRAWING METHODS ==========
+  // DEPRECATED: Use enableEquipmentDrawing instead
+  /**
+   * @deprecated Use enableEquipmentDrawing instead
+   */
+  // public enableStairDrawing(stairType?: any): void {
+  //   this.enableEquipmentDrawing(stairType)
+  // }
+
+  /**
+   * @deprecated Use disableEquipmentDrawing instead
+   */
+  // public disableStairDrawing(): void {
+  //   this.disableEquipmentDrawing()
+  // }
 
   // ========== WALL DRAWING METHODS ==========
 

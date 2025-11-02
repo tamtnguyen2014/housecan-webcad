@@ -6,6 +6,7 @@
 export * from './RoomData';
 export * from './WallData';
 export * from './StairType';
+export * from './DoorType';
 export * from './EquipmentData';
 export * from './Config';
 export * from './Opening';

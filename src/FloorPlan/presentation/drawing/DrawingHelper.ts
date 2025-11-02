@@ -4,16 +4,8 @@
  */
 
 import Konva from 'konva'
-import { Point, EquipmentType } from '../../types';
+import { Point, EquipmentType, DoorType } from '../../types';
 import * as THREE from 'three'
-
-export interface DoorType {
-  key: string
-  name: string
-  width?: number
-  height?: number
-  thickness?: number
-}
 
 export interface StairType {
   name: string

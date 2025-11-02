@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
-import { EquipmentType } from '../../../src/FloorPlan/types';
+import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
+
+// Unified furniture type: Door, Stair, and Equipment
+type FurnitureType = DoorType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -477,45 +480,36 @@ const Page2D = () => {
   };
 
   // Handle door drawing from sidebar
-  const handleDrawDoor = (doorType: { id: number; key: string; name: string; image: string } | null) => {
-    console.log('Draw door:', doorType);
+  // Unified handler for all furniture drawing (door, stair, equipment)
+  const handleDrawEquipment = (
+    furnitureType: FurnitureType | null
+  ) => {
+    console.log('Draw furniture:', furnitureType);
     if (viewerRef.current) {
-      if (doorType) {
-        // Enable drawing mode with door type object
-        viewerRef.current.enableDoorDrawing(doorType);
-      } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableDoorDrawing();
-      }
-    }
-  };
-
-  // Handle stair drawing from sidebar
-  const handleDrawStair = (stairType: StairType | null) => {
-    console.log('Draw stair:', stairType);
-    if (viewerRef.current) {
-      if (stairType) {
-        // Enable stair drawing mode
-        viewerRef.current.enableStairDrawing(stairType);
-      } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableStairDrawing();
-      }
-    }
-  };
-
-  // Handle equipment drawing from sidebar
-  const handleDrawEquipment = (equipmentType: EquipmentType | null) => {
-    console.log('Draw equipment:', equipmentType);
-    if (viewerRef.current) {
-      if (equipmentType) {
-        // Enable equipment drawing mode
-        viewerRef.current.enableEquipmentDrawing(equipmentType);
+      if (furnitureType) {
+        // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
+        viewerRef.current.enableEquipmentDrawing(furnitureType as any);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableEquipmentDrawing();
       }
     }
+  };
+
+  // DEPRECATED: Use handleDrawEquipment instead
+  /**
+   * @deprecated Use handleDrawEquipment instead
+   */
+  const handleDrawDoor = (doorType: DoorType | null) => {
+    handleDrawEquipment(doorType);
+  };
+
+  // DEPRECATED: Use handleDrawEquipment instead
+  /**
+   * @deprecated Use handleDrawEquipment instead
+   */
+  const handleDrawStair = (stairType: StairType | null) => {
+    handleDrawEquipment(stairType);
   };
 
   // Handle duplicate room
