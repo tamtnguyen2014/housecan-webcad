@@ -31,16 +31,13 @@ User click vào furniture type button trong sidebar
     ├─ Door: handleDoorClick(doorType: DoorType)
     └─ Equipment: handleEquipmentClick(equipmentType: EquipmentType)
        ↓
-Page2D.tsx: Handler functions
-    ├─ handleDrawStair(stairType: StairType | null)
-    ├─ handleDrawDoor(doorType: DoorType | null)
-    └─ handleDrawEquipment(equipmentType: EquipmentType | null)
+Page2D.tsx: Unified handler
+    └─ handleDrawEquipment(furnitureType: FurnitureType | null)
+       ├─ furnitureType có thể là: DoorType | StairType | EquipmentType
+       └─ Tất cả đều route đến enableEquipmentDrawing()
        ↓
-FloorPlanViewer methods
-    ├─ enableStairDrawing(stairType)
-    ├─ enableDoorDrawing(doorType)
-    └─ enableEquipmentDrawing(equipmentType)
-       └─ Routes to: enableBimDrawing() | enablePillarDrawing() | enableWallDrawing()
+FloorPlanViewer.enableEquipmentDrawing(furnitureType)
+    └─ Unified entry point cho tất cả furniture types
 ```
 
 **Files:**
@@ -54,7 +51,7 @@ FloorPlanViewer methods
 // StairType
 interface StairType {
   id?: number;
-  key: string;        // Unique key (e.g., 'straight', 'u_turn')
+  key: string;        // Unique key (e.g., 'stair_straight', 'stair_u_turn')
   name: string;
   imagePath?: string;
   width?: number;     // Optional (default: 200)
@@ -87,19 +84,53 @@ interface EquipmentType {
 ### 2. Kích hoạt chế độ vẽ furniture
 
 ```
-FloorPlanViewer.enable*Drawing(type)
-    ├─ Kiểm tra stage/layers sẵn sàng
-    ├─ Khởi tạo PlaceableDrawingHelper nếu chưa có
-    ├─ Disable room drawing mode
-    ├─ Disable stage dragging
-    ├─ Disable room dragging
-    ├─ Tạo config từ create*Config(type)
-    │  └─ DrawingHelper.create*Config(type)
-    │     ├─ Extract dimensions từ type
-    │     └─ Tạo createDataCallback để tạo furniture data khi click
-    ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
-    ├─ Tạo previewGroup từ createGroup() với preview shape
-    └─ Enable PlaceableDrawingHelper với config và previewGroup
+FloorPlanViewer.enableEquipmentDrawing(furnitureType)
+    ├─ [COMMON SETUP] - Phần chung cho tất cả furniture types
+    │  ├─ Validate furnitureType và furnitureType.key
+    │  ├─ Kiểm tra stage/layers sẵn sàng
+    │  ├─ Khởi tạo PlaceableDrawingHelper nếu chưa có
+    │  ├─ Disable room drawing mode
+    │  ├─ Disable placeableHelper (reset trước khi enable mới)
+    │  ├─ Disable stage dragging
+    │  └─ Disable room dragging
+    │
+    └─ [ROUTING] - Route đến method tương ứng dựa trên key
+       ├─ key.startsWith('door_') → enableDoorDrawing(furnitureType)
+       ├─ key.startsWith('stair_') → enableStairDrawing(furnitureType)
+       ├─ key === 'bim' → enableBimDrawing(furnitureType)
+       ├─ key === 'pillar' → enablePillarDrawing(furnitureType)
+       └─ key === 'wall' → enableWallDrawing(furnitureType)
+
+Private Methods (enable*Drawing) - Chỉ tạo config và enable
+    ├─ enableDoorDrawing(doorType)
+    │  ├─ Tạo config từ createDoorConfig(doorType)
+    │  ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+    │  ├─ Tạo previewGroup từ createGroup() với type: 'door'
+    │  └─ placeableHelper.enable(placeableCfg, previewGroup)
+    │
+    ├─ enableStairDrawing(stairType)
+    │  ├─ Tạo config từ createStairConfig(stairType)
+    │  ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+    │  ├─ Tạo previewGroup từ createGroup() với type: 'stair'
+    │  └─ placeableHelper.enable(placeableCfg, previewGroup)
+    │
+    ├─ enableBimDrawing(bimType)
+    │  ├─ Tạo config từ createBimConfig(bimType)
+    │  ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+    │  ├─ Tạo previewGroup từ createGroup() với type: 'bim'
+    │  └─ placeableHelper.enable(placeableCfg, previewGroup)
+    │
+    ├─ enablePillarDrawing(pillarType)
+    │  ├─ Tạo config từ createPillarConfig(pillarType)
+    │  ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+    │  ├─ Tạo previewGroup từ createGroup() với type: 'pillar'
+    │  └─ placeableHelper.enable(placeableCfg, previewGroup)
+    │
+    └─ enableWallDrawing(wallType)
+       ├─ Tạo config từ createWallConfig(wallType)
+       ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+       ├─ Tạo previewGroup từ createGroup() với type: 'wall'
+       └─ placeableHelper.enable(placeableCfg, previewGroup)
 ```
 
 **Files:**
@@ -422,31 +453,53 @@ handleFurnitureSelected(payload)
 
 ```
 1. User selects furniture type in SidebarLeft
-   └─ State: selectedStairType | selectedDoorType | selectedEquipmentType
+   └─ State: selectedFurnitureType (unified state cho tất cả: Door, Stair, Equipment)
    
-2. Handler calls FloorPlanViewer.enable*Drawing(type)
-   └─ State: PlaceableDrawingHelper.config = PlaceableConfig
+2. Handler calls handleDrawEquipment(furnitureType)
+   └─ Unified handler cho tất cả furniture types
+   └─ Calls FloorPlanViewer.enableEquipmentDrawing(furnitureType)
    
-3. User clicks canvas
+3. enableEquipmentDrawing(furnitureType)
+   └─ [COMMON SETUP]
+   │  ├─ Validate furnitureType.key
+   │  ├─ Check stage/layers ready
+   │  ├─ Init PlaceableDrawingHelper
+   │  ├─ Disable room drawing, stage dragging, room dragging
+   │  └─ Reset placeableHelper
+   └─ [ROUTING] - Route dựa trên key
+      ├─ key.startsWith('door_') → enableDoorDrawing()
+      ├─ key.startsWith('stair_') → enableStairDrawing()
+      ├─ key === 'bim' → enableBimDrawing()
+      ├─ key === 'pillar' → enablePillarDrawing()
+      └─ key === 'wall' → enableWallDrawing()
+   
+4. Private enable*Drawing method
+   ├─ Create config từ create*Config(type)
+   ├─ Create PlaceableConfig với eventName: 'furniture-created'
+   ├─ Create previewGroup từ createGroup()
+   └─ placeableHelper.enable(placeableCfg, previewGroup)
+   
+5. User clicks canvas
+   └─ PlaceableDrawingHelper.placeElement(pos)
    └─ createDataCallback(pos) → furnitureData
    └─ Emit 'furniture-created' { element: furnitureData, elementType: config }
    
-4. handleFurnitureCreated(payload)
+6. handleFurnitureCreated(payload)
    └─ Add furnitureData to FloorPlan model array
    └─ State: floorPlan.stairs/openings/bims/pillars/walls updated
    
-5. getFlattenedActiveElementsForViewer()
+7. getFlattenedActiveElementsForViewer()
    └─ Convert model arrays to flattenedData.furniture[]
    
-6. viewer.loadData(flattenedData)
+8. viewer.loadData(flattenedData)
    └─ State: FloorPlanViewer.data.furniture = flattenedData.furniture
    
-7. furnitureRenderer.updateFurniture(furniture)
+9. furnitureRenderer.updateFurniture(furniture)
    └─ State: FurnitureRenderer.furniture = furniture
    
-8. furnitureRenderer.drawAll()
-   └─ Create Konva.Groups for each furniture item
-   └─ Add to konvaGroup (rendered on canvas)
+10. furnitureRenderer.drawAll()
+    └─ Create Konva.Groups for each furniture item
+    └─ Add to konvaGroup (rendered on canvas)
 ```
 
 ### Drag Flow
@@ -726,7 +779,30 @@ interface EquipmentData extends FurnitureData {
 
 ## Important Notes
 
-### 1. Unified Event System
+### 1. Unified Drawing Entry Point
+
+Tất cả furniture types sử dụng cùng một entry point:
+- **enableEquipmentDrawing()**: Function chính xử lý setup chung cho tất cả furniture types
+- **Common Setup**: Validation, init placeableHelper, disable other modes, disable dragging
+- **Routing**: Dựa trên `furnitureType.key` để route đến private method tương ứng
+- **Private Methods**: `enableDoorDrawing()`, `enableStairDrawing()`, `enableBimDrawing()`, `enablePillarDrawing()`, `enableWallDrawing()` chỉ tạo config và enable helper
+
+**Lợi ích:**
+- Giảm code duplication (không lặp lại setup chung)
+- Dễ maintain và thêm furniture type mới
+- Logic rõ ràng: setup chung → route → tạo config → enable
+- Các private methods tập trung vào việc tạo config riêng cho từng type
+
+**Key Detection:**
+- `key.startsWith('door_')` → Door
+- `key.startsWith('stair_')` → Stair
+- `key === 'bim'` → BIM
+- `key === 'pillar'` → Pillar
+- `key === 'wall'` → Wall
+
+---
+
+### 2. Unified Event System
 
 Tất cả furniture types sử dụng cùng 3 events:
 - **furniture-created**: Khi tạo furniture mới
@@ -737,7 +813,7 @@ Tất cả furniture types sử dụng cùng 3 events:
 
 ---
 
-### 2. Storage in FloorPlan Model
+### 3. Storage in FloorPlan Model
 
 Furniture được lưu trong các arrays riêng trong FloorPlan model:
 - **Stairs**: `floorPlan.stairs[]`
@@ -750,7 +826,7 @@ Tất cả được flatten thành một array `flattenedData.furniture[]` để
 
 ---
 
-### 3. Rendering
+### 4. Rendering
 
 Tất cả furniture được render bởi `FurnitureRenderer` qua `furniture` array:
 - `FurnitureRenderer.drawAll()` iterate qua `this.furniture`
@@ -759,7 +835,7 @@ Tất cả furniture được render bởi `FurnitureRenderer` qua `furniture` a
 
 ---
 
-### 4. Unified Drawing Function
+### 5. Unified Drawing Function
 
 `drawFurnitureItem()` là function duy nhất để vẽ tất cả furniture types:
 - Switch case dựa trên `furnitureData.type`
@@ -769,7 +845,7 @@ Tất cả furniture được render bởi `FurnitureRenderer` qua `furniture` a
 
 ---
 
-### 5. Position Update Flow
+### 6. Position Update Flow
 
 Khi drag furniture:
 1. Konva group position thay đổi
@@ -781,7 +857,7 @@ Khi drag furniture:
 
 ---
 
-### 6. Type Determination
+### 7. Type Determination
 
 Type được xác định từ:
 - **Creation**: `furnitureData.type` từ `createDataCallback`
@@ -790,7 +866,7 @@ Type được xác định từ:
 
 ---
 
-### 7. Door Type Property
+### 8. Door Type Property
 
 Doors có `doorType` property chứa door type key (e.g., `door_western_single_hinged`):
 - Được set trong `createDoorConfig` từ `doorType.key`
@@ -805,29 +881,48 @@ Doors có `doorType` property chứa door type key (e.g., `door_western_single_h
 
 ```
 1. UI Selection (SidebarLeft)
-   └─ Type selected → State updated
+   └─ Type selected → State: selectedFurnitureType updated
+   └─ All handlers (door, stair, equipment) → handleDrawEquipment()
 
-2. Drawing Mode Enabled (FloorPlanViewer)
-   └─ Config created → PlaceableHelper enabled
+2. Handler (page.tsx)
+   └─ handleDrawEquipment(furnitureType)
+   └─ Calls viewerRef.current.enableEquipmentDrawing(furnitureType)
 
-3. User Clicks Canvas
+3. Drawing Mode Enabled (FloorPlanViewer.enableEquipmentDrawing)
+   ├─ [COMMON SETUP]
+   │  ├─ Validate furnitureType.key
+   │  ├─ Check stage/layers ready
+   │  ├─ Init PlaceableDrawingHelper
+   │  ├─ Disable room drawing, stage dragging, room dragging
+   │  └─ Reset placeableHelper
+   │
+   └─ [ROUTING] → Private method dựa trên key
+      ├─ enableDoorDrawing() - Tạo config và enable
+      ├─ enableStairDrawing() - Tạo config và enable
+      ├─ enableBimDrawing() - Tạo config và enable
+      ├─ enablePillarDrawing() - Tạo config và enable
+      └─ enableWallDrawing() - Tạo config và enable
+
+4. User Clicks Canvas
+   └─ PlaceableDrawingHelper.placeElement(pos)
    └─ createDataCallback(pos) → furnitureData
-   └─ Emit 'furniture-created' { element: furnitureData }
+   └─ Emit 'furniture-created' { element: furnitureData, elementType: config }
 
-4. Model Update (page.tsx)
-   └─ Add to FloorPlan model array
+5. Model Update (page.tsx.handleFurnitureCreated)
+   └─ Determine type from furnitureData.type
+   └─ Add to FloorPlan model array (stairs/openings/bims/pillars/walls)
    └─ State: floorPlan updated
 
-5. Data Flattening (FloorPlan)
+6. Data Flattening (FloorPlan.getFlattenedActiveElementsForViewer)
    └─ Model arrays → flattenedData.furniture[]
 
-6. Load to Viewer (FloorPlanViewer)
+7. Load to Viewer (FloorPlanViewer.loadData)
    └─ flattenedData → viewer.data.furniture
 
-7. Render (FurnitureRenderer)
+8. Render (FurnitureRenderer)
    └─ furniture[] → Konva.Groups → Canvas
 
-8. User Interaction
+9. User Interaction
    ├─ Click → 'furniture-selected' → Update selection state
    └─ Drag → 'furniture-dragged' → Update position in model → Re-render
 ```
@@ -837,16 +932,25 @@ Doors có `doorType` property chứa door type key (e.g., `door_western_single_h
 ## Key Files Reference
 
 ### Event Handlers
+- **Unified Handler**: `demo-webcad/app/2d/page.tsx:490-505` (`handleDrawEquipment`)
 - **Creation**: `demo-webcad/app/2d/page.tsx:189-224` (`handleFurnitureCreated`)
 - **Drag**: `demo-webcad/app/2d/page.tsx:228-305` (`handleFurnitureDragged`)
 - **Selection**: `demo-webcad/app/2d/page.tsx:307-318` (`handleFurnitureSelected`)
 
 ### Drawing Configuration
-- **Stair**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:397-418` (`createStairConfig`)
-- **Door**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:420-446` (`createDoorConfig`)
-- **BIM**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:448-467` (`createBimConfig`)
-- **Pillar**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:469-487` (`createPillarConfig`)
-- **Wall**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:489-506` (`createWallConfig`)
+- **Main Entry**: `src/FloorPlan/presentation/FloorPlanViewer.ts:967-1024` (`enableEquipmentDrawing`)
+- **Private Methods**: 
+  - `src/FloorPlan/presentation/FloorPlanViewer.ts:1030-1053` (`enableDoorDrawing`)
+  - `src/FloorPlan/presentation/FloorPlanViewer.ts:1059-1084` (`enableStairDrawing`)
+  - `src/FloorPlan/presentation/FloorPlanViewer.ts:845-867` (`enableBimDrawing`)
+  - `src/FloorPlan/presentation/FloorPlanViewer.ts:903-927` (`enablePillarDrawing`)
+  - `src/FloorPlan/presentation/FloorPlanViewer.ts:1106-1132` (`enableWallDrawing`)
+- **Config Factories**:
+  - **Stair**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:397-418` (`createStairConfig`)
+  - **Door**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:420-446` (`createDoorConfig`)
+  - **BIM**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:448-467` (`createBimConfig`)
+  - **Pillar**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:469-487` (`createPillarConfig`)
+  - **Wall**: `src/FloorPlan/presentation/drawing/DrawingHelper.ts:489-506` (`createWallConfig`)
 
 ### Rendering
 - **Unified Render**: `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts:89-208` (`drawFurnitureItem`)
