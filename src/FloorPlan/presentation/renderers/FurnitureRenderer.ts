@@ -338,9 +338,62 @@ export class FurnitureRenderer {
 
   /**
    * Clear selection - called when furniture is deselected
+   * Emit event to notify page.tsx to clear state (similar to RoomRenderer)
    */
   public clearSelection(): void {
+    this.selectedId = null
     this.updateTransformer(null)
+    // Emit event to notify that furniture selection is cleared (for page.tsx to update state)
+    this.eventBus.emit('furniture-selected', {
+      id: null,
+      type: null
+    })
+  }
+
+  /**
+   * Disable furniture dragging - similar to RoomRenderer.disableRoomDragging()
+   */
+  public disableFurnitureDragging(): void {
+    // Find all furniture groups (stair-group, bim-group, pillar-group, wall-group, door groups)
+    const furnitureGroups = [
+      ...this.konvaGroup.find('.stair-group'),
+      ...this.konvaGroup.find('.bim-group'),
+      ...this.konvaGroup.find('.pillar-group'),
+      ...this.konvaGroup.find('.wall-group'),
+      ...this.konvaGroup.find((node: Konva.Node) => {
+        const name = node.name()
+        return name && name.includes('door') && name.endsWith('-group')
+      })
+    ]
+    
+    furnitureGroups.forEach((group) => {
+      if (group instanceof Konva.Group) {
+        group.draggable(false)
+      }
+    })
+  }
+
+  /**
+   * Enable furniture dragging - similar to RoomRenderer.enableRoomDragging()
+   */
+  public enableFurnitureDragging(): void {
+    // Find all furniture groups (stair-group, bim-group, pillar-group, wall-group, door groups)
+    const furnitureGroups = [
+      ...this.konvaGroup.find('.stair-group'),
+      ...this.konvaGroup.find('.bim-group'),
+      ...this.konvaGroup.find('.pillar-group'),
+      ...this.konvaGroup.find('.wall-group'),
+      ...this.konvaGroup.find((node: Konva.Node) => {
+        const name = node.name()
+        return name && name.includes('door') && name.endsWith('-group')
+      })
+    ]
+    
+    furnitureGroups.forEach((group) => {
+      if (group instanceof Konva.Group) {
+        group.draggable(true)
+      }
+    })
   }
 
   /**
@@ -366,6 +419,7 @@ export class FurnitureRenderer {
       id: itemId,
       type: itemType
     })
+    this.konvaGroup.getLayer()?.batchDraw();
   }
 
   /**
@@ -375,7 +429,7 @@ export class FurnitureRenderer {
     e: Konva.KonvaEventObject<DragEvent>,
     furnitureData: FurnitureData | StairData
   ): void {
-    e.cancelBubble = true
+    // e.cancelBubble = true
     // Note: Room also checks if item is selected and selects it if not
     // But furniture selection is handled by page.tsx, so we just cancel bubble
   }
@@ -394,7 +448,7 @@ export class FurnitureRenderer {
     e: Konva.KonvaEventObject<DragEvent>,
     furnitureData: FurnitureData | StairData
   ): void {
-    e.cancelBubble = true
+    // e.cancelBubble = true
 
     const group = e.target as Konva.Group
     const itemId = furnitureData.identifier || furnitureData.id

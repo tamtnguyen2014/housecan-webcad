@@ -313,8 +313,18 @@ const Page2D = () => {
     };
 
     // Handle furniture selection (unified for all furniture types)
-    const handleFurnitureSelected = (payload: { id: string; type: string }) => {
+    // Giống room-selection-changed của room
+    const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
       console.log('🔧 Furniture selected:', payload);
+      
+      // Clear selection if id is null (when clicking outside)
+      if (!payload.id || !payload.type) {
+        setSelectedElementId(null);
+        setSelectedElementType(null);
+        setSelectedRoomId(null);
+        return;
+      }
+      
       setSelectedElementId(payload.id);
       // Type cast payload.type to valid elementType
       
@@ -378,8 +388,8 @@ const Page2D = () => {
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
     eventBus.on('furniture-created', handleFurnitureCreated);
-    eventBus.on('furniture-dragged', handleFurnitureDragged);
-    eventBus.on('furniture-selected', handleFurnitureSelected);
+    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
+    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     

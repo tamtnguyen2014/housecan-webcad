@@ -561,33 +561,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id);
-      this._applyHighlight(id);
-
-      // Console log dữ liệu room khi được chọn
-      // console.log('=== ROOM SELECTED - HIỂN THỊ LƯỚI BAO QUANH ===');
-      // console.log('Room details:', {
-      //   id: roomData.id,
-      //   name: roomData.name,
-      //   status: roomData.status,
-      //   center: roomData.center,
-      //   polygon: roomData.polygon,
-      //   transform: roomData.transform,
-      //   zIndex: roomData.zIndex || 0,
-      //   wallsCount: roomData.walls?.length || 0,
-      //   polygonPoints: roomData.polygon?.length || 0,
-      //   area: this._calculateArea(roomData.polygon)
-      // });
-
-      // Thêm thông tin chi tiết về lưới bao quanh
-      // if (roomData.polygon && roomData.polygon.length > 0) {
-      //   console.log('=== THÔNG TIN LƯỚI BAO QUANH ===');
-      //   console.log('Polygon points:', roomData.polygon.map((p, index) => `Point ${index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`));
-      //   console.log('Center position:', `(${roomData.center.x.toFixed(2)}, ${roomData.center.y.toFixed(2)})`);
-
-      //   // Tính kích thước bounding box
-      //   const bounds = this._getRoomBounds(roomData.polygon);
-      //   console.log('Bounding box:', bounds);
-      // }
+      this._applyHighlight(id);      
     }
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));
