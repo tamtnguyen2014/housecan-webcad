@@ -185,106 +185,35 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
 
-    const handleStairCreated = (payload: any) => {
-      console.log('🪜 Stair created:', payload);
+    // Handle furniture creation (unified for all furniture types)
+    const handleFurnitureCreated = (payload: any) => {
+      console.log('🔧 Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Extract stair data from payload
-      const stairData = payload.element;
-      if (!stairData) return;
-      console.log('stairData', stairData);
-      // Add stair to FloorPlan model
-      currentFloorPlan.addStair(stairData);
+      // Extract furniture data from payload
+      const furnitureData = payload.element;
+      if (!furnitureData) return;
       
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-    };
-
-    const handleDoorCreated = (payload: any) => {
-      console.log('🚪 Door created:', payload);
+      // Determine furniture type from data
+      const furnitureType = furnitureData.type;
       
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Extract door data from payload
-      const doorData = payload.element;
-      if (!doorData) return;
-      console.log('doorData', doorData);
-      
-      // Add door to FloorPlan model (adds to openings array)
-      currentFloorPlan.addOpening(doorData);
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-    };
-
-    const handleBimCreated = (payload: any) => {
-      console.log('🏗️ BIM created:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Extract bim data from payload
-      const bimData = payload.element;
-      if (!bimData) return;
-      console.log('bimData', bimData);
-      
-      // Add bim to FloorPlan model
-      currentFloorPlan.addBim(bimData);
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-    };
-
-    const handlePillarCreated = (payload: any) => {
-      console.log('🏛️ Pillar created:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Extract pillar data from payload
-      const pillarData = payload.element;
-      if (!pillarData) return;
-      console.log('pillarData', pillarData);
-      
-      // Add pillar to FloorPlan model
-      currentFloorPlan.addPillar(pillarData);
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-    };
-
-    const handleWallCreated = (payload: any) => {
-      console.log('🧱 Wall created:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Extract wall data from payload
-      const wallData = payload.element;
-      if (!wallData) return;
-      console.log('wallData', wallData);
-      
-      // Add wall to FloorPlan model
-      currentFloorPlan.addStandaloneWall(wallData);
+      // Add furniture to FloorPlan model based on type
+      if (furnitureType === 'stair') {
+        currentFloorPlan.addStair(furnitureData);
+      } else if (furnitureType === 'door') {
+        currentFloorPlan.addOpening(furnitureData);
+      } else if (furnitureType === 'bim') {
+        currentFloorPlan.addBim(furnitureData);
+      } else if (furnitureType === 'pillar') {
+        currentFloorPlan.addPillar(furnitureData);
+      } else if (furnitureType === 'wall') {
+        currentFloorPlan.addStandaloneWall(furnitureData);
+      } else {
+        console.warn(`Unknown furniture type: ${furnitureType}`);
+        return;
+      }
       
       // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -441,11 +370,7 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('stair-created', handleStairCreated);
-    eventBus.on('door-created', handleDoorCreated);
-    eventBus.on('bim-created', handleBimCreated);
-    eventBus.on('pillar-created', handlePillarCreated);
-    eventBus.on('wall-created', handleWallCreated);
+    eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged);
     eventBus.on('furniture-selected', handleFurnitureSelected);
     eventBus.on('selection-changed', handleSelectionChanged);
@@ -477,11 +402,7 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
-      eventBus.off('stair-created', handleStairCreated);
-      eventBus.off('door-created', handleDoorCreated);
-      eventBus.off('bim-created', handleBimCreated);
-      eventBus.off('pillar-created', handlePillarCreated);
-      eventBus.off('wall-created', handleWallCreated);
+      eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);

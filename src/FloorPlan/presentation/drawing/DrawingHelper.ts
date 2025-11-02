@@ -432,7 +432,7 @@ export function createDoorConfig(doorType: DoorType) {
     createDataCallback: (pos: Point) => ({
       identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: doorType.name,
-      type: 'opening',
+      type: 'door', // Changed from 'opening' to 'door' for consistency
       dimensions: [width, thickness, height],
       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
       x: pos.x,

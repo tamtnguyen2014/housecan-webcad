@@ -880,7 +880,7 @@ export class FloorPlanViewer {
         name: cfg.name,
         width: cfg.width,
         height: cfg.height,
-        eventName: 'door-created',
+        eventName: 'furniture-created',
         createDataCallback: cfg.createDataCallback
       }
 
@@ -952,7 +952,7 @@ export class FloorPlanViewer {
         name: cfg.name,
         width: cfg.width,
         height: cfg.height,
-        eventName: 'bim-created',
+        eventName: 'furniture-created',
         createDataCallback: cfg.createDataCallback
       }
 
@@ -1025,7 +1025,7 @@ export class FloorPlanViewer {
         name: cfg.name,
         width: size,
         height: size,
-        eventName: 'pillar-created',
+        eventName: 'furniture-created',
         createDataCallback: cfg.createDataCallback
       }
 
@@ -1139,7 +1139,7 @@ export class FloorPlanViewer {
         name: cfg.name,
         width: cfg.width || 1,
         height: cfg.height || 1,
-        eventName: 'stair-created',
+        eventName: 'furniture-created',
         createDataCallback: cfg.createDataCallback
       }
 
@@ -1200,10 +1200,6 @@ export class FloorPlanViewer {
         this.scale
       )
 
-      // Listen for wall created events
-      this.eventBus.on('wall-created', (payload: any) => {
-        this.handleWallCreated(payload)
-      })
     }
 
     // Disable other drawing modes
@@ -1220,7 +1216,7 @@ export class FloorPlanViewer {
       name: cfg.name,
       width: cfg.width,
       height: cfg.height,
-      eventName: 'wall-created',
+        eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback
     }
 
@@ -1255,15 +1251,6 @@ export class FloorPlanViewer {
     this.roomRenderer?.enableRoomDragging()
   }
 
-  /**
-   * Handle wall created event
-   */
-  private handleWallCreated(payload: any): void {
-    console.log('🏗️ FloorPlanViewer: Wall created event received', payload)
-    
-    // Re-render to show the new wall
-    this.render(true)
-  }
 
   /**
    * Get furniture renderer instance
