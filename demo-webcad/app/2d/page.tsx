@@ -184,14 +184,20 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
 
-    const handleStairCreated = (payload: unknown) => {
+    const handleStairCreated = (payload: any) => {
       console.log('🪜 Stair created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Stair is already added to floorPlan by FloorPlanViewer
-      // Just re-render to reflect changes
+      // Extract stair data from payload
+      const stairData = payload.element;
+      if (!stairData) return;
+      console.log('stairData', stairData);
+      // Add stair to FloorPlan model
+      currentFloorPlan.addStair(stairData);
+      
+      // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
@@ -472,15 +478,33 @@ const Page2D = () => {
       return;
     }
 
-    if (viewerRef.current) {
-      const success = viewerRef.current.deleteSelectedElement();
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) return;
+
+    let success = false;
+
+    // Delete based on element type
+    if (selectedElementType === 'room') {
+      success = currentFloorPlan.deleteRoom(selectedElementId);
+    } else if (selectedElementType === 'door') {
+      success = currentFloorPlan.deleteOpening(selectedElementId);
+    } else if (selectedElementType === 'stair') {
+      success = currentFloorPlan.deleteStair(selectedElementId);
+    }
+
+    if (success) {
+      console.log(`${selectedElementType} deleted successfully`);
       
-      if (success) {
-        console.log(`${selectedElementType} deleted successfully`);
-        setSelectedElementId(null);
-        setSelectedElementType(null);
-        setSelectedRoomId(null);
-      }
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
     }
   };
 
@@ -608,12 +632,23 @@ const Page2D = () => {
               <button
                 className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
                 onClick={() => {
-                  // [ADD] Delete selected door via viewer API
-                  setSelectedElementId(doorCtxMenu.doorId!);
-                  setSelectedElementType('door');
-                  const success = viewerRef.current?.deleteSelectedElement();
+                  // Delete door via FloorPlan model
+                  const currentFloorPlan = floorPlanRef.current;
+                  if (!currentFloorPlan || !viewerRef.current) {
+                    setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                    return;
+                  }
+
+                  const success = currentFloorPlan.deleteOpening(doorCtxMenu.doorId!);
                   if (success) {
                     console.log('🚪 Door deleted:', doorCtxMenu.doorId);
+                    
+                    // Reload and render
+                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+                    viewerRef.current.loadData(
+                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+                    );
+                    viewerRef.current.render(true);
                   }
                   setDoorCtxMenu((s) => ({ ...s, visible: false }));
                 }}
