@@ -191,13 +191,13 @@ export class FurnitureRenderer {
       })
     })
 
-    // Add dragend handler - use unified equipment-dragged event for all types
+    // Add dragend handler - use unified furniture-dragged event for all types
     group.on('dragend', () => {
       const newX = group.x() * 100
       const newY = -group.y() * 100
       
-      // Emit unified equipment-dragged event for all furniture types
-      this.eventBus.emit('equipment-dragged', {
+      // Emit unified furniture-dragged event for all furniture types
+      this.eventBus.emit('furniture-dragged', {
         id: itemId,
         x: newX,
         y: newY

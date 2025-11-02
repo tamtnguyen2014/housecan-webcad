@@ -296,7 +296,7 @@ const Page2D = () => {
 
     // Handle furniture drag events - update position in FloorPlan model
     // Unified handler for all furniture types (stair, door, bim, pillar, wall)
-    const handleEquipmentDragged = (payload: { id: string; x: number; y: number }) => {
+    const handleFurnitureDragged = (payload: { id: string; x: number; y: number }) => {
       console.log('🔧 Furniture dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
@@ -381,10 +381,7 @@ const Page2D = () => {
       console.log('🔧 Furniture selected:', payload);
       setSelectedElementId(payload.id);
       // Type cast payload.type to valid elementType
-      const validTypes = ['door', 'stair', 'bim', 'pillar', 'wall'] as const;
-      const elementType = validTypes.includes(payload.type as any) 
-        ? (payload.type as 'door' | 'stair' | 'bim' | 'pillar' | 'wall')
-        : null;
+      
       setSelectedElementType(payload.type);
       
       // Update old selectedRoomId for backward compatibility
@@ -449,7 +446,7 @@ const Page2D = () => {
     eventBus.on('bim-created', handleBimCreated);
     eventBus.on('pillar-created', handlePillarCreated);
     eventBus.on('wall-created', handleWallCreated);
-    eventBus.on('equipment-dragged', handleEquipmentDragged);
+    eventBus.on('furniture-dragged', handleFurnitureDragged);
     eventBus.on('furniture-selected', handleFurnitureSelected);
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
@@ -485,7 +482,7 @@ const Page2D = () => {
       eventBus.off('bim-created', handleBimCreated);
       eventBus.off('pillar-created', handlePillarCreated);
       eventBus.off('wall-created', handleWallCreated);
-      eventBus.off('equipment-dragged', handleEquipmentDragged);
+      eventBus.off('furniture-dragged', handleFurnitureDragged);
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
@@ -695,6 +692,18 @@ const Page2D = () => {
 
     let success = false;
 
+    // Helper function to delete from equipment array
+    const deleteFromArray = (array: any[], id: string): boolean => {
+      const index = array.findIndex(
+        (item: any) => item.identifier === id || item.id === id
+      );
+      if (index > -1) {
+        array.splice(index, 1);
+        return true;
+      }
+      return false;
+    };
+
     // Delete based on element type
     if (selectedElementType === 'room') {
       success = currentFloorPlan.deleteRoom(selectedElementId);
@@ -703,32 +712,11 @@ const Page2D = () => {
     } else if (selectedElementType === 'stair') {
       success = currentFloorPlan.deleteStair(selectedElementId);
     } else if (selectedElementType === 'bim') {
-      // Delete BIM from bims array
-      const bimIndex = currentFloorPlan.bims.findIndex(
-        (b: any) => b.identifier === selectedElementId || b.id === selectedElementId
-      );
-      if (bimIndex > -1) {
-        currentFloorPlan.bims.splice(bimIndex, 1);
-        success = true;
-      }
+      success = deleteFromArray(currentFloorPlan.bims, selectedElementId);
     } else if (selectedElementType === 'pillar') {
-      // Delete pillar from pillars array
-      const pillarIndex = currentFloorPlan.pillars.findIndex(
-        (p: any) => p.identifier === selectedElementId || p.id === selectedElementId
-      );
-      if (pillarIndex > -1) {
-        currentFloorPlan.pillars.splice(pillarIndex, 1);
-        success = true;
-      }
+      success = deleteFromArray(currentFloorPlan.pillars, selectedElementId);
     } else if (selectedElementType === 'wall') {
-      // Delete wall from walls array
-      const wallIndex = currentFloorPlan.walls.findIndex(
-        (w: any) => w.identifier === selectedElementId || w.id === selectedElementId
-      );
-      if (wallIndex > -1) {
-        currentFloorPlan.walls.splice(wallIndex, 1);
-        success = true;
-      }
+      success = deleteFromArray(currentFloorPlan.walls, selectedElementId);
     }
 
     if (success) {
