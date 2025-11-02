@@ -68,7 +68,11 @@ const Page2D = () => {
     };
     
     const handleRoomSelected = (selectedRoomIds: string[]) => {
-      setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
+      const roomId = selectedRoomIds.length > 0 ? selectedRoomIds[0] : null;
+      setSelectedRoomId(roomId);
+      // Also set selectedElementId and selectedElementType for delete button and other features
+      setSelectedElementId(roomId);
+      setSelectedElementType(roomId ? 'room' : null);
     };
 
     const handleRoomDeleted = (_e: { 
