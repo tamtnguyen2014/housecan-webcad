@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
+import { EquipmentType } from '../../../src/FloorPlan/types';
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -227,6 +228,72 @@ const Page2D = () => {
       viewerRef.current.render(true);
     };
 
+    const handleBimCreated = (payload: any) => {
+      console.log('🏗️ BIM created:', payload);
+      
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Extract bim data from payload
+      const bimData = payload.element;
+      if (!bimData) return;
+      console.log('bimData', bimData);
+      
+      // Add bim to FloorPlan model
+      currentFloorPlan.addBim(bimData);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+    };
+
+    const handlePillarCreated = (payload: any) => {
+      console.log('🏛️ Pillar created:', payload);
+      
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Extract pillar data from payload
+      const pillarData = payload.element;
+      if (!pillarData) return;
+      console.log('pillarData', pillarData);
+      
+      // Add pillar to FloorPlan model
+      currentFloorPlan.addPillar(pillarData);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+    };
+
+    const handleWallCreated = (payload: any) => {
+      console.log('🧱 Wall created:', payload);
+      
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Extract wall data from payload
+      const wallData = payload.element;
+      if (!wallData) return;
+      console.log('wallData', wallData);
+      
+      // Add wall to FloorPlan model
+      currentFloorPlan.addStandaloneWall(wallData);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+    };
+
     // Listen for selection changes
     type SelectionChangedPayload = { elementId: string | null; elementType: 'room' | 'door' | 'stair' | null };
     const handleSelectionChanged = (payload: SelectionChangedPayload) => {
@@ -282,6 +349,9 @@ const Page2D = () => {
     eventBus.on('room-created', handleRoomCreated);
     eventBus.on('stair-created', handleStairCreated);
     eventBus.on('door-created', handleDoorCreated);
+    eventBus.on('bim-created', handleBimCreated);
+    eventBus.on('pillar-created', handlePillarCreated);
+    eventBus.on('wall-created', handleWallCreated);
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     
@@ -313,6 +383,9 @@ const Page2D = () => {
       eventBus.off('room-created', handleRoomCreated);
       eventBus.off('stair-created', handleStairCreated);
       eventBus.off('door-created', handleDoorCreated);
+      eventBus.off('bim-created', handleBimCreated);
+      eventBus.off('pillar-created', handlePillarCreated);
+      eventBus.off('wall-created', handleWallCreated);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
@@ -408,6 +481,20 @@ const Page2D = () => {
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableStairDrawing();
+      }
+    }
+  };
+
+  // Handle equipment drawing from sidebar
+  const handleDrawEquipment = (equipmentType: EquipmentType | null) => {
+    console.log('Draw equipment:', equipmentType);
+    if (viewerRef.current) {
+      if (equipmentType) {
+        // Enable equipment drawing mode
+        viewerRef.current.enableEquipmentDrawing(equipmentType);
+      } else {
+        // Disable drawing mode when deselected
+        viewerRef.current.disableEquipmentDrawing();
       }
     }
   };
@@ -575,6 +662,7 @@ const Page2D = () => {
           onDrawRoom={handleDrawRoom} 
           onDrawDoor={handleDrawDoor}
           onDrawStair={handleDrawStair}
+          onDrawEquipment={handleDrawEquipment}
         />
         <div className='relative h-[inherit]'>
           {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}

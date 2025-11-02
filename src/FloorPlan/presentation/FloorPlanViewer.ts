@@ -19,6 +19,7 @@ import { PlaceableDrawingHelper, PlaceableConfig } from './drawing/PlaceableDraw
 import { DragDrawingHelper } from './drawing/DragDrawingHelper'
 import { PointDrawingHelper } from './drawing/PointDrawingHelper'
 import { createGroup, createBimConfig, createPillarConfig, createDoorConfig, createStairConfig, createWallConfig } from './drawing/DrawingHelper'
+import { EquipmentType } from '../types'
 import { FloorPlan } from '../domain/models/FloorPlan'
 import { MathUtils } from '../utils/MathUtils'
 
@@ -374,7 +375,7 @@ export class FloorPlanViewer {
         '/Icon/Stair_1.png'  // Public path: public/Icon/Stair_1.png
       )
     }
-    
+    console.log('this.data.furniture', this.data.furniture);
     // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
     const furnitureToRender = this.data.furniture || []
     // console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
@@ -919,7 +920,7 @@ export class FloorPlanViewer {
   /**
    * Enable BIM drawing mode
    */
-  public enableBimDrawing(bimType?: any): void {
+  public enableBimDrawing(bimType?: EquipmentType): void {
     // console.log('FloorPlanViewer: Enabling BIM drawing mode with type:', bimType)
 
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
@@ -991,7 +992,7 @@ export class FloorPlanViewer {
   /**
    * Enable Pillar drawing mode
    */
-  public enablePillarDrawing(pillarType?: any): void {
+  public enablePillarDrawing(pillarType?: EquipmentType): void {
     // console.log('FloorPlanViewer: Enabling Pillar drawing mode with type:', pillarType)
 
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
@@ -1063,6 +1064,42 @@ export class FloorPlanViewer {
   }
 
 
+
+  // ========== EQUIPMENT DRAWING METHODS ==========
+
+  /**
+   * Enable equipment drawing mode (BIM, Pillar, Wall)
+   */
+  public enableEquipmentDrawing(equipmentType: EquipmentType): void {
+    switch (equipmentType.key) {
+      case 'bim':
+        this.enableBimDrawing(equipmentType)
+        break
+      case 'pillar':
+        this.enablePillarDrawing(equipmentType)
+        break
+      case 'wall':
+        this.enableWallDrawing(equipmentType)
+        break
+      default:
+        console.error(`Unknown equipment type: ${equipmentType.key}`)
+    }
+  }
+
+  /**
+   * Disable equipment drawing mode
+   */
+  public disableEquipmentDrawing(): void {
+    this.placeableHelper?.disable()
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true)
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging()
+  }
 
   // ========== STAIR DRAWING METHODS ==========
 
@@ -1146,7 +1183,7 @@ export class FloorPlanViewer {
   /**
    * Enable wall drawing mode
    */
-  public enableWallDrawing(): void {
+  public enableWallDrawing(wallType: EquipmentType): void {
     // console.log('FloorPlanViewer: Enabling wall drawing mode')
 
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
@@ -1178,7 +1215,7 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging()
 
     // Build config and preview group
-    const cfg = createWallConfig()
+    const cfg = createWallConfig(wallType)
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
       width: cfg.width,

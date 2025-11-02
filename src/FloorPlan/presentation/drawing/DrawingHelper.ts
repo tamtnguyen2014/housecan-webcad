@@ -4,7 +4,7 @@
  */
 
 import Konva from 'konva'
-import { Point } from '../../types';
+import { Point, EquipmentType } from '../../types';
 import * as THREE from 'three'
 
 export interface DoorType {
@@ -415,17 +415,17 @@ export function createDoorConfig(doorType: DoorType) {
   }
 }
 
-export function createBimConfig(bimType: { name: string; width?: number; height?: number }) {
+export function createBimConfig(bimType: EquipmentType) {
   const width = bimType.width || 200
   const height = bimType.height || 40
   return {
     type: 'bim' as const,
-    name: bimType.name,
+    name: bimType.key,
     width,
     height,
     createDataCallback: (pos: Point) => ({
       identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: bimType.name,
+      name: bimType.key,
       type: 'bim',
       width,
       height,
@@ -436,17 +436,17 @@ export function createBimConfig(bimType: { name: string; width?: number; height?
   }
 }
 
-export function createPillarConfig(pillarType: { name: string; size?: number }) {
+export function createPillarConfig(pillarType: EquipmentType) {
   const size = pillarType.size || 50
   return {
     type: 'pillar' as const,
-    name: pillarType.name,
+    name: pillarType.key,
     size,
     width: size,
     height: size,
     createDataCallback: (pos: Point) => ({
       identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: pillarType.name,
+      name: pillarType.key,
       type: 'pillar',
       size,
       x: pos.x,
@@ -456,17 +456,17 @@ export function createPillarConfig(pillarType: { name: string; size?: number }) 
   }
 }
 
-export function createWallConfig(): any {
-  const width = 400
-  const thickness = 10
+export function createWallConfig(wallType: EquipmentType): any {
+  const width = wallType.width || 400
+  const thickness = wallType.thickness || 10
   return {
     type: 'wall' as const,
-    name: 'Wall',
-    width,
+    name: wallType.key,
+    width: width,
     height: thickness, // For PlaceableConfig compatibility
     createDataCallback: (pos: Point) => ({
       identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: 'Wall',
+      name: wallType.key,
       type: 'wall',
       dimensions: [width, thickness, 3000],
       x: pos.x,

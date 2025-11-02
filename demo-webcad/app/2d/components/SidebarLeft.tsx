@@ -10,11 +10,13 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { StairType } from '../../../../src/FloorPlan/types/StairType';
+import { EquipmentType } from '../../../../src/FloorPlan/types';
 
 interface SidebarLeftProps {
   onDrawRoom?: (roomType: RoomType | null) => void;
   onDrawDoor?: (doorType: DoorType | null) => void;
   onDrawStair?: (stairType: StairType | null) => void;
+  onDrawEquipment?: (equipmentType: EquipmentType | null) => void;
 }
 
 interface DoorType {
@@ -31,10 +33,11 @@ interface RoomType {
   image: string;
 }
 
-const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) => {
+const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair, onDrawEquipment }: SidebarLeftProps) => {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
   const [selectedDoorType, setSelectedDoorType] = useState<DoorType | null>(null);
   const [selectedStairType, setSelectedStairType] = useState<StairType | null>(null);
+  const [selectedEquipmentType, setSelectedEquipmentType] = useState<EquipmentType | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -241,24 +244,27 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
       icon: 'IconEraserOutline',
       name: '住宅機器',
       items: [
-        { id: 1, name: 'キッチン I型 右シンク', image: '' },
-        { id: 2, name: 'キッチン I型 左シンク', image: '' },
-        { id: 3, name: 'キッチン L型 右シンク', image: '' },
-        { id: 4, name: 'キッチン L型 左シンク', image: '' },
-        { id: 5, name: 'ユニットバス0.75坪', image: '' },
-        { id: 6, name: 'ユニットバス1坪', image: '' },
-        { id: 7, name: 'ユニットバス1.25坪', image: '' },
-        { id: 8, name: '洗面台', image: '' },
-        { id: 9, name: '手洗器', image: '' },
-        { id: 10, name: '洋風便器', image: '' },
-        { id: 11, name: '和式便器', image: '' },
-        { id: 12, name: '洗濯パン', image: '' },
-        { id: 13, name: 'ガス給湯器', image: '' },
-        { id: 14, name: '灯油ボイラー', image: '' },
-        { id: 15, name: '電気温水器', image: '' },
-        { id: 16, name: 'エコキュート', image: '' },
-        { id: 17, name: '壁掛けエアコン', image: '' },
-        { id: 18, name: '天井埋込エアコン', image: '' },
+        { id: 1, key: 'bim', name: 'BIM', imagePath: '' },
+        { id: 2, key: 'wall', name: 'Wall', imagePath: '' },
+        { id: 3, key: 'pillar', name: 'Pillar', imagePath: '' },
+        { id: 4, key: 'equipment_kitchen_i_right_sink', name: 'キッチン I型 右シンク', imagePath: '' },
+        { id: 5, key: 'equipment_kitchen_i_left_sink', name: 'キッチン I型 左シンク', imagePath: '' },
+        { id: 6, key: 'equipment_kitchen_l_right_sink', name: 'キッチン L型 右シンク', imagePath: '' },
+        { id: 7, key: 'equipment_kitchen_l_left_sink', name: 'キッチン L型 左シンク', imagePath: '' },
+        { id: 8, key: 'equipment_unit_bath_0_75', name: 'ユニットバス0.75坪', imagePath: '' },
+        { id: 9, key: 'equipment_unit_bath_1', name: 'ユニットバス1坪', imagePath: '' },
+        { id: 10, key: 'equipment_unit_bath_1_25', name: 'ユニットバス1.25坪', imagePath: '' },
+        { id: 11, key: 'equipment_washstand', name: '洗面台', imagePath: '' },
+        { id: 12, key: 'equipment_hand_wash', name: '手洗器', imagePath: '' },
+        { id: 13, key: 'equipment_western_toilet', name: '洋風便器', imagePath: '' },
+        { id: 14, key: 'equipment_japanese_toilet', name: '和式便器', imagePath: '' },
+        { id: 15, key: 'equipment_washing_tub', name: '洗濯パン', imagePath: '' },
+        { id: 16, key: 'equipment_gas_water_heater', name: 'ガス給湯器', imagePath: '' },
+        { id: 17, key: 'equipment_kerosene_boiler', name: '灯油ボイラー', imagePath: '' },
+        { id: 18, key: 'equipment_electric_water_heater', name: '電気温水器', imagePath: '' },
+        { id: 19, key: 'equipment_eco_cute', name: 'エコキュート', imagePath: '' },
+        { id: 20, key: 'equipment_wall_mounted_air_conditioner', name: '壁掛けエアコン', imagePath: '' },
+        { id: 21, key: 'equipment_ceiling_recessed_air_conditioner', name: '天井埋込エアコン', imagePath: '' },
       ],
     },
     {
@@ -311,6 +317,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
     setSelectedRoomType(newRoomType);
     setSelectedDoorType(null); // Clear door selection
     setSelectedStairType(null); // Clear stair selection
+    setSelectedEquipmentType(null); // Clear equipment selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawRoom) {
       onDrawRoom(newRoomType);
@@ -324,6 +331,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
     setSelectedDoorType(newDoorType);
     setSelectedRoomType(null); // Clear room selection
     setSelectedStairType(null); // Clear stair selection
+    setSelectedEquipmentType(null); // Clear equipment selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawDoor) {
       onDrawDoor(newDoorType);
@@ -337,10 +345,26 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
     setSelectedStairType(newStairType);
     setSelectedRoomType(null); // Clear room selection
     setSelectedDoorType(null); // Clear door selection
+    setSelectedEquipmentType(null); // Clear equipment selection
     
     // Call callback to notify parent
     if (onDrawStair) {
       onDrawStair(newStairType);
+    }
+  };
+
+  const handleEquipmentClick = (equipmentType: EquipmentType) => {
+    console.log('Equipment clicked:', equipmentType);
+    // Toggle: if already selected, deselect it
+    const newEquipmentType = selectedEquipmentType?.key === equipmentType.key ? null : equipmentType;
+    setSelectedEquipmentType(newEquipmentType);
+    setSelectedRoomType(null); // Clear room selection
+    setSelectedDoorType(null); // Clear door selection
+    setSelectedStairType(null); // Clear stair selection
+    
+    // Call callback to notify parent
+    if (onDrawEquipment) {
+      onDrawEquipment(newEquipmentType);
     }
   };
 
@@ -381,9 +405,11 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                       const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
                       const isDoorSelected = menu.key === 'FITTING' && selectedDoorType?.id === item.id;
                       const isStairSelected = menu.key === 'STAIR' && selectedStairType?.key === (item as StairType).key;
+                      const isEquipmentSelected = menu.key === 'EQUIPMENT' && selectedEquipmentType?.key === (item as EquipmentType).key;
                       const isSelected = menu.key === 'ROOM' ? isRoomSelected : 
                                         menu.key === 'FITTING' ? isDoorSelected : 
-                                        isStairSelected;
+                                        menu.key === 'STAIR' ? isStairSelected :
+                                        isEquipmentSelected;
                       
                       return (
                         <Button
@@ -402,6 +428,8 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                               handleDoorClick(item as DoorType);
                             } else if (menu.key === 'STAIR') {
                               handleStairClick(item as StairType);
+                            } else if (menu.key === 'EQUIPMENT') {
+                              handleEquipmentClick(item as EquipmentType);
                             }
                           }}
                         >
