@@ -457,6 +457,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       console.log('🚪 [HANDLE CLICK] deselecting door:', id)
       this.eventBus.emit('door-deselected', { doorId: id });
     } else {
+      console.log('🚪 [HANDLE CLICK] selecting door:', id)
       this.selectedIds.add(id);
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
