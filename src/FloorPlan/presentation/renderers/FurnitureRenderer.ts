@@ -95,6 +95,61 @@ export class FurnitureRenderer {
         if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
       }, 100);
     });
+
+    // [ADD] (lý do thay đổi: thêm khả năng duplicate cho equipment - BIM/Pillar/Wall)
+    // Chức năng: duplicate equipment khi user chọn từ context menu
+    // Lý do: cho phép người dùng nhanh chóng tạo bản sao của equipment
+    this.eventBus.on('equipment-duplicate', (payload: { equipmentId: string; equipmentType: string }) => {
+      console.log('[FurnitureRenderer] equipment-duplicate:', payload.equipmentId, payload.equipmentType);
+      const original = this.furniture.find((item: any) => 
+        (item.id === payload.equipmentId || item.identifier === payload.equipmentId) &&
+        item.type === payload.equipmentType
+      );
+      if (!original) return;
+
+      const newId = `${payload.equipmentId}-copy-${Date.now()}`;
+      const clone = {
+        ...original,
+        id: newId,
+        identifier: newId,
+        // Offset position for clones
+        x: (original.x || 0) + 20,
+        y: (original.y || 0) + 20,
+      };
+
+      this.furniture.push(clone);
+      console.log('[FurnitureRenderer] duplicated equipment created:', clone);
+      
+      // Emit event để page.tsx có thể thêm vào FloorPlan model
+      this.eventBus.emit('equipment-duplicated', {
+        equipmentId: newId,
+        equipmentType: payload.equipmentType,
+        clonedEquipment: clone,
+      });
+      
+      // Re-render all furniture
+      this.drawAll();
+      
+      // Flash highlight the new equipment after rendering completes
+      setTimeout(() => {
+        const newGroup = this.konvaGroup.findOne(`#${clone.identifier}`) as Konva.Group;
+        if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
+      }, 100);
+    });
+
+    // [ADD] (lý do thay đổi: thêm khả năng bring to front cho equipment - BIM/Pillar/Wall)
+    // Chức năng: đưa equipment lên trên cùng
+    // Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment
+    this.eventBus.on('equipment-bring-to-front', (payload: { equipmentId: string; equipmentType: string }) => {
+      this._handleEquipmentZOrderChange(payload.equipmentId, 'front');
+    });
+
+    // [ADD] (lý do thay đổi: thêm khả năng send to back cho equipment - BIM/Pillar/Wall)
+    // Chức năng: đưa equipment xuống dưới cùng
+    // Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment
+    this.eventBus.on('equipment-send-to-back', (payload: { equipmentId: string; equipmentType: string }) => {
+      this._handleEquipmentZOrderChange(payload.equipmentId, 'back');
+    });
   }
 
   private setupStairImageLoadListener(): void {
@@ -134,7 +189,7 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    // console.log('🛋️ [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    // console.log('[DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
 
     // Clear transformer before clearing furniture (will be recreated if selected)
     this.destroyTransformer();
@@ -160,7 +215,7 @@ export class FurnitureRenderer {
       // Use unified function for all furniture types
       this.drawFurnitureItem(item);
     });
-    console.log('🛋️ [DRAWALL] konvaGroup:', this.konvaGroup);
+    console.log('[DRAWALL] konvaGroup:', this.konvaGroup);
 
     // Recreate transformer if furniture was selected before redraw
     if (this.selectedId) {
@@ -553,7 +608,19 @@ export class FurnitureRenderer {
 
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
+    
+    // thiennhan start add context menu for stair
+    // Emit specific event for stair (similar to door context menu)
+    if (itemType === 'stair') {
+      this.eventBus.emit('stair-context-menu', {
+        stairId: itemId,
+        stairData: furnitureData,
+        top: mousePos.y,
+        left: mousePos.x,
+      });
+    }
 
+    // Also emit general furniture-context-menu for other furniture types
     this.eventBus.emit('furniture-context-menu', {
       id: itemId,
       type: itemType,
@@ -615,5 +682,28 @@ export class FurnitureRenderer {
       onFinish: () => overlay.destroy(),
     });
     tween.play();
+  }
+
+  // [ADD] (lý do thay đổi: xử lý thay đổi z-order cho equipment - BIM/Pillar/Wall)
+  // Chức năng: xử lý thay đổi thứ tự z-index (bring to front hoặc send to back) cho equipment
+  // Lý do: cung cấp tính năng bring/send cho equipment để người dùng có thể điều chỉnh thứ tự hiển thị
+  private _handleEquipmentZOrderChange(equipmentId: string, action: 'front' | 'back'): void {
+    const equipmentGroup = this.konvaGroup.findOne(`#${equipmentId}`) as Konva.Group;
+    if (!equipmentGroup) return;
+
+    // Di chuyển theo z-order dựa trên action
+    if (action === 'front') {
+      equipmentGroup.moveToTop();
+    } else {
+      equipmentGroup.moveToBottom();
+    }
+
+    // Redraw layer để hiển thị thay đổi
+    equipmentGroup.getLayer()?.batchDraw();
+
+    // [ADD] (lý do: cung cấp phản hồi trực quan cho người dùng)
+    // Highlight màu xanh cho bring to front, màu cam cho send to back
+    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
+    this._flashStairHighlight(equipmentGroup, highlightColor);
   }
 }

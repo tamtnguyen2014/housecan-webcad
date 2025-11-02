@@ -13,7 +13,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
-  public floorPlan: FloorPlan | null = null; // ✅ Add floorPlan reference
+  public floorPlan: FloorPlan | null = null; // Add floorPlan reference
 
   constructor(
     data: RawOpening[],
@@ -24,7 +24,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   ) {
     super(data, group, eventBus, scale);
     this.isFixedDepth = true; // true: chiều sâu cố định, false: chiều sâu tự động theo dữ liệu
-    this.floorPlan = floorPlan || null; // ✅ Store floorPlan reference
+    this.floorPlan = floorPlan || null; // Store floorPlan reference
 
     // [REFACTOR] (lý do thay đổi: loại bỏ code duplicate bằng cách tạo helper method chung)
     // Listen to context menu actions for openings (doors)
@@ -205,7 +205,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       //   isDouble: openingName.toLowerCase().includes('double')
       // })
 
-      // ✅ Door từ user drawing (có x, y properties)
+      // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
         // console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
         //   originalX: opening.x,
@@ -246,7 +246,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
-        // ✅ Door từ JSON file (sử dụng transform) - keep existing logic for now
+        // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
         const finalDepth = this.isFixedDepth
@@ -493,7 +493,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
     console.log('[DOOR] Door dragged to new position:', { x: newX, y: newY });
     
-    // ✅ Step 1: Update position in renderer's local data (this.data)
+    // Step 1: Update position in renderer's local data (this.data)
     if (door.x !== undefined && door.y !== undefined) {
       // Door từ user drawing - cập nhật x, y (stage coordinates)
       door.x = newX * 100 + 50; // Convert back to stage coords (scale factor 100)
@@ -515,7 +515,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
     }
 
-    // ✅ Step 2: Update position in FloorPlan model (source of truth)
+    // Step 2: Update position in FloorPlan model (source of truth)
     if (this.floorPlan) {
       // Find the opening in FloorPlan.openings (standalone openings)
       let opening = this.floorPlan.openings.find(
@@ -578,7 +578,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
     }
 
-    // ✅ Step 3: Emit event để notify outside
+    // Step 3: Emit event để notify outside
     this.eventBus.emit('opening-moved', {
       id: doorId,
       x: newX,

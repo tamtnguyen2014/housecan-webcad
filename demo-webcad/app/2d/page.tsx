@@ -60,6 +60,14 @@ const Page2D = () => {
     y: 0,
     stairId: null,
   });
+  // [ADD] Context menu state for Equipment (BIM/Pillar/Wall) right-click
+  const [equipmentCtxMenu, setEquipmentCtxMenu] = useState<{ visible: boolean; x: number; y: number; equipmentId: string | null; equipmentType: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    equipmentId: null,
+    equipmentType: null,
+  });
 
   useEffect(() => {
     renderFloorPlan();
@@ -201,7 +209,7 @@ const Page2D = () => {
 
     // Handle furniture creation (unified for all furniture types)
     const handleFurnitureCreated = (payload: any) => {
-      console.log('🔧 Furniture created:', payload);
+      console.log('Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
@@ -240,7 +248,7 @@ const Page2D = () => {
     // Handle furniture drag events - update position in FloorPlan model
     // Unified handler for all furniture types (stair, door, bim, pillar, wall)
     const handleFurnitureDragged = (payload: { id: string; x: number; y: number }) => {
-      console.log('🔧 Furniture dragged:', payload);
+      console.log('Furniture dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
@@ -322,7 +330,7 @@ const Page2D = () => {
     // Handle furniture selection (unified for all furniture types)
     // Giống room-selection-changed của room
     const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
-      console.log('🔧 Furniture selected:', payload);
+      console.log('Furniture selected:', payload);
       
       // Clear selection if id is null (when clicking outside)
       if (!payload.id || !payload.type) {
@@ -383,6 +391,7 @@ const Page2D = () => {
       setRoomCtxMenu((s) => ({ ...s, visible: false }));
       setDoorCtxMenu((s) => ({ ...s, visible: false }));
       setStairCtxMenu((s) => ({ ...s, visible: false }));
+      setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
     };
     
     eventBus.on('grid-module-changed', handleGridModuleChanged);
@@ -427,6 +436,61 @@ const Page2D = () => {
       setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
     };
     eventBus.on('stair-context-menu', handleStairContextMenu);
+    
+    // [ADD] (lý do thay đổi: thêm context menu handler cho equipment - BIM/Pillar/Wall)
+    // Chức năng: hiển thị context menu khi right-click vào equipment (bim, pillar, wall)
+    // Lý do: cung cấp menu ngữ cảnh để thực hiện các hành động như duplicate, bring/send, delete
+    const handleEquipmentContextMenu = (payload: { id: string; type: string; furnitureData: unknown; top: number; left: number }) => {
+      // Chỉ xử lý cho bim, pillar, wall
+      if (payload.type !== 'bim' && payload.type !== 'pillar' && payload.type !== 'wall') {
+        return;
+      }
+      
+      console.log('[EQUIPMENT] Equipment context menu:', {
+        id: payload.id,
+        type: payload.type,
+        data: payload.furnitureData,
+      });
+
+      setSelectedElementId(payload.id);
+      setSelectedElementType(payload.type);
+      setEquipmentCtxMenu({ 
+        visible: true, 
+        x: payload.left, 
+        y: payload.top, 
+        equipmentId: payload.id,
+        equipmentType: payload.type,
+      });
+    };
+    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);
+    
+    // [ADD] (lý do thay đổi: xử lý duplicate equipment - BIM/Pillar/Wall)
+    // Chức năng: thêm equipment đã duplicate vào FloorPlan model
+    // Lý do: đảm bảo equipment duplicate được lưu vào model để có thể render và quản lý
+    const handleEquipmentDuplicated = (payload: { equipmentId: string; equipmentType: string; clonedEquipment: any }) => {
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !payload.clonedEquipment) return;
+
+      // Thêm equipment vào FloorPlan model dựa trên type
+      if (payload.equipmentType === 'bim') {
+        currentFloorPlan.addBim(payload.clonedEquipment);
+      } else if (payload.equipmentType === 'pillar') {
+        currentFloorPlan.addPillar(payload.clonedEquipment);
+      } else if (payload.equipmentType === 'wall') {
+        currentFloorPlan.addStandaloneWall(payload.clonedEquipment);
+      }
+
+      // Reload and render
+      if (viewerRef.current) {
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
+    
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -447,6 +511,8 @@ const Page2D = () => {
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
       eventBus.off('stair-context-menu', handleStairContextMenu);
+      eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
+      eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -866,11 +932,142 @@ const Page2D = () => {
               <button
                 className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
                 onClick={() => {
-                  console.log('[STAIR] Stair delete requested:', stairCtxMenu.stairId);
+                  // Delete stair via FloorPlan model
+                  const currentFloorPlan = floorPlanRef.current;
+                  if (!currentFloorPlan || !viewerRef.current) {
+                    setStairCtxMenu((s) => ({ ...s, visible: false }));
+                    return;
+                  }
+
+                  const success = currentFloorPlan.deleteStair(stairCtxMenu.stairId!);
+                  if (success) {
+                    console.log('[STAIR] Stair deleted:', stairCtxMenu.stairId);
+                    
+                    // Reload and render
+                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+                    viewerRef.current.loadData(
+                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+                    );
+                    viewerRef.current.render(true);
+                  }
                   setStairCtxMenu((s) => ({ ...s, visible: false }));
                 }}
               >
                 Delete Stair
+              </button>
+            </div>
+          )}
+          {/* [ADD] Equipment Context Menu: Duplicate / Bring to Front / Send to Back / Delete */}
+          {/* (lý do thay đổi: thêm context menu cho equipment - BIM/Pillar/Wall) */}
+          {/* Chức năng: hiển thị menu ngữ cảnh khi right-click vào equipment */}
+          {/* Lý do: cung cấp các tùy chọn duplicate, bring/send, delete cho equipment */}
+          {equipmentCtxMenu.visible && equipmentCtxMenu.equipmentId && equipmentCtxMenu.equipmentType && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>
+                {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)} ID: {equipmentCtxMenu.equipmentId}
+              </div>
+              {/* [ADD] Duplicate Equipment button */}
+              {/* Chức năng: duplicate equipment (bim/pillar/wall) */}
+              {/* Lý do: cho phép người dùng nhanh chóng tạo bản sao của equipment */}
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('[UI] Duplicate Equipment clicked:', equipmentCtxMenu.equipmentId, equipmentCtxMenu.equipmentType);
+                  EventBus.getInstance().emit('equipment-duplicate', { 
+                    equipmentId: equipmentCtxMenu.equipmentId!,
+                    equipmentType: equipmentCtxMenu.equipmentType!,
+                  });
+                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Duplicate {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
+              </button>
+              {/* [ADD] Bring Equipment to Front button */}
+              {/* Chức năng: đưa equipment lên trên cùng */}
+              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  EventBus.getInstance().emit('equipment-bring-to-front', { 
+                    equipmentId: equipmentCtxMenu.equipmentId!,
+                    equipmentType: equipmentCtxMenu.equipmentType!,
+                  });
+                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Bring to Front
+              </button>
+              {/* [ADD] Send Equipment to Back button */}
+              {/* Chức năng: đưa equipment xuống dưới cùng */}
+              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  EventBus.getInstance().emit('equipment-send-to-back', { 
+                    equipmentId: equipmentCtxMenu.equipmentId!,
+                    equipmentType: equipmentCtxMenu.equipmentType!,
+                  });
+                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Send to Back
+              </button>
+              {/* [ADD] Delete Equipment button */}
+              {/* Chức năng: xóa equipment (bim/pillar/wall) */}
+              {/* Lý do: cho phép người dùng xóa equipment đã chọn */}
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                onClick={() => {
+                  // Delete equipment via FloorPlan model
+                  const currentFloorPlan = floorPlanRef.current;
+                  if (!currentFloorPlan || !viewerRef.current) {
+                    setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+                    return;
+                  }
+
+                  const equipmentType = equipmentCtxMenu.equipmentType!;
+                  const equipmentId = equipmentCtxMenu.equipmentId!;
+                  let success = false;
+
+                  // Helper function to delete from equipment array
+                  const deleteFromArray = (array: any[], id: string): boolean => {
+                    const index = array.findIndex(
+                      (item: any) => item.identifier === id || item.id === id
+                    );
+                    if (index > -1) {
+                      array.splice(index, 1);
+                      return true;
+                    }
+                    return false;
+                  };
+
+                  // Delete based on equipment type
+                  if (equipmentType === 'bim') {
+                    success = deleteFromArray(currentFloorPlan.bims, equipmentId);
+                  } else if (equipmentType === 'pillar') {
+                    success = deleteFromArray(currentFloorPlan.pillars, equipmentId);
+                  } else if (equipmentType === 'wall') {
+                    success = deleteFromArray(currentFloorPlan.walls, equipmentId);
+                  }
+
+                  if (success) {
+                    console.log(`[${equipmentType.toUpperCase()}] ${equipmentType} deleted:`, equipmentId);
+                    
+                    // Reload and render
+                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+                    viewerRef.current.loadData(
+                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+                    );
+                    viewerRef.current.render(true);
+                  }
+                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Delete {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
             </div>
           )}
@@ -881,7 +1078,7 @@ const Page2D = () => {
               wallEditMode === 'add' ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
             )}>
               <div className='font-semibold'>
-                {wallEditMode === 'add' ? '🔧 Add Wall Mode' : '✂️ Remove Wall Mode'}
+                {wallEditMode === 'add' ? 'Add Wall Mode' : 'Remove Wall Mode'}
               </div>
               <div className='text-sm opacity-90'>
                 {wallEditMode === 'add' 

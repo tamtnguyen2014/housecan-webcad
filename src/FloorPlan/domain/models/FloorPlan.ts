@@ -296,7 +296,7 @@ export class FloorPlan {
    * Add a standalone opening (door, window) to the floor plan
    */
   addOpening(opening: ArchitecturalElement | any): void {
-    // ✅ Ensure the opening is converted to ArchitecturalElement if it's raw data
+    // Ensure the opening is converted to ArchitecturalElement if it's raw data
     if (opening instanceof ArchitecturalElement) {
       // Already an ArchitecturalElement, just add it
       this.openings.push(opening);
@@ -326,7 +326,7 @@ export class FloorPlan {
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
       const architecturalElement = new ArchitecturalElement(elementData);
 
-      // ✅ Preserve x, y properties if they exist (for user-drawn doors)
+      // Preserve x, y properties if they exist (for user-drawn doors)
       if (opening.x !== undefined) {
         (architecturalElement as any).x = opening.x;
       }
@@ -441,7 +441,7 @@ export class FloorPlan {
             id: d.id,
           };
 
-          // ✅ Preserve x, y properties if they exist (from dragging)
+          // Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
             doorData.x = (d as any).x;
           }
@@ -465,7 +465,7 @@ export class FloorPlan {
             id: o.id,
           };
 
-          // ✅ Preserve x, y properties if they exist (from dragging)
+          // Preserve x, y properties if they exist (from dragging)
           if ((o as any).x !== undefined) {
             openingData.x = (o as any).x;
           }
@@ -514,7 +514,7 @@ export class FloorPlan {
         return;
       }
 
-      // ✅ Preserve x, y properties if they exist (user-drawn doors)
+      // Preserve x, y properties if they exist (user-drawn doors)
       const openingData: any = {
         ...opening,
         transform: opening.transform,

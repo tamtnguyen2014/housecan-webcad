@@ -35,6 +35,7 @@ const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể đi�
 export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
+  private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
@@ -85,14 +86,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
+      this.gridModule = module; // Cập nhật gridModule động
       this.snapManager.setGridModule(module);
       console.log('[RoomRenderer] Grid module changed:', module, 'mm');
-    });
-
-    // Listen for grid module changes
-    this.eventBus.on('grid-module-changed', (module: number) => {
-      this.snapManager.setGridModule(module);
-      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
+      console.log('[RoomRenderer] this.gridModule =', this.gridModule, 'mm');
     });
   }
 
@@ -209,7 +206,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Log room color for debugging
     console.log(
-      `[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`
+      `[ROOM COLOR] Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`
     );
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),

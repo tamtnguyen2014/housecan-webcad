@@ -352,7 +352,7 @@ export class FloorPlanViewer {
   }
 
   render(isUpdate: boolean = false): void {
-    // console.log('🎨 [RENDER]')
+    // console.log('[RENDER]')
     // console.log('  isUpdate:', isUpdate)
 
     if (!this.data) {
@@ -1014,7 +1014,7 @@ export class FloorPlanViewer {
             ...(o as any),
             transform: o.transform,
             id: doorId,
-            // ✅ Preserve x/y coordinates if they exist
+            // Preserve x/y coordinates if they exist
             x: existingPos?.x ?? (o as any).x,
             y: existingPos?.y ?? (o as any).y,
           } as RawOpening;

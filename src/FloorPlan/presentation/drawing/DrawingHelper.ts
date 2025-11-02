@@ -421,7 +421,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       group.getLayer()?.batchDraw();
     };
     img.onerror = () => {
-      console.warn('❌ [IMAGE] Failed to load stair image:', imagePath);
+      console.warn('[IMAGE] Failed to load stair image:', imagePath);
 
       // Remove temporary rect if exists
       const tempRect = group.findOne(
