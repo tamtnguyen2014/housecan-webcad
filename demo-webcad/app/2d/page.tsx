@@ -53,6 +53,13 @@ const Page2D = () => {
     y: 0,
     doorId: null,
   });
+  // [ADD] Context menu state for Stair right-click
+  const [stairCtxMenu, setStairCtxMenu] = useState<{ visible: boolean; x: number; y: number; stairId: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    stairId: null,
+  });
 
   useEffect(() => {
     renderFloorPlan();
@@ -353,7 +360,7 @@ const Page2D = () => {
     const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
       // Log room info to console for debugging/requested output
       const room = floorPlanRef.current?.getRoomById(payload.roomId);
-      console.log('🖱️ Room context menu:', {
+      console.log('[ROOM] Room context menu:', {
         roomId: payload.roomId,
         roomName: room?.name,
         center: room?.getCenter?.(),
@@ -375,6 +382,7 @@ const Page2D = () => {
     const handleGlobalClick = () => {
       setRoomCtxMenu((s) => ({ ...s, visible: false }));
       setDoorCtxMenu((s) => ({ ...s, visible: false }));
+      setStairCtxMenu((s) => ({ ...s, visible: false }));
     };
     
     eventBus.on('grid-module-changed', handleGridModuleChanged);
@@ -396,7 +404,7 @@ const Page2D = () => {
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
       // Log door info to console for debugging/requested output
-      console.log('🖱️ Door context menu:', {
+      console.log('[DOOR] Door context menu:', {
         doorId: payload.openingId,
         data: payload.openingData,
       });
@@ -406,6 +414,19 @@ const Page2D = () => {
       setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
     };
     eventBus.on('opening-context-menu', handleDoorContextMenu);
+    
+    // [ADD] Show stair context menu on right-click
+    const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
+      console.log('[STAIR] Stair context menu:', {
+        stairId: payload.stairId,
+        data: payload.stairData,
+      });
+
+      setSelectedElementId(payload.stairId);
+      setSelectedElementType('stair');
+      setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
+    };
+    eventBus.on('stair-context-menu', handleStairContextMenu);
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -425,6 +446,7 @@ const Page2D = () => {
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
+      eventBus.off('stair-context-menu', handleStairContextMenu);
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -778,15 +800,6 @@ const Page2D = () => {
                 Send to Back
               </button>
               <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('🗒️ Door info requested:', doorCtxMenu.doorId);
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Log Door Info
-              </button>
-              <button
                 className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
                 onClick={() => {
                   // Delete door via FloorPlan model
@@ -798,7 +811,7 @@ const Page2D = () => {
 
                   const success = currentFloorPlan.deleteOpening(doorCtxMenu.doorId!);
                   if (success) {
-                    console.log('🚪 Door deleted:', doorCtxMenu.doorId);
+                    console.log('[DOOR] Door deleted:', doorCtxMenu.doorId);
                     
                     // Reload and render
                     const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -811,6 +824,53 @@ const Page2D = () => {
                 }}
               >
                 Delete Door
+              </button>
+            </div>
+          )}
+          {/* [ADD] Stair Context Menu: Bring to Front / Send to Back */}
+          {stairCtxMenu.visible && stairCtxMenu.stairId && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Stair ID: {stairCtxMenu.stairId}</div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('[UI] Duplicate Stair clicked:', stairCtxMenu.stairId);
+                  EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! });
+                  setStairCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Duplicate Stair
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! });
+                  setStairCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Bring to Front
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  EventBus.getInstance().emit('stair-send-to-back', { stairId: stairCtxMenu.stairId! });
+                  setStairCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Send to Back
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                onClick={() => {
+                  console.log('[STAIR] Stair delete requested:', stairCtxMenu.stairId);
+                  setStairCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Delete Stair
               </button>
             </div>
           )}

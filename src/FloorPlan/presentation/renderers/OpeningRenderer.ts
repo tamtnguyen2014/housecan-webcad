@@ -26,37 +26,15 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     this.isFixedDepth = true; // true: chiều sâu cố định, false: chiều sâu tự động theo dữ liệu
     this.floorPlan = floorPlan || null; // ✅ Store floorPlan reference
 
-    // [ADD] (lý do thay đổi: cung cấp phản hồi rõ ràng khi người dùng Bring/Send)
+    // [REFACTOR] (lý do thay đổi: loại bỏ code duplicate bằng cách tạo helper method chung)
     // Listen to context menu actions for openings (doors)
-    this.eventBus.on(
-      'opening-bring-to-front',
-      (payload: { openingId: string }) => {
-        const doorGroup = this.konvaGroup.findOne(
-          `#${payload.openingId}`
-        ) as Konva.Group;
-        if (doorGroup) {
-          doorGroup.moveToTop();
-          doorGroup.getLayer()?.batchDraw();
-          // [ADD] (lý do thay đổi: highlight ngắn để người dùng thấy kết quả)
-          this._flashHighlight(doorGroup, '#22c55e');
-        }
-      }
-    );
+    this.eventBus.on('opening-bring-to-front', (payload: { openingId: string }) => {
+      this._handleZOrderChange(payload.openingId, 'front');
+    });
 
-    this.eventBus.on(
-      'opening-send-to-back',
-      (payload: { openingId: string }) => {
-        const doorGroup = this.konvaGroup.findOne(
-          `#${payload.openingId}`
-        ) as Konva.Group;
-        if (doorGroup) {
-          doorGroup.moveToBottom();
-          doorGroup.getLayer()?.batchDraw();
-          // [ADD] (lý do thay đổi: highlight ngắn để người dùng thấy kết quả)
-          this._flashHighlight(doorGroup, '#f59e0b');
-        }
-      }
-    );
+    this.eventBus.on('opening-send-to-back', (payload: { openingId: string }) => {
+      this._handleZOrderChange(payload.openingId, 'back');
+    });
 
     this.eventBus.on('opening-duplicate', (payload: { openingId: string }) => {
       console.log('[OpeningRenderer] opening-duplicate:', payload.openingId);
@@ -111,6 +89,30 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     });
   }
 
+  // [REFACTOR] (lý do thay đổi: tạo helper method để xử lý thay đổi z-order tránh code duplicate)
+  // Chức năng: xử lý thay đổi thứ tự z-index (bring to front hoặc send to back)
+  private _handleZOrderChange(openingId: string, action: 'front' | 'back'): void {
+    const doorGroup = this.konvaGroup.findOne(`#${openingId}`) as Konva.Group;
+    if (!doorGroup) return;
+
+    // Di chuyển theo z-order dựa trên action
+    if (action === 'front') {
+      doorGroup.moveToTop();
+    } else {
+      doorGroup.moveToBottom();
+    }
+
+    // Redraw layer để hiển thị thay đổi
+    doorGroup.getLayer()?.batchDraw();
+
+    // [ADD] (lý do: cung cấp phản hồi trực quan cho người dùng)
+    // Highlight màu xanh cho bring to front, màu cam cho send to back
+    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
+    this._flashHighlight(doorGroup, highlightColor);
+  }
+
+  // [ADD] (lý do thay đổi: hiệu ứng trực quan khi Bring/Send/Duplicate)
+  // Chức năng: tạo hiệu ứng flash highlight ngắn để người dùng thấy kết quả action
   private _flashHighlight(target: Konva.Group, color: string) {
     const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
     const overlay = new Konva.Rect({
@@ -489,8 +491,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     const newX = doorGroup.x();
     const newY = doorGroup.y();
 
-    console.log('🚪 Door dragged to new position:', { x: newX, y: newY });
-
+    console.log('[DOOR] Door dragged to new position:', { x: newX, y: newY });
+    
     // ✅ Step 1: Update position in renderer's local data (this.data)
     if (door.x !== undefined && door.y !== undefined) {
       // Door từ user drawing - cập nhật x, y (stage coordinates)
@@ -553,21 +555,18 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           // Store x, y properties on the ArchitecturalElement
           (opening as any).x = door.x;
           (opening as any).y = door.y;
-          console.log(
-            '🚪 Updated user-drawn door position in FloorPlan model:',
-            {
-              id: doorId,
-              x: door.x,
-              y: door.y,
-            }
-          );
+          console.log('[DOOR] Updated user-drawn door position in FloorPlan model:', {
+            id: doorId,
+            x: door.x,
+            y: door.y
+          });
         } else {
           // Update the transform matrix
           if (opening.transform) {
             // Update the position in the transform matrix
             const position = new THREE.Vector3(newX, 0, -newY);
             opening.transform.setPosition(position);
-            console.log('🚪 Updated door transform in FloorPlan model:', {
+            console.log('[DOOR] Updated door transform in FloorPlan model:', {
               id: doorId,
               x: newX,
               y: newY,
@@ -575,7 +574,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           }
         }
       } else {
-        console.warn('🚪 Door not found in FloorPlan model:', doorId);
+        console.warn('[DOOR] Door not found in FloorPlan model:', doorId);
       }
     }
 

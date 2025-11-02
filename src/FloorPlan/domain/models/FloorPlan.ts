@@ -346,16 +346,13 @@ export class FloorPlan {
       }
 
       this.openings.push(architecturalElement);
-
-      console.log(
-        '✅ FloorPlan: Converted raw opening to ArchitecturalElement:',
-        {
-          id: architecturalElement.id,
-          hasX: opening.x !== undefined,
-          hasY: opening.y !== undefined,
-          transformType: architecturalElement.transform.constructor.name,
-        }
-      );
+      
+      console.log('[FLOORPLAN] Converted raw opening to ArchitecturalElement:', {
+        id: architecturalElement.id,
+        hasX: opening.x !== undefined,
+        hasY: opening.y !== undefined,
+        transformType: architecturalElement.transform.constructor.name
+      });
     }
   }
 
@@ -508,12 +505,12 @@ export class FloorPlan {
     // Add standalone openings (doors, windows) to flattened data
     this.openings.forEach((opening: ArchitecturalElement) => {
       if (!opening) {
-        console.warn('⚠️ FloorPlan: Opening is undefined, skipping');
+        console.warn('[FLOORPLAN] Opening is undefined, skipping');
         return;
       }
 
       if (!opening.transform) {
-        console.warn('⚠️ FloorPlan: Opening has no transform:', opening);
+        console.warn('[FLOORPLAN] Opening has no transform:', opening);
         return;
       }
 

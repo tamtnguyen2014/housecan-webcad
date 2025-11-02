@@ -54,6 +54,47 @@ export class FurnitureRenderer {
 
     // Listen for stair image loaded event to update transformer if stair is selected
     this.setupStairImageLoadListener();
+
+    // [ADD] (lý do thay đổi: thêm khả năng bring to front và send to back cho stair như door)
+    // Listen to context menu actions for stairs
+    this.eventBus.on('stair-bring-to-front', (payload: { stairId: string }) => {
+      this._handleStairZOrderChange(payload.stairId, 'front');
+    });
+
+    this.eventBus.on('stair-send-to-back', (payload: { stairId: string }) => {
+      this._handleStairZOrderChange(payload.stairId, 'back');
+    });
+
+    // [ADD] (lý do thay đổi: thêm khả năng duplicate cho stair như door)
+    // Chức năng: duplicate stair khi user chọn từ context menu
+    // Lý do: cho phép người dùng nhanh chóng tạo bản sao của stair
+    this.eventBus.on('stair-duplicate', (payload: { stairId: string }) => {
+      console.log('[FurnitureRenderer] stair-duplicate:', payload.stairId);
+      const original = this.furniture.find((s: any) => s.id === payload.stairId || s.identifier === payload.stairId);
+      if (!original) return;
+
+      const newId = `${payload.stairId}-copy-${Date.now()}`;
+      const clone = {
+        ...original,
+        id: newId,
+        identifier: newId,
+        // Offset position for clones
+        x: original.x + 20,
+        y: original.y + 20,
+      };
+
+      this.furniture.push(clone);
+      console.log('[FurnitureRenderer] duplicated stair created:', clone);
+      
+      // Re-render all furniture
+      this.drawAll();
+      
+      // Flash highlight the new stair after rendering completes
+      setTimeout(() => {
+        const newGroup = this.konvaGroup.findOne(`#${clone.identifier}`) as Konva.Group;
+        if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
+      }, 100);
+    });
   }
 
   private setupStairImageLoadListener(): void {
@@ -520,5 +561,59 @@ export class FurnitureRenderer {
       top: mousePos.y,
       left: mousePos.x,
     });
+  }
+
+  // [ADD] (lý do thay đổi: xử lý thay đổi z-order cho stair tương tự như door)
+  // Chức năng: xử lý thay đổi thứ tự z-index (bring to front hoặc send to back) cho stair
+  // Lý do: cung cấp tính năng bring/send cho stair để người dùng có thể điều chỉnh thứ tự hiển thị
+  private _handleStairZOrderChange(stairId: string, action: 'front' | 'back'): void {
+    const stairGroup = this.konvaGroup.findOne(`#${stairId}`) as Konva.Group;
+    if (!stairGroup) return;
+
+    // Di chuyển theo z-order dựa trên action
+    if (action === 'front') {
+      stairGroup.moveToTop();
+    } else {
+      stairGroup.moveToBottom();
+    }
+
+    // Redraw layer để hiển thị thay đổi
+    stairGroup.getLayer()?.batchDraw();
+
+    // [ADD] (lý do: cung cấp phản hồi trực quan cho người dùng)
+    // Highlight màu xanh cho bring to front, màu cam cho send to back
+    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
+    this._flashStairHighlight(stairGroup, highlightColor);
+  }
+
+  // [ADD] (lý do thay đổi: hiệu ứng trực quan cho stair khi Bring/Send)
+  // Chức năng: tạo hiệu ứng flash highlight ngắn để người dùng thấy kết quả action
+  // Lý do: cung cấp phản hồi visual cho các hành động z-order của stair
+  private _flashStairHighlight(target: Konva.Group, color: string): void {
+    const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
+    const overlay = new Konva.Rect({
+      x: bbox.x - 6,
+      y: bbox.y - 6,
+      width: bbox.width + 12,
+      height: bbox.height + 12,
+      stroke: color,
+      strokeWidth: 3,
+      dash: [8, 6],
+      listening: false,
+      opacity: 0.9,
+      name: 'stair-flash-overlay',
+    });
+    // Đặt overlay trên cùng của layer để dễ thấy
+    target.getLayer()?.add(overlay);
+    target.getLayer()?.batchDraw();
+
+    // Tạo fade-out nhanh rồi tự xóa
+    const tween = new Konva.Tween({
+      node: overlay,
+      duration: 0.6,
+      opacity: 0,
+      onFinish: () => overlay.destroy(),
+    });
+    tween.play();
   }
 }
