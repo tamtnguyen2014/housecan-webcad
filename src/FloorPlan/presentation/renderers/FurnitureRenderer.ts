@@ -36,6 +36,8 @@ export class FurnitureRenderer {
   private scale: number
   private furniture: FurnitureData[] = [] // All furniture including stairs, bims, pillars
   private defaultImagePath: string | null = null
+  private transformer: Konva.Transformer | null = null
+  private selectedId: string | null = null
 
   constructor(group: Konva.Group, eventBus: EventBus, scale: number, imagePath?: string) {
     this.konvaGroup = group
@@ -55,6 +57,9 @@ export class FurnitureRenderer {
    */
   drawAll(): void {
     // console.log('🛋️ [DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
+    
+    // Clear transformer before clearing furniture (will be recreated if selected)
+    this.destroyTransformer()
     
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group')
@@ -78,6 +83,12 @@ export class FurnitureRenderer {
       this.drawFurnitureItem(item)
     })
     console.log('🛋️ [DRAWALL] konvaGroup:', this.konvaGroup)
+    
+    // Recreate transformer if furniture was selected before redraw
+    if (this.selectedId) {
+      this.updateTransformer(this.selectedId)
+    }
+    
     // Batch draw
     this.konvaGroup.getLayer()?.batchDraw()
   }
@@ -173,16 +184,33 @@ export class FurnitureRenderer {
         return
     }
 
-    // Set common attributes
+    // Store initial position from data (similar to how room uses roomData.transform)
+    const initialX = furnitureData.x || 0
+    const initialY = furnitureData.y || 0
+    // Convert to Konva coordinates (divide by scale, flip Y)
+    const initialKonvaX = initialX / 100
+    const initialKonvaY = -initialY / 100
+
+    // Set common attributes - same as room (no dragDistance, use Konva default ~3px)
     group.setAttrs({
       id: itemId,
       listening: true,
       draggable: true
     })
 
+    // Track drag start - similar to room logic
+    group.on('dragstart', (e) => {
+      e.cancelBubble = true
+    })
+
     // Add click handler - use unified furniture-selected event for all types
     group.on('click', (e) => {
       e.evt.stopPropagation()
+      
+      // Update transformer when furniture is selected
+      if (itemId) {
+        this.updateTransformer(itemId)
+      }
       
       // Emit unified furniture-selected event with type in payload
       this.eventBus.emit('furniture-selected', {
@@ -192,9 +220,26 @@ export class FurnitureRenderer {
     })
 
     // Add dragend handler - use unified furniture-dragged event for all types
-    group.on('dragend', () => {
-      const newX = group.x() * 100
-      const newY = -group.y() * 100
+    // Same logic as room: calculate delta and check if moved
+    group.on('dragend', (e) => {
+      e.cancelBubble = true
+      
+      const finalPos = group.position()
+      
+      // Calculate delta (change from initial position) - same as room logic
+      const delta = {
+        x: finalPos.x - initialKonvaX,
+        y: finalPos.y - initialKonvaY
+      }
+
+      // Only emit if drag actually occurred (same check as room)
+      if (Math.abs(delta.x) < 0.01 && Math.abs(delta.y) < 0.01) {
+        return // No drag occurred, just a click
+      }
+
+      // Convert to model coordinates (same as room)
+      const newX = finalPos.x * 100
+      const newY = -finalPos.y * 100
       
       // Emit unified furniture-dragged event for all furniture types
       this.eventBus.emit('furniture-dragged', {
@@ -227,5 +272,63 @@ export class FurnitureRenderer {
    */
   public getImagePath(): string | null {
     return this.defaultImagePath
+  }
+
+  /**
+   * Update transformer - add selection box when furniture is selected
+   * Similar to room transformer logic
+   * For doors: only show bottom-left and bottom-right anchors
+   */
+  private updateTransformer(furnitureId: string | null): void {
+    this.destroyTransformer()
+    
+    if (furnitureId) {
+      this.selectedId = furnitureId
+      const furnitureGroup = this.konvaGroup.findOne(`#${furnitureId}`) as Konva.Group
+      
+      if (furnitureGroup) {
+        // Check if this is a door by checking the group name
+        const groupName = furnitureGroup.name() || ''
+        const isDoor = groupName.includes('door') && groupName.endsWith('-group')
+        
+        // Configure transformer based on furniture type
+        const transformerConfig: any = {
+          nodes: [furnitureGroup],
+          keepRatio: false,
+          borderDash: [3, 3],
+          rotateEnabled: false,
+          centeredScaling: false,
+        }
+        
+        // For doors: only enable bottom-left and bottom-right anchors
+        if (isDoor) {
+          transformerConfig.enabledAnchors = ['bottom-left', 'bottom-right']
+        }
+        
+        this.transformer = new Konva.Transformer(transformerConfig)
+        
+        this.konvaGroup.getLayer()?.add(this.transformer)
+        this.konvaGroup.getLayer()?.batchDraw()
+      }
+    } else {
+      this.selectedId = null
+    }
+  }
+
+  /**
+   * Destroy transformer
+   */
+  private destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy()
+      this.transformer = null
+    }
+  }
+
+  /**
+   * Clear selection - called when furniture is deselected
+   */
+  public clearSelection(): void {
+    this.updateTransformer(null)
   }
 }
