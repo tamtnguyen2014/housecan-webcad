@@ -205,6 +205,28 @@ const Page2D = () => {
       viewerRef.current.render(true);
     };
 
+    const handleDoorCreated = (payload: any) => {
+      console.log('🚪 Door created:', payload);
+      
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Extract door data from payload
+      const doorData = payload.element;
+      if (!doorData) return;
+      console.log('doorData', doorData);
+      
+      // Add door to FloorPlan model (adds to openings array)
+      currentFloorPlan.addOpening(doorData);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+    };
+
     // Listen for selection changes
     type SelectionChangedPayload = { elementId: string | null; elementType: 'room' | 'door' | 'stair' | null };
     const handleSelectionChanged = (payload: SelectionChangedPayload) => {
@@ -259,6 +281,7 @@ const Page2D = () => {
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
     eventBus.on('stair-created', handleStairCreated);
+    eventBus.on('door-created', handleDoorCreated);
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     
@@ -289,6 +312,7 @@ const Page2D = () => {
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
       eventBus.off('stair-created', handleStairCreated);
+      eventBus.off('door-created', handleDoorCreated);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('opening-context-menu', handleDoorContextMenu);

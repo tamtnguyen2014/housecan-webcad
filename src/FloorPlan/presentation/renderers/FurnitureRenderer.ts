@@ -2,7 +2,7 @@ import Konva from 'konva'
 import { ViewerConfig } from '../../constants/ViewerConfig'
 import { MathUtils } from '../../utils/MathUtils'
 import { EventBus } from '../../core/EventBus'
-import { createBimGroup, createPillarGroup, createWallGroup, createGroup } from '../drawing/DrawingHelper'
+import { createBimGroup, createPillarGroup, createWallGroup, createGroup, createDoorGroup } from '../drawing/DrawingHelper'
 
 interface StairData {
   id?: string
@@ -104,12 +104,14 @@ export class FurnitureRenderer {
     const existingPillars = this.konvaGroup.find('.pillar-group')
     const existingStairs = this.konvaGroup.find('.stair-group')
     const existingWalls = this.konvaGroup.find('.wall-group')
+    const existingDoors = this.konvaGroup.find('.door-group')
     existingBims.forEach(node => node.destroy())
     existingPillars.forEach(node => node.destroy())
     existingStairs.forEach(node => node.destroy())
     existingWalls.forEach(node => node.destroy())
+    existingDoors.forEach(node => node.destroy())
 
-    // Draw all furniture (stairs, bims, pillars, walls)
+    // Draw all furniture (stairs, bims, pillars, walls, doors)
     this.furniture.forEach((item) => {
       if (item.type === 'stair') {
         this.drawStair(item as StairData)
@@ -120,6 +122,8 @@ export class FurnitureRenderer {
       } else if (item.type === 'wall') {
         console.log('🧱 [WALL RENDER] Calling drawWall for item:', item)
         this.drawWall(item)
+      } else if (item.type === 'door') {
+        this.drawDoor(item)
       }
     })
     console.log('🛋️ [DRAWALL] konvaGroup:', this.konvaGroup)
@@ -252,6 +256,48 @@ export class FurnitureRenderer {
 
     this.konvaGroup.add(wallGroup)
     console.log('🧱 [WALL RENDER] Wall group added to konvaGroup. Children count:', this.konvaGroup.children.length)
+  }
+
+  /**
+   * Draw a single Door
+   */
+  private drawDoor(door: FurnitureData): void {
+    const width = door.width || 50
+    const height = door.height || 10
+    const doorType = (door as any).doorType || 'door_western_single_hinged'
+    
+    const doorGroup = createDoorGroup({
+      x: door.x || 0,
+      y: door.y || 0,
+      width,
+      height,
+      type: doorType,
+      scale: this.scale
+    })
+
+    doorGroup.setAttrs({
+      id: door.identifier || door.id,
+      listening: true,
+      draggable: true
+    })
+
+    // Add event handlers
+    doorGroup.on('click', (e) => {
+      e.evt.stopPropagation()
+      this.eventBus.emit('door-selected', door.identifier || door.id)
+    })
+
+    doorGroup.on('dragend', () => {
+      const newX = doorGroup.x() * 100
+      const newY = -doorGroup.y() * 100
+      this.eventBus.emit('door-dragged', {
+        id: door.identifier || door.id,
+        x: newX,
+        y: newY
+      })
+    })
+
+    this.konvaGroup.add(doorGroup)
   }
 
   /**

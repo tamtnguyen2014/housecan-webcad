@@ -858,10 +858,7 @@ export class FloorPlanViewer {
         this.scale
       )
 
-      // Listen for door created events (ensure once)
-      this.eventBus.on('door-created', (payload: any) => {
-        this.handleDoorCreated(payload)
-      })
+      // Door creation is now handled in page.tsx to add door to FloorPlan model
     }
 
     // Disable room drawing if active
@@ -1066,15 +1063,6 @@ export class FloorPlanViewer {
   }
 
 
-  /**
-   * Handle door created event
-   */
-  private handleDoorCreated(payload: any): void {
-    // console.log('FloorPlanViewer: Door created event received', payload)
-
-    // Re-render to show the new door
-    this.render(true)
-  }
 
   // ========== STAIR DRAWING METHODS ==========
 
