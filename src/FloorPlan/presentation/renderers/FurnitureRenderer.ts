@@ -158,7 +158,7 @@ export class FurnitureRenderer {
     bimGroup.on('dragend', () => {
       const newX = bimGroup.x() * 100
       const newY = -bimGroup.y() * 100
-      this.eventBus.emit('bim-dragged', {
+      this.eventBus.emit('equipment-dragged', {
         id: bim.identifier || bim.id,
         x: newX,
         y: newY
@@ -194,7 +194,7 @@ export class FurnitureRenderer {
     pillarGroup.on('dragend', () => {
       const newX = pillarGroup.x() * 100
       const newY = -pillarGroup.y() * 100
-      this.eventBus.emit('pillar-dragged', {
+      this.eventBus.emit('equipment-dragged', {
         id: pillar.identifier || pillar.id,
         x: newX,
         y: newY
@@ -247,7 +247,7 @@ export class FurnitureRenderer {
     wallGroup.on('dragend', () => {
       const newX = wallGroup.x() * 100
       const newY = -wallGroup.y() * 100
-      this.eventBus.emit('wall-dragged', {
+      this.eventBus.emit('equipment-dragged', {
         id: wall.identifier || wall.id,
         x: newX,
         y: newY

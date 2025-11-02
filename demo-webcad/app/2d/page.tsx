@@ -316,66 +316,65 @@ const Page2D = () => {
       }
     };
 
-    const handleBimDragged = (payload: { id: string; x: number; y: number }) => {
-      console.log('🏗️ BIM dragged:', payload);
+    const handleEquipmentDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🔧 Equipment dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Find and update BIM position in FloorPlan model
-      const bim = currentFloorPlan.bims.find(
-        (b: any) => b.identifier === payload.id || b.id === payload.id
+      // First, find the equipment in furniture list to get its type
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      const furnitureItem = flattenedData.furniture.find(
+        (item: any) => (item.identifier === payload.id || item.id === payload.id) &&
+          (item.type === 'bim' || item.type === 'pillar' || item.type === 'wall')
       );
-      if (bim) {
-        bim.x = payload.x;
-        bim.y = payload.y;
-        // Reload data from updated FloorPlan model and render
-        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-        viewerRef.current.loadData(
-          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-        );
-        viewerRef.current.render(true);
+      
+      if (!furnitureItem) {
+        console.warn('Equipment not found in furniture list:', payload.id);
+        return;
       }
-    };
-
-    const handlePillarDragged = (payload: { id: string; x: number; y: number }) => {
-      console.log('🏛️ Pillar dragged:', payload);
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Find and update pillar position in FloorPlan model
-      const pillar = currentFloorPlan.pillars.find(
-        (p: any) => p.identifier === payload.id || p.id === payload.id
-      );
-      if (pillar) {
-        pillar.x = payload.x;
-        pillar.y = payload.y;
-        // Reload data from updated FloorPlan model and render
-        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-        viewerRef.current.loadData(
-          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      // Find and update position in the corresponding FloorPlan model array
+      const equipmentType = furnitureItem.type;
+      let found = false;
+      
+      if (equipmentType === 'bim') {
+        const bim = currentFloorPlan.bims.find(
+          (b: any) => b.identifier === payload.id || b.id === payload.id
         );
-        viewerRef.current.render(true);
+        if (bim) {
+          bim.x = payload.x;
+          bim.y = payload.y;
+          found = true;
+        }
+      } else if (equipmentType === 'pillar') {
+        const pillar = currentFloorPlan.pillars.find(
+          (p: any) => p.identifier === payload.id || p.id === payload.id
+        );
+        if (pillar) {
+          pillar.x = payload.x;
+          pillar.y = payload.y;
+          found = true;
+        }
+      } else if (equipmentType === 'wall') {
+        const wall = currentFloorPlan.walls.find(
+          (w: any) => w.identifier === payload.id || w.id === payload.id
+        );
+        if (wall) {
+          wall.x = payload.x;
+          wall.y = payload.y;
+          found = true;
+        }
       }
-    };
-
-    const handleWallDragged = (payload: { id: string; x: number; y: number }) => {
-      console.log('🧱 Wall dragged:', payload);
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Find and update wall position in FloorPlan model
-      const wall = currentFloorPlan.walls.find(
-        (w: any) => w.identifier === payload.id || w.id === payload.id
-      );
-      if (wall) {
-        wall.x = payload.x;
-        wall.y = payload.y;
+      if (found) {
         // Reload data from updated FloorPlan model and render
-        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
         viewerRef.current.loadData(
-          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         viewerRef.current.render(true);
+      } else {
+        console.warn(`Equipment ${payload.id} not found in ${equipmentType} array`);
       }
     };
 
@@ -460,9 +459,7 @@ const Page2D = () => {
     eventBus.on('pillar-created', handlePillarCreated);
     eventBus.on('wall-created', handleWallCreated);
     eventBus.on('stair-dragged', handleStairDragged);
-    eventBus.on('bim-dragged', handleBimDragged);
-    eventBus.on('pillar-dragged', handlePillarDragged);
-    eventBus.on('wall-dragged', handleWallDragged);
+    eventBus.on('equipment-dragged', handleEquipmentDragged);
     eventBus.on('door-dragged', handleDoorDragged);
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
@@ -499,9 +496,7 @@ const Page2D = () => {
       eventBus.off('pillar-created', handlePillarCreated);
       eventBus.off('wall-created', handleWallCreated);
       eventBus.off('stair-dragged', handleStairDragged);
-      eventBus.off('bim-dragged', handleBimDragged);
-      eventBus.off('pillar-dragged', handlePillarDragged);
-      eventBus.off('wall-dragged', handleWallDragged);
+      eventBus.off('equipment-dragged', handleEquipmentDragged);
       eventBus.off('door-dragged', handleDoorDragged);
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('room-context-menu', handleRoomContextMenu);
