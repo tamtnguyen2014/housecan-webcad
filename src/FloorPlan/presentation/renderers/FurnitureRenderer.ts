@@ -38,6 +38,8 @@ export class FurnitureRenderer {
   private defaultImagePath: string | null = null
   private transformer: Konva.Transformer | null = null
   private selectedId: string | null = null
+  // Note: Using single selectedId (not Set) because furniture doesn't need multi-select yet
+  // OpeningRenderer uses Set for multi-select support
 
   constructor(group: Konva.Group, eventBus: EventBus, scale: number, imagePath?: string) {
     this.konvaGroup = group
@@ -241,58 +243,22 @@ export class FurnitureRenderer {
       draggable: true
     })
 
-    // Track drag start - same as room logic
-    group.on('dragstart', (e) => {
-      e.cancelBubble = true
-      // Note: Room also checks if item is selected and selects it if not
-      // But furniture selection is handled by page.tsx, so we just cancel bubble
-    })
-
-    // Add click handler - use unified furniture-selected event for all types
-    group.on('click', (e) => {
-      e.evt.stopPropagation()
-      
-      // Update transformer when furniture is selected
-      if (itemId) {
-        this.updateTransformer(itemId)
-      }
-      
-      // Emit unified furniture-selected event with type in payload
-      this.eventBus.emit('furniture-selected', {
-        id: itemId,
-        type: itemType
-      })
-    })
-
-    // Add dragend handler - use unified furniture-dragged event for all types
-    // Same logic as room: calculate delta from finalPos (not relative)
-    group.on('dragend', (e) => {
-      e.cancelBubble = true
-      
-      const finalPos = group.position()
-      
-      // Calculate delta - same as room logic (from finalPos, not relative to initial)
-      const delta = {
-        x: finalPos.x,
-        y: -finalPos.y
-      }
-
-      // Only emit if drag actually occurred (same check as room)
-      if (delta.x === 0 && delta.y === 0) {
-        return // No drag occurred, just a click
-      }
-
-      // Convert to model coordinates (same as room)
-      const newX = finalPos.x * 100
-      const newY = -finalPos.y * 100
-      
-      // Emit unified furniture-dragged event for all furniture types
-      this.eventBus.emit('furniture-dragged', {
-        id: itemId,
-        x: newX,
-        y: newY
-      })
-    })
+    // Add event listeners to group - same pattern as OpeningRenderer
+    group.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
+      this.handleClick(e, furnitureData)
+    )
+    group.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) =>
+      this.handleDragStart(e, furnitureData)
+    )
+    group.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) =>
+      this.handleDragMove(e)
+    )
+    group.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
+      this.handleDragEnd(e, furnitureData)
+    )
+    group.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+      this.handleContextMenu(e, furnitureData)
+    )
 
     this.konvaGroup.add(group)
   }
@@ -375,5 +341,116 @@ export class FurnitureRenderer {
    */
   public clearSelection(): void {
     this.updateTransformer(null)
+  }
+
+  /**
+   * Handle click event - simple logic: always select and emit event
+   */
+  private handleClick(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    furnitureData: FurnitureData | StairData
+  ): void {
+    e.cancelBubble = true
+    e.evt.stopPropagation()
+
+    const itemId = furnitureData.identifier || furnitureData.id
+    const itemType = furnitureData.type
+
+    // Update transformer when furniture is selected
+    if (itemId) {
+      this.updateTransformer(itemId)
+    }
+
+    // Emit unified furniture-selected event with type in payload
+    this.eventBus.emit('furniture-selected', {
+      id: itemId,
+      type: itemType
+    })
+  }
+
+  /**
+   * Handle drag start event - similar to OpeningRenderer
+   */
+  private handleDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    furnitureData: FurnitureData | StairData
+  ): void {
+    e.cancelBubble = true
+    // Note: Room also checks if item is selected and selects it if not
+    // But furniture selection is handled by page.tsx, so we just cancel bubble
+  }
+
+  /**
+   * Handle drag move event - similar to OpeningRenderer
+   */
+  private handleDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
+    // Can add logic here if needed (e.g., sync multiple selected items like Room)
+  }
+
+  /**
+   * Handle drag end event - similar to OpeningRenderer
+   */
+  private handleDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    furnitureData: FurnitureData | StairData
+  ): void {
+    e.cancelBubble = true
+
+    const group = e.target as Konva.Group
+    const itemId = furnitureData.identifier || furnitureData.id
+    const finalPos = group.position()
+
+    // Calculate delta - same as room logic (from finalPos, not relative to initial)
+    const delta = {
+      x: finalPos.x,
+      y: -finalPos.y
+    }
+
+    // Only emit if drag actually occurred (same check as room)
+    if (delta.x === 0 && delta.y === 0) {
+      return // No drag occurred, just a click
+    }
+
+    // Convert to model coordinates (same as room)
+    const newX = finalPos.x * 100
+    const newY = -finalPos.y * 100
+
+    // Emit unified furniture-dragged event for all furniture types
+    this.eventBus.emit('furniture-dragged', {
+      id: itemId,
+      x: newX,
+      y: newY
+    })
+  }
+
+  /**
+   * Handle context menu event - similar to OpeningRenderer
+   */
+  private handleContextMenu(
+    e: Konva.KonvaEventObject<PointerEvent>,
+    furnitureData: FurnitureData | StairData
+  ): void {
+    e.evt.preventDefault()
+    e.cancelBubble = true
+
+    const stage = this.konvaGroup.getStage()
+    if (!stage) return
+
+    const containerRect = stage.container().getBoundingClientRect()
+    const mousePos = {
+      x: e.evt.clientX - containerRect.left,
+      y: e.evt.clientY - containerRect.top,
+    }
+
+    const itemId = furnitureData.identifier || furnitureData.id
+    const itemType = furnitureData.type
+
+    this.eventBus.emit('furniture-context-menu', {
+      id: itemId,
+      type: itemType,
+      furnitureData: furnitureData,
+      top: mousePos.y,
+      left: mousePos.x,
+    })
   }
 }
