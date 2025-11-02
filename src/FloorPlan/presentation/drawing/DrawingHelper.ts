@@ -295,6 +295,15 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       // Update group y position to account for baseHeight
       // group.y(scaledY - baseHeight)
       
+      // Emit event to notify that image has loaded so transformer can be updated
+      const stage = group.getStage()
+      if (stage) {
+        const customEvent = new CustomEvent('stair-image-loaded', {
+          detail: { identifier, group }
+        })
+        stage.content?.dispatchEvent(customEvent)
+      }
+      
       group.getLayer()?.batchDraw()
     }
     img.onerror = () => {

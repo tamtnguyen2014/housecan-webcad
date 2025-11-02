@@ -44,6 +44,33 @@ export class FurnitureRenderer {
     this.eventBus = eventBus
     this.scale = scale
     this.defaultImagePath = imagePath || null
+    
+    // Listen for stair image loaded event to update transformer if stair is selected
+    this.setupStairImageLoadListener()
+  }
+
+  private setupStairImageLoadListener(): void {
+    const layer = this.konvaGroup.getLayer()
+    if (!layer) return
+    
+    const stage = layer.getStage()
+    if (!stage || !stage.content) return
+    
+    // Listen for custom event when stair image loads
+    const handleStairImageLoaded = (e: Event) => {
+      const customEvent = e as CustomEvent
+      const { identifier } = customEvent.detail
+      
+      // If this stair is currently selected, update transformer to correct size
+      if (this.selectedId === identifier) {
+        // Small delay to ensure group is updated
+        setTimeout(() => {
+          this.updateTransformer(this.selectedId)
+        }, 10)
+      }
+    }
+    
+    stage.content.addEventListener('stair-image-loaded', handleStairImageLoaded)
   }
 
   /**
@@ -86,7 +113,30 @@ export class FurnitureRenderer {
     
     // Recreate transformer if furniture was selected before redraw
     if (this.selectedId) {
-      this.updateTransformer(this.selectedId)
+      const selectedGroup = this.konvaGroup.findOne(`#${this.selectedId}`) as Konva.Group
+      const isStair = selectedGroup?.name() === 'stair-group'
+      
+      if (isStair) {
+        // For stairs: delay transformer recreation to allow image to load first
+        // Check if image has already loaded (no temp rect)
+        const hasTempRect = selectedGroup?.findOne('.stair-rect-temp')
+        if (hasTempRect) {
+          // Image not loaded yet, wait for it to load (will be handled by event listener)
+          // Also set a timeout as fallback
+          const currentSelectedId = this.selectedId
+          setTimeout(() => {
+            if (this.selectedId === currentSelectedId) { // Still selected
+              this.updateTransformer(this.selectedId)
+            }
+          }, 200)
+        } else {
+          // Image already loaded, recreate transformer immediately
+          this.updateTransformer(this.selectedId)
+        }
+      } else {
+        // For other furniture: recreate transformer immediately
+        this.updateTransformer(this.selectedId)
+      }
     }
     
     // Batch draw
@@ -184,13 +234,6 @@ export class FurnitureRenderer {
         return
     }
 
-    // Store initial position from data (similar to how room uses roomData.transform)
-    const initialX = furnitureData.x || 0
-    const initialY = furnitureData.y || 0
-    // Convert to Konva coordinates (divide by scale, flip Y)
-    const initialKonvaX = initialX / 100
-    const initialKonvaY = -initialY / 100
-
     // Set common attributes - same as room (no dragDistance, use Konva default ~3px)
     group.setAttrs({
       id: itemId,
@@ -198,9 +241,11 @@ export class FurnitureRenderer {
       draggable: true
     })
 
-    // Track drag start - similar to room logic
+    // Track drag start - same as room logic
     group.on('dragstart', (e) => {
       e.cancelBubble = true
+      // Note: Room also checks if item is selected and selects it if not
+      // But furniture selection is handled by page.tsx, so we just cancel bubble
     })
 
     // Add click handler - use unified furniture-selected event for all types
@@ -220,20 +265,20 @@ export class FurnitureRenderer {
     })
 
     // Add dragend handler - use unified furniture-dragged event for all types
-    // Same logic as room: calculate delta and check if moved
+    // Same logic as room: calculate delta from finalPos (not relative)
     group.on('dragend', (e) => {
       e.cancelBubble = true
       
       const finalPos = group.position()
       
-      // Calculate delta (change from initial position) - same as room logic
+      // Calculate delta - same as room logic (from finalPos, not relative to initial)
       const delta = {
-        x: finalPos.x - initialKonvaX,
-        y: finalPos.y - initialKonvaY
+        x: finalPos.x,
+        y: -finalPos.y
       }
 
       // Only emit if drag actually occurred (same check as room)
-      if (Math.abs(delta.x) < 0.01 && Math.abs(delta.y) < 0.01) {
+      if (delta.x === 0 && delta.y === 0) {
         return // No drag occurred, just a click
       }
 
