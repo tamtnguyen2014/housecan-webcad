@@ -15,6 +15,7 @@ import { BaseRenderer } from './BaseRenderer';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
+import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -136,14 +137,26 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   /**
-   * Get room color based on room name/type
+   * Get room color based on room key or name
+   * Priority: room.key > room.name
    * For duplicated rooms (ending with _copy), use the original room's color
    */
-  private getRoomColor(roomName: string): string | null {
+  private getRoomColor(room: { key?: string; name: string }): string | null {
+    // Priority 1: Try to get color from room.key
+    if (room.key) {
+      console.log(`[GET ROOM COLOR] Trying to get color from key: ${room.key}`);
+      const colorFromKey = getRoomTypeColor(room.key);
+      console.log(`[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`);
+      if (colorFromKey) return colorFromKey;
+    } else {
+      console.log(`[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`);
+    }
+
+    // Priority 2: Fallback to room.name (for backward compatibility)
     // Nếu phòng có tên kết thúc bằng "_copy", lấy màu từ tên gốc
-    let baseRoomName = roomName;
-    if (roomName.endsWith('_copy')) {
-      baseRoomName = roomName.replace('_copy', '');
+    let baseRoomName = room.name;
+    if (room.name.endsWith('_copy')) {
+      baseRoomName = room.name.replace('_copy', '');
     }
 
     const roomColors: Record<string, string> = {
@@ -172,7 +185,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       Other: '#f5f5f5', // Light Gray - Khác
     };
 
-    return roomColors[baseRoomName] || null;
+    const colorFromName = roomColors[baseRoomName] || null;
+    console.log(`[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`);
+    return colorFromName;
   }
 
   private drawSingleRoom(room: RoomData): void {
@@ -183,9 +198,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
-    // Determine room color based on room name/type
-    const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE;
-
+    // Determine room color based on room key or name
+    const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
+    
+    // Log room color for debugging
+    console.log(`[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`);
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,

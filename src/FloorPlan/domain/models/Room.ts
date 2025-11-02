@@ -8,6 +8,7 @@ import { MathUtils } from '../../utils/MathUtils';
 export class Room {
   id: string;
   name: string;
+  key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   story: string;
   status: RoomStatus;
   walls: Wall[];
@@ -23,6 +24,7 @@ export class Room {
     this.id = uuidv4();
     // Check if data.name exists first, then fallback to sections
     this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
+    this.key = data.key; // Save room key for color mapping
     this.story = data.story || '';
     this.status = 'active';
     this.rotation = rotation;

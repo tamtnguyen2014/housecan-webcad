@@ -490,6 +490,7 @@ export class FloorPlan {
         flattenedData.rooms.push({
           id: room.id,
           name: room.name,
+          key: room.key, // Include room key for color mapping
           status: room.status,
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
             x: p.x,

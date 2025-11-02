@@ -126,6 +126,7 @@ function convertToRawRoomData(polygon: Point[], roomType?: any): any {
     parentIdentifier: null,
     transform: transformArray,
     name: roomType?.name || 'New Room',
+    key: roomType?.key || undefined, // Save room key for color mapping
     floors: [
       {
         identifier: `floor_${Date.now()}`,
@@ -180,4 +181,41 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
   }
 
   return walls;
+}
+
+/**
+ * Room type color mapping based on key
+ * Maps room keys from SidebarLeft to background colors
+ */
+export const ROOM_TYPE_COLOR_MAP: Record<string, string> = {
+  bedroom: '#e3f2fd', // Light Blue - 洋室
+  japanese: '#e8f5e8', // Light Green - 和室
+  entrance: '#e1f5fe', // Light Cyan - 玄関
+  porch: '#f3e5f5', // Light Purple - ポーチ
+  garage: '#efebe9', // Light Brown - ガレージ
+  living: '#fff9c4', // Light Yellow - リビング
+  dining: '#fff8e1', // Light Cream - ダイニング
+  kitchen: '#fff3e0', // Light Orange - キッチン
+  living_dining: '#d4edda', // Light Mint - リビングダイニング
+  living_dining_kitchen: '#ffeaa7', // Light Gold - LDK
+  bathroom: '#c8e6c9', // Light Green 2 - 浴室
+  toilet: '#a5d6a7', // Medium Light Green - トイレ
+  washroom: '#e0f2f1', // Light Teal - 洗面所
+  corridor: '#f5f5f5', // Light Gray - 廊下
+  balcony: '#bbdefb', // Medium Light Blue - バルコニー
+  tokonoma: '#fff59d', // Light Amber - 床の間
+  engawa: '#e1bee7', // Medium Light Purple - 縁側
+  loft: '#fce4ec', // Light Pink - 吹き抜け
+  storage: '#e0e0e0', // Medium Light Gray - 収納
+  earth_floor: '#d7ccc8', // Medium Light Brown - 土間
+};
+
+/**
+ * Get room color based on room key
+ * @param roomKey - The room key (e.g., 'bedroom', 'kitchen', etc.)
+ * @returns Color string or null if not found
+ */
+export function getRoomTypeColor(roomKey: string | undefined): string | null {
+  if (!roomKey) return null;
+  return ROOM_TYPE_COLOR_MAP[roomKey.toLowerCase()] || null;
 }
