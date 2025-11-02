@@ -180,50 +180,28 @@ export class FurnitureRenderer {
       draggable: true
     })
 
-    // Add click handler
+    // Add click handler - use unified furniture-selected event for all types
     group.on('click', (e) => {
       e.evt.stopPropagation()
       
-      // Emit different events based on type
-      if (itemType === 'stair') {
-        this.eventBus.emit('stair-selected', itemId)
-      } else if (itemType === 'bim') {
-        this.eventBus.emit('bim-selected', itemId)
-      } else if (itemType === 'pillar') {
-        this.eventBus.emit('pillar-selected', itemId)
-      } else if (itemType === 'wall') {
-        this.eventBus.emit('wall-selected', itemId)
-      } else if (itemType === 'door') {
-        this.eventBus.emit('door-selected', itemId)
-      }
+      // Emit unified furniture-selected event with type in payload
+      this.eventBus.emit('furniture-selected', {
+        id: itemId,
+        type: itemType
+      })
     })
 
-    // Add dragend handler
+    // Add dragend handler - use unified equipment-dragged event for all types
     group.on('dragend', () => {
       const newX = group.x() * 100
       const newY = -group.y() * 100
       
-      // Emit different events based on type
-      if (itemType === 'stair') {
-        this.eventBus.emit('stair-dragged', {
-          id: itemId,
-          x: newX,
-          y: newY
-        })
-      } else if (itemType === 'door') {
-        this.eventBus.emit('door-dragged', {
-          id: itemId,
-          x: newX,
-          y: newY
-        })
-      } else {
-        // All equipment types (bim, pillar, wall) use equipment-dragged
-        this.eventBus.emit('equipment-dragged', {
-          id: itemId,
-          x: newX,
-          y: newY
-        })
-      }
+      // Emit unified equipment-dragged event for all furniture types
+      this.eventBus.emit('equipment-dragged', {
+        id: itemId,
+        x: newX,
+        y: newY
+      })
     })
 
     this.konvaGroup.add(group)
