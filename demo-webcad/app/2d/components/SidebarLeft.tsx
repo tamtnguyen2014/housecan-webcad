@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { StairType } from '../../../../src/FloorPlan/types/StairType';
 
 interface SidebarLeftProps {
   onDrawRoom?: (roomType: RoomType | null) => void;
@@ -27,14 +28,6 @@ interface RoomType {
   key: string;
   name: string;
   image: string;
-}
-
-interface StairType {
-  id: number;
-  name: string;
-  image: string;
-  width: number;
-  height: number;
 }
 
 const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) => {
@@ -176,23 +169,23 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
       icon: 'IconSwatchesOutline',
       name: '階段',
       items: [
-        { id: 1, name: '直階段', image: '' },
-        { id: 2, name: '折返し階段', image: '' },
-        { id: 3, name: 'かね折れ階段', image: '' },
-        { id: 4, name: 'らせん階段', image: '' },
-        { id: 5, name: 'Uターン階段', image: '' },
-        { id: 6, name: 'L型階段', image: '' },
-        { id: 7, name: '曲がり階段', image: '' },
-        { id: 8, name: '片持ち階段', image: '' },
-        { id: 9, name: '段違い階段', image: '' },
-        { id: 10, name: '踊り場付き階段', image: '' },
-        { id: 11, name: 'スケルトン階段', image: '' },
-        { id: 12, name: '二方向階段', image: '' },
-        { id: 13, name: 'ストレート階段', image: '' },
-        { id: 14, name: '箱階段', image: '' },
-        { id: 15, name: '交互踏板階段', image: '' },
-        { id: 16, name: '片廻り階段', image: '' },
-        { id: 17, name: '二層吹抜け階段', image: '' },
+        { id: 1, key: 'straight', name: '直階段', imagePath: '/Icon/Stair_PNG/straight_up.png' },
+        { id: 2, key: 'u_turn', name: '折返し階段', imagePath: '/Icon/Stair_PNG/u_turn_up.png' },
+        { id: 3, key: 'l_shaped', name: 'かね折れ階段', imagePath: '/Icon/Stair_PNG/l_shaped_up.png' },
+        { id: 4, key: 'spiral', name: 'らせん階段', imagePath: '' },
+        { id: 5, key: 'u_turn_2', name: 'Uターン階段', imagePath: '' },
+        { id: 6, key: 'l_shaped_2', name: 'L型階段', imagePath: '' },
+        { id: 7, key: 'curved', name: '曲がり階段', imagePath: '' },
+        { id: 8, key: 'cantilever', name: '片持ち階段', imagePath: '' },
+        { id: 9, key: 'split', name: '段違い階段', imagePath: '' },
+        { id: 10, key: 'landing', name: '踊り場付き階段', imagePath: '' },
+        { id: 11, key: 'skeleton', name: 'スケルトン階段', imagePath: '' },
+        { id: 12, key: 'double_direction', name: '二方向階段', imagePath: '' },
+        { id: 13, key: 'straight_2', name: 'ストレート階段', imagePath: '' },
+        { id: 14, key: 'box', name: '箱階段', imagePath: '' },
+        { id: 15, key: 'alternating', name: '交互踏板階段', imagePath: '' },
+        { id: 16, key: 'single_winding', name: '片廻り階段', imagePath: '' },
+        { id: 17, key: 'double_height', name: '二層吹抜け階段', imagePath: '' },
       ],
     },
     {
@@ -339,7 +332,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
   const handleStairClick = (stairType: StairType) => {
     console.log('Stair clicked:', stairType);
     // Toggle: if already selected, deselect it
-    const newStairType = selectedStairType?.id === stairType.id ? null : stairType;
+    const newStairType = selectedStairType?.key === stairType.key ? null : stairType;
     setSelectedStairType(newStairType);
     setSelectedRoomType(null); // Clear room selection
     setSelectedDoorType(null); // Clear door selection
@@ -386,7 +379,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                       const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
                       const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
                       const isDoorSelected = menu.key === 'FITTING' && selectedDoorType?.id === item.id;
-                      const isStairSelected = menu.key === 'STAIR' && selectedStairType?.id === item.id;
+                      const isStairSelected = menu.key === 'STAIR' && selectedStairType?.key === (item as StairType).key;
                       const isSelected = menu.key === 'ROOM' ? isRoomSelected : 
                                         menu.key === 'FITTING' ? isDoorSelected : 
                                         isStairSelected;
@@ -407,18 +400,14 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                             } else if (menu.key === 'FITTING') {
                               handleDoorClick(item as DoorType);
                             } else if (menu.key === 'STAIR') {
-                              handleStairClick({
-                                ...item,
-                                width: 200,  // Default width in pixels
-                                height: 300, // Default height in pixels
-                              } as StairType);
+                              handleStairClick(item as StairType);
                             }
                           }}
                         >
                           <div className='flex flex-col items-center justify-center'>
-                            {item.image && (
+                            {(item as StairType).imagePath && (
                               <img
-                                src={item.image}
+                                src={(item as StairType).imagePath}
                                 alt=''
                                 className='h-[3.8rem]'
                               />

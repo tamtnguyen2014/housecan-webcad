@@ -15,6 +15,7 @@ import {
   Redo,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
+import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -368,13 +369,7 @@ const Page2D = () => {
   };
 
   // Handle stair drawing from sidebar
-  const handleDrawStair = (stairType: { 
-    id: number; 
-    name: string; 
-    image: string;
-    width: number;
-    height: number;
-  } | null) => {
+  const handleDrawStair = (stairType: StairType | null) => {
     console.log('Draw stair:', stairType);
     if (viewerRef.current) {
       if (stairType) {

@@ -316,12 +316,16 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
 // ========= CONFIG FACTORIES =========
 
 export function createStairConfig(stairType: StairType) {
+  // Use default dimensions if width/height not provided
+  const defaultWidth = 200;
+  const defaultHeight = 300;
+  
   return {
     type: 'stair' as const,
     name: stairType.name,
     imagePath: stairType.imagePath,
-    width: stairType.width,
-    height: stairType.height,
+    width: stairType.width || defaultWidth,
+    height: stairType.height || defaultHeight,
     createDataCallback: (pos: Point) => ({
       identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: stairType.name,
