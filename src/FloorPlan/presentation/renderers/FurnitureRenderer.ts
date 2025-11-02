@@ -2,7 +2,7 @@ import Konva from 'konva'
 import { ViewerConfig } from '../../constants/ViewerConfig'
 import { MathUtils } from '../../utils/MathUtils'
 import { EventBus } from '../../core/EventBus'
-import { createBimGroup, createPillarGroup, createWallGroup, createGroup, createDoorGroup } from '../drawing/DrawingHelper'
+import { createGroup, createDoorGroup } from '../drawing/DrawingHelper'
 
 interface StairData {
   id?: string
@@ -50,49 +50,6 @@ export class FurnitureRenderer {
   updateFurniture(furniture: FurnitureData[]): void {
     this.furniture = furniture
   }
-
-  /**
-   * Draw a single Stair
-   */
-  private drawStair(stair: StairData): void {
-    // Get image path from stair data or use default
-    const imagePath = (stair as any).imagePath || this.defaultImagePath    
-    const stairGroup = createGroup({
-      x: stair.x || 0,
-      y: stair.y || 0,
-      type: 'stair',
-      imagePath,
-      scale: this.scale,
-      identifier: stair.identifier,
-      width: 0, // Not used for stair
-      height: 0 // Not used for stair
-    })
-
-    stairGroup.setAttrs({
-      id: stair.identifier || stair.id,
-      listening: true,
-      draggable: true
-    })
-
-    // Add event handlers
-    stairGroup.on('click', (e) => {
-      e.evt.stopPropagation()
-      this.eventBus.emit('stair-selected', stair.identifier || stair.id)
-    })
-
-    stairGroup.on('dragend', () => {
-      const newX = stairGroup.x() * 100
-      const newY = -stairGroup.y() * 100
-      this.eventBus.emit('stair-dragged', {
-        id: stair.identifier || stair.id,
-        x: newX,
-        y: newY
-      })
-    })
-
-    this.konvaGroup.add(stairGroup)
-  }
-
   /**
    * Draw all furniture (stairs, bims, pillars)
    */
@@ -104,27 +61,21 @@ export class FurnitureRenderer {
     const existingPillars = this.konvaGroup.find('.pillar-group')
     const existingStairs = this.konvaGroup.find('.stair-group')
     const existingWalls = this.konvaGroup.find('.wall-group')
-    const existingDoors = this.konvaGroup.find('.door-group')
+    // Door groups have name like "door_western_single_hinged-group", so find all groups with name containing "door" and ending with "-group"
+    const existingDoors = this.konvaGroup.find((node: Konva.Node) => {
+      const name = node.name()
+      return name && name.includes('door') && name.endsWith('-group')
+    })
     existingBims.forEach(node => node.destroy())
     existingPillars.forEach(node => node.destroy())
     existingStairs.forEach(node => node.destroy())
     existingWalls.forEach(node => node.destroy())
-    existingDoors.forEach(node => node.destroy())
+    existingDoors.forEach((node: Konva.Node) => node.destroy())
 
     // Draw all furniture (stairs, bims, pillars, walls, doors)
     this.furniture.forEach((item) => {
-      if (item.type === 'stair') {
-        this.drawStair(item as StairData)
-      } else if (item.type === 'bim') {
-        this.drawBim(item)
-      } else if (item.type === 'pillar') {
-        this.drawPillar(item)
-      } else if (item.type === 'wall') {
-        console.log('🧱 [WALL RENDER] Calling drawWall for item:', item)
-        this.drawWall(item)
-      } else if (item.type === 'door') {
-        this.drawDoor(item)
-      }
+      // Use unified function for all furniture types
+      this.drawFurnitureItem(item)
     })
     console.log('🛋️ [DRAWALL] konvaGroup:', this.konvaGroup)
     // Batch draw
@@ -132,173 +83,152 @@ export class FurnitureRenderer {
   }
 
   /**
-   * Draw a single BIM
+   * Draw a single furniture item (stair, bim, pillar, wall)
+   * Determines which group to create based on furnitureData.type
    */
-  private drawBim(bim: FurnitureData): void {
-    const bimGroup = createBimGroup({
-      x: bim.x || 0,
-      y: bim.y || 0,
-      width: bim.width || 200,
-      height: bim.height || 40,
-      scale: this.scale
-    })
+  private drawFurnitureItem(furnitureData: FurnitureData | StairData): void {
+    const itemId = furnitureData.identifier || furnitureData.id
+    const itemType = furnitureData.type
 
-    bimGroup.setAttrs({
-      id: bim.identifier || bim.id,
+    // Create group based on type
+    let group: Konva.Group
+
+    switch (itemType) {
+      case 'stair': {
+        const stairData = furnitureData as StairData
+        const imagePath = (stairData as any).imagePath || this.defaultImagePath
+        group = createGroup({
+          x: stairData.x || 0,
+          y: stairData.y || 0,
+          type: 'stair',
+          imagePath,
+          scale: this.scale,
+          identifier: stairData.identifier,
+          width: 0, // Not used for stair
+          height: 0 // Not used for stair
+        })
+        break
+      }
+
+      case 'bim': {
+        group = createGroup({
+          x: furnitureData.x || 0,
+          y: furnitureData.y || 0,
+          type: 'bim',
+          width: furnitureData.width || 200,
+          height: furnitureData.height || 40,
+          scale: this.scale
+        })
+        break
+      }
+
+      case 'pillar': {
+        const pillarData = furnitureData as FurnitureData
+        const size = pillarData.size || 50
+        group = createGroup({
+          x: pillarData.x || 0,
+          y: pillarData.y || 0,
+          type: 'pillar',
+          size,
+          width: size, // For createGroup compatibility
+          height: size, // For createGroup compatibility
+          scale: this.scale
+        })
+        break
+      }
+
+      case 'wall': {
+        const width = furnitureData.width || 400
+        const thickness = furnitureData.height || 10 // Using height as thickness
+        group = createGroup({
+          x: furnitureData.x || 0,
+          y: furnitureData.y || 0,
+          type: 'wall',
+          width,
+          thickness,
+          height: thickness, // For createGroup compatibility
+          scale: this.scale
+        })
+        break
+      }
+
+      case 'door': {
+        const doorData = furnitureData as FurnitureData
+        const width = doorData.width || 50
+        const height = doorData.height || 10
+        const doorType = (doorData as any).doorType || 'door_western_single_hinged'
+        group = createDoorGroup({
+          x: doorData.x || 0,
+          y: doorData.y || 0,
+          width,
+          height,
+          type: doorType,
+          scale: this.scale
+        })
+        break
+      }
+
+      default:
+        console.warn(`Unknown furniture type: ${itemType}`)
+        return
+    }
+
+    // Set common attributes
+    group.setAttrs({
+      id: itemId,
       listening: true,
       draggable: true
     })
 
-    // Add event handlers
-    bimGroup.on('click', (e) => {
+    // Add click handler
+    group.on('click', (e) => {
       e.evt.stopPropagation()
-      this.eventBus.emit('bim-selected', bim.identifier || bim.id)
+      
+      // Emit different events based on type
+      if (itemType === 'stair') {
+        this.eventBus.emit('stair-selected', itemId)
+      } else if (itemType === 'bim') {
+        this.eventBus.emit('bim-selected', itemId)
+      } else if (itemType === 'pillar') {
+        this.eventBus.emit('pillar-selected', itemId)
+      } else if (itemType === 'wall') {
+        this.eventBus.emit('wall-selected', itemId)
+      } else if (itemType === 'door') {
+        this.eventBus.emit('door-selected', itemId)
+      }
     })
 
-    bimGroup.on('dragend', () => {
-      const newX = bimGroup.x() * 100
-      const newY = -bimGroup.y() * 100
-      this.eventBus.emit('equipment-dragged', {
-        id: bim.identifier || bim.id,
-        x: newX,
-        y: newY
-      })
+    // Add dragend handler
+    group.on('dragend', () => {
+      const newX = group.x() * 100
+      const newY = -group.y() * 100
+      
+      // Emit different events based on type
+      if (itemType === 'stair') {
+        this.eventBus.emit('stair-dragged', {
+          id: itemId,
+          x: newX,
+          y: newY
+        })
+      } else if (itemType === 'door') {
+        this.eventBus.emit('door-dragged', {
+          id: itemId,
+          x: newX,
+          y: newY
+        })
+      } else {
+        // All equipment types (bim, pillar, wall) use equipment-dragged
+        this.eventBus.emit('equipment-dragged', {
+          id: itemId,
+          x: newX,
+          y: newY
+        })
+      }
     })
 
-    this.konvaGroup.add(bimGroup)
+    this.konvaGroup.add(group)
   }
 
-  /**
-   * Draw a single Pillar
-   */
-  private drawPillar(pillar: FurnitureData): void {
-    const pillarGroup = createPillarGroup({
-      x: pillar.x || 0,
-      y: pillar.y || 0,
-      size: pillar.size || 50,
-      scale: this.scale
-    })
-
-    pillarGroup.setAttrs({
-      id: pillar.identifier || pillar.id,
-      listening: true,
-      draggable: true
-    })
-
-    // Add event handlers
-    pillarGroup.on('click', (e) => {
-      e.evt.stopPropagation()
-      this.eventBus.emit('pillar-selected', pillar.identifier || pillar.id)
-    })
-
-    pillarGroup.on('dragend', () => {
-      const newX = pillarGroup.x() * 100
-      const newY = -pillarGroup.y() * 100
-      this.eventBus.emit('equipment-dragged', {
-        id: pillar.identifier || pillar.id,
-        x: newX,
-        y: newY
-      })
-    })
-
-    this.konvaGroup.add(pillarGroup)
-  }
-
-  /**
-   * Draw a single Wall
-   */
-  private drawWall(wall: FurnitureData): void {
-    console.log('🧱 [WALL RENDER] drawWall called with wall data:', wall)
-    
-    // Extract width and thickness from dimensions or use defaults
-    const width = wall.width || 400
-    const thickness = wall.height || 10  // Using height as thickness
-    
-    console.log('🧱 [WALL RENDER] Creating wall group with:', {
-      x: wall.x || 0,
-      y: wall.y || 0,
-      width,
-      thickness,
-      scale: this.scale
-    })
-    
-    const wallGroup = createWallGroup({
-      x: wall.x || 0,
-      y: wall.y || 0,
-      width,
-      thickness,
-      scale: this.scale
-    })
-
-    console.log('🧱 [WALL RENDER] Wall group created:', wallGroup.getClassName(), wallGroup.id())
-
-    wallGroup.setAttrs({
-      id: wall.identifier || wall.id,
-      listening: true,
-      draggable: true
-    })
-
-    // Add event handlers
-    wallGroup.on('click', (e) => {
-      e.evt.stopPropagation()
-      this.eventBus.emit('wall-selected', wall.identifier || wall.id)
-    })
-
-    wallGroup.on('dragend', () => {
-      const newX = wallGroup.x() * 100
-      const newY = -wallGroup.y() * 100
-      this.eventBus.emit('equipment-dragged', {
-        id: wall.identifier || wall.id,
-        x: newX,
-        y: newY
-      })
-    })
-
-    this.konvaGroup.add(wallGroup)
-    console.log('🧱 [WALL RENDER] Wall group added to konvaGroup. Children count:', this.konvaGroup.children.length)
-  }
-
-  /**
-   * Draw a single Door
-   */
-  private drawDoor(door: FurnitureData): void {
-    const width = door.width || 50
-    const height = door.height || 10
-    const doorType = (door as any).doorType || 'door_western_single_hinged'
-    
-    const doorGroup = createDoorGroup({
-      x: door.x || 0,
-      y: door.y || 0,
-      width,
-      height,
-      type: doorType,
-      scale: this.scale
-    })
-
-    doorGroup.setAttrs({
-      id: door.identifier || door.id,
-      listening: true,
-      draggable: true
-    })
-
-    // Add event handlers
-    doorGroup.on('click', (e) => {
-      e.evt.stopPropagation()
-      this.eventBus.emit('door-selected', door.identifier || door.id)
-    })
-
-    doorGroup.on('dragend', () => {
-      const newX = doorGroup.x() * 100
-      const newY = -doorGroup.y() * 100
-      this.eventBus.emit('door-dragged', {
-        id: door.identifier || door.id,
-        x: newX,
-        y: newY
-      })
-    })
-
-    this.konvaGroup.add(doorGroup)
-  }
 
   /**
    * Get stair group
