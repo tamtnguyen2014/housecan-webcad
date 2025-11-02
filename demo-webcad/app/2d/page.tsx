@@ -361,7 +361,7 @@ const Page2D = () => {
   };
 
   // Handle door drawing from sidebar
-  const handleDrawDoor = (doorType: { id: number; name: string; image: string } | null) => {
+  const handleDrawDoor = (doorType: { id: number; key: string; name: string; image: string } | null) => {
     console.log('Draw door:', doorType);
     if (viewerRef.current) {
       if (doorType) {

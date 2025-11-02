@@ -8,6 +8,7 @@ import { Point } from '../../types';
 import * as THREE from 'three'
 
 export interface DoorType {
+  key: string
   name: string
   width?: number
   height?: number
@@ -34,26 +35,13 @@ export function getDoorDimensions(doorType: DoorType): { width: number; height: 
   return { width: doorType.width || DOOR_DIMENSIONS.default.width, height: doorType.height || DOOR_DIMENSIONS.default.height }
 }
 
-export interface DoorGroupOptions { x: number; y: number; width: number; height: number; type?: 'single'|'double'; scale?: number }
-export interface PillarGroupOptions { x: number; y: number; size: number; scale?: number }
-export interface BimGroupOptions { x: number; y: number; width: number; height: number; scale?: number }
-export interface StairGroupOptions { x: number; y: number; imagePath: string; scale?: number; identifier?: string; listening?: boolean; draggable?: boolean }
-export interface WallGroupOptions { x: number; y: number; width: number; thickness: number; scale?: number }
-
-export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
-  const { x, y, width, height, type = 'single', scale } = options
-  const scaledX = scale ? x / scale : x
-  const scaledY = scale ? -y / scale : -y
-  const group = new Konva.Group({ 
-    x: scaledX, 
-    y: scaledY,
-    scaleX: scale ? 1/scale : 1,
-    scaleY: scale ? -1/scale : 1,
-    // width: width,
-    // height: height,
-    name: type === 'single' ? 'door-single-group' : 'door-double-group', 
-    listening: true })
-  const strokeWidth = 2
+function create_door_western_single_hinged_group(
+  group: Konva.Group,
+  width: number,
+  height: number,
+  strokeWidth: number
+): void {
+  // Create rect
   const rect = new Konva.Rect({ 
     x: 0, 
     y: 0, 
@@ -63,45 +51,106 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
     stroke: '#9ca3af', 
     strokeWidth, 
     listening: true, 
-    name: 'opening-rect' })
+    name: 'opening-rect' 
+  })
   group.add(rect)
-  if (type === 'single') {
-    const doorArc = new Konva.Arc({ 
-      x: width, 
-      y: 0, 
-      innerRadius: 0, 
-      outerRadius: width, 
-      angle: 90,
-      rotation: 180,
-      stroke: '#9ca3af', 
-      strokeWidth, 
-      listening: true })
-    group.add(doorArc)
-  } else {
-    const doorArc1 = new Konva.Arc({ 
-      x: width, 
-      y: 0, 
-      innerRadius: 0, 
-      outerRadius: width / 2, 
-      angle: 90,
-      rotation: 180,
-      stroke: '#9ca3af', 
-      strokeWidth, 
-      listening: true })
-    const doorArc2 = new Konva.Arc({ 
-      x: 0, 
-      y: 0, 
-      innerRadius: 0, 
-      outerRadius: width / 2, 
-      angle: 270,
-      clockwise: true,
-      // rotation: 180,
-      stroke: '#9ca3af', 
-      strokeWidth, 
-      listening: true })
-    group.add(doorArc1)
-    group.add(doorArc2)
+  
+  // Single door: one arc
+  const doorArc = new Konva.Arc({ 
+    x: width, 
+    y: 0, 
+    innerRadius: 0, 
+    outerRadius: width, 
+    angle: 90,
+    rotation: 180,
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true 
+  })
+  group.add(doorArc)
+}
+
+function create_door_western_double_hinged_group(
+  group: Konva.Group,
+  width: number,
+  height: number,
+  strokeWidth: number
+): void {
+  // Create rect
+  const rect = new Konva.Rect({ 
+    x: 0, 
+    y: 0, 
+    width: width, 
+    height: height, 
+    fill: 'rgba(255,0,0,0.2)', 
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true, 
+    name: 'opening-rect' 
+  })
+  group.add(rect)
+  
+  // Double door: two arcs
+  const doorArc1 = new Konva.Arc({ 
+    x: width, 
+    y: 0, 
+    innerRadius: 0, 
+    outerRadius: width / 2, 
+    angle: 90,
+    rotation: 180,
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true 
+  })
+  const doorArc2 = new Konva.Arc({ 
+    x: 0, 
+    y: 0, 
+    innerRadius: 0, 
+    outerRadius: width / 2, 
+    angle: 270,
+    clockwise: true,
+    stroke: '#9ca3af', 
+    strokeWidth, 
+    listening: true 
+  })
+  group.add(doorArc1)
+  group.add(doorArc2)
+}
+export interface DoorGroupOptions { x: number; y: number; width: number; height: number; type?: string; scale?: number }
+export interface PillarGroupOptions { x: number; y: number; size: number; scale?: number }
+export interface BimGroupOptions { x: number; y: number; width: number; height: number; scale?: number }
+export interface StairGroupOptions { x: number; y: number; imagePath: string; scale?: number; identifier?: string; listening?: boolean; draggable?: boolean }
+export interface WallGroupOptions { x: number; y: number; width: number; thickness: number; scale?: number }
+
+export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
+  const { x, y, width, height, type = '', scale } = options
+  const scaledX = scale ? x / scale : x
+  const scaledY = scale ? -y / scale : -y
+  const group = new Konva.Group({ 
+    x: scaledX, 
+    y: scaledY,
+    scaleX: scale ? 1/scale : 1,
+    scaleY: scale ? -1/scale : 1,
+    name: `${type}-group`, 
+    listening: true 
+  })
+  
+  const strokeWidth = 2
+  
+  // Check door type and call appropriate function
+  switch (type) {
+    case 'door_western_single_hinged':
+      create_door_western_single_hinged_group(group, width, height, strokeWidth)
+      break
+    case 'door_western_double_hinged':
+      create_door_western_double_hinged_group(group, width, height, strokeWidth)
+      break
+    default:
+      // For other door types, create double door
+      create_door_western_single_hinged_group(group, width, height, strokeWidth)
+      break
   }
+  
   return group
 }
 
@@ -339,8 +388,6 @@ export function createStairConfig(stairType: StairType) {
 }
 
 export function createDoorConfig(doorType: DoorType) {
-  const nameLower = doorType.name?.toLowerCase() || ''
-  const doorTypeValue: 'single' | 'double' = nameLower.includes('double') ? 'double' : 'single'
   // Use provided width/height if available, otherwise use default dimensions
   const width = doorType.width || getDoorDimensions(doorType).width
   const height = doorType.height || getDoorDimensions(doorType).height
@@ -351,7 +398,7 @@ export function createDoorConfig(doorType: DoorType) {
     width,
     height,
     thickness,
-    doorType: doorTypeValue,
+    doorType: doorType.key,
     createDataCallback: (pos: Point) => ({
       identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: doorType.name,
@@ -363,7 +410,7 @@ export function createDoorConfig(doorType: DoorType) {
       category: { opening: { isOpen: false, swingAngle: 0 } },
       story: '0',
       parentIdentifier: null,
-      doorType: doorTypeValue
+      doorType: doorType.key
     })
   }
 }
