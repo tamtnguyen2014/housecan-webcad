@@ -11,7 +11,7 @@ import { DimensionHelper } from './helpers/DimensionHelper'
 import { ViewerConfig } from '../constants/ViewerConfig'
 import { EventBus } from '../core/EventBus'
 import { RoomRenderer } from './renderers/RoomRenderer'
-import { RoomData, Point } from '../../types'
+import { RoomData, Point, RawOpening } from '../types'
 import { DrawMode, CreatedRoomPayload, createDragRoomConfig, createPointRoomConfig } from './helpers/RoomDrawHelper'
 import { Opening } from '../domain/models/RoomElements'
 // Helpers for placeable unified flow
@@ -48,11 +48,6 @@ interface RawWindow {
   [key: string]: unknown
 }
 
-interface RawOpening {
-  transform: unknown
-  dimensions: number[]
-  [key: string]: unknown
-}
 
 interface RawFurniture {
   transform: unknown

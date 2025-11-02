@@ -4,7 +4,7 @@
  */
 
 import Konva from 'konva'
-import { Point } from './BaseDrawingHelper'
+import { Point } from '../../types';
 import * as THREE from 'three'
 
 export interface DoorType {
