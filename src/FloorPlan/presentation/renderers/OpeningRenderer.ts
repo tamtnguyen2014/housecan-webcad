@@ -344,9 +344,9 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         : 'single';
     }
 
-    const dimensions = getDoorDimensions({ 
+    const dimensions = getDoorDimensions({
       key: doorType === 'double' ? 'door_double' : 'door_single',
-      name: openingName 
+      name: openingName,
     });
     const width = dimensions.width;
     const height = dimensions.height;
@@ -451,13 +451,13 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         this.clearSelection();
       }
     }
-    console.log('🚪 [HANDLE CLICK] selectedIds:', this.selectedIds, 'id:', id)
+    console.log('🚪 [HANDLE CLICK] selectedIds:', this.selectedIds, 'id:', id);
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
-      console.log('🚪 [HANDLE CLICK] deselecting door:', id)
+      console.log('🚪 [HANDLE CLICK] deselecting door:', id);
       this.eventBus.emit('door-deselected', { doorId: id });
     } else {
-      console.log('🚪 [HANDLE CLICK] selecting door:', id)
+      console.log('🚪 [HANDLE CLICK] selecting door:', id);
       this.selectedIds.add(id);
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
@@ -640,7 +640,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         }
       }
     }
-    
+
     // Trigger redraw after transformer update
     this.konvaGroup.getLayer()?.batchDraw();
   } /**

@@ -146,10 +146,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (room.key) {
       console.log(`[GET ROOM COLOR] Trying to get color from key: ${room.key}`);
       const colorFromKey = getRoomTypeColor(room.key);
-      console.log(`[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`);
+      console.log(
+        `[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`
+      );
       if (colorFromKey) return colorFromKey;
     } else {
-      console.log(`[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`);
+      console.log(
+        `[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`
+      );
     }
 
     // Priority 2: Fallback to room.name (for backward compatibility)
@@ -186,7 +190,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     const colorFromName = roomColors[baseRoomName] || null;
-    console.log(`[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`);
+    console.log(
+      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    );
     return colorFromName;
   }
 
@@ -200,9 +206,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Determine room color based on room key or name
     const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
-    
+
     // Log room color for debugging
-    console.log(`[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`);
+    console.log(
+      `[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`
+    );
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
@@ -561,7 +569,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id);
-      this._applyHighlight(id);      
+      this._applyHighlight(id);
     }
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));

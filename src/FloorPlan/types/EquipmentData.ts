@@ -8,4 +8,3 @@ export interface EquipmentType {
   thickness?: number; // Optional thickness (for wall)
   imagePath?: string; // Optional path to equipment image
 }
-

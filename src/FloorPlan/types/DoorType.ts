@@ -11,4 +11,3 @@ export interface DoorType {
   height?: number; // Optional height in pixels
   thickness?: number; // Optional thickness
 }
-
