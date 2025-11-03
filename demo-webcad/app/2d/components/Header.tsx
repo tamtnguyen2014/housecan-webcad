@@ -9,10 +9,11 @@ import {
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { EventBus } from '../../../../src';
+import { ViewerConfig } from '../../../../src/FloorPlan/constants/ViewerConfig';
 
 const Header = () => {
   const [form, setForm] = useState({
-    gridSize: '900',
+    gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
     floor: '1F',
   });
