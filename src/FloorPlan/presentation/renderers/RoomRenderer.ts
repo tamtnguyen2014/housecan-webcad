@@ -66,9 +66,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for snap state changes
     this.eventBus.on('snap-state-changed', (isActive: boolean) => {
+      const oldState = this.isSnapActive;
       this.isSnapActive = isActive;
       this.snapManager.setEnabled(isActive);
-      console.log('[RoomRenderer] Snap state changed:', isActive);
+      console.log('✓ [RoomRenderer] Snap state changed:', oldState, '→', isActive, isActive ? '(ACTIVE)' : '(INACTIVE)');
+      console.log('[RoomRenderer] Current isSnapActive:', this.isSnapActive);
+      console.log('[RoomRenderer] SnapManager enabled:', isActive);
     });
 
     // Listen for snap value changes

@@ -13,7 +13,7 @@ import { EventBus } from '../../../../src';
 const Header = () => {
   const [form, setForm] = useState({
     gridSize: '900',
-    snapSize: '1',
+    snapSize: '1/2', // Mặc định snap 1/2 ô
     floor: '1F',
   });
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
@@ -22,33 +22,56 @@ const Header = () => {
 
   // Emit initial values on component mount to sync with RoomRenderer
   useEffect(() => {
-    // Emit initial snap state
+    console.log('=== Header: Initializing snap settings ===');
+    console.log('Initial snap state (Header):', isSnapActive);
+    console.log('Initial snap size (Header):', form.snapSize);
+    console.log('Initial grid size (Header):', form.gridSize);
+    
+    // Emit initial snap state - MUST be emitted first to ensure RoomRenderer receives correct state
     eventBus.emit('snap-state-changed', isSnapActive);
-    console.log('Initial snap state emitted:', isSnapActive);
+    console.log('✓ [Header] Emitted snap-state-changed:', isSnapActive ? 'ACTIVE' : 'INACTIVE');
 
-    // Emit initial snap value
+    // Emit snap value as fraction (e.g., "1/2", "1/4") - SnapManager expects fraction, not mm value
     eventBus.emit('snap-value-changed', form.snapSize);
-    console.log('Initial snap value emitted:', form.snapSize);
+    console.log('✓ [Header] Emitted snap-value-changed:', form.snapSize);
 
     // Emit initial grid module
-    const gridModule = parseInt(form.gridSize);
+    const gridModule = parseInt(form.gridSize) || 0;
     eventBus.emit('grid-module-changed', gridModule);
-    console.log('Initial grid module emitted:', gridModule);
+    console.log('✓ [Header] Emitted grid-module-changed:', gridModule, 'mm');
+    console.log('=== Header: Initialization complete ===');
   }, []); // Empty dependency array = run once on mount
 
   // Handle grid size change
   const handleGridSizeChange = (value: string) => {
-    setForm({ ...form, gridSize: value });
-    const gridModule = parseInt(value);
-    eventBus.emit('grid-module-changed', gridModule);
-    console.log('Grid module changed to:', gridModule);
+    // Cập nhật state ngay lập tức để input hiển thị giá trị người dùng nhập
+    setForm((prevForm) => {
+      // Reset snapSize về giá trị mặc định ban đầu (1/2) khi gridSize thay đổi
+      const defaultSnapSize = '1/2';
+      
+      // Chỉ emit và reset khi có giá trị hợp lệ (số > 0)
+      const gridModule = parseInt(value) || 0;
+      if (gridModule > 0) {
+        eventBus.emit('snap-value-changed', defaultSnapSize);
+        console.log('Snap value reset to default:', defaultSnapSize, '(gridSize changed)');
+        eventBus.emit('grid-module-changed', gridModule);
+        console.log('Grid module changed to:', gridModule);
+      }
+      
+      return { ...prevForm, gridSize: value, snapSize: defaultSnapSize };
+    });
   };
 
   // Handle snap size change
   const handleSnapSizeChange = (value: string) => {
-    setForm({ ...form, snapSize: value });
-    eventBus.emit('snap-value-changed', value);
-    console.log('Snap value changed to:', value);
+    setForm((prevForm) => {
+      // Emit snap value as fraction (e.g., "1/2", "1/4") - SnapManager expects fraction
+      // SnapManager will calculate: snapIncrement = gridModule * snapFraction
+      eventBus.emit('snap-value-changed', value);
+      console.log('Snap value changed to:', value);
+      
+      return { ...prevForm, snapSize: value };
+    });
   };
 
   // Toggle snap active/inactive
@@ -56,7 +79,8 @@ const Header = () => {
     const newSnapState = !isSnapActive;
     setIsSnapActive(newSnapState);
     eventBus.emit('snap-state-changed', newSnapState);
-    console.log('Snap state changed to:', newSnapState ? 'ACTIVE' : 'INACTIVE');
+    console.log('✓ [Header] Snap state changed to:', newSnapState ? 'ACTIVE' : 'INACTIVE');
+    console.log('[Header] Current snap active state:', newSnapState);
   };
 
   return (
@@ -83,32 +107,22 @@ const Header = () => {
         <div className='flex h-full w-full justify-between'>
           <div className='flex h-full items-center'>
             <div className='flex h-full w-[17rem] items-center border-r pl-3.5'>
-              <div className='flex items-center gap-2 w-full'>
-                <span className='text-sm text-gray-600 font-medium'>Grid:</span>
-                <CustomSelect
-                  options={[
-                    {
-                      label: '900 mm',
-                      value: '900',
-                    },
-                    {
-                      label: '910 mm',
-                      value: '910',
-                    },
-                    {
-                      label: '1000 mm',
-                      value: '1000',
-                    },
-                  ]}
+              <div className='flex items-center gap-2 w-full pr-2'>
+                <span className='text-sm text-gray-600 font-medium whitespace-nowrap'>Grid:</span>
+                <input
+                  type="number"
                   value={form.gridSize}
-                  onValueChange={handleGridSizeChange}
-                  className={cn('flex-1 border-none')}
+                  onChange={(e) => handleGridSizeChange(e.target.value)}
+                  className={cn('w-16 px-1 py-0.5 border-none outline-none bg-transparent text-sm text-center')}
+                  placeholder="900"
+                  min="1"
                 />
+                <span className='text-sm text-gray-600 whitespace-nowrap'>mm</span>
               </div>
             </div>
             <div className='flex h-full w-[13rem] items-center border-r pl-3.5'>
-              <div className='flex items-center gap-2 w-full'>
-                <span className='text-sm text-gray-600 font-medium'>Snap:</span>
+              <div className='flex items-center gap-2 w-full pr-2'>
+                <span className='text-sm text-gray-600 font-medium whitespace-nowrap'>Snap:</span>
                 <CustomSelect
                   options={[
                     {

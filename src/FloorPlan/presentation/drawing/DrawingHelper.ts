@@ -357,7 +357,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const defaultHeight = 300 / 2;
   // Treat 0 as undefined (use image dimensions instead)
   const tempWidth = width !== undefined && width > 0 ? width : defaultWidth;
-  const tempHeight = height !== undefined && height > 0 ? height : defaultHeight;
+  const tempHeight =
+    height !== undefined && height > 0 ? height : defaultHeight;
   const tempRect = new Konva.Rect({
     x: 0,
     y: 0,
@@ -382,7 +383,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       // Use provided width/height if available and valid (> 0), otherwise use image dimensions
       // Convert pixels to meters using scale (like BIM/Pillar)
       const baseWidth = width !== undefined && width > 0 ? width : imgWidth / 2;
-      const baseHeight = height !== undefined && height > 0 ? height : imgHeight / 2;
+      const baseHeight =
+        height !== undefined && height > 0 ? height : imgHeight / 2;
 
       const backgroundRect = new Konva.Rect({
         x: 0,
@@ -449,7 +451,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
       const defaultHeight = 300 / 2;
       // Treat 0 as undefined (use default dimensions instead)
       const textWidth = width !== undefined && width > 0 ? width : defaultWidth;
-      const textHeight = height !== undefined && height > 0 ? height : defaultHeight;
+      const textHeight =
+        height !== undefined && height > 0 ? height : defaultHeight;
 
       // Add text as fallback
       const stairText = new Konva.Text({
