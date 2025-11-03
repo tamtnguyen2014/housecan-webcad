@@ -346,13 +346,16 @@ export class FloorPlan {
       }
 
       this.openings.push(architecturalElement);
-      
-      console.log('[FLOORPLAN] Converted raw opening to ArchitecturalElement:', {
-        id: architecturalElement.id,
-        hasX: opening.x !== undefined,
-        hasY: opening.y !== undefined,
-        transformType: architecturalElement.transform.constructor.name
-      });
+
+      console.log(
+        '[FLOORPLAN] Converted raw opening to ArchitecturalElement:',
+        {
+          id: architecturalElement.id,
+          hasX: opening.x !== undefined,
+          hasY: opening.y !== undefined,
+          transformType: architecturalElement.transform.constructor.name,
+        }
+      );
     }
   }
 

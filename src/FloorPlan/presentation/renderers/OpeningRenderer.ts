@@ -28,13 +28,19 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
     // [REFACTOR] (lý do thay đổi: loại bỏ code duplicate bằng cách tạo helper method chung)
     // Listen to context menu actions for openings (doors)
-    this.eventBus.on('opening-bring-to-front', (payload: { openingId: string }) => {
-      this._handleZOrderChange(payload.openingId, 'front');
-    });
+    this.eventBus.on(
+      'opening-bring-to-front',
+      (payload: { openingId: string }) => {
+        this._handleZOrderChange(payload.openingId, 'front');
+      }
+    );
 
-    this.eventBus.on('opening-send-to-back', (payload: { openingId: string }) => {
-      this._handleZOrderChange(payload.openingId, 'back');
-    });
+    this.eventBus.on(
+      'opening-send-to-back',
+      (payload: { openingId: string }) => {
+        this._handleZOrderChange(payload.openingId, 'back');
+      }
+    );
 
     this.eventBus.on('opening-duplicate', (payload: { openingId: string }) => {
       console.log('[OpeningRenderer] opening-duplicate:', payload.openingId);
@@ -91,7 +97,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
   // [REFACTOR] (lý do thay đổi: tạo helper method để xử lý thay đổi z-order tránh code duplicate)
   // Chức năng: xử lý thay đổi thứ tự z-index (bring to front hoặc send to back)
-  private _handleZOrderChange(openingId: string, action: 'front' | 'back'): void {
+  private _handleZOrderChange(
+    openingId: string,
+    action: 'front' | 'back'
+  ): void {
     const doorGroup = this.konvaGroup.findOne(`#${openingId}`) as Konva.Group;
     if (!doorGroup) return;
 
@@ -489,7 +498,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     const newY = doorGroup.y();
 
     console.log('[DOOR] Door dragged to new position:', { x: newX, y: newY });
-    
+
     // Step 1: Update position in renderer's local data (this.data)
     if (door.x !== undefined && door.y !== undefined) {
       // Door từ user drawing - cập nhật x, y (stage coordinates)
@@ -552,11 +561,14 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           // Store x, y properties on the ArchitecturalElement
           (opening as any).x = door.x;
           (opening as any).y = door.y;
-          console.log('[DOOR] Updated user-drawn door position in FloorPlan model:', {
-            id: doorId,
-            x: door.x,
-            y: door.y
-          });
+          console.log(
+            '[DOOR] Updated user-drawn door position in FloorPlan model:',
+            {
+              id: doorId,
+              x: door.x,
+              y: door.y,
+            }
+          );
         } else {
           // Update the transform matrix
           if (opening.transform) {
@@ -597,7 +609,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   private _updateTransformer(): void {
-
     this._destroyTransformer();
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value;
@@ -609,13 +620,12 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         this.selectedIds.delete(doorId);
         return;
       }
-      
+
       const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-      
-      
+
       if (doorGroup) {
         const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
-        
+
         if (rect) {
           this.transformer = new Konva.Transformer({
             nodes: [rect],
@@ -672,17 +682,17 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           // Add transformend event to persist size changes
           this.transformer.on('transformend', () => {
             const currentScaleX = rect.scaleX();
-            
+
             if (currentScaleX <= 0) return;
 
             const doorId = doorGroup.id();
-            
+
             // ✅ VALIDATION: Check if door still exists in data
             const doorInData = this.data.find((d) => d.id === doorId);
             if (!doorInData) {
               return;
             }
-            
+
             const isSmallCoordSystem = rect.width() < 10;
             const baseWidth = rect.width();
             const finalWidth = baseWidth * currentScaleX;
@@ -699,7 +709,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
             // ✅ Step 1: Update renderer's local data (this.data)
             const door = this.data.find((d) => d.id === doorId);
-            
+
             if (door) {
               door.width = actualWidth;
               // Update raw dimensions if they exist

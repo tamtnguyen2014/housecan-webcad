@@ -39,6 +39,7 @@ export class StairDrawHelper {
   enableStairDrawing(stairType?: StairType): void {
     this.isEnabled = true;
     this.stairType = stairType || {
+      key: 'straight',
       name: 'Straight Stair',
       width: 2.0, // Only used for preview size, will be replaced by image dimensions
       height: 2.0, // Only used for preview size, will be replaced by image dimensions
@@ -216,8 +217,8 @@ export class StairDrawHelper {
     // DoorDrawHelper dùng trực tiếp pos mà không convert, vì họ dùng stage coordinates
     const stairData = this.convertToRawStairData(
       pos,
-      this.stairType.width,
-      this.stairType.height
+      this.stairType?.width || 2.0,
+      this.stairType?.height || 2.0
     );
     if (!stairData) {
       return;

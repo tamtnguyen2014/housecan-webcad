@@ -149,8 +149,7 @@ export class SnapManager {
     // Snap increment = gridModule * snapValue (e.g., 900mm * 0.5 = 450mm increment)
     // const snapIncrementPixels =
     //   (this.gridModule / 1000 ) * this.scale * this.snapValue;
-    const snapIncrementPixels =
-          this.gridModule  * this.snapValue;
+    const snapIncrementPixels = this.gridModule * this.snapValue;
     console.log('snapIncrementPixels', snapIncrementPixels);
     console.log('Grid snap calculation:', {
       gridModule: this.gridModule,
@@ -170,8 +169,8 @@ export class SnapManager {
     const distance = this.calculateDistance(point, snappedPoint);
 
     // Tính tọa độ thực (mm)
-    const realX = (snappedX / this.scale) * this.gridModule ;
-    const realY = (snappedY / this.scale) * this.gridModule ;
+    const realX = (snappedX / this.scale) * this.gridModule;
+    const realY = (snappedY / this.scale) * this.gridModule;
 
     return {
       point: snappedPoint,
@@ -311,7 +310,7 @@ export class SnapManager {
    */
   public snapToGrid(point: Point): Point {
     const snapIncrementPixels =
-      (this.gridModule / module) * this.scale * this.snapValue;
+      (this.gridModule / 1000) * this.scale * this.snapValue;
 
     return {
       x: Math.round(point.x / snapIncrementPixels) * snapIncrementPixels,
