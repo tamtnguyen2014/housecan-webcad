@@ -10,18 +10,23 @@ import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 
 export class FloorPlan {
-  private eventBus: EventBus;
   rooms: Room[];
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
-  stairs: any[];
+  stairs: any[]; // Stairs
+  bims: any[]; // BIM (dầm)
+  pillars: any[]; // Pillars (cột)
+  walls: any[]; // Standalone walls
   version: string | null;
-
+  eventBus: EventBus;
   constructor() {
-    this.eventBus = EventBus.getInstance();
     this.rooms = [];
     this.openings = [];
     this.stairs = [];
+    this.bims = [];
+    this.pillars = [];
+    this.walls = [];
     this.version = null;
+    this.eventBus = EventBus.getInstance();
   }
 
   static fromJson(jsonData: JsonData): FloorPlan {
@@ -31,7 +36,7 @@ export class FloorPlan {
     const rotation = MathUtils.getRotationFromMatrix(floor.transform);
     console.log(rotation);
     plan.rooms = jsonData.rooms
-      ? jsonData.rooms.map((roomData) => {
+      ? jsonData.rooms.map((roomData, idx) => {
           return new Room(roomData, rotation);
         })
       : [];
@@ -388,6 +393,27 @@ export class FloorPlan {
   }
 
   /**
+   * Add a BIM to the floor plan
+   */
+  addBim(bim: any): void {
+    this.bims.push(bim);
+  }
+
+  /**
+   * Add a pillar to the floor plan
+   */
+  addPillar(pillar: any): void {
+    this.pillars.push(pillar);
+  }
+
+  /**
+   * Add a standalone wall to the floor plan
+   */
+  addStandaloneWall(wall: any): void {
+    this.walls.push(wall);
+  }
+
+  /**
    * Remove a standalone opening from the floor plan
    */
   getFlattenedActiveElementsForViewer(): FlattenedData {
@@ -464,6 +490,7 @@ export class FloorPlan {
         flattenedData.rooms.push({
           id: room.id,
           name: room.name,
+          key: room.key, // Include room key for color mapping
           status: room.status,
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
             x: p.x,
@@ -508,13 +535,69 @@ export class FloorPlan {
       flattenedData.openings.push(openingData);
     });
 
-    // Add furniture (stairs) to flattened data
+    // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {
       flattenedData.furniture.push({
         ...stair,
+        type: 'stair',
         transform: stair.transform || new THREE.Matrix4().toArray(),
         id: stair.identifier || stair.id,
       });
+    });
+
+    this.bims.forEach((bim) => {
+      flattenedData.furniture.push({
+        ...bim,
+        type: 'bim',
+        transform: bim.transform || new THREE.Matrix4().toArray(),
+        id: bim.identifier || bim.id,
+      });
+    });
+
+    this.pillars.forEach((pillar) => {
+      flattenedData.furniture.push({
+        ...pillar,
+        type: 'pillar',
+        transform: pillar.transform || new THREE.Matrix4().toArray(),
+        id: pillar.identifier || pillar.id,
+      });
+    });
+
+    this.walls.forEach((wall) => {
+      flattenedData.furniture.push({
+        ...wall,
+        type: 'wall',
+        transform: wall.transform || new THREE.Matrix4().toArray(),
+        id: wall.identifier || wall.id,
+      });
+    });
+
+    // Add standalone doors (openings) to furniture list for rendering
+    this.openings.forEach((opening: ArchitecturalElement) => {
+      // Only add doors (openings with doorType) to furniture list
+      if ((opening as any).doorType) {
+        // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
+        const dimensions =
+          (opening as any).dimensions || (opening as any)._rawDimensions
+            ? [
+                (opening as any)._rawDimensions.d1,
+                (opening as any)._rawDimensions.d2,
+                (opening as any)._rawDimensions.d3,
+              ]
+            : [0, 0, 0];
+        flattenedData.furniture.push({
+          ...opening,
+          type: 'door',
+          transform:
+            opening.transform?.toArray() || new THREE.Matrix4().toArray(),
+          id: opening.id || (opening as any).identifier,
+          x: (opening as any).x,
+          y: (opening as any).y,
+          width: dimensions[0],
+          height: dimensions[2],
+          doorType: (opening as any).doorType,
+        });
+      }
     });
 
     return flattenedData;

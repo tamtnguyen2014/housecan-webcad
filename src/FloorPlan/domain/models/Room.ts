@@ -8,6 +8,7 @@ import { MathUtils } from '../../utils/MathUtils';
 export class Room {
   id: string;
   name: string;
+  key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   story: string;
   status: RoomStatus;
   walls: Wall[];
@@ -23,6 +24,7 @@ export class Room {
     this.id = uuidv4();
     // Check if data.name exists first, then fallback to sections
     this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
+    this.key = data.key; // Save room key for color mapping
     this.story = data.story || '';
     this.status = 'active';
     this.rotation = rotation;
@@ -64,6 +66,68 @@ export class Room {
       : [];
     this.displayPolygon =
       this.floors.length > 0 ? this.floors[0].get2DPolygon() : [];
+
+    // If walls from JSON don't match polygon edges, create walls from polygon instead
+    if (
+      this.displayPolygon.length > 0 &&
+      this.walls.length !== this.displayPolygon.length
+    ) {
+      this.walls = Room.createWallsFromPolygon(this.displayPolygon, rotation);
+    }
+  }
+
+  /**
+   * Create walls from polygon points
+   */
+  static createWallsFromPolygon(
+    polygon: THREE.Vector2[],
+    rotation: number = 0
+  ): Wall[] {
+    const walls: Wall[] = [];
+
+    for (let i = 0; i < polygon.length; i++) {
+      const start = polygon[i];
+      const end = polygon[(i + 1) % polygon.length];
+
+      // Calculate wall center
+      const centerX = (start.x + end.x) / 2;
+      const centerY = (start.y + end.y) / 2;
+
+      // Calculate wall length
+      const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2);
+
+      // Calculate rotation angle
+      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+
+      // Create wall transform
+      const wallTransform = new THREE.Matrix4();
+      wallTransform.setPosition(centerX, 0, centerY);
+      wallTransform.makeRotationY(angle);
+
+      const wallTransformArray = new Array(16);
+      wallTransform.toArray(wallTransformArray);
+
+      // Apply room rotation to wall transform
+      const rotatedTransform = MathUtils.rotateMatrix(
+        wallTransformArray,
+        rotation
+      );
+
+      walls.push(
+        new Wall({
+          identifier: `wall_${Date.now()}_${i}`,
+          category: { wall: {} },
+          story: 'default',
+          parentIdentifier: undefined,
+          transform: rotatedTransform,
+          dimensions: [length, 3000, 200], // [length, height, thickness] as array
+          isVisible: true,
+          isDeleted: false,
+        })
+      );
+    }
+
+    return walls;
   }
 
   getAllElements(): ArchitecturalElement[] {

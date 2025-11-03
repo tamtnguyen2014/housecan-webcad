@@ -11,11 +11,15 @@ import {
   Trash,
   ZoomIn,
   ZoomOut,
-  Maximize,
   Undo,
   Redo,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
+import { StairType } from '../../../src/FloorPlan/types/StairType';
+import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
+
+// Unified furniture type: Door, Stair, and Equipment
+type FurnitureType = DoorType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -27,14 +31,28 @@ const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
   const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
-  const [scanData, setScanData] = useState<unknown>(null);
+  // Removed unused scanData state
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const [selectedElementType, setSelectedElementType] = useState<'room' | 'door' | 'stair' | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
+  // [ADD] Context menu state for Room right-click
+  const [roomCtxMenu, setRoomCtxMenu] = useState<{ visible: boolean; x: number; y: number; roomId: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    roomId: null,
+  });
+  // [ADD] Context menu state for Door right-click
+  const [doorCtxMenu, setDoorCtxMenu] = useState<{ visible: boolean; x: number; y: number; doorId: string | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    doorId: null,
+  });
 
   useEffect(() => {
     renderFloorPlan();
@@ -50,10 +68,14 @@ const Page2D = () => {
     };
     
     const handleRoomSelected = (selectedRoomIds: string[]) => {
-      setSelectedRoomId(selectedRoomIds.length > 0 ? selectedRoomIds[0] : null);
+      const roomId = selectedRoomIds.length > 0 ? selectedRoomIds[0] : null;
+      setSelectedRoomId(roomId);
+      // Also set selectedElementId and selectedElementType for delete button and other features
+      setSelectedElementId(roomId);
+      setSelectedElementType(roomId ? 'room' : null);
     };
 
-    const handleRoomDeleted = (event: { 
+    const handleRoomDeleted = (_e: { 
       roomId: string; 
       roomName: string;
       roomsRemaining: number;
@@ -170,14 +192,37 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
 
-    const handleStairCreated = (payload: any) => {
-      console.log('🪜 Stair created:', payload);
+    // Handle furniture creation (unified for all furniture types)
+    const handleFurnitureCreated = (payload: any) => {
+      console.log('🔧 Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Stair is already added to floorPlan by FloorPlanViewer
-      // Just re-render to reflect changes
+      // Extract furniture data from payload
+      const furnitureData = payload.element;
+      if (!furnitureData) return;
+      
+      // Determine furniture type from data
+      const furnitureType = furnitureData.type;
+      
+      // Add furniture to FloorPlan model based on type
+      if (furnitureType === 'stair') {
+        currentFloorPlan.addStair(furnitureData);
+      } else if (furnitureType === 'door') {
+        currentFloorPlan.addOpening(furnitureData);
+      } else if (furnitureType === 'bim') {
+        currentFloorPlan.addBim(furnitureData);
+      } else if (furnitureType === 'pillar') {
+        currentFloorPlan.addPillar(furnitureData);
+      } else if (furnitureType === 'wall') {
+        currentFloorPlan.addStandaloneWall(furnitureData);
+      } else {
+        console.warn(`Unknown furniture type: ${furnitureType}`);
+        return;
+      }
+      
+      // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
@@ -185,8 +230,205 @@ const Page2D = () => {
       viewerRef.current.render(true);
     };
 
+    // Handle furniture drag events - update position in FloorPlan model
+    // Unified handler for all furniture types (stair, door, bim, pillar, wall)
+    const handleFurnitureDragged = (payload: { id: string; x: number; y: number }) => {
+      console.log('🔧 Furniture dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // First, find the furniture item in furniture list to get its type
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      const furnitureItem = flattenedData.furniture.find(
+        (item: any) => item.identifier === payload.id || item.id === payload.id
+      );
+      
+      if (!furnitureItem) {
+        console.warn('Furniture not found in furniture list:', payload.id);
+        return;
+      }
+      
+      // Find and update position in the corresponding FloorPlan model array
+      const furnitureType = furnitureItem.type;
+      let found = false;
+      
+      if (furnitureType === 'stair') {
+        const stair = currentFloorPlan.stairs.find(
+          (s: any) => s.identifier === payload.id || s.id === payload.id
+        );
+        if (stair) {
+          stair.x = payload.x;
+          stair.y = payload.y;
+          found = true;
+        }
+      } else if (furnitureType === 'door') {
+        const opening = currentFloorPlan.openings.find(
+          (o: any) => o.id === payload.id || o.identifier === payload.id
+        );
+        if (opening) {
+          // Update position for user-drawn doors (have x, y properties)
+          (opening as any).x = payload.x;
+          (opening as any).y = payload.y;
+          found = true;
+        }
+      } else if (furnitureType === 'bim') {
+        const bim = currentFloorPlan.bims.find(
+          (b: any) => b.identifier === payload.id || b.id === payload.id
+        );
+        if (bim) {
+          bim.x = payload.x;
+          bim.y = payload.y;
+          found = true;
+        }
+      } else if (furnitureType === 'pillar') {
+        const pillar = currentFloorPlan.pillars.find(
+          (p: any) => p.identifier === payload.id || p.id === payload.id
+        );
+        if (pillar) {
+          pillar.x = payload.x;
+          pillar.y = payload.y;
+          found = true;
+        }
+      } else if (furnitureType === 'wall') {
+        const wall = currentFloorPlan.walls.find(
+          (w: any) => w.identifier === payload.id || w.id === payload.id
+        );
+        if (wall) {
+          wall.x = payload.x;
+          wall.y = payload.y;
+          found = true;
+        }
+      }
+      
+      if (found) {
+        // Reload data from updated FloorPlan model and render
+        const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      } else {
+        console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
+      }
+    };
+
+    // Handle furniture resize events - update dimensions in FloorPlan model
+    // Similar to handleFurnitureDragged but for width/height/size
+    const handleFurnitureResized = (payload: { 
+      id: string; 
+      type?: string; 
+      width?: number; 
+      height?: number; 
+      size?: number;
+      furnitureData?: any;
+    }) => {
+      console.log('🔧 Furniture resized:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      // Find and update dimensions in the corresponding FloorPlan model array
+      const furnitureType = payload.type;
+      let found = false;
+      
+      if (furnitureType === 'stair') {
+        const stair = currentFloorPlan.stairs.find(
+          (s: any) => s.identifier === payload.id || s.id === payload.id
+        );
+        if (stair) {
+          if (payload.width !== undefined) stair.width = payload.width;
+          if (payload.height !== undefined) stair.height = payload.height;
+          found = true;
+        }
+      } else if (furnitureType === 'door') {
+        const opening = currentFloorPlan.openings.find(
+          (o: any) => o.id === payload.id || o.identifier === payload.id
+        );
+        if (opening) {
+          if (payload.width !== undefined) {
+            opening.width = payload.width;
+            // Update raw dimensions if they exist
+            if ((opening as any)._rawDimensions) {
+              (opening as any)._rawDimensions.d1 = payload.width;
+            }
+            // Update dimensions array if it exists
+            if ((opening as any).dimensions) {
+              (opening as any).dimensions[0] = payload.width;
+            }
+          }
+          found = true;
+        }
+      } else if (furnitureType === 'bim') {
+        const bim = currentFloorPlan.bims.find(
+          (b: any) => b.identifier === payload.id || b.id === payload.id
+        );
+        if (bim) {
+          if (payload.width !== undefined) bim.width = payload.width;
+          if (payload.height !== undefined) bim.height = payload.height;
+          found = true;
+        }
+      } else if (furnitureType === 'pillar') {
+        const pillar = currentFloorPlan.pillars.find(
+          (p: any) => p.identifier === payload.id || p.id === payload.id
+        );
+        if (pillar) {
+          if (payload.size !== undefined) {
+            pillar.size = payload.size;
+            pillar.width = payload.size;
+            pillar.height = payload.size;
+          }
+          found = true;
+        }
+      } else if (furnitureType === 'wall') {
+        const wall = currentFloorPlan.walls.find(
+          (w: any) => w.identifier === payload.id || w.id === payload.id
+        );
+        if (wall) {
+          if (payload.width !== undefined) wall.width = payload.width;
+          if (payload.height !== undefined) wall.height = payload.height;
+          found = true;
+        }
+      }
+      
+      if (found) {
+        console.log('🔧 Furniture resized - updating data');
+        // Reload data from updated FloorPlan model and render
+        const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        // Use render without drawAll to avoid recreating everything
+        // Just update the data and redraw
+        viewerRef.current.render(true);
+      } else {
+        console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
+      }
+    };
+
+    // Handle furniture selection (unified for all furniture types)
+    // Giống room-selection-changed của room
+    const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
+      console.log('🔧 Furniture selected:', payload);
+      
+      // Clear selection if id is null (when clicking outside)
+      if (!payload.id || !payload.type) {
+        setSelectedElementId(null);
+        setSelectedElementType(null);
+        setSelectedRoomId(null);
+        return;
+      }
+      
+      setSelectedElementId(payload.id);
+      // Type cast payload.type to valid elementType
+      
+      setSelectedElementType(payload.type);
+      
+      // Update old selectedRoomId for backward compatibility
+      setSelectedRoomId(null);
+    };
+
     // Listen for selection changes
-    const handleSelectionChanged = (payload: any) => {
+    type SelectionChangedPayload = { elementId: string | null; elementType: string | null };
+    const handleSelectionChanged = (payload: SelectionChangedPayload) => {
       console.log('Selection changed:', payload);
       setSelectedElementId(payload.elementId);
       setSelectedElementType(payload.elementType);
@@ -199,6 +441,34 @@ const Page2D = () => {
       }
     };
     
+    // [ADD] Show room context menu on right-click
+    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
+      // Log room info to console for debugging/requested output
+      const room = floorPlanRef.current?.getRoomById(payload.roomId);
+      console.log('🖱️ Room context menu:', {
+        roomId: payload.roomId,
+        roomName: room?.name,
+        center: room?.getCenter?.(),
+        // Display polygon points length to avoid dumping huge arrays
+        displayPolygonPoints: room?.displayPolygon?.length,
+        floors: room?.floors?.length,
+      });
+
+      setSelectedRoomId(payload.roomId);
+      setRoomCtxMenu({
+        visible: true,
+        x: payload.left,
+        y: payload.top,
+        roomId: payload.roomId,
+      });
+    };
+
+    // [ADD] Global click to hide context menu
+    const handleGlobalClick = () => {
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      setDoorCtxMenu((s) => ({ ...s, visible: false }));
+    };
+    
     eventBus.on('grid-module-changed', handleGridModuleChanged);
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
@@ -209,8 +479,27 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('stair-created', handleStairCreated);
+    eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
+    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
+    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
     eventBus.on('selection-changed', handleSelectionChanged);
+    eventBus.on('room-context-menu', handleRoomContextMenu);
+    
+    // [ADD] Show door context menu on right-click
+    const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
+      // Log door info to console for debugging/requested output
+      console.log('🖱️ Door context menu:', {
+        doorId: payload.openingId,
+        data: payload.openingData,
+      });
+
+      setSelectedElementId(payload.openingId);
+      setSelectedElementType('door');
+      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
+    };
+    eventBus.on('opening-context-menu', handleDoorContextMenu);
+    window.addEventListener('click', handleGlobalClick);
     
     return () => {
       eventBus.off('grid-module-changed', handleGridModuleChanged);
@@ -223,8 +512,14 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
-      eventBus.off('stair-created', handleStairCreated);
+      eventBus.off('furniture-created', handleFurnitureCreated);
+      eventBus.off('furniture-dragged', handleFurnitureDragged);
+      eventBus.off('furniture-resized', handleFurnitureResized);
+      eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
+      eventBus.off('room-context-menu', handleRoomContextMenu);
+      eventBus.off('opening-context-menu', handleDoorContextMenu);
+      window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -256,7 +551,6 @@ const Page2D = () => {
     try {
       const response = await fetch('/assets/BIM2.json');
       const data = await response.json();
-      setScanData(data);
       return data;
     } catch (error) {
       console.error('Error loading scan data:', error);
@@ -286,51 +580,44 @@ const Page2D = () => {
       if (roomType) {
         // Enable drawing mode with room type object
         viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
-        setIsDrawing(true);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
-        setIsDrawing(false);
       }
     }
   };
 
   // Handle door drawing from sidebar
-  const handleDrawDoor = (doorType: { id: number; name: string; image: string } | null) => {
-    console.log('Draw door:', doorType);
+  // Unified handler for all furniture drawing (door, stair, equipment)
+  const handleDrawEquipment = (
+    furnitureType: FurnitureType | null
+  ) => {
+    console.log('Draw furniture:', furnitureType);
     if (viewerRef.current) {
-      if (doorType) {
-        // Enable drawing mode with door type object
-        viewerRef.current.enableDoorDrawing(doorType);
-        setIsDrawing(true);
+      if (furnitureType) {
+        // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
+        viewerRef.current.enableEquipmentDrawing(furnitureType as any);
       } else {
         // Disable drawing mode when deselected
-        viewerRef.current.disableDoorDrawing();
-        setIsDrawing(false);
+        viewerRef.current.disableEquipmentDrawing();
       }
     }
   };
 
-  // Handle stair drawing from sidebar
-  const handleDrawStair = (stairType: { 
-    id: number; 
-    name: string; 
-    image: string;
-    width: number;
-    height: number;
-  } | null) => {
-    console.log('Draw stair:', stairType);
-    if (viewerRef.current) {
-      if (stairType) {
-        // Enable stair drawing mode
-        viewerRef.current.enableStairDrawing(stairType);
-        setIsDrawing(true);
-      } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableStairDrawing();
-        setIsDrawing(false);
-      }
-    }
+  // DEPRECATED: Use handleDrawEquipment instead
+  /**
+   * @deprecated Use handleDrawEquipment instead
+   */
+  const handleDrawDoor = (doorType: DoorType | null) => {
+    handleDrawEquipment(doorType);
+  };
+
+  // DEPRECATED: Use handleDrawEquipment instead
+  /**
+   * @deprecated Use handleDrawEquipment instead
+   */
+  const handleDrawStair = (stairType: StairType | null) => {
+    handleDrawEquipment(stairType);
   };
 
   // Handle duplicate room
@@ -357,6 +644,25 @@ const Page2D = () => {
       viewerRef.current?.render(true);
       
     }
+  };
+
+  // [ADD] Context menu action handlers using specific roomId
+  const handleCtxDuplicate = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleDuplicate();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleCtxBringToFront = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleBringToFront();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleCtxSendToBack = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    handleSendToBack();
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
   // Handle bring to front
@@ -404,25 +710,55 @@ const Page2D = () => {
       return;
     }
 
-    if (viewerRef.current) {
-      const success = viewerRef.current.deleteSelectedElement();
-      
-      if (success) {
-        console.log(`${selectedElementType} deleted successfully`);
-        setSelectedElementId(null);
-        setSelectedElementType(null);
-        setSelectedRoomId(null);
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) return;
+
+    let success = false;
+
+    // Helper function to delete from equipment array
+    const deleteFromArray = (array: any[], id: string): boolean => {
+      const index = array.findIndex(
+        (item: any) => item.identifier === id || item.id === id
+      );
+      if (index > -1) {
+        array.splice(index, 1);
+        return true;
       }
+      return false;
+    };
+
+    // Delete based on element type
+    if (selectedElementType === 'room') {
+      success = currentFloorPlan.deleteRoom(selectedElementId);
+    } else if (selectedElementType === 'door') {
+      success = currentFloorPlan.deleteOpening(selectedElementId);
+    } else if (selectedElementType === 'stair') {
+      success = currentFloorPlan.deleteStair(selectedElementId);
+    } else if (selectedElementType === 'bim') {
+      success = deleteFromArray(currentFloorPlan.bims, selectedElementId);
+    } else if (selectedElementType === 'pillar') {
+      success = deleteFromArray(currentFloorPlan.pillars, selectedElementId);
+    } else if (selectedElementType === 'wall') {
+      success = deleteFromArray(currentFloorPlan.walls, selectedElementId);
+    }
+
+    if (success) {
+      console.log(`${selectedElementType} deleted successfully`);
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
     }
   };
 
-  // Stop drawing mode
-  const handleStopDrawing = () => {
-    if (viewerRef.current) {
-      viewerRef.current.disableRoomDrawing();
-      setIsDrawing(false);
-    }
-  };
+  // Removed unused handleStopDrawing
 
   // Toggle add wall mode
   const handleAddWall = (e?: React.MouseEvent) => {
@@ -465,8 +801,113 @@ const Page2D = () => {
           onDrawRoom={handleDrawRoom} 
           onDrawDoor={handleDrawDoor}
           onDrawStair={handleDrawStair}
+          onDrawEquipment={handleDrawEquipment}
         />
         <div className='relative h-[inherit]'>
+          {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}
+          {roomCtxMenu.visible && roomCtxMenu.roomId && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxDuplicate(roomCtxMenu.roomId)}
+              >
+                Duplicate
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxBringToFront(roomCtxMenu.roomId)}
+              >
+                Bring to Front
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => roomCtxMenu.roomId && handleCtxSendToBack(roomCtxMenu.roomId)}
+              >
+                Send to Back
+              </button>
+            </div>
+          )}
+          {/* [ADD] Door Context Menu: Log info / Delete */}
+          {doorCtxMenu.visible && doorCtxMenu.doorId && (
+            <div
+              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Door ID: {doorCtxMenu.doorId}</div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('[UI] Duplicate Door clicked:', doorCtxMenu.doorId);
+                  // [ADD] Duplicate door via OpeningRenderer
+                  EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Duplicate Door
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Bring door to front in Konva layer
+                  EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Bring to Front
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Send door to back in Konva layer
+                  EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Send to Back
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  console.log('🗒️ Door info requested:', doorCtxMenu.doorId);
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Log Door Info
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                onClick={() => {
+                  // Delete door via FloorPlan model
+                  const currentFloorPlan = floorPlanRef.current;
+                  if (!currentFloorPlan || !viewerRef.current) {
+                    setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                    return;
+                  }
+
+                  const success = currentFloorPlan.deleteOpening(doorCtxMenu.doorId!);
+                  if (success) {
+                    console.log('🚪 Door deleted:', doorCtxMenu.doorId);
+                    
+                    // Reload and render
+                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+                    viewerRef.current.loadData(
+                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+                    );
+                    viewerRef.current.render(true);
+                  }
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Delete Door
+              </button>
+            </div>
+          )}
           {/* Wall Edit Mode Indicator */}
           {wallEditMode && (
             <div className={cn(

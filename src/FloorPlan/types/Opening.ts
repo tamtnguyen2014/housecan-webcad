@@ -18,7 +18,7 @@ export interface RawOpening {
   parentIdentifier: string | null;
 
   /** Transformation matrix (16 elements for 4x4 matrix) */
-  transform: THREE.Matrix4 | number[];
+  transform: THREE.Matrix4;
 
   /** Width of the door */
   width: number;

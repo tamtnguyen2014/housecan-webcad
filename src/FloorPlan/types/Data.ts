@@ -15,6 +15,7 @@ export interface FlattenedData {
   rooms: {
     id: string;
     name: string;
+    key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
     status: string;
     polygon: { x: number; y: number }[];
     center: { x: number; y: number };

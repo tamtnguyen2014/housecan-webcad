@@ -15,6 +15,7 @@ import { BaseRenderer } from './BaseRenderer';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
+import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -32,8 +33,8 @@ const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
 const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
-  private isSnapActive: boolean = true; // Snap is active by default - matches Header initial state
-  private currentSnapValue: string = '1/2'; // Default snap value - matches Header initial state
+  private isSnapActive: boolean = false; // Thêm snap state
+  private currentSnapValue: string = '1'; // Thêm snap value
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
@@ -136,14 +137,30 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   /**
-   * Get room color based on room name/type
+   * Get room color based on room key or name
+   * Priority: room.key > room.name
    * For duplicated rooms (ending with _copy), use the original room's color
    */
-  private getRoomColor(roomName: string): string | null {
+  private getRoomColor(room: { key?: string; name: string }): string | null {
+    // Priority 1: Try to get color from room.key
+    if (room.key) {
+      console.log(`[GET ROOM COLOR] Trying to get color from key: ${room.key}`);
+      const colorFromKey = getRoomTypeColor(room.key);
+      console.log(
+        `[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`
+      );
+      if (colorFromKey) return colorFromKey;
+    } else {
+      console.log(
+        `[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`
+      );
+    }
+
+    // Priority 2: Fallback to room.name (for backward compatibility)
     // Nếu phòng có tên kết thúc bằng "_copy", lấy màu từ tên gốc
-    let baseRoomName = roomName;
-    if (roomName.endsWith('_copy')) {
-      baseRoomName = roomName.replace('_copy', '');
+    let baseRoomName = room.name;
+    if (room.name.endsWith('_copy')) {
+      baseRoomName = room.name.replace('_copy', '');
     }
 
     const roomColors: Record<string, string> = {
@@ -172,7 +189,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       Other: '#f5f5f5', // Light Gray - Khác
     };
 
-    return roomColors[baseRoomName] || null;
+    const colorFromName = roomColors[baseRoomName] || null;
+    console.log(
+      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    );
+    return colorFromName;
   }
 
   private drawSingleRoom(room: RoomData): void {
@@ -183,9 +204,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
-    // Determine room color based on room name/type
-    const roomFillColor = this.getRoomColor(room.name) || ROOM_COLOR_ACTIVE;
+    // Determine room color based on room key or name
+    const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
 
+    // Log room color for debugging
+    console.log(
+      `[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`
+    );
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
@@ -243,7 +268,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const wallColor = WALL_COLOR;
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
-
+    let nodes: Konva.Circle[] = [];
     for (let i = 0; i < transformPoints.length; i++) {
       const startPoint = transformPoints[i];
       const endPoint = transformPoints[(i + 1) % transformPoints.length];
@@ -431,9 +456,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         e.evt.stopPropagation();
         this.handleNodeDragEnd(e, room, i, node);
       });
-
-      roomContainerGroup.add(node);
+      nodes.push(node);
     }
+    nodes.forEach((node) => {
+      roomContainerGroup.add(node);
+    });
   }
   _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
@@ -543,41 +570,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     } else {
       this.selectedIds.add(id);
       this._applyHighlight(id);
-
-      // Console log dữ liệu room khi được chọn
-      // console.log('=== ROOM SELECTED - HIỂN THỊ LƯỚI BAO QUANH ===');
-      // console.log('Room details:', {
-      //   id: roomData.id,
-      //   name: roomData.name,
-      //   status: roomData.status,
-      //   center: roomData.center,
-      //   polygon: roomData.polygon,
-      //   transform: roomData.transform,
-      //   zIndex: roomData.zIndex || 0,
-      //   wallsCount: roomData.walls?.length || 0,
-      //   polygonPoints: roomData.polygon?.length || 0,
-      //   area: this._calculateArea(roomData.polygon)
-      // });
-
-      // Thêm thông tin chi tiết về lưới bao quanh
-      if (roomData.polygon && roomData.polygon.length > 0) {
-        console.log('=== THÔNG TIN LƯỚI BAO QUANH ===');
-        console.log(
-          'Polygon points:',
-          roomData.polygon.map(
-            (p, index) =>
-              `Point ${index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`
-          )
-        );
-        console.log(
-          'Center position:',
-          `(${roomData.center.x.toFixed(2)}, ${roomData.center.y.toFixed(2)})`
-        );
-
-        // Tính kích thước bounding box
-        const bounds = this._getRoomBounds(roomData.polygon);
-        console.log('Bounding box:', bounds);
-      }
     }
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));
@@ -1604,9 +1596,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           center: { x: room.center.x, y: room.center.y, z: 0 },
         });
 
-        console.log(
-          `Room ${room.id} rotated by ${((totalRotation * 180) / Math.PI).toFixed(2)}°`
-        );
+        // console.log(`Room ${room.id} rotated by ${(totalRotation * 180 / Math.PI).toFixed(2)}°`);
       }
 
       // Reset state
