@@ -1,0 +1,691 @@
+/**
+ * Duplicate_Front_Back.ts
+ * 
+ * Tập trung tất cả các hàm duplicate cho các elements:
+ * - Room (Phòng)
+ * - Opening (Door/Window - Cửa/Cửa sổ)
+ * - Stair (Cầu thang)
+ * - Equipment (BIM/Pillar/Wall - Dầm/Cột/Tường)
+ * 
+ * Mục đích: Tránh code duplicate và dễ bảo trì
+ */
+
+import * as THREE from 'three';
+import Konva from 'konva';
+import { v4 as uuidv4 } from 'uuid';
+import { MathUtils } from '../../utils/MathUtils';
+import { RawOpening } from '../../types';
+
+// Types
+export interface DuplicateOffset {
+  x: number;
+  y: number;
+  z?: number;
+}
+
+export interface DuplicateResult<T> {
+  clonedItem: T;
+  newId: string;
+  offset: DuplicateOffset;
+}
+
+// ============= HELPER FUNCTIONS =============
+
+/**
+ * Tạo ID mới cho item được duplicate
+ */
+export function generateDuplicateId(originalId: string): string {
+  return `${originalId}-copy-${Date.now()}`;
+}
+
+/**
+ * Tính toán offset mặc định cho duplicate (di chuyển sang phải và xuống dưới 20px)
+ */
+export function getDefaultOffset(): DuplicateOffset {
+  return { x: 20, y: 20, z: 0 };
+}
+
+/**
+ * Flash highlight effect để người dùng thấy item vừa được duplicate
+ */
+export function flashHighlight(
+  target: Konva.Group,
+  color: string = '#3b82f6'
+): void {
+  const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
+  const overlay = new Konva.Rect({
+    x: bbox.x - 6,
+    y: bbox.y - 6,
+    width: bbox.width + 12,
+    height: bbox.height + 12,
+    stroke: color,
+    strokeWidth: 3,
+    dash: [8, 6],
+    listening: false,
+    opacity: 0.9,
+    name: 'duplicate-flash-overlay',
+  });
+
+  target.getLayer()?.add(overlay);
+  target.getLayer()?.batchDraw();
+
+  // Tạo fade-out animation rồi tự xóa
+  const tween = new Konva.Tween({
+    node: overlay,
+    duration: 0.6,
+    opacity: 0,
+    onFinish: () => overlay.destroy(),
+  });
+  tween.play();
+}
+
+// ============= DUPLICATE ROOM =============
+
+/**
+ * Duplicate Room - Tạo bản sao của phòng
+ * Sử dụng trong Room.ts và FloorPlan.ts
+ */
+export function duplicateRoomData(
+  room: any,
+  offset: THREE.Vector3 = new THREE.Vector3(100, 100, 0),
+  newName?: string
+): any {
+  // Đảm bảo displayPolygon được cập nhật trước khi duplicate
+  if (typeof room.updateDisplayPolygon === 'function') {
+    room.updateDisplayPolygon();
+  }
+
+  // Tạo dữ liệu mới cho phòng được duplicate
+  const duplicatedData: any = {
+    walls: (room.walls || []).map((wall: any) => ({
+      ...wall,
+      id: uuidv4(),
+      transform: Array.isArray(wall.transform)
+        ? [...wall.transform]
+        : wall.transform.toArray(),
+    })),
+    doors: (room.doors || []).map((door: any) => ({
+      ...door,
+      id: uuidv4(),
+      transform: Array.isArray(door.transform)
+        ? [...door.transform]
+        : door.transform.toArray(),
+    })),
+    windows: (room.windows || []).map((window: any) => ({
+      ...window,
+      id: uuidv4(),
+      transform: Array.isArray(window.transform)
+        ? [...window.transform]
+        : window.transform.toArray(),
+    })),
+    openings: (room.openings || []).map((opening: any) => ({
+      ...opening,
+      id: uuidv4(),
+      transform: Array.isArray(opening.transform)
+        ? [...opening.transform]
+        : opening.transform.toArray(),
+    })),
+    objects: (room.furniture || []).map((furniture: any) => ({
+      ...furniture,
+      id: uuidv4(),
+      transform: Array.isArray(furniture.transform)
+        ? [...furniture.transform]
+        : furniture.transform.toArray(),
+    })),
+    floors: (room.floors || []).map((floor: any) => {
+      // Sử dụng displayPolygon hiện tại để copy chính xác hình dạng đã được modify
+      const currentPolygon =
+        room.displayPolygon && room.displayPolygon.length > 0
+          ? room.displayPolygon
+          : (floor.get2DPolygon ? floor.get2DPolygon() : []);
+
+      // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
+      const newPolygonCorners: [number, number, number][] =
+        currentPolygon.map((point: any) => [
+          (typeof point.x === 'number' ? point.x : point[0]) + offset.x,
+          (typeof point.y === 'number' ? point.y : point[1]) + offset.y,
+          offset.z || 0,
+        ]);
+
+      // Update the transform matrix to include the offset
+      const transformArray = Array.isArray(floor.transform)
+        ? [...floor.transform]
+        : floor.transform.toArray();
+      transformArray[12] = (transformArray[12] || 0) + offset.x;
+      transformArray[14] = (transformArray[14] || 0) + offset.y;
+
+      return {
+        ...floor,
+        id: uuidv4(),
+        polygonCorners: newPolygonCorners,
+        transform: transformArray,
+      };
+    }),
+    sections: [
+      {
+        label: newName || `${room.name || 'Room'}_copy`,
+      },
+    ],
+    story: room.story || '',
+    key: room.key, // Copy key để giữ lại màu của room gốc khi duplicate
+  };
+
+  return duplicatedData;
+}
+
+/**
+ * Helper để tính offset cho room duplicate
+ */
+export function calculateRoomOffset(
+  customOffset?: DuplicateOffset
+): THREE.Vector3 {
+  const defaultOffset = getDefaultOffset();
+  const offset = customOffset || defaultOffset;
+  return new THREE.Vector3(
+    offset.x || 100,
+    offset.y || 100,
+    offset.z || 0
+  );
+}
+
+// ============= DUPLICATE OPENING (DOOR/WINDOW) =============
+
+/**
+ * Duplicate Opening (Door/Window) - Tạo bản sao của cửa/cửa sổ
+ * Sử dụng trong OpeningRenderer.ts
+ */
+export function duplicateOpening(
+  original: any,
+  offset?: DuplicateOffset
+): DuplicateResult<RawOpening> {
+  const defaultOffset = getDefaultOffset();
+  const duplicateOffset = offset || defaultOffset;
+
+  const newId = generateDuplicateId(original.id || original.identifier);
+
+  const clone: RawOpening = {
+    ...original,
+    id: newId,
+    identifier: newId,
+  } as RawOpening;
+
+  // Offset position for clones
+  if (original.x !== undefined && original.y !== undefined) {
+    (clone as any).x = (original.x || 0) + duplicateOffset.x;
+    (clone as any).y = (original.y || 0) + duplicateOffset.y;
+  } else if (original.transform) {
+    // Shift transform matrix by offset
+    const t = Array.isArray(original.transform)
+      ? [...original.transform]
+      : [...original.transform.elements];
+
+    if (t.length >= 16) {
+      t[12] = (t[12] || 0) + duplicateOffset.x;
+      t[14] = (t[14] || 0) + duplicateOffset.y;
+    }
+
+    // Preserve same shape of transform as original
+    (clone as any).transform = Array.isArray(original.transform)
+      ? t
+      : { ...original.transform, elements: t };
+
+    // Re-expose x/y computed from transform
+    const td = MathUtils.extractTransformData(t);
+    (clone as any).x = td.posX;
+    (clone as any).y = td.posZ;
+  }
+
+  return {
+    clonedItem: clone,
+    newId,
+    offset: duplicateOffset,
+  };
+}
+
+// ============= DUPLICATE STAIR =============
+
+/**
+ * Duplicate Stair - Tạo bản sao của cầu thang
+ * Sử dụng trong FurnitureRenderer.ts
+ */
+export function duplicateStair(
+  original: any,
+  offset?: DuplicateOffset
+): DuplicateResult<any> {
+  const defaultOffset = getDefaultOffset();
+  const duplicateOffset = offset || defaultOffset;
+
+  const newId = generateDuplicateId(original.id || original.identifier);
+
+  const clone = {
+    ...original,
+    id: newId,
+    identifier: newId,
+    // Offset position for clones
+    x: (original.x || 0) + duplicateOffset.x,
+    y: (original.y || 0) + duplicateOffset.y,
+  };
+
+  return {
+    clonedItem: clone,
+    newId,
+    offset: duplicateOffset,
+  };
+}
+
+// ============= DUPLICATE EQUIPMENT (BIM/PILLAR/WALL) =============
+
+/**
+ * Duplicate Equipment (BIM/Pillar/Wall) - Tạo bản sao của dầm/cột/tường
+ * Sử dụng trong FurnitureRenderer.ts
+ */
+export function duplicateEquipment(
+  original: any,
+  offset?: DuplicateOffset
+): DuplicateResult<any> {
+  const defaultOffset = getDefaultOffset();
+  const duplicateOffset = offset || defaultOffset;
+
+  const newId = generateDuplicateId(original.id || original.identifier);
+
+  const clone = {
+    ...original,
+    id: newId,
+    identifier: newId,
+    // Offset position for clones
+    x: (original.x || 0) + duplicateOffset.x,
+    y: (original.y || 0) + duplicateOffset.y,
+  };
+
+  return {
+    clonedItem: clone,
+    newId,
+    offset: duplicateOffset,
+  };
+}
+
+// ============= DUPLICATE DOOR FROM FURNITURE RENDERER =============
+
+/**
+ * Duplicate Door from FurnitureRenderer - Tạo bản sao cửa được render qua FurnitureRenderer
+ * Có xử lý đặc biệt cho width/height từ Konva
+ * Sử dụng trong FurnitureRenderer.ts
+ */
+export function duplicateDoorFromFurniture(
+  original: any,
+  doorGroup?: Konva.Group,
+  offset?: DuplicateOffset
+): DuplicateResult<any> {
+  const defaultOffset = getDefaultOffset();
+  const duplicateOffset = offset || defaultOffset;
+
+  let currentWidth = original.width;
+  let currentHeight = original.height;
+
+  // Nếu có doorGroup từ Konva, lấy width/height thực tế từ Konva
+  if (doorGroup) {
+    const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
+    if (rect) {
+      currentWidth = rect.width();
+      currentHeight = rect.height();
+
+      // Ưu tiên dimensions từ original data nếu có thay đổi
+      if (original.width && original.width !== currentWidth) {
+        currentWidth = original.width;
+      }
+      if (original.height && original.height !== currentHeight) {
+        currentHeight = original.height;
+      }
+    }
+  }
+
+  const newId = generateDuplicateId(original.id || original.identifier);
+
+  const clone = {
+    ...original,
+    id: newId,
+    identifier: newId,
+    width: currentWidth,
+    height: currentHeight,
+    // Update dimensions array if it exists
+    ...(original.dimensions && {
+      dimensions: [
+        currentWidth,
+        original.dimensions[1] || original.height || 10,
+        currentHeight,
+      ],
+    }),
+    // Update raw dimensions if they exist
+    ...(original._rawDimensions && {
+      _rawDimensions: {
+        ...original._rawDimensions,
+        d1: currentWidth,
+      },
+    }),
+    // Offset position for clones
+    x: (original.x || 0) + duplicateOffset.x,
+    y: (original.y || 0) + duplicateOffset.y,
+  };
+
+  return {
+    clonedItem: clone,
+    newId,
+    offset: duplicateOffset,
+  };
+}
+
+// ============= UTILITY FUNCTIONS =============
+
+/**
+ * Tạo tên mới cho item được duplicate (thêm "_copy" hoặc số thứ tự)
+ */
+export function generateDuplicateName(
+  originalName: string,
+  existingNames: string[] = []
+): string {
+  const baseName = originalName.replace(/_copy\d*$/, '');
+  let newName = `${baseName}_copy`;
+
+  // Nếu tên đã tồn tại, thêm số thứ tự
+  if (existingNames.includes(newName)) {
+    let counter = 1;
+    while (existingNames.includes(`${baseName}_copy${counter}`)) {
+      counter++;
+    }
+    newName = `${baseName}_copy${counter}`;
+  }
+
+  return newName;
+}
+
+/**
+ * Kiểm tra xem item có phải là bản duplicate không (dựa trên ID hoặc tên)
+ */
+export function isDuplicateItem(item: any): boolean {
+  if (!item) return false;
+
+  const id = item.id || item.identifier || '';
+  const name = item.name || '';
+
+  return id.includes('-copy-') || name.endsWith('_copy') || /_copy\d+$/.test(name);
+}
+
+// ============= UNIFIED DUPLICATE FUNCTION =============
+
+/**
+ * Element types that can be duplicated
+ */
+export type DuplicateElementType =
+  | 'room'
+  | 'opening'
+  | 'door'
+  | 'window'
+  | 'stair'
+  | 'bim'
+  | 'pillar'
+  | 'wall'
+  | 'equipment';
+
+/**
+ * Unified duplicate function - Duplicate bất kỳ element nào (Room, Stair, Door, BIM, Pillar, Wall, etc.)
+ * Hàm này tự động xác định loại element và sử dụng logic duplicate phù hợp
+ * 
+ * @param original - Element gốc cần duplicate
+ * @param elementType - Loại element (room, stair, door, bim, pillar, wall, opening, equipment)
+ * @param options - Options cho duplicate (offset, doorGroup cho door từ FurnitureRenderer, etc.)
+ * @returns DuplicateResult với clonedItem, newId, và offset
+ */
+export function duplicateElement(
+  original: any,
+  elementType: DuplicateElementType,
+  options?: {
+    offset?: DuplicateOffset;
+    doorGroup?: Konva.Group; // Cho door từ FurnitureRenderer
+    newName?: string; // Cho room
+    offsetVector?: THREE.Vector3; // Cho room
+  }
+): DuplicateResult<any> {
+  if (!original) {
+    throw new Error('Cannot duplicate: original element is required');
+  }
+
+  const offset = options?.offset || getDefaultOffset();
+
+  switch (elementType) {
+    case 'room':
+      // Room cần xử lý đặc biệt với offsetVector
+      const roomOffset = options?.offsetVector || new THREE.Vector3(offset.x, offset.y, offset.z || 0);
+      const roomData = duplicateRoomData(original, roomOffset, options?.newName);
+      return {
+        clonedItem: roomData,
+        newId: generateDuplicateId(original.id),
+        offset: { x: roomOffset.x, y: roomOffset.y, z: roomOffset.z },
+      };
+
+    case 'door':
+      // Door từ FurnitureRenderer cần doorGroup để lấy width/height từ Konva
+      if (options?.doorGroup) {
+        return duplicateDoorFromFurniture(original, options.doorGroup, offset);
+      }
+      // Door từ OpeningRenderer
+      return duplicateOpening(original, offset);
+
+    case 'opening':
+    case 'window':
+      return duplicateOpening(original, offset);
+
+    case 'stair':
+      return duplicateStair(original, offset);
+
+    case 'bim':
+    case 'pillar':
+    case 'wall':
+    case 'equipment':
+      return duplicateEquipment(original, offset);
+
+    default:
+      // Fallback: sử dụng duplicateEquipment cho các loại không xác định
+      console.warn(`Unknown element type: ${elementType}, using default duplicate logic`);
+      return duplicateEquipment(original, offset);
+  }
+}
+
+/**
+ * Helper để emit event sau khi duplicate (để thêm vào FloorPlan model)
+ * Sử dụng trong các renderer để đảm bảo duplicate được lưu vào model
+ */
+export interface DuplicateEventPayload {
+  elementType: DuplicateElementType;
+  originalId: string;
+  newId: string;
+  clonedElement: any;
+}
+
+/**
+ * Tạo payload cho event duplicate
+ */
+export function createDuplicateEventPayload(
+  elementType: DuplicateElementType,
+  originalId: string,
+  result: DuplicateResult<any>
+): DuplicateEventPayload {
+  return {
+    elementType,
+    originalId,
+    newId: result.newId,
+    clonedElement: result.clonedItem,
+  };
+}
+
+// ============= EVENT HANDLERS SETUP =============
+
+/**
+ * Interface cho các callbacks được sử dụng trong event handlers
+ */
+export interface DuplicateHandlersConfig {
+  // Callbacks để tìm và thao tác với items
+  findItem: (id: string) => any | undefined;
+  findItemByType?: (id: string, type: string) => any | undefined;
+  addItem: (item: any) => void;
+  drawAll: () => void;
+  getKonvaGroup: () => Konva.Group;
+  getKonvaItem?: (id: string) => Konva.Group | null; // Optional, nếu không có thì sẽ tìm trong group
+  
+  // Callbacks cho z-order change
+  handleZOrderChange?: (id: string, action: 'front' | 'back') => void;
+  
+  // Callbacks đặc biệt
+  drawSingleItem?: (item: any) => void; // Cho opening renderer
+  emitDuplicateEvent?: (eventName: string, payload: any) => void; // Để emit events như 'stair-duplicated'
+  elementType?: DuplicateElementType; // Loại element để emit event
+  getDoorGroup?: (id: string) => Konva.Group | null; // Cho door duplicate từ FurnitureRenderer
+}
+
+/**
+ * Setup event handlers cho duplicate, bring-to-front, và send-to-back
+ * Gom tất cả các eventBus.on vào một chỗ để dễ quản lý
+ * 
+ * @param eventBus - EventBus instance
+ * @param prefix - Prefix cho event names (ví dụ: 'stair', 'equipment', 'opening')
+ * @param config - Configuration object với các callbacks
+ */
+export function setupDuplicateAndZOrderHandlers(
+  eventBus: any,
+  prefix: 'stair' | 'equipment' | 'opening' | 'door',
+  config: DuplicateHandlersConfig
+): void {
+  const { findItem, findItemByType, addItem, drawAll, getKonvaGroup, handleZOrderChange, 
+          drawSingleItem, emitDuplicateEvent, elementType, getDoorGroup, getKonvaItem } = config;
+
+  // ============= BRING TO FRONT =============
+  eventBus.on(`${prefix}-bring-to-front`, (payload: { [key: string]: string }) => {
+    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
+    if (!id) return;
+    
+    if (handleZOrderChange) {
+      handleZOrderChange(id, 'front');
+    } else {
+      // Default z-order change logic
+      const group = getKonvaItem ? getKonvaItem(id) : getKonvaGroup().findOne(`#${id}`) as Konva.Group;
+      if (!group) return;
+      group.moveToTop();
+      group.getLayer()?.batchDraw();
+      flashHighlight(group, '#22c55e');
+    }
+  });
+
+  // ============= SEND TO BACK =============
+  eventBus.on(`${prefix}-send-to-back`, (payload: { [key: string]: string }) => {
+    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
+    if (!id) return;
+    
+    if (handleZOrderChange) {
+      handleZOrderChange(id, 'back');
+    } else {
+      // Default z-order change logic
+      const group = getKonvaItem ? getKonvaItem(id) : getKonvaGroup().findOne(`#${id}`) as Konva.Group;
+      if (!group) return;
+      group.moveToBottom();
+      group.getLayer()?.batchDraw();
+      flashHighlight(group, '#f59e0b');
+    }
+  });
+
+  // ============= DUPLICATE =============
+  eventBus.on(`${prefix}-duplicate`, (payload: { [key: string]: string | undefined; equipmentType?: string }) => {
+    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
+    if (!id) return;
+
+    // Tìm item gốc
+    let original: any;
+    if (findItemByType && payload.equipmentType) {
+      original = findItemByType(id, payload.equipmentType);
+    } else {
+      original = findItem(id);
+    }
+    
+    if (!original) {
+      console.warn(`[${prefix}-duplicate] Item not found:`, id);
+      return;
+    }
+
+    console.log(`[${prefix}-duplicate]:`, id);
+
+    // Xác định element type cho duplicate
+    let elType: DuplicateElementType = elementType || prefix as DuplicateElementType;
+    if (payload.equipmentType) {
+      elType = payload.equipmentType as DuplicateElementType;
+    }
+
+    // Xử lý đặc biệt cho door từ FurnitureRenderer
+    let doorGroup: Konva.Group | undefined = undefined;
+    if (prefix === 'opening' || prefix === 'door') {
+      doorGroup = getDoorGroup ? (getDoorGroup(id) || undefined) : undefined;
+    }
+
+    // Duplicate item
+    const result = duplicateElement(original, elType, { doorGroup });
+    const clone = result.clonedItem;
+
+    // Thêm vào data
+    addItem(clone);
+    console.log(`[${prefix}] duplicated item created:`, clone);
+
+    // Vẽ lại (tùy theo loại renderer)
+    if (drawSingleItem) {
+      // OpeningRenderer - vẽ từng item
+      drawSingleItem(clone);
+      getKonvaGroup().getLayer()?.batchDraw();
+      
+      // Flash highlight
+      setTimeout(() => {
+        const newGroup = getKonvaGroup().findOne(`#${clone.id || clone.identifier}`) as Konva.Group;
+        if (newGroup) flashHighlight(newGroup, '#3b82f6');
+      }, 50);
+    } else {
+      // FurnitureRenderer - vẽ tất cả
+      drawAll();
+      
+      // Flash highlight sau khi render
+      setTimeout(() => {
+        const newGroup = getKonvaGroup().findOne(`#${clone.identifier || clone.id}`) as Konva.Group;
+        if (newGroup) flashHighlight(newGroup, '#3b82f6');
+      }, 100);
+    }
+
+    // Emit event để thêm vào FloorPlan model (nếu cần)
+    if (emitDuplicateEvent) {
+      const eventName = `${prefix}-duplicated`;
+      const eventPayload = {
+        [`${prefix}Id`]: result.newId,
+        [`cloned${prefix.charAt(0).toUpperCase() + prefix.slice(1)}`]: clone,
+        ...(payload.equipmentType && { equipmentType: payload.equipmentType }),
+      };
+      emitDuplicateEvent(eventName, eventPayload);
+    }
+  });
+}
+
+/**
+ * Helper để tạo z-order change handler (bring to front / send to back)
+ */
+export function createZOrderHandler(
+  getKonvaGroup: () => Konva.Group,
+  highlightName?: string
+): (id: string, action: 'front' | 'back') => void {
+  return (id: string, action: 'front' | 'back') => {
+    const group = getKonvaGroup().findOne(`#${id}`) as Konva.Group;
+    if (!group) return;
+
+    if (action === 'front') {
+      group.moveToTop();
+    } else {
+      group.moveToBottom();
+    }
+
+    group.getLayer()?.batchDraw();
+    
+    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
+    flashHighlight(group, highlightColor);
+  };
+}

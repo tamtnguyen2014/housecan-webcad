@@ -3,6 +3,12 @@ import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { createGroup, createDoorGroup } from '../drawing/DrawingHelper';
+import {
+  duplicateElement,
+  flashHighlight,
+  setupDuplicateAndZOrderHandlers,
+  createZOrderHandler,
+} from '../helpers/Duplicate_Front_Back';
 
 interface StairData {
   id?: string;
@@ -55,216 +61,46 @@ export class FurnitureRenderer {
     // Listen for stair image loaded event to update transformer if stair is selected
     this.setupStairImageLoadListener();
 
-    // [ADD] (lý do thay đổi: thêm khả năng bring to front và send to back cho stair như door)
-    // Listen to context menu actions for stairs
-    this.eventBus.on('stair-bring-to-front', (payload: { stairId: string }) => {
-      this._handleStairZOrderChange(payload.stairId, 'front');
+    // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
+    
+    // Setup handlers cho stair
+    setupDuplicateAndZOrderHandlers(this.eventBus, 'stair', {
+      findItem: (id) => this.furniture.find(s => s.id === id || s.identifier === id),
+      addItem: (item) => this.furniture.push(item),
+      drawAll: () => this.drawAll(),
+      getKonvaGroup: () => this.konvaGroup,
+      handleZOrderChange: this._handleStairZOrderChange.bind(this),
+      emitDuplicateEvent: (eventName, payload) => this.eventBus.emit(eventName, payload),
+      elementType: 'stair',
     });
 
-    this.eventBus.on('stair-send-to-back', (payload: { stairId: string }) => {
-      this._handleStairZOrderChange(payload.stairId, 'back');
+    // Setup handlers cho equipment (BIM/Pillar/Wall)
+    setupDuplicateAndZOrderHandlers(this.eventBus, 'equipment', {
+      findItem: (id) => this.furniture.find(item => item.id === id || item.identifier === id),
+      findItemByType: (id, type) => this.furniture.find(
+        item => (item.id === id || item.identifier === id) && item.type === type
+      ),
+      addItem: (item) => this.furniture.push(item),
+      drawAll: () => this.drawAll(),
+      getKonvaGroup: () => this.konvaGroup,
+      handleZOrderChange: this._handleEquipmentZOrderChange.bind(this),
+      emitDuplicateEvent: (eventName, payload) => this.eventBus.emit(eventName, payload),
     });
 
-    // [ADD] (lý do thay đổi: thêm khả năng duplicate cho stair như door)
-    // Chức năng: duplicate stair khi user chọn từ context menu
-    this.eventBus.on('stair-duplicate', (payload: { stairId: string }) => {
-      console.log('[FurnitureRenderer] stair-duplicate:', payload.stairId);
-      const original = this.furniture.find(
-        (s: any) => s.id === payload.stairId || s.identifier === payload.stairId
-      );
-      if (!original) return;
-
-      const newId = `${payload.stairId}-copy-${Date.now()}`;
-      const clone = {
-        ...original,
-        id: newId,
-        identifier: newId,
-        // Offset position for clones
-        x: original.x + 20,
-        y: original.y + 20,
-      };
-
-      this.furniture.push(clone);
-      console.log('[FurnitureRenderer] duplicated stair created:', clone);
-
-      // Re-render all furniture
-      this.drawAll();
-
-      // Flash highlight the new stair after rendering completes
-      setTimeout(() => {
-        const newGroup = this.konvaGroup.findOne(
-          `#${clone.identifier}`
-        ) as Konva.Group;
-        if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
-      }, 100);
-    });
-
-    // [ADD] (lý do thay đổi: thêm khả năng duplicate cho equipment - BIM/Pillar/Wall)
-    // Chức năng: duplicate equipment khi user chọn từ context menu
-    this.eventBus.on(
-      'equipment-duplicate',
-      (payload: { equipmentId: string; equipmentType: string }) => {
-        console.log(
-          '[FurnitureRenderer] equipment-duplicate:',
-          payload.equipmentId,
-          payload.equipmentType
+    // Setup handlers cho door (render qua FurnitureRenderer)
+    setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
+      findItem: (id) => {
+        const item = this.furniture.find(
+          d => (d.id === id || d.identifier === id) && d.type === 'door'
         );
-        const original = this.furniture.find(
-          (item: any) =>
-            (item.id === payload.equipmentId ||
-              item.identifier === payload.equipmentId) &&
-            item.type === payload.equipmentType
-        );
-        if (!original) return;
-
-        const newId = `${payload.equipmentId}-copy-${Date.now()}`;
-        const clone = {
-          ...original,
-          id: newId,
-          identifier: newId,
-          // Offset position for clones
-          x: (original.x || 0) + 20,
-          y: (original.y || 0) + 20,
-        };
-
-        this.furniture.push(clone);
-        console.log('[FurnitureRenderer] duplicated equipment created:', clone);
-
-        // Emit event để page.tsx có thể thêm vào FloorPlan model
-        this.eventBus.emit('equipment-duplicated', {
-          equipmentId: newId,
-          equipmentType: payload.equipmentType,
-          clonedEquipment: clone,
-        });
-
-        // Re-render all furniture
-        this.drawAll();
-
-        // Flash highlight the new equipment after rendering completes
-        setTimeout(() => {
-          const newGroup = this.konvaGroup.findOne(
-            `#${clone.identifier}`
-          ) as Konva.Group;
-          if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
-        }, 100);
-      }
-    );
-
-    // [ADD] (lý do thay đổi: thêm khả năng bring to front cho equipment - BIM/Pillar/Wall)
-    // Chức năng: đưa equipment lên trên cùng
-    this.eventBus.on(
-      'equipment-bring-to-front',
-      (payload: { equipmentId: string; equipmentType: string }) => {
-        this._handleEquipmentZOrderChange(payload.equipmentId, 'front');
-      }
-    );
-
-    // [ADD] (lý do thay đổi: thêm khả năng send to back cho equipment - BIM/Pillar/Wall)
-    // Chức năng: đưa equipment xuống dưới cùng
-    this.eventBus.on(
-      'equipment-send-to-back',
-      (payload: { equipmentId: string; equipmentType: string }) => {
-        this._handleEquipmentZOrderChange(payload.equipmentId, 'back');
-      }
-    );
-
-    // [ADD] (lý do thay đổi: xử lý duplicate, bring to front, send to back cho door khi door được render qua FurnitureRenderer)
-    // Listen to context menu actions for doors (rendered through FurnitureRenderer)
-    this.eventBus.on(
-      'opening-bring-to-front',
-      (payload: { openingId: string }) => {
-        this._handleDoorZOrderChange(payload.openingId, 'front');
-      }
-    );
-
-    this.eventBus.on(
-      'opening-send-to-back',
-      (payload: { openingId: string }) => {
-        this._handleDoorZOrderChange(payload.openingId, 'back');
-      }
-    );
-
-    this.eventBus.on('opening-duplicate', (payload: { openingId: string }) => {
-      console.log('[FurnitureRenderer] opening-duplicate:', payload.openingId);
-      const original = this.furniture.find(
-        (d: any) =>
-          (d.id === payload.openingId || d.identifier === payload.openingId) &&
-          d.type === 'door'
-      );
-      if (!original) return;
-
-      // Get current door group to get latest width from Konva
-      const doorGroup = this.konvaGroup.findOne(
-        `#${payload.openingId}`
-      ) as Konva.Group;
-      let currentWidth = original.width;
-      let currentHeight = original.height;
-
-      // If door group exists, get actual width from the rect element
-      if (doorGroup) {
-        const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
-        if (rect) {
-          // Get width from rect (in local coordinates)
-          currentWidth = rect.width();
-          currentHeight = rect.height();
-
-          // Also check if there are updated dimensions in the original data
-          // (in case resize happened but Konva hasn't been updated yet)
-          if (original.width && original.width !== currentWidth) {
-            currentWidth = original.width;
-          }
-          if (original.height && original.height !== currentHeight) {
-            currentHeight = original.height;
-          }
-        }
-      }
-
-      const newId = `${payload.openingId}-copy-${Date.now()}`;
-      const clone = {
-        ...original,
-        id: newId,
-        identifier: newId,
-        width: currentWidth, // Use current width from Konva or data
-        height: currentHeight, // Use current height from Konva or data
-        // Update dimensions array if it exists
-        ...(original.dimensions && {
-          dimensions: [
-            currentWidth,
-            original.dimensions[1] || original.height || 10,
-            currentHeight,
-          ],
-        }),
-        // Update raw dimensions if they exist
-        ...(original._rawDimensions && {
-          _rawDimensions: {
-            ...original._rawDimensions,
-            d1: currentWidth,
-          },
-        }),
-        // Offset position for clones
-        x: (original.x || 0) + 20,
-        y: (original.y || 0) + 20,
-      };
-
-      this.furniture.push(clone);
-      console.log('[FurnitureRenderer] duplicated door created:', clone);
-      console.log(
-        '[FurnitureRenderer] original door width:',
-        original.width,
-        'new door width:',
-        currentWidth
-      );
-
-      // Re-render all furniture
-      this.drawAll();
-
-      // Flash highlight the new door after rendering completes
-      setTimeout(() => {
-        const newGroup = this.konvaGroup.findOne(
-          `#${clone.identifier}`
-        ) as Konva.Group;
-        if (newGroup) this._flashStairHighlight(newGroup, '#3b82f6');
-      }, 100);
+        return item;
+      },
+      addItem: (item) => this.furniture.push(item),
+      drawAll: () => this.drawAll(),
+      getKonvaGroup: () => this.konvaGroup,
+      handleZOrderChange: this._handleDoorZOrderChange.bind(this),
+      getDoorGroup: (id) => this.konvaGroup.findOne(`#${id}`) as Konva.Group,
+      elementType: 'door',
     });
   }
 

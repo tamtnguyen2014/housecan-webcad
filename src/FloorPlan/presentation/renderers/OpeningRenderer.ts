@@ -8,6 +8,7 @@ import { EventBus } from '../../core/EventBus';
 import { createDoorGroup, getDoorDimensions } from '../drawing/DrawingHelper';
 import { RawOpening } from '../../types';
 import { FloorPlan } from '../../domain/models/FloorPlan';
+import { setupDuplicateAndZOrderHandlers, createZOrderHandler } from '../helpers/Duplicate_Front_Back';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
@@ -26,129 +27,22 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     this.isFixedDepth = true; // true: chiều sâu cố định, false: chiều sâu tự động theo dữ liệu
     this.floorPlan = floorPlan || null; // Store floorPlan reference
 
-    // [REFACTOR] (lý do thay đổi: loại bỏ code duplicate bằng cách tạo helper method chung)
-    // Listen to context menu actions for openings (doors)
-    this.eventBus.on(
-      'opening-bring-to-front',
-      (payload: { openingId: string }) => {
-        this._handleZOrderChange(payload.openingId, 'front');
-      }
-    );
-
-    this.eventBus.on(
-      'opening-send-to-back',
-      (payload: { openingId: string }) => {
-        this._handleZOrderChange(payload.openingId, 'back');
-      }
-    );
-
-    this.eventBus.on('opening-duplicate', (payload: { openingId: string }) => {
-      console.log('[OpeningRenderer] opening-duplicate:', payload.openingId);
-      const original = this.data.find(
-        (o) =>
-          o.id === payload.openingId ||
-          (o as any).identifier === payload.openingId
-      );
-      if (!original) return;
-
-      const newId = `${payload.openingId}-copy-${Date.now()}`;
-      const clone: RawOpening = {
-        ...(original as any),
-        id: newId,
-        identifier: newId,
-      } as RawOpening;
-
-      // Offset position for clones
-      if (
-        (original as any).x !== undefined &&
-        (original as any).y !== undefined
-      ) {
-        (clone as any).x = (original as any).x + 20;
-        (clone as any).y = (original as any).y + 20;
-      } else if ((original as any).transform) {
-        // Shift transform matrix by small delta
-        const t = Array.isArray((original as any).transform)
-          ? [...(original as any).transform]
-          : [...(original as any).transform.elements];
-        if (t.length >= 16) {
-          t[12] = (t[12] || 0) + 20;
-          t[14] = (t[14] || 0) + 20;
-        }
-        // Preserve same shape of transform as original
-        (clone as any).transform = Array.isArray((original as any).transform)
-          ? t
-          : { ...(original as any).transform, elements: t };
-
-        // Re-expose x/y computed from transform to draw via x/y branch (icon style)
-        const td = MathUtils.extractTransformData(t);
-        (clone as any).x = td.posX;
-        (clone as any).y = td.posZ;
-      }
-
-      this.data.push(clone);
-      console.log('[OpeningRenderer] duplicated opening created:', clone);
-      this.drawSingleOpening(clone);
-      this.konvaGroup.getLayer()?.batchDraw();
-      // [ADD] (lý do thay đổi: làm nổi bật đối tượng vừa được tạo)
-      const newGroup = this.konvaGroup.findOne(`#${clone.id}`) as Konva.Group;
-      if (newGroup) this._flashHighlight(newGroup, '#3b82f6');
+    // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
+    const zOrderHandler = createZOrderHandler(() => this.konvaGroup);
+    
+    setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
+      findItem: (id) => this.data.find(
+        o => o.id === id || (o as any).identifier === id
+      ),
+      addItem: (item) => this.data.push(item),
+      drawAll: () => this.drawAll(),
+      getKonvaGroup: () => this.konvaGroup,
+      handleZOrderChange: zOrderHandler,
+      drawSingleItem: (item) => this.drawSingleOpening(item),
+      elementType: 'opening',
     });
   }
 
-  // [REFACTOR] (lý do thay đổi: tạo helper method để xử lý thay đổi z-order tránh code duplicate)
-  // Chức năng: xử lý thay đổi thứ tự z-index (bring to front hoặc send to back)
-  private _handleZOrderChange(
-    openingId: string,
-    action: 'front' | 'back'
-  ): void {
-    const doorGroup = this.konvaGroup.findOne(`#${openingId}`) as Konva.Group;
-    if (!doorGroup) return;
-
-    // Di chuyển theo z-order dựa trên action
-    if (action === 'front') {
-      doorGroup.moveToTop();
-    } else {
-      doorGroup.moveToBottom();
-    }
-
-    // Redraw layer để hiển thị thay đổi
-    doorGroup.getLayer()?.batchDraw();
-
-    // [ADD] (lý do: cung cấp phản hồi trực quan cho người dùng)
-    // Highlight màu xanh cho bring to front, màu cam cho send to back
-    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
-    this._flashHighlight(doorGroup, highlightColor);
-  }
-
-  // [ADD] (lý do thay đổi: hiệu ứng trực quan khi Bring/Send/Duplicate)
-  // Chức năng: tạo hiệu ứng flash highlight ngắn để người dùng thấy kết quả action
-  private _flashHighlight(target: Konva.Group, color: string) {
-    const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
-    const overlay = new Konva.Rect({
-      x: bbox.x - 6,
-      y: bbox.y - 6,
-      width: bbox.width + 12,
-      height: bbox.height + 12,
-      stroke: color,
-      strokeWidth: 3,
-      dash: [8, 6],
-      listening: false,
-      opacity: 0.9,
-      name: 'opening-flash-overlay',
-    });
-    // Đặt overlay trên cùng của layer để dễ thấy
-    target.getLayer()?.add(overlay);
-    target.getLayer()?.batchDraw();
-
-    // Tạo fade-out nhanh rồi tự xóa
-    const tween = new Konva.Tween({
-      node: overlay,
-      duration: 0.6,
-      opacity: 0,
-      onFinish: () => overlay.destroy(),
-    });
-    tween.play();
-  }
 
   drawAll(): void {
     // console.log('🚪 OpeningRenderer: drawAll() called with', this.data.length, 'openings')
