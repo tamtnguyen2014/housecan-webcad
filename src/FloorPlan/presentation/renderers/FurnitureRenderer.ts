@@ -350,8 +350,8 @@ export class FurnitureRenderer {
           imagePath,
           scale: this.scale,
           identifier: stairData.identifier,
-          width: 0, // Not used for stair
-          height: 0, // Not used for stair
+          width: stairData.width || 0, // Use width from data if available, default to 0
+          height: stairData.height || 0, // Use height from data if available, default to 0
         });
         break;
       }

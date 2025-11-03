@@ -584,6 +584,27 @@ const Page2D = () => {
     };
     eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
     
+    // [ADD] (lý do thay đổi: xử lý duplicate stair)
+    // Chức năng: thêm stair đã duplicate vào FloorPlan model
+    // Lý do: đảm bảo stair duplicate được lưu vào model để có thể render và quản lý
+    const handleStairDuplicated = (payload: { stairId: string; clonedStair: any }) => {
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !payload.clonedStair) return;
+
+      // Thêm stair vào FloorPlan model
+      currentFloorPlan.addStair(payload.clonedStair);
+
+      // Reload and render
+      if (viewerRef.current) {
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+    eventBus.on('stair-duplicated', handleStairDuplicated);
+    
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -607,6 +628,7 @@ const Page2D = () => {
       eventBus.off('stair-context-menu', handleStairContextMenu);
       eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
+      eventBus.off('stair-duplicated', handleStairDuplicated);
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
