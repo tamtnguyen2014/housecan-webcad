@@ -296,7 +296,7 @@ export class FloorPlan {
    * Add a standalone opening (door, window) to the floor plan
    */
   addOpening(opening: ArchitecturalElement | any): void {
-    // ✅ Ensure the opening is converted to ArchitecturalElement if it's raw data
+    // Ensure the opening is converted to ArchitecturalElement if it's raw data
     if (opening instanceof ArchitecturalElement) {
       // Already an ArchitecturalElement, just add it
       this.openings.push(opening);
@@ -326,7 +326,7 @@ export class FloorPlan {
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
       const architecturalElement = new ArchitecturalElement(elementData);
 
-      // ✅ Preserve x, y properties if they exist (for user-drawn doors)
+      // Preserve x, y properties if they exist (for user-drawn doors)
       if (opening.x !== undefined) {
         (architecturalElement as any).x = opening.x;
       }
@@ -346,16 +346,13 @@ export class FloorPlan {
       }
 
       this.openings.push(architecturalElement);
-
-      console.log(
-        '✅ FloorPlan: Converted raw opening to ArchitecturalElement:',
-        {
-          id: architecturalElement.id,
-          hasX: opening.x !== undefined,
-          hasY: opening.y !== undefined,
-          transformType: architecturalElement.transform.constructor.name,
-        }
-      );
+      
+      console.log('[FLOORPLAN] Converted raw opening to ArchitecturalElement:', {
+        id: architecturalElement.id,
+        hasX: opening.x !== undefined,
+        hasY: opening.y !== undefined,
+        transformType: architecturalElement.transform.constructor.name
+      });
     }
   }
 
@@ -444,7 +441,7 @@ export class FloorPlan {
             id: d.id,
           };
 
-          // ✅ Preserve x, y properties if they exist (from dragging)
+          // Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
             doorData.x = (d as any).x;
           }
@@ -468,7 +465,7 @@ export class FloorPlan {
             id: o.id,
           };
 
-          // ✅ Preserve x, y properties if they exist (from dragging)
+          // Preserve x, y properties if they exist (from dragging)
           if ((o as any).x !== undefined) {
             openingData.x = (o as any).x;
           }
@@ -508,16 +505,16 @@ export class FloorPlan {
     // Add standalone openings (doors, windows) to flattened data
     this.openings.forEach((opening: ArchitecturalElement) => {
       if (!opening) {
-        console.warn('⚠️ FloorPlan: Opening is undefined, skipping');
+        console.warn('[FLOORPLAN] Opening is undefined, skipping');
         return;
       }
 
       if (!opening.transform) {
-        console.warn('⚠️ FloorPlan: Opening has no transform:', opening);
+        console.warn('[FLOORPLAN] Opening has no transform:', opening);
         return;
       }
 
-      // ✅ Preserve x, y properties if they exist (user-drawn doors)
+      // Preserve x, y properties if they exist (user-drawn doors)
       const openingData: any = {
         ...opening,
         transform: opening.transform,
@@ -577,14 +574,19 @@ export class FloorPlan {
       // Only add doors (openings with doorType) to furniture list
       if ((opening as any).doorType) {
         // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
-        const dimensions = (opening as any).dimensions || 
-          (opening as any)._rawDimensions ? 
-            [(opening as any)._rawDimensions.d1, (opening as any)._rawDimensions.d2, (opening as any)._rawDimensions.d3] : 
-            [0, 0, 0];
+        const dimensions =
+          (opening as any).dimensions || (opening as any)._rawDimensions
+            ? [
+                (opening as any)._rawDimensions.d1,
+                (opening as any)._rawDimensions.d2,
+                (opening as any)._rawDimensions.d3,
+              ]
+            : [0, 0, 0];
         flattenedData.furniture.push({
           ...opening,
           type: 'door',
-          transform: opening.transform?.toArray() || new THREE.Matrix4().toArray(),
+          transform:
+            opening.transform?.toArray() || new THREE.Matrix4().toArray(),
           id: opening.id || (opening as any).identifier,
           x: (opening as any).x,
           y: (opening as any).y,

@@ -35,6 +35,7 @@ const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể đi�
 export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
+  private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
@@ -85,14 +86,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
+      this.gridModule = module; // Cập nhật gridModule động
       this.snapManager.setGridModule(module);
       console.log('[RoomRenderer] Grid module changed:', module, 'mm');
-    });
-
-    // Listen for grid module changes
-    this.eventBus.on('grid-module-changed', (module: number) => {
-      this.snapManager.setGridModule(module);
-      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
+      console.log('[RoomRenderer] this.gridModule =', this.gridModule, 'mm');
     });
   }
 
@@ -146,10 +143,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (room.key) {
       console.log(`[GET ROOM COLOR] Trying to get color from key: ${room.key}`);
       const colorFromKey = getRoomTypeColor(room.key);
-      console.log(`[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`);
+      console.log(
+        `[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`
+      );
       if (colorFromKey) return colorFromKey;
     } else {
-      console.log(`[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`);
+      console.log(
+        `[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`
+      );
     }
 
     // Priority 2: Fallback to room.name (for backward compatibility)
@@ -186,7 +187,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     const colorFromName = roomColors[baseRoomName] || null;
-    console.log(`[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`);
+    console.log(
+      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    );
     return colorFromName;
   }
 
@@ -200,9 +203,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Determine room color based on room key or name
     const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
-    
+
     // Log room color for debugging
-    console.log(`[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`);
+    console.log(
+      `[ROOM COLOR] Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`
+    );
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
@@ -561,7 +566,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id);
-      this._applyHighlight(id);      
+      this._applyHighlight(id);
     }
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));

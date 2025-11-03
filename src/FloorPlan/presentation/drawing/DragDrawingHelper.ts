@@ -54,7 +54,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
 
     this.stopEvent(e);
     const pos = this.getCanvasPosition(e.evt);
-    console.log('🖱️ [MOUSE DOWN] pos:', pos);
+    console.log('[MOUSE DOWN] pos:', pos);
     this.startPoint = pos;
     this.createPreviewRect(pos);
   };
@@ -70,7 +70,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     if (!this.startPoint || !this.config) return;
 
     const currentPos = this.getCanvasPosition(e.evt);
-    console.log('🖱️ [MOUSE UP] currentPos:', currentPos);
+    console.log('[MOUSE UP] currentPos:', currentPos);
     const width = currentPos.x - this.startPoint.x;
     const height = currentPos.y - this.startPoint.y;
 
