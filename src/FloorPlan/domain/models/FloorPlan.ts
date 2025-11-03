@@ -577,14 +577,19 @@ export class FloorPlan {
       // Only add doors (openings with doorType) to furniture list
       if ((opening as any).doorType) {
         // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
-        const dimensions = (opening as any).dimensions || 
-          (opening as any)._rawDimensions ? 
-            [(opening as any)._rawDimensions.d1, (opening as any)._rawDimensions.d2, (opening as any)._rawDimensions.d3] : 
-            [0, 0, 0];
+        const dimensions =
+          (opening as any).dimensions || (opening as any)._rawDimensions
+            ? [
+                (opening as any)._rawDimensions.d1,
+                (opening as any)._rawDimensions.d2,
+                (opening as any)._rawDimensions.d3,
+              ]
+            : [0, 0, 0];
         flattenedData.furniture.push({
           ...opening,
           type: 'door',
-          transform: opening.transform?.toArray() || new THREE.Matrix4().toArray(),
+          transform:
+            opening.transform?.toArray() || new THREE.Matrix4().toArray(),
           id: opening.id || (opening as any).identifier,
           x: (opening as any).x,
           y: (opening as any).y,

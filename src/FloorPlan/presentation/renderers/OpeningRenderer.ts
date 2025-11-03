@@ -344,9 +344,9 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         : 'single';
     }
 
-    const dimensions = getDoorDimensions({ 
+    const dimensions = getDoorDimensions({
       key: doorType === 'double' ? 'door_double' : 'door_single',
-      name: openingName 
+      name: openingName,
     });
     const width = dimensions.width;
     const height = dimensions.height;
@@ -598,7 +598,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   private _updateTransformer(): void {
-
     this._destroyTransformer();
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value;
@@ -610,13 +609,12 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         this.selectedIds.delete(doorId);
         return;
       }
-      
+
       const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-      
-      
+
       if (doorGroup) {
         const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
-        
+
         if (rect) {
           this.transformer = new Konva.Transformer({
             nodes: [rect],
@@ -673,17 +671,17 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           // Add transformend event to persist size changes
           this.transformer.on('transformend', () => {
             const currentScaleX = rect.scaleX();
-            
+
             if (currentScaleX <= 0) return;
 
             const doorId = doorGroup.id();
-            
+
             // ✅ VALIDATION: Check if door still exists in data
             const doorInData = this.data.find((d) => d.id === doorId);
             if (!doorInData) {
               return;
             }
-            
+
             const isSmallCoordSystem = rect.width() < 10;
             const baseWidth = rect.width();
             const finalWidth = baseWidth * currentScaleX;
@@ -700,7 +698,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
             // ✅ Step 1: Update renderer's local data (this.data)
             const door = this.data.find((d) => d.id === doorId);
-            
+
             if (door) {
               door.width = actualWidth;
               // Update raw dimensions if they exist
@@ -778,8 +776,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         }
       }
     }
-  }  
-  
+  }
+
   private _destroyTransformer(): void {
     if (this.transformer) {
       this.transformer.destroy();
