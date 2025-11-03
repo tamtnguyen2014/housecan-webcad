@@ -6,7 +6,34 @@
 import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
-import { PlaceableConfig } from '../../types';
+
+export interface PlaceableConfig {
+  name: string;
+  imagePath?: string;
+  width: number;
+  height: number;
+  size?: number; // For elements like pillar (square)
+  previewColor?: string;
+  eventName: string;
+  createDataCallback: (pos: Point) => any;
+
+  // Factory function để tạo preview group - signature khác nhau cho flexibility
+  previewGroupFactory?: (
+    width: number,
+    height: number,
+    size?: number,
+    scale?: number,
+    options?: any // Additional options for different element types
+  ) => Konva.Group;
+
+  // DEPRECATED: Use previewGroupFactory instead
+  customPreviewFactory?: (
+    group: Konva.Group,
+    currentPos: Point,
+    width: number,
+    height: number
+  ) => void;
+}
 
 export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private previewGroup: Konva.Group | null = null;
@@ -115,10 +142,16 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     // Nếu có previewGroupFactory, dùng nó để tạo group
     if (this.config.previewGroupFactory) {
       this.previewGroup = this.config.previewGroupFactory(
-        currentPos,
         this.config.width,
-        this.config.height
+        this.config.height,
+        this.config.size,
+        undefined, // no scale for preview
+        { x: currentPos.x, y: currentPos.y } // pass position as options
       );
+      // Set position if factory doesn't set it
+      if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
+        this.previewGroup.position(currentPos);
+      }
     } else {
       // Fallback: tạo group cơ bản
       this.previewGroup = new Konva.Group({
@@ -129,7 +162,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
         listening: false,
       });
 
-      // Nếu có custom preview factory, dùng nó để add elements
+      // Nếu có custom preview factory (deprecated), dùng nó để add elements
       if (this.config.customPreviewFactory) {
         this.config.customPreviewFactory(
           this.previewGroup,

@@ -11,7 +11,7 @@ export enum SnapType {
   MIDPOINT = 'midpoint',
   CENTER = 'center',
   PERPENDICULAR = 'perpendicular',
-  INTERSECTION = 'intersection'
+  INTERSECTION = 'intersection',
 }
 
 /**
@@ -57,7 +57,7 @@ export class SnapManager {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
-      isEnabled: this.isEnabled
+      isEnabled: this.isEnabled,
     });
   }
 
@@ -104,13 +104,18 @@ export class SnapManager {
     let bestSnap: SnapResult | null = null;
 
     // 1. Try object snap first (endpoints, midpoints)
-    const objectSnap = this.findObjectSnap(point, allRooms, currentRoomId, currentNodeIndex);
+    const objectSnap = this.findObjectSnap(
+      point,
+      allRooms,
+      currentRoomId,
+      currentNodeIndex
+    );
     if (objectSnap && objectSnap.distance <= this.tolerance) {
       bestSnap = objectSnap;
       console.log('Object snap found:', {
         type: objectSnap.type,
         distance: objectSnap.distance.toFixed(2),
-        snappedPoint: objectSnap.point
+        snappedPoint: objectSnap.point,
       });
     }
 
@@ -122,7 +127,7 @@ export class SnapManager {
         console.log('Grid snap found:', {
           distance: gridSnap.distance.toFixed(2),
           snappedPoint: gridSnap.point,
-          realCoordinates: gridSnap.metadata?.realCoordinates
+          realCoordinates: gridSnap.metadata?.realCoordinates,
         });
       }
     }
@@ -142,19 +147,22 @@ export class SnapManager {
     // 1mm = scale/1000 pixels (vì scale là pixels per meter)
     // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25, 1/8 = 0.125
     // Snap increment = gridModule * snapValue (e.g., 900mm * 0.5 = 450mm increment)
-    const snapIncrementPixels = (this.gridModule / 1000) * this.scale * this.snapValue;
+    const snapIncrementPixels =
+      (this.gridModule / 1000) * this.scale * this.snapValue;
 
     console.log('Grid snap calculation:', {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
       snapIncrementPixels: snapIncrementPixels.toFixed(2),
-      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${(this.gridModule * this.snapValue).toFixed(0)}mm increments`
+      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${(this.gridModule * this.snapValue).toFixed(0)}mm increments`,
     });
 
     // Snap về snap increment gần nhất
-    const snappedX = Math.round(point.x / snapIncrementPixels) * snapIncrementPixels;
-    const snappedY = Math.round(point.y / snapIncrementPixels) * snapIncrementPixels;
+    const snappedX =
+      Math.round(point.x / snapIncrementPixels) * snapIncrementPixels;
+    const snappedY =
+      Math.round(point.y / snapIncrementPixels) * snapIncrementPixels;
 
     const snappedPoint: Point = { x: snappedX, y: snappedY };
     const distance = this.calculateDistance(point, snappedPoint);
@@ -169,8 +177,8 @@ export class SnapManager {
       distance: distance,
       metadata: {
         gridUnit: snapIncrementPixels,
-        realCoordinates: { x: realX, y: realY }
-      }
+        realCoordinates: { x: realX, y: realY },
+      },
     };
   }
 
@@ -186,11 +194,14 @@ export class SnapManager {
     let nearestSnap: SnapResult | null = null;
     let minDistance = this.tolerance;
 
-    allRooms.forEach(room => {
+    allRooms.forEach((room) => {
       if (!room.polygon || room.polygon.length === 0) return;
 
       // Transform polygon points to world coordinates
-      const transformedPoints = this.applyTransform(room.polygon, room.transform);
+      const transformedPoints = this.applyTransform(
+        room.polygon,
+        room.transform
+      );
 
       transformedPoints.forEach((p, index) => {
         // Skip current node being dragged
@@ -208,8 +219,8 @@ export class SnapManager {
             distance: endpointDistance,
             metadata: {
               targetRoomId: room.id,
-              targetNodeIndex: index
-            }
+              targetNodeIndex: index,
+            },
           };
         }
 
@@ -218,7 +229,7 @@ export class SnapManager {
         const nextPoint = transformedPoints[nextIndex];
         const midpoint: Point = {
           x: (p.x + nextPoint.x) / 2,
-          y: (p.y + nextPoint.y) / 2
+          y: (p.y + nextPoint.y) / 2,
         };
 
         const midpointDistance = this.calculateDistance(point, midpoint);
@@ -230,15 +241,18 @@ export class SnapManager {
             distance: midpointDistance,
             metadata: {
               targetRoomId: room.id,
-              targetNodeIndex: index
-            }
+              targetNodeIndex: index,
+            },
           };
         }
       });
 
       // Check room center snap
       if (room.center) {
-        const transformedCenter = this.applyTransform([room.center], room.transform)[0];
+        const transformedCenter = this.applyTransform(
+          [room.center],
+          room.transform
+        )[0];
         const centerDistance = this.calculateDistance(point, transformedCenter);
         if (centerDistance < minDistance) {
           minDistance = centerDistance;
@@ -247,8 +261,8 @@ export class SnapManager {
             type: SnapType.CENTER,
             distance: centerDistance,
             metadata: {
-              targetRoomId: room.id
-            }
+              targetRoomId: room.id,
+            },
           };
         }
       }
@@ -277,9 +291,9 @@ export class SnapManager {
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
 
-    return points.map(p => ({
+    return points.map((p) => ({
       x: p.x * cos - p.y * sin + posX,
-      y: p.x * sin + p.y * cos + posZ
+      y: p.x * sin + p.y * cos + posZ,
     }));
   }
 
@@ -294,11 +308,12 @@ export class SnapManager {
    * Snap một điểm về grid (sử dụng snap value)
    */
   public snapToGrid(point: Point): Point {
-    const snapIncrementPixels = (this.gridModule / 1000) * this.scale * this.snapValue;
+    const snapIncrementPixels =
+      (this.gridModule / 1000) * this.scale * this.snapValue;
 
     return {
       x: Math.round(point.x / snapIncrementPixels) * snapIncrementPixels,
-      y: Math.round(point.y / snapIncrementPixels) * snapIncrementPixels
+      y: Math.round(point.y / snapIncrementPixels) * snapIncrementPixels,
     };
   }
 
@@ -317,7 +332,7 @@ export class SnapManager {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
-      isEnabled: this.isEnabled
+      isEnabled: this.isEnabled,
     };
   }
 }
