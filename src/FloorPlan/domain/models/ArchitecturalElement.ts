@@ -49,50 +49,50 @@ export class ArchitecturalElement {
     );
     this.transform.premultiply(translationMatrix);
   }
-  rotate(
-    angle: number,
-    center?: THREE.Vector3,
-    axis: 'x' | 'y' | 'z' = 'z'
-  ): void {
-    const rotationMatrix = new THREE.Matrix4();
+  rotate(angleDegrees: number): void {
+    // Lưu position hiện tại
+    const currentPosition = this.getPosition();
 
-    // Tạo matrix xoay theo trục được chọn
-    switch (axis) {
-      case 'x':
-        rotationMatrix.makeRotationX(angle);
-        break;
-      case 'y':
-        rotationMatrix.makeRotationY(angle);
-        break;
-      case 'z':
-        rotationMatrix.makeRotationZ(angle);
-        break;
-    }
+    // Lấy rotation hiện tại từ matrix
+    // Rotation được lưu trong elements[8] và elements[10]
+    const currentRotationRad = Math.atan2(
+      this.transform.elements[8],
+      this.transform.elements[10]
+    );
 
-    if (center) {
-      // Xoay quanh một điểm cụ thể:
-      // 1. Di chuyển về gốc tọa độ
-      const toOrigin = new THREE.Matrix4().makeTranslation(
-        -center.x,
-        -center.y,
-        -center.z
-      );
-      // 2. Xoay
-      // 3. Di chuyển trở lại
-      const fromOrigin = new THREE.Matrix4().makeTranslation(
-        center.x,
-        center.y,
-        center.z
-      );
+    // Tính rotation mới (incremental)
+    const newRotationRad = currentRotationRad + (angleDegrees * Math.PI) / 180;
 
-      this.transform.premultiply(toOrigin);
-      this.transform.premultiply(rotationMatrix);
-      this.transform.premultiply(fromOrigin);
-    } else {
-      // Xoay quanh gốc tọa độ
-      this.transform.premultiply(rotationMatrix);
-    }
+    // Lưu scale và position trước khi update rotation
+    const tempTransform = new THREE.Matrix4().copy(this.transform);
+    const scale = new THREE.Vector3();
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+
+    // Decompose để lấy scale và position
+    tempTransform.decompose(position, quaternion, scale);
+
+    // Build lại matrix với rotation mới
+    const newTransform = new THREE.Matrix4();
+
+    // Thứ tự: Rotation -> Scale -> Translation
+    // 1. Apply rotation (around Y axis for 2D floor plan)
+    newTransform.makeRotationY(newRotationRad);
+
+    // 2. Apply scale
+    newTransform.scale(scale);
+
+    // 3. Apply position (keep original position)
+    newTransform.setPosition(currentPosition);
+
+    // Update
+    this.transform.copy(newTransform);
+
+    console.log(
+      `Rotated by ${angleDegrees}°: ${(currentRotationRad * 180) / Math.PI}° -> ${(newRotationRad * 180) / Math.PI}°`
+    );
   }
+  // End add by Long
 
   /**
    * Lấy góc xoay hiện tại từ transform matrix

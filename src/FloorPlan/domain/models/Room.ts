@@ -81,7 +81,7 @@ export class Room {
     this.displayPolygon.forEach((p) =>
       p.add(new THREE.Vector2(delta.x, delta.y))
     );
-    
+
     // Update the floor's transform matrix to reflect the move
     if (this.floors.length > 0 && this.floors[0].transform) {
       const transform = this.floors[0].transform;
@@ -229,9 +229,7 @@ export class Room {
       center || new THREE.Vector3(this.getCenter().x, this.getCenter().y, 0);
 
     // Xoay tất cả elements
-    this.getAllElements().forEach((element) =>
-      element.rotate(angle, rotationCenter, axis)
-    );
+    this.getAllElements().forEach((element) => element.rotate(angle));
 
     // // Xoay floors
     this.floors.forEach(

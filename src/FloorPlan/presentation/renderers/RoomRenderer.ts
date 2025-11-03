@@ -14,6 +14,7 @@ import { MathUtils } from '../../utils/MathUtils';
 import { BaseRenderer } from './BaseRenderer';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
+import { SnapManager, SnapType } from '../../utils/SnapManager';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -31,14 +32,17 @@ const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
 const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
-  private isSnapActive: boolean = false; // Thêm snap state
-  private currentSnapValue: string = '1'; // Thêm snap value
+  private isSnapActive: boolean = true; // Snap is active by default - matches Header initial state
+  private currentSnapValue: string = '1/2'; // Default snap value - matches Header initial state
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
   private roomCenterOnRotateStart: { x: number; y: number } | null = null;
   private currentRotationAngle: number = 0; // Thêm để track góc hiện tại
   private rotationTrackCenter: { x: number; y: number } | null = null;
+  private snapManager: SnapManager; // Snap Manager instance
+  private snapIndicator: Konva.Group | null = null; // Visual snap indicator
+
   constructor(
     initialRoomsData: RoomData[],
     konvaGroup: Konva.Group,
@@ -47,19 +51,58 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     floorPlan?: FloorPlan
   ) {
     super(initialRoomsData, konvaGroup, eventBus, scale);
-    
+
     this.floorPlan = floorPlan || null;
+
+    // Initialize SnapManager with snap enabled and default value of 0.5 (1/2)
+    this.snapManager = new SnapManager(
+      15,
+      ViewerConfig.GRID.DEFAULT_MODULE,
+      scale,
+      0.5
+    );
 
     // Listen for snap state changes
     this.eventBus.on('snap-state-changed', (isActive: boolean) => {
       this.isSnapActive = isActive;
+      this.snapManager.setEnabled(isActive);
+      console.log('[RoomRenderer] Snap state changed:', isActive);
     });
 
     // Listen for snap value changes
     this.eventBus.on('snap-value-changed', (snapValue: string) => {
       this.currentSnapValue = snapValue;
+      const numericValue = this.parseSnapValue(snapValue);
+      this.snapManager.setSnapValue(numericValue);
+      console.log(
+        '[RoomRenderer] Snap value changed:',
+        snapValue,
+        '→',
+        numericValue
+      );
+    });
+
+    // Listen for grid module changes
+    this.eventBus.on('grid-module-changed', (module: number) => {
+      this.snapManager.setGridModule(module);
+      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
+    });
+
+    // Listen for grid module changes
+    this.eventBus.on('grid-module-changed', (module: number) => {
+      this.snapManager.setGridModule(module);
+      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
     });
   }
+
+  private parseSnapValue(snapValue: string): number {
+    if (snapValue.includes('/')) {
+      const [numerator, denominator] = snapValue.split('/').map(Number);
+      return numerator / denominator;
+    }
+    return Number(snapValue) || 1;
+  }
+
   protected getType(): string {
     return 'room';
   }
@@ -304,6 +347,69 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         name: 'room-wall-node',
         id: `${room.id}-node-${i}`,
         draggable: true,
+        // dragBoundFunc để snap liên tục khi kéo
+        dragBoundFunc: (pos) => {
+          if (!this.isSnapActive) {
+            return pos; // Không snap, trả về vị trí gốc
+          }
+
+          const snapTolerance = 15; // Ngưỡng snap 15 pixels
+
+          // Tính index của các node liền kề
+          const prevIndex = (i - 1 + room.polygon.length) % room.polygon.length;
+          const nextIndex = (i + 1) % room.polygon.length;
+
+          // Lấy vị trí world của các node liền kề
+          const transformedPolygon = this._applyTransform(
+            room.polygon,
+            room.transform
+          );
+          const prevNodePos = transformedPolygon[prevIndex];
+          const nextNodePos = transformedPolygon[nextIndex];
+
+          // Kiểm tra snap với node trước
+          const distToPrev = Math.sqrt(
+            Math.pow(pos.x - prevNodePos.x, 2) +
+              Math.pow(pos.y - prevNodePos.y, 2)
+          );
+
+          // Kiểm tra snap với node sau
+          const distToNext = Math.sqrt(
+            Math.pow(pos.x - nextNodePos.x, 2) +
+              Math.pow(pos.y - nextNodePos.y, 2)
+          );
+
+          // Snap với node gần nhất nếu trong phạm vi tolerance
+          if (distToPrev < snapTolerance && distToPrev <= distToNext) {
+            console.log('[dragBoundFunc] Snap to PREVIOUS node:', prevNodePos);
+            return { x: prevNodePos.x, y: prevNodePos.y };
+          }
+
+          if (distToNext < snapTolerance) {
+            console.log('[dragBoundFunc] Snap to NEXT node:', nextNodePos);
+            return { x: nextNodePos.x, y: nextNodePos.y };
+          }
+
+          // Nếu không snap với node liền kề, snap với grid
+          const snapFraction = this.parseSnapValue(this.currentSnapValue);
+          const gridSizeMm = ViewerConfig.GRID.DEFAULT_MODULE; // 900mm
+          const pixelsPerMeter = ViewerConfig.COMMON.SCALE; // 100
+          const snapSizePx =
+            (gridSizeMm / 1000) * pixelsPerMeter * snapFraction;
+
+          // Snap to grid
+          const snappedX = Math.round(pos.x / snapSizePx) * snapSizePx;
+          const snappedY = Math.round(pos.y / snapSizePx) * snapSizePx;
+
+          console.log('[dragBoundFunc] Snap to GRID:', {
+            original: { x: pos.x.toFixed(2), y: pos.y.toFixed(2) },
+            snapped: { x: snappedX.toFixed(2), y: snappedY.toFixed(2) },
+            snapFraction,
+            snapSizePx: snapSizePx.toFixed(2),
+          });
+
+          return { x: snappedX, y: snappedY };
+        },
       });
 
       // Node click event
@@ -603,8 +709,27 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           borderDash: [3, 3],
           rotateEnabled: false,
           centeredScaling: false, // Scale from edges/corners, not center
+          // Apply snap-aware dragging to transformer anchors
+          anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
+            // Only apply snap if snap is active
+            if (!this.isSnapActive) {
+              return newAbsPos;
+            }
+
+            // Calculate grid size in pixels
+            const gridSizePixels =
+              (this.snapManager.getSettings().gridModule / 1000) *
+              this.snapManager.getSettings().scale *
+              this.parseSnapValue(this.currentSnapValue);
+
+            // Snap the anchor position to grid
+            return {
+              x: Math.round(newAbsPos.x / gridSizePixels) * gridSizePixels,
+              y: Math.round(newAbsPos.y / gridSizePixels) * gridSizePixels,
+            };
+          },
         });
-        
+
         // Listen for the end of a transform event
         konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
           this.handleRoomResizeEnd(e)
@@ -739,10 +864,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Redraw everything to reflect the changes
     this.drawAll();
-    
-    // ✅ Recreate transformer for the selected room (drawAll destroys it)
-    this._updateTransformer();
-    
     // Emit the resize event
     const payload: RoomResizedPayload = {
       roomId: roomData.id,
@@ -755,7 +876,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Cập nhật FloorPlan model với polygon mới
     if (this.floorPlan) {
-      // console.log('🔄 Updating FloorPlan model with new polygon...');
+      // console.log('Updating FloorPlan model with new polygon...');
       // console.log('Room ID:', roomData.id);
       // console.log('New polygon:', roomData.polygon);
       // console.log('New center:', roomData.center);
@@ -766,9 +887,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         roomData.center,
         roomData.transform
       );
-      // console.log('✅ FloorPlan model đã được cập nhật với polygon mới');
+      // console.log('FloorPlan model đã được cập nhật với polygon mới');
     } else {
-      console.warn('❌ FloorPlan model không có sẵn để cập nhật!');
+      console.warn('FloorPlan model không có sẵn để cập nhật!');
     }
 
     // Cập nhật polygon của object sau khi resize
@@ -820,84 +941,212 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     nodeIndex: number,
     node: Konva.Circle
   ): void {
+    // Vị trí đã được snap bởi dragBoundFunc
+    const currentPosition = node.position();
+
+    console.log('[handleNodeDrag] Position after snap:', {
+      roomId: room.id,
+      nodeIndex: nodeIndex,
+      position: currentPosition,
+      snapActive: this.isSnapActive,
+      snapValue: this.currentSnapValue,
+    });
+
+    // === IN RA 3 NODE LIÊN KẾT ===
+    const prevIndex =
+      (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
+    const nextIndex = (nodeIndex + 1) % room.polygon.length;
+
+    console.log('[CONNECTED NODES]:', {
+      previousNode: { index: prevIndex, position: room.polygon[prevIndex] },
+      currentNode: { index: nodeIndex, position: room.polygon[nodeIndex] },
+      nextNode: { index: nextIndex, position: room.polygon[nextIndex] },
+    });
+
+    // Hiển thị snap indicator nếu snap đang bật
     if (this.isSnapActive) {
-      // Snap is active
-      console.log('Snap is active:', this.isSnapActive);
-      console.log('Snap value:', this.currentSnapValue);
-      console.log('Node:', node);
-      console.log('Polygon:', room.polygon);
-
-      const snapValue = Number(this.currentSnapValue);
-      const newPosition = node.position();
-      console.log('New position:', newPosition);
-
-      // === IN RA 3 NODE LIÊN KẾT ===
-      const prevIndex =
-        (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
-      const nextIndex = (nodeIndex + 1) % room.polygon.length;
-
-      console.log('=== 3 NODE LIÊN KẾT ===');
-      console.log(`Node trước (index ${prevIndex}):`, room.polygon[prevIndex]);
-      console.log(
-        `Node hiện tại (index ${nodeIndex}):`,
-        room.polygon[nodeIndex]
-      );
-      console.log(`Node sau (index ${nextIndex}):`, room.polygon[nextIndex]);
-      console.log(`Vị trí tại (index ):`, newPosition);
-      console.log('========================');
-    } else {
-      const newPosition = node.position();
-      // IMPORTANT: node.position() is in world (transformed) coordinates
-      // We need to convert it back to local (untransformed) coordinates
-      const transformData = MathUtils.extractTransformData(room.transform);
-
-      // Reverse the transformation: remove translation first
-      const translatedX = newPosition.x - transformData.posX;
-      const translatedY = newPosition.y - transformData.posZ;
-
-      // Then reverse rotation
-      const radians = (transformData.rotation * Math.PI) / 180;
-      const cos = Math.cos(radians);
-      const sin = Math.sin(radians);
-
-      const localX = translatedX * cos + translatedY * sin;
-      const localY = -translatedX * sin + translatedY * cos;
-
-      // Update the room polygon point with local coordinates
-      room.polygon[nodeIndex] = { x: localX, y: localY };
-
-      // Update connected walls in real-time
-      this.updateConnectedWalls(
-        room,
-        nodeIndex,
-        node.getParent() as Konva.Group
-      );
-
-      // Recalculate room center in local coordinates
-      const newBbox = this._getPolygonBbox(room.polygon);
-      room.center = {
-        x: newBbox.x + newBbox.width / 2,
-        y: newBbox.y + newBbox.height / 2,
-      };
-
-      // Update label position (label uses transformed coordinates)
-      const centerTransformed = this._applyTransform(
-        [room.center],
+      // Kiểm tra xem có đang snap với node liền kề không
+      const transformedPolygon = this._applyTransform(
+        room.polygon,
         room.transform
-      )[0];
-      const label = node.getParent()?.findOne('Text') as Konva.Text;
-      if (label) {
-        label.position({ x: centerTransformed.x, y: centerTransformed.y });
+      );
+      const prevNodePos = transformedPolygon[prevIndex];
+      const nextNodePos = transformedPolygon[nextIndex];
+
+      const distToPrev = Math.sqrt(
+        Math.pow(currentPosition.x - prevNodePos.x, 2) +
+          Math.pow(currentPosition.y - prevNodePos.y, 2)
+      );
+
+      const distToNext = Math.sqrt(
+        Math.pow(currentPosition.x - nextNodePos.x, 2) +
+          Math.pow(currentPosition.y - nextNodePos.y, 2)
+      );
+
+      // Nếu đang snap với node liền kề, hiển thị ENDPOINT snap indicator
+      if (distToPrev < 1 || distToNext < 1) {
+        this.showSnapIndicator(currentPosition, SnapType.ENDPOINT);
+      } else {
+        this.showSnapIndicator(currentPosition, SnapType.GRID);
+      }
+    } else {
+      this.hideSnapIndicator();
+    }
+
+    // === CONVERT TO LOCAL COORDINATES ===
+    // IMPORTANT: node.position() is in world (transformed) coordinates
+    // We need to convert it back to local (untransformed) coordinates
+    const transformData = MathUtils.extractTransformData(room.transform);
+
+    // Reverse the transformation: remove translation first
+    const translatedX = currentPosition.x - transformData.posX;
+    const translatedY = currentPosition.y - transformData.posZ;
+
+    // Then reverse rotation
+    const radians = (transformData.rotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+
+    const localX = translatedX * cos + translatedY * sin;
+    const localY = -translatedX * sin + translatedY * cos;
+
+    console.log('[COORDINATE CONVERSION]:', {
+      worldPosition: currentPosition,
+      transform: {
+        posX: transformData.posX,
+        posZ: transformData.posZ,
+        rotation: transformData.rotation,
+      },
+      localPosition: { x: localX.toFixed(2), y: localY.toFixed(2) },
+    });
+
+    // Update the room polygon point with local coordinates
+    room.polygon[nodeIndex] = { x: localX, y: localY };
+
+    // === AUTO-SNAP ADJACENT NODES ===
+    // Các node liền kề sẽ luôn snap theo node hiện tại (không cần điều kiện khoảng cách)
+    if (this.isSnapActive) {
+      // Xác định hướng di chuyển chính (X hoặc Y)
+      const transformedPolygon = this._applyTransform(
+        room.polygon,
+        room.transform
+      );
+      const currentWorldPos = transformedPolygon[nodeIndex];
+      const prevNodeWorldPos = transformedPolygon[prevIndex];
+      const nextNodeWorldPos = transformedPolygon[nextIndex];
+
+      // Tính độ lệch theo mỗi trục
+      const deltaXToPrev = Math.abs(currentWorldPos.x - prevNodeWorldPos.x);
+      const deltaYToPrev = Math.abs(currentWorldPos.y - prevNodeWorldPos.y);
+      const deltaXToNext = Math.abs(currentWorldPos.x - nextNodeWorldPos.x);
+      const deltaYToNext = Math.abs(currentWorldPos.y - nextNodeWorldPos.y);
+
+      // Snap node trước theo trục gần nhất
+      if (deltaXToPrev < deltaYToPrev) {
+        // Kéo theo trục X (ngang) - snap node trước theo X
+        const prevLocalNode = room.polygon[prevIndex];
+        room.polygon[prevIndex] = { x: localX, y: prevLocalNode.y };
+        console.log('[AUTO-SNAP] Previous node snapped to X:', localX);
+
+        const prevNodeCircle = node
+          .getParent()
+          ?.findOne(`#${room.id}-node-${prevIndex}`) as Konva.Circle;
+        if (prevNodeCircle) {
+          prevNodeCircle.position({
+            x: currentPosition.x,
+            y: prevNodeCircle.y(),
+          });
+        }
+      } else {
+        // Kéo theo trục Y (dọc) - snap node trước theo Y
+        const prevLocalNode = room.polygon[prevIndex];
+        room.polygon[prevIndex] = { x: prevLocalNode.x, y: localY };
+        console.log('[AUTO-SNAP] Previous node snapped to Y:', localY);
+
+        const prevNodeCircle = node
+          .getParent()
+          ?.findOne(`#${room.id}-node-${prevIndex}`) as Konva.Circle;
+        if (prevNodeCircle) {
+          prevNodeCircle.position({
+            x: prevNodeCircle.x(),
+            y: currentPosition.y,
+          });
+        }
+      }
+
+      // Snap node sau theo trục gần nhất
+      if (deltaXToNext < deltaYToNext) {
+        // Kéo theo trục X (ngang) - snap node sau theo X
+        const nextLocalNode = room.polygon[nextIndex];
+        room.polygon[nextIndex] = { x: localX, y: nextLocalNode.y };
+        console.log('[AUTO-SNAP] Next node snapped to X:', localX);
+
+        const nextNodeCircle = node
+          .getParent()
+          ?.findOne(`#${room.id}-node-${nextIndex}`) as Konva.Circle;
+        if (nextNodeCircle) {
+          nextNodeCircle.position({
+            x: currentPosition.x,
+            y: nextNodeCircle.y(),
+          });
+        }
+      } else {
+        // Kéo theo trục Y (dọc) - snap node sau theo Y
+        const nextLocalNode = room.polygon[nextIndex];
+        room.polygon[nextIndex] = { x: nextLocalNode.x, y: localY };
+        console.log('[AUTO-SNAP] Next node snapped to Y:', localY);
+
+        const nextNodeCircle = node
+          .getParent()
+          ?.findOne(`#${room.id}-node-${nextIndex}`) as Konva.Circle;
+        if (nextNodeCircle) {
+          nextNodeCircle.position({
+            x: nextNodeCircle.x(),
+            y: currentPosition.y,
+          });
+        }
       }
     }
-  }
 
+    // Update connected walls in real-time
+    this.updateConnectedWalls(room, nodeIndex, node.getParent() as Konva.Group);
+
+    // Recalculate room center
+    const newBbox = this._getPolygonBbox(room.polygon);
+    room.center = {
+      x: newBbox.x + newBbox.width / 2,
+      y: newBbox.y + newBbox.height / 2,
+    };
+
+    // Update label position
+    const centerTransformed = this._applyTransform(
+      [room.center],
+      room.transform
+    )[0];
+    const label = node.getParent()?.findOne('Text') as Konva.Text;
+    if (label) {
+      label.position({ x: centerTransformed.x, y: centerTransformed.y });
+    }
+
+    console.log('[DRAG COMPLETE]:', {
+      updatedPolygon: room.polygon[nodeIndex],
+      newCenter: room.center,
+    });
+  }
+  /**
+   * Hide snap indicator on drag end
+   */
   private handleNodeDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomData,
     nodeIndex: number,
     node: Konva.Circle
   ): void {
+    console.log('[handleNodeDragEnd] Node drag ended');
+
+    // Hide snap indicator
+    this.hideSnapIndicator();
+
     const newPosition = node.position();
 
     // Convert from world (transformed) coordinates to local (untransformed) coordinates
@@ -946,6 +1195,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newTransform: room.transform,
     };
     this.eventBus.emit('room-resized', resizePayload);
+
+    console.log('[handleNodeDragEnd] Complete', {
+      finalLocalPosition: { x: localX, y: localY },
+      updatedPolygon: room.polygon[nodeIndex],
+      newCenter: room.center,
+    });
   }
 
   private updateConnectedWalls(
@@ -1410,4 +1665,99 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     return angle;
   }
   // End of Add by Long
+
+  /**
+   * Show snap indicator at snap point
+   */
+  private showSnapIndicator(position: Point, snapType: SnapType): void {
+    // Remove existing indicator
+    this.hideSnapIndicator();
+
+    // Get stage for coordinate conversion
+    const stage = this.konvaGroup.getStage();
+    if (!stage) return;
+
+    // Convert world position to screen position (unaffected by zoom/pan)
+    const transform = this.konvaGroup.getAbsoluteTransform();
+    const screenPos = transform.point(position);
+
+    // Create new indicator group at screen coordinates (not affected by zoom/pan)
+    this.snapIndicator = new Konva.Group({
+      name: 'snap-indicator',
+      listening: false,
+      // Remove from room group transform by positioning at stage level
+      x: screenPos.x,
+      y: screenPos.y,
+    });
+
+    // Choose color based on snap type
+    let color = '#00FF00'; // Green for object snap
+    if (snapType === SnapType.GRID) {
+      color = '#0080FF'; // Blue for grid snap
+    }
+
+    // Draw snap circle (fixed size regardless of zoom)
+    const circle = new Konva.Circle({
+      x: 0,
+      y: 0,
+      radius: 8,
+      stroke: color,
+      strokeWidth: 2,
+      fill: 'transparent',
+    });
+
+    // Draw crosshair (fixed size regardless of zoom)
+    const crosshair = new Konva.Line({
+      points: [-12, 0, 12, 0, 0, 0, 0, -12, 0, 12],
+      stroke: color,
+      strokeWidth: 1.5,
+    });
+
+    // Add snap type label
+    const label = new Konva.Text({
+      x: 12,
+      y: -20,
+      text: snapType.toUpperCase(),
+      fontSize: 10,
+      fill: 'white',
+      padding: 4,
+      background: color,
+    });
+
+    const labelBg = new Konva.Rect({
+      x: 12,
+      y: -20,
+      width: label.width(),
+      height: label.height(),
+      fill: color,
+      cornerRadius: 3,
+      opacity: 0.8,
+    });
+
+    this.snapIndicator.add(labelBg);
+    this.snapIndicator.add(circle);
+    this.snapIndicator.add(crosshair);
+    this.snapIndicator.add(label);
+
+    // Add to stage layer directly (not to konvaGroup) so it's not affected by zoom/pan
+    const layer = this.konvaGroup.getLayer();
+    if (layer) {
+      layer.add(this.snapIndicator);
+      this.snapIndicator.moveToTop();
+      layer.batchDraw();
+    }
+
+    console.log('[SNAP INDICATOR] Shown at', position, 'Type:', snapType);
+  }
+
+  /**
+   * Hide snap indicator
+   */
+  private hideSnapIndicator(): void {
+    if (this.snapIndicator) {
+      this.snapIndicator.destroy();
+      this.snapIndicator = null;
+      this.konvaGroup.getLayer()?.batchDraw();
+    }
+  }
 }
