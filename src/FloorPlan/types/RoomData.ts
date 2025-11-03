@@ -20,6 +20,7 @@ export interface BoundingBox {
 
 export interface RoomData extends IBaseData {
   name: string;
+  key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   polygon: Point[];
   center: Point;
   status?: 'cancelled' | 'active';
@@ -31,6 +32,7 @@ export interface RoomData extends IBaseData {
 export interface RawRoomData {
   id?: string;
   name?: string;
+  key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   status?: string;
   story?: string;
   walls?: any[];

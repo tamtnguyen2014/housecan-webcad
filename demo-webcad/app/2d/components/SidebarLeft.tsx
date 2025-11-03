@@ -9,17 +9,13 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { EquipmentType, DoorType, StairType } from '../../../../src/FloorPlan/types';
 
 interface SidebarLeftProps {
   onDrawRoom?: (roomType: RoomType | null) => void;
-  onDrawDoor?: (doorType: DoorType | null) => void;
-  onDrawStair?: (stairType: StairType | null) => void;
-}
-
-interface DoorType {
-  id: number;
-  name: string;
-  image: string;
+  onDrawDoor?: (doorType: DoorType | null) => void; // DEPRECATED: Use onDrawEquipment
+  onDrawStair?: (stairType: StairType | null) => void; // DEPRECATED: Use onDrawEquipment
+  onDrawEquipment?: (furnitureType: EquipmentType | StairType | DoorType | null) => void;
 }
 
 interface RoomType {
@@ -29,18 +25,12 @@ interface RoomType {
   image: string;
 }
 
-interface StairType {
-  id: number;
-  name: string;
-  image: string;
-  width: number;
-  height: number;
-}
+// Unified furniture type: Door, Stair, and Equipment all use this type
+type FurnitureType = EquipmentType | StairType | DoorType;
 
-const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) => {
+const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair, onDrawEquipment }: SidebarLeftProps) => {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
-  const [selectedDoorType, setSelectedDoorType] = useState<DoorType | null>(null);
-  const [selectedStairType, setSelectedStairType] = useState<StairType | null>(null);
+  const [selectedFurnitureType, setSelectedFurnitureType] = useState<FurnitureType | null>(null);
   const sidebarLeftData = [
     {
       id: 1,
@@ -176,23 +166,23 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
       icon: 'IconSwatchesOutline',
       name: '階段',
       items: [
-        { id: 1, name: '直階段', image: '' },
-        { id: 2, name: '折返し階段', image: '' },
-        { id: 3, name: 'かね折れ階段', image: '' },
-        { id: 4, name: 'らせん階段', image: '' },
-        { id: 5, name: 'Uターン階段', image: '' },
-        { id: 6, name: 'L型階段', image: '' },
-        { id: 7, name: '曲がり階段', image: '' },
-        { id: 8, name: '片持ち階段', image: '' },
-        { id: 9, name: '段違い階段', image: '' },
-        { id: 10, name: '踊り場付き階段', image: '' },
-        { id: 11, name: 'スケルトン階段', image: '' },
-        { id: 12, name: '二方向階段', image: '' },
-        { id: 13, name: 'ストレート階段', image: '' },
-        { id: 14, name: '箱階段', image: '' },
-        { id: 15, name: '交互踏板階段', image: '' },
-        { id: 16, name: '片廻り階段', image: '' },
-        { id: 17, name: '二層吹抜け階段', image: '' },
+        { id: 1, key: 'stair_straight', name: '直階段', imagePath: '/Icon/Stair_PNG/straight_up.png' },
+        { id: 2, key: 'stair_u_turn', name: '折返し階段', imagePath: '/Icon/Stair_PNG/u_turn_up.png' },
+        { id: 3, key: 'stair_l_shaped', name: 'かね折れ階段', imagePath: '/Icon/Stair_PNG/l_shaped_up.png' },
+        { id: 4, key: 'stair_spiral', name: 'らせん階段', imagePath: '' },
+        { id: 5, key: 'stair_u_turn_2', name: 'Uターン階段', imagePath: '' },
+        { id: 6, key: 'stair_l_shaped_2', name: 'L型階段', imagePath: '' },
+        { id: 7, key: 'stair_curved', name: '曲がり階段', imagePath: '' },
+        { id: 8, key: 'stair_cantilever', name: '片持ち階段', imagePath: '' },
+        { id: 9, key: 'stair_split', name: '段違い階段', imagePath: '' },
+        { id: 10, key: 'stair_landing', name: '踊り場付き階段', imagePath: '' },
+        { id: 11, key: 'stair_skeleton', name: 'スケルトン階段', imagePath: '' },
+        { id: 12, key: 'stair_double_direction', name: '二方向階段', imagePath: '' },
+        { id: 13, key: 'stair_straight_2', name: 'ストレート階段', imagePath: '' },
+        { id: 14, key: 'stair_box', name: '箱階段', imagePath: '' },
+        { id: 15, key: 'stair_alternating', name: '交互踏板階段', imagePath: '' },
+        { id: 16, key: 'stair_single_winding', name: '片廻り階段', imagePath: '' },
+        { id: 17, key: 'stair_double_height', name: '二層吹抜け階段', imagePath: '' },
       ],
     },
     {
@@ -201,44 +191,44 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
       icon: 'IconPaintRollerOutline',
       name: '建具',
       items: [
-        { id: 1, name: '洋-片開戸', image: '' },
-        { id: 2, name: '洋‐親子戸', image: '' },
-        { id: 3, name: '洋‐両開戸', image: '' },
-        { id: 4, name: '洋‐片引戸', image: '' },
-        { id: 5, name: '洋‐2枚片引戸', image: '' },
-        { id: 6, name: '洋‐3枚片引戸', image: '' },
-        { id: 7, name: '洋‐引込戸', image: '' },
-        { id: 8, name: '洋‐アウトセット引戸', image: '' },
-        { id: 9, name: '洋‐2枚引違戸', image: '' },
-        { id: 10, name: '洋‐3枚引違戸', image: '' },
-        { id: 11, name: '洋‐4枚引違戸', image: '' },
-        { id: 12, name: '洋‐2枚折戸', image: '' },
-        { id: 13, name: '洋‐4枚折戸', image: '' },
-        { id: 14, name: '洋‐6枚折戸', image: '' },
-        { id: 15, name: '洋‐8枚折戸', image: '' },
-        { id: 16, name: '和-片開戸　襖', image: '' },
-        { id: 17, name: '和‐親子戸　襖', image: '' },
-        { id: 18, name: '和‐両開戸　襖', image: '' },
-        { id: 19, name: '和‐片引戸　襖', image: '' },
-        { id: 20, name: '和‐2枚片引戸　襖', image: '' },
-        { id: 21, name: '和‐3枚片引戸　襖', image: '' },
-        { id: 22, name: '和‐引込戸　襖', image: '' },
-        { id: 23, name: '和‐2枚引違戸　襖', image: '' },
-        { id: 24, name: '和‐3枚引違戸　襖', image: '' },
-        { id: 25, name: '和‐4枚引違戸　襖', image: '' },
-        { id: 26, name: '和‐2枚引違天袋　襖', image: '' },
-        { id: 27, name: '和‐2枚引違地袋　襖', image: '' },
-        { id: 28, name: '和‐4枚引違天袋　襖', image: '' },
-        { id: 29, name: '和‐4枚引違地袋　襖', image: '' },
-        { id: 30, name: '和‐2枚引違戸　障子', image: '' },
-        { id: 31, name: '和‐3枚引違戸　障子', image: '' },
-        { id: 32, name: '和‐4枚引違戸　障子', image: '' },
-        { id: 33, name: '和‐2枚引違欄間　障子', image: '' },
-        { id: 34, name: '和‐2枚引違書院　障子', image: '' },
-        { id: 35, name: '和‐4枚引違書院　障子', image: '' },
-        { id: 36, name: '和‐2枚中連引違　内障子', image: '' },
-        { id: 37, name: '和‐3枚中連引違　内障子', image: '' },
-        { id: 38, name: '和‐4枚中連引違　内障子', image: '' },
+        { id: 1, key: 'door_western_single_hinged', name: '洋-片開戸', image: '' },
+        { id: 2, key: 'door_western_parent_child', name: '洋‐親子戸', image: '' },
+        { id: 3, key: 'door_western_double_hinged', name: '洋‐両開戸', image: '' },
+        { id: 4, key: 'door_western_single_sliding', name: '洋‐片引戸', image: '' },
+        { id: 5, key: 'door_western_2_panel_sliding', name: '洋‐2枚片引戸', image: '' },
+        { id: 6, key: 'door_western_3_panel_sliding', name: '洋‐3枚片引戸', image: '' },
+        { id: 7, key: 'door_western_pocket', name: '洋‐引込戸', image: '' },
+        { id: 8, key: 'door_western_outset_sliding', name: '洋‐アウトセット引戸', image: '' },
+        { id: 9, key: 'door_western_2_bypass', name: '洋‐2枚引違戸', image: '' },
+        { id: 10, key: 'door_western_3_bypass', name: '洋‐3枚引違戸', image: '' },
+        { id: 11, key: 'door_western_4_bypass', name: '洋‐4枚引違戸', image: '' },
+        { id: 12, key: 'door_western_2_folding', name: '洋‐2枚折戸', image: '' },
+        { id: 13, key: 'door_western_4_folding', name: '洋‐4枚折戸', image: '' },
+        { id: 14, key: 'door_western_6_folding', name: '洋‐6枚折戸', image: '' },
+        { id: 15, key: 'door_western_8_folding', name: '洋‐8枚折戸', image: '' },
+        { id: 16, key: 'door_japanese_single_hinged_fusuma', name: '和-片開戸　襖', image: '' },
+        { id: 17, key: 'door_japanese_parent_child_fusuma', name: '和‐親子戸　襖', image: '' },
+        { id: 18, key: 'door_japanese_double_hinged_fusuma', name: '和‐両開戸　襖', image: '' },
+        { id: 19, key: 'door_japanese_single_sliding_fusuma', name: '和‐片引戸　襖', image: '' },
+        { id: 20, key: 'door_japanese_2_panel_sliding_fusuma', name: '和‐2枚片引戸　襖', image: '' },
+        { id: 21, key: 'door_japanese_3_panel_sliding_fusuma', name: '和‐3枚片引戸　襖', image: '' },
+        { id: 22, key: 'door_japanese_pocket_fusuma', name: '和‐引込戸　襖', image: '' },
+        { id: 23, key: 'door_japanese_2_bypass_fusuma', name: '和‐2枚引違戸　襖', image: '' },
+        { id: 24, key: 'door_japanese_3_bypass_fusuma', name: '和‐3枚引違戸　襖', image: '' },
+        { id: 25, key: 'door_japanese_4_bypass_fusuma', name: '和‐4枚引違戸　襖', image: '' },
+        { id: 26, key: 'door_japanese_2_bypass_tenbukuro_fusuma', name: '和‐2枚引違天袋　襖', image: '' },
+        { id: 27, key: 'door_japanese_2_bypass_jibukuro_fusuma', name: '和‐2枚引違地袋　襖', image: '' },
+        { id: 28, key: 'door_japanese_4_bypass_tenbukuro_fusuma', name: '和‐4枚引違天袋　襖', image: '' },
+        { id: 29, key: 'door_japanese_4_bypass_jibukuro_fusuma', name: '和‐4枚引違地袋　襖', image: '' },
+        { id: 30, key: 'door_japanese_2_bypass_shoji', name: '和‐2枚引違戸　障子', image: '' },
+        { id: 31, key: 'door_japanese_3_bypass_shoji', name: '和‐3枚引違戸　障子', image: '' },
+        { id: 32, key: 'door_japanese_4_bypass_shoji', name: '和‐4枚引違戸　障子', image: '' },
+        { id: 33, key: 'door_japanese_2_bypass_ranma_shoji', name: '和‐2枚引違欄間　障子', image: '' },
+        { id: 34, key: 'door_japanese_2_bypass_shoin_shoji', name: '和‐2枚引違書院　障子', image: '' },
+        { id: 35, key: 'door_japanese_4_bypass_shoin_shoji', name: '和‐4枚引違書院　障子', image: '' },
+        { id: 36, key: 'door_japanese_2_center_connected_shoji', name: '和‐2枚中連引違　内障子', image: '' },
+        { id: 37, key: 'door_japanese_3_center_connected_shoji', name: '和‐3枚中連引違　内障子', image: '' },
+        { id: 38, key: 'door_japanese_4_center_connected_shoji', name: '和‐4枚中連引違　内障子', image: '' },
       ],
     },
     {
@@ -247,24 +237,27 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
       icon: 'IconEraserOutline',
       name: '住宅機器',
       items: [
-        { id: 1, name: 'キッチン I型 右シンク', image: '' },
-        { id: 2, name: 'キッチン I型 左シンク', image: '' },
-        { id: 3, name: 'キッチン L型 右シンク', image: '' },
-        { id: 4, name: 'キッチン L型 左シンク', image: '' },
-        { id: 5, name: 'ユニットバス0.75坪', image: '' },
-        { id: 6, name: 'ユニットバス1坪', image: '' },
-        { id: 7, name: 'ユニットバス1.25坪', image: '' },
-        { id: 8, name: '洗面台', image: '' },
-        { id: 9, name: '手洗器', image: '' },
-        { id: 10, name: '洋風便器', image: '' },
-        { id: 11, name: '和式便器', image: '' },
-        { id: 12, name: '洗濯パン', image: '' },
-        { id: 13, name: 'ガス給湯器', image: '' },
-        { id: 14, name: '灯油ボイラー', image: '' },
-        { id: 15, name: '電気温水器', image: '' },
-        { id: 16, name: 'エコキュート', image: '' },
-        { id: 17, name: '壁掛けエアコン', image: '' },
-        { id: 18, name: '天井埋込エアコン', image: '' },
+        { id: 1, key: 'bim', name: 'BIM', imagePath: '' },
+        { id: 2, key: 'wall', name: 'Wall', imagePath: '' },
+        { id: 3, key: 'pillar', name: 'Pillar', imagePath: '' },
+        { id: 4, key: 'equipment_kitchen_i_right_sink', name: 'キッチン I型 右シンク', imagePath: '' },
+        { id: 5, key: 'equipment_kitchen_i_left_sink', name: 'キッチン I型 左シンク', imagePath: '' },
+        { id: 6, key: 'equipment_kitchen_l_right_sink', name: 'キッチン L型 右シンク', imagePath: '' },
+        { id: 7, key: 'equipment_kitchen_l_left_sink', name: 'キッチン L型 左シンク', imagePath: '' },
+        { id: 8, key: 'equipment_unit_bath_0_75', name: 'ユニットバス0.75坪', imagePath: '' },
+        { id: 9, key: 'equipment_unit_bath_1', name: 'ユニットバス1坪', imagePath: '' },
+        { id: 10, key: 'equipment_unit_bath_1_25', name: 'ユニットバス1.25坪', imagePath: '' },
+        { id: 11, key: 'equipment_washstand', name: '洗面台', imagePath: '' },
+        { id: 12, key: 'equipment_hand_wash', name: '手洗器', imagePath: '' },
+        { id: 13, key: 'equipment_western_toilet', name: '洋風便器', imagePath: '' },
+        { id: 14, key: 'equipment_japanese_toilet', name: '和式便器', imagePath: '' },
+        { id: 15, key: 'equipment_washing_tub', name: '洗濯パン', imagePath: '' },
+        { id: 16, key: 'equipment_gas_water_heater', name: 'ガス給湯器', imagePath: '' },
+        { id: 17, key: 'equipment_kerosene_boiler', name: '灯油ボイラー', imagePath: '' },
+        { id: 18, key: 'equipment_electric_water_heater', name: '電気温水器', imagePath: '' },
+        { id: 19, key: 'equipment_eco_cute', name: 'エコキュート', imagePath: '' },
+        { id: 20, key: 'equipment_wall_mounted_air_conditioner', name: '壁掛けエアコン', imagePath: '' },
+        { id: 21, key: 'equipment_ceiling_recessed_air_conditioner', name: '天井埋込エアコン', imagePath: '' },
       ],
     },
     {
@@ -315,8 +308,7 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
     // Toggle: if already selected, deselect it
     const newRoomType = selectedRoomType?.key === room.key ? null : room;
     setSelectedRoomType(newRoomType);
-    setSelectedDoorType(null); // Clear door selection
-    setSelectedStairType(null); // Clear stair selection
+    setSelectedFurnitureType(null); // Clear furniture selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawRoom) {
       onDrawRoom(newRoomType);
@@ -326,12 +318,14 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
   const handleDoorClick = (doorType: DoorType) => {
     console.log('Door clicked:', doorType);
     // Toggle: if already selected, deselect it
-    const newDoorType = selectedDoorType?.id === doorType.id ? null : doorType;
-    setSelectedDoorType(newDoorType);
+    const newDoorType = selectedFurnitureType && 'id' in selectedFurnitureType && selectedFurnitureType.id === doorType.id ? null : doorType;
+    setSelectedFurnitureType(newDoorType);
     setSelectedRoomType(null); // Clear room selection
-    setSelectedStairType(null); // Clear stair selection
     // Always call callback to notify parent of state change (including deselection)
-    if (onDrawDoor) {
+    // Prefer onDrawEquipment (unified handler), fallback to onDrawDoor for backward compatibility
+    if (onDrawEquipment) {
+      onDrawEquipment(newDoorType);
+    } else if (onDrawDoor) {
       onDrawDoor(newDoorType);
     }
   };
@@ -339,14 +333,29 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
   const handleStairClick = (stairType: StairType) => {
     console.log('Stair clicked:', stairType);
     // Toggle: if already selected, deselect it
-    const newStairType = selectedStairType?.id === stairType.id ? null : stairType;
-    setSelectedStairType(newStairType);
+    const newStairType = selectedFurnitureType?.key === stairType.key ? null : stairType;
+    setSelectedFurnitureType(newStairType);
     setSelectedRoomType(null); // Clear room selection
-    setSelectedDoorType(null); // Clear door selection
     
     // Call callback to notify parent
-    if (onDrawStair) {
+    // Prefer onDrawEquipment (unified handler), fallback to onDrawStair for backward compatibility
+    if (onDrawEquipment) {
+      onDrawEquipment(newStairType);
+    } else if (onDrawStair) {
       onDrawStair(newStairType);
+    }
+  };
+
+  const handleEquipmentClick = (equipmentType: EquipmentType) => {
+    console.log('Equipment clicked:', equipmentType);
+    // Toggle: if already selected, deselect it
+    const newEquipmentType = selectedFurnitureType?.key === equipmentType.key ? null : equipmentType;
+    setSelectedFurnitureType(newEquipmentType);
+    setSelectedRoomType(null); // Clear room selection
+    
+    // Call callback to notify parent
+    if (onDrawEquipment) {
+      onDrawEquipment(newEquipmentType);
     }
   };
 
@@ -385,11 +394,14 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                     {menu.items.map((item) => {
                       const itemKey = 'key' in item ? item.key : `${menu.key}-${item.id}`;
                       const isRoomSelected = menu.key === 'ROOM' && selectedRoomType?.key === itemKey;
-                      const isDoorSelected = menu.key === 'FITTING' && selectedDoorType?.id === item.id;
-                      const isStairSelected = menu.key === 'STAIR' && selectedStairType?.id === item.id;
+                      // Check if item is selected (unified furniture selection)
+                      const isDoorSelected = menu.key === 'FITTING' && selectedFurnitureType && 'id' in selectedFurnitureType && selectedFurnitureType.id === item.id;
+                      const isStairSelected = menu.key === 'STAIR' && selectedFurnitureType?.key === (item as StairType).key;
+                      const isEquipmentSelected = menu.key === 'EQUIPMENT' && selectedFurnitureType?.key === (item as EquipmentType).key;
                       const isSelected = menu.key === 'ROOM' ? isRoomSelected : 
                                         menu.key === 'FITTING' ? isDoorSelected : 
-                                        isStairSelected;
+                                        menu.key === 'STAIR' ? isStairSelected :
+                                        isEquipmentSelected;
                       
                       return (
                         <Button
@@ -407,18 +419,16 @@ const SidebarLeft = ({ onDrawRoom, onDrawDoor, onDrawStair }: SidebarLeftProps) 
                             } else if (menu.key === 'FITTING') {
                               handleDoorClick(item as DoorType);
                             } else if (menu.key === 'STAIR') {
-                              handleStairClick({
-                                ...item,
-                                width: 200,  // Default width in pixels
-                                height: 300, // Default height in pixels
-                              } as StairType);
+                              handleStairClick(item as StairType);
+                            } else if (menu.key === 'EQUIPMENT') {
+                              handleEquipmentClick(item as EquipmentType);
                             }
                           }}
                         >
                           <div className='flex flex-col items-center justify-center'>
-                            {item.image && (
+                            {(item as StairType).imagePath && (
                               <img
-                                src={item.image}
+                                src={(item as StairType).imagePath}
                                 alt=''
                                 className='h-[3.8rem]'
                               />
