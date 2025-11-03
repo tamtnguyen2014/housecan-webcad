@@ -4,18 +4,6 @@ import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { createGroup, createDoorGroup } from '../drawing/DrawingHelper';
 
-interface StairData {
-  id?: string;
-  identifier: string;
-  name: string;
-  type: string;
-  width?: number;
-  height?: number;
-  x: number;
-  y: number;
-  transform?: number[];
-}
-
 interface FurnitureData {
   id?: string;
   identifier: string;
@@ -332,7 +320,7 @@ export class FurnitureRenderer {
    * Draw a single furniture item (stair, bim, pillar, wall)
    * Determines which group to create based on furnitureData.type
    */
-  private drawFurnitureItem(furnitureData: FurnitureData | StairData): void {
+  private drawFurnitureItem(furnitureData: FurnitureData): void {
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
 
@@ -341,15 +329,14 @@ export class FurnitureRenderer {
 
     switch (itemType) {
       case 'stair': {
-        const stairData = furnitureData as StairData;
-        const imagePath = (stairData as any).imagePath || this.defaultImagePath;
+        const imagePath = (furnitureData as any).imagePath || this.defaultImagePath;
         group = createGroup({
-          x: stairData.x || 0,
-          y: stairData.y || 0,
+          x: furnitureData.x || 0,
+          y: furnitureData.y || 0,
           type: 'stair',
           imagePath,
           scale: this.scale,
-          identifier: stairData.identifier,
+          identifier: furnitureData.identifier,
           width: 0, // Not used for stair
           height: 0, // Not used for stair
         });
@@ -983,7 +970,7 @@ export class FurnitureRenderer {
    */
   private handleClick(
     e: Konva.KonvaEventObject<MouseEvent>,
-    furnitureData: FurnitureData | StairData
+    furnitureData: FurnitureData
   ): void {
     e.cancelBubble = true;
     e.evt.stopPropagation();
@@ -1009,7 +996,7 @@ export class FurnitureRenderer {
    */
   private handleDragStart(
     e: Konva.KonvaEventObject<DragEvent>,
-    furnitureData: FurnitureData | StairData
+    furnitureData: FurnitureData
   ): void {
     // e.cancelBubble = true
     // Note: Room also checks if item is selected and selects it if not
@@ -1028,7 +1015,7 @@ export class FurnitureRenderer {
    */
   private handleDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
-    furnitureData: FurnitureData | StairData
+    furnitureData: FurnitureData
   ): void {
     // e.cancelBubble = true
 
@@ -1064,7 +1051,7 @@ export class FurnitureRenderer {
    */
   private handleContextMenu(
     e: Konva.KonvaEventObject<PointerEvent>,
-    furnitureData: FurnitureData | StairData
+    furnitureData: FurnitureData
   ): void {
     e.evt.preventDefault();
     e.cancelBubble = true;
