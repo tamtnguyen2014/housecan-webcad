@@ -43,24 +43,48 @@ const Header = () => {
     console.log('=== Header: Initialization complete ===');
   }, []); // Empty dependency array = run once on mount
 
-  // Handle grid size change
+  // Normalize grid size value: làm tròn về bội của 5mm và giới hạn trong range 900-1200mm
+  const normalizeGridSize = (value: string): number => {
+    const numValue = parseInt(value) || 0;
+    if (numValue <= 0) return 0;
+    
+    // Làm tròn về bội của 5mm gần nhất
+    const roundedValue = Math.round(numValue / 5) * 5;
+    
+    // Giới hạn trong range 900-1200mm
+    const minModule = ViewerConfig.GRID.MIN_MODULE; // 900
+    const maxModule = ViewerConfig.GRID.MAX_MODULE; // 1200
+    return Math.max(minModule, Math.min(maxModule, roundedValue));
+  };
+
+  // Handle grid size change - cho phép nhập tự do, chỉ update state
   const handleGridSizeChange = (value: string) => {
-    // Cập nhật state ngay lập tức để input hiển thị giá trị người dùng nhập
-    setForm((prevForm) => {
-      // Reset snapSize về giá trị mặc định ban đầu (1/2) khi gridSize thay đổi
-      const defaultSnapSize = '1/2';
-      
-      // Chỉ emit và reset khi có giá trị hợp lệ (số > 0)
-      const gridModule = parseInt(value) || 0;
-      if (gridModule > 0) {
+    // Chỉ cập nhật state, không normalize ngay để user có thể nhập tự do
+    setForm((prevForm) => ({
+      ...prevForm,
+      gridSize: value,
+    }));
+  };
+
+  // Apply normalized grid size (khi blur hoặc Enter)
+  const applyGridSize = (value: string) => {
+    const normalizedValue = normalizeGridSize(value);
+    const defaultSnapSize = '1/2';
+    
+    if (normalizedValue > 0) {
+      setForm((prevForm) => {
+        // Reset snapSize về giá trị mặc định khi gridSize thay đổi
         eventBus.emit('snap-value-changed', defaultSnapSize);
-        console.log('Snap value reset to default:', defaultSnapSize, '(gridSize changed)');
-        eventBus.emit('grid-module-changed', gridModule);
-        console.log('Grid module changed to:', gridModule);
-      }
-      
-      return { ...prevForm, gridSize: value, snapSize: defaultSnapSize };
-    });
+        eventBus.emit('grid-module-changed', normalizedValue);
+        console.log('Grid module changed to:', normalizedValue, 'mm');
+        
+        return {
+          ...prevForm,
+          gridSize: normalizedValue.toString(),
+          snapSize: defaultSnapSize,
+        };
+      });
+    }
   };
 
   // Handle snap size change
@@ -114,9 +138,18 @@ const Header = () => {
                   type="number"
                   value={form.gridSize}
                   onChange={(e) => handleGridSizeChange(e.target.value)}
+                  onBlur={(e) => {
+                    // Normalize và apply khi blur (khi user rời khỏi input)
+                    applyGridSize(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    // Apply khi nhấn Enter
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur(); // Trigger blur để apply
+                    }
+                  }}
                   className={cn('w-16 px-1 py-0.5 border-none outline-none bg-transparent text-sm text-center')}
                   placeholder="900"
-                  min="1"
                 />
                 <span className='text-sm text-gray-600 whitespace-nowrap'>mm</span>
               </div>
