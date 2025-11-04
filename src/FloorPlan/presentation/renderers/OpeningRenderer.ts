@@ -8,7 +8,10 @@ import { EventBus } from '../../core/EventBus';
 import { createDoorGroup, getDoorDimensions } from '../drawing/DrawingHelper';
 import { RawOpening } from '../../types';
 import { FloorPlan } from '../../domain/models/FloorPlan';
-import { setupDuplicateAndZOrderHandlers, createZOrderHandler } from '../helpers/Duplicate_Front_Back';
+import {
+  setupDuplicateAndZOrderHandlers,
+  createZOrderHandler,
+} from '../helpers/Duplicate_Front_Back';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
@@ -29,11 +32,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
     // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
     const zOrderHandler = createZOrderHandler(() => this.konvaGroup);
-    
+
     setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
-      findItem: (id) => this.data.find(
-        o => o.id === id || (o as any).identifier === id
-      ),
+      findItem: (id) =>
+        this.data.find((o) => o.id === id || (o as any).identifier === id),
       addItem: (item) => this.data.push(item),
       drawAll: () => this.drawAll(),
       getKonvaGroup: () => this.konvaGroup,
@@ -42,7 +44,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       elementType: 'opening',
     });
   }
-
 
   drawAll(): void {
     // console.log('🚪 OpeningRenderer: drawAll() called with', this.data.length, 'openings')

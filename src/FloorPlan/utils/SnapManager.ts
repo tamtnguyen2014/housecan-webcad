@@ -67,7 +67,9 @@ export class SnapManager {
   public setEnabled(enabled: boolean): void {
     const oldState = this.isEnabled;
     this.isEnabled = enabled;
-    console.log(`✓ [SnapManager] Snap ${oldState ? 'ENABLED' : 'DISABLED'} → ${enabled ? 'ENABLED' : 'DISABLED'}`);
+    console.log(
+      `✓ [SnapManager] Snap ${oldState ? 'ENABLED' : 'DISABLED'} → ${enabled ? 'ENABLED' : 'DISABLED'}`
+    );
     console.log('[SnapManager] Current isEnabled:', this.isEnabled);
   }
 

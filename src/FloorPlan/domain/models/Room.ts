@@ -194,7 +194,11 @@ export class Room {
     this.updateDisplayPolygon();
 
     // Tạo dữ liệu duplicate bằng helper function từ Duplicate_Front_Back.ts
-    const duplicatedData: RawRoomData = duplicateRoomData(this, offset, newName);
+    const duplicatedData: RawRoomData = duplicateRoomData(
+      this,
+      offset,
+      newName
+    );
 
     // Log debug info
     console.log('DEBUG: Using polygon for duplicate:', {

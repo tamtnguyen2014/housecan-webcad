@@ -50,36 +50,42 @@ export class FurnitureRenderer {
     this.setupStairImageLoadListener();
 
     // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
-    
+
     // Setup handlers cho stair
     setupDuplicateAndZOrderHandlers(this.eventBus, 'stair', {
-      findItem: (id) => this.furniture.find(s => s.id === id || s.identifier === id),
+      findItem: (id) =>
+        this.furniture.find((s) => s.id === id || s.identifier === id),
       addItem: (item) => this.furniture.push(item),
       drawAll: () => this.drawAll(),
       getKonvaGroup: () => this.konvaGroup,
       handleZOrderChange: this._handleStairZOrderChange.bind(this),
-      emitDuplicateEvent: (eventName, payload) => this.eventBus.emit(eventName, payload),
+      emitDuplicateEvent: (eventName, payload) =>
+        this.eventBus.emit(eventName, payload),
       elementType: 'stair',
     });
 
     // Setup handlers cho equipment (BIM/Pillar/Wall)
     setupDuplicateAndZOrderHandlers(this.eventBus, 'equipment', {
-      findItem: (id) => this.furniture.find(item => item.id === id || item.identifier === id),
-      findItemByType: (id, type) => this.furniture.find(
-        item => (item.id === id || item.identifier === id) && item.type === type
-      ),
+      findItem: (id) =>
+        this.furniture.find((item) => item.id === id || item.identifier === id),
+      findItemByType: (id, type) =>
+        this.furniture.find(
+          (item) =>
+            (item.id === id || item.identifier === id) && item.type === type
+        ),
       addItem: (item) => this.furniture.push(item),
       drawAll: () => this.drawAll(),
       getKonvaGroup: () => this.konvaGroup,
       handleZOrderChange: this._handleEquipmentZOrderChange.bind(this),
-      emitDuplicateEvent: (eventName, payload) => this.eventBus.emit(eventName, payload),
+      emitDuplicateEvent: (eventName, payload) =>
+        this.eventBus.emit(eventName, payload),
     });
 
     // Setup handlers cho door (render qua FurnitureRenderer)
     setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
       findItem: (id) => {
         const item = this.furniture.find(
-          d => (d.id === id || d.identifier === id) && d.type === 'door'
+          (d) => (d.id === id || d.identifier === id) && d.type === 'door'
         );
         return item;
       },
@@ -205,7 +211,8 @@ export class FurnitureRenderer {
 
     switch (itemType) {
       case 'stair': {
-        const imagePath = (furnitureData as any).imagePath || this.defaultImagePath;
+        const imagePath =
+          (furnitureData as any).imagePath || this.defaultImagePath;
         group = createGroup({
           x: furnitureData.x || 0,
           y: furnitureData.y || 0,

@@ -1,12 +1,12 @@
 /**
  * Duplicate_Front_Back.ts
- * 
+ *
  * Tập trung tất cả các hàm duplicate cho các elements:
  * - Room (Phòng)
  * - Opening (Door/Window - Cửa/Cửa sổ)
  * - Stair (Cầu thang)
  * - Equipment (BIM/Pillar/Wall - Dầm/Cột/Tường)
- * 
+ *
  * Mục đích: Tránh code duplicate và dễ bảo trì
  */
 
@@ -137,15 +137,18 @@ export function duplicateRoomData(
       const currentPolygon =
         room.displayPolygon && room.displayPolygon.length > 0
           ? room.displayPolygon
-          : (floor.get2DPolygon ? floor.get2DPolygon() : []);
+          : floor.get2DPolygon
+            ? floor.get2DPolygon()
+            : [];
 
       // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
-      const newPolygonCorners: [number, number, number][] =
-        currentPolygon.map((point: any) => [
+      const newPolygonCorners: [number, number, number][] = currentPolygon.map(
+        (point: any) => [
           (typeof point.x === 'number' ? point.x : point[0]) + offset.x,
           (typeof point.y === 'number' ? point.y : point[1]) + offset.y,
           offset.z || 0,
-        ]);
+        ]
+      );
 
       // Update the transform matrix to include the offset
       const transformArray = Array.isArray(floor.transform)
@@ -181,11 +184,7 @@ export function calculateRoomOffset(
 ): THREE.Vector3 {
   const defaultOffset = getDefaultOffset();
   const offset = customOffset || defaultOffset;
-  return new THREE.Vector3(
-    offset.x || 100,
-    offset.y || 100,
-    offset.z || 0
-  );
+  return new THREE.Vector3(offset.x || 100, offset.y || 100, offset.z || 0);
 }
 
 // ============= DUPLICATE OPENING (DOOR/WINDOW) =============
@@ -407,7 +406,9 @@ export function isDuplicateItem(item: any): boolean {
   const id = item.id || item.identifier || '';
   const name = item.name || '';
 
-  return id.includes('-copy-') || name.endsWith('_copy') || /_copy\d+$/.test(name);
+  return (
+    id.includes('-copy-') || name.endsWith('_copy') || /_copy\d+$/.test(name)
+  );
 }
 
 // ============= UNIFIED DUPLICATE FUNCTION =============
@@ -429,7 +430,7 @@ export type DuplicateElementType =
 /**
  * Unified duplicate function - Duplicate bất kỳ element nào (Room, Stair, Door, BIM, Pillar, Wall, etc.)
  * Hàm này tự động xác định loại element và sử dụng logic duplicate phù hợp
- * 
+ *
  * @param original - Element gốc cần duplicate
  * @param elementType - Loại element (room, stair, door, bim, pillar, wall, opening, equipment)
  * @param options - Options cho duplicate (offset, doorGroup cho door từ FurnitureRenderer, etc.)
@@ -454,8 +455,14 @@ export function duplicateElement(
   switch (elementType) {
     case 'room':
       // Room cần xử lý đặc biệt với offsetVector
-      const roomOffset = options?.offsetVector || new THREE.Vector3(offset.x, offset.y, offset.z || 0);
-      const roomData = duplicateRoomData(original, roomOffset, options?.newName);
+      const roomOffset =
+        options?.offsetVector ||
+        new THREE.Vector3(offset.x, offset.y, offset.z || 0);
+      const roomData = duplicateRoomData(
+        original,
+        roomOffset,
+        options?.newName
+      );
       return {
         clonedItem: roomData,
         newId: generateDuplicateId(original.id),
@@ -485,7 +492,9 @@ export function duplicateElement(
 
     default:
       // Fallback: sử dụng duplicateEquipment cho các loại không xác định
-      console.warn(`Unknown element type: ${elementType}, using default duplicate logic`);
+      console.warn(
+        `Unknown element type: ${elementType}, using default duplicate logic`
+      );
       return duplicateEquipment(original, offset);
   }
 }
@@ -530,10 +539,10 @@ export interface DuplicateHandlersConfig {
   drawAll: () => void;
   getKonvaGroup: () => Konva.Group;
   getKonvaItem?: (id: string) => Konva.Group | null; // Optional, nếu không có thì sẽ tìm trong group
-  
+
   // Callbacks cho z-order change
   handleZOrderChange?: (id: string, action: 'front' | 'back') => void;
-  
+
   // Callbacks đặc biệt
   drawSingleItem?: (item: any) => void; // Cho opening renderer
   emitDuplicateEvent?: (eventName: string, payload: any) => void; // Để emit events như 'stair-duplicated'
@@ -544,7 +553,7 @@ export interface DuplicateHandlersConfig {
 /**
  * Setup event handlers cho duplicate, bring-to-front, và send-to-back
  * Gom tất cả các eventBus.on vào một chỗ để dễ quản lý
- * 
+ *
  * @param eventBus - EventBus instance
  * @param prefix - Prefix cho event names (ví dụ: 'stair', 'equipment', 'opening')
  * @param config - Configuration object với các callbacks
@@ -554,116 +563,162 @@ export function setupDuplicateAndZOrderHandlers(
   prefix: 'stair' | 'equipment' | 'opening' | 'door',
   config: DuplicateHandlersConfig
 ): void {
-  const { findItem, findItemByType, addItem, drawAll, getKonvaGroup, handleZOrderChange, 
-          drawSingleItem, emitDuplicateEvent, elementType, getDoorGroup, getKonvaItem } = config;
+  const {
+    findItem,
+    findItemByType,
+    addItem,
+    drawAll,
+    getKonvaGroup,
+    handleZOrderChange,
+    drawSingleItem,
+    emitDuplicateEvent,
+    elementType,
+    getDoorGroup,
+    getKonvaItem,
+  } = config;
 
   // ============= BRING TO FRONT =============
-  eventBus.on(`${prefix}-bring-to-front`, (payload: { [key: string]: string }) => {
-    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
-    if (!id) return;
-    
-    if (handleZOrderChange) {
-      handleZOrderChange(id, 'front');
-    } else {
-      // Default z-order change logic
-      const group = getKonvaItem ? getKonvaItem(id) : getKonvaGroup().findOne(`#${id}`) as Konva.Group;
-      if (!group) return;
-      group.moveToTop();
-      group.getLayer()?.batchDraw();
-      flashHighlight(group, '#22c55e');
+  eventBus.on(
+    `${prefix}-bring-to-front`,
+    (payload: { [key: string]: string }) => {
+      const id =
+        payload[`${prefix}Id`] ||
+        payload.openingId ||
+        payload.equipmentId ||
+        payload.doorId;
+      if (!id) return;
+
+      if (handleZOrderChange) {
+        handleZOrderChange(id, 'front');
+      } else {
+        // Default z-order change logic
+        const group = getKonvaItem
+          ? getKonvaItem(id)
+          : (getKonvaGroup().findOne(`#${id}`) as Konva.Group);
+        if (!group) return;
+        group.moveToTop();
+        group.getLayer()?.batchDraw();
+        flashHighlight(group, '#22c55e');
+      }
     }
-  });
+  );
 
   // ============= SEND TO BACK =============
-  eventBus.on(`${prefix}-send-to-back`, (payload: { [key: string]: string }) => {
-    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
-    if (!id) return;
-    
-    if (handleZOrderChange) {
-      handleZOrderChange(id, 'back');
-    } else {
-      // Default z-order change logic
-      const group = getKonvaItem ? getKonvaItem(id) : getKonvaGroup().findOne(`#${id}`) as Konva.Group;
-      if (!group) return;
-      group.moveToBottom();
-      group.getLayer()?.batchDraw();
-      flashHighlight(group, '#f59e0b');
+  eventBus.on(
+    `${prefix}-send-to-back`,
+    (payload: { [key: string]: string }) => {
+      const id =
+        payload[`${prefix}Id`] ||
+        payload.openingId ||
+        payload.equipmentId ||
+        payload.doorId;
+      if (!id) return;
+
+      if (handleZOrderChange) {
+        handleZOrderChange(id, 'back');
+      } else {
+        // Default z-order change logic
+        const group = getKonvaItem
+          ? getKonvaItem(id)
+          : (getKonvaGroup().findOne(`#${id}`) as Konva.Group);
+        if (!group) return;
+        group.moveToBottom();
+        group.getLayer()?.batchDraw();
+        flashHighlight(group, '#f59e0b');
+      }
     }
-  });
+  );
 
   // ============= DUPLICATE =============
-  eventBus.on(`${prefix}-duplicate`, (payload: { [key: string]: string | undefined; equipmentType?: string }) => {
-    const id = payload[`${prefix}Id`] || payload.openingId || payload.equipmentId || payload.doorId;
-    if (!id) return;
+  eventBus.on(
+    `${prefix}-duplicate`,
+    (payload: {
+      [key: string]: string | undefined;
+      equipmentType?: string;
+    }) => {
+      const id =
+        payload[`${prefix}Id`] ||
+        payload.openingId ||
+        payload.equipmentId ||
+        payload.doorId;
+      if (!id) return;
 
-    // Tìm item gốc
-    let original: any;
-    if (findItemByType && payload.equipmentType) {
-      original = findItemByType(id, payload.equipmentType);
-    } else {
-      original = findItem(id);
+      // Tìm item gốc
+      let original: any;
+      if (findItemByType && payload.equipmentType) {
+        original = findItemByType(id, payload.equipmentType);
+      } else {
+        original = findItem(id);
+      }
+
+      if (!original) {
+        console.warn(`[${prefix}-duplicate] Item not found:`, id);
+        return;
+      }
+
+      console.log(`[${prefix}-duplicate]:`, id);
+
+      // Xác định element type cho duplicate
+      let elType: DuplicateElementType =
+        elementType || (prefix as DuplicateElementType);
+      if (payload.equipmentType) {
+        elType = payload.equipmentType as DuplicateElementType;
+      }
+
+      // Xử lý đặc biệt cho door từ FurnitureRenderer
+      let doorGroup: Konva.Group | undefined = undefined;
+      if (prefix === 'opening' || prefix === 'door') {
+        doorGroup = getDoorGroup ? getDoorGroup(id) || undefined : undefined;
+      }
+
+      // Duplicate item
+      const result = duplicateElement(original, elType, { doorGroup });
+      const clone = result.clonedItem;
+
+      // Thêm vào data
+      addItem(clone);
+      console.log(`[${prefix}] duplicated item created:`, clone);
+
+      // Vẽ lại (tùy theo loại renderer)
+      if (drawSingleItem) {
+        // OpeningRenderer - vẽ từng item
+        drawSingleItem(clone);
+        getKonvaGroup().getLayer()?.batchDraw();
+
+        // Flash highlight
+        setTimeout(() => {
+          const newGroup = getKonvaGroup().findOne(
+            `#${clone.id || clone.identifier}`
+          ) as Konva.Group;
+          if (newGroup) flashHighlight(newGroup, '#3b82f6');
+        }, 50);
+      } else {
+        // FurnitureRenderer - vẽ tất cả
+        drawAll();
+
+        // Flash highlight sau khi render
+        setTimeout(() => {
+          const newGroup = getKonvaGroup().findOne(
+            `#${clone.identifier || clone.id}`
+          ) as Konva.Group;
+          if (newGroup) flashHighlight(newGroup, '#3b82f6');
+        }, 100);
+      }
+
+      // Emit event để thêm vào FloorPlan model (nếu cần)
+      if (emitDuplicateEvent) {
+        const eventName = `${prefix}-duplicated`;
+        const eventPayload = {
+          [`${prefix}Id`]: result.newId,
+          [`cloned${prefix.charAt(0).toUpperCase() + prefix.slice(1)}`]: clone,
+          ...(payload.equipmentType && {
+            equipmentType: payload.equipmentType,
+          }),
+        };
+        emitDuplicateEvent(eventName, eventPayload);
+      }
     }
-    
-    if (!original) {
-      console.warn(`[${prefix}-duplicate] Item not found:`, id);
-      return;
-    }
-
-    console.log(`[${prefix}-duplicate]:`, id);
-
-    // Xác định element type cho duplicate
-    let elType: DuplicateElementType = elementType || prefix as DuplicateElementType;
-    if (payload.equipmentType) {
-      elType = payload.equipmentType as DuplicateElementType;
-    }
-
-    // Xử lý đặc biệt cho door từ FurnitureRenderer
-    let doorGroup: Konva.Group | undefined = undefined;
-    if (prefix === 'opening' || prefix === 'door') {
-      doorGroup = getDoorGroup ? (getDoorGroup(id) || undefined) : undefined;
-    }
-
-    // Duplicate item
-    const result = duplicateElement(original, elType, { doorGroup });
-    const clone = result.clonedItem;
-
-    // Thêm vào data
-    addItem(clone);
-    console.log(`[${prefix}] duplicated item created:`, clone);
-
-    // Vẽ lại (tùy theo loại renderer)
-    if (drawSingleItem) {
-      // OpeningRenderer - vẽ từng item
-      drawSingleItem(clone);
-      getKonvaGroup().getLayer()?.batchDraw();
-      
-      // Flash highlight
-      setTimeout(() => {
-        const newGroup = getKonvaGroup().findOne(`#${clone.id || clone.identifier}`) as Konva.Group;
-        if (newGroup) flashHighlight(newGroup, '#3b82f6');
-      }, 50);
-    } else {
-      // FurnitureRenderer - vẽ tất cả
-      drawAll();
-      
-      // Flash highlight sau khi render
-      setTimeout(() => {
-        const newGroup = getKonvaGroup().findOne(`#${clone.identifier || clone.id}`) as Konva.Group;
-        if (newGroup) flashHighlight(newGroup, '#3b82f6');
-      }, 100);
-    }
-
-    // Emit event để thêm vào FloorPlan model (nếu cần)
-    if (emitDuplicateEvent) {
-      const eventName = `${prefix}-duplicated`;
-      const eventPayload = {
-        [`${prefix}Id`]: result.newId,
-        [`cloned${prefix.charAt(0).toUpperCase() + prefix.slice(1)}`]: clone,
-        ...(payload.equipmentType && { equipmentType: payload.equipmentType }),
-      };
-      emitDuplicateEvent(eventName, eventPayload);
-    }
-  });
+  );
 }
 
 /**
@@ -684,7 +739,7 @@ export function createZOrderHandler(
     }
 
     group.getLayer()?.batchDraw();
-    
+
     const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
     flashHighlight(group, highlightColor);
   };
