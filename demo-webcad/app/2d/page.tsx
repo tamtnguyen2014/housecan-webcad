@@ -627,6 +627,39 @@ const Page2D = () => {
     };
     eventBus.on('stair-duplicated', handleStairDuplicated);
     
+    // [ADD] (lý do thay đổi: xử lý duplicate opening/door)
+    // Chức năng: thêm opening/door đã duplicate vào FloorPlan model
+    // Lý do: đảm bảo opening duplicate được lưu vào model để có thể render và quản lý
+    // Reload và render lại ngay giống như equipment và stair để đảm bảo door duplicate không bị mất
+    const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !payload.clonedOpening) return;
+
+      // Thêm opening vào FloorPlan model
+      currentFloorPlan.addOpening(payload.clonedOpening);
+      
+      console.log('[DOOR] Duplicated door saved to FloorPlan model:', {
+        newId: payload.openingId,
+        doorType: payload.clonedOpening.doorType,
+        hasDoorType: !!payload.clonedOpening.doorType,
+        totalOpenings: currentFloorPlan.openings.length
+      });
+
+      // Reload and render - giống như equipment và stair
+      // Đảm bảo door duplicate được load từ FloorPlan model và không bị mất
+      if (viewerRef.current) {
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        const doorCount = flattenedData.furniture.filter((f: any) => f.type === 'door').length;
+        console.log('[DOOR] After reload, furniture list has', doorCount, 'doors');
+        
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+    };
+    eventBus.on('opening-duplicated', handleOpeningDuplicated);
+    
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -651,6 +684,7 @@ const Page2D = () => {
       eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       eventBus.off('stair-duplicated', handleStairDuplicated);
+      eventBus.off('opening-duplicated', handleOpeningDuplicated);
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

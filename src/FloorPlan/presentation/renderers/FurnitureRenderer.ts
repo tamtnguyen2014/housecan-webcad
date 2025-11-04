@@ -95,6 +95,8 @@ export class FurnitureRenderer {
       handleZOrderChange: this._handleDoorZOrderChange.bind(this),
       getDoorGroup: (id) => this.konvaGroup.findOne(`#${id}`) as Konva.Group,
       elementType: 'door',
+      emitDuplicateEvent: (eventName, payload) =>
+        this.eventBus.emit(eventName, payload),
     });
   }
 

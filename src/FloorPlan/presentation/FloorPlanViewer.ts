@@ -396,10 +396,19 @@ export class FloorPlanViewer {
           this.data.openings,
           this.groups.openings,
           this.eventBus,
-          this.scale
+          this.scale,
+          this.floorPlan || null
         );
+        this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
         this.openingRenderer.drawAll();
       } else {
+        // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
+        if (this.floorPlan && this.data) {
+          const flattenedData =
+            this.floorPlan.getFlattenedActiveElementsForViewer();
+          this.data.openings = flattenedData.openings;
+          this.openingRenderer.updateData(this.data.openings);
+        }
         // Nếu đã có OpeningRenderer, chỉ render door mới
         // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
         this.openingRenderer.drawAll();

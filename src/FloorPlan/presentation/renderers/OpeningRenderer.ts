@@ -42,6 +42,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       handleZOrderChange: zOrderHandler,
       drawSingleItem: (item) => this.drawSingleOpening(item),
       elementType: 'opening',
+      emitDuplicateEvent: (eventName, payload) =>
+        this.eventBus.emit(eventName, payload),
     });
   }
 

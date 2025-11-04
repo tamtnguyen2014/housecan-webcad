@@ -33,9 +33,10 @@ export interface DuplicateResult<T> {
 
 /**
  * Tạo ID mới cho item được duplicate
+ * Sử dụng uuid để tạo ID hoàn toàn mới, không dựa trên ID cũ
  */
 export function generateDuplicateId(originalId: string): string {
-  return `${originalId}-copy-${Date.now()}`;
+  return uuidv4();
 }
 
 /**
@@ -651,8 +652,9 @@ export function setupDuplicateAndZOrderHandlers(
         original = findItem(id);
       }
 
+      // Nếu không tìm thấy, không log warning vì có thể item ở renderer khác
+      // (ví dụ: door có thể ở FurnitureRenderer hoặc OpeningRenderer)
       if (!original) {
-        console.warn(`[${prefix}-duplicate] Item not found:`, id);
         return;
       }
 
