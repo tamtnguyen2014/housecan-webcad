@@ -137,6 +137,7 @@ const Header = () => {
                 <input
                   type="number"
                   value={form.gridSize}
+                  step="5"
                   onChange={(e) => handleGridSizeChange(e.target.value)}
                   onBlur={(e) => {
                     // Normalize và apply khi blur (khi user rời khỏi input)
