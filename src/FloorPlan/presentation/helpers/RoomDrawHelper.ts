@@ -6,13 +6,14 @@ import { Point } from '../../types';
 import { DragConfig } from '../drawing/DragDrawingHelper';
 import { PointConfig } from '../drawing/PointDrawingHelper';
 
+// Type definitions
 export enum DrawMode {
   NONE = 'none',
   DRAG = 'drag', // Kéo thả - vẽ rectangle
   POINT = 'point', // Chấm điểm - vẽ polygon
 }
 
-interface RoomDrawConfig {
+export interface RoomDrawConfig {
   fillColor: string;
   strokeColor: string;
   strokeWidth: number;

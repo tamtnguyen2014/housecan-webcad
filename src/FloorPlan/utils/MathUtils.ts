@@ -2,12 +2,12 @@ import Konva from 'konva';
 import { ViewerConfig } from '../constants/ViewerConfig';
 import * as THREE from 'three';
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
 
-interface TransformData {
+export interface TransformData {
   posX: number;
   posY: number;
   posZ: number;

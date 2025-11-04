@@ -10,7 +10,7 @@ import {
   createZOrderHandler,
 } from '../helpers/Duplicate_Front_Back';
 
-interface FurnitureData {
+export interface FurnitureData {
   id?: string;
   identifier: string;
   name: string;
@@ -213,6 +213,7 @@ export class FurnitureRenderer {
       case 'stair': {
         const imagePath =
           (furnitureData as any).imagePath || this.defaultImagePath;
+        // Pass width and height from data so resize persists after drawAll()
         group = createGroup({
           x: furnitureData.x || 0,
           y: furnitureData.y || 0,
@@ -220,8 +221,8 @@ export class FurnitureRenderer {
           imagePath,
           scale: this.scale,
           identifier: furnitureData.identifier,
-          width: 0, // Not used for stair
-          height: 0, // Not used for stair
+          width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
+          height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
         });
         break;
       }
@@ -756,11 +757,13 @@ export class FurnitureRenderer {
       ) as Konva.Rect;
 
       if (stairImage) {
-        // Get original dimensions in local coordinate space
-        const originalLocalWidth = stairImage.width();
-        const originalLocalHeight = stairImage.height();
+        // IMPORTANT: Get original dimensions from data, not from scaled image
+        // The image might already be scaled by the transformer, so we need to use
+        // the original data from furnitureItem
+        const originalLocalWidth = furnitureItem.width || stairImage.width();
+        const originalLocalHeight = furnitureItem.height || stairImage.height();
 
-        // Calculate new local dimensions
+        // Calculate new local dimensions (apply transformer scale only)
         const newLocalWidth = originalLocalWidth * transformerScaleX;
         const newLocalHeight = originalLocalHeight * transformerScaleY;
 
@@ -768,6 +771,9 @@ export class FurnitureRenderer {
         furnitureItem.width = newLocalWidth;
         furnitureItem.height = newLocalHeight;
 
+        // Reset image scale to 1 before updating dimensions to avoid double scaling
+        stairImage.scaleX(1);
+        stairImage.scaleY(1);
         // Update shapes in local coordinate space
         stairImage.width(newLocalWidth);
         stairImage.height(newLocalHeight);
@@ -777,9 +783,9 @@ export class FurnitureRenderer {
           backgroundRect.height(newLocalHeight);
         }
       } else if (stairText) {
-        // Get original dimensions in local coordinate space
-        const originalLocalWidth = stairText.width();
-        const originalLocalHeight = stairText.height();
+        // Get original dimensions from data
+        const originalLocalWidth = furnitureItem.width || stairText.width();
+        const originalLocalHeight = furnitureItem.height || stairText.height();
 
         // Calculate new local dimensions
         const newLocalWidth = originalLocalWidth * transformerScaleX;
@@ -789,6 +795,9 @@ export class FurnitureRenderer {
         furnitureItem.width = newLocalWidth;
         furnitureItem.height = newLocalHeight;
 
+        // Reset text scale to 1 before updating
+        stairText.scaleX(1);
+        stairText.scaleY(1);
         // Update text in local coordinate space
         stairText.width(newLocalWidth);
         stairText.height(newLocalHeight);

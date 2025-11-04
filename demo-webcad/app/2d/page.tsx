@@ -341,8 +341,18 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
+      // Get furniture type from payload.type or fallback to furnitureData.type
+      let furnitureType = payload.type;
+      if (!furnitureType && payload.furnitureData) {
+        furnitureType = payload.furnitureData.type;
+      }
+      
+      if (!furnitureType) {
+        console.warn('🔧 Furniture resized: No type found in payload', payload);
+        return;
+      }
+      
       // Find and update dimensions in the corresponding FloorPlan model array
-      const furnitureType = payload.type;
       let found = false;
       
       if (furnitureType === 'stair') {
@@ -350,9 +360,21 @@ const Page2D = () => {
           (s: any) => s.identifier === payload.id || s.id === payload.id
         );
         if (stair) {
-          if (payload.width !== undefined) stair.width = payload.width;
+          if (payload.width !== undefined) {
+            stair.width = payload.width;
+            // Update dimensions if they exist
+            if ((stair as any).dimensions) {
+              (stair as any).dimensions[0] = payload.width;
+            }
+            if ((stair as any).dimensions && payload.height !== undefined) {
+              (stair as any).dimensions[1] = payload.height;
+            }
+          }
           if (payload.height !== undefined) stair.height = payload.height;
           found = true;
+          console.log('🔧 Stair resized:', { id: payload.id, width: stair.width, height: stair.height });
+        } else {
+          console.warn('🔧 Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
       } else if (furnitureType === 'door') {
         const opening = currentFloorPlan.openings.find(

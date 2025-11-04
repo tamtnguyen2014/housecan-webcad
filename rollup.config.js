@@ -21,26 +21,18 @@ module.exports = [
       },
     ],
     plugins: [
+      typescript({
+        tsconfig: './tsconfig.json',
+        rootDir: './src',
+        include: ['src/**/*.ts'],
+        exclude: ['**/*.test.ts', '**/*.spec.ts', 'node_modules'],
+        filterRoot: process.cwd(),
+      }),
       resolve({
         browser: true,
         extensions: ['.js', '.ts'],
       }),
       commonjs(),
-      typescript({
-        tsconfig: './tsconfig.json',
-        declaration: true,
-        declarationDir: './dist/types',
-        outDir: './dist',
-        rootDir: './src',
-        module: 'ESNext',
-        moduleResolution: 'node',
-        exclude: ['**/*.test.ts', '**/*.spec.ts', 'node_modules'],
-        compilerOptions: {
-          declaration: true,
-          declarationDir: './dist/types',
-          emitDeclarationOnly: false,
-        }
-      }),
     ],
     external: ['konva', 'three', 'canvas'],
   },

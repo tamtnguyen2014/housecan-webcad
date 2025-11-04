@@ -2,7 +2,7 @@ import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { EventBus } from '../../core/EventBus';
 
-interface VisibleArea {
+export interface VisibleArea {
   x: number;
   y: number;
   width: number;

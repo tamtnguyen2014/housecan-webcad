@@ -7,6 +7,7 @@ import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
 
+// Type definitions
 export interface PlaceableConfig {
   name: string;
   imagePath?: string;

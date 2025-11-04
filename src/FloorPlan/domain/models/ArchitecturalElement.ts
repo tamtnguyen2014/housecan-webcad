@@ -12,7 +12,7 @@ export interface ElementData {
   y?: number;
 }
 
-interface RawDimensions {
+export interface RawDimensions {
   d1: number;
   d2: number;
   d3: number;
