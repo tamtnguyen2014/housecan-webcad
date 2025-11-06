@@ -360,7 +360,8 @@ export class FurnitureRenderer {
         const groupName = furnitureGroup.name() || '';
         const isDoor =
           groupName.includes('door') && groupName.endsWith('-group');
-
+        const isWall =
+          groupName.includes('wall') && groupName.endsWith('-group');
         // Get furniture type from data
         const furnitureData = this.furniture.find(
           (f) => (f.identifier || f.id) === furnitureId
@@ -439,6 +440,12 @@ export class FurnitureRenderer {
             rotateEnabled: false,
             centeredScaling: false,
           };
+          
+          // For walls: only enable middle-left and middle-right anchors (horizontal resize)
+          if (isWall) {
+            transformerConfig.enabledAnchors = ['middle-left', 'middle-right'];
+          }
+          
           this.transformer = new Konva.Transformer(transformerConfig);
 
           // Add transformend event to persist size changes for non-door furniture
