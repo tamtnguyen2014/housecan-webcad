@@ -906,7 +906,6 @@ export class FurnitureRenderer {
     furnitureData: FurnitureData
   ): void {
     e.cancelBubble = true;
-    e.evt.stopPropagation();
 
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
