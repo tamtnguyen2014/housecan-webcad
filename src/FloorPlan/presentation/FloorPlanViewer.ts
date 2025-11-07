@@ -368,7 +368,9 @@ export class FloorPlanViewer {
     }
 
     // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
-
+    if (this.roomRenderer) {
+      this.roomRenderer.destroy();
+    }
     this.handleAlignmentFromFloors(this.data);
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,

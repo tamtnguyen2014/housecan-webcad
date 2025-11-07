@@ -130,7 +130,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       room.transform = floorTransform;
     });
   }
-
+  public destroy(): void {
+    this._destroyTransformer();
+    this.konvaGroup.destroyChildren();
+  }
   drawAll(): void {
     this.konvaGroup.destroyChildren();
     this.data.forEach((room) => {
