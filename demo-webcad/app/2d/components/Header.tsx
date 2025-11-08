@@ -43,7 +43,7 @@ const Header = () => {
     console.log('=== Header: Initialization complete ===');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Empty dependency array = run once on mount only
-
+  // Them ham
   // Listen for sync request (khi RoomRenderer được tạo lại)
   useEffect(() => {
     const handleSyncSnapState = () => {
