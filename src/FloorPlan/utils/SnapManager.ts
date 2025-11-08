@@ -149,18 +149,20 @@ export class SnapManager {
   private findGridSnap(point: Point): SnapResult | null {
     // Tính kích thước snap increment trong pixels
     // 1mm = scale/1000 pixels (vì scale là pixels per meter)
-    // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25, 1/8 = 0.125
-    // Snap increment = gridModule * snapValue (e.g., 900mm * 0.5 = 450mm increment)
-    // const snapIncrementPixels =
-    //   (this.gridModule / 1000 ) * this.scale * this.snapValue;
-    const snapIncrementPixels = this.gridModule * this.snapValue;
+    // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25
+    // Snap increment = (gridModule / 1000) * scale * snapValue
+    // Ví dụ: (900mm / 1000) * 100 pixels/meter * 0.5 = 45 pixels
+    const snapIncrementPixels =
+      (this.gridModule / 1000) * this.scale * this.snapValue;
     console.log('snapIncrementPixels', snapIncrementPixels);
+    const snapIncrementMm = this.gridModule * this.snapValue;
     console.log('Grid snap calculation:', {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
       snapIncrementPixels: snapIncrementPixels.toFixed(2),
-      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${(this.gridModule * this.snapValue).toFixed(0)}mm increments`,
+      snapIncrementMm: snapIncrementMm.toFixed(0),
+      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${snapIncrementMm.toFixed(0)}mm increments (${snapIncrementPixels.toFixed(2)} pixels)`,
     });
 
     // Snap về snap increment gần nhất
@@ -173,8 +175,11 @@ export class SnapManager {
     const distance = this.calculateDistance(point, snappedPoint);
 
     // Tính tọa độ thực (mm)
-    const realX = (snappedX / this.scale) * this.gridModule;
-    const realY = (snappedY / this.scale) * this.gridModule;
+    // scale là pixels per meter, nên để chuyển từ pixels sang mm:
+    // 1 pixel = 1000mm / scale
+    // realX = snappedX * (1000 / scale) = (snappedX / scale) * 1000
+    const realX = (snappedX / this.scale) * 1000;
+    const realY = (snappedY / this.scale) * 1000;
 
     return {
       point: snappedPoint,

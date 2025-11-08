@@ -440,12 +440,12 @@ export class FurnitureRenderer {
             rotateEnabled: false,
             centeredScaling: false,
           };
-          
+
           // For walls: only enable middle-left and middle-right anchors (horizontal resize)
           if (isWall) {
             transformerConfig.enabledAnchors = ['middle-left', 'middle-right'];
           }
-          
+
           this.transformer = new Konva.Transformer(transformerConfig);
 
           // Add transformend event to persist size changes for non-door furniture

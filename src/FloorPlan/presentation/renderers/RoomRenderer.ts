@@ -102,14 +102,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
   }
 
-  private parseSnapValue(snapValue: string): number {
-    if (snapValue.includes('/')) {
-      const [numerator, denominator] = snapValue.split('/').map(Number);
-      return numerator / denominator;
-    }
-    return Number(snapValue) || 1;
-  }
-
   protected getType(): string {
     return 'room';
   }
@@ -383,66 +375,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         draggable: true,
         // dragBoundFunc để snap liên tục khi kéo
         dragBoundFunc: (pos) => {
-          if (!this.isSnapActive) {
-            return pos; // Không snap, trả về vị trí gốc
-          }
-
-          const snapTolerance = 15; // Ngưỡng snap 15 pixels
-
-          // Tính index của các node liền kề
-          const prevIndex = (i - 1 + room.polygon.length) % room.polygon.length;
-          const nextIndex = (i + 1) % room.polygon.length;
-
-          // Lấy vị trí world của các node liền kề
-          const transformedPolygon = this._applyTransform(
-            room.polygon,
-            room.transform
-          );
-          const prevNodePos = transformedPolygon[prevIndex];
-          const nextNodePos = transformedPolygon[nextIndex];
-
-          // Kiểm tra snap với node trước
-          const distToPrev = Math.sqrt(
-            Math.pow(pos.x - prevNodePos.x, 2) +
-              Math.pow(pos.y - prevNodePos.y, 2)
-          );
-
-          // Kiểm tra snap với node sau
-          const distToNext = Math.sqrt(
-            Math.pow(pos.x - nextNodePos.x, 2) +
-              Math.pow(pos.y - nextNodePos.y, 2)
-          );
-
-          // Snap với node gần nhất nếu trong phạm vi tolerance
-          if (distToPrev < snapTolerance && distToPrev <= distToNext) {
-            console.log('[dragBoundFunc] Snap to PREVIOUS node:', prevNodePos);
-            return { x: prevNodePos.x, y: prevNodePos.y };
-          }
-
-          if (distToNext < snapTolerance) {
-            console.log('[dragBoundFunc] Snap to NEXT node:', nextNodePos);
-            return { x: nextNodePos.x, y: nextNodePos.y };
-          }
-
-          // Nếu không snap với node liền kề, snap với grid
-          const snapFraction = this.parseSnapValue(this.currentSnapValue);
-          const gridSizeMm = ViewerConfig.GRID.DEFAULT_MODULE; // 900mm
-          const pixelsPerMeter = ViewerConfig.COMMON.SCALE; // 100
-          const snapSizePx =
-            (gridSizeMm / 1000) * pixelsPerMeter * snapFraction;
-
-          // Snap to grid
-          const snappedX = Math.round(pos.x / snapSizePx) * snapSizePx;
-          const snappedY = Math.round(pos.y / snapSizePx) * snapSizePx;
-
-          console.log('[dragBoundFunc] Snap to GRID:', {
-            original: { x: pos.x.toFixed(2), y: pos.y.toFixed(2) },
-            snapped: { x: snappedX.toFixed(2), y: snappedY.toFixed(2) },
-            snapFraction,
-            snapSizePx: snapSizePx.toFixed(2),
-          });
-
-          return { x: snappedX, y: snappedY };
+          return this.calculateNodeSnapPosition(pos, room, i);
         },
       });
 
@@ -712,22 +645,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           centeredScaling: false, // Scale from edges/corners, not center
           // Apply snap-aware dragging to transformer anchors
           anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
-            // Only apply snap if snap is active
-            if (!this.isSnapActive) {
-              return newAbsPos;
-            }
-
-            // Calculate grid size in pixels
-            const gridSizePixels =
-              (this.snapManager.getSettings().gridModule / 1000) *
-              this.snapManager.getSettings().scale *
-              this.parseSnapValue(this.currentSnapValue);
-
-            // Snap the anchor position to grid
-            return {
-              x: Math.round(newAbsPos.x / gridSizePixels) * gridSizePixels,
-              y: Math.round(newAbsPos.y / gridSizePixels) * gridSizePixels,
-            };
+            return this.calculateTransformerAnchorSnapPosition(newAbsPos);
           },
         });
 
@@ -988,7 +906,19 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       if (distToPrev < 1 || distToNext < 1) {
         this.showSnapIndicator(currentPosition, SnapType.ENDPOINT);
       } else {
-        this.showSnapIndicator(currentPosition, SnapType.GRID);
+        // Sử dụng SnapManager để xác định loại snap chính xác
+        const snapResult = this.snapManager.findBestSnap(
+          currentPosition,
+          this.data,
+          room.id,
+          nodeIndex
+        );
+        if (snapResult) {
+          this.showSnapIndicator(snapResult.point, snapResult.type);
+        } else {
+          // Fallback: hiển thị grid snap
+          this.showSnapIndicator(currentPosition, SnapType.GRID);
+        }
       }
     } else {
       this.hideSnapIndicator();
@@ -1665,6 +1595,115 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
   // End of Add by Long
 
+  // ============================================================================
+  // SNAP METHODS - Tất cả các hàm liên quan đến snap logic
+  // ============================================================================
+
+  /**
+   * Parse snap value từ string (ví dụ: "1/2", "1/4", "1") thành number
+   */
+  private parseSnapValue(snapValue: string): number {
+    if (snapValue.includes('/')) {
+      const [numerator, denominator] = snapValue.split('/').map(Number);
+      return numerator / denominator;
+    }
+    return Number(snapValue) || 1;
+  }
+
+  /**
+   * Tính toán snap position cho node khi drag
+   * Ưu tiên: Snap với node liền kề > Object snap (endpoints, midpoints) > Grid snap
+   * Sử dụng SnapManager để đồng bộ logic snap
+   */
+  private calculateNodeSnapPosition(
+    pos: { x: number; y: number },
+    room: RoomData,
+    nodeIndex: number
+  ): { x: number; y: number } {
+    if (!this.isSnapActive) {
+      return pos; // Không snap, trả về vị trí gốc
+    }
+
+    const snapTolerance = 15; // Ngưỡng snap 15 pixels
+
+    // Tính index của các node liền kề
+    const prevIndex = (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
+    const nextIndex = (nodeIndex + 1) % room.polygon.length;
+
+    // Lấy vị trí world của các node liền kề
+    const transformedPolygon = this._applyTransform(
+      room.polygon,
+      room.transform
+    );
+    const prevNodePos = transformedPolygon[prevIndex];
+    const nextNodePos = transformedPolygon[nextIndex];
+
+    // Kiểm tra snap với node trước
+    const distToPrev = Math.sqrt(
+      Math.pow(pos.x - prevNodePos.x, 2) +
+        Math.pow(pos.y - prevNodePos.y, 2)
+    );
+
+    // Kiểm tra snap với node sau
+    const distToNext = Math.sqrt(
+      Math.pow(pos.x - nextNodePos.x, 2) +
+        Math.pow(pos.y - nextNodePos.y, 2)
+    );
+
+    // Snap với node gần nhất nếu trong phạm vi tolerance
+    if (distToPrev < snapTolerance && distToPrev <= distToNext) {
+      console.log('[dragBoundFunc] Snap to PREVIOUS node:', prevNodePos);
+      return { x: prevNodePos.x, y: prevNodePos.y };
+    }
+
+    if (distToNext < snapTolerance) {
+      console.log('[dragBoundFunc] Snap to NEXT node:', nextNodePos);
+      return { x: nextNodePos.x, y: nextNodePos.y };
+    }
+
+    // Sử dụng SnapManager để tìm snap tốt nhất (object snap hoặc grid snap)
+    const snapResult = this.snapManager.findBestSnap(
+      pos,
+      this.data,
+      room.id,
+      nodeIndex
+    );
+
+    if (snapResult) {
+      console.log('[dragBoundFunc] SnapManager found snap:', {
+        type: snapResult.type,
+        distance: snapResult.distance.toFixed(2),
+        snappedPoint: snapResult.point,
+      });
+      return snapResult.point;
+    }
+
+    // Fallback: sử dụng snapToGrid nếu không tìm thấy snap nào
+    const snappedPoint = this.snapManager.snapToGrid(pos);
+    console.log('[dragBoundFunc] Fallback to grid snap:', {
+      original: { x: pos.x.toFixed(2), y: pos.y.toFixed(2) },
+      snapped: { x: snappedPoint.x.toFixed(2), y: snappedPoint.y.toFixed(2) },
+    });
+
+    return snappedPoint;
+  }
+
+  /**
+   * Tính toán snap position cho transformer anchor khi drag
+   * Sử dụng SnapManager để đồng bộ logic snap
+   */
+  private calculateTransformerAnchorSnapPosition(
+    newAbsPos: { x: number; y: number }
+  ): { x: number; y: number } {
+    // Only apply snap if snap is active
+    if (!this.isSnapActive) {
+      return newAbsPos;
+    }
+
+    // Sử dụng SnapManager để snap về grid
+    return this.snapManager.snapToGrid(newAbsPos);
+  }
+
   /**
    * Show snap indicator at snap point
    */
@@ -1759,4 +1798,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.konvaGroup.getLayer()?.batchDraw();
     }
   }
+
+  // ============================================================================
+  // END OF SNAP METHODS
+  // ============================================================================
+
 }

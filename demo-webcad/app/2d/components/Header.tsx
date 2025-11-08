@@ -41,7 +41,37 @@ const Header = () => {
     eventBus.emit('grid-module-changed', gridModule);
     console.log('✓ [Header] Emitted grid-module-changed:', gridModule, 'mm');
     console.log('=== Header: Initialization complete ===');
-  }, []); // Empty dependency array = run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty dependency array = run once on mount only
+
+  // Listen for sync request (khi RoomRenderer được tạo lại)
+  useEffect(() => {
+    const handleSyncSnapState = () => {
+      console.log('=== Header: Syncing snap state after RoomRenderer recreation ===');
+      console.log('Current snap state (Header):', isSnapActive);
+      console.log('Current snap size (Header):', form.snapSize);
+      console.log('Current grid size (Header):', form.gridSize);
+      
+      // Emit snap state - MUST be emitted first to ensure RoomRenderer receives correct state
+      eventBus.emit('snap-state-changed', isSnapActive);
+      console.log('✓ [Header] Emitted snap-state-changed:', isSnapActive ? 'ACTIVE' : 'INACTIVE');
+
+      // Emit snap value as fraction (e.g., "1/2", "1/4") - SnapManager expects fraction, not mm value
+      eventBus.emit('snap-value-changed', form.snapSize);
+      console.log('✓ [Header] Emitted snap-value-changed:', form.snapSize);
+
+      // Emit grid module
+      const gridModule = parseInt(form.gridSize) || 0;
+      eventBus.emit('grid-module-changed', gridModule);
+      console.log('✓ [Header] Emitted grid-module-changed:', gridModule, 'mm');
+    };
+
+    eventBus.on('sync-snap-state', handleSyncSnapState);
+    
+    return () => {
+      eventBus.off('sync-snap-state', handleSyncSnapState);
+    };
+  }, [isSnapActive, form.snapSize, form.gridSize, eventBus]);
 
   // Normalize grid size value: làm tròn về bội của 5mm và giới hạn trong range 900-1200mm
   const normalizeGridSize = (value: string): number => {
