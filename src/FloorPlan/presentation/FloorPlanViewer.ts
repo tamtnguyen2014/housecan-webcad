@@ -380,7 +380,7 @@ export class FloorPlanViewer {
       this.floorPlan || undefined
     );
     this.roomRenderer.drawAll();
-    
+
     // Sync snap state sau khi tạo RoomRenderer mới
     // Emit event để Header component emit lại current snap state
     // Sử dụng setTimeout để đảm bảo RoomRenderer đã lắng nghe event
