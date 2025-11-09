@@ -451,7 +451,9 @@ export class FurnitureRenderer {
             enabledAnchors: ['middle-left', 'middle-right'],
           };
           this.transformer = new Konva.Transformer(transformerConfig);
+          
           this.transformer.on('transform', () => {
+            this.transformer?.resizeEnabled(false);
             const currentScaleX = rect.scaleX();
             if (currentScaleX < 0) {
               rect.scaleX(0.01);
@@ -460,16 +462,21 @@ export class FurnitureRenderer {
 
             const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
             const baseWidth = rect.width();
-            const newWidth = baseWidth * currentScaleX;
+            const newWidth = baseWidth * Math.abs(currentScaleX);
+
+            // Get rect's actual position after transformation
+            // When dragging middle-left, rect.x() changes as it expands left
+            const rectX = rect.x();
+            const rectRightEdgeX = rectX + newWidth;
 
             const arc = rect.getAttr('arcRef') as Konva.Arc;
             if (arc) {
               if (isSmallCoordSystem) {
                 arc.outerRadius(newWidth - 0.02);
-                arc.x(0.02);
+                arc.x(rectRightEdgeX + 0.02);
               } else {
                 arc.outerRadius(newWidth);
-                arc.x(newWidth);
+                arc.x(rectRightEdgeX);
               }
             }
 
@@ -479,15 +486,15 @@ export class FurnitureRenderer {
               const halfWidth = newWidth / 2;
               if (isSmallCoordSystem) {
                 arc1.outerRadius(halfWidth - 0.01);
-                arc1.x(halfWidth + 0.01);
+                arc1.x(rectRightEdgeX + 0.01);
                 arc2.outerRadius(halfWidth - 0.01);
-                arc2.x(0.01);
+                arc2.x(rectX + 0.01);
               } else {
                 // UI door coordinate system
                 arc1.outerRadius(halfWidth);
-                arc1.x(newWidth);
+                arc1.x(rectRightEdgeX);
                 arc2.outerRadius(halfWidth);
-                arc2.x(0);
+                arc2.x(rectX);
               }
             }
             
