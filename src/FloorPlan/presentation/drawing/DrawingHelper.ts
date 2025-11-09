@@ -156,6 +156,7 @@ export interface WallGroupOptions {
   width: number;
   thickness: number;
   scale?: number;
+  attachNodeHandlers?: boolean;
 }
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
@@ -479,7 +480,14 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 }
 
 export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const { x, y, width, thickness, scale } = options;
+  const {
+    x,
+    y,
+    width,
+    thickness,
+    scale,
+    attachNodeHandlers = true,
+  } = options;
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -529,13 +537,18 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
   });
   group.add(startNode);
   group.add(endNode);
-  addWallNodeHandlers(startNode, group, true);
-  addWallNodeHandlers(endNode, group, false);
+  if (attachNodeHandlers) {
+    addWallNodeHandlers(startNode, group, true);
+    addWallNodeHandlers(endNode, group, false);
+  }
   return group;
 }
 
-export function addWallNodeHandlers(node: Konva.Circle, group: Konva.Group, isStart: boolean): void 
-{
+export function addWallNodeHandlers(
+  node: Konva.Circle,
+  group: Konva.Group,
+  isStart: boolean
+): void {
   node.on('click', (e) => {
     e.cancelBubble = true;
     e.evt.stopPropagation();
@@ -576,22 +589,13 @@ export function handleNodeDrag(
     newGroupPos = parentTransform.point(absolutePos);
   }
 
-  if (isStart) {
-    // Khi kéo node đầu, cập nhật vị trí group để start node nằm đúng vị trí mouse
-    group.position(newGroupPos);
-    node.position({ x: 0, y: 0 });
-    console.log('[Wall][drag] start node moved', {
-      nodeName: node.name(),
-      parentPos: newGroupPos,
-    });
-  } else {
-    // Khi kéo node cuối, chỉ cần cập nhật điểm kết thúc của line
-    node.position(localPoint);
-    console.log('[Wall][drag] end node moved', {
-      nodeName: node.name(),
-      localPoint,
-    });
-  }
+  node.position(localPoint);
+  console.log('[Wall][drag] node moved', {
+    nodeName: node.name(),
+    isStart,
+    parentPos: newGroupPos,
+    localPoint,
+  });
 
   updateWallGeometry(group);
   group.getLayer()?.batchDraw();
@@ -619,22 +623,13 @@ export function handleNodeDragEnd(
     parentSpacePos = parentTransform.point(absolutePos);
   }
 
-  if (isStart) {
-    // Cố định group vào vị trí node đầu và reset node về (0,0)
-    group.position(parentSpacePos);
-    node.position({ x: 0, y: 0 });
-    console.log('[Wall][dragEnd] start node dropped', {
-      nodeName: node.name(),
-      parentPos: parentSpacePos,
-    });
-  } else {
-    // Cập nhật vị trí node cuối trong hệ local
-    node.position(localPoint);
-    console.log('[Wall][dragEnd] end node dropped', {
-      nodeName: node.name(),
-      localPoint,
-    });
-  }
+  node.position(localPoint);
+  console.log('[Wall][dragEnd] node dropped', {
+    nodeName: node.name(),
+    isStart,
+    parentPos: parentSpacePos,
+    localPoint,
+  });
 
   updateWallGeometry(group);
   group.getLayer()?.batchDraw();
@@ -798,6 +793,7 @@ export function createGroup(options: {
   identifier?: string;
   listening?: boolean;
   draggable?: boolean;
+  attachNodeHandlers?: boolean;
 }): Konva.Group {
   const {
     x,
@@ -813,6 +809,7 @@ export function createGroup(options: {
     identifier,
     listening,
     draggable,
+    attachNodeHandlers = true,
   } = options;
   if (type === 'door')
     return createDoorGroup({
@@ -845,6 +842,7 @@ export function createGroup(options: {
       width,
       thickness: thickness || height,
       scale,
+      attachNodeHandlers,
     });
   throw new Error(`Unknown group type: ${type}`);
 }

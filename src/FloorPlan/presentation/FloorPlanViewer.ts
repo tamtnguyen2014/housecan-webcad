@@ -1280,6 +1280,7 @@ export class FloorPlanViewer {
       height: thickness,
       type: 'wall',
       scale: undefined,
+      attachNodeHandlers: false,
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);
