@@ -18,6 +18,10 @@ import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayloa
 import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
 
+// Add 09/11/2025
+import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
+// End of Add 09/11/2025
+
 // Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = DoorType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -39,6 +43,8 @@ const Page2D = () => {
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
+
+
   // [ADD] Context menu state for Room right-click
   const [roomCtxMenu, setRoomCtxMenu] = useState<{ visible: boolean; x: number; y: number; roomId: string | null }>({
     visible: false,
@@ -245,24 +251,101 @@ const Page2D = () => {
       viewerRef.current.render(true);
     };
 
+    const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+      let currentFurniture = null;
+
+      // Tìm opening để lấy rotation hiện tại
+      if (payload.roomId) {
+        // Tìm trong room
+        const room = currentFloorPlan.getRoomById(payload.roomId);
+        if (room) {
+          if (payload.type === 'door') {
+            currentFurniture = room.doors.find(d => d.id === payload.id) ||
+                          room.windows.find(w => w.id === payload.id) ||
+                          room.openings.find(o => o.id === payload.id);
+          }
+        }
+      } else {
+        // Tìm trong standalone openings
+        if (payload.type === 'door') {
+          currentFurniture = currentFloorPlan.openings.find(o => o.id === payload.id);
+        }else if (payload.type === 'stair') {
+          currentFurniture = currentFloorPlan.stairs.find(s => s.id === payload.id || s.identifier === payload.id);
+        }else if (payload.type === 'bim') {
+          currentFurniture = currentFloorPlan.bims.find(b => b.id === payload.id || b.identifier === payload.id);
+        }else if (payload.type === 'pillar') {
+          currentFurniture = currentFloorPlan.pillars.find(p => p.id === payload.id || p.identifier === payload.id);
+        }else if (payload.type === 'wall') {
+          currentFurniture = currentFloorPlan.walls.find(w => w.id === payload.id || w.identifier === payload.id);
+        }
+        // currentOpening = currentFloorPlan.openings.find(o => o.id === payload.id);
+      }
+      
+      if (!currentFurniture) {
+        console.warn(`Furniture ${payload.id} not found`);
+        return;
+      }
+      
+      // Tính rotation hiện tại từ transform matrix
+   
+        const currentRotation = Math.atan2(
+          currentFurniture.transform.elements[8], 
+          currentFurniture.transform.elements[10]
+        ) * 180 / Math.PI;
+
+
+      
+      // Tính incremental rotation (góc thay đổi)
+      const incrementalRotation = payload.currentRotation - currentRotation;
+      // Cập nhật rotation cho opening với incremental rotation
+      const success = currentFloorPlan.updateFurnitureRotation(
+        payload.roomId,
+        payload.id,
+        payload.type,
+        incrementalRotation
+      );
+      
+
+    
+    };
+
     // Handle furniture drag events - update position in FloorPlan model
     // Unified handler for all furniture types (stair, door, bim, pillar, wall)
-    const handleFurnitureDragged = (payload: { id: string; x: number; y: number }) => {
-      console.log('Furniture dragged:', payload);
+    const handleFurnitureDragged = (payload: { id: string; x: number; y: number; door?: FurnitureData; roomId?: string | null ; rotation?: number; type?: string }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
       // First, find the furniture item in furniture list to get its type
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      const furnitureItem = flattenedData.furniture.find(
-        (item: any) => item.identifier === payload.id || item.id === payload.id
-      );
+      let furnitureItem = null;
+      if (payload.roomId) {
+        console.log("payload.roomId", payload.roomId.toLowerCase())
+        const room = currentFloorPlan.getRoomById(payload.roomId)
+        console.log("room find", room)
+        if (room) {
+          if (payload.type === "door") {
+            furnitureItem = room.openings.find(
+              (item: any) => item.identifier === payload.id || item.id === payload.id
+            );
+          } else {
+            furnitureItem = room.furniture.find(
+              (item: any) => item.identifier === payload.id || item.id === payload.id
+            );
+          }
+        }
+      }else{
+        furnitureItem = flattenedData.furniture.find(
+          (item: any) => item.identifier === payload.id || item.id === payload.id
+        );
+      }
       
       if (!furnitureItem) {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      
+      console.log("furnitureItem find", furnitureItem)
       // Find and update position in the corresponding FloorPlan model array
       const furnitureType = furnitureItem.type;
       let found = false;
@@ -277,13 +360,65 @@ const Page2D = () => {
           found = true;
         }
       } else if (furnitureType === 'door') {
-        const opening = currentFloorPlan.openings.find(
-          (o: any) => o.id === payload.id || o.identifier === payload.id
-        );
-        if (opening) {
-          // Update position for user-drawn doors (have x, y properties)
-          (opening as any).x = payload.x;
-          (opening as any).y = payload.y;
+        if (currentFloorPlan && viewerRef.current) {
+          const door = payload.door
+          const doorId = payload.id
+          const roomId = payload.roomId
+          let opening = null
+          if (door?.roomId) {
+            const room = currentFloorPlan.getRoomById(door.roomId)
+           
+            if (room) {
+              // Tìm opening trong room
+              opening = room.openings.find(o => o.id === doorId)
+              
+            }
+          } else {
+            // Standalone opening - update trong state.floorPlan.openings
+            opening = currentFloorPlan.openings.find(o => o.id === doorId)
+          }
+          if (opening) {
+            (opening as any).x = payload.x;
+            (opening as any).y = payload.y;
+          }
+
+          if (payload.rotation !== undefined) {
+            // Tìm opening để lấy rotation hiện tại
+            let currentOpening = null
+            
+            if (roomId) {
+              // Tìm trong room
+              const room = currentFloorPlan.getRoomById(roomId)
+              if (room) {
+                currentOpening = room.openings.find(o => o.id === doorId)
+              }
+            } else {
+              // Tìm trong standalone openings
+              currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
+            }
+            
+            if (currentOpening) {
+              // Tính rotation hiện tại từ transform matrix
+              const currentRotation = Math.atan2(
+                currentOpening.transform.elements[8], 
+                currentOpening.transform.elements[10]
+              ) * 180 / Math.PI
+              
+              // Tính incremental rotation (góc thay đổi)
+              const incrementalRotation = payload.rotation - currentRotation
+              
+              // Cập nhật rotation cho opening với incremental rotation
+              const success = currentFloorPlan.updateOpeningRotation(
+                roomId || null,
+                doorId,
+                incrementalRotation
+              )
+              
+              if (success) {
+                console.log(`Opening ${doorId} rotation updated by ${incrementalRotation}° (from ${currentRotation}° to ${payload.rotation}°)`)
+              }
+            }
+          }
           found = true;
         }
       } else if (furnitureType === 'bim') {
@@ -524,7 +659,9 @@ const Page2D = () => {
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
     eventBus.on('selection-changed', handleSelectionChanged);
     eventBus.on('room-context-menu', handleRoomContextMenu);
-    
+    // Add 09/11/2025
+    eventBus.on('furniture-rotated', handleFurnitureRotated);
+    // End of Add 09/11/2025
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
       // Log door info to console for debugging/requested output
@@ -631,6 +768,16 @@ const Page2D = () => {
     // Chức năng: thêm opening/door đã duplicate vào FloorPlan model
     // Lý do: đảm bảo opening duplicate được lưu vào model để có thể render và quản lý
     // Reload và render lại ngay giống như equipment và stair để đảm bảo door duplicate không bị mất
+
+    // Add 09/11/2025
+    
+    const handleStairRotated = (payload: { stairId: string }) => {
+      if (viewerRef.current) {
+        viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.stairId);
+      }
+    };
+    eventBus.on('stair-rotate', handleStairRotated);
+    // End by Long
     const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedOpening) return;
@@ -644,6 +791,7 @@ const Page2D = () => {
         hasDoorType: !!payload.clonedOpening.doorType,
         totalOpenings: currentFloorPlan.openings.length
       });
+
 
       // Reload and render - giống như equipment và stair
       // Đảm bảo door duplicate được load từ FloorPlan model và không bị mất
@@ -659,7 +807,14 @@ const Page2D = () => {
       }
     };
     eventBus.on('opening-duplicated', handleOpeningDuplicated);
-    
+    // Add 09/11/2025
+    const handleOpeningRotate = (payload: { openingId: string }) => {
+      if (viewerRef.current) {
+        viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.openingId);
+      }
+    };
+    eventBus.on('opening-rotate', handleOpeningRotate);
+    // End of Add 09/11/2025
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -685,6 +840,8 @@ const Page2D = () => {
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       eventBus.off('stair-duplicated', handleStairDuplicated);
       eventBus.off('opening-duplicated', handleOpeningDuplicated);
+      eventBus.off('opening-rotate', handleOpeningRotate);
+      eventBus.off('stair-rotate', handleStairRotated);
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1038,6 +1195,16 @@ const Page2D = () => {
                 Send to Back
               </button>
               <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Send door to back in Konva layer
+                  EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! });
+                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Rotate
+              </button>
+              <button
                 className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
                 onClick={() => {
                   // Delete door via FloorPlan model
@@ -1100,6 +1267,16 @@ const Page2D = () => {
                 }}
               >
                 Send to Back
+              </button>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100'
+                onClick={() => {
+                  // [ADD] Send door to back in Konva layer
+                  EventBus.getInstance().emit('stair-rotate', { stairId: stairCtxMenu.stairId! });
+                  setStairCtxMenu((s) => ({ ...s, visible: false }));
+                }}
+              >
+                Rotate
               </button>
               <button
                 className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'

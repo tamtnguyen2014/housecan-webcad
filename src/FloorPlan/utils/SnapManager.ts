@@ -1,5 +1,6 @@
 import { Point, RoomData } from '../types';
 import { ViewerConfig } from '../constants/ViewerConfig';
+import { MathUtils } from './MathUtils';
 
 /**
  * Snap types
@@ -51,34 +52,24 @@ export class SnapManager {
     this.scale = scale;
     this.isEnabled = true;
     this.snapValue = snapValue;
-
-    console.log('SnapManager initialized:', {
-      tolerance: this.tolerance,
-      gridModule: this.gridModule,
-      scale: this.scale,
-      snapValue: this.snapValue,
-      isEnabled: this.isEnabled,
-    });
   }
 
   /**
    * Bật/tắt snap
    */
   public setEnabled(enabled: boolean): void {
-    const oldState = this.isEnabled;
     this.isEnabled = enabled;
-    console.log(
-      `✓ [SnapManager] Snap ${oldState ? 'ENABLED' : 'DISABLED'} → ${enabled ? 'ENABLED' : 'DISABLED'}`
-    );
-    console.log('[SnapManager] Current isEnabled:', this.isEnabled);
   }
 
   /**
    * Cập nhật snap value
    */
   public setSnapValue(value: number): void {
+    console.log('[SnapManager] setSnapValue called:', {
+      oldValue: this.snapValue,
+      newValue: value,
+    });
     this.snapValue = value;
-    console.log('Snap value updated:', this.snapValue);
   }
 
   /**
@@ -86,24 +77,190 @@ export class SnapManager {
    */
   public setGridModule(module: number): void {
     this.gridModule = module;
-    console.log('Grid module updated:', this.gridModule, 'mm');
+  }
+
+  /**
+   * Cập nhật scale
+   */
+  public setScale(scale: number): void {
+    this.scale = scale;
+  }
+
+  /**
+   * Parse snap value từ string (ví dụ: "1/2", "1/4", "1") thành number
+   */
+  public parseSnapValue(snapValue: string): number {
+    let result: number;
+    if (snapValue.includes('/')) {
+      const [numerator, denominator] = snapValue.split('/').map(Number);
+      result = numerator / denominator;
+      console.log('[SnapManager] parseSnapValue:', {
+        input: snapValue,
+        numerator,
+        denominator,
+        result,
+      });
+    } else {
+      result = Number(snapValue) || 1;
+      console.log('[SnapManager] parseSnapValue:', {
+        input: snapValue,
+        result,
+      });
+    }
+    return result;
+  }
+
+  /**
+   * Tính toán snap position cho node khi drag
+   * Ưu tiên: Snap với node liền kề > Object snap (endpoints, midpoints) > Grid snap
+   * @param pos - Vị trí hiện tại trong world coordinates (pixels)
+   * @param room - Room data chứa node đang drag
+   * @param nodeIndex - Index của node đang drag
+   * @param allRooms - Tất cả rooms để tìm object snap
+   * @param stageScale - Stage scale để điều chỉnh tolerance theo zoom level (optional)
+   * @returns Vị trí đã snap
+   */
+  public calculateNodeSnapPosition(
+    pos: { x: number; y: number },
+    room: RoomData,
+    nodeIndex: number,
+    allRooms: RoomData[],
+    stageScale?: number
+  ): { x: number; y: number } {
+    if (!this.isEnabled) {
+      return pos; // Không snap, trả về vị trí gốc
+    }
+
+    // Điều chỉnh tolerance theo zoom level
+    const snapTolerance = stageScale
+      ? this.tolerance / stageScale
+      : this.tolerance;
+
+    // Tính index của các node liền kề
+    const prevIndex =
+      (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
+    const nextIndex = (nodeIndex + 1) % room.polygon.length;
+
+    // Lấy vị trí world của các node liền kề (trong pixels)
+    const transformedPolygon = this.applyTransformToLocalCoordinates(
+      room.polygon,
+      room.transform
+    );
+
+    const prevNodePos = transformedPolygon[prevIndex];
+    const nextNodePos = transformedPolygon[nextIndex];
+
+    // Kiểm tra snap với node trước
+    const distToPrev = this.calculateDistance(pos, prevNodePos);
+
+    // Kiểm tra snap với node sau
+    const distToNext = this.calculateDistance(pos, nextNodePos);
+
+    // Snap với node gần nhất nếu trong phạm vi tolerance
+    if (distToPrev < snapTolerance && distToPrev <= distToNext) {
+      return { x: prevNodePos.x, y: prevNodePos.y };
+    }
+
+    if (distToNext < snapTolerance) {
+      return { x: nextNodePos.x, y: nextNodePos.y };
+    }
+
+    // Sử dụng findBestSnap để tìm snap tốt nhất (object snap hoặc grid snap)
+    const snapResult = this.findBestSnap(
+      pos,
+      allRooms,
+      room.id,
+      nodeIndex,
+      stageScale
+    );
+
+    if (snapResult) {
+      return snapResult.point;
+    }
+
+    // Fallback: sử dụng snapToGrid nếu không tìm thấy snap nào
+    return this.snapToGrid(pos);
+  }
+
+  /**
+   * Tính toán snap position cho transformer anchor khi drag
+   * @param newAbsPos - Vị trí mới trong world coordinates (pixels)
+   * @returns Vị trí đã snap
+   */
+  public calculateTransformerAnchorSnapPosition(newAbsPos: {
+    x: number;
+    y: number;
+  }): { x: number; y: number } {
+    // Only apply snap if snap is active
+    if (!this.isEnabled) {
+      return newAbsPos;
+    }
+
+    // Sử dụng snapToGrid để snap về grid
+    return this.snapToGrid(newAbsPos);
+  }
+
+  /**
+   * Apply transformation matrix to points từ local coordinates (meters) sang world coordinates (pixels)
+   * Helper method để transform polygon points của room
+   */
+  private applyTransformToLocalCoordinates(
+    points: Point[],
+    transform: number[]
+  ): Point[] {
+    if (!transform || transform.length < 16) {
+      // Nếu không có transform, scale từ meters sang pixels
+      return points.map((p) => ({
+        x: p.x * this.scale,
+        y: p.y * -this.scale, // Invert Y để match với floorPlanGroup
+      }));
+    }
+
+    // Trích xuất dữ liệu transform
+    const transformData = MathUtils.extractTransformData(transform);
+
+    // Áp dụng transform lên từng điểm
+    return points.map((point) => {
+      // Áp dụng rotation và translation
+      const radians = (transformData.rotation * Math.PI) / 180;
+      const cos = Math.cos(radians);
+      const sin = Math.sin(radians);
+
+      // Rotate point around origin
+      const rotatedX = point.x * cos - point.y * sin;
+      const rotatedY = point.x * sin + point.y * cos;
+
+      // Scale lên pixels và apply translation
+      // Lưu ý: floorPlanGroup có scaleX = scale, scaleY = -scale
+      return {
+        x: rotatedX * this.scale + transformData.posX * this.scale,
+        y: rotatedY * -this.scale + transformData.posZ * -this.scale, // Invert Y
+      };
+    });
   }
 
   /**
    * Tìm snap point tốt nhất cho một điểm cụ thể
    * Priority: Object snap > Grid snap
+   * @param point - Điểm trong world coordinates (không bị ảnh hưởng bởi zoom)
+   * @param stageScale - Stage scale để điều chỉnh tolerance theo zoom level (optional)
    */
   public findBestSnap(
     point: Point,
     allRooms: RoomData[],
     currentRoomId?: string,
-    currentNodeIndex?: number
+    currentNodeIndex?: number,
+    stageScale?: number
   ): SnapResult | null {
     if (!this.isEnabled) {
       return null;
     }
 
-    console.log('Finding snap for point:', point);
+    // Điều chỉnh tolerance theo zoom level nếu có stageScale
+    // Tolerance cố định trên màn hình cần được chia cho stage scale
+    const adjustedTolerance = stageScale
+      ? this.tolerance / stageScale
+      : this.tolerance;
 
     let bestSnap: SnapResult | null = null;
 
@@ -114,30 +271,16 @@ export class SnapManager {
       currentRoomId,
       currentNodeIndex
     );
-    if (objectSnap && objectSnap.distance <= this.tolerance) {
+    if (objectSnap && objectSnap.distance <= adjustedTolerance) {
       bestSnap = objectSnap;
-      console.log('Object snap found:', {
-        type: objectSnap.type,
-        distance: objectSnap.distance.toFixed(2),
-        snappedPoint: objectSnap.point,
-      });
     }
 
     // 2. If no object snap, try grid snap
     if (!bestSnap) {
       const gridSnap = this.findGridSnap(point);
-      if (gridSnap && gridSnap.distance <= this.tolerance) {
+      if (gridSnap && gridSnap.distance <= adjustedTolerance) {
         bestSnap = gridSnap;
-        console.log('Grid snap found:', {
-          distance: gridSnap.distance.toFixed(2),
-          snappedPoint: gridSnap.point,
-          realCoordinates: gridSnap.metadata?.realCoordinates,
-        });
       }
-    }
-
-    if (!bestSnap) {
-      console.log('No snap found within tolerance');
     }
 
     return bestSnap;
@@ -149,18 +292,21 @@ export class SnapManager {
   private findGridSnap(point: Point): SnapResult | null {
     // Tính kích thước snap increment trong pixels
     // 1mm = scale/1000 pixels (vì scale là pixels per meter)
-    // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25, 1/8 = 0.125
-    // Snap increment = gridModule * snapValue (e.g., 900mm * 0.5 = 450mm increment)
-    // const snapIncrementPixels =
-    //   (this.gridModule / 1000 ) * this.scale * this.snapValue;
-    const snapIncrementPixels = this.gridModule * this.snapValue;
-    console.log('snapIncrementPixels', snapIncrementPixels);
-    console.log('Grid snap calculation:', {
+    // Snap value là phân số: 1/2 = 0.5, 1/4 = 0.25
+    // Snap increment = (gridModule / 1000) * scale * snapValue
+    // Ví dụ: (900mm / 1000) * 100 pixels/meter * 0.25 = 22.5 pixels
+    const snapIncrementPixels =
+      (this.gridModule / 1000) * this.scale * this.snapValue;
+
+    // Debug log để kiểm tra snap increment
+    console.log('[findGridSnap] Snap calculation:', {
       gridModule: this.gridModule,
       scale: this.scale,
       snapValue: this.snapValue,
       snapIncrementPixels: snapIncrementPixels.toFixed(2),
-      explanation: `Grid ${this.gridModule}mm with snap ${this.snapValue} = ${(this.gridModule * this.snapValue).toFixed(0)}mm increments`,
+      snapIncrementMm: ((snapIncrementPixels / this.scale) * 1000).toFixed(2),
+      expectedIncrementMm: (this.gridModule * this.snapValue).toFixed(2),
+      calculation: `(${this.gridModule} / 1000) * ${this.scale} * ${this.snapValue} = ${snapIncrementPixels.toFixed(2)}px`,
     });
 
     // Snap về snap increment gần nhất
@@ -173,8 +319,11 @@ export class SnapManager {
     const distance = this.calculateDistance(point, snappedPoint);
 
     // Tính tọa độ thực (mm)
-    const realX = (snappedX / this.scale) * this.gridModule;
-    const realY = (snappedY / this.scale) * this.gridModule;
+    // scale là pixels per meter, nên để chuyển từ pixels sang mm:
+    // 1 pixel = 1000mm / scale
+    // realX = snappedX * (1000 / scale) = (snappedX / scale) * 1000
+    const realX = (snappedX / this.scale) * 1000;
+    const realY = (snappedY / this.scale) * 1000;
 
     return {
       point: snappedPoint,
@@ -278,6 +427,8 @@ export class SnapManager {
 
   /**
    * Apply transformation matrix to points
+   * Chuyển đổi từ local coordinates (meters) sang world coordinates (pixels)
+   * Lưu ý: floorPlanGroup có scaleX = scale, scaleY = -scale, nên cần scale lên
    */
   private applyTransform(points: Point[], transform: number[]): Point[] {
     if (!transform || transform.length < 16) {
@@ -285,8 +436,9 @@ export class SnapManager {
     }
 
     // Transform matrix [m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44]
-    const posX = transform[12];
-    const posZ = transform[14];
+    // posX và posZ trong transform là meters, cần scale lên pixels
+    const posX = transform[12] * this.scale; // Convert meters to pixels
+    const posZ = -transform[14] * this.scale; // Convert meters to pixels, invert Y
 
     // Extract rotation (simplified - assumes rotation around Y axis)
     const m11 = transform[0];
@@ -296,10 +448,21 @@ export class SnapManager {
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
 
-    return points.map((p) => ({
-      x: p.x * cos - p.y * sin + posX,
-      y: p.x * sin + p.y * cos + posZ,
-    }));
+    // Transform từ local coordinates (meters) sang world coordinates (pixels)
+    // 1. Rotate point trong local coordinates (meters)
+    // 2. Scale lên pixels: point * scale
+    // 3. Add translation (đã scale lên pixels)
+    return points.map((p) => {
+      // Rotate point trong local coordinates (meters)
+      const rotatedX = p.x * cos - p.y * sin;
+      const rotatedY = p.x * sin + p.y * cos;
+
+      // Scale lên pixels và add translation
+      return {
+        x: rotatedX * this.scale + posX,
+        y: rotatedY * this.scale + posZ, // Y đã được invert trong posZ
+      };
+    });
   }
 
   /**
@@ -311,14 +474,67 @@ export class SnapManager {
 
   /**
    * Snap một điểm về grid (sử dụng snap value)
+   * Đây là hàm chính để snap về grid, được sử dụng trong nhiều trường hợp
+   * @param point - Điểm cần snap (trong world coordinates - pixels)
+   * @returns Điểm đã snap về grid
    */
   public snapToGrid(point: Point): Point {
+    if (!this.isEnabled) {
+      return point; // Không snap, trả về điểm gốc
+    }
+
     const snapIncrementPixels =
       (this.gridModule / 1000) * this.scale * this.snapValue;
 
+    // Sử dụng Math.round để đảm bảo snap chính xác vào grid
+    // Tránh làm tròn sai bằng cách luôn làm tròn về grid increment gần nhất
     return {
       x: Math.round(point.x / snapIncrementPixels) * snapIncrementPixels,
       y: Math.round(point.y / snapIncrementPixels) * snapIncrementPixels,
+    };
+  }
+
+  /**
+   * Snap một điểm về grid khi vẽ mới (drawing mode)
+   * Chỉ snap về grid, không snap với object khác
+   * Đảm bảo điểm được snap chính xác vào grid để tránh làm tròn sai
+   * @param point - Điểm cần snap (trong world coordinates - pixels)
+   * @returns Điểm đã snap về grid
+   */
+  public snapPointForDrawing(point: Point): Point {
+    // Sử dụng snapToGrid để đảm bảo logic nhất quán
+    return this.snapToGrid(point);
+  }
+
+  /**
+   * Tìm grid cell gần nhất cho một điểm
+   * Trả về thông tin về grid cell mà điểm đó thuộc về
+   * @param point - Điểm cần kiểm tra (trong world coordinates - pixels)
+   * @returns Thông tin grid cell {gridX, gridY, snappedPoint}
+   */
+  public findNearestGridCell(point: Point): {
+    gridX: number;
+    gridY: number;
+    snappedPoint: Point;
+  } {
+    // Tính snap increment trong pixels
+    const snapIncrementPixels =
+      (this.gridModule / 1000) * this.scale * this.snapValue;
+
+    // Tính grid cell index
+    const gridX = Math.round(point.x / snapIncrementPixels);
+    const gridY = Math.round(point.y / snapIncrementPixels);
+
+    // Tính điểm snapped tương ứng
+    const snappedPoint: Point = {
+      x: gridX * snapIncrementPixels,
+      y: gridY * snapIncrementPixels,
+    };
+
+    return {
+      gridX,
+      gridY,
+      snappedPoint,
     };
   }
 
