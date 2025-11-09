@@ -392,19 +392,20 @@ export class FloorPlan {
       ],
       x: stair.x,
       y: stair.y,
-      }
-      const stairElement = new StairElement(elementData);
-      // giữ lại các thuộc tính bổ sung (width/height, transform,…)
-      Object.assign(stairElement, {
-        width: stair.width,
-        height: stair.height,
-        depth: stair.depth,
+      imagePath: stair.imagePath,
+      stairType: stair.stairType || stair.key,
+    }
+    const stairElement = new StairElement(elementData);
+    // giữ lại các thuộc tính bổ sung (width/height, transform,…)
+    Object.assign(stairElement, {
+      width: stair.width,
+      height: stair.height,
+      depth: stair.depth,
       transform: stairElement.transform ?? elementData.transform,
       roomId: stair.roomId ?? null,
-       });
-      
-      this.stairs.push(stairElement);
-      // End Add 09/11/2025
+    });
+    this.stairs.push(stairElement);
+    // End Add 09/11/2025
   }
 
 

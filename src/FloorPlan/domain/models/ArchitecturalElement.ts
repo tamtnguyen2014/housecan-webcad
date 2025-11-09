@@ -13,6 +13,8 @@ export interface ElementData {
   dimensions?: number[];
   x?: number;
   y?: number;
+  imagePath?: string;
+  stairType?: string;
 }
 
 export interface RawDimensions {
@@ -121,6 +123,8 @@ export class StairElement extends ArchitecturalElement {
   width?: number;
   height?: number;
   thickness?: number;
+  imagePath?: string;
+  stairType?: string;
   constructor(data: ElementData) {
     super(data);
     this.name = data.name || '';
@@ -130,6 +134,8 @@ export class StairElement extends ArchitecturalElement {
     this.width =  this._rawDimensions.d1;
     this.height = this._rawDimensions.d3;
     this.thickness = this._rawDimensions.d2;
+    this.imagePath = (data as any).imagePath;
+    this.stairType = (data as any).stairType;
   }
 }
 // End Add 09/11/2025
