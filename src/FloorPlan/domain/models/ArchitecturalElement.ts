@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 
 export interface ElementData {
+  // Add 09/11/2025
+  name?: string;
+  // End Add 09/11/2025
   identifier: string;
   category: Record<string, unknown>;
   story: string;
@@ -84,15 +87,13 @@ export class ArchitecturalElement {
 
     // 3. Apply position (keep original position)
     newTransform.setPosition(currentPosition);
-
     // Update
     this.transform.copy(newTransform);
-
     console.log(
       `Rotated by ${angleDegrees}°: ${(currentRotationRad * 180) / Math.PI}° -> ${(newRotationRad * 180) / Math.PI}°`
     );
   }
-  // End add by Long
+  // End Add 09/11/2025
 
   /**
    * Lấy góc xoay hiện tại từ transform matrix
@@ -111,3 +112,24 @@ export class ArchitecturalElement {
     }
   }
 }
+// Add 09/11/2025
+export class StairElement extends ArchitecturalElement {
+  name?: string;
+  identifier?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  thickness?: number;
+  constructor(data: ElementData) {
+    super(data);
+    this.name = data.name || '';
+    this.identifier = data.identifier;
+    this.x = data.x;
+    this.y = data.y;
+    this.width =  this._rawDimensions.d1;
+    this.height = this._rawDimensions.d3;
+    this.thickness = this._rawDimensions.d2;
+  }
+}
+// End Add 09/11/2025

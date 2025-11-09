@@ -398,39 +398,43 @@ export class FloorPlanViewer {
     // })
     // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
 
-    if (this.data.openings && this.data.openings.length > 0) {
-      if (!this.openingRenderer) {
-        // Chỉ tạo OpeningRenderer lần đầu
-        this.openingRenderer = new OpeningRenderer(
-          this.data.openings,
-          this.groups.openings,
-          this.eventBus,
-          this.scale,
-          this.floorPlan || null
-        );
-        this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
-        this.openingRenderer.drawAll();
-      } else {
-        // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
-        if (this.floorPlan && this.data) {
-          const flattenedData =
-            this.floorPlan.getFlattenedActiveElementsForViewer();
-          this.data.openings = flattenedData.openings;
-          this.openingRenderer.updateData(this.data.openings);
-        }
-        // Nếu đã có OpeningRenderer, chỉ render door mới
-        // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
-        this.openingRenderer.drawAll();
-      }
-    }
+    // if (this.data.openings && this.data.openings.length > 0) {
+    //   if (!this.openingRenderer) {
+    //     // Chỉ tạo OpeningRenderer lần đầu
+    //     this.openingRenderer = new OpeningRenderer(
+    //       this.data.openings,
+    //       this.groups.openings,
+    //       this.eventBus,
+    //       this.scale,
+    //       this.floorPlan || null
+    //     );
+    //     this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
+    //     this.openingRenderer.drawAll();
+    //   } else {
+    //     // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
+    //     if (this.floorPlan && this.data) {
+    //       const flattenedData =
+    //         this.floorPlan.getFlattenedActiveElementsForViewer();
+    //       this.data.openings = flattenedData.openings;
+    //       this.openingRenderer.updateData(this.data.openings);
+    //     }
+    //     // Nếu đã có OpeningRenderer, chỉ render door mới
+    //     // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+    //     this.openingRenderer.drawAll();
+    //   }
+    // }
 
+    
     // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
         this.eventBus,
         this.scale,
-        '/Icon/Stair_1.png' // Public path: public/Icon/Stair_1.png
+        '/Icon/Stair_1.png', // Public path: public/Icon/Stair_1.png
+        // Add 09/11/2025
+        this.floorPlan || undefined,
+        // End of Add 09/11/2025
       );
     }
     console.log('this.data.furniture', this.data.furniture);
@@ -804,6 +808,12 @@ export class FloorPlanViewer {
     if (this.roomRenderer) {
       (this.roomRenderer as any).floorPlan = floorPlan;
     }
+    // Add 09/11/2025
+    if (this.furnitureRenderer) {
+      (this.furnitureRenderer as any).floorPlan = floorPlan;
+      console.log('🛋️ [FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:', (this.furnitureRenderer as any).floorPlan)
+    }
+    // End of Add 09/11/2025
   }
 
   /**

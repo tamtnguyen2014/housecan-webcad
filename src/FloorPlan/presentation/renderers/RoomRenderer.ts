@@ -1275,9 +1275,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
     });
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
 
-  // Add by Long - Draw Rotation Control
+  // Add 09/11/2025 - Draw Rotation Control
   // Vẽ rotation control với circular track
   public drawRotationControl(roomId: string): void {
     const room = this.data.find((r) => r.id === roomId);
@@ -1562,9 +1562,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Thêm rotation control group vào main konva group
     this.konvaGroup.add(rotationControlGroup);
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
 
-  // Add by Long - Calculate angle between two points
+  // Add 09/11/2025 - Calculate angle between two points
   private calculateAngle(
     center: { x: number; y: number },
     point: { x: number; y: number }
@@ -1592,7 +1592,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     return angle;
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
 
   // ============================================================================
   // SNAP METHODS - Tất cả các hàm liên quan đến snap logic
