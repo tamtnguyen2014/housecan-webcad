@@ -527,6 +527,7 @@ const Page2D = () => {
               (opening as any).dimensions[0] = payload.width;
             }
           }
+          
           found = true;
         }
       } else if (furnitureType === 'bim') {
