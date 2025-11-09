@@ -152,6 +152,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
+        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:')
         // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
@@ -161,9 +162,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               (opening.thickness * 100) / this.scale,
               ViewerConfig.WALL.THICKNESS / this.scale
             );
-
+        console.log('🔄 OpeningRenderer: Final depth:', finalDepth);
+        console.log('🔄 OpeningRenderer: Final width:', finalWidth);
         doorGroup = new Konva.Group({
-          x: transformData.posX,
+          x: transformData.posX + finalDepth,
           y: transformData.posZ,
           rotation: rotation,
           offsetX: finalWidth / 2,
