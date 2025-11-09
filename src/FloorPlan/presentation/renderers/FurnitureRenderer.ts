@@ -373,16 +373,16 @@ export class FurnitureRenderer {
         if (rect) {
           const centerX = rect.width() / 2;
           const centerY = rect.height() / 2;
-          // group.offsetX(centerX);
-          // group.offsetY(centerY);
+          group.offsetX(centerX);
+          group.offsetY(centerY);
         }
       }else if (type === 'stair') {
         const rect = group.findOne('.stair-rect-temp') as Konva.Rect | null;
         if (rect) {
           const centerX = rect.width() / 2;
           const centerY = rect.height() / 2;
-          // group.offsetX(centerX);
-          // group.offsetY(centerY);
+          group.offsetX(centerX);
+          group.offsetY(centerY);
         }
       }
       group.rotation(rotationDeg);
