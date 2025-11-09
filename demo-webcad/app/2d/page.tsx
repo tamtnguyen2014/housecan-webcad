@@ -249,6 +249,7 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current.render(true);
+      viewerRef.current.disableEquipmentDrawing();
     };
 
     const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
