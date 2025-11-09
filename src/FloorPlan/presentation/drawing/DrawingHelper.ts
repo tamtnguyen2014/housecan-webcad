@@ -6,6 +6,7 @@
 import Konva from 'konva';
 import { Point, EquipmentType, DoorType } from '../../types';
 import * as THREE from 'three';
+import { WallData } from '../../domain/models/RoomElements';
 
 export interface StairType {
   name: string;
@@ -528,10 +529,143 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
   });
   group.add(startNode);
   group.add(endNode);
-
+  addWallNodeHandlers(startNode, group, true);
+  addWallNodeHandlers(endNode, group, false);
   return group;
 }
 
+export function addWallNodeHandlers(node: Konva.Circle, group: Konva.Group, isStart: boolean): void 
+{
+  node.on('click', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+  });
+
+  node.on('dragmove', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+    handleNodeDrag(e, group, node, isStart);
+  });
+
+  node.on('dragend', (e) => {
+    e.cancelBubble = true;
+    e.evt.stopPropagation();
+    handleNodeDragEnd(e, group, node, isStart);
+  });
+}
+
+export function handleNodeDrag(
+  e: Konva.KonvaEventObject<DragEvent>,
+  group: Konva.Group,
+  node: Konva.Circle,
+  isStart: boolean
+): void {
+  const absolutePos = node.getAbsolutePosition();
+
+  // Tọa độ local (ở trong hệ của group) sau khi đảo transform hiện tại
+  const groupTransform = group.getAbsoluteTransform().copy();
+  groupTransform.invert();
+  const localPoint = groupTransform.point(absolutePos);
+
+  // Chuẩn bị vị trí mới của group trong hệ tọa độ của parent
+  const parent = group.getParent();
+  let newGroupPos = { x: absolutePos.x, y: absolutePos.y };
+  if (parent) {
+    const parentTransform = parent.getAbsoluteTransform().copy();
+    parentTransform.invert();
+    newGroupPos = parentTransform.point(absolutePos);
+  }
+
+  if (isStart) {
+    // Khi kéo node đầu, cập nhật vị trí group để start node nằm đúng vị trí mouse
+    group.position(newGroupPos);
+    node.position({ x: 0, y: 0 });
+    console.log('[Wall][drag] start node moved', {
+      nodeName: node.name(),
+      parentPos: newGroupPos,
+    });
+  } else {
+    // Khi kéo node cuối, chỉ cần cập nhật điểm kết thúc của line
+    node.position(localPoint);
+    console.log('[Wall][drag] end node moved', {
+      nodeName: node.name(),
+      localPoint,
+    });
+  }
+
+  updateWallGeometry(group);
+  group.getLayer()?.batchDraw();
+}
+
+export function handleNodeDragEnd(
+  e: Konva.KonvaEventObject<DragEvent>,
+  group: Konva.Group,
+  node: Konva.Circle,
+  isStart: boolean
+): void {
+  const absolutePos = node.getAbsolutePosition();
+
+  // Tính toạ độ local so với group
+  const groupTransform = group.getAbsoluteTransform().copy();
+  groupTransform.invert();
+  const localPoint = groupTransform.point(absolutePos);
+
+  // Tính vị trí của node trong hệ toạ độ parent (để dời group nếu node đầu thay đổi)
+  const parent = group.getParent();
+  let parentSpacePos = { x: absolutePos.x, y: absolutePos.y };
+  if (parent) {
+    const parentTransform = parent.getAbsoluteTransform().copy();
+    parentTransform.invert();
+    parentSpacePos = parentTransform.point(absolutePos);
+  }
+
+  if (isStart) {
+    // Cố định group vào vị trí node đầu và reset node về (0,0)
+    group.position(parentSpacePos);
+    node.position({ x: 0, y: 0 });
+    console.log('[Wall][dragEnd] start node dropped', {
+      nodeName: node.name(),
+      parentPos: parentSpacePos,
+    });
+  } else {
+    // Cập nhật vị trí node cuối trong hệ local
+    node.position(localPoint);
+    console.log('[Wall][dragEnd] end node dropped', {
+      nodeName: node.name(),
+      localPoint,
+    });
+  }
+
+  updateWallGeometry(group);
+  group.getLayer()?.batchDraw();
+}
+
+function updateWallGeometry(group: Konva.Group): void {
+  const startNode = group.findOne('.wall-node-start') as Konva.Circle | null;
+  const endNode = group.findOne('.wall-node-end') as Konva.Circle | null;
+  const wallLine = group.findOne('.room-wall') as Konva.Line | null;
+
+  const startPos = startNode
+    ? { x: startNode.x(), y: startNode.y() }
+    : { x: 0, y: 0 };
+  const endPos = endNode
+    ? { x: endNode.x(), y: endNode.y() }
+    : startPos;
+
+  if (wallLine) {
+    wallLine.points([startPos.x, startPos.y, endPos.x, endPos.y]);
+  }
+
+  const vector = { x: endPos.x - startPos.x, y: endPos.y - startPos.y };
+  const length = Math.hypot(vector.x, vector.y);
+  const angle = (Math.atan2(vector.y, vector.x) * 180) / Math.PI;
+
+  group.setAttrs({
+    wallVector: vector,
+    wallLength: length,
+    wallAngle: angle,
+  });
+}
 // ========= CONFIG FACTORIES =========
 
 export function createStairConfig(stairType: StairType) {
