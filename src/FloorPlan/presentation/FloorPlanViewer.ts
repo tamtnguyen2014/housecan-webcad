@@ -934,6 +934,7 @@ export class FloorPlanViewer {
       height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -993,6 +994,7 @@ export class FloorPlanViewer {
       height: size,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1209,6 +1211,7 @@ export class FloorPlanViewer {
       height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1232,12 +1235,15 @@ export class FloorPlanViewer {
     if (!stairType || !this.placeableHelper) return;
 
     const cfg = createStairConfig(stairType);
+    const stairWidth = cfg.width || 200;
+    const stairHeight = cfg.height || 300;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
-      width: cfg.width || 1,
-      height: cfg.height || 1,
+      width: stairWidth,
+      height: stairHeight,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1246,8 +1252,8 @@ export class FloorPlanViewer {
       type: 'stair',
       imagePath: stairType.imagePath,
       scale: undefined,
-      width: 0,
-      height: 0,
+      width: stairWidth,
+      height: stairHeight,
       listening: false,
       draggable: false,
     });
@@ -1287,6 +1293,7 @@ export class FloorPlanViewer {
       height: thickness,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({

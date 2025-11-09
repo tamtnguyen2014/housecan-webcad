@@ -17,6 +17,7 @@ export interface PlaceableConfig {
   previewColor?: string;
   eventName: string;
   createDataCallback: (pos: Point) => any;
+  centerPreview?: boolean;
 
   // Factory function để tạo preview group - signature khác nhau cho flexibility
   previewGroupFactory?: (
@@ -102,7 +103,9 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private placeElement(pos: Point): void {
     if (!this.config) return;
 
-    const elementData = this.config.createDataCallback(pos);
+    const elementData = this.config.createDataCallback(
+      this.getPlacementPosition(pos)
+    );
 
     this.eventBus.emit(this.config.eventName, {
       element: elementData,
@@ -118,7 +121,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       console.log('PlaceableDrawingHelper: Using existing previewGroup');
 
       const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
-      this.previewGroup.position(currentPos);
+      this.previewGroup.position(this.getPlacementPosition(currentPos));
 
       // Kiểm tra xem previewGroup đã có parent chưa
       const parent = this.previewGroup.getParent();
@@ -151,7 +154,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       );
       // Set position if factory doesn't set it
       if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
-        this.previewGroup.position(currentPos);
+        this.previewGroup.position(this.getPlacementPosition(currentPos));
       }
     } else {
       // Fallback: tạo group cơ bản
@@ -176,12 +179,13 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     // Thêm previewGroup vào layer
     this.layer.add(this.previewGroup);
+    this.previewGroup.position(this.getPlacementPosition(currentPos));
     this.layer.batchDraw();
   }
 
   private updatePreviewPosition(pos: Point): void {
     if (this.previewGroup) {
-      this.previewGroup.position(pos);
+      this.previewGroup.position(this.getPlacementPosition(pos));
       this.layer.batchDraw();
     }
   }
@@ -191,5 +195,19 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       this.previewGroup.destroy();
       this.previewGroup = null;
     }
+  }
+
+  private getPlacementPosition(pos: Point): Point {
+    if (!this.config?.centerPreview) {
+      return pos;
+    }
+
+    const offsetX = (this.config.width ?? 0) / 2;
+    const offsetY = (this.config.height ?? 0) / 2;
+
+    return {
+      x: pos.x - offsetX,
+      y: pos.y - offsetY,
+    };
   }
 }
