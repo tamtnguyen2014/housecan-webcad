@@ -192,11 +192,11 @@ export class DoorRenderer {
       x: doorGroup.x()* 100,
       y: -doorGroup.y() * 100,
     }
+    
    // Tìm room chứa opening (sau khi snap)
      const containingRoomId = DoorRenderer.findRoomContainingPoint(newX, newY, floorPlan)
      console.log('Containing room ID:', containingRoomId)
      const oldRoomId = door.roomId || null
-      console.log("door:", door)
      // Cập nhật position dựa trên source
      if (door.x !== undefined && door.y !== undefined) {
        // Door từ user drawing - cập nhật x, y (stage coordinates)
@@ -206,6 +206,7 @@ export class DoorRenderer {
         door.rotation = newRotation
       }
      } 
+     console.log("door:", door)
     eventBus.emit('furniture-dragged', {
       id: doorId,
       x: newPosition.x,
