@@ -351,7 +351,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const defaultWidth = 200;
   const defaultHeight = 300;
   const baseWidth = width !== undefined && width > 0 ? width : defaultWidth;
-  const baseHeight = height !== undefined && height > 0 ? height : defaultHeight;
+  const baseHeight =
+    height !== undefined && height > 0 ? height : defaultHeight;
   const tempRect = new Konva.Rect({
     x: 0,
     y: 0,
@@ -459,14 +460,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 }
 
 export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const {
-    x,
-    y,
-    width,
-    thickness,
-    scale,
-    attachNodeHandlers = true,
-  } = options;
+  const { x, y, width, thickness, scale, attachNodeHandlers = true } = options;
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -622,9 +616,7 @@ function updateWallGeometry(group: Konva.Group): void {
   const startPos = startNode
     ? { x: startNode.x(), y: startNode.y() }
     : { x: 0, y: 0 };
-  const endPos = endNode
-    ? { x: endNode.x(), y: endNode.y() }
-    : startPos;
+  const endPos = endNode ? { x: endNode.x(), y: endNode.y() } : startPos;
 
   if (wallLine) {
     wallLine.points([startPos.x, startPos.y, endPos.x, endPos.y]);

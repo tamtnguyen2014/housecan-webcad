@@ -131,7 +131,7 @@ export class StairElement extends ArchitecturalElement {
     this.identifier = data.identifier;
     this.x = data.x;
     this.y = data.y;
-    this.width =  this._rawDimensions.d1;
+    this.width = this._rawDimensions.d1;
     this.height = this._rawDimensions.d3;
     this.thickness = this._rawDimensions.d2;
     this.imagePath = (data as any).imagePath;

@@ -424,7 +424,6 @@ export class FloorPlanViewer {
     //   }
     // }
 
-    
     // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
       this.furnitureRenderer = new FurnitureRenderer(
@@ -433,7 +432,7 @@ export class FloorPlanViewer {
         this.scale,
         '/Icon/Stair_1.png', // Public path: public/Icon/Stair_1.png
         // Add 09/11/2025
-        this.floorPlan || undefined,
+        this.floorPlan || undefined
         // End of Add 09/11/2025
       );
     }
@@ -811,7 +810,10 @@ export class FloorPlanViewer {
     // Add 09/11/2025
     if (this.furnitureRenderer) {
       (this.furnitureRenderer as any).floorPlan = floorPlan;
-      console.log('🛋️ [FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:', (this.furnitureRenderer as any).floorPlan)
+      console.log(
+        '🛋️ [FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
+        (this.furnitureRenderer as any).floorPlan
+      );
     }
     // End of Add 09/11/2025
   }

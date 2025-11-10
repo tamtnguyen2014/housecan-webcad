@@ -15,7 +15,6 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 
-
 export interface FurnitureData {
   id?: string;
   identifier: string;
@@ -41,7 +40,7 @@ export class FurnitureRenderer {
   // Note: Using single selectedId (not Set) because furniture doesn't need multi-select yet
   // OpeningRenderer uses Set for multi-select support
   // Add 09/11/2025
-  private rotationTrackCenter: { x: number, y: number } | null = null;
+  private rotationTrackCenter: { x: number; y: number } | null = null;
   private rotateStartAngle: number = 0;
   private floorPlan: FloorPlan | null = null;
   private snapThreshold: number = 10;
@@ -63,7 +62,7 @@ export class FurnitureRenderer {
 
     // Listen for stair image loaded event to update transformer if stair is selected
     this.setupStairImageLoadListener();
-    
+
     // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
     // Add 09/11/2025
     this.floorPlan = floorPlan || null;
@@ -238,9 +237,9 @@ export class FurnitureRenderer {
       const rotationRad = Math.atan2(transform[8], transform[10]); // giống trong ArchitecturalElement.rotate()
       rotationDeg = (rotationRad * 180) / Math.PI;
     } else if (transform instanceof THREE.Matrix4) {
-      const elements = transform.elements
-      const rotationRad = Math.atan2(elements[8], elements[10])
-      rotationDeg = (rotationRad * 180) / Math.PI
+      const elements = transform.elements;
+      const rotationRad = Math.atan2(elements[8], elements[10]);
+      rotationDeg = (rotationRad * 180) / Math.PI;
     }
     // End Add 09/11/2025
     // Create group based on type
@@ -261,7 +260,7 @@ export class FurnitureRenderer {
           width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
           height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
         });
-        if(!rotationDeg){
+        if (!rotationDeg) {
           rotationDeg = 0;
         }
         this.applyRotation(group, rotationDeg, 'stair');
@@ -324,14 +323,12 @@ export class FurnitureRenderer {
           type: doorType,
           scale: this.scale,
         });
-        if(!rotationDeg){
+        if (!rotationDeg) {
           rotationDeg = 0;
         }
         this.applyRotation(group, rotationDeg, 'door');
         break;
       }
-
-      
 
       default:
         console.warn(`Unknown furniture type: ${itemType}`);
@@ -366,7 +363,6 @@ export class FurnitureRenderer {
   }
   // Add 09/11/2025
   applyRotation(group: Konva.Group, rotationDeg: number, type: string): void {
-    
     if (rotationDeg !== null && rotationDeg !== undefined) {
       if (type === 'door') {
         const rect = group.findOne('.opening-rect') as Konva.Rect | null;
@@ -376,7 +372,7 @@ export class FurnitureRenderer {
           group.offsetX(centerX);
           group.offsetY(centerY);
         }
-      }else if (type === 'stair') {
+      } else if (type === 'stair') {
         const rect = group.findOne('.stair-rect-temp') as Konva.Rect | null;
         if (rect) {
           const centerX = rect.width() / 2;
@@ -451,7 +447,7 @@ export class FurnitureRenderer {
             enabledAnchors: ['middle-left', 'middle-right'],
           };
           this.transformer = new Konva.Transformer(transformerConfig);
-          
+
           this.transformer.on('transform', () => {
             this.transformer?.resizeEnabled(false);
             const currentScaleX = rect.scaleX();
@@ -497,7 +493,6 @@ export class FurnitureRenderer {
                 arc2.x(rectX);
               }
             }
-            
           });
 
           // Add transformend event to persist size changes for doors
@@ -1013,14 +1008,21 @@ export class FurnitureRenderer {
   /**
    * Handle drag move event - similar to OpeningRenderer
    */
-  private handleDragMove(e: Konva.KonvaEventObject<DragEvent>, furnitureData: FurnitureData): void {
+  private handleDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    furnitureData: FurnitureData
+  ): void {
     // Can add logic here if needed (e.g., sync multiple selected items like Room)
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
-        DoorRenderer.handleDragMove(e, this.furniture as FurnitureData[], this.floorPlan, this.snapThreshold / this.scale)
+        DoorRenderer.handleDragMove(
+          e,
+          this.furniture as FurnitureData[],
+          this.floorPlan,
+          this.snapThreshold / this.scale
+        );
       }
     }
-    
   }
 
   /**
@@ -1030,13 +1032,19 @@ export class FurnitureRenderer {
     e: Konva.KonvaEventObject<DragEvent>,
     furnitureData: FurnitureData
   ): void {
-    e.cancelBubble = true
+    e.cancelBubble = true;
 
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
-        DoorRenderer.handleDragEnd(e, this.furniture as FurnitureData[], this.floorPlan, this.snapThreshold / this.scale, this.eventBus)
+        DoorRenderer.handleDragEnd(
+          e,
+          this.furniture as FurnitureData[],
+          this.floorPlan,
+          this.snapThreshold / this.scale,
+          this.eventBus
+        );
       }
-    }else{
+    } else {
       const group = e.target as Konva.Group;
       const itemId = furnitureData.identifier || furnitureData.id;
       const finalPos = group.position();
@@ -1228,7 +1236,6 @@ export class FurnitureRenderer {
   setRotateMode(enabled: boolean): void {
     this.rotationHelper.setRotateMode(enabled);
   }
-
 
   // Vẽ rotation control với circular track
   public drawRotationControl(furnitureId: string): void {
