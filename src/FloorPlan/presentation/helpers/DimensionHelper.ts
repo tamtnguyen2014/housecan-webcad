@@ -3,24 +3,25 @@ import Konva from 'konva';
 import { DataManager } from '../../store/DataManager';
 import { MathUtils } from '../../utils/MathUtils';
 import { ViewerConfig } from '../../constants/ViewerConfig';
-interface Point {
+
+export interface Point {
   x: number;
   y: number;
 }
 
-interface BoundingBox {
+export interface BoundingBox {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-interface Corner {
+export interface Corner {
   x: number;
   y: number;
 }
 
-interface DimensionConfig {
+export interface DimensionConfig {
   lineColor: string;
   textColor: string;
   lineWidth: number;
@@ -33,25 +34,25 @@ interface DimensionConfig {
   minDimensionLength: number;
 }
 
-interface WallNode {
+export interface WallNode {
   id: string;
   x: number;
   y: number;
 }
 
-interface WallEdge {
+export interface WallEdge {
   startNode: string;
   endNode: string;
 }
 
-interface OuterWalls {
+export interface OuterWalls {
   maxX: any[];
   minX: any[];
   maxY: any[];
   minY: any[];
 }
 
-interface AxisConfig {
+export interface AxisConfig {
   type: 'maxX' | 'minX' | 'maxY' | 'minY';
   walls: any[];
   referenceX?: number;
@@ -63,13 +64,13 @@ interface AxisConfig {
   extensionDirection: 'horizontal' | 'vertical';
 }
 
-interface DimensionData {
+export interface DimensionData {
   node: WallNode;
   x: number;
   y: number;
 }
 
-interface GlobalDimensionConfig {
+export interface GlobalDimensionConfig {
   type: 'maxX' | 'minX' | 'maxY' | 'minY';
   startPoint: Point;
   endPoint: Point;
@@ -78,7 +79,7 @@ interface GlobalDimensionConfig {
   extensionDirection: 'horizontal' | 'vertical';
 }
 
-interface LineOptions {
+export interface LineOptions {
   stroke?: string;
   strokeWidth?: number;
   dash?: number[];
