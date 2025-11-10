@@ -374,7 +374,21 @@ export class FurnitureRenderer {
     );
 
     this.konvaGroup.add(group);
-    this.detectFurnitureContainment(group, furnitureData);
+    const stage = this.konvaGroup.getStage();
+    console.log('[FURNITURE GROUP POSITION]', {
+      id: itemId,
+      type: itemType,
+      groupX: group.x(),
+      groupY: group.y(),
+    });
+    if (stage) {
+      stage.batchDraw();
+    } else {
+      this.konvaGroup.getLayer()?.batchDraw();
+    }
+    setTimeout(() => {
+      this.detectFurnitureContainment(group, furnitureData);
+    }, 0);
   }
   // Add 09/11/2025
   applyRotation(group: Konva.Group, rotationDeg: number, type: string): void {
@@ -1179,31 +1193,14 @@ export class FurnitureRenderer {
     group: Konva.Group,
     furnitureData: FurnitureData
   ): { x: number; y: number } {
-    const hasDirectPosition =
-      typeof furnitureData.x === 'number' && typeof furnitureData.y === 'number';
-
-    if (hasDirectPosition) {
-      const { width, height } = this.getFurnitureSize(furnitureData);
-      const stagePoint = {
-        x: furnitureData.x + width / 2,
-        y: furnitureData.y + height / 2,
-      };
-      return this.stageToWorld(stagePoint);
-    }
-
-    const transform = furnitureData.transform;
-    if (Array.isArray(transform) && transform.length === 16) {
-      const transformData = MathUtils.extractTransformData(transform);
-      return { x: transformData.posX, y: transformData.posZ };
-    }
-
-    if (transform instanceof THREE.Matrix4) {
-      const transformData = MathUtils.extractTransformData(transform.toArray());
-      return { x: transformData.posX, y: transformData.posZ };
-    }
-
-    const stagePoint = group.getAbsolutePosition();
-    return this.stageToWorld(stagePoint);
+    const center = {
+      x: group.x(),
+      y: group.y(),
+    };
+    return {
+      x: center.x,
+      y: center.y,
+    };
   }
 
   private getFurnitureSize(furnitureData: FurnitureData): {
@@ -1255,10 +1252,7 @@ export class FurnitureRenderer {
   }
 
   private stageToWorld(point: { x: number; y: number }): { x: number; y: number } {
-    const transform = this.konvaGroup.getAbsoluteTransform().copy();
-    transform.invert();
-    const localPoint = transform.point(point);
-    return { x: localPoint.x, y: localPoint.y };
+    return point;
   }
 
   // [ADD] (lý do thay đổi: xử lý thay đổi z-order cho stair tương tự như door)
