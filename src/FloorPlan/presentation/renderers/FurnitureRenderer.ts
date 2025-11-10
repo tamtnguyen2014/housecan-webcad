@@ -165,7 +165,6 @@ export class FurnitureRenderer {
 
     // Clear transformer before clearing furniture (will be recreated if selected)
     this.destroyTransformer();
-
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group');
     const existingPillars = this.konvaGroup.find('.pillar-group');
@@ -410,11 +409,6 @@ export class FurnitureRenderer {
     return this.defaultImagePath;
   }
 
-  /**
-   * Update transformer - add selection box when furniture is selected
-   * Similar to room transformer logic
-   * For doors: only show bottom-left and bottom-right anchors
-   */
   private updateTransformer(furnitureId: string | null): void {
     this.destroyTransformer();
 
@@ -563,25 +557,11 @@ export class FurnitureRenderer {
     const baseWidth = rect.width();
     const newLocalWidth = baseWidth * currentScaleX;
 
-    console.log('🔧 [DOOR RESIZE END] Door found in furniture data:', {
-      doorId,
-      hasX: doorInData.x !== undefined,
-      hasY: doorInData.y !== undefined,
-      hasTransform: doorInData.transform !== undefined,
-      isJSONDoor: !doorInData.x && !doorInData.y && doorInData.transform,
-      isUserDrawnDoor: doorInData.x !== undefined && doorInData.y !== undefined,
-    });
 
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
 
     if (door) {
-      console.log('🔧 [DOOR RESIZE END] BEFORE update - door data:', {
-        doorId,
-        x: door.x,
-        y: door.y,
-        width: door.width,
-        transform: door.transform ? door.transform.slice(12, 15) : 'none', // [12]=X, [13]=Y, [14]=Z
-      });
+    
 
       door.width = newLocalWidth;
       if ((door as any)._rawDimensions) {
@@ -591,13 +571,7 @@ export class FurnitureRenderer {
         (door as any).dimensions[0] = newLocalWidth;
       }
 
-      console.log('🔧 [DOOR RESIZE END] AFTER width update - door data:', {
-        doorId,
-        x: door.x,
-        y: door.y,
-        width: door.width,
-        transform: door.transform ? door.transform.slice(12, 15) : 'none',
-      });
+      
     }
 
     rect.width(newLocalWidth);
@@ -619,11 +593,7 @@ export class FurnitureRenderer {
       // Don't update arc positions - transform event already positioned them correctly
     }
 
-    console.log('🔧 [DOOR RESIZE END] Emitting furniture-resized event:', {
-      id: doorId,
-      type: 'door',
-      width: newLocalWidth,
-    });
+   
 
     this.eventBus.emit('furniture-resized', {
       id: doorId,
@@ -1015,7 +985,6 @@ export class FurnitureRenderer {
     furnitureData: FurnitureData
   ): void {
     e.cancelBubble = true
-
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         DoorRenderer.handleDragEnd(e, this.furniture as FurnitureData[], this.floorPlan, this.snapThreshold / this.scale, this.eventBus)

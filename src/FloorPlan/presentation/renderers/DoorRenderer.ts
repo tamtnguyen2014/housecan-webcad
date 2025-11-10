@@ -48,6 +48,7 @@ export class DoorRenderer {
         doorGroup.getLayer()?.batchDraw()
       }
     // }
+
   }
 
   static findNearestWallSnapPoint(pointX: number, pointY: number, roomId: string | null, floorPlan: FloorPlan, snapThreshold: number ): { x: number, y: number, rotation: number } | null {
@@ -187,15 +188,15 @@ export class DoorRenderer {
         doorGroup.rotation(newRotation)
       }
     }
-      const newPosition = {
-        x: doorGroup.x()* 100,
-        y: -doorGroup.y() * 100,
-      }
+    const newPosition = {
+      x: doorGroup.x()* 100,
+      y: -doorGroup.y() * 100,
+    }
    // Tìm room chứa opening (sau khi snap)
      const containingRoomId = DoorRenderer.findRoomContainingPoint(newX, newY, floorPlan)
      console.log('Containing room ID:', containingRoomId)
      const oldRoomId = door.roomId || null
- 
+      console.log("door:", door)
      // Cập nhật position dựa trên source
      if (door.x !== undefined && door.y !== undefined) {
        // Door từ user drawing - cập nhật x, y (stage coordinates)
@@ -204,29 +205,7 @@ export class DoorRenderer {
        if (door.rotation !== undefined) {
         door.rotation = newRotation
       }
-     } else {
-       // Door từ JSON - cập nhật transform
-       if (door.transform) {
-         door.transform[12] = newX
-         door.transform[14] = -newY
-       }
-     }
-
-    // if (containingRoomId !== oldRoomId && floorPlan) {
-    //   const success = floorPlan.moveOpeningBetweenRooms(
-    //     doorId,
-    //     containingRoomId,
-    //     oldRoomId
-    //   )
-
-    //   if (success) {
-    //     // Cập nhật roomId trong door data
-    //     door.roomId = containingRoomId
-    //     console.log(`🚪 Opening ${doorId} moved from room ${oldRoomId || 'standalone'} to ${containingRoomId || 'standalone'}`)
-    //   }
-    // }
-    
-    // Emit event để notify outside
+     } 
     eventBus.emit('furniture-dragged', {
       id: doorId,
       x: newPosition.x,

@@ -322,9 +322,7 @@ const Page2D = () => {
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
       if (payload.roomId) {
-        console.log("payload.roomId", payload.roomId.toLowerCase())
         const room = currentFloorPlan.getRoomById(payload.roomId)
-        console.log("room find", room)
         if (room) {
           if (payload.type === "door") {
             furnitureItem = room.openings.find(
@@ -346,11 +344,9 @@ const Page2D = () => {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      console.log("furnitureItem find", furnitureItem)
       // Find and update position in the corresponding FloorPlan model array
       const furnitureType = furnitureItem.type;
       let found = false;
-      
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -360,7 +356,7 @@ const Page2D = () => {
           stair.y = payload.y;
           found = true;
         }
-      } else if (furnitureType === 'door') {
+      } else if (furnitureType === 'door' || furnitureType === 'opening' ) {
         if (currentFloorPlan && viewerRef.current) {
           const door = payload.door
           const doorId = payload.id
@@ -450,13 +446,13 @@ const Page2D = () => {
           found = true;
         }
       }
-      
       if (found) {
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
+        
         viewerRef.current.render(true);
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
