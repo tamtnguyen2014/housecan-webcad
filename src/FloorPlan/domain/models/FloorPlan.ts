@@ -48,6 +48,50 @@ export class FloorPlan {
     return this.rooms.find((r) => r.id === roomId);
   }
 
+  /**
+   * Find the active room that contains the given world position (stage coordinates)
+   * @param pointX - X coordinate in stage/world space
+   * @param pointY - Y coordinate in stage/world space
+   * @returns Room instance containing the point or null if outside any room
+   */
+  findRoomContainingPoint(pointX: number, pointY: number): Room | null {
+    for (const room of this.rooms) {
+      if (room.status !== 'active' || !room.floors[0]) continue;
+
+      const roomPolygon = room.displayPolygon;
+      const roomTransform = room.floors[0].transform.toArray();
+      const transformData = MathUtils.extractTransformData(roomTransform);
+      console.log('[FIND ROOM] checking room:', {
+        roomId: room.id,
+        roomName: room.name,
+        point: { x: pointX, y: pointY },
+        transformData,
+      });
+
+      const transformedPolygon = roomPolygon.map((p: THREE.Vector2) => {
+        const radians = (transformData.rotation * Math.PI) / 180;
+        const cos = Math.cos(radians);
+        const sin = Math.sin(radians);
+
+        const rotatedX = p.x * cos - p.y * sin;
+        const rotatedY = p.x * sin + p.y * cos;
+
+        return {
+          x: rotatedX + transformData.posX,
+          y: rotatedY + transformData.posZ,
+        };
+      });
+
+      if (
+        MathUtils.isPointInPolygonPoints(pointX, pointY, transformedPolygon)
+      ) {
+        return room;
+      }
+    }
+
+    return null;
+  }
+
   mergeRooms(
     roomAId: string,
     roomBId: string,

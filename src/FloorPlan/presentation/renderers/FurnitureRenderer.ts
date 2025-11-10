@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
+import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
 
 
 export interface FurnitureData {
@@ -46,6 +47,15 @@ export class FurnitureRenderer {
   private floorPlan: FloorPlan | null = null;
   private snapThreshold: number = 10;
   private rotationHelper: RotationHelper;
+  private containmentState: Map<string, string | null> = new Map();
+  private containmentTypes: Set<string> = new Set([
+    'door',
+    'stair',
+    'pillar',
+    'wall',
+    'beam',
+    'bim',
+  ]);
   // End of Add 09/11/2025
 
   constructor(
@@ -165,6 +175,7 @@ export class FurnitureRenderer {
 
     // Clear transformer before clearing furniture (will be recreated if selected)
     this.destroyTransformer();
+    this.containmentState.clear();
 
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group');
@@ -363,6 +374,7 @@ export class FurnitureRenderer {
     );
 
     this.konvaGroup.add(group);
+    this.detectFurnitureContainment(group, furnitureData);
   }
   // Add 09/11/2025
   applyRotation(group: Konva.Group, rotationDeg: number, type: string): void {
@@ -1020,7 +1032,8 @@ export class FurnitureRenderer {
         DoorRenderer.handleDragMove(e, this.furniture as FurnitureData[], this.floorPlan, this.snapThreshold / this.scale)
       }
     }
-    
+    const group = e.target as Konva.Group;
+    this.detectFurnitureContainment(group, furnitureData);
   }
 
   /**
@@ -1030,14 +1043,20 @@ export class FurnitureRenderer {
     e: Konva.KonvaEventObject<DragEvent>,
     furnitureData: FurnitureData
   ): void {
-    e.cancelBubble = true
-
+    e.cancelBubble = true;
+    const group = e.target as Konva.Group;
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
-        DoorRenderer.handleDragEnd(e, this.furniture as FurnitureData[], this.floorPlan, this.snapThreshold / this.scale, this.eventBus)
+        DoorRenderer.handleDragEnd(
+          e,
+          this.furniture as FurnitureData[],
+          this.floorPlan,
+          this.snapThreshold / this.scale,
+          this.eventBus
+        );
       }
-    }else{
-      const group = e.target as Konva.Group;
+      this.detectFurnitureContainment(group, furnitureData);
+    } else {
       const itemId = furnitureData.identifier || furnitureData.id;
       const finalPos = group.position();
 
@@ -1062,6 +1081,7 @@ export class FurnitureRenderer {
         x: newX,
         y: newY,
       });
+      this.detectFurnitureContainment(group, furnitureData);
     }
   }
 
@@ -1114,6 +1134,131 @@ export class FurnitureRenderer {
         left: mousePos.x,
       });
     }
+  }
+
+  private shouldDetectContainment(type?: string): boolean {
+    if (!type) return false;
+    return this.containmentTypes.has(type);
+  }
+
+  private detectFurnitureContainment(
+    group: Konva.Group,
+    furnitureData: FurnitureData
+  ): void {
+    if (!this.floorPlan || !this.shouldDetectContainment(furnitureData.type)) {
+      return;
+    }
+
+    const position = this.getFurnitureStagePosition(group, furnitureData);
+    const container = findContainingRoomForPosition(this.floorPlan, position);
+    const itemId = furnitureData.identifier || furnitureData.id;
+    if (!itemId) {
+      return;
+    }
+
+    const nextContainerId = container?.id ?? null;
+    const previousContainerId = this.containmentState.get(itemId) ?? null;
+    if (previousContainerId === nextContainerId) {
+      return;
+    }
+
+    this.containmentState.set(itemId, nextContainerId);
+    this.eventBus.emit('furniture-container-detected', {
+      id: itemId,
+      type: furnitureData.type,
+      container,
+    });
+    console.log('[FURNITURE CONTAINMENT]', {
+      id: itemId,
+      type: furnitureData.type,
+      container,
+    });
+  }
+
+  private getFurnitureStagePosition(
+    group: Konva.Group,
+    furnitureData: FurnitureData
+  ): { x: number; y: number } {
+    const hasDirectPosition =
+      typeof furnitureData.x === 'number' && typeof furnitureData.y === 'number';
+
+    if (hasDirectPosition) {
+      const { width, height } = this.getFurnitureSize(furnitureData);
+      const stagePoint = {
+        x: furnitureData.x + width / 2,
+        y: furnitureData.y + height / 2,
+      };
+      return this.stageToWorld(stagePoint);
+    }
+
+    const transform = furnitureData.transform;
+    if (Array.isArray(transform) && transform.length === 16) {
+      const transformData = MathUtils.extractTransformData(transform);
+      return { x: transformData.posX, y: transformData.posZ };
+    }
+
+    if (transform instanceof THREE.Matrix4) {
+      const transformData = MathUtils.extractTransformData(transform.toArray());
+      return { x: transformData.posX, y: transformData.posZ };
+    }
+
+    const stagePoint = group.getAbsolutePosition();
+    return this.stageToWorld(stagePoint);
+  }
+
+  private getFurnitureSize(furnitureData: FurnitureData): {
+    width: number;
+    height: number;
+  } {
+    const type = furnitureData.type;
+
+    if (type === 'door') {
+      const width =
+        furnitureData.width ??
+        furnitureData.dimensions?.[0] ??
+        furnitureData.dimensions?.[2] ??
+        0;
+      const height =
+        furnitureData.height ??
+        furnitureData.dimensions?.[2] ??
+        furnitureData.dimensions?.[1] ??
+        0;
+      return { width, height };
+    }
+
+    if (type === 'stair') {
+      const width = furnitureData.width ?? 0;
+      const height = furnitureData.height ?? 0;
+      return { width, height };
+    }
+
+    if (type === 'pillar') {
+      const size = furnitureData.size ?? furnitureData.width ?? 0;
+      return { width: size, height: size };
+    }
+
+    if (type === 'wall') {
+      const width = furnitureData.width ?? 0;
+      const height = furnitureData.height ?? furnitureData.thickness ?? 0;
+      return { width, height };
+    }
+
+    if (type === 'bim' || type === 'beam') {
+      const width = furnitureData.width ?? 0;
+      const height = furnitureData.height ?? 0;
+      return { width, height };
+    }
+
+    const defaultWidth = furnitureData.width ?? 0;
+    const defaultHeight = furnitureData.height ?? 0;
+    return { width: defaultWidth, height: defaultHeight };
+  }
+
+  private stageToWorld(point: { x: number; y: number }): { x: number; y: number } {
+    const transform = this.konvaGroup.getAbsoluteTransform().copy();
+    transform.invert();
+    const localPoint = transform.point(point);
+    return { x: localPoint.x, y: localPoint.y };
   }
 
   // [ADD] (lý do thay đổi: xử lý thay đổi z-order cho stair tương tự như door)
