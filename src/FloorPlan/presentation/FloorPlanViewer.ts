@@ -633,7 +633,10 @@ export class FloorPlanViewer {
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
   setGridUnit(unit: number): void {
-    this.gridHelper?.setGridUnit(unit);
+    const appliedModule = this.gridHelper?.setGridUnit(unit);
+    const moduleValue =
+      appliedModule !== undefined ? appliedModule : unit;
+    this.roomRenderer?.setGridModule(moduleValue);
   }
 
   /**

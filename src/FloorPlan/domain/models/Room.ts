@@ -20,6 +20,7 @@ export class Room {
   floors: Floor[];
   displayPolygon: THREE.Vector2[];
   rotation: number;
+  areaSquareMeters: number;
 
   constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4();
@@ -67,6 +68,7 @@ export class Room {
       : [];
     this.displayPolygon =
       this.floors.length > 0 ? this.floors[0].get2DPolygon() : [];
+    this.areaSquareMeters = 0;
 
     // If walls from JSON don't match polygon edges, create walls from polygon instead
     if (
@@ -129,6 +131,10 @@ export class Room {
     }
 
     return walls;
+  }
+
+  public getAreaSquareMeters(): number {
+    return this.areaSquareMeters;
   }
 
   getAllElements(): ArchitecturalElement[] {

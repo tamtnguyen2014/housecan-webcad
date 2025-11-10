@@ -572,6 +572,7 @@ export class FloorPlan {
             room.floors[0]?.transform.toArray() ||
             new THREE.Matrix4().toArray(),
           walls: room.walls,
+          areaSquareMeters: room.getAreaSquareMeters(),
         });
       }
     });
