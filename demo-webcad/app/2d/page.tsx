@@ -513,12 +513,39 @@ const Page2D = () => {
           console.warn('🔧 Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
       } else if (furnitureType === 'door') {
-        const opening = currentFloorPlan.openings.find(
+        // Search in standalone openings first
+        let opening = currentFloorPlan.openings.find(
           (o: any) => o.id === payload.id || o.identifier === payload.id
         );
+        
+        // // If not found in standalone openings, search in room openings
+        // if (!opening) {
+        //   for (const room of currentFloorPlan.rooms) {
+        //     opening = room.openings.find(
+        //       (o: any) => o.id === payload.id || o.identifier === payload.id
+        //     );
+        //     if (opening) {
+        //       console.log('🔧 [PAGE RESIZE] Found door in room openings:', room.id);
+        //       break;
+        //     }
+        //   }
+        // } else {
+        //   console.log('🔧 [PAGE RESIZE] Found door in standalone openings');
+        // }
+        
         if (opening) {
+          console.log('🔧 [PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
+
           if (payload.width !== undefined) {
-            opening.width = payload.width;
+            (opening as any).width = payload.width;
             // Update raw dimensions if they exist
             if ((opening as any)._rawDimensions) {
               (opening as any)._rawDimensions.d1 = payload.width;
@@ -528,6 +555,16 @@ const Page2D = () => {
               (opening as any).dimensions[0] = payload.width;
             }
           }
+
+          console.log('🔧 [PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
           
           found = true;
         }
@@ -564,15 +601,32 @@ const Page2D = () => {
       }
       
       if (found) {
-        console.log('🔧 Furniture resized - updating data');
+        console.log('🔧 [PAGE RESIZE] Furniture resized - reloading and rendering');
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        
+        // Log the door data in flattened furniture array
+        const doorInFurniture = updatedFlattenedData.furniture.find(
+          (f: any) => (f.id === payload.id || f.identifier === payload.id) && f.type === 'door'
+        );
+        if (doorInFurniture) {
+          console.log('🔧 [PAGE RESIZE] Door in flattened furniture array:', {
+            id: doorInFurniture.id,
+            x: doorInFurniture.x,
+            y: doorInFurniture.y,
+            width: doorInFurniture.width,
+            transform: doorInFurniture.transform ? doorInFurniture.transform.slice(12, 15) : 'none',
+          });
+        }
+        
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         // Use render without drawAll to avoid recreating everything
         // Just update the data and redraw
         viewerRef.current.render(true);
+        
+        console.log('🔧 [PAGE RESIZE] Render completed');
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
       }

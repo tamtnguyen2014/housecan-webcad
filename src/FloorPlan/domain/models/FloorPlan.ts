@@ -656,7 +656,8 @@ export class FloorPlan {
                 (opening as any)._rawDimensions.d3,
               ]
             : [0, 0, 0];
-        flattenedData.furniture.push({
+        
+        const doorData = {
           ...opening,
           type: 'door',
           transform:
@@ -667,7 +668,19 @@ export class FloorPlan {
           width: dimensions[0],
           height: dimensions[2],
           doorType: (opening as any).doorType,
+        };
+        
+        console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {
+          id: doorData.id,
+          x: doorData.x,
+          y: doorData.y,
+          width: doorData.width,
+          transform: doorData.transform.slice(12, 15),
+          hasXY: doorData.x !== undefined && doorData.y !== undefined,
+          isJSONDoor: !doorData.x && !doorData.y,
         });
+        
+        flattenedData.furniture.push(doorData);
       }
     });
     console.log('🔄 Flattened data:', flattenedData);

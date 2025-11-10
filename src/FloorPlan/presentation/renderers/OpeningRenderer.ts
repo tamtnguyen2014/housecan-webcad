@@ -580,6 +580,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
           // Add transformend event to persist size changes
           this.transformer.on('transformend', () => {
+            
             const currentScaleX = rect.scaleX();
 
             if (currentScaleX <= 0) return;
