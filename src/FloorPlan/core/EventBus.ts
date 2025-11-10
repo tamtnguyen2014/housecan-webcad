@@ -6,16 +6,6 @@
  */
 
 // Type definitions
-export interface EventListener<T = any> {
-  id: string;
-  callback: EventCallback<T>;
-  priority: number;
-  context: any;
-  namespace: string | null;
-  once: boolean;
-  created: number;
-}
-
 export interface EventData<T = any> {
   name: string;
   data: T;
@@ -25,6 +15,21 @@ export interface EventData<T = any> {
   async: boolean;
   stop(): void;
   prevent(): void;
+}
+
+export type EventCallback<T = any> = (
+  data: T,
+  event: EventData<T>
+) => void | Promise<void>;
+
+export interface EventListener<T = any> {
+  id: string;
+  callback: EventCallback<T>;
+  priority: number;
+  context: any;
+  namespace: string | null;
+  once: boolean;
+  created: number;
 }
 
 export interface EventBusConfig {
@@ -101,11 +106,6 @@ export interface EventNamespace {
   emit<T = any>(eventName: string, data?: T, options?: EmitOptions): EventBus;
   destroy(): EventBus;
 }
-
-export type EventCallback<T = any> = (
-  data: T,
-  event: EventData<T>
-) => void | Promise<void>;
 
 export class EventBus {
   private static instance: EventBus | null = null;

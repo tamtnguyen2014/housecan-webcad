@@ -1,13 +1,13 @@
 import Konva from 'konva';
 import { ViewerConfig } from '../constants/ViewerConfig';
 
-interface StageOptions {
+export interface StageOptions {
   width?: number;
   height?: number;
   draggable?: boolean;
 }
 
-interface StageConfig {
+export interface StageConfig {
   width: number;
   height: number;
   draggable: boolean;
