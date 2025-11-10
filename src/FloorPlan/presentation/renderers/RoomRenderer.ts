@@ -35,6 +35,7 @@ const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể đi�
 export class RoomRenderer extends BaseRenderer<RoomData> {
   private isSnapActive: boolean = false; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
+  private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
   private rotateStartAngle: number = 0;
@@ -65,43 +66,31 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for snap state changes
     this.eventBus.on('snap-state-changed', (isActive: boolean) => {
+      const oldState = this.isSnapActive;
       this.isSnapActive = isActive;
       this.snapManager.setEnabled(isActive);
-      console.log('[RoomRenderer] Snap state changed:', isActive);
     });
 
     // Listen for snap value changes
     this.eventBus.on('snap-value-changed', (snapValue: string) => {
       this.currentSnapValue = snapValue;
-      const numericValue = this.parseSnapValue(snapValue);
+      const numericValue = this.snapManager.parseSnapValue(snapValue);
+      console.log('[RoomRenderer] Snap value changed:', {
+        stringValue: snapValue,
+        parsedValue: numericValue,
+      });
       this.snapManager.setSnapValue(numericValue);
-      console.log(
-        '[RoomRenderer] Snap value changed:',
-        snapValue,
-        '→',
-        numericValue
-      );
+
+      // NOTE: We do NOT automatically re-snap all nodes when snap value changes
+      // because this would modify the room shapes unexpectedly.
+      // Instead, nodes will snap to the new grid value only when user actively drags them.
     });
 
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
+      this.gridModule = module; // Cập nhật gridModule động
       this.snapManager.setGridModule(module);
-      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
     });
-
-    // Listen for grid module changes
-    this.eventBus.on('grid-module-changed', (module: number) => {
-      this.snapManager.setGridModule(module);
-      console.log('[RoomRenderer] Grid module changed:', module, 'mm');
-    });
-  }
-
-  private parseSnapValue(snapValue: string): number {
-    if (snapValue.includes('/')) {
-      const [numerator, denominator] = snapValue.split('/').map(Number);
-      return numerator / denominator;
-    }
-    return Number(snapValue) || 1;
   }
 
   protected getType(): string {
@@ -124,7 +113,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       room.transform = floorTransform;
     });
   }
-
+  public destroy(): void {
+    this._destroyTransformer();
+    this.konvaGroup.destroyChildren();
+  }
   drawAll(): void {
     this.konvaGroup.destroyChildren();
     this.data.forEach((room) => {
@@ -144,12 +136,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private getRoomColor(room: { key?: string; name: string }): string | null {
     // Priority 1: Try to get color from room.key
     if (room.key) {
-      console.log(`[GET ROOM COLOR] Trying to get color from key: ${room.key}`);
       const colorFromKey = getRoomTypeColor(room.key);
-      console.log(`[GET ROOM COLOR] Color from key '${room.key}': ${colorFromKey || 'NOT FOUND'}`);
       if (colorFromKey) return colorFromKey;
-    } else {
-      console.log(`[GET ROOM COLOR] Room has no key, falling back to name: ${room.name}`);
     }
 
     // Priority 2: Fallback to room.name (for backward compatibility)
@@ -186,7 +174,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     const colorFromName = roomColors[baseRoomName] || null;
-    console.log(`[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`);
+    console.log(
+      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    );
     return colorFromName;
   }
 
@@ -200,9 +190,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Determine room color based on room key or name
     const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
-    
-    // Log room color for debugging
-    console.log(`[ROOM COLOR] ✅ Final color for room id: ${room.id}, key: ${room.key || 'N/A'}, name: ${room.name}, color: ${roomFillColor}`);
+
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
@@ -366,66 +354,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         draggable: true,
         // dragBoundFunc để snap liên tục khi kéo
         dragBoundFunc: (pos) => {
-          if (!this.isSnapActive) {
-            return pos; // Không snap, trả về vị trí gốc
-          }
-
-          const snapTolerance = 15; // Ngưỡng snap 15 pixels
-
-          // Tính index của các node liền kề
-          const prevIndex = (i - 1 + room.polygon.length) % room.polygon.length;
-          const nextIndex = (i + 1) % room.polygon.length;
-
-          // Lấy vị trí world của các node liền kề
-          const transformedPolygon = this._applyTransform(
-            room.polygon,
-            room.transform
-          );
-          const prevNodePos = transformedPolygon[prevIndex];
-          const nextNodePos = transformedPolygon[nextIndex];
-
-          // Kiểm tra snap với node trước
-          const distToPrev = Math.sqrt(
-            Math.pow(pos.x - prevNodePos.x, 2) +
-              Math.pow(pos.y - prevNodePos.y, 2)
-          );
-
-          // Kiểm tra snap với node sau
-          const distToNext = Math.sqrt(
-            Math.pow(pos.x - nextNodePos.x, 2) +
-              Math.pow(pos.y - nextNodePos.y, 2)
-          );
-
-          // Snap với node gần nhất nếu trong phạm vi tolerance
-          if (distToPrev < snapTolerance && distToPrev <= distToNext) {
-            console.log('[dragBoundFunc] Snap to PREVIOUS node:', prevNodePos);
-            return { x: prevNodePos.x, y: prevNodePos.y };
-          }
-
-          if (distToNext < snapTolerance) {
-            console.log('[dragBoundFunc] Snap to NEXT node:', nextNodePos);
-            return { x: nextNodePos.x, y: nextNodePos.y };
-          }
-
-          // Nếu không snap với node liền kề, snap với grid
-          const snapFraction = this.parseSnapValue(this.currentSnapValue);
-          const gridSizeMm = ViewerConfig.GRID.DEFAULT_MODULE; // 900mm
-          const pixelsPerMeter = ViewerConfig.COMMON.SCALE; // 100
-          const snapSizePx =
-            (gridSizeMm / 1000) * pixelsPerMeter * snapFraction;
-
-          // Snap to grid
-          const snappedX = Math.round(pos.x / snapSizePx) * snapSizePx;
-          const snappedY = Math.round(pos.y / snapSizePx) * snapSizePx;
-
-          console.log('[dragBoundFunc] Snap to GRID:', {
-            original: { x: pos.x.toFixed(2), y: pos.y.toFixed(2) },
-            snapped: { x: snappedX.toFixed(2), y: snappedY.toFixed(2) },
-            snapFraction,
-            snapSizePx: snapSizePx.toFixed(2),
-          });
-
-          return { x: snappedX, y: snappedY };
+          return this.calculateNodeSnapPosition(pos, room, i);
         },
       });
 
@@ -561,7 +490,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // console.log(`Room "${roomData.name}" (ID: ${id}) đã được hủy chọn`);
     } else {
       this.selectedIds.add(id);
-      this._applyHighlight(id);      
+      this._applyHighlight(id);
     }
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));
@@ -695,22 +624,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           centeredScaling: false, // Scale from edges/corners, not center
           // Apply snap-aware dragging to transformer anchors
           anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
-            // Only apply snap if snap is active
-            if (!this.isSnapActive) {
-              return newAbsPos;
-            }
-
-            // Calculate grid size in pixels
-            const gridSizePixels =
-              (this.snapManager.getSettings().gridModule / 1000) *
-              this.snapManager.getSettings().scale *
-              this.parseSnapValue(this.currentSnapValue);
-
-            // Snap the anchor position to grid
-            return {
-              x: Math.round(newAbsPos.x / gridSizePixels) * gridSizePixels,
-              y: Math.round(newAbsPos.y / gridSizePixels) * gridSizePixels,
-            };
+            return this.calculateTransformerAnchorSnapPosition(newAbsPos);
           },
         });
 
@@ -950,12 +864,24 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Hiển thị snap indicator nếu snap đang bật
     if (this.isSnapActive) {
       // Kiểm tra xem có đang snap với node liền kề không
+      // Lưu ý: _applyTransform trả về meters, nhưng currentPosition là pixels
+      // Cần scale lên pixels để so sánh đúng
+      // floorPlanGroup có scaleX = scale, scaleY = -scale, nên cần invert Y
       const transformedPolygon = this._applyTransform(
         room.polygon,
         room.transform
       );
-      const prevNodePos = transformedPolygon[prevIndex];
-      const nextNodePos = transformedPolygon[nextIndex];
+
+      // Scale lên pixels để so sánh với currentPosition (đã là pixels)
+      // Lưu ý: floorPlanGroup có scaleY = -scale, nên cần invert Y
+      const prevNodePos = {
+        x: transformedPolygon[prevIndex].x * this.scale,
+        y: transformedPolygon[prevIndex].y * -this.scale, // Invert Y để match với floorPlanGroup
+      };
+      const nextNodePos = {
+        x: transformedPolygon[nextIndex].x * this.scale,
+        y: transformedPolygon[nextIndex].y * -this.scale, // Invert Y để match với floorPlanGroup
+      };
 
       const distToPrev = Math.sqrt(
         Math.pow(currentPosition.x - prevNodePos.x, 2) +
@@ -968,10 +894,30 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       );
 
       // Nếu đang snap với node liền kề, hiển thị ENDPOINT snap indicator
+      // Nhưng vẫn snap về grid để đảm bảo indicator nằm đúng vị trí
       if (distToPrev < 1 || distToNext < 1) {
-        this.showSnapIndicator(currentPosition, SnapType.ENDPOINT);
+        const gridSnapped = this.snapManager.snapToGrid(currentPosition);
+        this.showSnapIndicator(gridSnapped, SnapType.ENDPOINT);
       } else {
-        this.showSnapIndicator(currentPosition, SnapType.GRID);
+        // Sử dụng SnapManager để xác định loại snap chính xác
+        // Truyền stage scale để điều chỉnh tolerance theo zoom level
+        const stageForSnap = this.konvaGroup.getStage();
+        const stageScaleForSnap = stageForSnap ? stageForSnap.scaleX() : 1;
+        const snapResult = this.snapManager.findBestSnap(
+          currentPosition,
+          this.data,
+          room.id,
+          nodeIndex,
+          stageScaleForSnap
+        );
+        if (snapResult) {
+          // Hiển thị snap indicator tại vị trí đã được snap
+          this.showSnapIndicator(snapResult.point, snapResult.type);
+        } else {
+          // Fallback: snap về grid và hiển thị vị trí đã snap
+          const gridSnapped = this.snapManager.snapToGrid(currentPosition);
+          this.showSnapIndicator(gridSnapped, SnapType.GRID);
+        }
       }
     } else {
       this.hideSnapIndicator();
@@ -1329,9 +1275,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
     });
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
 
-  // Add by Long - Draw Rotation Control
+  // Add 09/11/2025 - Draw Rotation Control
   // Vẽ rotation control với circular track
   public drawRotationControl(roomId: string): void {
     const room = this.data.find((r) => r.id === roomId);
@@ -1616,9 +1562,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Thêm rotation control group vào main konva group
     this.konvaGroup.add(rotationControlGroup);
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
 
-  // Add by Long - Calculate angle between two points
+  // Add 09/11/2025 - Calculate angle between two points
   private calculateAngle(
     center: { x: number; y: number },
     point: { x: number; y: number }
@@ -1646,12 +1592,59 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     return angle;
   }
-  // End of Add by Long
+  // End of Add 09/11/2025
+
+  // ============================================================================
+  // SNAP METHODS - Tất cả các hàm liên quan đến snap logic
+  // ============================================================================
+
+  /**
+   * Tính toán snap position cho node khi drag
+   * Gọi SnapManager để xử lý toàn bộ logic snap
+   */
+  private calculateNodeSnapPosition(
+    pos: { x: number; y: number },
+    room: RoomData,
+    nodeIndex: number
+  ): { x: number; y: number } {
+    // Lấy stage scale để điều chỉnh tolerance theo zoom level
+    const stage = this.konvaGroup.getStage();
+    const stageScale = stage ? stage.scaleX() : 1;
+
+    // Gọi SnapManager để tính toán snap position
+    return this.snapManager.calculateNodeSnapPosition(
+      pos,
+      room,
+      nodeIndex,
+      this.data,
+      stageScale
+    );
+  }
+
+  /**
+   * Tính toán snap position cho transformer anchor khi drag
+   * Gọi SnapManager để xử lý logic snap
+   */
+  private calculateTransformerAnchorSnapPosition(newAbsPos: {
+    x: number;
+    y: number;
+  }): { x: number; y: number } {
+    // Gọi SnapManager để tính toán snap position
+    return this.snapManager.calculateTransformerAnchorSnapPosition(newAbsPos);
+  }
 
   /**
    * Show snap indicator at snap point
    */
   private showSnapIndicator(position: Point, snapType: SnapType): void {
+    // Log snap indicator position for debugging
+    console.log('[SNAP INDICATOR] Showing at position:', {
+      x: position.x.toFixed(2),
+      y: position.y.toFixed(2),
+      type: snapType,
+      snapValue: this.currentSnapValue,
+    });
+
     // Remove existing indicator
     this.hideSnapIndicator();
 
@@ -1742,4 +1735,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.konvaGroup.getLayer()?.batchDraw();
     }
   }
+
+  // ============================================================================
+  // END OF SNAP METHODS
+  // ============================================================================
 }

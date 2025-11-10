@@ -8,12 +8,16 @@ import { EventBus } from '../../core/EventBus';
 import { createDoorGroup, getDoorDimensions } from '../drawing/DrawingHelper';
 import { RawOpening } from '../../types';
 import { FloorPlan } from '../../domain/models/FloorPlan';
+import {
+  setupDuplicateAndZOrderHandlers,
+  createZOrderHandler,
+} from '../helpers/Duplicate_Front_Back';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
-  public floorPlan: FloorPlan | null = null; // ✅ Add floorPlan reference
+  public floorPlan: FloorPlan | null = null; // Add floorPlan reference
 
   constructor(
     data: RawOpening[],
@@ -24,119 +28,23 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   ) {
     super(data, group, eventBus, scale);
     this.isFixedDepth = true; // true: chiều sâu cố định, false: chiều sâu tự động theo dữ liệu
-    this.floorPlan = floorPlan || null; // ✅ Store floorPlan reference
+    this.floorPlan = floorPlan || null; // Store floorPlan reference
 
-    // [ADD] (lý do thay đổi: cung cấp phản hồi rõ ràng khi người dùng Bring/Send)
-    // Listen to context menu actions for openings (doors)
-    this.eventBus.on(
-      'opening-bring-to-front',
-      (payload: { openingId: string }) => {
-        const doorGroup = this.konvaGroup.findOne(
-          `#${payload.openingId}`
-        ) as Konva.Group;
-        if (doorGroup) {
-          doorGroup.moveToTop();
-          doorGroup.getLayer()?.batchDraw();
-          // [ADD] (lý do thay đổi: highlight ngắn để người dùng thấy kết quả)
-          this._flashHighlight(doorGroup, '#22c55e');
-        }
-      }
-    );
+    // [REFACTOR] Sử dụng helper function để setup tất cả event handlers cho duplicate, bring-to-front, send-to-back
+    const zOrderHandler = createZOrderHandler(() => this.konvaGroup);
 
-    this.eventBus.on(
-      'opening-send-to-back',
-      (payload: { openingId: string }) => {
-        const doorGroup = this.konvaGroup.findOne(
-          `#${payload.openingId}`
-        ) as Konva.Group;
-        if (doorGroup) {
-          doorGroup.moveToBottom();
-          doorGroup.getLayer()?.batchDraw();
-          // [ADD] (lý do thay đổi: highlight ngắn để người dùng thấy kết quả)
-          this._flashHighlight(doorGroup, '#f59e0b');
-        }
-      }
-    );
-
-    this.eventBus.on('opening-duplicate', (payload: { openingId: string }) => {
-      console.log('[OpeningRenderer] opening-duplicate:', payload.openingId);
-      const original = this.data.find(
-        (o) =>
-          o.id === payload.openingId ||
-          (o as any).identifier === payload.openingId
-      );
-      if (!original) return;
-
-      const newId = `${payload.openingId}-copy-${Date.now()}`;
-      const clone: RawOpening = {
-        ...(original as any),
-        id: newId,
-        identifier: newId,
-      } as RawOpening;
-
-      // Offset position for clones
-      if (
-        (original as any).x !== undefined &&
-        (original as any).y !== undefined
-      ) {
-        (clone as any).x = (original as any).x + 20;
-        (clone as any).y = (original as any).y + 20;
-      } else if ((original as any).transform) {
-        // Shift transform matrix by small delta
-        const t = Array.isArray((original as any).transform)
-          ? [...(original as any).transform]
-          : [...(original as any).transform.elements];
-        if (t.length >= 16) {
-          t[12] = (t[12] || 0) + 20;
-          t[14] = (t[14] || 0) + 20;
-        }
-        // Preserve same shape of transform as original
-        (clone as any).transform = Array.isArray((original as any).transform)
-          ? t
-          : { ...(original as any).transform, elements: t };
-
-        // Re-expose x/y computed from transform to draw via x/y branch (icon style)
-        const td = MathUtils.extractTransformData(t);
-        (clone as any).x = td.posX;
-        (clone as any).y = td.posZ;
-      }
-
-      this.data.push(clone);
-      console.log('[OpeningRenderer] duplicated opening created:', clone);
-      this.drawSingleOpening(clone);
-      this.konvaGroup.getLayer()?.batchDraw();
-      // [ADD] (lý do thay đổi: làm nổi bật đối tượng vừa được tạo)
-      const newGroup = this.konvaGroup.findOne(`#${clone.id}`) as Konva.Group;
-      if (newGroup) this._flashHighlight(newGroup, '#3b82f6');
+    setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
+      findItem: (id) =>
+        this.data.find((o) => o.id === id || (o as any).identifier === id),
+      addItem: (item) => this.data.push(item),
+      drawAll: () => this.drawAll(),
+      getKonvaGroup: () => this.konvaGroup,
+      handleZOrderChange: zOrderHandler,
+      drawSingleItem: (item) => this.drawSingleOpening(item),
+      elementType: 'opening',
+      emitDuplicateEvent: (eventName, payload) =>
+        this.eventBus.emit(eventName, payload),
     });
-  }
-
-  private _flashHighlight(target: Konva.Group, color: string) {
-    const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
-    const overlay = new Konva.Rect({
-      x: bbox.x - 6,
-      y: bbox.y - 6,
-      width: bbox.width + 12,
-      height: bbox.height + 12,
-      stroke: color,
-      strokeWidth: 3,
-      dash: [8, 6],
-      listening: false,
-      opacity: 0.9,
-      name: 'opening-flash-overlay',
-    });
-    // Đặt overlay trên cùng của layer để dễ thấy
-    target.getLayer()?.add(overlay);
-    target.getLayer()?.batchDraw();
-
-    // Tạo fade-out nhanh rồi tự xóa
-    const tween = new Konva.Tween({
-      node: overlay,
-      duration: 0.6,
-      opacity: 0,
-      onFinish: () => overlay.destroy(),
-    });
-    tween.play();
   }
 
   drawAll(): void {
@@ -203,7 +111,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       //   isDouble: openingName.toLowerCase().includes('double')
       // })
 
-      // ✅ Door từ user drawing (có x, y properties)
+      // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
         // console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
         //   originalX: opening.x,
@@ -244,7 +152,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
-        // ✅ Door từ JSON file (sử dụng transform) - keep existing logic for now
+        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:')
+        // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
         const finalDepth = this.isFixedDepth
@@ -253,9 +162,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               (opening.thickness * 100) / this.scale,
               ViewerConfig.WALL.THICKNESS / this.scale
             );
-
+        console.log('🔄 OpeningRenderer: Final depth:', finalDepth);
+        console.log('🔄 OpeningRenderer: Final width:', finalWidth);
         doorGroup = new Konva.Group({
-          x: transformData.posX,
+          x: transformData.posX + finalDepth,
           y: transformData.posZ,
           rotation: rotation,
           offsetX: finalWidth / 2,
@@ -344,9 +254,9 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         : 'single';
     }
 
-    const dimensions = getDoorDimensions({ 
+    const dimensions = getDoorDimensions({
       key: doorType === 'double' ? 'door_double' : 'door_single',
-      name: openingName 
+      name: openingName,
     });
     const width = dimensions.width;
     const height = dimensions.height;
@@ -486,9 +396,9 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     const newX = doorGroup.x();
     const newY = doorGroup.y();
 
-    console.log('🚪 Door dragged to new position:', { x: newX, y: newY });
+    console.log('[DOOR] Door dragged to new position:', { x: newX, y: newY });
 
-    // ✅ Step 1: Update position in renderer's local data (this.data)
+    // Step 1: Update position in renderer's local data (this.data)
     if (door.x !== undefined && door.y !== undefined) {
       // Door từ user drawing - cập nhật x, y (stage coordinates)
       door.x = newX * 100 + 50; // Convert back to stage coords (scale factor 100)
@@ -510,7 +420,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
     }
 
-    // ✅ Step 2: Update position in FloorPlan model (source of truth)
+    // Step 2: Update position in FloorPlan model (source of truth)
     if (this.floorPlan) {
       // Find the opening in FloorPlan.openings (standalone openings)
       let opening = this.floorPlan.openings.find(
@@ -551,7 +461,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           (opening as any).x = door.x;
           (opening as any).y = door.y;
           console.log(
-            '🚪 Updated user-drawn door position in FloorPlan model:',
+            '[DOOR] Updated user-drawn door position in FloorPlan model:',
             {
               id: doorId,
               x: door.x,
@@ -564,7 +474,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
             // Update the position in the transform matrix
             const position = new THREE.Vector3(newX, 0, -newY);
             opening.transform.setPosition(position);
-            console.log('🚪 Updated door transform in FloorPlan model:', {
+            console.log('[DOOR] Updated door transform in FloorPlan model:', {
               id: doorId,
               x: newX,
               y: newY,
@@ -572,11 +482,11 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           }
         }
       } else {
-        console.warn('🚪 Door not found in FloorPlan model:', doorId);
+        console.warn('[DOOR] Door not found in FloorPlan model:', doorId);
       }
     }
 
-    // ✅ Step 3: Emit event để notify outside
+    // Step 3: Emit event để notify outside
     this.eventBus.emit('opening-moved', {
       id: doorId,
       x: newX,
@@ -598,7 +508,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   private _updateTransformer(): void {
-
     this._destroyTransformer();
     if (this.selectedIds.size === 1) {
       const doorId = this.selectedIds.values().next().value;
@@ -610,13 +519,12 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         this.selectedIds.delete(doorId);
         return;
       }
-      
+
       const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-      
-      
+
       if (doorGroup) {
         const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
-        
+
         if (rect) {
           this.transformer = new Konva.Transformer({
             nodes: [rect],
@@ -673,17 +581,17 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           // Add transformend event to persist size changes
           this.transformer.on('transformend', () => {
             const currentScaleX = rect.scaleX();
-            
+
             if (currentScaleX <= 0) return;
 
             const doorId = doorGroup.id();
-            
+
             // ✅ VALIDATION: Check if door still exists in data
             const doorInData = this.data.find((d) => d.id === doorId);
             if (!doorInData) {
               return;
             }
-            
+
             const isSmallCoordSystem = rect.width() < 10;
             const baseWidth = rect.width();
             const finalWidth = baseWidth * currentScaleX;
@@ -700,7 +608,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
             // ✅ Step 1: Update renderer's local data (this.data)
             const door = this.data.find((d) => d.id === doorId);
-            
+
             if (door) {
               door.width = actualWidth;
               // Update raw dimensions if they exist
@@ -778,8 +686,14 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         }
       }
     }
-  }  
-  
+
+    // Trigger redraw after transformer update
+    this.konvaGroup.getLayer()?.batchDraw();
+  }
+
+  /**
+   * Destroy current transformer
+   */
   private _destroyTransformer(): void {
     if (this.transformer) {
       this.transformer.destroy();

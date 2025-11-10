@@ -5,7 +5,7 @@
 
 // Export main FloorPlanViewer class
 export { FloorPlanViewer, DrawMode } from './FloorPlan/presentation/FloorPlanViewer';
-export type { CreatedRoomPayload, CreatedDoorPayload } from './FloorPlan/presentation/FloorPlanViewer';
+export type { CreatedRoomPayload } from './FloorPlan/presentation/FloorPlanViewer';
 export { FloorPlan, Room } from './FloorPlan/domain/models/FloorPlan';
 
 // Export EventBus for UI integration

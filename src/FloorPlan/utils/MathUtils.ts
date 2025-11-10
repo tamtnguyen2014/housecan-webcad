@@ -2,12 +2,12 @@ import Konva from 'konva';
 import { ViewerConfig } from '../constants/ViewerConfig';
 import * as THREE from 'three';
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
 
-interface TransformData {
+export interface TransformData {
   posX: number;
   posY: number;
   posZ: number;
@@ -216,4 +216,73 @@ export class MathUtils {
     newMatrix.multiplyMatrices(rotationMatrix, originalMatrix);
     return newMatrix.toArray();
   }
+
+  // Add 09/11/2025
+  /**
+   * Tính khoảng cách từ điểm đến đoạn thẳng và trả về điểm gần nhất trên đoạn thẳng
+   * @param pointX - Tọa độ x của điểm
+   * @param pointY - Tọa độ y của điểm
+   * @param lineStartX - Tọa độ x điểm đầu đoạn thẳng
+   * @param lineStartY - Tọa độ y điểm đầu đoạn thẳng
+   * @param lineEndX - Tọa độ x điểm cuối đoạn thẳng
+   * @param lineEndY - Tọa độ y điểm cuối đoạn thẳng
+   * @returns Object chứa khoảng cách và điểm gần nhất trên đoạn thẳng
+   */
+  static pointToLineSegmentDistance(
+    pointX: number,
+    pointY: number,
+    lineStartX: number,
+    lineStartY: number,
+    lineEndX: number,
+    lineEndY: number
+  ): { distance: number; point: Point } {
+    const dx = lineEndX - lineStartX
+    const dy = lineEndY - lineStartY
+    const lengthSquared = dx * dx + dy * dy
+
+    if (lengthSquared === 0) {
+      // Đoạn thẳng là một điểm
+      const distance = this.calculateDistance(pointX, pointY, lineStartX, lineStartY)
+      return { distance, point: { x: lineStartX, y: lineStartY } }
+    }
+
+    // Tính tham số t để xác định vị trí trên đoạn thẳng
+    const t = Math.max(0, Math.min(1, 
+      ((pointX - lineStartX) * dx + (pointY - lineStartY) * dy) / lengthSquared
+    ))
+
+    // Tính điểm gần nhất trên đoạn thẳng
+    const closestX = lineStartX + t * dx
+    const closestY = lineStartY + t * dy
+
+    // Tính khoảng cách
+    const distance = this.calculateDistance(pointX, pointY, closestX, closestY)
+
+    return { distance, point: { x: closestX, y: closestY } }
+  }
+
+   /**
+   * Kiểm tra điểm có nằm trong đa giác không (sử dụng Point array)
+   * @param x - Tọa độ x điểm kiểm tra
+   * @param y - Tọa độ y điểm kiểm tra
+   * @param polygon - Mảng các điểm {x, y}[]
+   * @returns True nếu điểm nằm trong đa giác
+   */
+   static isPointInPolygonPoints(x: number, y: number, polygon: Point[]): boolean {
+    if (!polygon || polygon.length < 3) return false
+    
+    let inside = false
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i].x
+      const yi = polygon[i].y
+      const xj = polygon[j].x
+      const yj = polygon[j].y
+
+      const intersect = ((yi > y) !== (yj > y)) && 
+                       (x < ((xj - xi) * (y - yi) / (yj - yi) + xi))
+      if (intersect) inside = !inside
+    }
+    return inside
+  }
+  // End of Add 09/11/2025
 }
