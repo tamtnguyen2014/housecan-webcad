@@ -486,7 +486,7 @@ const Page2D = () => {
       
       // Find and update dimensions in the corresponding FloorPlan model array
       let found = false;
-      
+      console.log(furnitureType)
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -508,27 +508,28 @@ const Page2D = () => {
         } else {
           console.warn('🔧 Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
-      } else if (furnitureType === 'door') {
+      } else if (furnitureType === 'door' || furnitureType === 'opening') {
         // Search in standalone openings first
+        
         let opening = currentFloorPlan.openings.find(
           (o: any) => o.id === payload.id || o.identifier === payload.id
         );
         
         // // If not found in standalone openings, search in room openings
-        // if (!opening) {
-        //   for (const room of currentFloorPlan.rooms) {
-        //     opening = room.openings.find(
-        //       (o: any) => o.id === payload.id || o.identifier === payload.id
-        //     );
-        //     if (opening) {
-        //       console.log('🔧 [PAGE RESIZE] Found door in room openings:', room.id);
-        //       break;
-        //     }
-        //   }
-        // } else {
-        //   console.log('🔧 [PAGE RESIZE] Found door in standalone openings');
-        // }
-        
+        if (!opening) {
+          for (const room of currentFloorPlan.rooms) {
+            opening = room.openings.find(
+              (o: any) => o.id === payload.id || o.identifier === payload.id
+            );
+            if (opening) {
+              console.log('🔧 [PAGE RESIZE] Found door in room openings:', room.id);
+              break;
+            }
+          }
+        } else {
+          console.log('🔧 [PAGE RESIZE] Found door in standalone openings');
+        }
+        console.log(opening)
         if (opening) {
           console.log('🔧 [PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
             id: payload.id,
@@ -544,11 +545,11 @@ const Page2D = () => {
             (opening as any).width = payload.width;
             // Update raw dimensions if they exist
             if ((opening as any)._rawDimensions) {
-              (opening as any)._rawDimensions.d1 = payload.width;
+              (opening as any)._rawDimensions.d1 = payload.width/100;
             }
             // Update dimensions array if it exists
             if ((opening as any).dimensions) {
-              (opening as any).dimensions[0] = payload.width;
+              (opening as any).dimensions[0] = payload.width/100;
             }
           }
 

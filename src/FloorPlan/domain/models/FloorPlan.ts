@@ -523,6 +523,12 @@ export class FloorPlan {
               o.transform.elements || o.transform
             );
             
+            console.log("opening object:", {
+              id: o.id,
+              width: (o as any).width,
+              _rawDimensions: (o as any)._rawDimensions,
+              dimensions: (o as any).dimensions
+            }); 
             const dimensions =
               (o as any).dimensions || (o as any)._rawDimensions
                 ? [
@@ -532,7 +538,7 @@ export class FloorPlan {
                   ]
                 : [0, 0, 0];
                 
-                // const finalDepth = Math.max(ViewerConfig.WALL.THICKNESS / 100, 2)
+            console.log("dimension:", dimensions)
             flattenedData.furniture.push({
               ...o,
               type: 'door',

@@ -559,21 +559,22 @@ export class FurnitureRenderer {
 
 
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
-
+    
     if (door) {
     
 
       door.width = newLocalWidth;
       if ((door as any)._rawDimensions) {
-        (door as any)._rawDimensions.d1 = newLocalWidth;
+        (door as any)._rawDimensions.d1 = newLocalWidth/100;
+        
       }
       if ((door as any).dimensions) {
-        (door as any).dimensions[0] = newLocalWidth;
+        (door as any).dimensions[0] = newLocalWidth/100;
       }
 
       
     }
-
+    
     rect.width(newLocalWidth);
     rect.scaleX(1);
     rect.scaleY(1);
@@ -594,7 +595,6 @@ export class FurnitureRenderer {
     }
 
    
-
     this.eventBus.emit('furniture-resized', {
       id: doorId,
       type: 'door',
