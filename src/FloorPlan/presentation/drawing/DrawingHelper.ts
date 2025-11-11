@@ -42,8 +42,8 @@ function create_door_western_single_hinged_group(
 ): void {
   // Create rect
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     width: width,
     height: height,
     fill: 'rgba(255,0,0,0.2)',
@@ -56,8 +56,8 @@ function create_door_western_single_hinged_group(
 
   // Single door: one arc
   const doorArc = new Konva.Arc({
-    x: width,
-    y: 0,
+    x: width - width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width,
     angle: 90,
@@ -78,8 +78,8 @@ function create_door_western_double_hinged_group(
 ): void {
   // Create rect
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     width: width,
     height: height,
     fill: 'rgba(255,0,0,0.2)',
@@ -92,8 +92,8 @@ function create_door_western_double_hinged_group(
 
   // Double door: two arcs
   const doorArc1 = new Konva.Arc({
-    x: width,
-    y: 0,
+    x: width - width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width / 2,
     angle: 90,
@@ -103,8 +103,8 @@ function create_door_western_double_hinged_group(
     listening: true,
   });
   const doorArc2 = new Konva.Arc({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width / 2,
     angle: 270,
@@ -353,8 +353,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const baseWidth = width !== undefined && width > 0 ? width : defaultWidth;
   const baseHeight = height !== undefined && height > 0 ? height : defaultHeight;
   const tempRect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -baseWidth / 2,
+    y: -baseHeight / 2,
     width: baseWidth,
     height: baseHeight,
     fill: undefined, // Transparent
@@ -371,8 +371,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
     const img = new Image();
     img.onload = () => {
       const backgroundRect = new Konva.Rect({
-        x: 0,
-        y: 0,
+        x: -baseWidth / 2,
+        y: -baseHeight / 2,
         width: baseWidth,
         height: baseHeight,
         fill: undefined, // Transparent background
@@ -385,8 +385,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 
       // Create image with actual dimensions
       const stairImage = new Konva.Image({
-        x: 0,
-        y: 0,
+        x: -baseWidth / 2,
+        y: -baseHeight / 2,
         width: baseWidth,
         height: baseHeight,
         image: img,

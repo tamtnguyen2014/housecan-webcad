@@ -198,16 +198,17 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   }
 
   private getPlacementPosition(pos: Point): Point {
-    if (!this.config?.centerPreview) {
-      return pos;
-    }
+    return pos;
+    // if (!this.config?.centerPreview) {
+    //   return pos;
+    // }
 
-    const offsetX = (this.config.width ?? 0) / 2;
-    const offsetY = (this.config.height ?? 0) / 2;
+    // const offsetX = (this.config.width ?? 0) / 2;
+    // const offsetY = (this.config.height ?? 0) / 2;
 
-    return {
-      x: pos.x - offsetX,
-      y: pos.y - offsetY,
-    };
+    // return {
+    //   x: pos.x - offsetX,
+    //   y: pos.y - offsetY,
+    // };
   }
 }
