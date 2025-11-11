@@ -584,7 +584,7 @@ export class FloorPlan {
               transform:
                 o.transform?.toArray() || new THREE.Matrix4().toArray(),
               id: o.id || (o as any).identifier,
-              x: (o as any).x || transformData.posX, //+finalWidth,
+              x: (o as any).x || transformData.posX - finalWidth / 2, 
               y: (o as any).y || transformData.posZ,
               width: dimensions[0] * 100,
               height: dimensions[2] * 1000, 
