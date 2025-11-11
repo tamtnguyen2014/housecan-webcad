@@ -103,9 +103,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private placeElement(pos: Point): void {
     if (!this.config) return;
 
-    const elementData = this.config.createDataCallback(
-      this.getPlacementPosition(pos)
-    );
+    const elementData = this.config.createDataCallback(pos);
 
     this.eventBus.emit(this.config.eventName, {
       element: elementData,
@@ -121,7 +119,11 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       console.log('PlaceableDrawingHelper: Using existing previewGroup');
 
       const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
-      this.previewGroup.position(this.getPlacementPosition(currentPos));
+      this.previewGroup.position(currentPos);
+      // this.previewGroup.offset({
+      //   x: (this.config.width ?? 0) / 2,
+      //   y: (this.config.height ?? 0) / 2,
+      // });
 
       // Kiểm tra xem previewGroup đã có parent chưa
       const parent = this.previewGroup.getParent();
@@ -154,17 +156,21 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       );
       // Set position if factory doesn't set it
       if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
-        this.previewGroup.position(this.getPlacementPosition(currentPos));
+        this.previewGroup.position(currentPos);
       }
+      console.log('PlaceableDrawingHelper: previewGroup factory', this.previewGroup);
     } else {
       // Fallback: tạo group cơ bản
       this.previewGroup = new Konva.Group({
         x: currentPos.x,
         y: currentPos.y,
+       
         width: this.config.width,
         height: this.config.height,
         listening: false,
       });
+      this.previewGroup.offsetX(this.config.width / 2);
+      this.previewGroup.offsetY(this.config.height / 2);
 
       // Nếu có custom preview factory (deprecated), dùng nó để add elements
       if (this.config.customPreviewFactory) {
@@ -179,13 +185,14 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     // Thêm previewGroup vào layer
     this.layer.add(this.previewGroup);
-    this.previewGroup.position(this.getPlacementPosition(currentPos));
+    this.previewGroup.position(currentPos);
+   
     this.layer.batchDraw();
   }
 
   private updatePreviewPosition(pos: Point): void {
     if (this.previewGroup) {
-      this.previewGroup.position(this.getPlacementPosition(pos));
+      this.previewGroup.position(pos);
       this.layer.batchDraw();
     }
   }
@@ -196,19 +203,5 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       this.previewGroup = null;
     }
   }
-
-  private getPlacementPosition(pos: Point): Point {
-    return pos;
-    // if (!this.config?.centerPreview) {
-    //   return pos;
-    // }
-
-    // const offsetX = (this.config.width ?? 0) / 2;
-    // const offsetY = (this.config.height ?? 0) / 2;
-
-    // return {
-    //   x: pos.x - offsetX,
-    //   y: pos.y - offsetY,
-    // };
-  }
+  
 }

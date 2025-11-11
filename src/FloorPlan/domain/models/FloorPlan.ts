@@ -35,7 +35,6 @@ export class FloorPlan {
     plan.version = jsonData.version;
     const floor = jsonData.rooms ? jsonData.rooms[0].floors[0] : null;
     const rotation = MathUtils.getRotationFromMatrix(floor.transform);
-    console.log(rotation);
     plan.rooms = jsonData.rooms
       ? jsonData.rooms.map((roomData, idx) => {
           return new Room(roomData, rotation);
@@ -568,6 +567,12 @@ export class FloorPlan {
               o.transform.elements || o.transform
             );
             
+            console.log("opening object:", {
+              id: o.id,
+              width: (o as any).width,
+              _rawDimensions: (o as any)._rawDimensions,
+              dimensions: (o as any).dimensions
+            }); 
             const dimensions =
               (o as any).dimensions || (o as any)._rawDimensions
                 ? [
@@ -701,7 +706,8 @@ export class FloorPlan {
                 (opening as any)._rawDimensions.d3,
               ]
             : [0, 0, 0];
-        flattenedData.furniture.push({
+        
+        const doorData = {
           ...opening,
           type: 'door',
           transform:
@@ -712,7 +718,19 @@ export class FloorPlan {
           width: dimensions[0],
           height: dimensions[2],
           doorType: (opening as any).doorType,
+        };
+        
+        console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {
+          id: doorData.id,
+          x: doorData.x,
+          y: doorData.y,
+          width: doorData.width,
+          transform: doorData.transform.slice(12, 15),
+          hasXY: doorData.x !== undefined && doorData.y !== undefined,
+          isJSONDoor: !doorData.x && !doorData.y,
         });
+        
+        flattenedData.furniture.push(doorData);
       }
     });
     console.log('🔄 Flattened data:', flattenedData);

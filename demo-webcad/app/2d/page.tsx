@@ -322,9 +322,7 @@ const Page2D = () => {
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
       if (payload.roomId) {
-        console.log("payload.roomId", payload.roomId.toLowerCase())
         const room = currentFloorPlan.getRoomById(payload.roomId)
-        console.log("room find", room)
         if (room) {
           if (payload.type === "door") {
             furnitureItem = room.openings.find(
@@ -346,11 +344,9 @@ const Page2D = () => {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      console.log("furnitureItem find", furnitureItem)
       // Find and update position in the corresponding FloorPlan model array
       const furnitureType = furnitureItem.type;
       let found = false;
-      
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -360,7 +356,7 @@ const Page2D = () => {
           stair.y = payload.y;
           found = true;
         }
-      } else if (furnitureType === 'door') {
+      } else if (furnitureType === 'door' || furnitureType === 'opening' ) {
         if (currentFloorPlan && viewerRef.current) {
           const door = payload.door
           const doorId = payload.id
@@ -450,13 +446,13 @@ const Page2D = () => {
           found = true;
         }
       }
-      
       if (found) {
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
+        
         viewerRef.current.render(true);
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
@@ -490,7 +486,7 @@ const Page2D = () => {
       
       // Find and update dimensions in the corresponding FloorPlan model array
       let found = false;
-      
+      console.log(furnitureType)
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -512,22 +508,60 @@ const Page2D = () => {
         } else {
           console.warn('🔧 Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
-      } else if (furnitureType === 'door') {
-        const opening = currentFloorPlan.openings.find(
+      } else if (furnitureType === 'door' || furnitureType === 'opening') {
+        // Search in standalone openings first
+        
+        let opening = currentFloorPlan.openings.find(
           (o: any) => o.id === payload.id || o.identifier === payload.id
         );
+        
+        // // If not found in standalone openings, search in room openings
+        if (!opening) {
+          for (const room of currentFloorPlan.rooms) {
+            opening = room.openings.find(
+              (o: any) => o.id === payload.id || o.identifier === payload.id
+            );
+            if (opening) {
+              console.log('🔧 [PAGE RESIZE] Found door in room openings:', room.id);
+              break;
+            }
+          }
+        } else {
+          console.log('🔧 [PAGE RESIZE] Found door in standalone openings');
+        }
+        console.log(opening)
         if (opening) {
+          console.log('🔧 [PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
+
           if (payload.width !== undefined) {
-            opening.width = payload.width;
+            (opening as any).width = payload.width;
             // Update raw dimensions if they exist
             if ((opening as any)._rawDimensions) {
-              (opening as any)._rawDimensions.d1 = payload.width;
+              (opening as any)._rawDimensions.d1 = payload.width/100;
             }
             // Update dimensions array if it exists
             if ((opening as any).dimensions) {
-              (opening as any).dimensions[0] = payload.width;
+              (opening as any).dimensions[0] = payload.width/100;
             }
           }
+
+          console.log('🔧 [PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
           
           found = true;
         }
@@ -564,15 +598,32 @@ const Page2D = () => {
       }
       
       if (found) {
-        console.log('🔧 Furniture resized - updating data');
+        console.log('🔧 [PAGE RESIZE] Furniture resized - reloading and rendering');
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        
+        // Log the door data in flattened furniture array
+        const doorInFurniture = updatedFlattenedData.furniture.find(
+          (f: any) => (f.id === payload.id || f.identifier === payload.id) && f.type === 'door'
+        );
+        if (doorInFurniture) {
+          console.log('🔧 [PAGE RESIZE] Door in flattened furniture array:', {
+            id: doorInFurniture.id,
+            x: doorInFurniture.x,
+            y: doorInFurniture.y,
+            width: doorInFurniture.width,
+            transform: doorInFurniture.transform ? doorInFurniture.transform.slice(12, 15) : 'none',
+          });
+        }
+        
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         // Use render without drawAll to avoid recreating everything
         // Just update the data and redraw
         viewerRef.current.render(true);
+        
+        console.log('🔧 [PAGE RESIZE] Render completed');
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
       }
