@@ -576,7 +576,7 @@ export class FloorPlan {
                     (o as any)._rawDimensions.d3,
                   ]
                 : [0, 0, 0];
-                const finalWidth = Math.max((dimensions[0] * 100) / 100, 10);
+            const finalWidth = Math.max((dimensions[0] * 100) / 100, 10);
                 // const finalDepth = Math.max(ViewerConfig.WALL.THICKNESS / 100, 2)
             flattenedData.furniture.push({
               ...o,

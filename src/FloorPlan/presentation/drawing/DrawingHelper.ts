@@ -219,9 +219,11 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
     listening: true,
   });
   const strokeWidth = 2;
+  const centerX = size / 2;
+  const centerY = size / 2;
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -centerX,
+    y: -centerY,
     width: size,
     height: size,
     fill: 'rgba(200,200,200,0.3)',
@@ -231,20 +233,18 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
     name: 'pillar-rect',
   });
   group.add(rect);
-  const centerX = size / 2,
-    centerY = size / 2;
   const crossLength = size * 0.6,
     crossThickness = size * 0.1;
   const horizontalLine = new Konva.Line({
     points: [
-      centerX - crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY + crossThickness / 2,
-      centerX - crossLength / 2,
-      centerY + crossThickness / 2,
+      - crossLength / 2,
+      - crossThickness / 2,
+      crossLength / 2,
+      - crossThickness / 2,
+       crossLength / 2,
+       crossThickness / 2,
+      - crossLength / 2,
+       crossThickness / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -255,14 +255,14 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
   });
   const verticalLine = new Konva.Line({
     points: [
-      centerX - crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY + crossLength / 2,
-      centerX - crossThickness / 2,
-      centerY + crossLength / 2,
+       - crossThickness / 2,
+       - crossLength / 2,
+       crossThickness / 2,
+       - crossLength / 2,
+       crossThickness / 2,
+       crossLength / 2,
+      - crossThickness / 2,
+       crossLength / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -289,9 +289,11 @@ export function createBimGroup(options: BimGroupOptions): Konva.Group {
     listening: true,
   });
   const strokeWidth = 2;
+  const centerX = width / 2;
+  const centerY = height / 2;
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -centerX,
+    y: -centerY,
     width: width,
     height: height,
     fill: 'rgba(200,200,200,0.3)',
@@ -304,14 +306,14 @@ export function createBimGroup(options: BimGroupOptions): Konva.Group {
   const linePadding = height / 4;
   const lineStrokeWidth = strokeWidth * 1.5;
   const topLine = new Konva.Line({
-    points: [0, linePadding, width, linePadding],
+    points: [-centerX, linePadding - centerY, centerX, linePadding - centerY],
     stroke: '#9ca3af',
     strokeWidth: lineStrokeWidth,
     listening: true,
     name: 'bim-line-top',
   });
   const bottomLine = new Konva.Line({
-    points: [0, height - linePadding, width, height - linePadding],
+    points: [-centerX, height - linePadding - centerY, centerX, height - linePadding - centerY],
     stroke: '#9ca3af',
     strokeWidth: lineStrokeWidth,
     listening: true,
