@@ -4,6 +4,7 @@
  */
 
 // Type definitions for configuration objects
+// Export interfaces for Rollup TypeScript plugin compatibility
 export interface CommonConfig {
   readonly SCALE: number;
 }

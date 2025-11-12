@@ -3,23 +3,23 @@ import { EventBus } from './EventBus';
 import Konva from 'konva';
 
 // Types for Konva events
-interface KonvaEvent {
+export interface KonvaEvent {
   evt: Event;
   target: Konva.Node;
   currentTarget: Konva.Node;
   type: string;
 }
 
-interface KonvaWheelEvent extends KonvaEvent {
+export interface KonvaWheelEvent extends KonvaEvent {
   evt: WheelEvent;
 }
 
-interface Position {
+export interface Position {
   x: number;
   y: number;
 }
 
-interface Scale {
+export interface Scale {
   x: number;
   y: number;
 }

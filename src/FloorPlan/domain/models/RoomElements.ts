@@ -2,14 +2,14 @@
 import { ArchitecturalElement, ElementData } from './ArchitecturalElement';
 import * as THREE from 'three';
 
-interface WallData extends ElementData {
+export interface WallData extends ElementData {
   material?: string;
   [key: string]: unknown;
   isVisible: boolean;
   isDeleted: boolean;
 }
 
-interface DoorData extends ElementData {
+export interface DoorData extends ElementData {
   doorCategory?: {
     door?: {
       isOpen?: boolean;
@@ -18,12 +18,12 @@ interface DoorData extends ElementData {
   [key: string]: unknown;
 }
 
-interface FurnitureData extends ElementData {
+export interface FurnitureData extends ElementData {
   attributes?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
-interface FloorData extends ElementData {
+export interface FloorData extends ElementData {
   polygonCorners?: [number, number, number][];
   [key: string]: unknown;
 }

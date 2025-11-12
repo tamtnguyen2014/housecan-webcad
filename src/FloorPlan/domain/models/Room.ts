@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import * as THREE from 'three';
 import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
+import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
   id: string;
   name: string;
@@ -192,74 +193,18 @@ export class Room {
     // Đảm bảo displayPolygon được cập nhật trước khi duplicate
     this.updateDisplayPolygon();
 
-    // Tạo dữ liệu mới cho phòng được duplicate
-    const duplicatedData: RawRoomData = {
-      walls: this.walls.map((wall) => ({
-        ...wall,
-        id: uuidv4(), // Tạo ID mới cho mỗi element
-        transform: wall.transform.toArray(),
-      })),
-      doors: this.doors.map((door) => ({
-        ...door,
-        id: uuidv4(),
-        transform: door.transform.toArray(),
-      })),
-      windows: this.windows.map((window) => ({
-        ...window,
-        id: uuidv4(),
-        transform: window.transform.toArray(),
-      })),
-      openings: this.openings.map((opening) => ({
-        ...opening,
-        id: uuidv4(),
-        transform: opening.transform.toArray(),
-      })),
-      objects: this.furniture.map((furniture) => ({
-        ...furniture,
-        id: uuidv4(),
-        transform: furniture.transform.toArray(),
-      })),
-      floors: this.floors.map((floor) => {
-        // Sử dụng displayPolygon hiện tại để copy chính xác hình dạng đã được modify
-        // (bao gồm cả Transformer và Corner Nodes modifications)
-        const currentPolygon =
-          this.displayPolygon.length > 0
-            ? this.displayPolygon
-            : floor.get2DPolygon();
+    // Tạo dữ liệu duplicate bằng helper function từ Duplicate_Front_Back.ts
+    const duplicatedData: RawRoomData = duplicateRoomData(
+      this,
+      offset,
+      newName
+    );
 
-        console.log('DEBUG: Using polygon for duplicate:', {
-          displayPolygonLength: this.displayPolygon.length,
-          floorPolygonLength: floor.get2DPolygon().length,
-          currentPolygonLength: currentPolygon.length,
-        });
-
-        // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
-        const newPolygonCorners: [number, number, number][] =
-          currentPolygon.map((point) => [
-            point.x + offset.x,
-            point.y + offset.y,
-            offset.z, // Z coordinate từ offset
-          ]);
-
-        // Update the transform matrix to include the offset
-        const newTransform = floor.transform.toArray();
-        newTransform[12] += offset.x; // X translation
-        newTransform[14] += offset.y; // Z translation (Y in 2D space)
-
-        return {
-          ...floor,
-          id: uuidv4(),
-          polygonCorners: newPolygonCorners,
-          transform: newTransform,
-        };
-      }),
-      sections: [
-        {
-          label: newName || `${this.name}_copy`, // Sử dụng tên mới hoặc tên cũ + "_copy"
-        },
-      ],
-      story: this.story,
-    };
+    // Log debug info
+    console.log('DEBUG: Using polygon for duplicate:', {
+      displayPolygonLength: this.displayPolygon.length,
+      floorPolygonLength: this.floors[0]?.get2DPolygon()?.length || 0,
+    });
 
     // Tạo phòng mới từ dữ liệu đã duplicate
     const duplicatedRoom = new Room(duplicatedData, this.rotation);

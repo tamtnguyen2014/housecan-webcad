@@ -2,17 +2,22 @@
 import { Room } from './Room';
 import * as THREE from 'three';
 import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
-import { ArchitecturalElement } from './ArchitecturalElement';
+import {
+  ArchitecturalElement,
+  StairElement,
+  ElementData,
+} from './ArchitecturalElement';
 import { RawRoomData } from '../../types';
 import { JsonData, FlattenedData, Delta } from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
+import { ViewerConfig } from '../../constants/ViewerConfig';
 
 export class FloorPlan {
   rooms: Room[];
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
-  stairs: any[]; // Stairs
+  stairs: StairElement[]; // Stairs
   bims: any[]; // BIM (dầm)
   pillars: any[]; // Pillars (cột)
   walls: any[]; // Standalone walls
@@ -296,7 +301,7 @@ export class FloorPlan {
    * Add a standalone opening (door, window) to the floor plan
    */
   addOpening(opening: ArchitecturalElement | any): void {
-    // ✅ Ensure the opening is converted to ArchitecturalElement if it's raw data
+    // Ensure the opening is converted to ArchitecturalElement if it's raw data
     if (opening instanceof ArchitecturalElement) {
       // Already an ArchitecturalElement, just add it
       this.openings.push(opening);
@@ -313,7 +318,8 @@ export class FloorPlan {
         parentIdentifier: opening.parentIdentifier || null,
         transform: Array.isArray(opening.transform)
           ? opening.transform
-          : opening.transform.toArray(),
+          : (opening.transform?.toArray?.() ??
+            new THREE.Matrix4().identity().toArray()),
         dimensions: opening.dimensions || [
           opening.width || 0,
           opening.thickness || 0,
@@ -326,7 +332,7 @@ export class FloorPlan {
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
       const architecturalElement = new ArchitecturalElement(elementData);
 
-      // ✅ Preserve x, y properties if they exist (for user-drawn doors)
+      // Preserve x, y properties if they exist (for user-drawn doors)
       if (opening.x !== undefined) {
         (architecturalElement as any).x = opening.x;
       }
@@ -348,7 +354,7 @@ export class FloorPlan {
       this.openings.push(architecturalElement);
 
       console.log(
-        '✅ FloorPlan: Converted raw opening to ArchitecturalElement:',
+        '[FLOORPLAN] Converted raw opening to ArchitecturalElement:',
         {
           id: architecturalElement.id,
           hasX: opening.x !== undefined,
@@ -363,7 +369,49 @@ export class FloorPlan {
    * Add a stair to the floor plan
    */
   addStair(stair: any): void {
-    this.stairs.push(stair);
+    // Comment by Long
+    // this.stairs.push(stair);
+    // End comment by Long
+    // Add 09/11/2025
+    if (stair instanceof StairElement) {
+      this.stairs.push(stair);
+      return;
+    }
+
+    const elementData: ElementData = {
+      identifier: stair.identifier || stair.id,
+      name: stair.name || stair.identifier || 'stair',
+      category:
+        typeof stair.category === 'string'
+          ? { [stair.category]: {} }
+          : stair.category || { stair: {} },
+      story: stair.story || '0',
+      parentIdentifier: stair.parentIdentifier || null,
+      transform: Array.isArray(stair.transform)
+        ? stair.transform
+        : (stair.transform?.toArray?.() ??
+          new THREE.Matrix4().identity().toArray()),
+      dimensions: stair.dimensions || [
+        stair.width || 0,
+        stair.depth || stair.height || 0,
+        stair.height || 0,
+      ],
+      x: stair.x,
+      y: stair.y,
+      imagePath: stair.imagePath,
+      stairType: stair.stairType || stair.key,
+    };
+    const stairElement = new StairElement(elementData);
+    // giữ lại các thuộc tính bổ sung (width/height, transform,…)
+    Object.assign(stairElement, {
+      width: stair.width,
+      height: stair.height,
+      depth: stair.depth,
+      transform: stairElement.transform ?? elementData.transform,
+      roomId: stair.roomId ?? null,
+    });
+    this.stairs.push(stairElement);
+    // End Add 09/11/2025
   }
 
   /**
@@ -444,7 +492,7 @@ export class FloorPlan {
             id: d.id,
           };
 
-          // ✅ Preserve x, y properties if they exist (from dragging)
+          // Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
             doorData.x = (d as any).x;
           }
@@ -462,21 +510,48 @@ export class FloorPlan {
           })
         );
         room.openings.forEach((o: ArchitecturalElement) => {
-          const openingData: any = {
+          // const openingData: any = {
+          //   ...o,
+          //   transform: o.transform.toArray(),
+          //   id: o.id,
+          // };
+
+          // // Preserve x, y properties if they exist (from dragging)
+          // if ((o as any).x !== undefined) {
+          //   openingData.x = (o as any).x;
+          // }
+          // if ((o as any).y !== undefined) {
+          //   openingData.y = (o as any).y;
+          // }
+          // flattenedData.openings.push(openingData);
+          // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
+          const transformData = MathUtils.extractTransformData(
+            o.transform.elements || o.transform
+          );
+
+          const dimensions =
+            (o as any).dimensions || (o as any)._rawDimensions
+              ? [
+                  (o as any)._rawDimensions.d1,
+                  (o as any)._rawDimensions.d2,
+                  (o as any)._rawDimensions.d3,
+                ]
+              : [0, 0, 0];
+          const finalWidth = Math.max((dimensions[0] * 100) / 100, 10);
+          // const finalDepth = Math.max(ViewerConfig.WALL.THICKNESS / 100, 2)
+          flattenedData.furniture.push({
             ...o,
-            transform: o.transform.toArray(),
-            id: o.id,
-          };
-
-          // ✅ Preserve x, y properties if they exist (from dragging)
-          if ((o as any).x !== undefined) {
-            openingData.x = (o as any).x;
-          }
-          if ((o as any).y !== undefined) {
-            openingData.y = (o as any).y;
-          }
-
-          flattenedData.openings.push(openingData);
+            type: 'door',
+            transform: o.transform?.toArray() || new THREE.Matrix4().toArray(),
+            id: o.id || (o as any).identifier,
+            x: (o as any).x || transformData.posX + 20, //+finalWidth,
+            y: (o as any).y || transformData.posZ,
+            width: dimensions[0] * 100,
+            height: dimensions[2] * 1000,
+            name: (o as any).name || '洋-片開戸',
+            doorType: (o as any).doorType || 'door_western_single_hinged',
+            roomId: room.id || null,
+          });
         });
         room.furniture.forEach((f: ArchitecturalElement) =>
           flattenedData.objects.push({
@@ -508,16 +583,16 @@ export class FloorPlan {
     // Add standalone openings (doors, windows) to flattened data
     this.openings.forEach((opening: ArchitecturalElement) => {
       if (!opening) {
-        console.warn('⚠️ FloorPlan: Opening is undefined, skipping');
+        console.warn('[FLOORPLAN] Opening is undefined, skipping');
         return;
       }
 
       if (!opening.transform) {
-        console.warn('⚠️ FloorPlan: Opening has no transform:', opening);
+        console.warn('[FLOORPLAN] Opening has no transform:', opening);
         return;
       }
 
-      // ✅ Preserve x, y properties if they exist (user-drawn doors)
+      // Preserve x, y properties if they exist (user-drawn doors)
       const openingData: any = {
         ...opening,
         transform: opening.transform,
@@ -599,7 +674,7 @@ export class FloorPlan {
         });
       }
     });
-
+    console.log('🔄 Flattened data:', flattenedData);
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {
@@ -851,6 +926,168 @@ export class FloorPlan {
       height: Number((maxY - minY).toFixed(2)),
     };
   }
+  // Add 09/11/2025
+  public updateOpeningRotation(
+    roomId: string | null,
+    openingId: string,
+    rotation: number
+  ): boolean {
+    // If roomId is provided, search in room's openings
+    if (roomId) {
+      const room = this.getRoomById(roomId);
+      if (!room) {
+        console.warn(`Room ${roomId} not found for opening rotation update.`);
+        return false;
+      }
+
+      // Search in room's openings
+      const opening = room.openings.find((o) => o.id === openingId);
+      if (opening) {
+        opening.rotate(rotation);
+        console.log(
+          `Opening ${openingId} rotated to ${rotation}° in room "${room.name}"`
+        );
+        return true;
+      }
+    }
+    // If not found in room or roomId is null, search in standalone openings
+    const standaloneOpening = this.openings.find((o) => o.id === openingId);
+    if (standaloneOpening) {
+      standaloneOpening.rotate(rotation);
+      console.log(`Standalone opening ${openingId} rotated to ${rotation}°`);
+      return true;
+    }
+
+    console.warn(`Opening ${openingId} not found for rotation update.`);
+    return false;
+    // End
+  }
+
+  public updateFurnitureRotation(
+    roomId: string | null,
+    furnitureId: string,
+    furnitureType: string,
+    rotation: number
+  ): boolean {
+    // If roomId is provided, search in room's openings
+    if (furnitureType === 'door') {
+      console.log('[UPDATE FURNITURE ROTATION] furnitureType:', furnitureType);
+      const opening = this.openings.find((o) => o.id === furnitureId);
+      if (opening) {
+        opening.rotate(rotation);
+        console.log(`Opening ${furnitureId} rotated to ${rotation}°`);
+        return true;
+      }
+    } else if (furnitureType === 'stair') {
+      const stair = this.stairs.find(
+        (s) => s.id === furnitureId || s.identifier === furnitureId
+      );
+      if (stair) {
+        stair.rotate(rotation);
+        console.log(`Stair ${furnitureId} rotated to ${rotation}°`);
+        return true;
+      }
+    } else if (furnitureType === 'bim') {
+      const bim = this.bims.find(
+        (b) => b.id === furnitureId || b.identifier === furnitureId
+      );
+      if (bim) {
+        bim.rotate(rotation);
+        console.log(`Bim ${furnitureId} rotated to ${rotation}°`);
+        return true;
+      }
+    } else if (furnitureType === 'pillar') {
+      const pillar = this.pillars.find(
+        (p) => p.id === furnitureId || p.identifier === furnitureId
+      );
+      if (pillar) {
+        pillar.rotate(rotation);
+        console.log(`Pillar ${furnitureId} rotated to ${rotation}°`);
+        return true;
+      }
+    } else if (furnitureType === 'wall') {
+      const wall = this.walls.find(
+        (w) => w.id === furnitureId || w.identifier === furnitureId
+      );
+      if (wall) {
+        wall.rotate(rotation);
+        console.log(`Wall ${furnitureId} rotated to ${rotation}°`);
+        return true;
+      }
+    }
+    console.warn(`Furniture ${furnitureId} not found for rotation update.`);
+    return false;
+    // End
+  }
+  // Add 09/11/2025
+  /**
+   * Di chuyển opening từ room cũ sang room mới hoặc standalone
+   * @param openingId - ID của opening cần di chuyển
+   * @param newRoomId - ID của room mới (null nếu chuyển thành standalone)
+   * @param oldRoomId - ID của room cũ (null nếu từ standalone)
+   * @returns true nếu di chuyển thành công
+   */
+  public moveOpeningBetweenRooms(
+    openingId: string,
+    newRoomId: string | null,
+    oldRoomId: string | null
+  ): boolean {
+    let opening: any = null;
+
+    // Tìm và xóa opening khỏi vị trí cũ
+    if (oldRoomId) {
+      // Tìm trong room cũ
+      const oldRoom = this.getRoomById(oldRoomId);
+      if (oldRoom) {
+        const index = oldRoom.furniture.findIndex((o) => o.id === openingId);
+        if (index !== -1) {
+          opening = oldRoom.furniture[index];
+          oldRoom.furniture.splice(index, 1);
+          console.log(`Opening ${openingId} removed from room ${oldRoomId}`);
+        }
+      }
+    } else {
+      // Tìm trong standalone openings
+      const index = this.openings.findIndex((o) => o.id === openingId);
+      if (index !== -1) {
+        opening = this.openings[index];
+        this.openings.splice(index, 1);
+        console.log(`Opening ${openingId} removed from standalone openings`);
+      }
+    }
+
+    if (!opening) {
+      console.warn(`Opening ${openingId} not found`);
+      return false;
+    }
+
+    // Thêm opening vào vị trí mới
+    if (newRoomId) {
+      // Thêm vào room mới
+      const newRoom = this.getRoomById(newRoomId);
+      if (newRoom) {
+        newRoom.furniture.push(opening);
+        console.log(`Opening ${openingId} added to room ${newRoomId}`);
+        return true;
+      } else {
+        console.warn(`Room ${newRoomId} not found`);
+        // Rollback: thêm lại vào vị trí cũ
+        if (oldRoomId) {
+          const oldRoom = this.getRoomById(oldRoomId);
+          if (oldRoom) oldRoom.furniture.push(opening);
+        } else {
+          this.openings.push(opening);
+        }
+        return false;
+      }
+    } else {
+      // Thêm vào standalone openings
+      this.openings.push(opening);
+      console.log(`Opening ${openingId} moved to standalone openings`);
+      return true;
+    }
+  }
+  // End of Add 09/11/2025
 }
 
 // Re-export Room for external use

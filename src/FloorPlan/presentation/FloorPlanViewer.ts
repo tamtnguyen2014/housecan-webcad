@@ -37,6 +37,8 @@ import {
 import { EquipmentType } from '../types';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
+import { StairDrawHelper } from './helpers/StairDrawHelper';
+import { RoomDrawHelper } from './helpers/RoomDrawHelper';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -128,6 +130,11 @@ export class FloorPlanViewer {
   private mainLayer: Konva.Layer | null;
   private nodeMoveListener: (() => void) | null = null; // ← THÊM MỚI: Lưu reference của listener
   private resizeObserver: ResizeObserver | null = null; // ← THÊM MỚI: ResizeObserver
+  private stairHelper: StairDrawHelper | null = null;
+  private roomDrawHelper: RoomDrawHelper | null = null;
+  private doorHelper: any = null; // PlaceableDrawingHelper for doors
+  private selectedElementId: string | null = null;
+  private selectedElementType: 'room' | 'door' | 'stair' | null = null;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -352,16 +359,18 @@ export class FloorPlanViewer {
   }
 
   render(isUpdate: boolean = false): void {
-    // console.log('🎨 [RENDER]')
+    // console.log('[RENDER]')
     // console.log('  isUpdate:', isUpdate)
 
     if (!this.data) {
-      console.warn('⚠️ No data loaded for rendering.');
+      console.warn('[VIEWER] No data loaded for rendering.');
       return;
     }
 
     // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
-
+    if (this.roomRenderer) {
+      this.roomRenderer.destroy();
+    }
     this.handleAlignmentFromFloors(this.data);
     this.roomRenderer = new RoomRenderer(
       this.data.rooms,
@@ -371,6 +380,13 @@ export class FloorPlanViewer {
       this.floorPlan || undefined
     );
     this.roomRenderer.drawAll();
+
+    // Sync snap state sau khi tạo RoomRenderer mới
+    // Emit event để Header component emit lại current snap state
+    // Sử dụng setTimeout để đảm bảo RoomRenderer đã lắng nghe event
+    setTimeout(() => {
+      this.eventBus.emit('sync-snap-state');
+    }, 0);
 
     // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
 
@@ -382,22 +398,31 @@ export class FloorPlanViewer {
     // })
     // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
 
-    if (this.data.openings && this.data.openings.length > 0) {
-      if (!this.openingRenderer) {
-        // Chỉ tạo OpeningRenderer lần đầu
-        this.openingRenderer = new OpeningRenderer(
-          this.data.openings,
-          this.groups.openings,
-          this.eventBus,
-          this.scale
-        );
-        this.openingRenderer.drawAll();
-      } else {
-        // Nếu đã có OpeningRenderer, chỉ render door mới
-        // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
-        this.openingRenderer.drawAll();
-      }
-    }
+    // if (this.data.openings && this.data.openings.length > 0) {
+    //   if (!this.openingRenderer) {
+    //     // Chỉ tạo OpeningRenderer lần đầu
+    //     this.openingRenderer = new OpeningRenderer(
+    //       this.data.openings,
+    //       this.groups.openings,
+    //       this.eventBus,
+    //       this.scale,
+    //       this.floorPlan || null
+    //     );
+    //     this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
+    //     this.openingRenderer.drawAll();
+    //   } else {
+    //     // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
+    //     if (this.floorPlan && this.data) {
+    //       const flattenedData =
+    //         this.floorPlan.getFlattenedActiveElementsForViewer();
+    //       this.data.openings = flattenedData.openings;
+    //       this.openingRenderer.updateData(this.data.openings);
+    //     }
+    //     // Nếu đã có OpeningRenderer, chỉ render door mới
+    //     // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
+    //     this.openingRenderer.drawAll();
+    //   }
+    // }
 
     // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
@@ -405,7 +430,10 @@ export class FloorPlanViewer {
         this.groups.furniture,
         this.eventBus,
         this.scale,
-        '/Icon/Stair_1.png' // Public path: public/Icon/Stair_1.png
+        '/Icon/Stair_1.png', // Public path: public/Icon/Stair_1.png
+        // Add 09/11/2025
+        this.floorPlan || undefined
+        // End of Add 09/11/2025
       );
     }
     console.log('this.data.furniture', this.data.furniture);
@@ -779,6 +807,15 @@ export class FloorPlanViewer {
     if (this.roomRenderer) {
       (this.roomRenderer as any).floorPlan = floorPlan;
     }
+    // Add 09/11/2025
+    if (this.furnitureRenderer) {
+      (this.furnitureRenderer as any).floorPlan = floorPlan;
+      console.log(
+        '🛋️ [FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
+        (this.furnitureRenderer as any).floorPlan
+      );
+    }
+    // End of Add 09/11/2025
   }
 
   /**
@@ -899,6 +936,7 @@ export class FloorPlanViewer {
       height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -958,6 +996,7 @@ export class FloorPlanViewer {
       height: size,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -971,6 +1010,96 @@ export class FloorPlanViewer {
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);
+  }
+
+  private handleDoorCreated(payload: any): void {
+    console.log('[DOOR] FloorPlanViewer: Door created event received', payload);
+
+    // Add the door to the FloorPlan model first
+    const currentFloorPlan = this.floorPlan;
+    if (currentFloorPlan) {
+      currentFloorPlan.addOpening(payload.element);
+      console.log(
+        '[DOOR] FloorPlanViewer: Door added to FloorPlan model with id:',
+        payload.element.id || payload.element.identifier
+      );
+    }
+
+    // Add the door to the data.openings array for immediate rendering
+    if (this.data) {
+      const existingPositions = new Map<string, { x: number; y: number }>();
+
+      // Store current positions of user-created doors
+      if (this.data.openings) {
+        this.data.openings.forEach((opening) => {
+          if (opening.x !== undefined && opening.y !== undefined) {
+            existingPositions.set(opening.id || opening.identifier || '', {
+              x: opening.x,
+              y: opening.y,
+            });
+          }
+        });
+      }
+
+      this.data.openings = currentFloorPlan?.openings.map((o) => {
+        const doorId = o.id || (o as any).identifier;
+
+        // Check if this door already has a stored position
+        const existingPos = existingPositions.get(doorId);
+
+        // Check if the opening is already in RawOpening format (user-created)
+        const isRawOpening = 'width' in o && 'thickness' in o && 'height' in o;
+
+        if (isRawOpening) {
+          // Already in correct format, preserve x/y if exists
+          return {
+            ...(o as any),
+            transform: o.transform,
+            id: doorId,
+            // Preserve x/y coordinates if they exist
+            x: existingPos?.x ?? (o as any).x,
+            y: existingPos?.y ?? (o as any).y,
+          } as RawOpening;
+        } else {
+          // Convert ArchitecturalElement to RawOpening format
+          const rawDims = (o as any)._rawDimensions || { d1: 0, d2: 0, d3: 0 };
+
+          return {
+            id: doorId,
+            identifier: (o as any).identifier || doorId,
+            category: o.category,
+            story: o.story,
+            parentIdentifier: o.parentIdentifier,
+            transform: o.transform,
+            width: rawDims.d1 || 0,
+            thickness: rawDims.d2 || 0,
+            height: rawDims.d3 || 0,
+            _rawDimensions: rawDims,
+            dimensions: [rawDims.d1, rawDims.d2, rawDims.d3],
+            ...(existingPos && { x: existingPos.x, y: existingPos.y }),
+          } as RawOpening;
+        }
+      });
+
+      // Update the openingRenderer's data and render only the new door
+      if (this.openingRenderer && this.data.openings) {
+        this.openingRenderer.updateData(this.data.openings);
+        this.openingRenderer.drawSingleOpening(payload.element);
+
+        console.log(
+          '[DOOR] FloorPlanViewer: New door rendered. Total doors in renderer:',
+          this.data.openings.length
+        );
+      }
+    } else {
+      console.warn('[DOOR] FloorPlanViewer: Cannot add door - no data loaded');
+    }
+
+    // Batch draw and ensure layer is updated
+    if (this.mainLayer) {
+      this.mainLayer.batchDraw();
+    }
+    this.stage?.batchDraw();
   }
 
   /**
@@ -1084,6 +1213,7 @@ export class FloorPlanViewer {
       height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1107,12 +1237,15 @@ export class FloorPlanViewer {
     if (!stairType || !this.placeableHelper) return;
 
     const cfg = createStairConfig(stairType);
+    const stairWidth = cfg.width || 200;
+    const stairHeight = cfg.height || 300;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
-      width: cfg.width || 1,
-      height: cfg.height || 1,
+      width: stairWidth,
+      height: stairHeight,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1121,8 +1254,8 @@ export class FloorPlanViewer {
       type: 'stair',
       imagePath: stairType.imagePath,
       scale: undefined,
-      width: 0,
-      height: 0,
+      width: stairWidth,
+      height: stairHeight,
       listening: false,
       draggable: false,
     });
@@ -1162,6 +1295,7 @@ export class FloorPlanViewer {
       height: thickness,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
+      centerPreview: true,
     };
 
     const previewGroup = createGroup({
@@ -1172,6 +1306,7 @@ export class FloorPlanViewer {
       height: thickness,
       type: 'wall',
       scale: undefined,
+      attachNodeHandlers: false,
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);
@@ -1254,6 +1389,220 @@ export class FloorPlanViewer {
     // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
 
     this.eventBus.emit('room-created', payload);
+  }
+
+  private handleStairCreated(payload: any): void {
+    console.log(
+      '[STAIR] FloorPlanViewer: Stair created event received',
+      payload
+    );
+
+    const currentFloorPlan = this.floorPlan;
+    if (currentFloorPlan) {
+      currentFloorPlan.addStair(payload.element || payload.stair);
+    }
+
+    if (this.data) {
+      const flattenedData =
+        currentFloorPlan?.getFlattenedActiveElementsForViewer();
+      if (flattenedData) {
+        this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
+        this.render(true);
+      }
+    }
+  }
+
+  /**
+   * Get currently selected element info
+   */
+  public getSelectedElement(): {
+    id: string | null;
+    type: 'room' | 'door' | 'stair' | null;
+  } {
+    return {
+      id: this.selectedElementId,
+      type: this.selectedElementType,
+    };
+  }
+
+  /**
+   * Delete selected element (room, door, or stair)
+   */
+  public deleteSelectedElement(): boolean {
+    if (!this.selectedElementId || !this.selectedElementType) {
+      console.warn('No element selected for deletion');
+      return false;
+    }
+
+    console.log('[DELETE] Deleting element:', {
+      id: this.selectedElementId,
+      type: this.selectedElementType,
+    });
+
+    const currentFloorPlan = this.floorPlan;
+    if (!currentFloorPlan) {
+      console.warn('No floor plan available');
+      return false;
+    }
+
+    let success = false;
+
+    switch (this.selectedElementType) {
+      case 'room':
+        success = currentFloorPlan.deleteRoom(this.selectedElementId);
+        break;
+      case 'door':
+        console.log('[DOOR] Attempting to delete door from FloorPlan model...');
+        console.log(
+          '[DOOR] Current openings in FloorPlan:',
+          currentFloorPlan.openings.length
+        );
+        success = currentFloorPlan.deleteOpening(this.selectedElementId);
+        console.log('[DOOR] Delete result:', success);
+        console.log(
+          '[DOOR] Remaining openings in FloorPlan:',
+          currentFloorPlan.openings.length
+        );
+        if (success && this.data?.openings) {
+          const doorIndex = this.data.openings.findIndex(
+            (o) =>
+              o.id === this.selectedElementId ||
+              o.identifier === this.selectedElementId
+          );
+          if (doorIndex > -1) {
+            this.data.openings.splice(doorIndex, 1);
+            console.log(
+              '[DOOR] Door removed from viewer data. Remaining:',
+              this.data.openings.length
+            );
+          }
+        }
+        break;
+      case 'stair':
+        success = currentFloorPlan.deleteStair(this.selectedElementId);
+        break;
+    }
+
+    if (success) {
+      // Clear selection
+      this.selectedElementId = null;
+      this.selectedElementType = null;
+
+      // Re-render
+      const flattenedData =
+        currentFloorPlan.getFlattenedActiveElementsForViewer();
+
+      console.log('🔄 Flattened data after deletion:', {
+        openingsCount: flattenedData.openings?.length,
+        doorsCount: flattenedData.doors?.length,
+      });
+
+      this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
+      this.render(true);
+
+      // Emit selection changed event
+      this.eventBus.emit('selection-changed', {
+        elementId: null,
+        elementType: null,
+      });
+    } else {
+      console.error('[DELETE] Failed to delete element');
+    }
+
+    return success;
+  }
+
+  /**
+   * Setup event listeners for element selection
+   */
+  private setupSelectionListeners(): void {
+    this.eventBus.on('room-selection-changed', (selectedRoomIds: string[]) => {
+      if (selectedRoomIds.length > 0) {
+        this.selectedElementId = selectedRoomIds[0];
+        this.selectedElementType = 'room';
+        this.eventBus.emit('selection-changed', {
+          elementId: selectedRoomIds[0],
+          elementType: 'room',
+        });
+      } else {
+        this.selectedElementId = null;
+        this.selectedElementType = null;
+        this.eventBus.emit('selection-changed', {
+          elementId: null,
+          elementType: null,
+        });
+      }
+    });
+
+    // Listen for stair selection
+    this.eventBus.on('stair-selected', (stairId: string) => {
+      this.selectedElementId = stairId;
+      this.selectedElementType = 'stair';
+      this.eventBus.emit('selection-changed', {
+        elementId: stairId,
+        elementType: 'stair',
+      });
+    });
+
+    // Listen for door selection
+    this.eventBus.on('door-selected', (payload: any) => {
+      this.selectedElementId = payload.doorId;
+      this.selectedElementType = 'door';
+      this.eventBus.emit('selection-changed', {
+        elementId: payload.doorId,
+        elementType: 'door',
+      });
+    });
+
+    // Listen for door deselection
+    this.eventBus.on('door-deselected', (payload: any) => {
+      console.log('[DOOR] Door deselected:', payload.doorId);
+      this.selectedElementId = null;
+      this.selectedElementType = null;
+      this.eventBus.emit('selection-changed', {
+        elementId: null,
+        elementType: null,
+      });
+    });
+    this.eventBus.on(
+      'door-position-changed',
+      (payload: { doorId: string; x: number; y: number }) => {
+        console.log('[DOOR] Door position changed:', payload);
+
+        // Update the door position in FloorPlan model if needed
+        if (this.floorPlan) {
+          const opening = this.floorPlan.openings.find(
+            (o) =>
+              o.id === payload.doorId ||
+              (o as any).identifier === payload.doorId
+          );
+
+          if (opening) {
+            // Store the position in the opening's data
+            (opening as any).x = payload.x;
+            (opening as any).y = payload.y;
+            console.log('[DOOR] Door position updated in FloorPlan model');
+          }
+        }
+
+        // The position is already updated in this.data.openings by OpeningRenderer
+        // So we don't need to do anything else here
+      }
+    );
+    // Listen for stage click (deselect)
+    if (this.stage) {
+      this.stage.on('click', (e) => {
+        // Only deselect if clicking on empty space (stage itself)
+        if (e.target === this.stage) {
+          this.selectedElementId = null;
+          this.selectedElementType = null;
+          this.eventBus.emit('selection-changed', {
+            elementId: null,
+            elementType: null,
+          });
+        }
+      });
+    }
   }
 }
 
