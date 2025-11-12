@@ -132,6 +132,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.drawSingleRoom(room);
       }
     });
+    
     this.selectedIds.forEach((roomId) => this._applyHighlight(roomId));
     this.konvaGroup.getLayer()?.batchDraw();
   }
