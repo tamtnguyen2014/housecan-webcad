@@ -545,11 +545,11 @@ const Page2D = () => {
             (opening as any).width = payload.width;
             // Update raw dimensions if they exist
             if ((opening as any)._rawDimensions) {
-              (opening as any)._rawDimensions.d1 = payload.width/100;
+              (opening as any)._rawDimensions.d1 = payload.width;
             }
             // Update dimensions array if it exists
             if ((opening as any).dimensions) {
-              (opening as any).dimensions[0] = payload.width/100;
+              (opening as any).dimensions[0] = payload.width;
             }
           }
 
