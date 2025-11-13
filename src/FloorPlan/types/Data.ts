@@ -22,6 +22,7 @@ export interface FlattenedData {
     transform: number[];
     walls: Wall[];
     zIndex?: number; // Thêm zIndex để hỗ trợ layering
+    areaSquareMeters?: number;
   }[];
 }
 

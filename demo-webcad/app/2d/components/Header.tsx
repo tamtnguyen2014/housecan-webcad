@@ -21,27 +21,6 @@ const Header = () => {
 
   const eventBus = EventBus.getInstance();
 
-  // Listen for sync request (khi RoomRenderer được tạo lại)
-  useEffect(() => {
-    const handleSyncSnapState = () => {
-      // Emit snap state - MUST be emitted first to ensure RoomRenderer receives correct state
-      eventBus.emit('snap-state-changed', isSnapActive);
-
-      // Emit snap value as fraction (e.g., "1/2", "1/4") - SnapManager expects fraction, not mm value
-      eventBus.emit('snap-value-changed', form.snapSize);
-
-      // Emit grid module
-      const gridModule = parseInt(form.gridSize) || 0;
-      eventBus.emit('grid-module-changed', gridModule);
-    };
-
-    eventBus.on('sync-snap-state', handleSyncSnapState);
-    
-    return () => {
-      eventBus.off('sync-snap-state', handleSyncSnapState);
-    };
-  }, [isSnapActive, form.snapSize, form.gridSize, eventBus]);
-
   // Normalize grid size value: làm tròn về bội của 5mm và giới hạn trong range 900-1200mm
   const normalizeGridSize = (value: string): number => {
     const numValue = parseInt(value) || 0;
@@ -72,11 +51,6 @@ const Header = () => {
     
     if (normalizedValue > 0) {
       setForm((prevForm) => {
-        // Reset snapSize về giá trị mặc định khi gridSize thay đổi
-        eventBus.emit('snap-value-changed', defaultSnapSize);
-        eventBus.emit('grid-module-changed', normalizedValue);
-        console.log('Grid module changed to:', normalizedValue, 'mm');
-        
         return {
           ...prevForm,
           gridSize: normalizedValue.toString(),
@@ -102,10 +76,37 @@ const Header = () => {
   const toggleSnap = () => {
     const newSnapState = !isSnapActive;
     setIsSnapActive(newSnapState);
-    eventBus.emit('snap-state-changed', newSnapState);
-    console.log('✓ [Header] Snap state changed to:', newSnapState ? 'ACTIVE' : 'INACTIVE');
-    console.log('[Header] Current snap active state:', newSnapState);
   };
+
+  // Đồng bộ state -> EventBus sau khi render
+  useEffect(() => {
+    eventBus.emit('snap-state-changed', isSnapActive);
+  }, [eventBus, isSnapActive]);
+
+  useEffect(() => {
+    eventBus.emit('snap-value-changed', form.snapSize);
+  }, [eventBus, form.snapSize]);
+
+  useEffect(() => {
+    const gridModule = parseInt(form.gridSize) || 0;
+    eventBus.emit('grid-module-changed', gridModule);
+    console.log('Grid module changed to:', gridModule, 'mm');
+  }, [eventBus, form.gridSize]);
+
+  // Lắng nghe sync-snap-state sau khi các effect đã đăng ký
+  useEffect(() => {
+    const handleSyncSnapState = () => {
+      eventBus.emit('snap-state-changed', isSnapActive);
+      eventBus.emit('snap-value-changed', form.snapSize);
+      const gridModule = parseInt(form.gridSize) || 0;
+      eventBus.emit('grid-module-changed', gridModule);
+    };
+
+    eventBus.on('sync-snap-state', handleSyncSnapState);
+    return () => {
+      eventBus.off('sync-snap-state', handleSyncSnapState);
+    };
+  }, [eventBus, isSnapActive, form.snapSize, form.gridSize]);
 
   return (
     <div>

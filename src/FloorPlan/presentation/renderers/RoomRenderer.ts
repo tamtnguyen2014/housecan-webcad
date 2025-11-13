@@ -88,9 +88,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
-      this.gridModule = module; // Cập nhật gridModule động
-      this.snapManager.setGridModule(module);
+      this.setGridModule(module);
     });
+  }
+  public setGridModule(module: number): void {
+    this.gridModule = module;
+    this.snapManager.setGridModule(module);
+    this.data.forEach((room) => this._updateRoomArea(room));
+    const layer = this.konvaGroup.getLayer();
+    if (layer) {
+      layer.batchDraw();
+    }
   }
 
   protected getType(): string {
@@ -124,6 +132,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.drawSingleRoom(room);
       }
     });
+    
     this.selectedIds.forEach((roomId) => this._applyHighlight(roomId));
     this.konvaGroup.getLayer()?.batchDraw();
   }
@@ -186,6 +195,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       draggable: true,
     });
 
+    this._updateRoomArea(room);
+
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
@@ -206,10 +217,18 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const center: Point[] = [{ x: room.center.x, y: room.center.y }];
     const centerTransform = this._applyTransform(center, room.transform);
+    const areaSquareMeters =
+      room.areaSquareMeters ??
+      this._calculateArea(room.polygon) / 1_000_000;
+    const labelLines = [room.name || 'Room'];
+    if (areaSquareMeters > 0) {
+      labelLines.push(`${areaSquareMeters.toFixed(2)} m²`);
+    }
+    const labelText = labelLines.join('\n');
     const label = new Konva.Text({
       x: centerTransform[0].x,
       y: centerTransform[0].y,
-      text: room.name || 'Room',
+      text: labelText,
       fontSize: 14 / this.scale,
       fontFamily: 'Arial',
       fill: '#333',
@@ -217,9 +236,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       verticalAlign: 'middle',
       listening: false,
       scaleY: -1,
-      offsetX: ((room.name || 'Room').length * (14 / 4)) / this.scale,
-      offsetY: 7 / this.scale,
+      lineHeight: 1.1,
     });
+    label.offsetX(label.width() / 2);
+    label.offsetY(label.height() / 2);
     roomContainerGroup.add(label);
     roomContainerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleRoomClick(e, room)
@@ -510,6 +530,30 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     return Math.abs(area) / 2;
   }
 
+  private _calculateAreaSquareMetersFromPolygon(polygon: Point[]): number {
+    const areaSquareUnits = this._calculateArea(polygon);
+    const gridModuleMm = this.gridModule || ViewerConfig.GRID.DEFAULT_MODULE;
+    console.log('[ROOM AREA] Grid module mm:', gridModuleMm);
+    console.log('[ROOM AREA] Area square units:', areaSquareUnits);
+    const areaSquareMm = areaSquareUnits * gridModuleMm * gridModuleMm;
+    console.log('[ROOM AREA] Raw area (grid^2):', areaSquareUnits);
+    console.log('[ROOM AREA] Raw area (mm^2):', areaSquareMm);
+    const areaSquareMeters = areaSquareMm / 1_000_000;
+    console.log('[ROOM AREA] Converted area (m^2):', areaSquareMeters);
+    return Number.isFinite(areaSquareMeters) ? areaSquareMeters : 0;
+  }
+
+  private _updateRoomArea(room: RoomData): void {
+    const area = this._calculateAreaSquareMetersFromPolygon(room.polygon);
+    room.areaSquareMeters = area;
+    if (this.floorPlan) {
+      const modelRoom = this.floorPlan.getRoomById(room.id);
+      if (modelRoom) {
+        modelRoom.areaSquareMeters = area;
+      }
+    }
+  }
+
   // Helper method để tính bounding box
   private _getRoomBounds(polygon: Point[]): {
     minX: number;
@@ -754,6 +798,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData.polygon = newLocalPolygon;
     roomData.center = newLocalCenter;
     roomData.transform = newTransform;
+    roomData.areaSquareMeters =
+      this._calculateAreaSquareMetersFromPolygon(roomData.polygon);
 
     // Reset the group's transform properties
     konvaGroup.scaleX(1);
@@ -952,6 +998,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Update the room polygon point with local coordinates
     room.polygon[nodeIndex] = { x: localX, y: localY };
+    this._updateRoomArea(room);
 
     // === AUTO-SNAP ADJACENT NODES ===
     // Các node liền kề sẽ luôn snap theo node hiện tại (không cần điều kiện khoảng cách)
@@ -1096,6 +1143,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Final update to room polygon with local coordinates
     room.polygon[nodeIndex] = { x: localX, y: localY };
+    this._updateRoomArea(room);
 
     // Recalculate room center in local coordinates
     const newBbox = this._getPolygonBbox(room.polygon);

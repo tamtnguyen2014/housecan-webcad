@@ -4,6 +4,7 @@ import { MathUtils } from '../../utils/MathUtils';
 import { FurnitureData } from './FurnitureRenderer';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { EventBus } from '../../core/EventBus';
+import * as THREE from 'three';
 
 export class DoorRenderer {
   static handleDragStart(e: Konva.KonvaEventObject<DragEvent>): void {
@@ -124,38 +125,9 @@ export class DoorRenderer {
    * @returns ID của room chứa opening hoặc null
    */
   static findRoomContainingPoint(pointX: number, pointY: number, floorPlan: FloorPlan): string | null {
-    if (!floorPlan) return null
-
-    // Duyệt qua tất cả các rooms (ưu tiên active rooms)
-    for (const room of floorPlan.rooms) {
-      if (room.status !== 'active' || !room.floors[0]) continue
-
-      const roomPolygon = room.displayPolygon
-      const roomTransform = room.floors[0].transform.toArray()
-      const transformData = MathUtils.extractTransformData(roomTransform)
-
-      // Áp dụng transform để chuyển polygon sang world coordinates
-      const transformedPolygon = roomPolygon.map((p: THREE.Vector2) => {
-        const radians = (transformData.rotation * Math.PI) / 180
-        const cos = Math.cos(radians)
-        const sin = Math.sin(radians)
-
-        const rotatedX = p.x * cos - p.y * sin
-        const rotatedY = p.x * sin + p.y * cos
-
-        return {
-          x: rotatedX + transformData.posX,
-          y: rotatedY + transformData.posZ
-        }
-      })
-
-      // Kiểm tra điểm có nằm trong polygon không
-      if (MathUtils.isPointInPolygonPoints(pointX, pointY, transformedPolygon)) {
-        return room.id
-      }
-    }
-
-    return null
+    if (!floorPlan) return null;
+    const room = floorPlan.findRoomContainingPoint(pointX, pointY);
+    return room ? room.id : null;
   }
 
   static handleDragEnd(e: Konva.KonvaEventObject<DragEvent>, furnitureData: FurnitureData[], floorPlan: FloorPlan, snapThreshold: number, eventBus: EventBus ): void {

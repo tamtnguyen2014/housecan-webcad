@@ -42,8 +42,8 @@ function create_door_western_single_hinged_group(
 ): void {
   // Create rect
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     width: width,
     height: height,
     fill: 'rgba(255,0,0,0.2)',
@@ -56,8 +56,8 @@ function create_door_western_single_hinged_group(
 
   // Single door: one arc
   const doorArc = new Konva.Arc({
-    x: width,
-    y: 0,
+    x: width - width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width,
     angle: 90,
@@ -78,8 +78,8 @@ function create_door_western_double_hinged_group(
 ): void {
   // Create rect
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     width: width,
     height: height,
     fill: 'rgba(255,0,0,0.2)',
@@ -92,8 +92,8 @@ function create_door_western_double_hinged_group(
 
   // Double door: two arcs
   const doorArc1 = new Konva.Arc({
-    x: width,
-    y: 0,
+    x: width - width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width / 2,
     angle: 90,
@@ -103,8 +103,8 @@ function create_door_western_double_hinged_group(
     listening: true,
   });
   const doorArc2 = new Konva.Arc({
-    x: 0,
-    y: 0,
+    x: -width / 2,
+    y: -height / 2,
     innerRadius: 0,
     outerRadius: width / 2,
     angle: 270,
@@ -220,9 +220,11 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
     listening: true,
   });
   const strokeWidth = 2;
+  const centerX = size / 2;
+  const centerY = size / 2;
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -centerX,
+    y: -centerY,
     width: size,
     height: size,
     fill: 'rgba(200,200,200,0.3)',
@@ -232,20 +234,18 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
     name: 'pillar-rect',
   });
   group.add(rect);
-  const centerX = size / 2,
-    centerY = size / 2;
   const crossLength = size * 0.6,
     crossThickness = size * 0.1;
   const horizontalLine = new Konva.Line({
     points: [
-      centerX - crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY - crossThickness / 2,
-      centerX + crossLength / 2,
-      centerY + crossThickness / 2,
-      centerX - crossLength / 2,
-      centerY + crossThickness / 2,
+      - crossLength / 2,
+      - crossThickness / 2,
+      crossLength / 2,
+      - crossThickness / 2,
+       crossLength / 2,
+       crossThickness / 2,
+      - crossLength / 2,
+       crossThickness / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -256,14 +256,14 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
   });
   const verticalLine = new Konva.Line({
     points: [
-      centerX - crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY - crossLength / 2,
-      centerX + crossThickness / 2,
-      centerY + crossLength / 2,
-      centerX - crossThickness / 2,
-      centerY + crossLength / 2,
+       - crossThickness / 2,
+       - crossLength / 2,
+       crossThickness / 2,
+       - crossLength / 2,
+       crossThickness / 2,
+       crossLength / 2,
+      - crossThickness / 2,
+       crossLength / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -290,9 +290,11 @@ export function createBimGroup(options: BimGroupOptions): Konva.Group {
     listening: true,
   });
   const strokeWidth = 2;
+  const centerX = width / 2;
+  const centerY = height / 2;
   const rect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -centerX,
+    y: -centerY,
     width: width,
     height: height,
     fill: 'rgba(200,200,200,0.3)',
@@ -305,14 +307,14 @@ export function createBimGroup(options: BimGroupOptions): Konva.Group {
   const linePadding = height / 4;
   const lineStrokeWidth = strokeWidth * 1.5;
   const topLine = new Konva.Line({
-    points: [0, linePadding, width, linePadding],
+    points: [-centerX, linePadding - centerY, centerX, linePadding - centerY],
     stroke: '#9ca3af',
     strokeWidth: lineStrokeWidth,
     listening: true,
     name: 'bim-line-top',
   });
   const bottomLine = new Konva.Line({
-    points: [0, height - linePadding, width, height - linePadding],
+    points: [-centerX, height - linePadding - centerY, centerX, height - linePadding - centerY],
     stroke: '#9ca3af',
     strokeWidth: lineStrokeWidth,
     listening: true,
@@ -354,8 +356,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const baseWidth = width !== undefined && width > 0 ? width : defaultWidth;
   const baseHeight = height !== undefined && height > 0 ? height : defaultHeight;
   const tempRect = new Konva.Rect({
-    x: 0,
-    y: 0,
+    x: -baseWidth / 2,
+    y: -baseHeight / 2,
     width: baseWidth,
     height: baseHeight,
     fill: undefined, // Transparent
@@ -372,8 +374,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
     const img = new Image();
     img.onload = () => {
       const backgroundRect = new Konva.Rect({
-        x: 0,
-        y: 0,
+        x: -baseWidth / 2,
+        y: -baseHeight / 2,
         width: baseWidth,
         height: baseHeight,
         fill: undefined, // Transparent background
@@ -386,8 +388,8 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 
       // Create image with actual dimensions
       const stairImage = new Konva.Image({
-        x: 0,
-        y: 0,
+        x: -baseWidth / 2,
+        y: -baseHeight / 2,
         width: baseWidth,
         height: baseHeight,
         image: img,

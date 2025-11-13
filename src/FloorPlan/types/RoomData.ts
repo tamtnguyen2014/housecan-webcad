@@ -27,6 +27,7 @@ export interface RoomData extends IBaseData {
   transform: number[];
   walls: Wall[];
   zIndex?: number;
+  areaSquareMeters?: number;
 }
 
 export interface RawRoomData {

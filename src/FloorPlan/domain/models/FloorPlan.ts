@@ -33,10 +33,15 @@ export class FloorPlan {
   static fromJson(jsonData: JsonData): FloorPlan {
     const plan = new FloorPlan();
     plan.version = jsonData.version;
-    const floor = jsonData.rooms ? jsonData.rooms[0].floors[0] : null;
-    const rotation = MathUtils.getRotationFromMatrix(floor.transform);
+    console.log('[FROM JSON] jsonData:', jsonData.rooms);
     plan.rooms = jsonData.rooms
       ? jsonData.rooms.map((roomData, idx) => {
+          // Tính rotation từ transform của floor của chính room này
+          const floor = roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+          const rotation = floor && floor.transform
+            ? MathUtils.getRotationFromMatrix(floor.transform)
+            : 0;
+          console.log(`[FROM JSON] Room ${idx} rotation:`, rotation, 'from floor:', floor);
           return new Room(roomData, rotation);
         })
       : [];
@@ -45,6 +50,50 @@ export class FloorPlan {
 
   getRoomById(roomId: string): Room | undefined {
     return this.rooms.find((r) => r.id === roomId);
+  }
+
+  /**
+   * Find the active room that contains the given world position (stage coordinates)
+   * @param pointX - X coordinate in stage/world space
+   * @param pointY - Y coordinate in stage/world space
+   * @returns Room instance containing the point or null if outside any room
+   */
+  findRoomContainingPoint(pointX: number, pointY: number): Room | null {
+    for (const room of this.rooms) {
+      if (room.status !== 'active' || !room.floors[0]) continue;
+
+      const roomPolygon = room.displayPolygon;
+      const roomTransform = room.floors[0].transform.toArray();
+      const transformData = MathUtils.extractTransformData(roomTransform);
+      console.log('[FIND ROOM] checking room:', {
+        roomId: room.id,
+        roomName: room.name,
+        point: { x: pointX, y: pointY },
+        transformData,
+      });
+
+      const transformedPolygon = roomPolygon.map((p: THREE.Vector2) => {
+        const radians = (transformData.rotation * Math.PI) / 180;
+        const cos = Math.cos(radians);
+        const sin = Math.sin(radians);
+
+        const rotatedX = p.x * cos - p.y * sin;
+        const rotatedY = p.x * sin + p.y * cos;
+
+        return {
+          x: rotatedX + transformData.posX,
+          y: rotatedY + transformData.posZ,
+        };
+      });
+
+      if (
+        MathUtils.isPointInPolygonPoints(pointX, pointY, transformedPolygon)
+      ) {
+        return room;
+      }
+    }
+
+    return null;
   }
 
   mergeRooms(
@@ -537,13 +586,15 @@ export class FloorPlan {
                     (o as any)._rawDimensions.d3,
                   ]
                 : [0, 0, 0];
+            const finalWidth = Math.max((dimensions[0] * 100) / 100, 10);
+                // const finalDepth = Math.max(ViewerConfig.WALL.THICKNESS / 100, 2)
             flattenedData.furniture.push({
               ...o,
               type: 'door',
               transform:
                 o.transform?.toArray() || new THREE.Matrix4().toArray(),
               id: o.id || (o as any).identifier,
-              x: (o as any).x || transformData.posX + 20, //+finalWidth,
+              x: (o as any).x || transformData.posX - finalWidth / 2, 
               y: (o as any).y || transformData.posZ,
               width: dimensions[0],
               height: dimensions[2]*10, 
@@ -575,6 +626,7 @@ export class FloorPlan {
             room.floors[0]?.transform.toArray() ||
             new THREE.Matrix4().toArray(),
           walls: room.walls,
+          areaSquareMeters: room.getAreaSquareMeters(),
         });
       }
     });
