@@ -537,8 +537,6 @@ export class FloorPlan {
                     (o as any)._rawDimensions.d3,
                   ]
                 : [0, 0, 0];
-                
-            console.log("dimension:", dimensions)
             flattenedData.furniture.push({
               ...o,
               type: 'door',
@@ -547,8 +545,8 @@ export class FloorPlan {
               id: o.id || (o as any).identifier,
               x: (o as any).x || transformData.posX + 20, //+finalWidth,
               y: (o as any).y || transformData.posZ,
-              width: dimensions[0] * 100,
-              height: dimensions[2] * 1000, 
+              width: dimensions[0],
+              height: dimensions[2]*10, 
               name: (o as any).name || "洋-片開戸",
               doorType: (o as any).doorType || "door_western_single_hinged",
               roomId: room.id || null,

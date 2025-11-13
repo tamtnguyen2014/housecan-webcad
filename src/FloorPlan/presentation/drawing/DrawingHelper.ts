@@ -16,9 +16,9 @@ export interface StairType {
 }
 
 export const DOOR_DIMENSIONS = {
-  single: { width: 50, height: 10 },
-  double: { width: 100, height: 10 },
-  default: { width: 50, height: 10 },
+  single: { width: 0.5, height: 0.1 },   
+  double: { width: 1.0, height: 0.1 },   
+  default: { width: 0.5, height: 0.1 }, 
 };
 
 export function getDoorDimensions(doorType: DoorType): {
@@ -173,6 +173,7 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
   });
 
   const strokeWidth = 2;
+  console.log(options)
 
   // Check door type and call appropriate function
   switch (type) {

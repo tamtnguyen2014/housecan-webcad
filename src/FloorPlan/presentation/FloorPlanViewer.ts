@@ -1217,8 +1217,8 @@ export class FloorPlanViewer {
     const previewGroup = createGroup({
       x: 0,
       y: 0,
-      width: cfg.width,
-      height: cfg.height,
+      width: cfg.width*100,
+      height: cfg.height*100,
       type: 'door',
       doorType: cfg.doorType,
       scale: undefined,

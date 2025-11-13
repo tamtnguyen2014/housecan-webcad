@@ -311,8 +311,8 @@ export class FurnitureRenderer {
 
       case 'door': {
         const doorData = furnitureData as FurnitureData;
-        const width = doorData.width || 50;
-        const height = doorData.height || 10;
+        const width = (doorData.width || 0.5) * this.scale;   // 0.5m * 100 = 50px
+        const height = (doorData.height || 0.1) * this.scale;
         const doorType =
           (doorData as any).doorType || 'door_western_single_hinged';
         group = createDoorGroup({
@@ -563,13 +563,13 @@ export class FurnitureRenderer {
     if (door) {
     
 
-      door.width = newLocalWidth;
+      door.width = newLocalWidth/this.scale;
       if ((door as any)._rawDimensions) {
-        (door as any)._rawDimensions.d1 = newLocalWidth/100;
+        (door as any)._rawDimensions.d1 = newLocalWidth;
         
       }
       if ((door as any).dimensions) {
-        (door as any).dimensions[0] = newLocalWidth/100;
+        (door as any).dimensions[0] = newLocalWidth;
       }
 
       
@@ -598,7 +598,7 @@ export class FurnitureRenderer {
     this.eventBus.emit('furniture-resized', {
       id: doorId,
       type: 'door',
-      width: newLocalWidth,
+      width: newLocalWidth/100,
       furnitureData: door, 
     });
 
