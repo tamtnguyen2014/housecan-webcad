@@ -552,6 +552,10 @@ const Page2D = () => {
               (opening as any).dimensions[0] = payload.width;
             }
           }
+          if (payload.furnitureData) {
+            (opening as any).x = payload.furnitureData.x;
+            (opening as any).y = payload.furnitureData.y;
+          }
 
           console.log('🔧 [PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
             id: payload.id,
@@ -631,7 +635,7 @@ const Page2D = () => {
 
     // Handle furniture selection (unified for all furniture types)
     // Giống room-selection-changed của room
-    const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
+    const handleFurnitureSelected = (payload: { id: string | null; type: string | null , data: any | null}) => {
       console.log('Furniture selected:', payload);
       
       // Clear selection if id is null (when clicking outside)

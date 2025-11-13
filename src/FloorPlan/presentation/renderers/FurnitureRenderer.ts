@@ -472,60 +472,15 @@ export class FurnitureRenderer {
             enabledAnchors: ['middle-left', 'middle-right'],
           };
           this.transformer = new Konva.Transformer(transformerConfig);
-          
           this.transformer.on('transform', () => {
-            this.transformer?.resizeEnabled(false);
-            const currentScaleX = rect.scaleX();
-            if (currentScaleX < 0) {
-              rect.scaleX(0.01);
-              return;
-            }
-
-            const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
-            const baseWidth = rect.width();
-            const newWidth = baseWidth * Math.abs(currentScaleX);
-
-            // Get rect's actual position after transformation
-            // When dragging middle-left, rect.x() changes as it expands left
-            const rectX = rect.x();
-            const rectRightEdgeX = rectX + newWidth;
-
-            const arc = rect.getAttr('arcRef') as Konva.Arc;
-            if (arc) {
-              if (isSmallCoordSystem) {
-                arc.outerRadius(newWidth - 0.02);
-                arc.x(rectRightEdgeX + 0.02);
-              } else {
-                arc.outerRadius(newWidth);
-                arc.x(rectRightEdgeX);
-              }
-            }
-
-            const arc1 = rect.getAttr('arcRef1') as Konva.Arc;
-            if (arc1) {
-              const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
-              const halfWidth = newWidth / 2;
-              if (isSmallCoordSystem) {
-                arc1.outerRadius(halfWidth - 0.01);
-                arc1.x(rectRightEdgeX + 0.01);
-                arc2.outerRadius(halfWidth - 0.01);
-                arc2.x(rectX + 0.01);
-              } else {
-                // UI door coordinate system
-                arc1.outerRadius(halfWidth);
-                arc1.x(rectRightEdgeX);
-                arc2.outerRadius(halfWidth);
-                arc2.x(rectX);
-              }
-            }
-            
+            this.handleDoorResize(rect,furnitureId);
           });
 
           // Add transformend event to persist size changes for doors
           this.transformer.on('transformend', () => {
             this.handleDoorResizeEnd(rect, furnitureId);
           });
-
+          
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         } else {
@@ -552,7 +507,7 @@ export class FurnitureRenderer {
               furnitureType
             );
           });
-
+          
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         }
@@ -568,7 +523,73 @@ export class FurnitureRenderer {
       this.transformer = null;
     }
   }
+  private handleDoorResize(rect: Konva.Rect, doorId: string): void {
+    const doorInData = this.furniture.find(
+      (f) => (f.identifier || f.id) === doorId
+    );
+    if (!doorInData) {
+      return;
+    }
+    
+    this.transformer?.resizeEnabled(false);
+    const currentScaleX = rect.scaleX();
+    if (currentScaleX < 0) {
+      rect.scaleX(0.01);
+      return;
+    }
+    
+    const baseWidth = rect.width();
+    const newWidth = baseWidth * Math.abs(currentScaleX);
+    console.log("width after resize", newWidth, currentScaleX)
+    // Get rect's actual position after transformation
+    // When dragging middle-left, rect.x() changes as it expands left
+    const rectX = rect.x();
+    const rectRightEdgeX = rectX + newWidth;
 
+    const arc = rect.getAttr('arcRef') as Konva.Arc;
+    if (arc) {
+      arc.outerRadius(newWidth);
+      arc.x(rectRightEdgeX);
+    }
+
+    const arc1 = rect.getAttr('arcRef1') as Konva.Arc;
+    if (arc1) {
+      const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
+      const halfWidth = newWidth / 2;
+      arc1.outerRadius(halfWidth);
+      arc1.x(rectRightEdgeX);
+      arc2.outerRadius(halfWidth);
+      arc2.x(rectX);
+    }
+  }
+  private _calculateNewPosition(baseWidth: number, newLocalWidth: number, x: number, y: number, isRight: boolean): { newX: number, newY: number } {
+    // Calculate the width difference
+    const widthDelta = newLocalWidth - baseWidth;
+    
+    // Important: The door rect is centered on the group origin (0,0)
+    // rect.x = -width/2, rect.y = -height/2
+    // So the group position represents the CENTER of the door
+    
+    // When resizing from the right anchor (middle-right):
+    // - The door expands/shrinks to the right
+    // - The center needs to shift right by half the width change
+    // - This keeps the left edge in place
+    if (isRight) {
+      return { 
+        newX: x + widthDelta / 2, 
+        newY: y 
+      };
+    }
+    
+    // When resizing from the left anchor (middle-left):
+    // - The door expands/shrinks to the left
+    // - The center needs to shift left by half the width change
+    // - This keeps the right edge in place
+    return {
+      newX: x - widthDelta / 2,
+      newY: y
+    };
+  }
   private handleDoorResizeEnd(rect: Konva.Rect, doorId: string): void {
     const currentScaleX = rect.scaleX();
 
@@ -581,10 +602,15 @@ export class FurnitureRenderer {
       return;
     }
 
+    // Get which anchor is being used for resizing
+    const activeAnchor = this.transformer?.getActiveAnchor();
+    const isRight=activeAnchor=='middle-right'? true : false;
+    console.log(isRight)
+    console.log("Active anchor:", activeAnchor); // Will be 'middle-left' or 'middle-right'
+
     const baseWidth = rect.width();
     const newLocalWidth = baseWidth * currentScaleX;
-
-
+    console.log("width after resize", newLocalWidth, "anchor:", activeAnchor)
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
     
     if (door) {
@@ -598,7 +624,12 @@ export class FurnitureRenderer {
       if ((door as any).dimensions) {
         (door as any).dimensions[0] = newLocalWidth;
       }
-
+      const doorGroup = rect.getParent() as Konva.Group;
+      const currentX=doorGroup.x() * 100;
+      const currentY=-doorGroup.y() * 100;
+      const {newX, newY} = this._calculateNewPosition(baseWidth, newLocalWidth, currentX, currentY, isRight);
+      door.x =  newX ;
+      door.y = newY;
       
     }
     
@@ -621,7 +652,6 @@ export class FurnitureRenderer {
       // Don't update arc positions - transform event already positioned them correctly
     }
 
-   
     this.eventBus.emit('furniture-resized', {
       id: doorId,
       type: 'door',
@@ -965,8 +995,7 @@ export class FurnitureRenderer {
 
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
-
-    // Update transformer when furniture is selected
+    
     if (itemId) {
       this.updateTransformer(itemId);
     }
@@ -975,6 +1004,7 @@ export class FurnitureRenderer {
     this.eventBus.emit('furniture-selected', {
       id: itemId,
       type: itemType,
+      data: furnitureData,
     });
     this.konvaGroup.getLayer()?.batchDraw();
   }
