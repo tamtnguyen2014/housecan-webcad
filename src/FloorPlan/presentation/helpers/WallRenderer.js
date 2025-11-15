@@ -532,6 +532,14 @@ export class WallRenderer {
         console.warn(`[WallRenderer] Phòng ${room.roomName} không có đủ điểm để vẽ polygon (cần >= 2 điểm)`);
         return;
       }
+      
+      // Debug: Log tọa độ polygon gốc
+      console.log(`[WallRenderer] Vẽ phòng ${room.roomName}:`, {
+        roomId: room.roomId,
+        polygonPoints: room.polygon,
+        polygonLength: room.polygon.length,
+      });
+      
       // Áp dụng rotation cho một số phòng cụ thể
       // bathroom và unidentified cần rotate -90 độ (quay trái 90 độ)
       // Rotation -90 độ: (x, y) -> (y, -x)
@@ -543,11 +551,17 @@ export class WallRenderer {
         });
       }
 
-      // Chuyển đổi polygon từ meters sang pixels
+      // KHÔNG SCALE: floorPlanGroup đã có scaleX và scaleY, nên tọa độ cần ở meters
+      // Chỉ flatten array, không nhân với SCALE
       const points = rotatedPolygon.flatMap((point) => [
-        point[0] * ViewerConfig.COMMON.SCALE,
-        point[1] * ViewerConfig.COMMON.SCALE,
+        point[0],
+        point[1],
       ]);
+      
+      // Debug: Log tọa độ (meters)
+      console.log(`[WallRenderer] Phòng ${room.roomName} tọa độ meters:`, {
+        pointsInMeters: points,
+      });
 
       // Tạo một Group riêng cho mỗi phòng để có thể di chuyển tất cả cùng nhau
       const roomGroup = new Konva.Group({
@@ -558,12 +572,16 @@ export class WallRenderer {
 
       // Vẽ phòng với Konva.Line - màu xanh dương như trước
       // Nếu có 2 điểm thì vẽ đường thẳng (closed: false), nếu >= 3 điểm thì đóng polygon
+      // strokeWidth và hitStrokeWidth cần chuyển sang meters
+      const strokeWidthMeters = 2 / ViewerConfig.COMMON.SCALE; // Chuyển 2 pixels sang meters
+      const hitStrokeWidthMeters = 20 / ViewerConfig.COMMON.SCALE; // Chuyển 20 pixels sang meters
+      
       const roomShape = new Konva.Line({
-        points: points,
+        points: points, // Tọa độ ở meters, không scale
         fill: room.polygon.length >= 3 ? '#e0f7fa' : undefined, // Màu nền phòng
         stroke: '#00bcd4', // Màu viền phòng xanh dương
-        strokeWidth: 2,
-        hitStrokeWidth: 20, // Tăng vùng clickable để dễ di chuyển (đặc biệt cho đường thẳng 2 điểm)
+        strokeWidth: strokeWidthMeters,
+        hitStrokeWidth: hitStrokeWidthMeters, // Tăng vùng clickable để dễ di chuyển (đặc biệt cho đường thẳng 2 điểm)
         closed: room.polygon.length >= 3, // Chỉ đóng khi có >= 3 điểm
         listening: true,
         name: `room-${room.roomId}`,
@@ -573,18 +591,20 @@ export class WallRenderer {
         roomGroup.add(roomShape);
         
         // Thêm invisible rectangle cho phòng có 2 điểm (đường thẳng) để tăng vùng clickable
+        // Tọa độ ở meters, cần scale offset (20 pixels) về meters
         if (room.polygon.length === 2) {
           const [p1, p2] = rotatedPolygon;
-          const minX = Math.min(p1[0], p2[0]) * ViewerConfig.COMMON.SCALE;
-          const maxX = Math.max(p1[0], p2[0]) * ViewerConfig.COMMON.SCALE;
-          const minY = Math.min(p1[1], p2[1]) * ViewerConfig.COMMON.SCALE;
-          const maxY = Math.max(p1[1], p2[1]) * ViewerConfig.COMMON.SCALE;
+          const minX = Math.min(p1[0], p2[0]);
+          const maxX = Math.max(p1[0], p2[0]);
+          const minY = Math.min(p1[1], p2[1]);
+          const maxY = Math.max(p1[1], p2[1]);
+          const offsetMeters = 20 / ViewerConfig.COMMON.SCALE; // Chuyển 20 pixels sang meters
           
           const hitArea = new Konva.Rect({
-            x: minX - 20,
-            y: minY - 20,
-            width: (maxX - minX) + 40,
-            height: (maxY - minY) + 40,
+            x: minX - offsetMeters,
+            y: minY - offsetMeters,
+            width: (maxX - minX) + 2 * offsetMeters,
+            height: (maxY - minY) + 2 * offsetMeters,
             fill: 'transparent',
             listening: true,
             name: `room-hitarea-${room.roomId}`,
@@ -593,21 +613,25 @@ export class WallRenderer {
         }
         
         // Tính toán trung tâm của polygon để vẽ tên phòng (từ rotatedPolygon)
+        // Tọa độ ở meters, không scale
         let centerX = 0;
         let centerY = 0;
         rotatedPolygon.forEach((point) => {
           centerX += point[0];
           centerY += point[1];
         });
-        centerX = (centerX / rotatedPolygon.length) * ViewerConfig.COMMON.SCALE;
-        centerY = (centerY / rotatedPolygon.length) * ViewerConfig.COMMON.SCALE;
+        centerX = centerX / rotatedPolygon.length;
+        centerY = centerY / rotatedPolygon.length;
         
         // Vẽ tên phòng
+        // FontSize cần chuyển sang meters
+        const labelFontSizeMeters = 16 / ViewerConfig.COMMON.SCALE; // Chuyển 16 pixels sang meters
+        
         const roomLabel = new Konva.Text({
-          x: centerX,
-          y: centerY,
+          x: centerX, // Tọa độ ở meters, không scale
+          y: centerY, // Tọa độ ở meters, không scale
           text: room.roomName,
-          fontSize: 16,
+          fontSize: labelFontSizeMeters,
           fontFamily: 'Arial',
           fill: '#0097a7',
           align: 'center',
@@ -639,30 +663,39 @@ export class WallRenderer {
                 [startX, startY] = [sx, sy]; // Không rotation
               }
               
+              // Radius và strokeWidth ở pixels, sẽ tự động scale bởi floorPlanGroup
+              // Nhưng cần chuyển sang meters để đúng kích thước
+              const radiusMeters = 5 / ViewerConfig.COMMON.SCALE; // Chuyển 5 pixels sang meters
+              const strokeWidthMeters = 2 / ViewerConfig.COMMON.SCALE; // Chuyển 2 pixels sang meters
+              
               const startCircle = new Konva.Circle({
-                x: startX * ViewerConfig.COMMON.SCALE,
-                y: startY * ViewerConfig.COMMON.SCALE,
-                radius: 5,
+                x: startX, // Tọa độ ở meters, không scale
+                y: startY, // Tọa độ ở meters, không scale
+                radius: radiusMeters,
                 fill: '#ff6b35', // Màu cam cho điểm start
                 stroke: '#ffffff',
-                strokeWidth: 2,
+                strokeWidth: strokeWidthMeters,
                 listening: false,
                 name: `wall-start-${room.roomId}-${index}`,
               });
               roomGroup.add(startCircle);
               
               // Vẽ label "S" cho điểm start
+              // FontSize cũng cần chuyển sang meters
+              const fontSizeMeters = 10 / ViewerConfig.COMMON.SCALE; // Chuyển 10 pixels sang meters
+              const offsetMeters = 3 / ViewerConfig.COMMON.SCALE; // Chuyển 3 pixels sang meters
+              
               const startLabel = new Konva.Text({
-                x: startX * ViewerConfig.COMMON.SCALE,
-                y: startY * ViewerConfig.COMMON.SCALE,
+                x: startX, // Tọa độ ở meters, không scale
+                y: startY, // Tọa độ ở meters, không scale
                 text: 'S',
-                fontSize: 10,
+                fontSize: fontSizeMeters,
                 fontFamily: 'Arial',
                 fill: '#ffffff',
                 align: 'center',
                 verticalAlign: 'middle',
-                offsetX: 3,
-                offsetY: 3,
+                offsetX: offsetMeters,
+                offsetY: offsetMeters,
                 listening: false,
                 name: `wall-start-label-${room.roomId}-${index}`,
               });
@@ -682,30 +715,39 @@ export class WallRenderer {
                 [endX, endY] = [ex, ey]; // Không rotation
               }
               
+              // Radius và strokeWidth ở pixels, sẽ tự động scale bởi floorPlanGroup
+              // Nhưng cần chuyển sang meters để đúng kích thước
+              const radiusMeters = 5 / ViewerConfig.COMMON.SCALE; // Chuyển 5 pixels sang meters
+              const strokeWidthMeters = 2 / ViewerConfig.COMMON.SCALE; // Chuyển 2 pixels sang meters
+              
               const endCircle = new Konva.Circle({
-                x: endX * ViewerConfig.COMMON.SCALE,
-                y: endY * ViewerConfig.COMMON.SCALE,
-                radius: 5,
+                x: endX, // Tọa độ ở meters, không scale
+                y: endY, // Tọa độ ở meters, không scale
+                radius: radiusMeters,
                 fill: '#4ecdc4', // Màu xanh lá cho điểm end
                 stroke: '#ffffff',
-                strokeWidth: 2,
+                strokeWidth: strokeWidthMeters,
                 listening: false,
                 name: `wall-end-${room.roomId}-${index}`,
               });
               roomGroup.add(endCircle);
               
               // Vẽ label "E" cho điểm end
+              // FontSize cũng cần chuyển sang meters
+              const fontSizeMeters = 10 / ViewerConfig.COMMON.SCALE; // Chuyển 10 pixels sang meters
+              const offsetMeters = 3 / ViewerConfig.COMMON.SCALE; // Chuyển 3 pixels sang meters
+              
               const endLabel = new Konva.Text({
-                x: endX * ViewerConfig.COMMON.SCALE,
-                y: endY * ViewerConfig.COMMON.SCALE,
+                x: endX, // Tọa độ ở meters, không scale
+                y: endY, // Tọa độ ở meters, không scale
                 text: 'E',
-                fontSize: 10,
+                fontSize: fontSizeMeters,
                 fontFamily: 'Arial',
                 fill: '#ffffff',
                 align: 'center',
                 verticalAlign: 'middle',
-                offsetX: 3,
-                offsetY: 3,
+                offsetX: offsetMeters,
+                offsetY: offsetMeters,
                 listening: false,
                 name: `wall-end-label-${room.roomId}-${index}`,
               });
