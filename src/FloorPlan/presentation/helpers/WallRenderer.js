@@ -222,9 +222,54 @@ export class WallRenderer {
     }
     // Thêm wall vào danh sách walls của room
     this.centerWallsByRoom.get(roomId).walls.push(centerWallData);
-  
-    // Trả về null vì không vẽ gì
-    const wallLine = null;
+
+    // Vẽ wall với thickness
+    // strokeWidth phải ở meters (sẽ được scale bởi floorPlanGroup)
+    const wallThicknessInMeters = thickness > 100 
+      ? thickness / 1000  // Nếu thickness > 100, có thể là mm, chuyển sang meters
+      : thickness;        // Nếu thickness < 100, có thể đã là meters
+    
+    // Vẽ đường thẳng nối startPoint và endPoint
+    const wallLine = new Konva.Line({
+      points: [startPointX, startPointY, endPointX, endPointY],
+      stroke: ViewerConfig.WALL.COLOR,
+      strokeWidth: wallThicknessInMeters || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE,
+      lineCap: 'square',
+      lineJoin: 'square',
+      closed: false,
+      listening: true,
+      name: 'transformWall',
+    });
+
+    this.group.add(wallLine);
+
+    // Vẽ điểm đậm ở startPoint
+    const startPointCircle = new Konva.Circle({
+      x: startPointX,
+      y: startPointY,
+      radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
+      fill: '#000000', // Màu đen đậm
+      stroke: '#000000',
+      strokeWidth: 0.02, // 0.02 meters = 2cm
+      listening: true,
+      name: 'wallStartPoint',
+    });
+
+    this.group.add(startPointCircle);
+
+    // Vẽ điểm đậm ở endPoint
+    const endPointCircle = new Konva.Circle({
+      x: endPointX,
+      y: endPointY,
+      radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
+      fill: '#000000', // Màu đen đậm
+      stroke: '#000000',
+      strokeWidth: 0.02, // 0.02 meters = 2cm
+      listening: true,
+      name: 'wallEndPoint',
+    });
+
+    this.group.add(endPointCircle);
 
     return wallLine;
   }
