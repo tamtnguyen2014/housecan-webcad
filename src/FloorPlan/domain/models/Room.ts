@@ -32,10 +32,66 @@ export class Room {
     this.rotation = rotation;
     this.walls = data.walls
       ? data.walls.map((w: any) => {
+          // ===== DEBUG: Log transform từ JSON trước khi rotate =====
+          const transformBeforeRotate = Array.isArray(w.transform) ? w.transform : (w.transform?.toArray ? w.transform.toArray() : []);
+          if (transformBeforeRotate.length >= 16) {
+            console.log('[Room] Transform từ JSON (trước rotate):', {
+              wallId: w.identifier || 'unknown',
+              roomName: this.name,
+              centerX: transformBeforeRotate[12],
+              centerZ: transformBeforeRotate[14],
+              transformArray: transformBeforeRotate
+            });
+          }
+          
+          // console.log('transform walls bf: ', w.transform);
           w.transform = MathUtils.rotateMatrix(w.transform, rotation);
-          return new Wall(w);
+          
+          // ===== DEBUG: Log transform sau khi rotate =====
+          if (Array.isArray(w.transform) && w.transform.length >= 16) {
+            console.log('[Room] Transform sau rotate:', {
+              wallId: w.identifier || 'unknown',
+              roomName: this.name,
+              centerX: w.transform[12],
+              centerZ: w.transform[14],
+              transformArray: w.transform
+            });
+          }
+          
+          // console.log('rotation data: ', rotation);
+          // console.log('transform walls after: ', w.transform);
+          // =====  Set parentIdentifier để Wall biết nó thuộc phòng nào =====
+          // Sử dụng room identifier từ data nếu có, hoặc dùng this.id sau khi được tạo
+          if (!w.parentIdentifier) {
+            // Nếu wall data không có parentIdentifier, sẽ được set sau khi room được tạo
+            // Tạm thời giữ nguyên, sẽ được cập nhật trong getFlattenedActiveElementsForViewer
+          }
+          const wall = new Wall(w);
+          
+          // ===== DEBUG: Log transform sau khi tạo Wall =====
+          if (wall.transform) {
+            const transformArray = wall.transform.toArray();
+            console.log('[Room] Transform sau khi tạo Wall:', {
+              wallId: wall.id,
+              roomName: this.name,
+              centerX: transformArray[12],
+              centerZ: transformArray[14],
+              transformType: wall.transform.constructor.name,
+              transformArray: transformArray
+            });
+          }
+          
+          return wall;
         })
       : [];
+    
+    // ===== Sau khi tạo room ID, cập nhật parentIdentifier cho tất cả walls =====
+    // Đảm bảo tất cả walls biết chúng thuộc phòng nào
+    this.walls.forEach((wall) => {
+      if (!wall.parentIdentifier) {
+        wall.parentIdentifier = this.id;
+      }
+    });
     this.doors = data.doors
       ? data.doors.map((d: any) => {
           d.transform = MathUtils.rotateMatrix(d.transform, rotation);
@@ -102,13 +158,35 @@ export class Room {
       // Calculate rotation angle
       const angle = Math.atan2(end.y - start.y, end.x - start.x);
 
+      // ===== DEBUG: Log trước khi tạo transform =====
+      console.log('[Room.createWallsFromPolygon] Trước khi tạo transform:', {
+        wallIndex: i,
+        start: { x: start.x, y: start.y },
+        end: { x: end.x, y: end.y },
+        centerX,
+        centerY,
+        length,
+        angle: (angle * 180) / Math.PI,
+        roomRotation: rotation
+      });
+
       // Create wall transform
+      // NOTE: makeRotationY() tạo rotation matrix và thay thế toàn bộ matrix,
+      // nên phải gọi makeRotationY() TRƯỚC setPosition()
       const wallTransform = new THREE.Matrix4();
-      wallTransform.setPosition(centerX, 0, centerY);
       wallTransform.makeRotationY(angle);
+      wallTransform.setPosition(centerX, 0, centerY);
 
       const wallTransformArray = new Array(16);
       wallTransform.toArray(wallTransformArray);
+
+      // ===== DEBUG: Log transform trước khi rotate =====
+      console.log('[Room.createWallsFromPolygon] Transform trước rotate:', {
+        wallIndex: i,
+        centerX: wallTransformArray[12],
+        centerZ: wallTransformArray[14],
+        transformArray: wallTransformArray
+      });
 
       // Apply room rotation to wall transform
       const rotatedTransform = MathUtils.rotateMatrix(
@@ -116,18 +194,39 @@ export class Room {
         rotation
       );
 
-      walls.push(
-        new Wall({
-          identifier: `wall_${Date.now()}_${i}`,
-          category: { wall: {} },
-          story: 'default',
-          parentIdentifier: undefined,
-          transform: rotatedTransform,
-          dimensions: [length, 3000, 200], // [length, height, thickness] as array
-          isVisible: true,
-          isDeleted: false,
-        })
-      );
+      // ===== DEBUG: Log transform sau khi rotate =====
+      console.log('[Room.createWallsFromPolygon] Transform sau rotate:', {
+        wallIndex: i,
+        centerX: rotatedTransform[12],
+        centerZ: rotatedTransform[14],
+        transformArray: rotatedTransform
+      });
+
+      const wall = new Wall({
+        identifier: `wall_${Date.now()}_${i}`,
+        category: { wall: {} },
+        story: 'default',
+        parentIdentifier: undefined,
+        transform: rotatedTransform,
+        dimensions: [length, 3000, 200], // [length, height, thickness] as array
+        isVisible: true,
+        isDeleted: false,
+      });
+
+      // ===== DEBUG: Log transform sau khi tạo Wall =====
+      if (wall.transform) {
+        const transformArrayAfterWall = wall.transform.toArray();
+        console.log('[Room.createWallsFromPolygon] Transform sau khi tạo Wall:', {
+          wallIndex: i,
+          wallId: wall.id,
+          centerX: transformArrayAfterWall[12],
+          centerZ: transformArrayAfterWall[14],
+          transformType: wall.transform.constructor.name,
+          transformArray: transformArrayAfterWall
+        });
+      }
+
+      walls.push(wall);
     }
 
     return walls;

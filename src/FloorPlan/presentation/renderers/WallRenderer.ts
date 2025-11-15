@@ -1,1 +1,5 @@
-export class WallRenderer {}
+// export class WallRenderer {
+//     constructor(data: WallData) {
+//         this.data = data;
+//     }
+// }

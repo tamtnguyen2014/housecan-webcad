@@ -75,10 +75,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.eventBus.on('snap-value-changed', (snapValue: string) => {
       this.currentSnapValue = snapValue;
       const numericValue = this.snapManager.parseSnapValue(snapValue);
-      console.log('[RoomRenderer] Snap value changed:', {
-        stringValue: snapValue,
-        parsedValue: numericValue,
-      });
+      // console.log('[RoomRenderer] Snap value changed:', {
+      //   stringValue: snapValue,
+      //   parsedValue: numericValue,
+      // });
       this.snapManager.setSnapValue(numericValue);
 
       // NOTE: We do NOT automatically re-snap all nodes when snap value changes
@@ -132,7 +132,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.drawSingleRoom(room);
       }
     });
-    
+
     this.selectedIds.forEach((roomId) => this._applyHighlight(roomId));
     this.konvaGroup.getLayer()?.batchDraw();
   }
@@ -183,9 +183,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     const colorFromName = roomColors[baseRoomName] || null;
-    console.log(
-      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
-    );
+    // console.log(
+    //   `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    // );
     return colorFromName;
   }
 
@@ -218,8 +218,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const center: Point[] = [{ x: room.center.x, y: room.center.y }];
     const centerTransform = this._applyTransform(center, room.transform);
     const areaSquareMeters =
-      room.areaSquareMeters ??
-      this._calculateArea(room.polygon) / 1_000_000;
+      room.areaSquareMeters ?? this._calculateArea(room.polygon) / 1_000_000;
     const labelLines = [room.name || 'Room'];
     if (areaSquareMeters > 0) {
       labelLines.push(`${areaSquareMeters.toFixed(2)} m²`);
@@ -533,13 +532,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private _calculateAreaSquareMetersFromPolygon(polygon: Point[]): number {
     const areaSquareUnits = this._calculateArea(polygon);
     const gridModuleMm = this.gridModule || ViewerConfig.GRID.DEFAULT_MODULE;
-    console.log('[ROOM AREA] Grid module mm:', gridModuleMm);
-    console.log('[ROOM AREA] Area square units:', areaSquareUnits);
+    // console.log('[ROOM AREA] Grid module mm:', gridModuleMm);
+    // console.log('[ROOM AREA] Area square units:', areaSquareUnits);
     const areaSquareMm = areaSquareUnits * gridModuleMm * gridModuleMm;
-    console.log('[ROOM AREA] Raw area (grid^2):', areaSquareUnits);
-    console.log('[ROOM AREA] Raw area (mm^2):', areaSquareMm);
+    // console.log('[ROOM AREA] Raw area (grid^2):', areaSquareUnits);
+    // console.log('[ROOM AREA] Raw area (mm^2):', areaSquareMm);
     const areaSquareMeters = areaSquareMm / 1_000_000;
-    console.log('[ROOM AREA] Converted area (m^2):', areaSquareMeters);
+    // console.log('[ROOM AREA] Converted area (m^2):', areaSquareMeters);
     return Number.isFinite(areaSquareMeters) ? areaSquareMeters : 0;
   }
 
@@ -798,8 +797,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData.polygon = newLocalPolygon;
     roomData.center = newLocalCenter;
     roomData.transform = newTransform;
-    roomData.areaSquareMeters =
-      this._calculateAreaSquareMetersFromPolygon(roomData.polygon);
+    roomData.areaSquareMeters = this._calculateAreaSquareMetersFromPolygon(
+      roomData.polygon
+    );
 
     // Reset the group's transform properties
     konvaGroup.scaleX(1);

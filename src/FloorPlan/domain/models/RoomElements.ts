@@ -1,9 +1,13 @@
 // src/modules/FloorPlan/models/RoomElements.ts
 import { ArchitecturalElement, ElementData } from './ArchitecturalElement';
 import * as THREE from 'three';
+import { MathUtils } from '../../utils/MathUtils';
 
 export interface WallData extends ElementData {
   material?: string;
+  centerPoint?: THREE.Vector2 | [number, number]; // Tâm của wall
+  startPoint?: THREE.Vector2 | [number, number];   // Điểm đầu của wall
+  endPoint?: THREE.Vector2 | [number, number];     // Điểm cuối của wall
   [key: string]: unknown;
   isVisible: boolean;
   isDeleted: boolean;
@@ -33,6 +37,9 @@ export class Wall extends ArchitecturalElement {
   thickness: number;
   height: number;
   material: string;
+  centerPoint?: THREE.Vector2;  // Tâm của wall
+  startPoint?: THREE.Vector2;   // Điểm đầu của wall
+  endPoint?: THREE.Vector2;     // Điểm cuối của wall
   public isVisible: boolean = true;
   public isDeleted: boolean = false;
 
@@ -44,6 +51,83 @@ export class Wall extends ArchitecturalElement {
     this.material = data.material || 'drywall';
     this.isVisible = data.isVisible !== undefined ? data.isVisible : true;
     this.isDeleted = data.isDeleted !== undefined ? data.isDeleted : false;
+    
+    // Khởi tạo centerPoint, startPoint, endPoint từ data
+    if (data.centerPoint) {
+      this.centerPoint = Array.isArray(data.centerPoint)
+        ? new THREE.Vector2(data.centerPoint[0], data.centerPoint[1])
+        : data.centerPoint;
+    }
+    
+    if (data.startPoint) {
+      this.startPoint = Array.isArray(data.startPoint)
+        ? new THREE.Vector2(data.startPoint[0], data.startPoint[1])
+        : data.startPoint;
+    }
+    
+    if (data.endPoint) {
+      this.endPoint = Array.isArray(data.endPoint)
+        ? new THREE.Vector2(data.endPoint[0], data.endPoint[1])
+        : data.endPoint;
+    }
+    
+    // =====  Tính toán các điểm từ transform matrix nếu chưa có =====
+    // Nếu các điểm chưa có trong data, tính toán từ transform matrix
+    if (!this.centerPoint || !this.startPoint || !this.endPoint) {
+      if (this.transform) {
+        // Chuyển transform về dạng array nếu là Matrix4
+        const transformArray = Array.isArray(this.transform)
+          ? this.transform
+          : this.transform.toArray
+            ? this.transform.toArray()
+            : [];
+        
+        if (transformArray.length >= 16) {
+          // Lấy tâm wall từ transform matrix (index 12 = x, index 14 = z)
+          const centerX = transformArray[12];
+          const centerZ = -transformArray[14]; // Đảo chiều Y
+          
+          // Trích xuất rotation từ matrix
+          const rotation =
+            (Math.atan2(transformArray[8], transformArray[10]) * 180) / Math.PI;
+          
+          // Tính toán startPoint và endPoint từ tâm và length/2
+          const halfLength = this.length / 2;
+          const radians = (rotation * Math.PI) / 180;
+          
+          // StartPoint = center - (length/2) theo hướng rotation
+          const startPointX = centerX - halfLength * Math.cos(radians);
+          const startPointY = centerZ - halfLength * Math.sin(radians);
+          
+          // EndPoint = center + (length/2) theo hướng rotation
+          const endPointX = centerX + halfLength * Math.cos(radians);
+          const endPointY = centerZ + halfLength * Math.sin(radians);
+          
+          // Gán các điểm nếu chưa có
+          if (!this.centerPoint) {
+            this.centerPoint = new THREE.Vector2(centerX, centerZ);
+          }
+          
+          if (!this.startPoint) {
+            this.startPoint = new THREE.Vector2(startPointX, startPointY);
+          }
+          
+          if (!this.endPoint) {
+            this.endPoint = new THREE.Vector2(endPointX, endPointY);
+          }
+          
+          console.log('[Wall] Đã tính toán các điểm từ transform matrix:', {
+            id: this.id,
+            roomId: this.parentIdentifier || 'unknown', // ID của phòng mà wall thuộc về
+            centerPoint: { x: this.centerPoint.x, y: this.centerPoint.y },
+            startPoint: { x: this.startPoint.x, y: this.startPoint.y },
+            endPoint: { x: this.endPoint.x, y: this.endPoint.y },
+            length: this.length,
+            rotation: rotation
+          });
+        }
+      }
+    }
   }
 }
 

@@ -925,7 +925,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/BIM_v20251111.json');
+      const response = await fetch('/assets/bimApp.json');
       const data = await response.json();
       return data;
     } catch (error) {
