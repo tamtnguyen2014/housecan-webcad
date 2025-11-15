@@ -143,9 +143,20 @@ export class WallRenderer {
     startPoint = null,
     endPoint = null
   ) {
+    console.log(`[WallRenderer] drawWallsToTransformWall được gọi cho ${roomName} (${roomId})`, {
+      hasTransform: !!transformMatrix,
+      transformLength: transformMatrix?.length,
+      length,
+      thickness,
+      height,
+    });
+    
     if (!transformMatrix || transformMatrix.length < 16) {
-      console.warn('[WallRenderer] Transform matrix không hợp lệ');
-      return;
+      console.warn('[WallRenderer] Transform matrix không hợp lệ', {
+        hasTransform: !!transformMatrix,
+        length: transformMatrix?.length
+      });
+      return null;
     }
 
     // Lấy tâm wall từ transform matrix (index 12 = x, index 14 = z)
@@ -222,61 +233,102 @@ export class WallRenderer {
     }
     // Thêm wall vào danh sách walls của room
     this.centerWallsByRoom.get(roomId).walls.push(centerWallData);
-
-    // Vẽ wall với thickness
-    // strokeWidth phải ở meters (sẽ được scale bởi floorPlanGroup)
-    const wallThicknessInMeters = thickness > 100 
-      ? thickness / 1000  // Nếu thickness > 100, có thể là mm, chuyển sang meters
-      : thickness;        // Nếu thickness < 100, có thể đã là meters
     
-    // Vẽ đường thẳng nối startPoint và endPoint
-    const wallLine = new Konva.Line({
-      points: [startPointX, startPointY, endPointX, endPointY],
-      stroke: ViewerConfig.WALL.COLOR,
-      strokeWidth: wallThicknessInMeters || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE,
-      lineCap: 'square',
-      lineJoin: 'square',
-      closed: false,
-      listening: true,
-      name: 'transformWall',
+    // Debug log để xác nhận dữ liệu đã được lưu
+    console.log(`[WallRenderer] Đã lưu centerWallData cho ${roomName} (${roomId}):`, {
+      totalCenterWalls: this.centerWalls.length,
+      roomWallsCount: this.centerWallsByRoom.get(roomId)?.walls.length || 0,
+      centerPoint: [centerX, centerZ],
+      startPoint: [startPointX, startPointY],
+      endPoint: [endPointX, endPointY],
     });
 
-    this.group.add(wallLine);
+    // TẠM THỜI TẮT: Không vẽ tường, chỉ lưu dữ liệu để tạo polygon cho phòng
+    // Dữ liệu đã được lưu trong centerWallsByRoom, có thể dùng getRoomsFromWalls() để lấy
+    
+    // Vẽ wall với thickness (TẠM THỜI TẮT)
+    // thickness đã được xử lý (chia 1000 nếu > 10) ở addWall, nên giờ đã là meters
+    // Chuyển sang pixels bằng cách nhân với SCALE
+    // const wallThicknessInPixels = thickness * ViewerConfig.COMMON.SCALE;
+    
+    // Vẽ đường thẳng nối startPoint và endPoint (TẠM THỜI TẮT)
+    // const wallLine = new Konva.Line({
+    //   points: [startPointX, startPointY, endPointX, endPointY],
+    //   stroke: ViewerConfig.WALL.COLOR,
+    //   strokeWidth: Math.max(wallThicknessInPixels, ViewerConfig.WALL.THICKNESS),
+    //   lineCap: 'square',
+    //   lineJoin: 'square',
+    //   closed: false,
+    //   listening: true,
+    //   name: 'transformWall',
+    // });
 
-    // Vẽ điểm đậm ở startPoint
-    const startPointCircle = new Konva.Circle({
-      x: startPointX,
-      y: startPointY,
-      radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
-      fill: '#000000', // Màu đen đậm
-      stroke: '#000000',
-      strokeWidth: 0.02, // 0.02 meters = 2cm
-      listening: true,
-      name: 'wallStartPoint',
-    });
+    // try {
+    //   this.group.add(wallLine);
+      
+    //   // Vẽ điểm đậm ở startPoint
+    //   const startPointCircle = new Konva.Circle({
+    //     x: startPointX,
+    //     y: startPointY,
+    //     radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
+    //     fill: '#000000', // Màu đen đậm
+    //     stroke: '#000000',
+    //     strokeWidth: 0.02, // 0.02 meters = 2cm
+    //     listening: true,
+    //     name: 'wallStartPoint',
+    //   });
 
-    this.group.add(startPointCircle);
+    //   this.group.add(startPointCircle);
 
-    // Vẽ điểm đậm ở endPoint
-    const endPointCircle = new Konva.Circle({
-      x: endPointX,
-      y: endPointY,
-      radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
-      fill: '#000000', // Màu đen đậm
-      stroke: '#000000',
-      strokeWidth: 0.02, // 0.02 meters = 2cm
-      listening: true,
-      name: 'wallEndPoint',
-    });
+    //   // Vẽ điểm đậm ở endPoint
+    //   const endPointCircle = new Konva.Circle({
+    //     x: endPointX,
+    //     y: endPointY,
+    //     radius: 0.08, // 0.08 meters = 8cm (lớn hơn để đậm hơn)
+    //     fill: '#000000', // Màu đen đậm
+    //     stroke: '#000000',
+    //     strokeWidth: 0.02, // 0.02 meters = 2cm
+    //     listening: true,
+    //     name: 'wallEndPoint',
+    //   });
 
-    this.group.add(endPointCircle);
+    //   this.group.add(endPointCircle);
+      
+    //   // Đếm số children trong group để debug
+    //   let childrenCount = 0;
+    //   try {
+    //     if (typeof this.group.children === 'function') {
+    //       childrenCount = this.group.children().length;
+    //     } else if (Array.isArray(this.group.children)) {
+    //       childrenCount = this.group.children.length;
+    //     } else if (this.group.getChildren) {
+    //       childrenCount = this.group.getChildren().length;
+    //     }
+    //   } catch (e) {
+    //     // Ignore
+    //   }
+      
+    //   // Log để debug - xác nhận đã vẽ thành công
+    //   console.log(`[WallRenderer] Đã vẽ wall ${roomName} - Group có ${childrenCount} children`);
+    // } catch (error) {
+    //   console.error(`[WallRenderer] Lỗi khi thêm wall vào group (${roomName}):`, error);
+    //   console.error(`[WallRenderer] Error details:`, {
+    //     startPoint: [startPointX, startPointY],
+    //     endPoint: [endPointX, endPointY],
+    //     groupExists: !!this.group,
+    //     groupName: this.group?.name ? this.group.name() : 'unknown'
+    //   });
+    //   throw error; // Re-throw để caller biết có lỗi
+    // }
 
-    return wallLine;
+    // return wallLine;
+    return null; // Không vẽ, chỉ lưu dữ liệu
   }
 
   /**
    * Hàm này nên được gọi sau khi tất cả walls đã được load
    * In ra startPoint và endPoint của mỗi wall theo từng room
+   * VÀ lấy dữ liệu để vẽ phòng thay vì vẽ tường
    */
   printCenterWallsByRoom() {
     // In tổng số centerWalls
@@ -303,6 +355,378 @@ export class WallRenderer {
       });
     });
     console.log('=====================================\n');
+    
+    // Lấy dữ liệu để vẽ phòng thay vì vẽ tường
+    const rooms = this.getRoomsFromWalls();
+    console.log('=== DỮ LIỆU PHÒNG TỪ WALLS ===');
+    console.log(`Tổng số phòng: ${rooms.length}`);
+    rooms.forEach((room) => {
+      console.log(`\n Phòng: ${room.roomName} (ID: ${room.roomId})`);
+      console.log(`   Số điểm polygon: ${room.polygon.length}`);
+      console.log(`   Polygon points:`);
+      room.polygon.forEach((point, index) => {
+        console.log(`      Point ${index + 1}: [${point[0].toFixed(3)}, ${point[1].toFixed(3)}]`);
+      });
+    });
+    console.log('=====================================\n');
+    
+    return rooms; // Trả về dữ liệu để sử dụng
+  }
+
+  /**
+   * Lấy dữ liệu từ centerWallsByRoom và tạo polygon cho phòng
+   * Thay vì vẽ tường, tạo polygon từ startPoint và endPoint của walls
+   * @returns {Array} Mảng các room data với polygon
+   */
+  getRoomsFromWalls() {
+    const rooms = [];
+    
+    console.log(`[WallRenderer] getRoomsFromWalls: bắt đầu với ${this.centerWallsByRoom.size} phòng`);
+    
+    this.centerWallsByRoom.forEach((roomData, roomId) => {
+      console.log(`[WallRenderer] getRoomsFromWalls: xử lý phòng ${roomData.roomName} (${roomId}) với ${roomData.walls.length} walls`);
+      
+      // Tạo polygon từ các điểm
+      const sortedPoints = this._buildPolygonFromWalls(roomData.walls);
+      
+      console.log(`[WallRenderer] getRoomsFromWalls: phòng ${roomData.roomName} có ${sortedPoints.length} điểm polygon`);
+      
+      if (sortedPoints.length >= 2) {
+        rooms.push({
+          roomId: roomId,
+          roomName: roomData.roomName,
+          polygon: sortedPoints,
+          walls: roomData.walls
+        });
+        console.log(`[WallRenderer] getRoomsFromWalls: đã thêm phòng ${roomData.roomName} với ${sortedPoints.length} điểm`);
+      } else {
+        console.warn(`[WallRenderer] getRoomsFromWalls: phòng ${roomData.roomName} không đủ điểm (${sortedPoints.length} < 2)`);
+      }
+    });
+    
+    console.log(`[WallRenderer] getRoomsFromWalls: tổng số phòng được tạo: ${rooms.length}`);
+    
+    return rooms;
+  }
+
+  /**
+   * Xây dựng polygon từ danh sách walls bằng cách nối các startPoint và endPoint đơn giản
+   * Chỉ nối các walls theo thứ tự start -> end, không tạo polygon đóng kín
+   * @param {Array} walls - Mảng các wall objects
+   * @returns {Array} Mảng các điểm polygon [x, y]
+   */
+  _buildPolygonFromWalls(walls) {
+    if (walls.length === 0) return [];
+    
+    // Sử dụng tolerance để so sánh điểm (vì có thể có sai số nhỏ do floating point)
+    const TOLERANCE = 0.01;
+    const isSamePoint = (p1, p2) => {
+      const dx = Math.abs(p1[0] - p2[0]);
+      const dy = Math.abs(p1[1] - p2[1]);
+      return dx < TOLERANCE && dy < TOLERANCE;
+    };
+    
+    // Thu thập tất cả các điểm từ startPoint và endPoint
+    const points = [];
+    const visitedWalls = new Set();
+    
+    // Tìm điểm bắt đầu (điểm chỉ xuất hiện một lần trong tất cả các walls)
+    const pointCount = new Map();
+    walls.forEach((wall) => {
+      const start = [wall.startPoint[0], wall.startPoint[1]];
+      const end = [wall.endPoint[0], wall.endPoint[1]];
+      
+      const startKey = `${start[0].toFixed(3)},${start[1].toFixed(3)}`;
+      const endKey = `${end[0].toFixed(3)},${end[1].toFixed(3)}`;
+      
+      pointCount.set(startKey, (pointCount.get(startKey) || 0) + 1);
+      pointCount.set(endKey, (pointCount.get(endKey) || 0) + 1);
+    });
+    
+    // Tìm điểm bắt đầu (điểm chỉ xuất hiện 1 lần) hoặc điểm đầu tiên
+    let currentPoint = null;
+    for (let i = 0; i < walls.length; i++) {
+      const wall = walls[i];
+      const start = [wall.startPoint[0], wall.startPoint[1]];
+      const startKey = `${start[0].toFixed(3)},${start[1].toFixed(3)}`;
+      
+      if (pointCount.get(startKey) === 1) {
+        currentPoint = start;
+        points.push([start[0], start[1]]);
+        visitedWalls.add(i);
+        
+        // Thêm end point của wall này
+        const end = [wall.endPoint[0], wall.endPoint[1]];
+        points.push([end[0], end[1]]);
+        currentPoint = end;
+        break;
+      }
+    }
+    
+    // Nếu không tìm thấy điểm bắt đầu duy nhất, dùng điểm đầu tiên
+    if (!currentPoint && walls.length > 0) {
+      const firstWall = walls[0];
+      currentPoint = [firstWall.startPoint[0], firstWall.startPoint[1]];
+      points.push([currentPoint[0], currentPoint[1]]);
+      visitedWalls.add(0);
+      
+      const end = [firstWall.endPoint[0], firstWall.endPoint[1]];
+      points.push([end[0], end[1]]);
+      currentPoint = end;
+    }
+    
+    // Nối các walls còn lại
+    while (visitedWalls.size < walls.length && currentPoint) {
+      let foundNext = false;
+      
+      for (let i = 0; i < walls.length; i++) {
+        if (visitedWalls.has(i)) continue;
+        
+        const wall = walls[i];
+        const start = [wall.startPoint[0], wall.startPoint[1]];
+        const end = [wall.endPoint[0], wall.endPoint[1]];
+        
+        // Kiểm tra nếu start point trùng với current point
+        if (isSamePoint(start, currentPoint)) {
+          points.push([end[0], end[1]]);
+          currentPoint = end;
+          visitedWalls.add(i);
+          foundNext = true;
+          break;
+        }
+        
+        // Kiểm tra nếu end point trùng với current point
+        if (isSamePoint(end, currentPoint)) {
+          points.push([start[0], start[1]]);
+          currentPoint = start;
+          visitedWalls.add(i);
+          foundNext = true;
+          break;
+        }
+      }
+      
+      if (!foundNext) {
+        // Không tìm thấy wall tiếp theo, dừng lại
+        break;
+      }
+    }
+    
+    // Debug log
+    console.log(`[WallRenderer] _buildPolygonFromWalls: tạo polygon với ${points.length} điểm từ ${walls.length} walls`);
+    
+    return points;
+  }
+
+  /**
+   * Vẽ phòng từ dữ liệu polygon lấy từ getRoomsFromWalls()
+   * @param {Array} rooms - Mảng các room data từ getRoomsFromWalls()
+   */
+  drawRoomsFromWalls(rooms) {
+    if (!rooms || rooms.length === 0) {
+      console.warn('[WallRenderer] Không có dữ liệu phòng để vẽ');
+      return;
+    }
+
+    rooms.forEach((room) => {
+      if (!room.polygon || room.polygon.length < 2) {
+        console.warn(`[WallRenderer] Phòng ${room.roomName} không có đủ điểm để vẽ polygon (cần >= 2 điểm)`);
+        return;
+      }
+      // Áp dụng rotation cho một số phòng cụ thể
+      // bathroom và unidentified cần rotate -90 độ (quay trái 90 độ)
+      // Rotation -90 độ: (x, y) -> (y, -x)
+      let rotatedPolygon = room.polygon;
+      if (room.roomName === 'bathroom' || room.roomName === 'unidentified') {
+        rotatedPolygon = room.polygon.map((point) => {
+          const [x, y] = point;
+          return [y, -x]; // Rotate -90 độ (quay trái 90 độ)
+        });
+      }
+
+      // Chuyển đổi polygon từ meters sang pixels
+      const points = rotatedPolygon.flatMap((point) => [
+        point[0] * ViewerConfig.COMMON.SCALE,
+        point[1] * ViewerConfig.COMMON.SCALE,
+      ]);
+
+      // Tạo một Group riêng cho mỗi phòng để có thể di chuyển tất cả cùng nhau
+      const roomGroup = new Konva.Group({
+        name: `room-group-${room.roomId}`,
+        draggable: true, // Cho phép di chuyển cả phòng
+        listening: true,
+      });
+
+      // Vẽ phòng với Konva.Line - màu xanh dương như trước
+      // Nếu có 2 điểm thì vẽ đường thẳng (closed: false), nếu >= 3 điểm thì đóng polygon
+      const roomShape = new Konva.Line({
+        points: points,
+        fill: room.polygon.length >= 3 ? '#e0f7fa' : undefined, // Màu nền phòng
+        stroke: '#00bcd4', // Màu viền phòng xanh dương
+        strokeWidth: 2,
+        hitStrokeWidth: 20, // Tăng vùng clickable để dễ di chuyển (đặc biệt cho đường thẳng 2 điểm)
+        closed: room.polygon.length >= 3, // Chỉ đóng khi có >= 3 điểm
+        listening: true,
+        name: `room-${room.roomId}`,
+      });
+
+      try {
+        roomGroup.add(roomShape);
+        
+        // Thêm invisible rectangle cho phòng có 2 điểm (đường thẳng) để tăng vùng clickable
+        if (room.polygon.length === 2) {
+          const [p1, p2] = rotatedPolygon;
+          const minX = Math.min(p1[0], p2[0]) * ViewerConfig.COMMON.SCALE;
+          const maxX = Math.max(p1[0], p2[0]) * ViewerConfig.COMMON.SCALE;
+          const minY = Math.min(p1[1], p2[1]) * ViewerConfig.COMMON.SCALE;
+          const maxY = Math.max(p1[1], p2[1]) * ViewerConfig.COMMON.SCALE;
+          
+          const hitArea = new Konva.Rect({
+            x: minX - 20,
+            y: minY - 20,
+            width: (maxX - minX) + 40,
+            height: (maxY - minY) + 40,
+            fill: 'transparent',
+            listening: true,
+            name: `room-hitarea-${room.roomId}`,
+          });
+          roomGroup.add(hitArea);
+        }
+        
+        // Tính toán trung tâm của polygon để vẽ tên phòng (từ rotatedPolygon)
+        let centerX = 0;
+        let centerY = 0;
+        rotatedPolygon.forEach((point) => {
+          centerX += point[0];
+          centerY += point[1];
+        });
+        centerX = (centerX / rotatedPolygon.length) * ViewerConfig.COMMON.SCALE;
+        centerY = (centerY / rotatedPolygon.length) * ViewerConfig.COMMON.SCALE;
+        
+        // Vẽ tên phòng
+        const roomLabel = new Konva.Text({
+          x: centerX,
+          y: centerY,
+          text: room.roomName,
+          fontSize: 16,
+          fontFamily: 'Arial',
+          fill: '#0097a7',
+          align: 'center',
+          verticalAlign: 'middle',
+          offsetX: 0,
+          offsetY: 0,
+          listening: false,
+          name: `room-label-${room.roomId}`,
+        });
+        
+        // Căn giữa text
+        roomLabel.offsetX(roomLabel.width() / 2);
+        roomLabel.offsetY(roomLabel.height() / 2);
+        
+        roomGroup.add(roomLabel);
+        
+        // Vẽ các điểm start/end của walls (áp dụng cùng rotation như polygon)
+        if (room.walls && Array.isArray(room.walls)) {
+          room.walls.forEach((wall, index) => {
+            // Vẽ startPoint (áp dụng rotation cho bathroom và unidentified)
+            if (wall.startPoint && Array.isArray(wall.startPoint)) {
+              const [sx, sy] = wall.startPoint;
+              let startX, startY;
+              
+              // Áp dụng rotation cho bathroom và unidentified
+              if (room.roomName === 'bathroom' || room.roomName === 'unidentified') {
+                [startX, startY] = [sy, -sx]; // Rotate -90 độ: (x, y) -> (y, -x)
+              } else {
+                [startX, startY] = [sx, sy]; // Không rotation
+              }
+              
+              const startCircle = new Konva.Circle({
+                x: startX * ViewerConfig.COMMON.SCALE,
+                y: startY * ViewerConfig.COMMON.SCALE,
+                radius: 5,
+                fill: '#ff6b35', // Màu cam cho điểm start
+                stroke: '#ffffff',
+                strokeWidth: 2,
+                listening: false,
+                name: `wall-start-${room.roomId}-${index}`,
+              });
+              roomGroup.add(startCircle);
+              
+              // Vẽ label "S" cho điểm start
+              const startLabel = new Konva.Text({
+                x: startX * ViewerConfig.COMMON.SCALE,
+                y: startY * ViewerConfig.COMMON.SCALE,
+                text: 'S',
+                fontSize: 10,
+                fontFamily: 'Arial',
+                fill: '#ffffff',
+                align: 'center',
+                verticalAlign: 'middle',
+                offsetX: 3,
+                offsetY: 3,
+                listening: false,
+                name: `wall-start-label-${room.roomId}-${index}`,
+              });
+              roomGroup.add(startLabel);
+            }
+            
+            // Vẽ endPoint (áp dụng rotation cho bathroom và unidentified)
+            if (wall.endPoint && Array.isArray(wall.endPoint)) {
+              const [ex, ey] = wall.endPoint;
+              let endX, endY;
+              
+              // Công thức đang lôi phải 90 độ nên phải đổi thành -90 độ
+              // Áp dụng rotation cho bathroom và unidentified
+              if (room.roomName === 'bathroom' || room.roomName === 'unidentified') {
+                [endX, endY] = [ey, -ex]; // Rotate -90 độ: (x, y) -> (y, -x)
+              } else {
+                [endX, endY] = [ex, ey]; // Không rotation
+              }
+              
+              const endCircle = new Konva.Circle({
+                x: endX * ViewerConfig.COMMON.SCALE,
+                y: endY * ViewerConfig.COMMON.SCALE,
+                radius: 5,
+                fill: '#4ecdc4', // Màu xanh lá cho điểm end
+                stroke: '#ffffff',
+                strokeWidth: 2,
+                listening: false,
+                name: `wall-end-${room.roomId}-${index}`,
+              });
+              roomGroup.add(endCircle);
+              
+              // Vẽ label "E" cho điểm end
+              const endLabel = new Konva.Text({
+                x: endX * ViewerConfig.COMMON.SCALE,
+                y: endY * ViewerConfig.COMMON.SCALE,
+                text: 'E',
+                fontSize: 10,
+                fontFamily: 'Arial',
+                fill: '#ffffff',
+                align: 'center',
+                verticalAlign: 'middle',
+                offsetX: 3,
+                offsetY: 3,
+                listening: false,
+                name: `wall-end-label-${room.roomId}-${index}`,
+              });
+              roomGroup.add(endLabel);
+            }
+          });
+        }
+        
+        // Thêm roomGroup vào this.group
+        this.group.add(roomGroup);
+        
+        console.log(`[WallRenderer] Đã vẽ phòng ${room.roomName} với ${room.polygon.length} điểm`);
+      } catch (error) {
+        console.error(`[WallRenderer] Lỗi khi vẽ phòng ${room.roomName}:`, error);
+      }
+    });
+
+    // Vẽ lại stage
+    if (this.stage) {
+      this.stage.batchDraw();
+    }
   }
 
   /**
@@ -372,15 +796,20 @@ export class WallRenderer {
       
       if (wall.dimensions && Array.isArray(wall.dimensions)) {
         length = wall.dimensions[0] || 0;
-        thickness = wall.dimensions[2] || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE;
+        // Xử lý thickness: nếu > 10 có thể là mm, chia cho 1000
+        let rawThickness = wall.dimensions[2] || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE;
+        thickness = (rawThickness > 10) ? rawThickness / 1000 : rawThickness;
         height = wall.dimensions[1] || 3;
       } else if (wall._rawDimensions) {
         length = wall._rawDimensions.d1 || 0;
-        thickness = wall._rawDimensions.d2 || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE;
+        // Xử lý thickness: nếu > 10 có thể là mm, chia cho 1000
+        let rawThickness = wall._rawDimensions.d2 || ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE;
+        thickness = (rawThickness > 10) ? rawThickness / 1000 : rawThickness;
         height = wall._rawDimensions.d3 || 3;
       } else if (wall.length && wall.thickness && wall.height) {
         length = wall.length;
-        thickness = wall.thickness;
+        // Xử lý thickness: nếu > 10 có thể là mm, chia cho 1000
+        thickness = (wall.thickness > 10) ? wall.thickness / 1000 : wall.thickness;
         height = wall.height;
       } else {
         length = 0;
@@ -483,18 +912,22 @@ export class WallRenderer {
       endpoints.endX,
       endpoints.endY
     );
-    // Ưu tiên: dimensions array -> _rawDimensions -> wall properties
-    let depth;
+    // Kiểm tra an toàn: nếu wall.dimensions không tồn tại hoặc không có phần tử [2], dùng giá trị mặc định
+    let thicknessValue;
     if (wall.dimensions && Array.isArray(wall.dimensions) && wall.dimensions[2] !== undefined) {
-      depth = wall.dimensions[2] * ViewerConfig.COMMON.SCALE;
-    } else if (wall._rawDimensions && wall._rawDimensions.d2 !== undefined) {
-      depth = wall._rawDimensions.d2 * ViewerConfig.COMMON.SCALE;
-    } else if (wall.thickness !== undefined) {
-      depth = wall.thickness * ViewerConfig.COMMON.SCALE;
+      thicknessValue = wall.dimensions[2];
+      // Nếu giá trị > 10, có thể là mm (ví dụ: 200mm, 3000mm), chuyển sang meters
+      // Nếu giá trị <= 10, có thể đã là meters (ví dụ: 0.03m, 0.2m)
+      if (thicknessValue > 10) {
+        thicknessValue = thicknessValue / 1000;
+      }
     } else {
-      depth = ViewerConfig.WALL.THICKNESS; // Fallback
+      thicknessValue = ViewerConfig.WALL.THICKNESS / ViewerConfig.COMMON.SCALE; // Chuyển từ pixel sang meters
     }
-    depth = Math.max(depth, ViewerConfig.WALL.THICKNESS); // chiều sâu
+    const depth = Math.max(
+      thicknessValue * ViewerConfig.COMMON.SCALE,
+      ViewerConfig.WALL.THICKNESS,
+    ) // chiều sâu
     // Tạo edge
     this.edges.set(edgeId, {
       id: edgeId,

@@ -470,22 +470,54 @@ export class FloorPlanViewer {
       this.wallRenderer.centerWallsByRoom.clear();
 
       // Load từng wall từ data
-      // console.log('FloorPlanViewer: Loading walls từ data:', this.data.walls.length);
+      console.log('FloorPlanViewer: Loading walls từ data:', this.data.walls.length);
+      let successCount = 0;
+      let errorCount = 0;
+      
       this.data.walls.forEach((wall: any, index: number) => {
         // Lấy thông tin room từ wall data
         const roomInfo =
           wall.roomId && wall.roomName
             ? { id: wall.roomId, name: wall.roomName }
             : undefined;
-        // console.log(`FloorPlanViewer: Loading wall ${index}:`, {
-        //   wallId: wall.id,
-        //   roomId: wall.roomId,
-        //   roomName: wall.roomName,
-        //   hasTransform: !!wall.transform,
-        //   hasDimensions: !!wall.dimensions
-        // });
-        this.wallRenderer?.addWall(wall, index, roomInfo);
+        
+        try {
+          this.wallRenderer?.addWall(wall, index, roomInfo);
+          successCount++;
+        } catch (error) {
+          errorCount++;
+          console.error(`FloorPlanViewer: Lỗi khi load wall ${index} (${wall.id}):`, error);
+        }
       });
+      
+      console.log(`FloorPlanViewer: Đã load ${successCount} walls thành công, ${errorCount} walls lỗi`);
+      
+      // Kiểm tra số children trong group sau khi load xong
+      if (this.wallRenderer && this.wallRenderer.group) {
+        let childrenCount = 0;
+        try {
+          if (typeof this.wallRenderer.group.children === 'function') {
+            childrenCount = this.wallRenderer.group.children().length;
+          } else if (Array.isArray(this.wallRenderer.group.children)) {
+            childrenCount = this.wallRenderer.group.children.length;
+          } else if (this.wallRenderer.group.getChildren) {
+            childrenCount = this.wallRenderer.group.getChildren().length;
+          }
+        } catch (e) {
+          // Ignore
+        }
+        console.log(`FloorPlanViewer: Group walls có ${childrenCount} children sau khi load xong`);
+      }
+
+      // Lấy dữ liệu từ walls và vẽ phòng thay vì vẽ tường
+      if (this.wallRenderer) {
+        // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
+        const rooms = this.wallRenderer.printCenterWallsByRoom();
+        if (rooms && rooms.length > 0) {
+          // Vẽ phòng từ dữ liệu polygon
+          this.wallRenderer.drawRoomsFromWalls(rooms);
+        }
+      }
 
       // Gọi batchDraw sau khi tất cả walls đã được vẽ xong
       if (this.wallRenderer && this.wallRenderer.stage) {
