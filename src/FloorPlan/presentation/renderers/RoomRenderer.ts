@@ -196,7 +196,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
 
     this._updateRoomArea(room);
-
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
@@ -404,6 +403,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
   drawRoomChildrenWalls(room: RoomData, roomContainerGroup: Konva.Group) {
     if (!room.walls) return;
+    console.log('room children walls: ', room.walls);
     const wallThickness = WALL_THICKNESS / this.scale;
     const wallColor = WALL_COLOR;
     const transformPoints = this._applyTransform(room.polygon, room.transform);

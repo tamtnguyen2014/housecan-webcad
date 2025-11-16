@@ -44,7 +44,6 @@ export class Room {
             });
           }
           
-          // console.log('transform walls bf: ', w.transform);
           w.transform = MathUtils.rotateMatrix(w.transform, rotation);
           
           // ===== DEBUG: Log transform sau khi rotate =====
@@ -127,12 +126,12 @@ export class Room {
     this.areaSquareMeters = 0;
 
     // If walls from JSON don't match polygon edges, create walls from polygon instead
-    if (
-      this.displayPolygon.length > 0 &&
-      this.walls.length !== this.displayPolygon.length
-    ) {
-      this.walls = Room.createWallsFromPolygon(this.displayPolygon, rotation);
-    }
+    // if (
+    //   this.displayPolygon.length > 0 &&
+    //   this.walls.length !== this.displayPolygon.length
+    // ) {
+    //   this.walls = Room.createWallsFromPolygon(this.displayPolygon, rotation);
+    // }
   }
 
   /**

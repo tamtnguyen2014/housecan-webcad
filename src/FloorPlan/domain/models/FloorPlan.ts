@@ -60,22 +60,28 @@ export class FloorPlan {
         }
       });
     }
-    
-    plan.rooms = jsonData.rooms
-      ? jsonData.rooms.map((roomData, idx) => {
-          // Tính rotation từ transform của floor của chính room này
-          const floor =
-            roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+    const floor =
+            jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0] ? jsonData.rooms[0].floors[0] : null;
           const rotation =
             floor && floor.transform
               ? MathUtils.getRotationFromMatrix(floor.transform)
               : 0;
-          // console.log(
-          //   `[FROM JSON] Room ${idx} rotation:`,
-          //   rotation,
-          //   'from floor:',
-          //   floor
-          // );
+    plan.rooms = jsonData.rooms
+      ? jsonData.rooms.map((roomData, idx) => {
+          // Tính rotation từ transform của floor của chính room này
+          // const floor =
+          //   roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+          // const rotation =
+          //   floor && floor.transform
+          //     ? MathUtils.getRotationFromMatrix(floor.transform)
+          //     : 0;
+          console.log(
+            `[FROM JSON] Room ${idx} rotation:`,
+            rotation,
+            'from floor:',
+            floor
+          );
+          roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
           return new Room(roomData, rotation);
         })
       : [];

@@ -510,14 +510,14 @@ export class FloorPlanViewer {
       }
 
       // Lấy dữ liệu từ walls và vẽ phòng thay vì vẽ tường
-      if (this.wallRenderer) {
-        // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
-        const rooms = this.wallRenderer.printCenterWallsByRoom();
-        if (rooms && rooms.length > 0) {
-          // Vẽ phòng từ dữ liệu polygon
-          this.wallRenderer.drawRoomsFromWalls(rooms);
-        }
-      }
+      // if (this.wallRenderer) {
+      //   // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
+      //   const rooms = this.wallRenderer.printCenterWallsByRoom();
+      //   if (rooms && rooms.length > 0) {
+      //     // Vẽ phòng từ dữ liệu polygon
+      //     this.wallRenderer.drawRoomsFromWalls(rooms);
+      //   }
+      // }
 
       // Gọi batchDraw sau khi tất cả walls đã được vẽ xong
       if (this.wallRenderer && this.wallRenderer.stage) {

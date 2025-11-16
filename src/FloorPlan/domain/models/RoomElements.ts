@@ -75,6 +75,7 @@ export class Wall extends ArchitecturalElement {
     // Nếu các điểm chưa có trong data, tính toán từ transform matrix
     if (!this.centerPoint || !this.startPoint || !this.endPoint) {
       if (this.transform) {
+        console.log('Calculate wall from transform: ', this.transform);
         // Chuyển transform về dạng array nếu là Matrix4
         const transformArray = Array.isArray(this.transform)
           ? this.transform
