@@ -66,6 +66,7 @@ export class FloorPlan {
       floor && floor.transform
         ? MathUtils.getRotationFromMatrix(floor.transform)
         : 0;
+    // const transformMatrix = floor.transform;
     plan.rooms = jsonData.rooms
       ? jsonData.rooms.map((roomData, idx) => {
           // Tính rotation từ transform của floor của chính room này
@@ -84,6 +85,7 @@ export class FloorPlan {
             roomData.floors[0].transform
           );
           // roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
+          // roomData.floors[0].transform = transformMatrix
           return new Room(roomData, rotation);
         })
       : [];
