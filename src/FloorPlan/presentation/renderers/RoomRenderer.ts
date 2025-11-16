@@ -213,8 +213,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
     roomContainerGroup.add(roomShape);
 
-    this.drawRoomWalls(room, roomContainerGroup);
-
+    //this.drawRoomWalls(room, roomContainerGroup);
+    this.drawRoomChildrenWalls(room, roomContainerGroup);
     const center: Point[] = [{ x: room.center.x, y: room.center.y }];
     const centerTransform = this._applyTransform(center, room.transform);
     const areaSquareMeters =
@@ -402,6 +402,97 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomContainerGroup.add(node);
     });
   }
+  drawRoomChildrenWalls(room: RoomData, roomContainerGroup: Konva.Group) {
+    if (!room.walls) return;
+    const wallThickness = WALL_THICKNESS / this.scale;
+    const wallColor = WALL_COLOR;
+    const transformPoints = this._applyTransform(room.polygon, room.transform);
+    let nodes: Konva.Circle[] = [];
+    room.walls.forEach((wall, idx) => {
+      const wallTransform = wall.transform ? wall.transform.toArray() : [];
+      const startPoint = wall.startPoint;
+      const endPoint = wall.endPoint;
+      //const startPoint = wall.startPoint ? this._applyTransform([wall.startPoint], wallTransform)[0] : {x: 0, y: 0};
+      //const endPoint = wall.endPoint ? this._applyTransform([wall.endPoint], wallTransform)[0] : {x: 0, y: 0};
+      console.log('startPoint: ', startPoint);
+      console.log('endPoint: ', endPoint);
+      if (!startPoint || !endPoint) return;
+      const wallLine = new Konva.Line({
+        points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
+        stroke: wallColor,
+        strokeWidth: wallThickness,
+        lineCap: 'round',
+        lineJoin: 'round',
+        listening: true, // Walls có thể interactive
+        name: 'room-wall',
+        id: wall.id,
+      });
+      // Add hover effect cho walls
+      wallLine.on('mouseenter', () => {
+        wallLine.strokeWidth(wallThickness * 1.5);
+        wallLine.stroke('#ff6b35');
+        roomContainerGroup.getLayer()?.batchDraw();
+      });
+
+      wallLine.on('mouseleave', () => {
+        wallLine.strokeWidth(wallThickness);
+        wallLine.stroke(wallColor);
+        roomContainerGroup.getLayer()?.batchDraw();
+      });
+
+      // Click event cho wall
+      wallLine.on('click', (e) => {
+        e.cancelBubble = true; // Prevent room click
+        e.evt.stopPropagation(); // Stop event propagation
+        this.handleWallClick(e, room, idx, wall.id);
+      });
+      roomContainerGroup.add(wallLine);
+
+      // Add wall nodes (corners) - có thể drag được
+      const nodeRadius = WALL_NODE_RADIUS / this.scale;
+      const node = new Konva.Circle({
+        x: startPoint.x,
+        y: startPoint.y,
+        radius: nodeRadius,
+        fill: WALL_NODE_COLOR,
+        stroke: '#ffffff',
+        strokeWidth: 1 / this.scale,
+        listening: true, // Nodes có thể interactive
+        name: 'room-wall-node',
+        id: `${room.id}-node-${idx}`,
+        draggable: true,
+        // dragBoundFunc để snap liên tục khi kéo
+        dragBoundFunc: (pos) => {
+          return this.calculateNodeSnapPosition(pos, room, idx);
+        },
+      });
+
+      // Node click event
+      node.on('click', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        // console.log(`Node ${i} of room ${room.id} clicked`);
+      });
+
+      // Node drag events
+      node.on('dragmove', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        this.handleNodeDrag(e, room, idx, node);
+      });
+
+      node.on('dragend', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        this.handleNodeDragEnd(e, room, idx, node);
+      });
+      nodes.push(node);
+    });
+    nodes.forEach((node) => {
+      roomContainerGroup.add(node);
+    });
+  }
+  
   _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
       // console.log('Không có transform matrix, sử dụng điểm gốc')

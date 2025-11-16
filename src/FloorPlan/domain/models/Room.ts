@@ -67,7 +67,7 @@ export class Room {
             // Tạm thời giữ nguyên, sẽ được cập nhật trong getFlattenedActiveElementsForViewer
           }
           const wall = new Wall(w);
-          
+          console.log('wall after construct: ', wall);
           // ===== DEBUG: Log transform sau khi tạo Wall =====
           if (wall.transform) {
             const transformArray = wall.transform.toArray();
