@@ -541,8 +541,20 @@ export class FurnitureRenderer {
     const baseWidth = rect.width();
     const newWidth = baseWidth * Math.abs(currentScaleX);
     console.log("width after resize", newWidth, currentScaleX)
-    // Get rect's actual position after transformation
-    // When dragging middle-left, rect.x() changes as it expands left
+    const rectTransform = rect.getAbsoluteTransform();
+
+    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+
+    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+
+    const localMiddleLeft = { x: 0, y: rect.height() / 2 };
+    const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
+
+    const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
+    const relativeMiddleRight = relativeTransform.point(localMiddleRight);
+
+    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
+    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
     const rectX = rect.x();
     const rectRightEdgeX = rectX + newWidth;
 
@@ -562,32 +574,46 @@ export class FurnitureRenderer {
       arc2.x(rectX);
     }
   }
-  private _calculateNewPosition(baseWidth: number, newLocalWidth: number, x: number, y: number, isRight: boolean): { newX: number, newY: number } {
-    // Calculate the width difference
-    const widthDelta = newLocalWidth - baseWidth;
-    
-    // Important: The door rect is centered on the group origin (0,0)
-    // rect.x = -width/2, rect.y = -height/2
-    // So the group position represents the CENTER of the door
-    
-    // When resizing from the right anchor (middle-right):
-    // - The door expands/shrinks to the right
-    // - The center needs to shift right by half the width change
-    // - This keeps the left edge in place
-    if (isRight) {
-      return { 
-        newX: x + widthDelta / 2, 
-        newY: y 
+  private _calculateNewPosition(
+    isResizingFromRight: boolean,
+    newWidthInGroupCoords: number,
+    relativeMiddleLeft: { x: number; y: number },
+    relativeMiddleRight: { x: number; y: number }
+  ): { newX: number; newY: number } {
+    // Calculate the direction vector from left to right anchor
+    const directionVector = {
+      x: relativeMiddleRight.x - relativeMiddleLeft.x,
+      y: relativeMiddleRight.y - relativeMiddleLeft.y,
+    };
+
+    // Normalize the direction vector to get a unit vector
+    const magnitude = Math.sqrt(directionVector.x ** 2 + directionVector.y ** 2);
+    // Avoid division by zero if magnitude is zero
+    const unitVector =
+      magnitude > 1e-6
+        ? { x: directionVector.x / magnitude, y: directionVector.y / magnitude }
+        : { x: 1, y: 0 }; // Default to horizontal if anchors are at the same spot
+
+    let newCenter: { x: number; y: number };
+
+    if (isResizingFromRight) {
+      // The left anchor is fixed. New center is half the new width away from the left anchor.
+      newCenter = {
+        x: relativeMiddleLeft.x + unitVector.x * (newWidthInGroupCoords / 2),
+        y: relativeMiddleLeft.y + unitVector.y * (newWidthInGroupCoords / 2),
+      };
+    } else {
+      // Resizing from left: The right anchor is fixed.
+      // New center is half the new width away from the right anchor (in the opposite direction of the unit vector).
+      newCenter = {
+        x: relativeMiddleRight.x - unitVector.x * (newWidthInGroupCoords / 2),
+        y: relativeMiddleRight.y - unitVector.y * (newWidthInGroupCoords / 2),
       };
     }
-    
-    // When resizing from the left anchor (middle-left):
-    // - The door expands/shrinks to the left
-    // - The center needs to shift left by half the width change
-    // - This keeps the right edge in place
+
     return {
-      newX: x - widthDelta / 2,
-      newY: y
+      newX: newCenter.x,
+      newY: newCenter.y,
     };
   }
   private handleDoorResizeEnd(rect: Konva.Rect, doorId: string): void {
@@ -604,15 +630,27 @@ export class FurnitureRenderer {
 
     // Get which anchor is being used for resizing
     const activeAnchor = this.transformer?.getActiveAnchor();
-    const isRight=activeAnchor=='middle-right'? true : false;
-    console.log(isRight)
-    console.log("Active anchor:", activeAnchor); // Will be 'middle-left' or 'middle-right'
+    const isResizingFromRight = activeAnchor === 'middle-right';
+    
 
     const baseWidth = rect.width();
     const newLocalWidth = baseWidth * currentScaleX;
-    console.log("width after resize", newLocalWidth, "anchor:", activeAnchor)
+
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
-    
+    const rectTransform = rect.getAbsoluteTransform();
+
+    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+
+    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+
+    const localMiddleLeft = { x: 0, y: rect.height() / 2 };
+    const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
+
+    const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
+    const relativeMiddleRight = relativeTransform.point(localMiddleRight);
+
+    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
+    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
     if (door) {
     
 
@@ -624,12 +662,14 @@ export class FurnitureRenderer {
       if ((door as any).dimensions) {
         (door as any).dimensions[0] = newLocalWidth;
       }
-      const doorGroup = rect.getParent() as Konva.Group;
-      const currentX=doorGroup.x() * 100;
-      const currentY=-doorGroup.y() * 100;
-      const {newX, newY} = this._calculateNewPosition(baseWidth, newLocalWidth, currentX, currentY, isRight);
-      door.x =  newX ;
-      door.y = newY;
+      const { newX, newY } = this._calculateNewPosition(
+        isResizingFromRight,
+        door.width,
+        relativeMiddleLeft,
+        relativeMiddleRight
+      );
+      door.x =  newX*100;
+      door.y =- newY*100;
       
     }
     
@@ -999,7 +1039,36 @@ export class FurnitureRenderer {
     if (itemId) {
       this.updateTransformer(itemId);
     }
+    if (itemType === 'door') {
+      // Find the group and the rect within it
+      const group = e.target.findAncestor('Group', true) as Konva.Group;
+      const rect = group.findOne('.opening-rect') as Konva.Rect;
 
+      if (rect) {
+        // 1. Get the rect's transform relative to the stage
+        const rectTransform = rect.getAbsoluteTransform();
+
+        // 2. Get the inverse transform of the grandparent (this.konvaGroup)
+        const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+
+        // 3. Combine transforms to get rect's position and dimensions relative to this.konvaGroup
+        const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+
+        // 4. Calculate the top-left, middle-left, and middle-right points in the rect's local space
+        const localTopLeft = { x: 0, y: 0 };
+        const localMiddleLeft = { x: 0, y: rect.height() / 2 };
+        const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
+
+        // 5. Apply the relative transform to find the final positions
+        const relativeTopLeft = relativeTransform.point(localTopLeft);
+        const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
+        const relativeMiddleRight = relativeTransform.point(localMiddleRight);
+
+        console.log("Position of rect's top-left relative to this.konvaGroup:", relativeTopLeft);
+        console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
+        console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+      }
+    }
     // Emit unified furniture-selected event with type in payload
     this.eventBus.emit('furniture-selected', {
       id: itemId,
