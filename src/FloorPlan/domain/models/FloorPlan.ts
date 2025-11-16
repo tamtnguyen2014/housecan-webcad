@@ -62,10 +62,10 @@ export class FloorPlan {
     }
     const floor =
             jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0] ? jsonData.rooms[0].floors[0] : null;
-          const rotation =
-            floor && floor.transform
-              ? MathUtils.getRotationFromMatrix(floor.transform)
-              : 0;
+    const rotation =
+      floor && floor.transform
+        ? MathUtils.getRotationFromMatrix(floor.transform)
+        : 0;
     plan.rooms = jsonData.rooms
       ? jsonData.rooms.map((roomData, idx) => {
           // Tính rotation từ transform của floor của chính room này
@@ -79,9 +79,11 @@ export class FloorPlan {
             `[FROM JSON] Room ${idx} rotation:`,
             rotation,
             'from floor:',
-            floor
+            floor,
+            'room transform in fromJson: ',
+            roomData.floors[0].transform
           );
-          roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
+          // roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
           return new Room(roomData, rotation);
         })
       : [];
@@ -701,6 +703,7 @@ export class FloorPlan {
           walls: room.walls,
           areaSquareMeters: room.getAreaSquareMeters(),
         });
+        console.log('room transform in getFlattenedActiveElementsForViewer: ', room.floors[0]?.transform);
       }
     });
 

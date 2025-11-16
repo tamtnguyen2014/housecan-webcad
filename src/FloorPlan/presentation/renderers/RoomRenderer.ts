@@ -196,6 +196,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
 
     this._updateRoomArea(room);
+    console.log('room transform in drawSingleRoom: ', room.transform);
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
