@@ -25,14 +25,6 @@ export class DoorRenderer {
       return;
     }
 
-    const rectLocalCenter = {
-      x: rect.width() / 2,
-      y: rect.height() / 2
-    }
-    // Set offset mới
-    doorGroup.offsetX(rectLocalCenter.x);
-    doorGroup.offsetY(rectLocalCenter.y);
-
    
     // Lấy vị trí hiện tại
     const currentX = doorGroup.x()
