@@ -236,55 +236,69 @@ export class MathUtils {
     lineEndX: number,
     lineEndY: number
   ): { distance: number; point: Point } {
-    const dx = lineEndX - lineStartX
-    const dy = lineEndY - lineStartY
-    const lengthSquared = dx * dx + dy * dy
+    const dx = lineEndX - lineStartX;
+    const dy = lineEndY - lineStartY;
+    const lengthSquared = dx * dx + dy * dy;
 
     if (lengthSquared === 0) {
       // Đoạn thẳng là một điểm
-      const distance = this.calculateDistance(pointX, pointY, lineStartX, lineStartY)
-      return { distance, point: { x: lineStartX, y: lineStartY } }
+      const distance = this.calculateDistance(
+        pointX,
+        pointY,
+        lineStartX,
+        lineStartY
+      );
+      return { distance, point: { x: lineStartX, y: lineStartY } };
     }
 
     // Tính tham số t để xác định vị trí trên đoạn thẳng
-    const t = Math.max(0, Math.min(1, 
-      ((pointX - lineStartX) * dx + (pointY - lineStartY) * dy) / lengthSquared
-    ))
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        ((pointX - lineStartX) * dx + (pointY - lineStartY) * dy) /
+          lengthSquared
+      )
+    );
 
     // Tính điểm gần nhất trên đoạn thẳng
-    const closestX = lineStartX + t * dx
-    const closestY = lineStartY + t * dy
+    const closestX = lineStartX + t * dx;
+    const closestY = lineStartY + t * dy;
 
     // Tính khoảng cách
-    const distance = this.calculateDistance(pointX, pointY, closestX, closestY)
+    const distance = this.calculateDistance(pointX, pointY, closestX, closestY);
 
-    return { distance, point: { x: closestX, y: closestY } }
+    return { distance, point: { x: closestX, y: closestY } };
   }
 
-   /**
+  /**
    * Kiểm tra điểm có nằm trong đa giác không (sử dụng Point array)
    * @param x - Tọa độ x điểm kiểm tra
    * @param y - Tọa độ y điểm kiểm tra
    * @param polygon - Mảng các điểm {x, y}[]
    * @returns True nếu điểm nằm trong đa giác
    */
-   static isPointInPolygonPoints(x: number, y: number, polygon: Point[]): boolean {
-    if (!polygon || polygon.length < 3) return false
-    console.log('[MATH UTILS] polygon:', polygon);
-    console.log('[MATH UTILS] x:', x);
-    console.log('[MATH UTILS] y:', y);
-    let inside = false
+  static isPointInPolygonPoints(
+    x: number,
+    y: number,
+    polygon: Point[]
+  ): boolean {
+    if (!polygon || polygon.length < 3) return false;
+    // console.log('[MATH UTILS] polygon:', polygon);
+    // console.log('[MATH UTILS] x:', x);
+    // console.log('[MATH UTILS] y:', y);
+    let inside = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x
-      const yi = polygon[i].y
-      const xj = polygon[j].x
-      const yj = polygon[j].y
+      const xi = polygon[i].x;
+      const yi = polygon[i].y;
+      const xj = polygon[j].x;
+      const yj = polygon[j].y;
 
-      const intersect = ((yi > y) !== (yj > y)) && 
-                       (x < ((xj - xi) * (y - yi) / (yj - yi) + xi))
-      if (intersect) inside = !inside
+      const intersect =
+        yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+      if (intersect) inside = !inside;
     }
-    return inside
+    return inside;
   }
   // End of Add 09/11/2025
 }

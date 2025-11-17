@@ -152,7 +152,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
-        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:')
+        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:');
         // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
@@ -580,7 +580,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
           // Add transformend event to persist size changes
           this.transformer.on('transformend', () => {
-            
             const currentScaleX = rect.scaleX();
 
             if (currentScaleX <= 0) return;

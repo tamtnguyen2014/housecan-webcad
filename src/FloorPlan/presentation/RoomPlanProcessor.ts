@@ -15,8 +15,9 @@ export class RoomPlanProcessor {
    */
   static getRoomRotation(roomData: RawRoomData): number {
     // Lấy floor đầu tiên của room
-    const floor = roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
-    
+    const floor =
+      roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+
     if (!floor || !floor.transform) {
       console.warn('[RoomPlanProcessor] No floor or transform found for room');
       return 0;
@@ -39,7 +40,7 @@ export class RoomPlanProcessor {
     // Để nhất quán với cách tính trong codebase
     const transformData = MathUtils.extractTransformData(transformArray);
     const rotation = transformData.rotation;
-    
+
     console.log('[RoomPlanProcessor] Room rotation:', rotation, 'degrees');
     return rotation;
   }
@@ -85,7 +86,7 @@ export class RoomPlanProcessor {
     // - World position (nếu dữ liệu đã được rotate trong Room constructor)
     // Trong cả hai trường hợp, chúng ta sử dụng rotation của room để tính start/end
     const elements = transformArray;
-    
+
     // Lấy center position từ transform matrix
     // elements[12] = position X
     // elements[14] = position Z (trong 3D), map sang Y trong 2D và đảo dấu
@@ -203,7 +204,8 @@ export class RoomPlanProcessor {
     const walls = this.getRoomWalls(roomData);
 
     // Lấy floor transform nếu có
-    const floor = roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+    const floor =
+      roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
     let floorTransform: number[] | undefined;
     if (floor && floor.transform) {
       if (floor.transform instanceof THREE.Matrix4) {
@@ -219,9 +221,9 @@ export class RoomPlanProcessor {
       rotation,
       walls,
       floorTransform,
-      roomName: roomData.name || roomData.sections?.[0]?.label || 'Unnamed Room',
+      roomName:
+        roomData.name || roomData.sections?.[0]?.label || 'Unnamed Room',
       roomId: roomData.id,
     };
   }
 }
-
