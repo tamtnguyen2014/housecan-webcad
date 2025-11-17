@@ -15,20 +15,7 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
-
-export interface FurnitureData {
-  id?: string;
-  identifier: string;
-  name: string;
-  type: string;
-  width?: number;
-  height?: number;
-  size?: number;
-  x: number;
-  y: number;
-  transform?: number[];
-  [key: string]: any;
-}
+import { FurnitureData } from '../../types/Data';
 
 export class FurnitureRenderer {
   private konvaGroup: Konva.Group;

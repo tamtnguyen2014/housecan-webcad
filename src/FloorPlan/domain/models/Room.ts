@@ -7,6 +7,7 @@ import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
+  
   id: string;
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
@@ -32,60 +33,12 @@ export class Room {
     this.rotation = rotation;
     this.walls = data.walls
       ? data.walls.map((w: any) => {
-          // ===== DEBUG: Log transform từ JSON trước khi rotate =====
-          const transformBeforeRotate = Array.isArray(w.transform) ? w.transform : (w.transform?.toArray ? w.transform.toArray() : []);
-          if (transformBeforeRotate.length >= 16) {
-            console.log('[Room] Transform từ JSON (trước rotate):', {
-              wallId: w.identifier || 'unknown',
-              roomName: this.name,
-              centerX: transformBeforeRotate[12],
-              centerZ: transformBeforeRotate[14],
-              transformArray: transformBeforeRotate
-            });
-          }
-          
           w.transform = MathUtils.rotateMatrix(w.transform, rotation);
-          
-          // ===== DEBUG: Log transform sau khi rotate =====
-          if (Array.isArray(w.transform) && w.transform.length >= 16) {
-            console.log('[Room] Transform sau rotate:', {
-              wallId: w.identifier || 'unknown',
-              roomName: this.name,
-              centerX: w.transform[12],
-              centerZ: w.transform[14],
-              transformArray: w.transform
-            });
-          }
-          
-          // console.log('rotation data: ', rotation);
-          // console.log('transform walls after: ', w.transform);
-          // =====  Set parentIdentifier để Wall biết nó thuộc phòng nào =====
-          // Sử dụng room identifier từ data nếu có, hoặc dùng this.id sau khi được tạo
-          if (!w.parentIdentifier) {
-            // Nếu wall data không có parentIdentifier, sẽ được set sau khi room được tạo
-            // Tạm thời giữ nguyên, sẽ được cập nhật trong getFlattenedActiveElementsForViewer
-          }
           const wall = new Wall(w);
-          console.log('wall after construct: ', wall);
-          // ===== DEBUG: Log transform sau khi tạo Wall =====
-          if (wall.transform) {
-            const transformArray = wall.transform.toArray();
-            console.log('[Room] Transform sau khi tạo Wall:', {
-              wallId: wall.id,
-              roomName: this.name,
-              centerX: transformArray[12],
-              centerZ: transformArray[14],
-              transformType: wall.transform.constructor.name,
-              transformArray: transformArray
-            });
-          }
-          
           return wall;
         })
       : [];
     
-    // ===== Sau khi tạo room ID, cập nhật parentIdentifier cho tất cả walls =====
-    // Đảm bảo tất cả walls biết chúng thuộc phòng nào
     this.walls.forEach((wall) => {
       if (!wall.parentIdentifier) {
         wall.parentIdentifier = this.id;

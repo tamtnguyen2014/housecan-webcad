@@ -8,7 +8,7 @@ import {
   ElementData,
 } from './ArchitecturalElement';
 import { RawRoomData } from '../../types';
-import { JsonData, FlattenedData, Delta } from '../../types/Data';
+import { JsonData, FlattenedData, Delta, NewFormatItem, MetaData } from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
@@ -34,9 +34,17 @@ export class FloorPlan {
     this.eventBus = EventBus.getInstance();
   }
 
-  static fromJson(jsonData: JsonData): FloorPlan {
+  static fromJson(jsonData: JsonData | NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
-    plan.version = jsonData.version;
+    
+    // Handle new array format
+    if (Array.isArray(jsonData)) {
+      console.log('[FROM JSON] Processing new array format data');
+      return FloorPlan.fromNewFormat(jsonData);
+    }
+    
+    // Handle old format (legacy support)
+    plan.version = jsonData.version || null;
     console.log('[FROM JSON] jsonData:', jsonData.rooms);
     
     // ===== DEBUG: Log JSON data cho walls =====
@@ -90,6 +98,174 @@ export class FloorPlan {
         })
       : [];
     return plan;
+  }
+
+  static fromNewFormat(items: NewFormatItem[]): FloorPlan {
+    const plan = new FloorPlan();
+    console.log('[FROM JSON] Processing new format data:', items.length, 'items');
+    
+    // Group items by type and room
+    const roomItems: { [roomId: string]: NewFormatItem[] } = {};
+    const standaloneItems: NewFormatItem[] = [];
+    
+    items.forEach(item => {
+      if (item.annotation && item.annotation.item_type === 'room') {
+        // This is a room item - it may have associated elements
+        const roomId = item.id.toString();
+        if (!roomItems[roomId]) {
+          roomItems[roomId] = [];
+        }
+        roomItems[roomId].push(item);
+      } else if (item.project_room_id) {
+        // This item belongs to a room
+        const roomId = item.project_room_id.toString();
+        if (!roomItems[roomId]) {
+          roomItems[roomId] = [];
+        }
+        roomItems[roomId].push(item);
+      } else {
+        // Standalone item
+        standaloneItems.push(item);
+      }
+    });
+    
+    // Process rooms
+    plan.rooms = Object.entries(roomItems).map(([roomId, roomItemsList]) => {
+      const roomItem = roomItemsList.find(item => item.annotation?.item_type === 'room');
+      if (!roomItem) {
+        console.warn(`No room item found for room ${roomId}`);
+        return null;
+      }
+      
+      // Convert new format to old RawRoomData format
+      const rawRoomData = FloorPlan.convertNewFormatToRoomData(roomItem, roomItemsList);
+      
+      // Calculate rotation from floor transform if available
+      const floor = rawRoomData.floors && rawRoomData.floors[0] ? rawRoomData.floors[0] : null;
+      const rotation = floor && floor.transform
+        ? MathUtils.getRotationFromMatrix(floor.transform)
+        : 0;
+      
+      return new Room(rawRoomData, rotation);
+    }).filter(room => room !== null) as Room[];
+    
+    // Process standalone elements
+    plan.openings = standaloneItems
+      .filter(item => item.annotation?.item_type === 'opening' || item.annotation?.item_type === 'door' || item.annotation?.item_type === 'window')
+      .map(item => new ArchitecturalElement(FloorPlan.convertToElementData(item)));
+      
+    plan.stairs = standaloneItems
+      .filter(item => item.annotation?.item_type === 'stair')
+      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
+      
+    plan.walls = standaloneItems
+      .filter(item => item.annotation?.item_type === 'wall')
+      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
+      
+    plan.bims = standaloneItems
+      .filter(item => item.annotation?.item_type === 'bim')
+      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
+      
+    plan.pillars = standaloneItems
+      .filter(item => item.annotation?.item_type === 'pillar')
+      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
+    
+    return plan;
+  }
+  
+  private static convertNewFormatToRoomData(roomItem: NewFormatItem, allItems: NewFormatItem[]): RawRoomData {
+    const annotation = roomItem.annotation;
+    
+    // Extract walls, doors, windows, etc. from the room's associated items
+    const walls = allItems.filter(item => item.annotation?.item_type === 'wall').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    const doors = allItems.filter(item => item.annotation?.item_type === 'door').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    const windows = allItems.filter(item => item.annotation?.item_type === 'window').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    const openings = allItems.filter(item => item.annotation?.item_type === 'opening').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    const objects = allItems.filter(item => item.annotation?.item_type === 'object' || 
+                                                   item.annotation?.item_type === 'furniture').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    const floors = allItems.filter(item => item.annotation?.item_type === 'floor').map(item => 
+      FloorPlan.convertAnnotationToOldFormat(item)
+    );
+    
+    // Get room name from sections if available
+    const sections = annotation.sections as any[] || [];
+    const roomName = sections[0]?.label || `Room ${roomItem.id}`;
+    
+    return {
+      id: roomItem.id.toString(),
+      name: roomName,
+      key: undefined, // You might want to derive this from category or other fields
+      status: 'active',
+      story: annotation.story?.toString() || '0',
+      walls,
+      doors,
+      windows,
+      openings,
+      objects,
+      floors,
+      sections: sections.length > 0 ? sections : [{ label: roomName }],
+      meta: FloorPlan.extractMetaData(roomItem),
+      spec_master_id: roomItem.spec_master_id
+    };
+  }
+
+  private static convertAnnotationToOldFormat(item: NewFormatItem): any {
+    const annotation = item.annotation;
+    return {
+      ...annotation,
+      identifier: annotation.identifier || item.id.toString(),
+      meta: FloorPlan.extractMetaData(item),
+      spec_master_id: item.spec_master_id
+    };
+  }
+  
+  private static extractMetaData(item: NewFormatItem): MetaData {
+    return {
+      id: item.id,
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+      created_by: item.created_by,
+      updated_by: item.updated_by,
+      deleted_at: item.deleted_at,
+      client_id: item.client_id,
+      project_room_id: item.project_room_id,
+      project_drawing2ds_id: item.project_drawing2ds_id,
+      type: item.type,
+      category_spec_master_id: item.category_spec_master_id,
+      element_master_id: item.element_master_id,
+      specs_id: item.specs_id,
+      room_specs_id: item.room_specs_id,
+      object_type: item.object_type,
+      project: item.project,
+      location: item.location
+    };
+  }
+
+  private static convertToElementData(item: NewFormatItem): ElementData {
+    const annotation = item.annotation;
+    return {
+      identifier: (annotation.identifier as string) || item.id.toString(),
+      category: annotation.category as Record<string, unknown> || { [annotation.item_type]: {} },
+      story: (annotation.story as string) || '0',
+      parentIdentifier: annotation.parentIdentifier as string || undefined,
+      transform: annotation.transform as number[] || [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+      dimensions: annotation.dimensions as number[] || [0,0,0]
+    };
   }
 
   getRoomById(roomId: string): Room | undefined {

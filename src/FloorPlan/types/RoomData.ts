@@ -5,7 +5,7 @@
 import { Wall } from '../domain/models/RoomElements';
 import * as THREE from 'three';
 import { IBaseData } from './Data';
-
+import { MetaData } from './Data';
 export interface Point {
   x: number;
   y: number;
@@ -27,7 +27,10 @@ export interface RoomData extends IBaseData {
   transform: number[];
   walls: Wall[];
   zIndex?: number;
+  
   areaSquareMeters?: number;
+  meta: MetaData;
+  spec_master_id: number;
 }
 
 export interface RawRoomData {
