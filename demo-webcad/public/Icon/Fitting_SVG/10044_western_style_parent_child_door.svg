@@ -1,0 +1,14 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M448 363L448 157" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M70 363L70 157" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M441 333L441 157C322.365 157 259 229 259 333" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M77 333L77 157C195.635 157 259 229 259 333" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M448 363L455 363" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M70 363L63 363" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M441 333L455 333" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M77 333L63 333" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<rect x="455" y="333" width="60" height="30" stroke="black" stroke-width="3"/>
+<rect width="58" height="30" transform="matrix(-1 0 0 1 63 333)" stroke="black" stroke-width="3"/>
+<path d="M441 157L448 157" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M77 157L70 157" stroke="black" stroke-width="3" stroke-linecap="square"/>
+</svg>
