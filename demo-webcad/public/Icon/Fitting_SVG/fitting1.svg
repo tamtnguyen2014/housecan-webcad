@@ -1,0 +1,25 @@
+<svg width="513" height="256" viewBox="0 0 513 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M444.5 207.5L444.5 1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M66.5 207.5L66.5 1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M437.5 177.5L437.5 1.50006C318.865 1.50006 255.5 73.5 255.5 177.5" stroke="black" stroke-width="3"
+        stroke-linecap="square" />
+    <path d="M73.5 177.5L73.5 1.50006C192.135 1.50006 255.5 73.5 255.5 177.5" stroke="black" stroke-width="3"
+        stroke-linecap="square" />
+    <path d="M444.5 207.5L451.5 207.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M66.5 207.5L59.5 207.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M437.5 177.5L451.5 177.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M73.5 177.5L59.5 177.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="451.5" y="177.5" width="60" height="30" stroke="black" stroke-width="3" />
+    <rect x="1.5" y="177.5" width="510" height="30" stroke="black" stroke-opacity="0.01" stroke-width="3"
+        id="main_rect" />
+    <rect width="58" height="30" transform="matrix(-1 0 0 1 59.5 177.5)" stroke="black" stroke-width="3" />
+    <path d="M437.5 1.5L444.5 1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M73.5 1.5L66.5 1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.217 64.1471V241.655" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M256.216 51.5007C258.268 51.5007 259.932 53.1659 259.932 55.2201C259.932 57.2742 258.268 58.9395 256.216 58.9395C254.164 58.9395 252.5 57.2742 252.5 55.2201C252.5 53.1659 254.164 51.5007 256.216 51.5007Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M256.216 246.862C258.268 246.862 259.932 248.527 259.932 250.581C259.932 252.636 258.268 254.301 256.216 254.301C254.164 254.301 252.5 252.636 252.5 250.581C252.5 248.527 254.164 246.862 256.216 246.862Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+</svg>

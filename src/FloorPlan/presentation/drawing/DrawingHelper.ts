@@ -179,6 +179,69 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
   
   // Kiểm tra imagePath trước khi vào switch
   if (options.imagePath) {
+    // Biến để lưu SVG data để dùng trong Konva.Image.fromURL callback
+    let svgViewBoxData: { x: number; y: number; width: number; height: number } | null = null;
+    let svgMainRectData: { x: number; y: number; width: number; height: number } | null = null;
+
+    // Kích thước imageNode trong Konva (có thể thay đổi)
+    const imageNodeWidth = 200;
+    const imageNodeHeight = 100;
+    const imageNodeX = -imageNodeWidth / 2;
+    const imageNodeY = -imageNodeHeight / 2;
+
+    // Helper function để tính toán và cập nhật rect
+    const updateRectPosition = () => {
+      if (svgViewBoxData && svgMainRectData) {
+        console.log('[DOOR] createDoorGroup: svgViewBoxData', svgViewBoxData);
+        console.log('[DOOR] createDoorGroup: svgMainRectData', svgMainRectData);
+        // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
+        const scaleX = imageNodeWidth / svgViewBoxData.width;
+        const scaleY = imageNodeHeight / svgViewBoxData.height;
+
+        // Tính vị trí rect trong hệ tọa độ Konva
+        // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
+        const rectX = (svgMainRectData.x - svgViewBoxData.x) * scaleX + imageNodeX;
+        const rectY = (svgMainRectData.y - svgViewBoxData.y) * scaleY + imageNodeY;
+        const rectWidth = svgMainRectData.width * scaleX;
+        const rectHeight = svgMainRectData.height * scaleY;
+
+        console.log('[DOOR] createDoorGroup: Calculated rect position', {
+          scale: { x: scaleX, y: scaleY },
+          rect: {
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+          },
+        });
+
+        // Tạo hoặc cập nhật rect với vị trí đã tính
+        let rect = group.findOne('.opening-rect') as Konva.Rect | null;
+        if (!rect) {
+          rect = new Konva.Rect({
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+            stroke: '#9ca3af',
+            strokeWidth: 2,
+            listening: true,
+            name: 'opening-rect',
+          });
+          group.add(rect);
+        } else {
+          rect.setAttrs({
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+          });
+        }
+        return true;
+      }
+      return false;
+    };
+
     if (options.imagePath.endsWith('.svg')) {
       console.log('[DOOR] createDoorGroup: Fetching SVG', options.imagePath);
       fetch(options.imagePath)
@@ -204,7 +267,7 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
           try {
             const parser = new DOMParser();
             const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
-            console.log('[DOOR] createDoorGroup: SVG doc', svgDoc);
+            console.log('[DOOR] createDoorGroup: SVG doc', svgDoc , options.imagePath);
             const svgEl = svgDoc.documentElement;
             console.log('[DOOR] createDoorGroup: Parsed SVG', {
               svgEl: svgEl,
@@ -214,6 +277,59 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
               height: svgEl.getAttribute('height'),
               childCount: svgEl.childNodes.length,
             });
+
+            // Parse viewBox để lấy x, y, width và height
+            const viewBoxStr = svgEl.getAttribute('viewBox');
+            if (viewBoxStr) {
+              const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
+              if (viewBoxParts.length >= 4) {
+                // viewBox format: "x y width height"
+                svgViewBoxData = {
+                  x: viewBoxParts[0],
+                  y: viewBoxParts[1],
+                  width: viewBoxParts[2],
+                  height: viewBoxParts[3],
+                };
+              }
+            }
+
+            // Tìm và lấy thông tin của tag <rect> với id là main_rect
+            const mainRect = svgDoc.getElementById('main_rect');
+            if (mainRect) {
+              console.log('[DOOR] createDoorGroup: mainRect', options.imagePath);
+              const rectX = mainRect.getAttribute('x');
+              const rectY = mainRect.getAttribute('y');
+              const rectWidth = mainRect.getAttribute('width');
+              const rectHeight = mainRect.getAttribute('height');
+              
+              svgMainRectData = {
+                x: rectX ? parseFloat(rectX) : 0,
+                y: rectY ? parseFloat(rectY) : 0,
+                width: rectWidth ? parseFloat(rectWidth) : 0,
+                height: rectHeight ? parseFloat(rectHeight) : 0,
+              };
+
+              console.log('[DOOR] createDoorGroup: SVG Dimensions', {
+                viewBox: {
+                  raw: viewBoxStr,
+                  ...svgViewBoxData,
+                },
+                main_rect: {
+                  ...svgMainRectData,
+                },
+              });
+
+              // Cập nhật rect nếu imageNode đã load
+              updateRectPosition();
+            } else {
+              console.warn('[DOOR] createDoorGroup: main_rect element not found in SVG');
+              console.log('[DOOR] createDoorGroup: ViewBox only', {
+                viewBox: {
+                  raw: viewBoxStr,
+                  ...svgViewBoxData,
+                },
+              });
+            }
           } catch (parseError) {
             console.error('[DOOR] createDoorGroup: SVG parse error', parseError);
           }
@@ -227,34 +343,15 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
       group.add(imageNode);
       console.log('[DOOR] createDoorGroup: imageNode', imageNode);
       imageNode.setAttrs({
-        x: -100,
-        y: -100,
-        width: 200,
-        height: 200,
+        x: imageNodeX,
+        y: imageNodeY,
+        width: imageNodeWidth,
+        height: imageNodeHeight,
       });
-      // // create transformer
-      // const transformer = new Konva.Transformer({
-      //   nodes: [imageNode],
-      //   // rotationSnaps: [0, 90, 180, 270],
-      //   enabledAnchors: ['bottom-left', 'bottom-right'],
-      //   // optional: keep aspect ratio
-      //   keepRatio: true
-      // });
-      // group.add(transformer);
-    });
-    let rect = new Konva.Rect({
-      x: -100,
-      y: 30,
-      width: 200,
-      height: 10,
-      // fill: 'rgba(255,0,0,0.2)',
-      stroke: '#9ca3af',
-      strokeWidth: 2,
-      listening: true,
-      name: 'opening-rect',
-    });
 
-    group.add(rect);
+      // Thử tính toán rect nếu đã có SVG data
+      const rectUpdated = updateRectPosition();
+    });
   } else {
     // Check door type and call appropriate function
     switch (type) {
