@@ -1206,7 +1206,7 @@ export class FloorPlanViewer {
    */
   private enableDoorDrawing(doorType: any): void {
     if (!doorType || !this.placeableHelper) return;
-
+    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType);
     const cfg = createDoorConfig(doorType) as any;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
@@ -1216,7 +1216,7 @@ export class FloorPlanViewer {
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
-
+    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType.imagePath);
     const previewGroup = createGroup({
       x: 0,
       y: 0,
@@ -1224,7 +1224,8 @@ export class FloorPlanViewer {
       height: cfg.height*100,
       type: 'door',
       doorType: cfg.doorType,
-      scale: undefined,
+      scale: undefined,      
+      imagePath: doorType.imagePath,
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);

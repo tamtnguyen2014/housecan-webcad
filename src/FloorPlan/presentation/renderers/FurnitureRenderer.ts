@@ -37,6 +37,8 @@ export class FurnitureRenderer {
   private scale: number;
   private furniture: FurnitureData[] = []; // All furniture including stairs, bims, pillars
   private defaultImagePath: string | null = null;
+  private readonly defaultDoorImagePath: string =
+    '/Icon/Fitting_SVG/10042_fitting_group.svg';
   private transformer: Konva.Transformer | null = null;
   private selectedId: string | null = null;
   // Note: Using single selectedId (not Set) because furniture doesn't need multi-select yet
@@ -322,6 +324,10 @@ export class FurnitureRenderer {
       }
 
       case 'door': {
+        const imagePath =
+          (furnitureData as any).imagePath ||
+          this.defaultDoorImagePath ||
+          this.defaultImagePath;
         const doorData = furnitureData as FurnitureData;
         const width = (doorData.width || 0.5) * this.scale;   // 0.5m * 100 = 50px
         const height = (doorData.height || 0.1) * this.scale;
@@ -331,7 +337,8 @@ export class FurnitureRenderer {
           x: doorData.x || 0,
           y: doorData.y || 0,
           width,
-          height,
+          height,          
+          imagePath,
           type: doorType,
           scale: this.scale,
         });

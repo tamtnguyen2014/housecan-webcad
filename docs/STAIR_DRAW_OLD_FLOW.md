@@ -1,7 +1,7 @@
 # Stair Drawing Flow - Current Implementation
 
 ## Overview
-Flow vẽ stair sử dụng React/Next.js frontend và FloorPlanViewer backend, tương tự như flow draw BIM, Pillar, Wall. Stair được vẽ bằng cách click vào canvas (click-to-place).
+Flow vẽ stair sử dụng React/Next.js frontend và FloorPlanViewer backend, tương tự như flow draw BIM, Pillar, Wall, Door. Stair được vẽ bằng cách click vào canvas (click-to-place). Flow này đã được unified với các furniture types khác thông qua `enableEquipmentDrawing()`.
 
 ## Architecture
 
@@ -28,27 +28,27 @@ SidebarLeft.tsx (React Component)
     ↓
 User click vào stair type button trong sidebar
     ↓
-handleStairClick(stairType: StairType) [line 332]
+handleStairClick(stairType: StairType) [line 333]
     ├─ Toggle selection (nếu đã chọn thì bỏ chọn)
-    ├─ Clear room/door selection
-    └─ onDrawStair(newStairType) callback
+    ├─ Clear room selection
+    └─ onDrawEquipment(newStairType) callback
        ↓
-Page2D.tsx: handleDrawStair(stairType: StairType | null) [line 372]
-    ├─ Nếu stairType tồn tại:
-    │  └─ viewerRef.current.enableStairDrawing(stairType)
-    └─ Nếu stairType = null (deselect):
-       └─ viewerRef.current.disableStairDrawing()
+Page2D.tsx: handleDrawEquipment(furnitureType: FurnitureType | null) [line 972]
+    ├─ Nếu furnitureType tồn tại:
+    │  └─ viewerRef.current.enableEquipmentDrawing(furnitureType)
+    └─ Nếu furnitureType = null (deselect):
+       └─ viewerRef.current.disableEquipmentDrawing()
 ```
 
 **Files:**
-- `demo-webcad/app/2d/components/SidebarLeft.tsx:332-344`
-- `demo-webcad/app/2d/page.tsx:372-383`
+- `demo-webcad/app/2d/components/SidebarLeft.tsx:333-347`
+- `demo-webcad/app/2d/page.tsx:972-985`
 
 **StairType Interface:**
 ```typescript
 interface StairType {
   id?: number;      // Optional ID for UI selection
-  key: string;      // Unique key (e.g., 'straight', 'u_turn', etc.)
+  key: string;      // Unique key (e.g., 'stair_straight', 'stair_u_turn', etc.)
   name: string;     // Display name
   imagePath?: string; // Path to stair image
   width?: number;   // Optional width in pixels (default: 200)
@@ -58,28 +58,32 @@ interface StairType {
 
 ---
 
-### 2. Kích hoạt chế độ vẽ stair
+### 2. Kích hoạt chế độ vẽ stair (Unified Equipment Drawing)
 
 ```
-FloorPlanViewer.enableStairDrawing(stairType) [line 1084]
+FloorPlanViewer.enableEquipmentDrawing(furnitureType) [line 1142]
     ├─ Kiểm tra stage/layers sẵn sàng
     ├─ Khởi tạo PlaceableDrawingHelper nếu chưa có
-    ├─ Disable room/door drawing modes
+    ├─ Disable room drawing mode
     ├─ Disable stage dragging
-    ├─ Tạo config từ createStairConfig(stairType)
-    │  └─ DrawingHelper.createStairConfig(stairType) [line 318]
-    │     ├─ Extract name, imagePath từ stairType
-    │     ├─ Set width = stairType.width || 200 (default)
-    │     ├─ Set height = stairType.height || 300 (default)
-    │     └─ Tạo createDataCallback để tạo stair data khi click
-    ├─ Tạo PlaceableConfig với eventName: 'stair-created'
-    ├─ Tạo previewGroup từ createGroup() với stair image
-    └─ Enable PlaceableDrawingHelper với config và previewGroup
+    ├─ Disable room dragging
+    ├─ Route dựa trên furnitureType.key:
+    │  └─ Nếu key.startsWith('stair_'):
+    │     └─ Gọi enableStairDrawing(furnitureType) [line 1237]
+    │        ├─ Tạo config từ createStairConfig(stairType)
+    │        │  └─ DrawingHelper.createStairConfig(stairType) [line 648]
+    │        │     ├─ Extract name, imagePath từ stairType
+    │        │     ├─ Set width = stairType.width || 200 (default)
+    │        │     ├─ Set height = stairType.height || 300 (default)
+    │        │     └─ Tạo createDataCallback để tạo stair data khi click
+    │        ├─ Tạo PlaceableConfig với eventName: 'furniture-created'
+    │        ├─ Tạo previewGroup từ createGroup() với stair image
+    │        └─ Enable PlaceableDrawingHelper với config và previewGroup
 ```
 
 **Files:**
-- `src/FloorPlan/presentation/FloorPlanViewer.ts:1084-1134`
-- `src/FloorPlan/presentation/drawing/DrawingHelper.ts:318-339`
+- `src/FloorPlan/presentation/FloorPlanViewer.ts:1142-1201, 1237-1265`
+- `src/FloorPlan/presentation/drawing/DrawingHelper.ts:648-671`
 
 **createStairConfig Output:**
 ```typescript
@@ -114,7 +118,7 @@ PlaceableDrawingHelper.handleMouseDown() [line 78]
        ↓
 PlaceableDrawingHelper.placeElement(pos) [line 101]
     ├─ Gọi config.createDataCallback(pos) để tạo stair data
-    └─ Emit event 'stair-created' với payload:
+    └─ Emit event 'furniture-created' với payload:
        {
          element: stairData,  // Data từ createDataCallback
          elementType: config  // PlaceableConfig
@@ -133,22 +137,24 @@ PlaceableDrawingHelper.placeElement(pos) [line 101]
   x: 100,        // Position in meters
   y: -200,       // Position in meters (negative Y)
   imagePath: '/Icon/Stair_PNG/straight_up.png',
-  transform: [1,0,0,0, 0,1,0,0, 0,0,1,0, 100,0,-200,1] // Matrix4
+  transform: [1,0,0,0, 0,1,0,0, 0,0,1,0, 100,0,-200,1] // Matrix4 array
 }
 ```
 
 ---
 
-### 4. Xử lý stair-created event
+### 4. Xử lý furniture-created event (Unified Handler)
 
 ```
-EventBus emits 'stair-created' event
+EventBus emits 'furniture-created' event
     ↓
-Page2D.tsx: handleStairCreated(payload) [line 187]
-    ├─ Extract stairData từ payload.element
-    ├─ Add stair vào FloorPlan model:
-    │  └─ floorPlanRef.current.addStair(stairData) [FloorPlan.ts:365]
-    │     └─ this.stairs.push(stair)
+Page2D.tsx: handleFurnitureCreated(payload) [line 217]
+    ├─ Extract furnitureData từ payload.element
+    ├─ Determine furnitureType từ furnitureData.type
+    ├─ Nếu furnitureType === 'stair':
+    │  └─ Add stair vào FloorPlan model:
+    │     └─ floorPlanRef.current.addStair(furnitureData) [FloorPlan.ts:365]
+    │        └─ this.stairs.push(stair)
     ├─ Lấy flattened data:
     │  └─ currentFloorPlan.getFlattenedActiveElementsForViewer()
     │     └─ FloorPlan.getFlattenedActiveElementsForViewer() [line 419]
@@ -164,12 +170,14 @@ Page2D.tsx: handleStairCreated(payload) [line 187]
     │        └─ Return FlattenedData
     ├─ Load data vào viewer:
     │  └─ viewerRef.current.loadData(flattenedData)
-    └─ Render:
-       └─ viewerRef.current.render(true)
+    ├─ Render:
+    │  └─ viewerRef.current.render(true)
+    └─ Disable drawing mode:
+       └─ viewerRef.current.disableEquipmentDrawing()
 ```
 
 **Files:**
-- `demo-webcad/app/2d/page.tsx:187-206`
+- `demo-webcad/app/2d/page.tsx:217-253`
 - `src/FloorPlan/domain/models/FloorPlan.ts:365-367, 419-575`
 
 ---
@@ -181,37 +189,39 @@ FloorPlanViewer.loadData(flattenedData)
     ├─ Update this.data với flattenedData
     └─ Gọi renderers để update data
        ↓
-FurnitureRenderer.updateFurniture(flattenedData.furniture) [line 50]
+FurnitureRenderer.updateFurniture(flattenedData.furniture) [line 167]
     └─ this.furniture = furniture
        ↓
-FloorPlanViewer.render() → FurnitureRenderer.drawAll() [line 99]
+FloorPlanViewer.render() → FurnitureRenderer.drawAll() [line 173]
     ↓
-FurnitureRenderer.drawAll() [line 99]
+FurnitureRenderer.drawAll() [line 173]
     ├─ Clear existing furniture groups (.stair-group, .bim-group, etc.)
     └─ Loop qua this.furniture:
        ├─ Nếu item.type === 'stair':
-       │  └─ Gọi drawStair(item as StairData) [line 57]
+       │  └─ Gọi drawFurnitureItem(item) → case 'stair' [line 261]
+       │     └─ Gọi drawStair(item as StairData)
        ├─ Nếu item.type === 'bim':
-       │  └─ Gọi drawBim(item)
+       │  └─ Gọi drawFurnitureItem(item) → case 'bim'
        ├─ Nếu item.type === 'pillar':
-       │  └─ Gọi drawPillar(item)
+       │  └─ Gọi drawFurnitureItem(item) → case 'pillar'
        └─ Nếu item.type === 'wall':
-          └─ Gọi drawWall(item)
+          └─ Gọi drawFurnitureItem(item) → case 'wall'
 ```
 
 **Files:**
-- `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts:57-128`
+- `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts:167-236, 242-280`
 
 ---
 
 ### 6. Vẽ stair lên Konva canvas
 
 ```
-FurnitureRenderer.drawStair(stair: StairData) [line 57]
-    ├─ Lấy imagePath từ stair.imagePath hoặc default
+FurnitureRenderer.drawFurnitureItem(furnitureData) → case 'stair' [line 261]
+    ├─ Extract imagePath từ furnitureData.imagePath hoặc default
+    ├─ Extract rotation từ transform matrix (nếu có)
     ├─ Tạo Konva Group từ createGroup():
-    │  └─ DrawingHelper.createGroup() [line 78]
-    │     └─ createStairGroup(options) [line 173]
+    │  └─ DrawingHelper.createGroup() → createStairGroup() [line 328]
+    │     └─ createStairGroup(options) [line 328]
     │        ├─ Tính scaledX = x / scale
     │        ├─ Tính scaledY = -y / scale (invert Y)
     │        ├─ Tạo Konva.Group với:
@@ -221,34 +231,39 @@ FurnitureRenderer.drawStair(stair: StairData) [line 57]
     │        │  scaleY: -1/scale,
     │        │  name: 'stair-group',
     │        │  id: identifier
+    │        ├─ Tạo temporary rect (stair-rect-temp) để hiển thị trước khi image load
     │        ├─ Load image (async):
     │        │  ├─ img.onload:
     │        │  │  ├─ Tính baseWidth = imgWidth / 2
     │        │  │  ├─ Tính baseHeight = imgHeight / 2
     │        │  │  ├─ Tạo backgroundRect (transparent với red border)
     │        │  │  ├─ Tạo stairImage với actual dimensions
-    │        │  │  └─ Add vào group
+    │        │  │  ├─ Remove temp rect
+    │        │  │  ├─ Add vào group
+    │        │  │  └─ Emit 'stair-image-loaded' event
     │        │  └─ img.onerror:
     │        │     └─ Add text fallback '🪜'
     │        └─ Return group
+    ├─ Apply rotation nếu có (từ transform matrix)
     ├─ Set attributes:
     │  ├─ id: stair.identifier || stair.id
     │  ├─ listening: true
     │  └─ draggable: true
     ├─ Add event handlers:
-    │  ├─ 'click' → emit 'stair-selected' event
-    │  └─ 'dragend' → emit 'stair-dragged' event với new position
+    │  ├─ 'click' → emit 'furniture-selected' event
+    │  └─ 'dragend' → emit 'furniture-dragged' event với new position
     └─ Add group vào this.konvaGroup
 ```
 
 **Files:**
-- `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts:57-94`
-- `src/FloorPlan/presentation/drawing/DrawingHelper.ts:173-259`
+- `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts:261-279`
+- `src/FloorPlan/presentation/drawing/DrawingHelper.ts:328-462`
 
 **Important Notes:**
 - Coordinate conversion: `x / scale` và `-y / scale` (invert Y-axis)
 - Scale: `scaleX: 1/scale`, `scaleY: -1/scale` (invert Y)
 - Image dimensions: `baseWidth = imgWidth / 2`, `baseHeight = imgHeight / 2`
+- Rotation: Extracted from transform matrix using `Math.atan2(transform[8], transform[10])`
 
 ---
 
@@ -257,19 +272,23 @@ FurnitureRenderer.drawStair(stair: StairData) [line 57]
 ```
 StairType (from Sidebar)
     ↓
-createStairConfig() → config with createDataCallback
+handleDrawEquipment() → enableEquipmentDrawing()
+    ↓
+enableStairDrawing() → createStairConfig() → config with createDataCallback
     ↓
 PlaceableDrawingHelper → User clicks canvas
     ↓
 createDataCallback(pos) → stairData
     ↓
-Event 'stair-created' → payload.element = stairData
+Event 'furniture-created' → payload.element = stairData
     ↓
-handleStairCreated() → floorPlan.addStair(stairData)
+handleFurnitureCreated() → floorPlan.addStair(stairData)
     ↓
 floorPlan.getFlattenedActiveElementsForViewer() → furniture array
     ↓
-FurnitureRenderer.drawStair() → Konva.Group on canvas
+FurnitureRenderer.drawFurnitureItem() → case 'stair' → createStairGroup()
+    ↓
+Konva.Group on canvas
 ```
 
 ---
@@ -282,7 +301,7 @@ FurnitureRenderer.drawStair() → Konva.Group on canvas
 ```typescript
 export interface StairType {
   id?: number;        // Optional ID for UI selection
-  key: string;        // Unique key identifier
+  key: string;        // Unique key identifier (must start with 'stair_')
   name: string;       // Display name
   imagePath?: string; // Path to stair image
   width?: number;     // Optional width (default: 200)
@@ -309,17 +328,21 @@ export interface StairType {
 
 ## Event Flow
 
-1. **stair-created**: Emitted when user clicks canvas to place stair
+1. **furniture-created**: Emitted when user clicks canvas to place stair (unified event for all furniture types)
    - **Payload:** `{ element: StairData, elementType: PlaceableConfig }`
-   - **Handler:** `handleStairCreated()` in `page.tsx`
+   - **Handler:** `handleFurnitureCreated()` in `page.tsx`
 
-2. **stair-selected**: Emitted when user clicks on existing stair
-   - **Payload:** `stairId: string`
+2. **furniture-selected**: Emitted when user clicks on existing stair (unified event)
+   - **Payload:** `{ id: string, type: string }`
    - **Handler:** Selection logic in `page.tsx`
 
-3. **stair-dragged**: Emitted when user drags stair to new position
-   - **Payload:** `{ id: string, x: number, y: number }`
+3. **furniture-dragged**: Emitted when user drags stair to new position (unified event)
+   - **Payload:** `{ id: string, type: string, x: number, y: number }`
    - **Handler:** Update position in FloorPlan model
+
+4. **stair-image-loaded**: Custom event emitted when stair image finishes loading
+   - **Payload:** `{ identifier: string, group: Konva.Group }`
+   - **Handler:** Update transformer size if stair is selected
 
 ---
 
@@ -336,9 +359,26 @@ export interface StairType {
 
 ## Important Notes
 
-1. **Stair Storage:** Stairs are stored in `FloorPlan.stairs` array, not in rooms
-2. **Rendering:** All stairs are rendered by `FurnitureRenderer` through `furniture` array
-3. **Selection:** Stair selection uses `key` property instead of `id`
-4. **Image Loading:** Stair images are loaded asynchronously, fallback to text if fails
-5. **Default Dimensions:** If `width`/`height` not provided, defaults to 200x300 pixels
+1. **Unified Flow:** Stair drawing now uses the unified `enableEquipmentDrawing()` method, shared with door, bim, pillar, and wall drawing
+2. **Event Name:** Uses `'furniture-created'` event instead of `'stair-created'` for consistency
+3. **Handler:** Uses unified `handleFurnitureCreated()` handler that routes based on `furnitureData.type`
+4. **Stair Storage:** Stairs are stored in `FloorPlan.stairs` array, not in rooms
+5. **Rendering:** All stairs are rendered by `FurnitureRenderer` through `furniture` array
+6. **Selection:** Stair selection uses unified `'furniture-selected'` event
+7. **Image Loading:** Stair images are loaded asynchronously, fallback to text if fails
+8. **Default Dimensions:** If `width`/`height` not provided, defaults to 200x300 pixels
+9. **Rotation Support:** Rotation is extracted from transform matrix and applied to the group
+10. **Key Requirement:** Stair type key must start with `'stair_'` to be routed correctly in `enableEquipmentDrawing()`
 
+---
+
+## Migration Notes
+
+### Deprecated Methods
+- `enableStairDrawing()` - Now called internally by `enableEquipmentDrawing()`
+- `handleDrawStair()` - Deprecated, use `handleDrawEquipment()` instead
+- `'stair-created'` event - Replaced by unified `'furniture-created'` event
+
+### Backward Compatibility
+- Old `handleDrawStair()` still works but internally calls `handleDrawEquipment()`
+- Old `onDrawStair` callback still supported but `onDrawEquipment` is preferred

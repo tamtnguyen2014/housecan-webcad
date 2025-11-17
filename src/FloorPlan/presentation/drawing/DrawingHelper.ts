@@ -123,6 +123,7 @@ export interface DoorGroupOptions {
   y: number;
   width: number;
   height: number;
+  imagePath?: string;
   type?: string;
   scale?: number;
 }
@@ -160,7 +161,8 @@ export interface WallGroupOptions {
 }
 
 export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
-  const { x, y, width, height, type = '', scale } = options;
+  const { x, y, width, height, type = '', scale, imagePath } = options;
+  console.log('[DOOR] createDoorGroup: imagePath', imagePath);
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -174,34 +176,114 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
 
   const strokeWidth = 2;
   console.log(options)
+  
+  // Kiểm tra imagePath trước khi vào switch
+  if (options.imagePath) {
+    if (options.imagePath.endsWith('.svg')) {
+      console.log('[DOOR] createDoorGroup: Fetching SVG', options.imagePath);
+      fetch(options.imagePath)
+        .then((response) => {
+          if (!response.ok) {
+            console.warn(
+              '[DOOR] createDoorGroup: Failed to fetch SVG:',
+              response.status,
+              response.statusText
+            );
+            return null;
+          }
+          return response.text();
+        })
+        .then((svgText) => {
+          if (!svgText) return;
+          console.log('[DOOR] createDoorGroup: SVG length', svgText.length);
+          console.log(
+            '[DOOR] createDoorGroup: SVG preview',
+            svgText.substring(0, 500)
+          );
 
-  // Check door type and call appropriate function
-  switch (type) {
-    case 'door_western_single_hinged':
-      create_door_western_single_hinged_group(
-        group,
-        width,
-        height,
-        strokeWidth
-      );
-      break;
-    case 'door_western_double_hinged':
-      create_door_western_double_hinged_group(
-        group,
-        width,
-        height,
-        strokeWidth
-      );
-      break;
-    default:
-      // For other door types, create double door
-      create_door_western_single_hinged_group(
-        group,
-        width,
-        height,
-        strokeWidth
-      );
-      break;
+          try {
+            const parser = new DOMParser();
+            const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+            console.log('[DOOR] createDoorGroup: SVG doc', svgDoc);
+            const svgEl = svgDoc.documentElement;
+            console.log('[DOOR] createDoorGroup: Parsed SVG', {
+              svgEl: svgEl,
+              tagName: svgEl.tagName,
+              viewBox: svgEl.getAttribute('viewBox'),
+              width: svgEl.getAttribute('width'),
+              height: svgEl.getAttribute('height'),
+              childCount: svgEl.childNodes.length,
+            });
+          } catch (parseError) {
+            console.error('[DOOR] createDoorGroup: SVG parse error', parseError);
+          }
+        })
+        .catch((err) => {
+          console.error('[DOOR] createDoorGroup: SVG fetch error', err);
+        });
+    }
+
+    Konva.Image.fromURL(options.imagePath, (imageNode) => {
+      group.add(imageNode);
+      console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+      imageNode.setAttrs({
+        x: -100,
+        y: -100,
+        width: 200,
+        height: 200,
+      });
+      // // create transformer
+      // const transformer = new Konva.Transformer({
+      //   nodes: [imageNode],
+      //   // rotationSnaps: [0, 90, 180, 270],
+      //   enabledAnchors: ['bottom-left', 'bottom-right'],
+      //   // optional: keep aspect ratio
+      //   keepRatio: true
+      // });
+      // group.add(transformer);
+    });
+    let rect = new Konva.Rect({
+      x: -100,
+      y: 30,
+      width: 200,
+      height: 10,
+      // fill: 'rgba(255,0,0,0.2)',
+      stroke: '#9ca3af',
+      strokeWidth: 2,
+      listening: true,
+      name: 'opening-rect',
+    });
+
+    group.add(rect);
+  } else {
+    // Check door type and call appropriate function
+    switch (type) {
+      case 'door_western_single_hinged':
+        create_door_western_single_hinged_group(
+          group,
+          width,
+          height,
+          strokeWidth
+        );
+        break;
+      case 'door_western_double_hinged':
+        create_door_western_double_hinged_group(
+          group,
+          width,
+          height,
+          strokeWidth
+        );
+        break;
+      default:
+        // For other door types, create double door
+        create_door_western_single_hinged_group(
+          group,
+          width,
+          height,
+          strokeWidth
+        );
+        break;
+    }
   }
 
   return group;
@@ -682,11 +764,13 @@ export function createDoorConfig(doorType: DoorType) {
     height,
     thickness,
     doorType: doorType.key,
+    imagePath: doorType.imagePath,
     createDataCallback: (pos: Point) => ({
       identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: doorType.name,
       type: 'door', // Changed from 'opening' to 'door' for consistency
       dimensions: [width, thickness, height],
+      imagePath: doorType.imagePath,
       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
       x: pos.x,
       y: pos.y,
@@ -801,6 +885,7 @@ export function createGroup(options: {
       height,
       type: doorType || 'single',
       scale,
+      imagePath,
     });
   if (type === 'bim') return createBimGroup({ x, y, width, height, scale });
   if (type === 'pillar')
