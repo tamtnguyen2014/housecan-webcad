@@ -6,6 +6,14 @@ import { Wall } from '../domain/models/RoomElements';
 import * as THREE from 'three';
 import { IBaseData } from './Data';
 
+export interface RoomType {
+  id: number;
+  key: string;
+  name_en: string;
+  name_ja: string;
+  image_url: string;
+}
+
 export interface Point {
   x: number;
   y: number;

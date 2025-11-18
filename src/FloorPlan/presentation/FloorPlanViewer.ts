@@ -12,6 +12,7 @@ import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
+import { DoorType, StairType, EquipmentType } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -34,11 +35,11 @@ import {
   createStairConfig,
   createWallConfig,
 } from './drawing/DrawingHelper';
-import { EquipmentType } from '../types';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
+import { Category } from '../../Services';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -1170,32 +1171,32 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging();
 
     // Route to appropriate drawing method based on key
-    const key = furnitureType.key;
-
+    const id = furnitureType.id;
+    console.log('[FLOORPLANVIEWER] Enable Equipment Drawing', id);
     switch (true) {
       // Door types: keys starting with 'door_'
-      case key.startsWith('door_'):
+      case id.toString().startsWith(Category.fitting):
         this.enableDoorDrawing(furnitureType);
         break;
 
       // Stair types: keys starting with 'stair_'
-      case key.startsWith('stair_'):
+      case id.toString().startsWith(Category.stair):
         this.enableStairDrawing(furnitureType);
         break;
 
       // Equipment types (bim, pillar, wall)
-      case key === 'bim':
+      case id === 'bim':
         this.enableBimDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'pillar':
+      case id === 'pillar':
         this.enablePillarDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'wall':
+      case id === 'wall':
         this.enableWallDrawing(furnitureType as EquipmentType);
         break;
 
       default:
-        console.error(`Unknown furniture type: ${key}`);
+        console.error(`Unknown furniture type: ${id}`);
         return;
     }
   }

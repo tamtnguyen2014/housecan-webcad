@@ -534,107 +534,119 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   const defaultHeight = 300;
   const baseWidth = width !== undefined && width > 0 ? width : defaultWidth;
   const baseHeight = height !== undefined && height > 0 ? height : defaultHeight;
-  const tempRect = new Konva.Rect({
-    x: -baseWidth / 2,
-    y: -baseHeight / 2,
-    width: baseWidth,
-    height: baseHeight,
-    fill: undefined, // Transparent
-    stroke: '#dc2626', // Red border
-    strokeWidth: 2,
-    listening: true,
-    name: 'stair-rect-temp',
-    id: identifier ? `stair-rect-temp-${identifier}` : undefined,
-  });
-  group.add(tempRect);
+  // const tempRect = new Konva.Rect({
+  //   x: -baseWidth / 2,
+  //   y: -baseHeight / 2,
+  //   width: baseWidth,
+  //   height: baseHeight,
+  //   fill: undefined, // Transparent
+  //   stroke: '#dc2626', // Red border
+  //   strokeWidth: 2,
+  //   listening: true,
+  //   name: 'stair-rect-temp',
+  //   id: identifier ? `stair-rect-temp-${identifier}` : undefined,
+  // });
+  // group.add(tempRect);
 
   // Load image to get dimensions
+  // if (imagePath) {
+  //   const img = new Image();
+  //   img.onload = () => {
+  //     const backgroundRect = new Konva.Rect({
+  //       x: -baseWidth / 2,
+  //       y: -baseHeight / 2,
+  //       width: baseWidth,
+  //       height: baseHeight,
+  //       fill: undefined, // Transparent background
+  //       stroke: '#dc2626', // Red border
+  //       strokeWidth: 2,
+  //       listening: true, // Enable listening so group can be dragged
+  //       name: 'stair-background-rect',
+  //       id: identifier ? `stair-rect-${identifier}` : undefined,
+  //     });
+
+  //     // Create image with actual dimensions
+  //     const stairImage = new Konva.Image({
+  //       x: -baseWidth / 2,
+  //       y: -baseHeight / 2,
+  //       width: baseWidth,
+  //       height: baseHeight,
+  //       image: img,
+  //       listening: true, // Enable listening so group can be dragged
+  //       name: 'stair-image',
+  //     });
+
+  //     // Remove temporary rect and add actual rect and image
+  //     const tempRect = group.findOne(
+  //       (node: Konva.Node) => node.name() === 'stair-rect-temp'
+  //     );
+  //     if (tempRect) {
+  //       tempRect.destroy();
+  //     }
+
+  //     group.add(backgroundRect);
+  //     group.add(stairImage);
+
+  //     // Update group y position to account for baseHeight
+  //     // group.y(scaledY - baseHeight)
+
+  //     // Emit event to notify that image has loaded so transformer can be updated
+  //     const stage = group.getStage();
+  //     if (stage) {
+  //       const customEvent = new CustomEvent('stair-image-loaded', {
+  //         detail: { identifier, group },
+  //       });
+  //       stage.content?.dispatchEvent(customEvent);
+  //     }
+
+  //     group.getLayer()?.batchDraw();
+  //   };
+  //   img.onerror = () => {
+  //     console.warn('[IMAGE] Failed to load stair image:', imagePath);
+
+  //     // Remove temporary rect if exists
+  //     const tempRect = group.findOne(
+  //       (node: Konva.Node) => node.name() === 'stair-rect-temp'
+  //     );
+  //     if (tempRect) {
+  //       tempRect.destroy();
+  //     }
+
+  //     // Use provided width/height or default size
+  //     const textWidth = width !== undefined && width > 0 ? width : defaultWidth;
+  //     const textHeight =
+  //       height !== undefined && height > 0 ? height : defaultHeight;
+
+  //     // Add text as fallback
+  //     const stairText = new Konva.Text({
+  //       x: 0,
+  //       y: 0,
+  //       width: textWidth,
+  //       height: textHeight,
+  //       text: '🪜',
+  //       fontSize: Math.min(textWidth, textHeight) * 0.5,
+  //       fontFamily: 'Arial',
+  //       align: 'center',
+  //       verticalAlign: 'middle',
+  //       listening: true, // Enable listening so group can be dragged
+  //       name: 'stair-text',
+  //     });
+  //     group.add(stairText);
+  //     group.getLayer()?.batchDraw();
+  //   };
+  //   img.src = imagePath;
+  // }
   if (imagePath) {
-    const img = new Image();
-    img.onload = () => {
-      const backgroundRect = new Konva.Rect({
-        x: -baseWidth / 2,
-        y: -baseHeight / 2,
-        width: baseWidth,
-        height: baseHeight,
-        fill: undefined, // Transparent background
-        stroke: '#dc2626', // Red border
-        strokeWidth: 2,
-        listening: true, // Enable listening so group can be dragged
-        name: 'stair-background-rect',
-        id: identifier ? `stair-rect-${identifier}` : undefined,
+  Konva.Image.fromURL(options.imagePath, (imageNode) => {
+    group.add(imageNode);
+    console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+    imageNode.setAttrs({
+      x: -100,
+      y: -100,
+      width: 200,
+      height: 200,
       });
-
-      // Create image with actual dimensions
-      const stairImage = new Konva.Image({
-        x: -baseWidth / 2,
-        y: -baseHeight / 2,
-        width: baseWidth,
-        height: baseHeight,
-        image: img,
-        listening: true, // Enable listening so group can be dragged
-        name: 'stair-image',
-      });
-
-      // Remove temporary rect and add actual rect and image
-      const tempRect = group.findOne(
-        (node: Konva.Node) => node.name() === 'stair-rect-temp'
-      );
-      if (tempRect) {
-        tempRect.destroy();
-      }
-
-      group.add(backgroundRect);
-      group.add(stairImage);
-
-      // Update group y position to account for baseHeight
-      // group.y(scaledY - baseHeight)
-
-      // Emit event to notify that image has loaded so transformer can be updated
-      const stage = group.getStage();
-      if (stage) {
-        const customEvent = new CustomEvent('stair-image-loaded', {
-          detail: { identifier, group },
-        });
-        stage.content?.dispatchEvent(customEvent);
-      }
-
-      group.getLayer()?.batchDraw();
-    };
-    img.onerror = () => {
-      console.warn('[IMAGE] Failed to load stair image:', imagePath);
-
-      // Remove temporary rect if exists
-      const tempRect = group.findOne(
-        (node: Konva.Node) => node.name() === 'stair-rect-temp'
-      );
-      if (tempRect) {
-        tempRect.destroy();
-      }
-
-      // Use provided width/height or default size
-      const textWidth = width !== undefined && width > 0 ? width : defaultWidth;
-      const textHeight =
-        height !== undefined && height > 0 ? height : defaultHeight;
-
-      // Add text as fallback
-      const stairText = new Konva.Text({
-        x: 0,
-        y: 0,
-        width: textWidth,
-        height: textHeight,
-        text: '🪜',
-        fontSize: Math.min(textWidth, textHeight) * 0.5,
-        fontFamily: 'Arial',
-        align: 'center',
-        verticalAlign: 'middle',
-        listening: true, // Enable listening so group can be dragged
-        name: 'stair-text',
-      });
-      group.add(stairText);
-      group.getLayer()?.batchDraw();
-    };
-    img.src = imagePath;
+    });
   }
 
   return group;

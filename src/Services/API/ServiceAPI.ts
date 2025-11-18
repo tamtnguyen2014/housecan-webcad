@@ -1,6 +1,12 @@
+import { Category } from "../DataTypes/Category";
+import { DrawMode } from "../DataTypes/DrawMode";
+import { LoadMenuData } from "../../Manager/LoadMenuData";
+import { Element, Item } from "../Interfaces/Item";
 export class ServiceAPI {
   private static instance: ServiceAPI;
+  private loadMenuData: LoadMenuData;
   private constructor() {
+    this.loadMenuData = new LoadMenuData();
   }
 
   public static getInstance(): ServiceAPI {
@@ -10,7 +16,16 @@ export class ServiceAPI {
     return ServiceAPI.instance;
   }
 
-  loadJsonScanData(url: string): void {}
-  drawEntity(drawMode: DrawMode, entity: Entity): void {}
+  // loadJsonScanData(url: string): Promise<Element | null> {
+  //   return this.loadMenuData.LoadDataFromJson(url);
+  // }
+  loadJsonmMenuData(url: string, category?: Category): Promise<Element<Item> | null> {
+    if (!category) {
+      return this.loadMenuData.LoadDataFromJson(url);
+    }
+    return this.loadMenuData.LoadDataCategoryFromJson(url, category);
+  }
+
+  // drawEntity(drawMode: DrawMode, entity: Entity): void {}
     
 }

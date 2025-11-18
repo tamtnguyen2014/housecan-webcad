@@ -11,8 +11,3 @@ export interface RawEntity {
   attributes: {};
 }
 
-export interface Dimension {
-    width: number,
-    height: number,
-    length: number,
-}
