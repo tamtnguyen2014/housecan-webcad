@@ -1330,7 +1330,10 @@ export class FloorPlanViewer {
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
-    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType.imagePath);
+    console.log(
+      '[DOOR] FloorPlanViewer: Enable Door drawing mode',
+      doorType.imagePath
+    );
     const previewGroup = createGroup({
       x: 0,
       y: 0,
@@ -1338,7 +1341,7 @@ export class FloorPlanViewer {
       height: cfg.height * 100,
       type: 'door',
       doorType: cfg.doorType,
-      scale: undefined,      
+      scale: undefined,
       imagePath: doorType.imagePath,
     });
 

@@ -337,7 +337,7 @@ export class FurnitureRenderer {
           x: doorData.x || 0,
           y: doorData.y || 0,
           width,
-          height,          
+          height,
           imagePath,
           type: doorType,
           scale: this.scale,
