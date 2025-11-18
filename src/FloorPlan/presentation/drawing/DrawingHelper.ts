@@ -641,10 +641,10 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
     group.add(imageNode);
     console.log('[DOOR] createDoorGroup: imageNode', imageNode);
     imageNode.setAttrs({
-      x: -100,
-      y: -100,
-      width: 200,
-      height: 200,
+      x: -baseWidth / 2 ,
+      y: -baseHeight / 2,
+      width: baseWidth,
+      height: baseHeight,
       });
     });
   }
@@ -840,7 +840,7 @@ export function createStairConfig(stairType: StairType) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
-
+  
   return {
     type: 'stair' as const,
     name: stairType.name,
@@ -853,6 +853,8 @@ export function createStairConfig(stairType: StairType) {
       type: 'stair',
       x: pos.x,
       y: pos.y,
+      width: stairType.width || defaultWidth,
+      height: stairType.height || defaultHeight,
       imagePath: stairType.imagePath,
       transform: new (THREE as any).Matrix4()
         .setPosition(pos.x, 0, pos.y)

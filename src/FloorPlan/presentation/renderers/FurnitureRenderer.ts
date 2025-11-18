@@ -264,6 +264,7 @@ export class FurnitureRenderer {
         const imagePath =
           (furnitureData as any).imagePath || this.defaultImagePath;
         // Pass width and height from data so resize persists after drawAll()
+        console.log('furnitureData stair', furnitureData);
         group = createGroup({
           x: furnitureData.x || 0,
           y: furnitureData.y || 0,

@@ -222,9 +222,9 @@ export const DEFAULT_LEFT_SIDEBAR_STAIR_DATA: Element<StairItem> = {
   category: Category.stair,
   items: [
     { id: 20001, key: '20001_stair', category: Category.stair, name_en: 'Straight Stair', name_ja: '直階段', file_url: '/Icon/Stair_SVG/straight_stair.svg', height: 300, width: 200 },
-    { id: 20002, key: '20002_stair', category: Category.stair, name_en: 'U Turn Stair', name_ja: '折返し階段', file_url: '/Icon/Stair_SVG/ushape_stair.svg', height: 300, width: 200 },
-    { id: 20003, key: '20003_stair', category: Category.stair, name_en: 'L Shaped Stair', name_ja: 'かね折れ階段', file_url: '/Icon/Stair_SVG/lshape_stair.svg', height: 300, width: 200 },
-    { id: 20004, key: '20004_stair', category: Category.stair, name_en: 'Spiral Stair', name_ja: 'らせん階段', file_url: '/Icon/Stair_SVG/circle_stair.svg', height: 300, width: 200 },
+    { id: 20002, key: '20002_stair', category: Category.stair, name_en: 'U Turn Stair', name_ja: '折返し階段', file_url: '/Icon/Stair_SVG/ushape_stair.svg', height: 300, width: 300 },
+    { id: 20003, key: '20003_stair', category: Category.stair, name_en: 'L Shaped Stair', name_ja: 'かね折れ階段', file_url: '/Icon/Stair_SVG/lshape_stair.svg', height: 300, width: 300 },
+    { id: 20004, key: '20004_stair', category: Category.stair, name_en: 'Spiral Stair', name_ja: 'らせん階段', file_url: '/Icon/Stair_SVG/circle_stair.svg', height: 200, width: 200 },
     { id: 20005, key: '20005_stair', category: Category.stair, name_en: 'U Turn Stair 2', name_ja: 'Uターン階段', file_url: '', height: 300, width: 200 },
     { id: 20006, key: '20006_stair', category: Category.stair, name_en: 'L Shaped Stair 2', name_ja: 'L型階段', file_url: '', height: 300, width: 200 },
     { id: 20007, key: '20007_stair', category: Category.stair, name_en: 'Curved Stair', name_ja: '曲がり階段', file_url: '', height: 300, width: 200 },

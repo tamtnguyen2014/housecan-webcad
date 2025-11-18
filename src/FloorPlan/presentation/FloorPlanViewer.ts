@@ -1240,12 +1240,10 @@ export class FloorPlanViewer {
     if (!stairType || !this.placeableHelper) return;
 
     const cfg = createStairConfig(stairType);
-    const stairWidth = cfg.width || 200;
-    const stairHeight = cfg.height || 300;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
@@ -1257,8 +1255,8 @@ export class FloorPlanViewer {
       type: 'stair',
       imagePath: stairType.imagePath,
       scale: undefined,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       listening: false,
       draggable: false,
     });

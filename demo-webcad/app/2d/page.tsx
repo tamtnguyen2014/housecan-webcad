@@ -297,9 +297,10 @@ const Page2D = () => {
       
       // Determine furniture type from data
       const furnitureType = furnitureData.type;
-      
+      // furnitureData.width = furnitureData.width;
+      // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {
+      if (furnitureType === 'stair') {        
         currentFloorPlan.addStair(furnitureData);
       } else if (furnitureType === 'door') {
         currentFloorPlan.addOpening(furnitureData);
