@@ -16,15 +16,15 @@ interface RotationHelperDependencies {
 }
 
 interface RotationDragContext {
-    rotationTrack: Konva.Circle;
-    rotationButton: Konva.Group;
-    angleText: Konva.Text;
-    furnitureGroup: Konva.Group;
-    rotationControlGroup: Konva.Group;
-    trackRadius: number;
-    rect: Konva.Rect | null;
-    arc: Konva.Arc | null;
-  }
+  rotationTrack: Konva.Circle;
+  rotationButton: Konva.Group;
+  angleText: Konva.Text;
+  furnitureGroup: Konva.Group;
+  rotationControlGroup: Konva.Group;
+  trackRadius: number;
+  rect: Konva.Rect | null;
+  arc: Konva.Arc | null;
+}
 
 export class RotationHelper {
   private rotationTrackCenter: { x: number; y: number } | null = null;
@@ -42,7 +42,9 @@ export class RotationHelper {
 
       if (child.name() === 'rotation-control-group') {
         const rotationTrack = child.findOne('.rotation-track') as Konva.Circle;
-        const rotationButton = child.findOne('.rotation-button') as Konva.Circle;
+        const rotationButton = child.findOne(
+          '.rotation-button'
+        ) as Konva.Circle;
         const centerDot = child.findOne('.center-dot') as Konva.Circle;
 
         if (rotationTrack) rotationTrack.visible(enabled);
@@ -65,7 +67,9 @@ export class RotationHelper {
     }
 
     const { konvaGroup } = this.deps;
-    const furnitureGroup = konvaGroup.findOne(`#${furniture.id}`) as Konva.Group;
+    const furnitureGroup = konvaGroup.findOne(
+      `#${furniture.id}`
+    ) as Konva.Group;
     if (!furnitureGroup) return;
 
     const trackRadius = 30 / this.getScale();
@@ -251,43 +255,43 @@ export class RotationHelper {
     this.setRotateMode(true);
 
     rotationButton.on('dragstart', (e) =>
-        this.handleRotationDragStart(e, {
-          rotationTrack,
-          rotationButton,
-          angleText,
-          furnitureGroup,
-          rotationControlGroup,
-          trackRadius,
-          rect,
-          arc,
-        })
-      );
+      this.handleRotationDragStart(e, {
+        rotationTrack,
+        rotationButton,
+        angleText,
+        furnitureGroup,
+        rotationControlGroup,
+        trackRadius,
+        rect,
+        arc,
+      })
+    );
 
     rotationButton.on('dragmove', (e) =>
-        this.handleRotationDragMove(e, {
-          rotationTrack,
-          rotationButton,
-          angleText,
-          furnitureGroup,
-          rotationControlGroup,
-          trackRadius,
-          rect,
-          arc,
-        })
-      );
+      this.handleRotationDragMove(e, {
+        rotationTrack,
+        rotationButton,
+        angleText,
+        furnitureGroup,
+        rotationControlGroup,
+        trackRadius,
+        rect,
+        arc,
+      })
+    );
 
     rotationButton.on('dragend', (e) =>
-        this.handleRotationDragEnd(e, {
-          rotationTrack,
-          rotationButton,
-          angleText,
-          furnitureGroup,
-          rotationControlGroup,
-          trackRadius,
-          rect,
-          arc,
-        })
-      );
+      this.handleRotationDragEnd(e, {
+        rotationTrack,
+        rotationButton,
+        angleText,
+        furnitureGroup,
+        rotationControlGroup,
+        trackRadius,
+        rect,
+        arc,
+      })
+    );
 
     rotationControlGroup.add(cancelButton);
     rotationControlGroup.add(rotationTrack);
@@ -304,7 +308,10 @@ export class RotationHelper {
     konvaGroup.add(rotationControlGroup);
   }
 
-  private calculateAngle(center: { x: number; y: number }, point: { x: number; y: number }): number {
+  private calculateAngle(
+    center: { x: number; y: number },
+    point: { x: number; y: number }
+  ): number {
     const dx = point.x - center.x;
     const dy = point.y - center.y;
 
@@ -326,9 +333,9 @@ export class RotationHelper {
   }
 
   private findFurniture(id: string): RotationFurniture | undefined {
-    return this.deps.getFurniture().find(
-      (item) => item.id === id || item.identifier === id,
-    );
+    return this.deps
+      .getFurniture()
+      .find((item) => item.id === id || item.identifier === id);
   }
 
   private handleRotationDragStart(
@@ -337,18 +344,21 @@ export class RotationHelper {
   ): void {
     e.cancelBubble = true;
     e.evt.stopPropagation();
-  
+
     const trackCenter = {
       x: context.rotationTrack.x(),
       y: context.rotationTrack.y(),
     };
-  
+
     this.rotationTrackCenter = trackCenter;
-    this.rotateStartAngle = this.calculateAngle(trackCenter, context.rotationButton.position());
-  
+    this.rotateStartAngle = this.calculateAngle(
+      trackCenter,
+      context.rotationButton.position()
+    );
+
     const furnitureData = this.findFurniture(context.furnitureGroup.id());
     if (!furnitureData) return;
-  
+
     if (furnitureData.type === 'door') {
       e.target.setAttr('rectRef', context.rect);
       e.target.setAttr('arcRef', context.arc);
@@ -356,7 +366,7 @@ export class RotationHelper {
     } else if (furnitureData.type === 'stair') {
       e.target.setAttr('stairGroupRef', context.furnitureGroup);
     }
-  
+
     context.angleText.visible(true);
     context.angleText.text('0°');
   }
@@ -367,53 +377,60 @@ export class RotationHelper {
   ): void {
     e.cancelBubble = true;
     e.evt.stopPropagation();
-  
+
     const buttonPos = context.rotationButton.position();
     const trackCenter = {
       x: context.rotationTrack.x(),
       y: context.rotationTrack.y(),
     };
-  
+
     const dx = buttonPos.x - trackCenter.x;
     const dy = buttonPos.y - trackCenter.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
-  
+
     if (distance > context.trackRadius) {
       const angle = Math.atan2(dy, dx);
       const newX = trackCenter.x + Math.cos(angle) * context.trackRadius;
       const newY = trackCenter.y + Math.sin(angle) * context.trackRadius;
       context.rotationButton.position({ x: newX, y: newY });
     }
-  
-    const currentAngle = this.calculateAngle(trackCenter, context.rotationButton.position());
+
+    const currentAngle = this.calculateAngle(
+      trackCenter,
+      context.rotationButton.position()
+    );
     const angleInDegrees = Math.round(currentAngle * (180 / Math.PI));
     let deltaAngle = currentAngle - this.rotateStartAngle;
-  
+
     context.angleText.text(`${angleInDegrees}°`);
-  
+
     const snapAngles = [
-      0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165,
-      180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345,
+      0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225,
+      240, 255, 270, 285, 300, 315, 330, 345,
     ];
     const snapThreshold = 5;
-  
+
     for (const snapAngle of snapAngles) {
       if (Math.abs(angleInDegrees - snapAngle) < snapThreshold) {
         const snapRadians = (snapAngle * Math.PI) / 180;
-        const snapX = trackCenter.x + Math.cos(snapRadians + Math.PI / 2) * context.trackRadius;
-        const snapY = trackCenter.y + Math.sin(snapRadians + Math.PI / 2) * context.trackRadius;
+        const snapX =
+          trackCenter.x +
+          Math.cos(snapRadians + Math.PI / 2) * context.trackRadius;
+        const snapY =
+          trackCenter.y +
+          Math.sin(snapRadians + Math.PI / 2) * context.trackRadius;
         context.rotationButton.position({ x: snapX, y: snapY });
         context.angleText.text(`${snapAngle}°`);
         break;
       }
     }
-  
+
     if (deltaAngle > Math.PI) {
       deltaAngle -= 2 * Math.PI;
     } else if (deltaAngle < -Math.PI) {
       deltaAngle += 2 * Math.PI;
     }
-  
+
     context.furnitureGroup.rotation(angleInDegrees);
     context.furnitureGroup.getLayer()?.batchDraw();
   }
@@ -424,35 +441,39 @@ export class RotationHelper {
   ): void {
     e.cancelBubble = true;
     e.evt.stopPropagation();
-  
+
     if (!this.rotationTrackCenter) return;
-  
+
     const finalAngle = this.calculateAngle(
       this.rotationTrackCenter,
       context.rotationButton.position()
     );
-  
+
     let totalRotation = finalAngle;
     if (totalRotation > Math.PI) {
       totalRotation -= 2 * Math.PI;
     } else if (totalRotation < -Math.PI) {
       totalRotation += 2 * Math.PI;
     }
-  
+
     const furnitureData = this.findFurniture(context.furnitureGroup.id());
     let detailFurnitureGroup: Konva.Group | null = null;
-  
+
     if (furnitureData?.type === 'door') {
-      detailFurnitureGroup = context.rotationButton.getAttr('doorGroupRef') as Konva.Group;
+      detailFurnitureGroup = context.rotationButton.getAttr(
+        'doorGroupRef'
+      ) as Konva.Group;
     } else if (furnitureData?.type === 'stair') {
-      detailFurnitureGroup = context.rotationButton.getAttr('stairGroupRef') as Konva.Group;
+      detailFurnitureGroup = context.rotationButton.getAttr(
+        'stairGroupRef'
+      ) as Konva.Group;
     }
-  
+
     const finalRotationDegrees = totalRotation * (180 / Math.PI);
     if (detailFurnitureGroup && Math.abs(totalRotation) > Math.PI / 180) {
       detailFurnitureGroup.getLayer()?.batchDraw();
       const currentRotation = detailFurnitureGroup.rotation();
-  
+
       this.deps.eventBus.emit('furniture-rotated', {
         id: furnitureData?.id ?? furnitureData?.identifier,
         type: furnitureData?.type,
@@ -461,12 +482,12 @@ export class RotationHelper {
         currentRotation,
         roomId: furnitureData?.roomId || null,
       });
-  
+
       console.log(
-        `Furniture ${furnitureData?.id ?? furnitureData?.identifier} rotated by ${(totalRotation * 180 / Math.PI).toFixed(2)}°`
+        `Furniture ${furnitureData?.id ?? furnitureData?.identifier} rotated by ${((totalRotation * 180) / Math.PI).toFixed(2)}°`
       );
     }
-  
+
     if (furnitureData?.type === 'door') {
       context.rotationButton.setAttr('rectRef', null);
       context.rotationButton.setAttr('arcRef', null);
@@ -474,19 +495,22 @@ export class RotationHelper {
     } else if (furnitureData?.type === 'stair') {
       context.rotationButton.setAttr('stairGroupRef', null);
     }
-  
+
     this.rotateStartAngle = 0;
     this.rotationTrackCenter = null;
-  
+
     this.setRotateMode(false);
     context.rotationControlGroup.visible(false);
-  
+
     this.deps.konvaGroup.getChildren().forEach((child) => {
-      if (child instanceof Konva.Group && child.name() === 'rotation-control-group') {
+      if (
+        child instanceof Konva.Group &&
+        child.name() === 'rotation-control-group'
+      ) {
         child.visible(false);
       }
     });
-  
+
     detailFurnitureGroup?.getLayer()?.batchDraw();
   }
 }

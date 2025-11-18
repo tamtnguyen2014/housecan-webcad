@@ -29,4 +29,3 @@ export function findContainingRoomForPosition(
     areaSquareMeters: room.getAreaSquareMeters(),
   };
 }
-

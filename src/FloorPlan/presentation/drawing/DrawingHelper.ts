@@ -16,9 +16,9 @@ export interface StairType {
 }
 
 export const DOOR_DIMENSIONS = {
-  single: { width: 0.5, height: 0.1 },   
-  double: { width: 1.0, height: 0.1 },   
-  default: { width: 0.5, height: 0.1 }, 
+  single: { width: 0.5, height: 0.1 },
+  double: { width: 1.0, height: 0.1 },
+  default: { width: 0.5, height: 0.1 },
 };
 
 export function getDoorDimensions(doorType: DoorType): {
@@ -417,14 +417,14 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
     crossThickness = size * 0.1;
   const horizontalLine = new Konva.Line({
     points: [
-      - crossLength / 2,
-      - crossThickness / 2,
+      -crossLength / 2,
+      -crossThickness / 2,
       crossLength / 2,
-      - crossThickness / 2,
-       crossLength / 2,
-       crossThickness / 2,
-      - crossLength / 2,
-       crossThickness / 2,
+      -crossThickness / 2,
+      crossLength / 2,
+      crossThickness / 2,
+      -crossLength / 2,
+      crossThickness / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -435,14 +435,14 @@ export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
   });
   const verticalLine = new Konva.Line({
     points: [
-       - crossThickness / 2,
-       - crossLength / 2,
-       crossThickness / 2,
-       - crossLength / 2,
-       crossThickness / 2,
-       crossLength / 2,
-      - crossThickness / 2,
-       crossLength / 2,
+      -crossThickness / 2,
+      -crossLength / 2,
+      crossThickness / 2,
+      -crossLength / 2,
+      crossThickness / 2,
+      crossLength / 2,
+      -crossThickness / 2,
+      crossLength / 2,
     ],
     closed: true,
     fill: '#9ca3af',
@@ -493,7 +493,12 @@ export function createBimGroup(options: BimGroupOptions): Konva.Group {
     name: 'bim-line-top',
   });
   const bottomLine = new Konva.Line({
-    points: [-centerX, height - linePadding - centerY, centerX, height - linePadding - centerY],
+    points: [
+      -centerX,
+      height - linePadding - centerY,
+      centerX,
+      height - linePadding - centerY,
+    ],
     stroke: '#9ca3af',
     strokeWidth: lineStrokeWidth,
     listening: true,
@@ -653,14 +658,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 }
 
 export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const {
-    x,
-    y,
-    width,
-    thickness,
-    scale,
-    attachNodeHandlers = true,
-  } = options;
+  const { x, y, width, thickness, scale, attachNodeHandlers = true } = options;
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -816,9 +814,7 @@ function updateWallGeometry(group: Konva.Group): void {
   const startPos = startNode
     ? { x: startNode.x(), y: startNode.y() }
     : { x: 0, y: 0 };
-  const endPos = endNode
-    ? { x: endNode.x(), y: endNode.y() }
-    : startPos;
+  const endPos = endNode ? { x: endNode.x(), y: endNode.y() } : startPos;
 
   if (wallLine) {
     wallLine.points([startPos.x, startPos.y, endPos.x, endPos.y]);
