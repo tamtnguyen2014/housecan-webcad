@@ -493,32 +493,47 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomContainerGroup.add(node);
     });
   }
-  
+
   _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
       // console.log('Không có transform matrix, sử dụng điểm gốc')
       return points;
     }
 
-    // Trích xuất dữ liệu transform
-    const transformData = MathUtils.extractTransformData(transform);
-    // console.log('Transform data: ', transformData)
+    // Sử dụng cách extract trực tiếp giống Wall (không dùng extractTransformData)
+    const transformArray = Array.isArray(transform) ? transform : transform;
 
-    // Áp dụng transform lên từng điểm
+    if (transformArray.length < 16) {
+      return points;
+    }
+
+    // THREE.js Matrix4.toArray() trả về column-major order:
+    // [m00, m10, m20, m30, m01, m11, m21, m31, m02, m12, m22, m32, m03, m13, m23, m33]
+    // Để transform 2D point (x, y) với matrix:
+    // x' = m00*x + m01*y + m03 = array[0]*x + array[4]*y + array[12]
+    // y' = m10*x + m11*y + m13 = array[1]*x + array[5]*y + array[13]
+    // z' = m20*x + m21*y + m23 = array[2]*x + array[6]*y + array[14] (không dùng trực tiếp)
+    
+    // Nhưng trong hệ tọa độ này, Y và Z được swap (giống Wall sử dụng index[14] cho Z và đảo chiều)
+    // Wall sử dụng: centerX = transformArray[12], centerZ = -transformArray[14]
+    // Và extract rotation từ: Math.atan2(transformArray[8], transformArray[10])
+    
+    // Áp dụng transform matrix trực tiếp vào từng điểm
     return points.map((point) => {
-      // Áp dụng rotation và translation
-      const radians = (transformData.rotation * Math.PI) / 180;
-      const cos = Math.cos(radians);
-      const sin = Math.sin(radians);
-
-      // Rotate point around origin
-      const rotatedX = point.x * cos - point.y * sin;
-      const rotatedY = point.x * sin + point.y * cos;
-
-      // Apply translation
+      const x = point.x;
+      const y = point.y;
+      
+      // Apply transform matrix: x' = m00*x + m01*y + m03
+      const transformedX = transformArray[0] * x + transformArray[4] * y + transformArray[12];
+      
+      // Apply transform matrix cho Y: y' = m10*x + m11*y + m13
+      // Nhưng cần đảo chiều Y (giống Wall sử dụng -transformArray[14] cho Z)
+      // Vì trong hệ tọa độ này, Y trong 2D tương ứng với Z trong 3D
+      const transformedY = -(transformArray[2] * x + transformArray[6] * y + transformArray[14]);
+      
       return {
-        x: rotatedX + transformData.posX,
-        y: rotatedY + transformData.posZ,
+        x: transformedX,
+        y: transformedY,
       };
     });
   }

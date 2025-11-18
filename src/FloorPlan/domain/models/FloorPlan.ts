@@ -38,30 +38,39 @@ export class FloorPlan {
     const plan = new FloorPlan();
     plan.version = jsonData.version;
     console.log('[FROM JSON] jsonData:', jsonData.rooms);
-    
+
     // ===== DEBUG: Log JSON data cho walls =====
     if (jsonData.rooms && jsonData.rooms.length > 0) {
       jsonData.rooms.forEach((roomData, roomIdx) => {
         if (roomData.walls && roomData.walls.length > 0) {
-          console.log(`[FROM JSON] Room ${roomIdx} (${roomData.name || 'unknown'}) có ${roomData.walls.length} walls từ JSON:`);
+          console.log(
+            `[FROM JSON] Room ${roomIdx} (${roomData.name || 'unknown'}) có ${roomData.walls.length} walls từ JSON:`
+          );
           roomData.walls.forEach((wall: any, wallIdx: number) => {
-            const transformArray = Array.isArray(wall.transform) 
-              ? wall.transform 
-              : (wall.transform?.toArray ? wall.transform.toArray() : []);
+            const transformArray = Array.isArray(wall.transform)
+              ? wall.transform
+              : wall.transform?.toArray
+                ? wall.transform.toArray()
+                : [];
             if (transformArray.length >= 16) {
-              console.log(`[FROM JSON] Wall ${wallIdx} (${wall.identifier || 'unknown'}):`, {
-                wallId: wall.identifier || 'unknown',
-                centerX: transformArray[12],
-                centerZ: transformArray[14],
-                transformArray: transformArray
-              });
+              console.log(
+                `[FROM JSON] Wall ${wallIdx} (${wall.identifier || 'unknown'}):`,
+                {
+                  wallId: wall.identifier || 'unknown',
+                  centerX: transformArray[12],
+                  centerZ: transformArray[14],
+                  transformArray: transformArray,
+                }
+              );
             }
           });
         }
       });
     }
     const floor =
-            jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0] ? jsonData.rooms[0].floors[0] : null;
+      jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0]
+        ? jsonData.rooms[0].floors[0]
+        : null;
     const rotation =
       floor && floor.transform
         ? MathUtils.getRotationFromMatrix(floor.transform)
@@ -580,11 +589,11 @@ export class FloorPlan {
             centerX: transformArrayBeforeFlatten[12],
             centerZ: transformArrayBeforeFlatten[14],
             transformType: w.transform.constructor.name,
-            transformArray: transformArrayBeforeFlatten
+            transformArray: transformArrayBeforeFlatten,
           });
-          
+
           const transformArray = w.transform.toArray();
-          
+
           // ===== DEBUG: Log transform sau khi flatten =====
           console.log('[FloorPlan] Transform sau khi flatten:', {
             wallId: w.id,
@@ -592,9 +601,9 @@ export class FloorPlan {
             centerX: transformArray[12],
             centerZ: transformArray[14],
             transformArrayLength: transformArray.length,
-            transformArray: transformArray
+            transformArray: transformArray,
           });
-          
+
           const wallData = {
             ...w,
             transform: transformArray,
@@ -705,7 +714,10 @@ export class FloorPlan {
           walls: room.walls,
           areaSquareMeters: room.getAreaSquareMeters(),
         });
-        console.log('room transform in getFlattenedActiveElementsForViewer: ', room.floors[0]?.transform);
+        console.log(
+          'room transform in getFlattenedActiveElementsForViewer: ',
+          room.floors[0]?.transform
+        );
       }
     });
 

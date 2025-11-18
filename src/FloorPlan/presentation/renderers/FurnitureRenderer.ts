@@ -476,7 +476,7 @@ export class FurnitureRenderer {
           this.transformer.on('transformend', () => {
             this.handleDoorResizeEnd(rect, furnitureId);
           });
-          
+
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         } else {
@@ -503,7 +503,7 @@ export class FurnitureRenderer {
               furnitureType
             );
           });
-          
+
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         }
@@ -526,22 +526,26 @@ export class FurnitureRenderer {
     if (!doorInData) {
       return;
     }
-    
+
     this.transformer?.resizeEnabled(false);
     const currentScaleX = rect.scaleX();
     if (currentScaleX < 0) {
       rect.scaleX(0.01);
       return;
     }
-    
+
     const baseWidth = rect.width();
     const newWidth = baseWidth * Math.abs(currentScaleX);
-    console.log("width after resize", newWidth, currentScaleX)
+    console.log('width after resize', newWidth, currentScaleX);
     const rectTransform = rect.getAbsoluteTransform();
 
-    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+    const konvaGroupInverseTransform = this.konvaGroup
+      .getAbsoluteTransform()
+      .copy()
+      .invert();
 
-    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+    const relativeTransform =
+      konvaGroupInverseTransform.multiply(rectTransform);
 
     const localMiddleLeft = { x: 0, y: rect.height() / 2 };
     const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
@@ -549,8 +553,14 @@ export class FurnitureRenderer {
     const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
     const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+    console.log(
+      'Position of middle-left anchor relative to this.konvaGroup:',
+      relativeMiddleLeft
+    );
+    console.log(
+      'Position of middle-right anchor relative to this.konvaGroup:',
+      relativeMiddleRight
+    );
     const rectX = rect.x();
     const rectRightEdgeX = rectX + newWidth;
 
@@ -583,7 +593,9 @@ export class FurnitureRenderer {
     };
 
     // Normalize the direction vector to get a unit vector
-    const magnitude = Math.sqrt(directionVector.x ** 2 + directionVector.y ** 2);
+    const magnitude = Math.sqrt(
+      directionVector.x ** 2 + directionVector.y ** 2
+    );
     // Avoid division by zero if magnitude is zero
     const unitVector =
       magnitude > 1e-6
@@ -627,7 +639,6 @@ export class FurnitureRenderer {
     // Get which anchor is being used for resizing
     const activeAnchor = this.transformer?.getActiveAnchor();
     const isResizingFromRight = activeAnchor === 'middle-right';
-    
 
     const baseWidth = rect.width();
     const newLocalWidth = baseWidth * currentScaleX;
@@ -635,9 +646,13 @@ export class FurnitureRenderer {
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
     const rectTransform = rect.getAbsoluteTransform();
 
-    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+    const konvaGroupInverseTransform = this.konvaGroup
+      .getAbsoluteTransform()
+      .copy()
+      .invert();
 
-    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+    const relativeTransform =
+      konvaGroupInverseTransform.multiply(rectTransform);
 
     const localMiddleLeft = { x: 0, y: rect.height() / 2 };
     const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
@@ -645,8 +660,14 @@ export class FurnitureRenderer {
     const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
     const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+    console.log(
+      'Position of middle-left anchor relative to this.konvaGroup:',
+      relativeMiddleLeft
+    );
+    console.log(
+      'Position of middle-right anchor relative to this.konvaGroup:',
+      relativeMiddleRight
+    );
     if (door) {
       door.width = newLocalWidth / this.scale;
       if ((door as any)._rawDimensions) {
@@ -1023,7 +1044,7 @@ export class FurnitureRenderer {
 
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
-    
+
     if (itemId) {
       this.updateTransformer(itemId);
     }
@@ -1037,10 +1058,14 @@ export class FurnitureRenderer {
         const rectTransform = rect.getAbsoluteTransform();
 
         // 2. Get the inverse transform of the grandparent (this.konvaGroup)
-        const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+        const konvaGroupInverseTransform = this.konvaGroup
+          .getAbsoluteTransform()
+          .copy()
+          .invert();
 
         // 3. Combine transforms to get rect's position and dimensions relative to this.konvaGroup
-        const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+        const relativeTransform =
+          konvaGroupInverseTransform.multiply(rectTransform);
 
         // 4. Calculate the top-left, middle-left, and middle-right points in the rect's local space
         const localTopLeft = { x: 0, y: 0 };
@@ -1052,9 +1077,18 @@ export class FurnitureRenderer {
         const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
         const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-        console.log("Position of rect's top-left relative to this.konvaGroup:", relativeTopLeft);
-        console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-        console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+        console.log(
+          "Position of rect's top-left relative to this.konvaGroup:",
+          relativeTopLeft
+        );
+        console.log(
+          'Position of middle-left anchor relative to this.konvaGroup:',
+          relativeMiddleLeft
+        );
+        console.log(
+          'Position of middle-right anchor relative to this.konvaGroup:',
+          relativeMiddleRight
+        );
       }
     }
     // Emit unified furniture-selected event with type in payload
