@@ -22,6 +22,9 @@ import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
 import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
 // End of Add 09/11/2025
 
+import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
+import { RoomType } from '../../../src/FloorPlan/types';
+
 // Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = DoorType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -30,7 +33,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
+import { 
+  DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
+  DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
+  DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
+  DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
+  DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+  DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
+} from './constants/LeftSidebarData';
 const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
@@ -74,6 +87,64 @@ const Page2D = () => {
     equipmentId: null,
     equipmentType: null,
   });
+
+    // Sidebar data state - initialized with default data
+  const [sidebarData, setSidebarData] = useState<Element<Item>[]>([
+    DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
+    DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
+    DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
+    DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
+    DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+    DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA]);
+
+// Load menu data from API
+  useEffect(() => {
+    const loadMenuData = async () => {
+      const apiLayer = ServiceAPI.getInstance();
+      // URL to menu data JSON file - can be configured via environment variable
+      const menuDataUrl = process.env.NEXT_PUBLIC_MENU_DATA_URL || '/menu/';
+      
+      // Categories to load
+      const categories: Category[] = Object.values(Category);
+
+      // Start with default data
+      const updatedData = [...sidebarData];
+
+      // Load data for each category
+      for (const category of categories) {
+        try {
+          const fileName = `${category.toLowerCase()}_menu.json`;
+          console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
+          const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
+          
+          if (element && element.items) {
+            const categoryIndex = updatedData.findIndex(cat => cat.category === category);
+            
+            if (categoryIndex !== -1) {
+              // Update the entire Element with loaded data
+              updatedData[categoryIndex] = element;
+              console.log(`✅ Loaded ${element.items.length} items for category ${category}`);
+            } else {
+              // Add new category if it doesn't exist in default data
+              updatedData.push(element);
+              console.log(`✅ Added new category ${category} with ${element.items.length} items`);
+            }
+          }
+        } catch (error) {
+          console.warn(`⚠️ Failed to load data for category ${category}, using default:`, error);
+        }
+      }
+
+      // Update sidebar data
+      setSidebarData(updatedData);
+    };
+
+    loadMenuData();
+  }, []);
+
 
   useEffect(() => {
     renderFloorPlan();
@@ -226,9 +297,10 @@ const Page2D = () => {
       
       // Determine furniture type from data
       const furnitureType = furnitureData.type;
-      
+      // furnitureData.width = furnitureData.width;
+      // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {
+      if (furnitureType === 'stair') {        
         currentFloorPlan.addStair(furnitureData);
       } else if (furnitureType === 'door') {
         currentFloorPlan.addOpening(furnitureData);
@@ -954,12 +1026,19 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: { id: number; key: string; name: string; image: string } | null) => {
+  const handleDrawRoom = (roomType: RoomType | null) => {
     console.log('Draw room:', roomType);
     if (viewerRef.current) {
       if (roomType) {
+        // Convert RoomType to the format expected by enableRoomDrawing
+        const roomTypeForDrawing = {
+          id: roomType.id,
+          key: roomType.key,
+          name: roomType.name_ja || roomType.name_en,
+          image: roomType.image_url || '',
+        };
         // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -976,7 +1055,7 @@ const Page2D = () => {
     if (viewerRef.current) {
       if (furnitureType) {
         // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-        viewerRef.current.enableEquipmentDrawing(furnitureType as any);
+        viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableEquipmentDrawing();
@@ -1178,6 +1257,7 @@ const Page2D = () => {
         )}
       >
         <SidebarLeft 
+          sidebarData={sidebarData}
           onDrawRoom={handleDrawRoom} 
           onDrawDoor={handleDrawDoor}
           onDrawStair={handleDrawStair}

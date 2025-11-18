@@ -424,6 +424,7 @@ export class FloorPlan {
         ],
         x: opening.x,
         y: opening.y,
+        imagePath: opening.imagePath,
       };
 
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
@@ -446,6 +447,9 @@ export class FloorPlan {
       }
       if (opening._rawDimensions) {
         (architecturalElement as any)._rawDimensions = opening._rawDimensions;
+      }
+      if (opening.imagePath) {
+        (architecturalElement as any).imagePath = opening.imagePath;
       }
 
       this.openings.push(architecturalElement);
@@ -622,6 +626,13 @@ export class FloorPlan {
             id: d.id,
           };
 
+          if ((d as any).imagePath) {
+            doorData.imagePath = (d as any).imagePath;
+          }
+          if ((d as any).doorType) {
+            doorData.doorType = (d as any).doorType;
+          }
+
           // Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
             doorData.x = (d as any).x;
@@ -687,6 +698,7 @@ export class FloorPlan {
             name: (o as any).name || '洋-片開戸',
             doorType: (o as any).doorType || 'door_western_single_hinged',
             roomId: room.id || null,
+            imagePath: (o as any).imagePath,
           });
         });
         room.furniture.forEach((f: ArchitecturalElement) =>
@@ -739,6 +751,9 @@ export class FloorPlan {
         transform: opening.transform,
         id: opening.id || (opening as any).identifier,
       };
+      if ((opening as any).imagePath) {
+        openingData.imagePath = (opening as any).imagePath;
+      }
 
       // Check if this opening has x, y properties (from user drawing or drag)
       if ((opening as any).x !== undefined) {
@@ -813,6 +828,7 @@ export class FloorPlan {
           width: dimensions[0],
           height: dimensions[2],
           doorType: (opening as any).doorType,
+          imagePath: (opening as any).imagePath,
         };
 
         console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {

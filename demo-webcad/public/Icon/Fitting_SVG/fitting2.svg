@@ -1,0 +1,25 @@
+<svg width="513" height="206" viewBox="0 0 513 206" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.59766 113.021H8.73194" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 81.7773H8.73194" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 113.021V81.7776" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 113.021V81.7776" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 113.021V81.7776" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 113.021H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 81.7773H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 113.021V81.7776" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.268 113.021V81.7776" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 113.021H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 81.7773H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M9.5 92.499L275.5 92.499" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.5 101.499L504.5 101.499" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M138.217 14.1461V191.654" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M138.216 1.4997C140.268 1.4997 141.932 3.16493 141.932 5.21909C141.932 7.27325 140.268 8.93848 138.216 8.93848C136.164 8.93848 134.5 7.27325 134.5 5.21909C134.5 3.16493 136.164 1.4997 138.216 1.4997Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M138.216 196.861C140.268 196.861 141.932 198.526 141.932 200.58C141.932 202.635 140.268 204.3 138.216 204.3C136.164 204.3 134.5 202.635 134.5 200.58C134.5 198.526 136.164 196.861 138.216 196.861Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="256.5" y="101.499" width="19" height="11" stroke="black" stroke-width="3" />
+    <rect x="1.5" y="81.499" width="510" height="32" stroke="black" stroke-opacity="0.01" stroke-width="3"
+        id="main_rect" />
+</svg>

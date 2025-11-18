@@ -12,6 +12,7 @@ import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
+import { DoorType, StairType, EquipmentType } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -34,11 +35,11 @@ import {
   createStairConfig,
   createWallConfig,
 } from './drawing/DrawingHelper';
-import { EquipmentType } from '../types';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
+import { Category } from '../../Services';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -1283,32 +1284,32 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging();
 
     // Route to appropriate drawing method based on key
-    const key = furnitureType.key;
-
+    const id = furnitureType.id;
+    console.log('[FLOORPLANVIEWER] Enable Equipment Drawing', id);
     switch (true) {
       // Door types: keys starting with 'door_'
-      case key.startsWith('door_'):
+      case id.toString().startsWith(Category.fitting):
         this.enableDoorDrawing(furnitureType);
         break;
 
       // Stair types: keys starting with 'stair_'
-      case key.startsWith('stair_'):
+      case id.toString().startsWith(Category.stair):
         this.enableStairDrawing(furnitureType);
         break;
 
       // Equipment types (bim, pillar, wall)
-      case key === 'bim':
+      case id === 'bim':
         this.enableBimDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'pillar':
+      case id === 'pillar':
         this.enablePillarDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'wall':
+      case id === 'wall':
         this.enableWallDrawing(furnitureType as EquipmentType);
         break;
 
       default:
-        console.error(`Unknown furniture type: ${key}`);
+        console.error(`Unknown furniture type: ${id}`);
         return;
     }
   }
@@ -1319,7 +1320,7 @@ export class FloorPlanViewer {
    */
   private enableDoorDrawing(doorType: any): void {
     if (!doorType || !this.placeableHelper) return;
-
+    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType);
     const cfg = createDoorConfig(doorType) as any;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
@@ -1329,7 +1330,7 @@ export class FloorPlanViewer {
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
-
+    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType.imagePath);
     const previewGroup = createGroup({
       x: 0,
       y: 0,
@@ -1337,7 +1338,8 @@ export class FloorPlanViewer {
       height: cfg.height * 100,
       type: 'door',
       doorType: cfg.doorType,
-      scale: undefined,
+      scale: undefined,      
+      imagePath: doorType.imagePath,
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);
@@ -1351,12 +1353,10 @@ export class FloorPlanViewer {
     if (!stairType || !this.placeableHelper) return;
 
     const cfg = createStairConfig(stairType);
-    const stairWidth = cfg.width || 200;
-    const stairHeight = cfg.height || 300;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
@@ -1368,8 +1368,8 @@ export class FloorPlanViewer {
       type: 'stair',
       imagePath: stairType.imagePath,
       scale: undefined,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       listening: false,
       draggable: false,
     });

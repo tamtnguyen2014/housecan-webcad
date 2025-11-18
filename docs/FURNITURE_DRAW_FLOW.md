@@ -17,6 +17,33 @@ Flow vẽ furniture (stair, door, bim, pillar, wall) sử dụng React/Next.js f
 - **Renderer**: `src/FloorPlan/presentation/renderers/FurnitureRenderer.ts`
 - **Model**: `src/FloorPlan/domain/models/FloorPlan.ts`
 
+## Function + Event Timeline (TL;DR)
+
+```
+SidebarLeft (onClick)
+  └─ build RoomType / DoorType / StairType / EquipmentType
+  └─ call onDrawRoom / onDrawEquipment
+Page2D.handleDrawRoom / handleDrawEquipment
+  └─ viewerRef.current.enableRoomDrawing / enableEquipmentDrawing
+FloorPlanViewer.enableEquipmentDrawing()
+  └─ route to enableDoorDrawing / enableStairDrawing / enableBimDrawing / ...
+  └─ createXConfig() in DrawingHelper (width/height/imagePath)
+  └─ placeableHelper.enable(placeableConfig, previewGroup)
+PlaceableDrawingHelper
+  ├─ listens to stage events
+  └─ on mouse down → emit 'furniture-created' { element, elementType }
+Page2D.handleFurnitureCreated
+  ├─ add to FloorPlan (addStair/addOpening/addBim/addPillar/addStandaloneWall)
+  └─ reload flattenedData + viewer.loadData + render + disableEquipmentDrawing
+FloorPlan.getFlattenedActiveElementsForViewer
+  └─ push furniture into flattenedData.furniture (type, width, height, etc.)
+FloorPlanViewer.render → FurnitureRenderer.drawAll
+  └─ drawFurnitureItem per type, attach Konva handlers
+FurnitureRenderer events (click/drag/context-menu)
+  └─ emit furniture-selected / furniture-dragged / furniture-context-menu ...
+Page2D handlers update FloorPlan + reload + render
+```
+
 ---
 
 ## Complete Flow Diagram
