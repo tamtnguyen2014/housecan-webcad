@@ -22,6 +22,9 @@ import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
 import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
 // End of Add 09/11/2025
 
+import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
+import { RoomType } from '../../../src/FloorPlan/types';
+
 // Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = DoorType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -30,7 +33,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
+import { 
+  DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
+  DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
+  DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
+  DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
+  DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+  DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
+} from './constants/LeftSidebarData';
 const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
@@ -74,6 +87,64 @@ const Page2D = () => {
     equipmentId: null,
     equipmentType: null,
   });
+
+    // Sidebar data state - initialized with default data
+  const [sidebarData, setSidebarData] = useState<Element<Item>[]>([
+    DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
+    DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
+    DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
+    DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
+    DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+    DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA]);
+
+// Load menu data from API
+  useEffect(() => {
+    const loadMenuData = async () => {
+      const apiLayer = ServiceAPI.getInstance();
+      // URL to menu data JSON file - can be configured via environment variable
+      const menuDataUrl = process.env.NEXT_PUBLIC_MENU_DATA_URL || '/menu/';
+      
+      // Categories to load
+      const categories: Category[] = Object.values(Category);
+
+      // Start with default data
+      const updatedData = [...sidebarData];
+
+      // Load data for each category
+      for (const category of categories) {
+        try {
+          const fileName = `${category.toLowerCase()}_menu.json`;
+          console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
+          const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
+          
+          if (element && element.items) {
+            const categoryIndex = updatedData.findIndex(cat => cat.category === category);
+            
+            if (categoryIndex !== -1) {
+              // Update the entire Element with loaded data
+              updatedData[categoryIndex] = element;
+              console.log(`✅ Loaded ${element.items.length} items for category ${category}`);
+            } else {
+              // Add new category if it doesn't exist in default data
+              updatedData.push(element);
+              console.log(`✅ Added new category ${category} with ${element.items.length} items`);
+            }
+          }
+        } catch (error) {
+          console.warn(`⚠️ Failed to load data for category ${category}, using default:`, error);
+        }
+      }
+
+      // Update sidebar data
+      setSidebarData(updatedData);
+    };
+
+    loadMenuData();
+  }, []);
+
 
   useEffect(() => {
     renderFloorPlan();
@@ -226,9 +297,10 @@ const Page2D = () => {
       
       // Determine furniture type from data
       const furnitureType = furnitureData.type;
-      
+      // furnitureData.width = furnitureData.width;
+      // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {
+      if (furnitureType === 'stair') {        
         currentFloorPlan.addStair(furnitureData);
       } else if (furnitureType === 'door') {
         currentFloorPlan.addOpening(furnitureData);
@@ -322,9 +394,7 @@ const Page2D = () => {
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
       if (payload.roomId) {
-        console.log("payload.roomId", payload.roomId.toLowerCase())
         const room = currentFloorPlan.getRoomById(payload.roomId)
-        console.log("room find", room)
         if (room) {
           if (payload.type === "door") {
             furnitureItem = room.openings.find(
@@ -346,11 +416,9 @@ const Page2D = () => {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      console.log("furnitureItem find", furnitureItem)
       // Find and update position in the corresponding FloorPlan model array
       const furnitureType = furnitureItem.type;
       let found = false;
-      
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -360,7 +428,7 @@ const Page2D = () => {
           stair.y = payload.y;
           found = true;
         }
-      } else if (furnitureType === 'door') {
+      } else if (furnitureType === 'door' || furnitureType === 'opening' ) {
         if (currentFloorPlan && viewerRef.current) {
           const door = payload.door
           const doorId = payload.id
@@ -450,13 +518,13 @@ const Page2D = () => {
           found = true;
         }
       }
-      
       if (found) {
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
+        
         viewerRef.current.render(true);
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
@@ -490,7 +558,7 @@ const Page2D = () => {
       
       // Find and update dimensions in the corresponding FloorPlan model array
       let found = false;
-      
+      console.log(furnitureType)
       if (furnitureType === 'stair') {
         const stair = currentFloorPlan.stairs.find(
           (s: any) => s.identifier === payload.id || s.id === payload.id
@@ -512,13 +580,41 @@ const Page2D = () => {
         } else {
           console.warn('🔧 Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
-      } else if (furnitureType === 'door') {
-        const opening = currentFloorPlan.openings.find(
+      } else if (furnitureType === 'door' || furnitureType === 'opening') {
+        // Search in standalone openings first
+        
+        let opening = currentFloorPlan.openings.find(
           (o: any) => o.id === payload.id || o.identifier === payload.id
         );
+        
+        // // If not found in standalone openings, search in room openings
+        if (!opening) {
+          for (const room of currentFloorPlan.rooms) {
+            opening = room.openings.find(
+              (o: any) => o.id === payload.id || o.identifier === payload.id
+            );
+            if (opening) {
+              console.log('🔧 [PAGE RESIZE] Found door in room openings:', room.id);
+              break;
+            }
+          }
+        } else {
+          console.log('🔧 [PAGE RESIZE] Found door in standalone openings');
+        }
+        console.log(opening)
         if (opening) {
+          console.log('🔧 [PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
+
           if (payload.width !== undefined) {
-            opening.width = payload.width;
+            (opening as any).width = payload.width;
             // Update raw dimensions if they exist
             if ((opening as any)._rawDimensions) {
               (opening as any)._rawDimensions.d1 = payload.width;
@@ -528,6 +624,20 @@ const Page2D = () => {
               (opening as any).dimensions[0] = payload.width;
             }
           }
+          if (payload.furnitureData) {
+            (opening as any).x = payload.furnitureData.x;
+            (opening as any).y = payload.furnitureData.y;
+          }
+
+          console.log('🔧 [PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
+            id: payload.id,
+            x: (opening as any).x,
+            y: (opening as any).y,
+            width: (opening as any).width,
+            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
+            _rawDimensions: (opening as any)._rawDimensions,
+            dimensions: (opening as any).dimensions,
+          });
           
           found = true;
         }
@@ -564,15 +674,32 @@ const Page2D = () => {
       }
       
       if (found) {
-        console.log('🔧 Furniture resized - updating data');
+        console.log('🔧 [PAGE RESIZE] Furniture resized - reloading and rendering');
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        
+        // Log the door data in flattened furniture array
+        const doorInFurniture = updatedFlattenedData.furniture.find(
+          (f: any) => (f.id === payload.id || f.identifier === payload.id) && f.type === 'door'
+        );
+        if (doorInFurniture) {
+          console.log('🔧 [PAGE RESIZE] Door in flattened furniture array:', {
+            id: doorInFurniture.id,
+            x: doorInFurniture.x,
+            y: doorInFurniture.y,
+            width: doorInFurniture.width,
+            transform: doorInFurniture.transform ? doorInFurniture.transform.slice(12, 15) : 'none',
+          });
+        }
+        
         viewerRef.current.loadData(
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         // Use render without drawAll to avoid recreating everything
         // Just update the data and redraw
         viewerRef.current.render(true);
+        
+        console.log('🔧 [PAGE RESIZE] Render completed');
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
       }
@@ -580,7 +707,7 @@ const Page2D = () => {
 
     // Handle furniture selection (unified for all furniture types)
     // Giống room-selection-changed của room
-    const handleFurnitureSelected = (payload: { id: string | null; type: string | null }) => {
+    const handleFurnitureSelected = (payload: { id: string | null; type: string | null , data: any | null}) => {
       console.log('Furniture selected:', payload);
       
       // Clear selection if id is null (when clicking outside)
@@ -874,7 +1001,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/BIM2.json');
+      const response = await fetch('/assets/bimApp.json');
       const data = await response.json();
       return data;
     } catch (error) {
@@ -899,12 +1026,19 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: { id: number; key: string; name: string; image: string } | null) => {
+  const handleDrawRoom = (roomType: RoomType | null) => {
     console.log('Draw room:', roomType);
     if (viewerRef.current) {
       if (roomType) {
+        // Convert RoomType to the format expected by enableRoomDrawing
+        const roomTypeForDrawing = {
+          id: roomType.id,
+          key: roomType.key,
+          name: roomType.name_ja || roomType.name_en,
+          image: roomType.image_url || '',
+        };
         // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType);
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -921,7 +1055,7 @@ const Page2D = () => {
     if (viewerRef.current) {
       if (furnitureType) {
         // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-        viewerRef.current.enableEquipmentDrawing(furnitureType as any);
+        viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableEquipmentDrawing();
@@ -1123,6 +1257,7 @@ const Page2D = () => {
         )}
       >
         <SidebarLeft 
+          sidebarData={sidebarData}
           onDrawRoom={handleDrawRoom} 
           onDrawDoor={handleDrawDoor}
           onDrawStair={handleDrawStair}

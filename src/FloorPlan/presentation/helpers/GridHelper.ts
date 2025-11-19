@@ -118,19 +118,26 @@ export class GridHelper {
   /**
    * Cập nhật module value với rounding
    */
-  public setGridUnit(unit: number): void {
+  public setGridUnit(unit: number): number {
     // Round to nearest valid step
     const roundedValue = this.roundToNearestStep(
       unit,
       ViewerConfig.GRID.MODULE_INCREMENT
     );
-    this.gridModule = Math.max(
+    const newModule = Math.max(
       ViewerConfig.GRID.MIN_MODULE,
       Math.min(ViewerConfig.GRID.MAX_MODULE, roundedValue)
     );
 
+    if (newModule === this.gridModule) {
+      return this.gridModule;
+    }
+
+    this.gridModule = newModule;
+
     // Redraw grid with new size
     this.drawGrid();
+    return this.gridModule;
   }
 
   /**

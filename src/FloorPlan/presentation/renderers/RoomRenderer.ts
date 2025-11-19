@@ -75,10 +75,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.eventBus.on('snap-value-changed', (snapValue: string) => {
       this.currentSnapValue = snapValue;
       const numericValue = this.snapManager.parseSnapValue(snapValue);
-      console.log('[RoomRenderer] Snap value changed:', {
-        stringValue: snapValue,
-        parsedValue: numericValue,
-      });
+      // console.log('[RoomRenderer] Snap value changed:', {
+      //   stringValue: snapValue,
+      //   parsedValue: numericValue,
+      // });
       this.snapManager.setSnapValue(numericValue);
 
       // NOTE: We do NOT automatically re-snap all nodes when snap value changes
@@ -88,9 +88,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
-      this.gridModule = module; // Cập nhật gridModule động
-      this.snapManager.setGridModule(module);
+      this.setGridModule(module);
     });
+  }
+  public setGridModule(module: number): void {
+    this.gridModule = module;
+    this.snapManager.setGridModule(module);
+    this.data.forEach((room) => this._updateRoomArea(room));
+    const layer = this.konvaGroup.getLayer();
+    if (layer) {
+      layer.batchDraw();
+    }
   }
 
   protected getType(): string {
@@ -124,6 +132,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.drawSingleRoom(room);
       }
     });
+
     this.selectedIds.forEach((roomId) => this._applyHighlight(roomId));
     this.konvaGroup.getLayer()?.batchDraw();
   }
@@ -174,9 +183,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     };
 
     const colorFromName = roomColors[baseRoomName] || null;
-    console.log(
-      `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
-    );
+    // console.log(
+    //   `[GET ROOM COLOR] Color from name '${baseRoomName}': ${colorFromName || 'NOT FOUND'}`
+    // );
     return colorFromName;
   }
 
@@ -186,6 +195,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       draggable: true,
     });
 
+    this._updateRoomArea(room);
+    console.log('room transform in drawSingleRoom: ', room.transform);
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
@@ -202,14 +213,21 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
     roomContainerGroup.add(roomShape);
 
-    this.drawRoomWalls(room, roomContainerGroup);
-
+    //this.drawRoomWalls(room, roomContainerGroup);
+    this.drawRoomChildrenWalls(room, roomContainerGroup);
     const center: Point[] = [{ x: room.center.x, y: room.center.y }];
     const centerTransform = this._applyTransform(center, room.transform);
+    const areaSquareMeters =
+      room.areaSquareMeters ?? this._calculateArea(room.polygon) / 1_000_000;
+    const labelLines = [room.name || 'Room'];
+    if (areaSquareMeters > 0) {
+      labelLines.push(`${areaSquareMeters.toFixed(2)} m²`);
+    }
+    const labelText = labelLines.join('\n');
     const label = new Konva.Text({
       x: centerTransform[0].x,
       y: centerTransform[0].y,
-      text: room.name || 'Room',
+      text: labelText,
       fontSize: 14 / this.scale,
       fontFamily: 'Arial',
       fill: '#333',
@@ -217,9 +235,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       verticalAlign: 'middle',
       listening: false,
       scaleY: -1,
-      offsetX: ((room.name || 'Room').length * (14 / 4)) / this.scale,
-      offsetY: 7 / this.scale,
+      lineHeight: 1.1,
     });
+    label.offsetX(label.width() / 2);
+    label.offsetY(label.height() / 2);
     roomContainerGroup.add(label);
     roomContainerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleRoomClick(e, room)
@@ -383,31 +402,143 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomContainerGroup.add(node);
     });
   }
+  drawRoomChildrenWalls(room: RoomData, roomContainerGroup: Konva.Group) {
+    if (!room.walls) return;
+    console.log('room children walls: ', room.walls);
+    const wallThickness = WALL_THICKNESS / this.scale;
+    const wallColor = WALL_COLOR;
+    const transformPoints = this._applyTransform(room.polygon, room.transform);
+    let nodes: Konva.Circle[] = [];
+    room.walls.forEach((wall, idx) => {
+      const wallTransform = wall.transform ? wall.transform.toArray() : [];
+      const startPoint = wall.startPoint;
+      const endPoint = wall.endPoint;
+      //const startPoint = wall.startPoint ? this._applyTransform([wall.startPoint], wallTransform)[0] : {x: 0, y: 0};
+      //const endPoint = wall.endPoint ? this._applyTransform([wall.endPoint], wallTransform)[0] : {x: 0, y: 0};
+      console.log('startPoint: ', startPoint);
+      console.log('endPoint: ', endPoint);
+      if (!startPoint || !endPoint) return;
+      const wallLine = new Konva.Line({
+        points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
+        stroke: wallColor,
+        strokeWidth: wallThickness,
+        lineCap: 'round',
+        lineJoin: 'round',
+        listening: true, // Walls có thể interactive
+        name: 'room-wall',
+        id: wall.id,
+      });
+      // Add hover effect cho walls
+      wallLine.on('mouseenter', () => {
+        wallLine.strokeWidth(wallThickness * 1.5);
+        wallLine.stroke('#ff6b35');
+        roomContainerGroup.getLayer()?.batchDraw();
+      });
+
+      wallLine.on('mouseleave', () => {
+        wallLine.strokeWidth(wallThickness);
+        wallLine.stroke(wallColor);
+        roomContainerGroup.getLayer()?.batchDraw();
+      });
+
+      // Click event cho wall
+      wallLine.on('click', (e) => {
+        e.cancelBubble = true; // Prevent room click
+        e.evt.stopPropagation(); // Stop event propagation
+        this.handleWallClick(e, room, idx, wall.id);
+      });
+      roomContainerGroup.add(wallLine);
+
+      // Add wall nodes (corners) - có thể drag được
+      const nodeRadius = WALL_NODE_RADIUS / this.scale;
+      const node = new Konva.Circle({
+        x: startPoint.x,
+        y: startPoint.y,
+        radius: nodeRadius,
+        fill: WALL_NODE_COLOR,
+        stroke: '#ffffff',
+        strokeWidth: 1 / this.scale,
+        listening: true, // Nodes có thể interactive
+        name: 'room-wall-node',
+        id: `${room.id}-node-${idx}`,
+        draggable: true,
+        // dragBoundFunc để snap liên tục khi kéo
+        dragBoundFunc: (pos) => {
+          return this.calculateNodeSnapPosition(pos, room, idx);
+        },
+      });
+
+      // Node click event
+      node.on('click', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        // console.log(`Node ${i} of room ${room.id} clicked`);
+      });
+
+      // Node drag events
+      node.on('dragmove', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        this.handleNodeDrag(e, room, idx, node);
+      });
+
+      node.on('dragend', (e) => {
+        e.cancelBubble = true;
+        e.evt.stopPropagation();
+        this.handleNodeDragEnd(e, room, idx, node);
+      });
+      nodes.push(node);
+    });
+    nodes.forEach((node) => {
+      roomContainerGroup.add(node);
+    });
+  }
+
   _applyTransform(points: Point[], transform: number[]) {
     if (!transform) {
       // console.log('Không có transform matrix, sử dụng điểm gốc')
       return points;
     }
 
-    // Trích xuất dữ liệu transform
-    const transformData = MathUtils.extractTransformData(transform);
-    // console.log('Transform data: ', transformData)
+    // Sử dụng cách extract trực tiếp giống Wall (không dùng extractTransformData)
+    const transformArray = Array.isArray(transform) ? transform : transform;
 
-    // Áp dụng transform lên từng điểm
+    if (transformArray.length < 16) {
+      return points;
+    }
+
+    // THREE.js Matrix4.toArray() trả về column-major order:
+    // [m00, m10, m20, m30, m01, m11, m21, m31, m02, m12, m22, m32, m03, m13, m23, m33]
+    // Để transform 2D point (x, y) với matrix:
+    // x' = m00*x + m01*y + m03 = array[0]*x + array[4]*y + array[12]
+    // y' = m10*x + m11*y + m13 = array[1]*x + array[5]*y + array[13]
+    // z' = m20*x + m21*y + m23 = array[2]*x + array[6]*y + array[14] (không dùng trực tiếp)
+
+    // Nhưng trong hệ tọa độ này, Y và Z được swap (giống Wall sử dụng index[14] cho Z và đảo chiều)
+    // Wall sử dụng: centerX = transformArray[12], centerZ = -transformArray[14]
+    // Và extract rotation từ: Math.atan2(transformArray[8], transformArray[10])
+
+    // Áp dụng transform matrix trực tiếp vào từng điểm
     return points.map((point) => {
-      // Áp dụng rotation và translation
-      const radians = (transformData.rotation * Math.PI) / 180;
-      const cos = Math.cos(radians);
-      const sin = Math.sin(radians);
+      const x = point.x;
+      const y = point.y;
 
-      // Rotate point around origin
-      const rotatedX = point.x * cos - point.y * sin;
-      const rotatedY = point.x * sin + point.y * cos;
+      // Apply transform matrix: x' = m00*x + m01*y + m03
+      const transformedX =
+        transformArray[0] * x + transformArray[4] * y + transformArray[12];
 
-      // Apply translation
+      // Apply transform matrix cho Y: y' = m10*x + m11*y + m13
+      // Nhưng cần đảo chiều Y (giống Wall sử dụng -transformArray[14] cho Z)
+      // Vì trong hệ tọa độ này, Y trong 2D tương ứng với Z trong 3D
+      const transformedY = -(
+        transformArray[2] * x +
+        transformArray[6] * y +
+        transformArray[14]
+      );
+
       return {
-        x: rotatedX + transformData.posX,
-        y: rotatedY + transformData.posZ,
+        x: transformedX,
+        y: transformedY,
       };
     });
   }
@@ -508,6 +639,30 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       area -= polygon[j].x * polygon[i].y;
     }
     return Math.abs(area) / 2;
+  }
+
+  private _calculateAreaSquareMetersFromPolygon(polygon: Point[]): number {
+    const areaSquareUnits = this._calculateArea(polygon);
+    const gridModuleMm = this.gridModule || ViewerConfig.GRID.DEFAULT_MODULE;
+    // console.log('[ROOM AREA] Grid module mm:', gridModuleMm);
+    // console.log('[ROOM AREA] Area square units:', areaSquareUnits);
+    const areaSquareMm = areaSquareUnits * gridModuleMm * gridModuleMm;
+    // console.log('[ROOM AREA] Raw area (grid^2):', areaSquareUnits);
+    // console.log('[ROOM AREA] Raw area (mm^2):', areaSquareMm);
+    const areaSquareMeters = areaSquareMm / 1_000_000;
+    // console.log('[ROOM AREA] Converted area (m^2):', areaSquareMeters);
+    return Number.isFinite(areaSquareMeters) ? areaSquareMeters : 0;
+  }
+
+  private _updateRoomArea(room: RoomData): void {
+    const area = this._calculateAreaSquareMetersFromPolygon(room.polygon);
+    room.areaSquareMeters = area;
+    if (this.floorPlan) {
+      const modelRoom = this.floorPlan.getRoomById(room.id);
+      if (modelRoom) {
+        modelRoom.areaSquareMeters = area;
+      }
+    }
   }
 
   // Helper method để tính bounding box
@@ -754,6 +909,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData.polygon = newLocalPolygon;
     roomData.center = newLocalCenter;
     roomData.transform = newTransform;
+    roomData.areaSquareMeters = this._calculateAreaSquareMetersFromPolygon(
+      roomData.polygon
+    );
 
     // Reset the group's transform properties
     konvaGroup.scaleX(1);
@@ -952,6 +1110,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Update the room polygon point with local coordinates
     room.polygon[nodeIndex] = { x: localX, y: localY };
+    this._updateRoomArea(room);
 
     // === AUTO-SNAP ADJACENT NODES ===
     // Các node liền kề sẽ luôn snap theo node hiện tại (không cần điều kiện khoảng cách)
@@ -1096,6 +1255,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Final update to room polygon with local coordinates
     room.polygon[nodeIndex] = { x: localX, y: localY };
+    this._updateRoomArea(room);
 
     // Recalculate room center in local coordinates
     const newBbox = this._getPolygonBbox(room.polygon);

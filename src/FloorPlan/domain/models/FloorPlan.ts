@@ -8,7 +8,13 @@ import {
   ElementData,
 } from './ArchitecturalElement';
 import { RawRoomData } from '../../types';
-import { JsonData, FlattenedData, Delta } from '../../types/Data';
+import {
+  JsonData,
+  FlattenedData,
+  Delta,
+  NewFormatItem,
+  MetaData,
+} from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
@@ -34,22 +40,327 @@ export class FloorPlan {
     this.eventBus = EventBus.getInstance();
   }
 
-  static fromJson(jsonData: JsonData): FloorPlan {
+  static fromJson(jsonData: JsonData | NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
-    plan.version = jsonData.version;
-    const floor = jsonData.rooms ? jsonData.rooms[0].floors[0] : null;
-    const rotation = MathUtils.getRotationFromMatrix(floor.transform);
-    console.log(rotation);
+
+    // Handle new array format
+    if (Array.isArray(jsonData)) {
+      console.log('[FROM JSON] Processing new array format data');
+      return FloorPlan.fromNewFormat(jsonData);
+    }
+
+    // Handle old format (legacy support)
+    plan.version = jsonData.version || null;
+    console.log('[FROM JSON] jsonData:', jsonData.rooms);
+
+    // ===== DEBUG: Log JSON data cho walls =====
+    if (jsonData.rooms && jsonData.rooms.length > 0) {
+      jsonData.rooms.forEach((roomData, roomIdx) => {
+        if (roomData.walls && roomData.walls.length > 0) {
+          console.log(
+            `[FROM JSON] Room ${roomIdx} (${roomData.name || 'unknown'}) có ${roomData.walls.length} walls từ JSON:`
+          );
+          roomData.walls.forEach((wall: any, wallIdx: number) => {
+            const transformArray = Array.isArray(wall.transform)
+              ? wall.transform
+              : wall.transform?.toArray
+                ? wall.transform.toArray()
+                : [];
+            if (transformArray.length >= 16) {
+              console.log(
+                `[FROM JSON] Wall ${wallIdx} (${wall.identifier || 'unknown'}):`,
+                {
+                  wallId: wall.identifier || 'unknown',
+                  centerX: transformArray[12],
+                  centerZ: transformArray[14],
+                  transformArray: transformArray,
+                }
+              );
+            }
+          });
+        }
+      });
+    }
+    const floor =
+      jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0]
+        ? jsonData.rooms[0].floors[0]
+        : null;
+    const rotation =
+      floor && floor.transform
+        ? MathUtils.getRotationFromMatrix(floor.transform)
+        : 0;
+    // const transformMatrix = floor.transform;
     plan.rooms = jsonData.rooms
       ? jsonData.rooms.map((roomData, idx) => {
+          // Tính rotation từ transform của floor của chính room này
+          // const floor =
+          //   roomData.floors && roomData.floors[0] ? roomData.floors[0] : null;
+          // const rotation =
+          //   floor && floor.transform
+          //     ? MathUtils.getRotationFromMatrix(floor.transform)
+          //     : 0;
+          console.log(
+            `[FROM JSON] Room ${idx} rotation:`,
+            rotation,
+            'from floor:',
+            floor,
+            'room transform in fromJson: ',
+            roomData.floors[0].transform
+          );
+          // roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
+          // roomData.floors[0].transform = transformMatrix
           return new Room(roomData, rotation);
         })
       : [];
     return plan;
   }
 
+  static fromNewFormat(items: NewFormatItem[]): FloorPlan {
+    const plan = new FloorPlan();
+    console.log(
+      '[FROM JSON] Processing new format data:',
+      items.length,
+      'items'
+    );
+
+    // Group items by type and room
+    const roomItems: { [roomId: string]: NewFormatItem[] } = {};
+    const standaloneItems: NewFormatItem[] = [];
+
+    items.forEach((item) => {
+      if (item.annotation && item.annotation.item_type === 'room') {
+        // This is a room item - it may have associated elements
+        const roomId = item.id.toString();
+        if (!roomItems[roomId]) {
+          roomItems[roomId] = [];
+        }
+        roomItems[roomId].push(item);
+      } else if (item.project_room_id) {
+        // This item belongs to a room
+        const roomId = item.project_room_id.toString();
+        if (!roomItems[roomId]) {
+          roomItems[roomId] = [];
+        }
+        roomItems[roomId].push(item);
+      } else {
+        // Standalone item
+        standaloneItems.push(item);
+      }
+    });
+
+    // Process rooms
+    plan.rooms = Object.entries(roomItems)
+      .map(([roomId, roomItemsList]) => {
+        const roomItem = roomItemsList.find(
+          (item) => item.annotation?.item_type === 'room'
+        );
+        if (!roomItem) {
+          console.warn(`No room item found for room ${roomId}`);
+          return null;
+        }
+
+        // Convert new format to old RawRoomData format
+        const rawRoomData = FloorPlan.convertNewFormatToRoomData(
+          roomItem,
+          roomItemsList
+        );
+
+        // Calculate rotation from floor transform if available
+        const floor =
+          rawRoomData.floors && rawRoomData.floors[0]
+            ? rawRoomData.floors[0]
+            : null;
+        const rotation =
+          floor && floor.transform
+            ? MathUtils.getRotationFromMatrix(floor.transform)
+            : 0;
+
+        return new Room(rawRoomData, rotation);
+      })
+      .filter((room) => room !== null) as Room[];
+
+    // Process standalone elements
+    plan.openings = standaloneItems
+      .filter(
+        (item) =>
+          item.annotation?.item_type === 'opening' ||
+          item.annotation?.item_type === 'door' ||
+          item.annotation?.item_type === 'window'
+      )
+      .map(
+        (item) => new ArchitecturalElement(FloorPlan.convertToElementData(item))
+      );
+
+    plan.stairs = standaloneItems
+      .filter((item) => item.annotation?.item_type === 'stair')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    plan.walls = standaloneItems
+      .filter((item) => item.annotation?.item_type === 'wall')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    plan.bims = standaloneItems
+      .filter((item) => item.annotation?.item_type === 'bim')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    plan.pillars = standaloneItems
+      .filter((item) => item.annotation?.item_type === 'pillar')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    return plan;
+  }
+
+  private static convertNewFormatToRoomData(
+    roomItem: NewFormatItem,
+    allItems: NewFormatItem[]
+  ): RawRoomData {
+    const annotation = roomItem.annotation;
+
+    // Extract walls, doors, windows, etc. from the room's associated items
+    const walls = allItems
+      .filter((item) => item.annotation?.item_type === 'wall')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const doors = allItems
+      .filter((item) => item.annotation?.item_type === 'door')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const windows = allItems
+      .filter((item) => item.annotation?.item_type === 'window')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const openings = allItems
+      .filter((item) => item.annotation?.item_type === 'opening')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const objects = allItems
+      .filter(
+        (item) =>
+          item.annotation?.item_type === 'object' ||
+          item.annotation?.item_type === 'furniture'
+      )
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const floors = allItems
+      .filter((item) => item.annotation?.item_type === 'floor')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    // Get room name from sections if available
+    const sections = (annotation.sections as any[]) || [];
+    const roomName = sections[0]?.label || `Room ${roomItem.id}`;
+
+    return {
+      id: roomItem.id.toString(),
+      name: roomName,
+      key: undefined, // You might want to derive this from category or other fields
+      status: 'active',
+      story: annotation.story?.toString() || '0',
+      walls,
+      doors,
+      windows,
+      openings,
+      objects,
+      floors,
+      sections: sections.length > 0 ? sections : [{ label: roomName }],
+      meta: FloorPlan.extractMetaData(roomItem),
+      spec_master_id: roomItem.spec_master_id,
+    };
+  }
+
+  private static convertAnnotationToOldFormat(item: NewFormatItem): any {
+    const annotation = item.annotation;
+    return {
+      ...annotation,
+      identifier: annotation.identifier || item.id.toString(),
+      meta: FloorPlan.extractMetaData(item),
+      spec_master_id: item.spec_master_id,
+    };
+  }
+
+  private static extractMetaData(item: NewFormatItem): MetaData {
+    return {
+      id: item.id,
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+      created_by: item.created_by,
+      updated_by: item.updated_by,
+      deleted_at: item.deleted_at,
+      client_id: item.client_id,
+      project_room_id: item.project_room_id,
+      project_drawing2ds_id: item.project_drawing2ds_id,
+      type: item.type,
+      category_spec_master_id: item.category_spec_master_id,
+      element_master_id: item.element_master_id,
+      specs_id: item.specs_id,
+      room_specs_id: item.room_specs_id,
+      object_type: item.object_type,
+      project: item.project,
+      location: item.location,
+    };
+  }
+
+  private static convertToElementData(item: NewFormatItem): ElementData {
+    const annotation = item.annotation;
+    return {
+      identifier: (annotation.identifier as string) || item.id.toString(),
+      category: (annotation.category as Record<string, unknown>) || {
+        [annotation.item_type]: {},
+      },
+      story: (annotation.story as string) || '0',
+      parentIdentifier: (annotation.parentIdentifier as string) || undefined,
+      transform: (annotation.transform as number[]) || [
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+      ],
+      dimensions: (annotation.dimensions as number[]) || [0, 0, 0],
+    };
+  }
+
   getRoomById(roomId: string): Room | undefined {
     return this.rooms.find((r) => r.id === roomId);
+  }
+
+  /**
+   * Find the active room that contains the given world position (stage coordinates)
+   * @param pointX - X coordinate in stage/world space
+   * @param pointY - Y coordinate in stage/world space
+   * @returns Room instance containing the point or null if outside any room
+   */
+  findRoomContainingPoint(pointX: number, pointY: number): Room | null {
+    for (const room of this.rooms) {
+      if (room.status !== 'active' || !room.floors[0]) continue;
+
+      const roomPolygon = room.displayPolygon;
+      const roomTransform = room.floors[0].transform.toArray();
+      const transformData = MathUtils.extractTransformData(roomTransform);
+      // console.log('[FIND ROOM] checking room:', {
+      //   roomId: room.id,
+      //   roomName: room.name,
+      //   point: { x: pointX, y: pointY },
+      //   transformData,
+      // });
+
+      const transformedPolygon = roomPolygon.map((p: THREE.Vector2) => {
+        const radians = (transformData.rotation * Math.PI) / 180;
+        const cos = Math.cos(radians);
+        const sin = Math.sin(radians);
+
+        const rotatedX = p.x * cos - p.y * sin;
+        const rotatedY = p.x * sin + p.y * cos;
+
+        return {
+          x: rotatedX + transformData.posX,
+          y: rotatedY + transformData.posZ,
+        };
+      });
+
+      if (
+        MathUtils.isPointInPolygonPoints(pointX, pointY, transformedPolygon)
+      ) {
+        return room;
+      }
+    }
+
+    return null;
   }
 
   mergeRooms(
@@ -327,6 +638,7 @@ export class FloorPlan {
         ],
         x: opening.x,
         y: opening.y,
+        imagePath: opening.imagePath,
       };
 
       // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
@@ -349,6 +661,9 @@ export class FloorPlan {
       }
       if (opening._rawDimensions) {
         (architecturalElement as any)._rawDimensions = opening._rawDimensions;
+      }
+      if (opening.imagePath) {
+        (architecturalElement as any).imagePath = opening.imagePath;
       }
 
       this.openings.push(architecturalElement);
@@ -478,19 +793,59 @@ export class FloorPlan {
     this.rooms.forEach((room) => {
       if (room.status === 'active' || room.status === 'cancelled') {
         // Include cancelled for drawing them red
-        room.walls.forEach((w: ArchitecturalElement) =>
-          flattenedData.walls.push({
+
+        // Thêm roomId, roomName, parentIdentifier vào mỗi wall để:
+        // 1. WallRenderer có thể nhóm walls theo phòng
+        // 2. In ra console theo từng phòng với format: "room [tên phòng] centerWall: ..."
+        // console.log(`FloorPlan: Room "${room.name}" (${room.id}) có ${room.walls.length} walls`);
+        room.walls.forEach((w: ArchitecturalElement) => {
+          // ===== DEBUG: Log transform trước khi flatten =====
+          const transformArrayBeforeFlatten = w.transform.toArray();
+          console.log('[FloorPlan] Transform trước khi flatten:', {
+            wallId: w.id,
+            roomName: room.name,
+            centerX: transformArrayBeforeFlatten[12],
+            centerZ: transformArrayBeforeFlatten[14],
+            transformType: w.transform.constructor.name,
+            transformArray: transformArrayBeforeFlatten,
+          });
+
+          const transformArray = w.transform.toArray();
+
+          // ===== DEBUG: Log transform sau khi flatten =====
+          console.log('[FloorPlan] Transform sau khi flatten:', {
+            wallId: w.id,
+            roomName: room.name,
+            centerX: transformArray[12],
+            centerZ: transformArray[14],
+            transformArrayLength: transformArray.length,
+            transformArray: transformArray,
+          });
+
+          const wallData = {
             ...w,
-            transform: w.transform.toArray(),
+            transform: transformArray,
             id: w.id,
-          })
-        );
+            roomId: room.id, // ID phòng để nhóm walls
+            roomName: room.name, // Tên phòng để hiển thị trong console log
+            parentIdentifier: room.id, // Identifier của phòng cha
+          };
+          flattenedData.walls.push(wallData);
+          // console.log(`FloorPlan: Đã thêm wall ${w.id} từ room "${room.name}" vào flattenedData.walls`);
+        });
         room.doors.forEach((d: ArchitecturalElement) => {
           const doorData: any = {
             ...d,
             transform: d.transform.toArray(),
             id: d.id,
           };
+
+          if ((d as any).imagePath) {
+            doorData.imagePath = (d as any).imagePath;
+          }
+          if ((d as any).doorType) {
+            doorData.doorType = (d as any).doorType;
+          }
 
           // Preserve x, y properties if they exist (from dragging)
           if ((d as any).x !== undefined) {
@@ -529,6 +884,12 @@ export class FloorPlan {
             o.transform.elements || o.transform
           );
 
+          // console.log('opening object:', {
+          //   id: o.id,
+          //   width: (o as any).width,
+          //   _rawDimensions: (o as any)._rawDimensions,
+          //   dimensions: (o as any).dimensions,
+          // });
           const dimensions =
             (o as any).dimensions || (o as any)._rawDimensions
               ? [
@@ -544,13 +905,14 @@ export class FloorPlan {
             type: 'door',
             transform: o.transform?.toArray() || new THREE.Matrix4().toArray(),
             id: o.id || (o as any).identifier,
-            x: (o as any).x || transformData.posX + 20, //+finalWidth,
+            x: (o as any).x || transformData.posX - finalWidth / 2,
             y: (o as any).y || transformData.posZ,
-            width: dimensions[0] * 100,
-            height: dimensions[2] * 1000,
+            width: dimensions[0],
+            height: dimensions[2] * 10,
             name: (o as any).name || '洋-片開戸',
             doorType: (o as any).doorType || 'door_western_single_hinged',
             roomId: room.id || null,
+            imagePath: (o as any).imagePath,
           });
         });
         room.furniture.forEach((f: ArchitecturalElement) =>
@@ -576,7 +938,12 @@ export class FloorPlan {
             room.floors[0]?.transform.toArray() ||
             new THREE.Matrix4().toArray(),
           walls: room.walls,
+          areaSquareMeters: room.getAreaSquareMeters(),
         });
+        console.log(
+          'room transform in getFlattenedActiveElementsForViewer: ',
+          room.floors[0]?.transform
+        );
       }
     });
 
@@ -598,6 +965,9 @@ export class FloorPlan {
         transform: opening.transform,
         id: opening.id || (opening as any).identifier,
       };
+      if ((opening as any).imagePath) {
+        openingData.imagePath = (opening as any).imagePath;
+      }
 
       // Check if this opening has x, y properties (from user drawing or drag)
       if ((opening as any).x !== undefined) {
@@ -660,7 +1030,8 @@ export class FloorPlan {
                 (opening as any)._rawDimensions.d3,
               ]
             : [0, 0, 0];
-        flattenedData.furniture.push({
+
+        const doorData = {
           ...opening,
           type: 'door',
           transform:
@@ -671,10 +1042,31 @@ export class FloorPlan {
           width: dimensions[0],
           height: dimensions[2],
           doorType: (opening as any).doorType,
+          imagePath: (opening as any).imagePath,
+        };
+
+        console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {
+          id: doorData.id,
+          x: doorData.x,
+          y: doorData.y,
+          width: doorData.width,
+          transform: doorData.transform.slice(12, 15),
+          hasXY: doorData.x !== undefined && doorData.y !== undefined,
+          isJSONDoor: !doorData.x && !doorData.y,
         });
+
+        flattenedData.furniture.push(doorData);
       }
     });
-    console.log('🔄 Flattened data:', flattenedData);
+    // console.log('🔄 Flattened data:', flattenedData);
+    // console.log('🔄 Flattened data.walls count:', flattenedData.walls.length);
+    // console.log('🔄 Flattened data.walls:', flattenedData.walls.map(w => ({
+    //   id: w.id,
+    //   roomId: (w as any).roomId,
+    //   roomName: (w as any).roomName,
+    //   hasTransform: !!w.transform,
+    //   hasDimensions: !!(w as any).dimensions
+    // })));
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {

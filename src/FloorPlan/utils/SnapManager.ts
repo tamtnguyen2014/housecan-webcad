@@ -65,10 +65,10 @@ export class SnapManager {
    * Cập nhật snap value
    */
   public setSnapValue(value: number): void {
-    console.log('[SnapManager] setSnapValue called:', {
-      oldValue: this.snapValue,
-      newValue: value,
-    });
+    // console.log('[SnapManager] setSnapValue called:', {
+    //   oldValue: this.snapValue,
+    //   newValue: value,
+    // });
     this.snapValue = value;
   }
 
@@ -94,18 +94,18 @@ export class SnapManager {
     if (snapValue.includes('/')) {
       const [numerator, denominator] = snapValue.split('/').map(Number);
       result = numerator / denominator;
-      console.log('[SnapManager] parseSnapValue:', {
-        input: snapValue,
-        numerator,
-        denominator,
-        result,
-      });
+      // console.log('[SnapManager] parseSnapValue:', {
+      //   input: snapValue,
+      //   numerator,
+      //   denominator,
+      //   result,
+      // });
     } else {
       result = Number(snapValue) || 1;
-      console.log('[SnapManager] parseSnapValue:', {
-        input: snapValue,
-        result,
-      });
+      // console.log('[SnapManager] parseSnapValue:', {
+      //   input: snapValue,
+      //   result,
+      // });
     }
     return result;
   }
