@@ -1,8 +1,34 @@
 import { Wall } from '../domain/models/RoomElements';
 export interface JsonData {
-  version: string;
+  version?: string;
   rooms?: any[];
   [key: string]: unknown;
+}
+
+// New format interface for the array-based data structure
+export interface NewFormatItem {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number | null;
+  updated_by: number | null;
+  deleted_at: string | null;
+  client_id: number;
+  project_room_id: number | null;
+  project_drawing2ds_id: number | null;
+  type: string;
+  category_spec_master_id: number | null;
+  spec_master_id: number | null;
+  element_master_id: number | null;
+  specs_id: number | null;
+  room_specs_id: number | null;
+  object_type: string | null;
+  annotation: {
+    item_type: string;
+    [key: string]: unknown;
+  };
+  project: number;
+  location: number;
 }
 
 export interface FlattenedData {
@@ -32,6 +58,41 @@ export interface Delta {
   z?: number;
 }
 
+export interface MetaData {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number | null;
+  updated_by: number | null;
+  deleted_at: string | null;
+  client_id: number;
+  project_room_id: number | null;
+  project_drawing2ds_id: number | null;
+  type: string;
+  category_spec_master_id: number | null;
+  element_master_id: number | null;
+  specs_id: number | null;
+  room_specs_id: number | null;
+  object_type: string | null;
+  project: number;
+  location: number;
+}
+export interface FurnitureData {
+  id?: string;
+  identifier: string;
+  name: string;
+  type: string;
+  width?: number;
+  height?: number;
+  size?: number;
+  x: number;
+  y: number;
+  transform?: number[];
+  meta: MetaData;
+  spec_master_id: number;
+  [key: string]: any;
+}
 export interface IBaseData {
   id: string;
 }
+

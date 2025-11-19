@@ -7,6 +7,7 @@ import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
+  
   id: string;
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
