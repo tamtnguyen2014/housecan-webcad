@@ -123,10 +123,13 @@ export class MathUtils {
       rotation: (Math.atan2(transform[8], transform[10]) * 180) / Math.PI, // Góc xoay
     };
   }
-  static calculateNewPosition(transformArray: number[] | Float32Array, point: Point){
+  static calculateNewPosition(
+    transformArray: number[] | Float32Array,
+    point: Point
+  ) {
     const x = point.x;
     const y = point.y;
-    
+
     const transformedX =
       transformArray[0] * x + transformArray[4] * y + transformArray[12];
 

@@ -16,6 +16,7 @@ import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
 import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
+import { createZOrderHandler, flashHighlight } from '../helpers/Duplicate_Front_Back';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -81,6 +82,97 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Listen for grid module changes
     this.eventBus.on('grid-module-changed', (module: number) => {
       this.setGridModule(module);
+    });
+
+    // ============= SETUP DUPLICATE, BRING TO FRONT, SEND TO BACK HANDLERS =============
+    // Room logic khác với các element khác vì được xử lý trong FloorPlan model
+    // Listen cho events từ FloorPlan và update Konva accordingly
+
+    // Listen for room order changes (bring to front / send to back)
+    this.eventBus.on('room-order-changed', (payload: {
+      roomId: string;
+      roomName: string;
+      action: 'bring-to-front' | 'send-to-back';
+      newIndex: number;
+      timestamp: number;
+    }) => {
+      const { roomId, action } = payload;
+      
+      // Với room, z-order được quản lý bằng thứ tự trong mảng rooms
+      // Cần re-render tất cả rooms theo đúng thứ tự mới từ FloorPlan
+      if (this.floorPlan) {
+        const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
+        this.updateRoomsData(flattenedData.rooms as RoomData[]);
+        this.drawAll();
+
+        // Flash highlight cho room sau khi re-render
+        setTimeout(() => {
+          const roomGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
+          if (roomGroup) {
+            const highlightColor = action === 'bring-to-front' ? '#22c55e' : '#f59e0b';
+            flashHighlight(roomGroup, highlightColor);
+          }
+        }, 50);
+      }
+    });
+
+    // Listen for room duplicated event
+    this.eventBus.on('room-duplicated', (payload: {
+      originalRoomId: string;
+      originalRoomName: string;
+      newRoomId: string;
+      newRoomName: string;
+      offset: { x: number; y: number; z: number };
+      timestamp: number;
+    }) => {
+      // Re-render tất cả rooms để hiển thị room mới
+      if (this.floorPlan) {
+        const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
+        this.updateRoomsData(flattenedData.rooms as RoomData[]);
+        this.drawAll();
+
+        // Flash highlight cho room mới sau khi render
+        setTimeout(() => {
+          const newRoomGroup = this.konvaGroup.findOne(`#${payload.newRoomId}`) as Konva.Group;
+          if (newRoomGroup) {
+            flashHighlight(newRoomGroup, '#3b82f6');
+          }
+        }, 100);
+      }
+    });
+
+    // Listen for room-duplicate, room-bring-to-front, room-send-to-back events (từ UI)
+    // Các event này sẽ được xử lý bởi FloorPlan model, nhưng cần forward từ UI
+    this.eventBus.on('room-duplicate', (payload: { roomId: string }) => {
+      if (!this.floorPlan || !payload.roomId) return;
+
+      // Lấy current polygon từ Konva nếu có
+      const roomGroup = this.konvaGroup.findOne(`#${payload.roomId}`) as Konva.Group;
+      let currentPolygon: { x: number; y: number }[] | undefined;
+
+      if (roomGroup) {
+        const roomShape = roomGroup.findOne('.room-shape') as Konva.Line;
+        if (roomShape) {
+          const points = roomShape.points();
+          currentPolygon = [];
+          for (let i = 0; i < points.length; i += 2) {
+            currentPolygon.push({ x: points[i], y: points[i + 1] });
+          }
+        }
+      }
+
+      // Gọi FloorPlan.duplicateRoom
+      this.floorPlan.duplicateRoom(payload.roomId, undefined, currentPolygon);
+    });
+
+    this.eventBus.on('room-bring-to-front', (payload: { roomId: string }) => {
+      if (!this.floorPlan || !payload.roomId) return;
+      this.floorPlan.bringtofont(payload.roomId);
+    });
+
+    this.eventBus.on('room-send-to-back', (payload: { roomId: string }) => {
+      if (!this.floorPlan || !payload.roomId) return;
+      this.floorPlan.sendtoback(payload.roomId);
     });
   }
   public setGridModule(module: number): void {
@@ -184,12 +276,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
 
     this._updateRoomArea(room);
-    // console.log('room transform in drawSingleRoom: ', room.transform);
+    
+    // Debug: Log transform và polygon để kiểm tra
+    if (room.id && room.name) {
+      console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
+        polygonPoints: room.polygon.length,
+        transformLength: room.transform?.length,
+        transform: room.transform,
+        firstPolygonPoint: room.polygon[0],
+      });
+    }
+    
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
     const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
-    
+
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
@@ -249,8 +351,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   drawRoomWalls(room: RoomData, roomContainerGroup: Konva.Group) {
-     // (Kept existing logic or commented out in original code, keeping structure consistent)
-     // ... [See Original Code for full implementation if needed] ...
+    // (Kept existing logic or commented out in original code, keeping structure consistent)
+    // ... [See Original Code for full implementation if needed] ...
   }
 
   drawRoomChildrenWalls(room: RoomData, roomContainerGroup: Konva.Group) {
@@ -258,14 +360,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // console.log('room children walls: ', room.walls);
     const wallThickness = WALL_THICKNESS / this.scale;
     const wallColor = WALL_COLOR;
-    
+
     // Logic here uses _applyTransform implicitly via wall.transform usually
     // or depends on Room transform logic.
-    
+
     // ... [Existing Implementation of drawRoomChildrenWalls] ...
     // The original code provided for this function seemed correct in context
     // apart from potential transform issues which are handled in _applyTransform
-    
+
     room.walls.forEach((wall, idx) => {
       // Note: Wall drawing logic in original code seemed to rely on wall.startPoint/endPoint
       // If those points are local, they need transformation.
@@ -284,7 +386,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         name: 'room-wall',
         id: wall.id,
       });
-      
+
       // ... Events ...
       wallLine.on('mouseenter', () => {
         wallLine.strokeWidth(wallThickness * 1.5);
@@ -357,22 +459,26 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       return points;
     }
 
-    // Forward Matrix Logic:
-    // Wx = M0*Lx + M4*Ly + M12
-    // Wy = -(M2*Lx + M6*Ly + M14)  <-- Note the negative Y/Z inversion
+    // THREE.js Matrix4.toArray() returns column-major format:
+    // [m00, m10, m20, m30, m01, m11, m21, m31, m02, m12, m22, m32, m03, m13, m23, m33]
+    // For 2D point (x, y, 0, 1) transformation:
+    // x' = m00*x + m01*y + m03 = array[0]*x + array[4]*y + array[12]
+    // y' = m10*x + m11*y + m13 = array[1]*x + array[5]*y + array[13]
+    // z' = m20*x + m21*y + m23 = array[2]*x + array[6]*y + array[14]
+    // 
+    // In this coordinate system, Y in 2D corresponds to Z in 3D (inverted)
+    // So we use z' (array[2], array[6], array[14]) for Y and invert it
 
     return points.map((point) => {
       const x = point.x;
       const y = point.y;
 
-      const transformedX =
-        transformArray[0] * x + transformArray[4] * y + transformArray[12];
-
-      const transformedY = -(
-        transformArray[2] * x +
-        transformArray[6] * y +
-        transformArray[14]
-      );
+      // Apply transform matrix (column-major format)
+      const transformedX = transformArray[0] * x + transformArray[4] * y + transformArray[12];
+      const transformedZ = transformArray[2] * x + transformArray[6] * y + transformArray[14];
+      
+      // Invert Z to get Y (matching Wall's logic: centerZ = -transformArray[14])
+      const transformedY = -transformedZ;
 
       return {
         x: transformedX,
@@ -387,31 +493,31 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    * Solves the linear system derived from _applyTransform
    */
   private _applyInverseTransform(point: Point, transform: number[]): Point {
-      const m = transform;
-      
-      // From _applyTransform:
-      // Wx = m[0]*Lx + m[4]*Ly + m[12]
-      // Wy = -(m[2]*Lx + m[6]*Ly + m[14])  =>  -Wy - m[14] = m[2]*Lx + m[6]*Ly
+    const m = transform;
 
-      const A = m[0];
-      const B = m[4];
-      const C = m[2];
-      const D = m[6];
+    // From _applyTransform:
+    // Wx = m[0]*Lx + m[4]*Ly + m[12]
+    // Wy = -(m[2]*Lx + m[6]*Ly + m[14])  =>  -Wy - m[14] = m[2]*Lx + m[6]*Ly
 
-      const dX = point.x - m[12];
-      const dY = -point.y - m[14]; // Invert Y logic back to Z-space relative
+    const A = m[0];
+    const B = m[4];
+    const C = m[2];
+    const D = m[6];
 
-      const det = A * D - B * C;
+    const dX = point.x - m[12];
+    const dY = -point.y - m[14]; // Invert Y logic back to Z-space relative
 
-      if (Math.abs(det) < 1e-9) {
-          console.warn("[RoomRenderer] Singular matrix, cannot invert transform");
-          return point; // Fallback
-      }
+    const det = A * D - B * C;
 
-      const localX = (dX * D - dY * B) / det;
-      const localY = (A * dY - C * dX) / det;
+    if (Math.abs(det) < 1e-9) {
+      console.warn('[RoomRenderer] Singular matrix, cannot invert transform');
+      return point; // Fallback
+    }
 
-      return { x: localX, y: localY };
+    const localX = (dX * D - dY * B) / det;
+    const localY = (A * dY - C * dX) / det;
+
+    return { x: localX, y: localY };
   }
 
   private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
@@ -449,8 +555,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // delta from Konva is World Delta.
     // We simply apply World Delta to World Coordinates.
     const deltaForModel: Point = {
-        x: delta.x,
-        y: delta.y
+      x: delta.x,
+      y: delta.y,
     };
 
     this.selectedIds.forEach((selectedRoomId) => {
@@ -482,7 +588,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
-    console.log("room with ID is selected:", roomData.id)
+    console.log('room with ID is selected:', roomData.id);
     // console.log("room with id is click:", roomData.id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
@@ -555,8 +661,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       height: Number((maxY - minY).toFixed(2)),
     };
   }
-   
-  private updateRoomPosition(roomId: string, delta: Point, screenDelta?: Point): void {
+
+  private updateRoomPosition(
+    roomId: string,
+    delta: Point,
+    screenDelta?: Point
+  ): void {
     const room = this.data.find((r) => r.id === roomId);
     if (!room) return;
 
@@ -700,7 +810,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     }
 
     // 3. Calculate New Room Center & Transform (Standard Logic)
-    const originalWorldPoints = this._applyTransform(roomData.polygon, oldRoomTransform);
+    const originalWorldPoints = this._applyTransform(
+      roomData.polygon,
+      oldRoomTransform
+    );
     const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
     const originalWorldCenter = {
       x: originalWorldBbox.x + originalWorldBbox.width / 2,
@@ -770,7 +883,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           if (transformData && transformData.length >= 16) {
             transformData[12] = wallWorldCenterX;
             // Invert Y for Z-axis (standard logic in your app)
-            transformData[14] = -wallWorldCenterY; 
+            transformData[14] = -wallWorldCenterY;
           }
 
           if (wall.centerPoint) {
@@ -821,8 +934,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       );
     }
   }
-  
-
 
   private handleWallClick(
     e: Konva.KonvaEventObject<MouseEvent>,
@@ -858,7 +969,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // ... [Existing Snap Indicator Logic] ...
     // (Keeping snap indicator logic as it relies on SnapManager and world coords)
-    
+
     const prevIndex =
       (nodeIndex - 1 + room.polygon.length) % room.polygon.length;
     const nextIndex = (nodeIndex + 1) % room.polygon.length;
@@ -872,7 +983,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // Scale logic for snap comparison
       const prevNodePos = {
         x: transformedPolygon[prevIndex].x * this.scale,
-        y: transformedPolygon[prevIndex].y * -this.scale, 
+        y: transformedPolygon[prevIndex].y * -this.scale,
       };
       const nextNodePos = {
         x: transformedPolygon[nextIndex].x * this.scale,
@@ -914,8 +1025,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     }
 
     // === CHANGED: Use _applyInverseTransform for coordinate conversion ===
-    
-    const localPoint = this._applyInverseTransform(currentPosition, room.transform);
+
+    const localPoint = this._applyInverseTransform(
+      currentPosition,
+      room.transform
+    );
     const localX = localPoint.x;
     const localY = localPoint.y;
 
@@ -949,7 +1063,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         // Snap prev node X
         const prevLocalNode = room.polygon[prevIndex];
         room.polygon[prevIndex] = { x: localX, y: prevLocalNode.y };
-        
+
         const prevNodeCircle = node
           .getParent()
           ?.findOne(`#${room.id}-node-${prevIndex}`) as Konva.Circle;
@@ -963,7 +1077,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         // Snap prev node Y
         const prevLocalNode = room.polygon[prevIndex];
         room.polygon[prevIndex] = { x: prevLocalNode.x, y: localY };
-        
+
         const prevNodeCircle = node
           .getParent()
           ?.findOne(`#${room.id}-node-${prevIndex}`) as Konva.Circle;
@@ -979,7 +1093,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         // Snap next node X
         const nextLocalNode = room.polygon[nextIndex];
         room.polygon[nextIndex] = { x: localX, y: nextLocalNode.y };
-        
+
         const nextNodeCircle = node
           .getParent()
           ?.findOne(`#${room.id}-node-${nextIndex}`) as Konva.Circle;
@@ -993,7 +1107,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         // Snap next node Y
         const nextLocalNode = room.polygon[nextIndex];
         room.polygon[nextIndex] = { x: nextLocalNode.x, y: localY };
-        
+
         const nextNodeCircle = node
           .getParent()
           ?.findOne(`#${room.id}-node-${nextIndex}`) as Konva.Circle;
@@ -1151,7 +1265,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     e: Konva.KonvaEventObject<PointerEvent>,
     roomData: RoomData
   ): void {
-    e.evt.preventDefault(); 
+    e.evt.preventDefault();
     const stage = this.konvaGroup.getStage();
     if (!stage) return;
 
@@ -1425,8 +1539,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
       if (deltaAngle > Math.PI) {
         deltaAngle -= 2 * Math.PI;
-      }
-      else if (deltaAngle < -Math.PI) {
+      } else if (deltaAngle < -Math.PI) {
         deltaAngle += 2 * Math.PI;
       }
 

@@ -8,7 +8,13 @@ import {
   ElementData,
 } from './ArchitecturalElement';
 import { RawRoomData } from '../../types';
-import { JsonData, FlattenedData, Delta, NewFormatItem, MetaData } from '../../types/Data';
+import {
+  JsonData,
+  FlattenedData,
+  Delta,
+  NewFormatItem,
+  MetaData,
+} from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
@@ -36,13 +42,13 @@ export class FloorPlan {
 
   static fromJson(jsonData: JsonData | NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
-    
+
     // Handle new array format
     if (Array.isArray(jsonData)) {
       console.log('[FROM JSON] Processing new array format data');
       return FloorPlan.fromNewFormat(jsonData);
     }
-    
+
     // Handle old format (legacy support)
     plan.version = jsonData.version || null;
     console.log('[FROM JSON] jsonData:', jsonData.rooms);
@@ -111,13 +117,17 @@ export class FloorPlan {
 
   static fromNewFormat(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
-    console.log('[FROM JSON] Processing new format data:', items.length, 'items');
-    
+    console.log(
+      '[FROM JSON] Processing new format data:',
+      items.length,
+      'items'
+    );
+
     // Group items by type and room
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
-    
-    items.forEach(item => {
+
+    items.forEach((item) => {
       if (item.annotation && item.annotation.item_type === 'room') {
         // This is a room item - it may have associated elements
         const roomId = item.id.toString();
@@ -137,84 +147,108 @@ export class FloorPlan {
         standaloneItems.push(item);
       }
     });
-    
+
     // Process rooms
-    plan.rooms = Object.entries(roomItems).map(([roomId, roomItemsList]) => {
-      const roomItem = roomItemsList.find(item => item.annotation?.item_type === 'room');
-      if (!roomItem) {
-        console.warn(`No room item found for room ${roomId}`);
-        return null;
-      }
-      
-      // Convert new format to old RawRoomData format
-      const rawRoomData = FloorPlan.convertNewFormatToRoomData(roomItem, roomItemsList);
-      
-      // Calculate rotation from floor transform if available
-      const floor = rawRoomData.floors && rawRoomData.floors[0] ? rawRoomData.floors[0] : null;
-      const rotation = floor && floor.transform
-        ? MathUtils.getRotationFromMatrix(floor.transform)
-        : 0;
-      
-      return new Room(rawRoomData, rotation);
-    }).filter(room => room !== null) as Room[];
-    
+    plan.rooms = Object.entries(roomItems)
+      .map(([roomId, roomItemsList]) => {
+        const roomItem = roomItemsList.find(
+          (item) => item.annotation?.item_type === 'room'
+        );
+        if (!roomItem) {
+          console.warn(`No room item found for room ${roomId}`);
+          return null;
+        }
+
+        // Convert new format to old RawRoomData format
+        const rawRoomData = FloorPlan.convertNewFormatToRoomData(
+          roomItem,
+          roomItemsList
+        );
+
+        // Calculate rotation from floor transform if available
+        const floor =
+          rawRoomData.floors && rawRoomData.floors[0]
+            ? rawRoomData.floors[0]
+            : null;
+        const rotation =
+          floor && floor.transform
+            ? MathUtils.getRotationFromMatrix(floor.transform)
+            : 0;
+
+        return new Room(rawRoomData, rotation);
+      })
+      .filter((room) => room !== null) as Room[];
+
     // Process standalone elements
     plan.openings = standaloneItems
-      .filter(item => item.annotation?.item_type === 'opening' || item.annotation?.item_type === 'door' || item.annotation?.item_type === 'window')
-      .map(item => new ArchitecturalElement(FloorPlan.convertToElementData(item)));
-      
+      .filter(
+        (item) =>
+          item.annotation?.item_type === 'opening' ||
+          item.annotation?.item_type === 'door' ||
+          item.annotation?.item_type === 'window'
+      )
+      .map(
+        (item) => new ArchitecturalElement(FloorPlan.convertToElementData(item))
+      );
+
     plan.stairs = standaloneItems
-      .filter(item => item.annotation?.item_type === 'stair')
-      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
-      
+      .filter((item) => item.annotation?.item_type === 'stair')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
     plan.walls = standaloneItems
-      .filter(item => item.annotation?.item_type === 'wall')
-      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
-      
+      .filter((item) => item.annotation?.item_type === 'wall')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
     plan.bims = standaloneItems
-      .filter(item => item.annotation?.item_type === 'bim')
-      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
-      
+      .filter((item) => item.annotation?.item_type === 'bim')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
     plan.pillars = standaloneItems
-      .filter(item => item.annotation?.item_type === 'pillar')
-      .map(item => FloorPlan.convertAnnotationToOldFormat(item));
-    
+      .filter((item) => item.annotation?.item_type === 'pillar')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
     return plan;
   }
-  
-  private static convertNewFormatToRoomData(roomItem: NewFormatItem, allItems: NewFormatItem[]): RawRoomData {
+
+  private static convertNewFormatToRoomData(
+    roomItem: NewFormatItem,
+    allItems: NewFormatItem[]
+  ): RawRoomData {
     const annotation = roomItem.annotation;
-    
+
     // Extract walls, doors, windows, etc. from the room's associated items
-    const walls = allItems.filter(item => item.annotation?.item_type === 'wall').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
-    const doors = allItems.filter(item => item.annotation?.item_type === 'door').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
-    const windows = allItems.filter(item => item.annotation?.item_type === 'window').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
-    const openings = allItems.filter(item => item.annotation?.item_type === 'opening').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
-    const objects = allItems.filter(item => item.annotation?.item_type === 'object' || 
-                                                   item.annotation?.item_type === 'furniture').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
-    const floors = allItems.filter(item => item.annotation?.item_type === 'floor').map(item => 
-      FloorPlan.convertAnnotationToOldFormat(item)
-    );
-    
+    const walls = allItems
+      .filter((item) => item.annotation?.item_type === 'wall')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const doors = allItems
+      .filter((item) => item.annotation?.item_type === 'door')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const windows = allItems
+      .filter((item) => item.annotation?.item_type === 'window')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const openings = allItems
+      .filter((item) => item.annotation?.item_type === 'opening')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const objects = allItems
+      .filter(
+        (item) =>
+          item.annotation?.item_type === 'object' ||
+          item.annotation?.item_type === 'furniture'
+      )
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    const floors = allItems
+      .filter((item) => item.annotation?.item_type === 'floor')
+      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
     // Get room name from sections if available
-    const sections = annotation.sections as any[] || [];
+    const sections = (annotation.sections as any[]) || [];
     const roomName = sections[0]?.label || `Room ${roomItem.id}`;
-    
+
     return {
       id: roomItem.id.toString(),
       name: roomName,
@@ -229,7 +263,7 @@ export class FloorPlan {
       floors,
       sections: sections.length > 0 ? sections : [{ label: roomName }],
       meta: FloorPlan.extractMetaData(roomItem),
-      spec_master_id: roomItem.spec_master_id
+      spec_master_id: roomItem.spec_master_id,
     };
   }
 
@@ -239,10 +273,10 @@ export class FloorPlan {
       ...annotation,
       identifier: annotation.identifier || item.id.toString(),
       meta: FloorPlan.extractMetaData(item),
-      spec_master_id: item.spec_master_id
+      spec_master_id: item.spec_master_id,
     };
   }
-  
+
   private static extractMetaData(item: NewFormatItem): MetaData {
     return {
       id: item.id,
@@ -261,7 +295,7 @@ export class FloorPlan {
       room_specs_id: item.room_specs_id,
       object_type: item.object_type,
       project: item.project,
-      location: item.location
+      location: item.location,
     };
   }
 
@@ -269,11 +303,15 @@ export class FloorPlan {
     const annotation = item.annotation;
     return {
       identifier: (annotation.identifier as string) || item.id.toString(),
-      category: annotation.category as Record<string, unknown> || { [annotation.item_type]: {} },
+      category: (annotation.category as Record<string, unknown>) || {
+        [annotation.item_type]: {},
+      },
       story: (annotation.story as string) || '0',
-      parentIdentifier: annotation.parentIdentifier as string || undefined,
-      transform: annotation.transform as number[] || [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
-      dimensions: annotation.dimensions as number[] || [0,0,0]
+      parentIdentifier: (annotation.parentIdentifier as string) || undefined,
+      transform: (annotation.transform as number[]) || [
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+      ],
+      dimensions: (annotation.dimensions as number[]) || [0, 0, 0],
     };
   }
 
@@ -885,6 +923,12 @@ export class FloorPlan {
           })
         );
 
+        // Đảm bảo displayPolygon được cập nhật trước khi lấy dữ liệu
+        // displayPolygon phải là local coordinates (từ polygonCorners)
+        if (room.floors.length > 0) {
+          room.updateDisplayPolygon();
+        }
+
         // Add room itself for drawing its polygon and label
         flattenedData.rooms.push({
           id: room.id,
@@ -894,7 +938,7 @@ export class FloorPlan {
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
             x: p.x,
             y: p.y,
-          })), // Convert Vector2 to {x,y} for Konva
+          })), // Convert Vector2 to {x,y} for Konva - đây là local coordinates
           center: room.getCenter(),
           transform:
             room.floors[0]?.transform.toArray() ||
@@ -902,10 +946,19 @@ export class FloorPlan {
           walls: room.walls,
           areaSquareMeters: room.getAreaSquareMeters(),
         });
-        console.log(
-          'room transform in getFlattenedActiveElementsForViewer: ',
-          room.floors[0]?.transform
-        );
+        
+        // Debug log để kiểm tra
+        if (room.name && room.name.includes('_copy')) {
+          console.log(`[FloorPlan.getFlattenedActiveElementsForViewer] Duplicated room "${room.name}":`, {
+            polygonPoints: room.displayPolygon.length,
+            firstPolygonPoint: room.displayPolygon[0] ? { x: room.displayPolygon[0].x, y: room.displayPolygon[0].y } : null,
+            polygonCornersCount: room.floors[0]?.polygonCorners?.length || 0,
+            transform: room.floors[0]?.transform?.toArray() ? {
+              x: room.floors[0].transform.toArray()[12],
+              z: room.floors[0].transform.toArray()[14],
+            } : null,
+          });
+        }
       }
     });
 

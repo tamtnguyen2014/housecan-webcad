@@ -1,7 +1,7 @@
 import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
-import { FurnitureData } from './FurnitureRenderer';
+import { FurnitureData } from '../../types/Data';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { EventBus } from '../../core/EventBus';
 import * as THREE from 'three';
