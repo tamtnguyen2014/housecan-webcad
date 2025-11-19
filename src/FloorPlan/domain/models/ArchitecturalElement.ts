@@ -29,6 +29,7 @@ export class ArchitecturalElement {
   story: string;
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
+  type: string;
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
@@ -37,7 +38,7 @@ export class ArchitecturalElement {
     this.story = data.story;
     this.parentIdentifier = data.parentIdentifier || null;
     this.transform = new THREE.Matrix4().fromArray(data.transform);
-
+    this.type = Object.keys(data.category)[0];
     const [d1, d2, d3] = data.dimensions || [0, 0, 0];
     this._rawDimensions = { d1, d2, d3 };
   }
@@ -131,7 +132,7 @@ export class StairElement extends ArchitecturalElement {
     this.identifier = data.identifier;
     this.x = data.x;
     this.y = data.y;
-    this.width =  this._rawDimensions.d1;
+    this.width = this._rawDimensions.d1;
     this.height = this._rawDimensions.d3;
     this.thickness = this._rawDimensions.d2;
     this.imagePath = (data as any).imagePath;

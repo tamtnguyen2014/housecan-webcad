@@ -152,7 +152,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
-        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:')
+        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:');
         // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
