@@ -202,6 +202,7 @@ export class Room {
       });
 
       const wall = new Wall({
+        id: "7",
         identifier: `wall_${Date.now()}_${i}`,
         category: { wall: {} },
         story: 'default',
