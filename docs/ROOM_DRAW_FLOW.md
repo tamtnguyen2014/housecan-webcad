@@ -17,6 +17,7 @@ Flow vẽ phòng sử dụng React/Next.js frontend và FloorPlanViewer backend.
   - `src/FloorPlan/presentation/helpers/RoomDrawHelper.ts`
 - **Renderer**: `src/FloorPlan/presentation/renderers/RoomRenderer.ts`
 - **Model**: `src/FloorPlan/domain/models/Room.ts`, `src/FloorPlan/domain/models/FloorPlan.ts`
+- **Utils**: `src/Optiframe/Utils/TypeUtils.ts` (convert RoomItem → RoomType)
 
 ---
 
@@ -24,16 +25,17 @@ Flow vẽ phòng sử dụng React/Next.js frontend và FloorPlanViewer backend.
 
 ```
 1. SidebarLeft.tsx
-   └─ handleRoomClick(roomType: RoomType)
-      └─ onDrawRoom(roomType) callback
+   └─ handleRoomClick(roomItem: RoomItem)
+      └─ onDrawRoom(roomItem) callback
          ↓
 2. Page2D.tsx
-   └─ handleDrawRoom(roomType: RoomType | null)
-      ├─ if roomType: viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomType)
+   └─ handleDrawRoom(roomItem: RoomItem | null)
+      ├─ if roomItem: viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem)
       └─ if null: viewerRef.current.disableRoomDrawing()
          ↓
 3. FloorPlanViewer.ts
-   └─ enableRoomDrawing(mode: DrawMode, roomType?: any)
+   └─ enableRoomDrawing(mode: DrawMode, roomItem?: RoomItem)
+      ├─ Convert RoomItem → RoomType via TypeUtils.convertItemToType()
       ├─ Lazy init DragDrawingHelper & PointDrawingHelper
       ├─ Register 'room-drawn' event listener (one-time)
       ├─ Store roomType → this.selectedRoomType
@@ -71,7 +73,7 @@ Flow vẽ phòng sử dụng React/Next.js frontend và FloorPlanViewer backend.
          ↓
 9. FloorPlanViewer.ts
    └─ render(isUpdate)
-      └─ roomRenderer = new RoomRenderer(rooms, groups.rooms, eventBus, scale)
+      └─ roomRenderer = new RoomRenderer(rooms, groups.rooms, eventBus, scale, floorPlan)
          └─ roomRenderer.drawAll()
             └─ For each room: drawSingleRoom(room)
                ├─ Apply transform to polygon
@@ -91,41 +93,41 @@ SidebarLeft.tsx (React Component)
     ↓
 User click vào room type button trong sidebar
     ↓
-handleRoomClick(room: RoomType) [line 304]
+handleRoomClick(roomItem: RoomItem) [line 30]
     ├─ Toggle selection (nếu đã chọn thì bỏ chọn)
-    ├─ Clear furniture selection
-    └─ onDrawRoom(newRoomType) callback
+    ├─ Clear facility selection
+    └─ onDrawRoom(newRoomItem) callback
        ↓
-Page2D.tsx: handleDrawRoom(roomType: RoomType | null) [line 1028]
-    ├─ Nếu roomType tồn tại:
-    │  └─ Convert RoomType to format expected by enableRoomDrawing
-    │     └─ viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing)
-    └─ Nếu roomType = null (deselect):
+Page2D.tsx: handleDrawRoom(roomItem: RoomItem | null) [line 1032]
+    ├─ Nếu roomItem tồn tại:
+    │  └─ viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem)
+    └─ Nếu roomItem = null (deselect):
        └─ viewerRef.current.disableRoomDrawing()
 ```
 
 **Files:**
-- `demo-webcad/app/2d/components/SidebarLeft.tsx:304-314`
-- `demo-webcad/app/2d/page.tsx:1028-1046`
+- `demo-webcad/app/2d/components/SidebarLeft.tsx:30-40`
+- `demo-webcad/app/2d/page.tsx:1032-1043`
 
-**Type Conversion:**
+**Type Flow:**
 ```typescript
-// SidebarLeft.tsx converts RoomItem to RoomType
-const roomType: RoomType = {
-  id: roomItem.id,
-  key: roomItem.key,
-  name_en: roomItem.name_en,
-  name_ja: roomItem.name_ja,
-  image_url: roomItem.file_url || '',
-};
+// SidebarLeft.tsx: RoomItem từ sidebar data
+interface RoomItem extends Item {
+  wall_color: string;
+  background_color: string;
+}
 
-// Page2D.tsx converts RoomType to format for enableRoomDrawing
-const roomTypeForDrawing = {
-  id: roomType.id,
-  key: roomType.key,
-  name: roomType.name_ja || roomType.name_en,
-  image: roomType.image_url || '',
-};
+// Page2D.tsx: Truyền RoomItem trực tiếp
+handleDrawRoom(roomItem: RoomItem | null)
+
+// FloorPlanViewer.ts: Convert RoomItem → RoomType
+const roomType = TypeUtils.convertItemToType(roomItem);
+// TypeUtils.convertItemToType() returns RoomType:
+// {
+//   id: string,
+//   name: string,
+//   imagePath: string
+// }
 ```
 
 ---
@@ -133,7 +135,10 @@ const roomTypeForDrawing = {
 ### 2. Kích hoạt chế độ vẽ phòng
 
 ```
-FloorPlanViewer.enableRoomDrawing(mode, roomType) [line 926]
+FloorPlanViewer.enableRoomDrawing(mode, roomItem) [line 936]
+    ├─ Kiểm tra roomItem tồn tại (return nếu không)
+    ├─ Convert RoomItem → RoomType
+    │  └─ const roomType = TypeUtils.convertItemToType(roomItem)
     ├─ Kiểm tra stage/layers ready
     ├─ Lazy init helpers (nếu chưa có):
     │  ├─ DragDrawingHelper(stage, mainLayer, floorPlanGroup, eventBus, scale)
@@ -152,7 +157,7 @@ FloorPlanViewer.enableRoomDrawing(mode, roomType) [line 926]
     └─ Disable room dragging
 ```
 
-**File:** `src/FloorPlan/presentation/FloorPlanViewer.ts:926-984`
+**File:** `src/FloorPlan/presentation/FloorPlanViewer.ts:936-1001`
 
 ---
 
@@ -379,6 +384,36 @@ Tạo walls từ polygon edges.
 
 ---
 
+## Type Conversion Flow
+
+### RoomItem → RoomType
+
+```typescript
+// SidebarLeft.tsx: RoomItem từ sidebar data
+interface RoomItem extends Item {
+  id: number;
+  key: string;
+  name_en: string;
+  name_ja: string;
+  file_url?: string;
+  wall_color: string;
+  background_color: string;
+}
+
+// FloorPlanViewer.ts: Convert via TypeUtils
+import { TypeUtils } from '../../Optiframe/Utils/TypeUtils';
+
+const roomType = TypeUtils.convertItemToType(roomItem);
+// Returns RoomType:
+// {
+//   id: string,        // roomItem.id.toString()
+//   name: string,      // roomItem.name_ja || roomItem.name_en
+//   imagePath: string  // roomItem.file_url || ''
+// }
+```
+
+---
+
 ## Coordinate System
 
 ### floorPlanGroup
@@ -411,11 +446,15 @@ protected getCanvasPosition(e: MouseEvent): Point {
 ## Data Flow
 
 ```
-User clicks room type in sidebar
+User clicks room type in sidebar (RoomItem)
     ↓
-enableRoomDrawing(DrawMode.DRAG, roomType)
+handleDrawRoom(roomItem: RoomItem | null)
     ↓
-DragDrawingHelper.enable(config)
+enableRoomDrawing(DrawMode.DRAG, roomItem)
+    ↓
+TypeUtils.convertItemToType(roomItem) → RoomType
+    ↓
+DragDrawingHelper.enable(createDragRoomConfig(roomType))
     ↓
 User drags mouse to draw rectangle
     ↓
@@ -468,10 +507,10 @@ RoomRenderer.drawAll()
 
 ```
 1. UI (SidebarLeft.tsx)
-   └─ User click room type → handleDrawRoom()
+   └─ User click room type (RoomItem) → handleDrawRoom()
 
 2. FloorPlanViewer
-   └─ enableRoomDrawing() → enable helper (DragDrawingHelper hoặc PointDrawingHelper)
+   └─ enableRoomDrawing() → Convert RoomItem → RoomType → enable helper
 
 3. Drawing Events
    ├─ DRAG: mousedown → mousemove → mouseup → completeRectangle()
@@ -499,6 +538,7 @@ RoomRenderer.drawAll()
 ### Key Points:
 
 - **2 Drawing Modes**: DRAG (rectangle) và POINT (polygon)
+- **Type Flow**: RoomItem → RoomType (via TypeUtils) → rawRoomData → Room instance
 - **Coordinate System**: floorPlanGroup với scaleY=-100 (invert Y-axis)
 - **Data Format**: polygon → rawRoomData → Room instance
 - **Event-Driven**: Sử dụng EventBus để communication giữa components
@@ -522,8 +562,8 @@ RoomRenderer.drawAll()
 - `src/FloorPlan/presentation/renderers/RoomRenderer.ts` - Room renderer
 - `src/FloorPlan/domain/models/Room.ts` - Room model class
 - `src/FloorPlan/domain/models/FloorPlan.ts` - FloorPlan model class
+- `src/Optiframe/Utils/TypeUtils.ts` - Type conversion utilities
 
 ---
 
-*Last updated: Based on current source code implementation*
-
+*Last updated: Based on current source code implementation after merge*
