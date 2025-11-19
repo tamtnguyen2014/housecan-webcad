@@ -29,6 +29,7 @@ export class ArchitecturalElement {
   story: string;
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
+  type: string;
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
@@ -37,7 +38,7 @@ export class ArchitecturalElement {
     this.story = data.story;
     this.parentIdentifier = data.parentIdentifier || null;
     this.transform = new THREE.Matrix4().fromArray(data.transform);
-
+    this.type = Object.keys(data.category)[0];
     const [d1, d2, d3] = data.dimensions || [0, 0, 0];
     this._rawDimensions = { d1, d2, d3 };
   }

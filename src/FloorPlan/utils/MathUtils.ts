@@ -284,7 +284,9 @@ export class MathUtils {
     polygon: Point[]
   ): boolean {
     if (!polygon || polygon.length < 3) return false;
-
+    // console.log('[MATH UTILS] polygon:', polygon);
+    // console.log('[MATH UTILS] x:', x);
+    // console.log('[MATH UTILS] y:', y);
     let inside = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
       const xi = polygon[i].x;
