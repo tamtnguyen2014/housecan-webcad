@@ -15,7 +15,7 @@ export class LoadMenuData {
             const response = await fetch(url);
             
             if (!response.ok) {
-                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
+                //console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
                 return null;
             }
             

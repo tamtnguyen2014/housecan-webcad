@@ -6,7 +6,7 @@ import { Wall } from '../domain/models/RoomElements';
 import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
-
+import { MetaData } from './Data';
 export interface RoomType extends EntityType {
 }
 
@@ -31,7 +31,10 @@ export interface RoomData extends IBaseData {
   transform: number[];
   walls: Wall[];
   zIndex?: number;
+  
   areaSquareMeters?: number;
+  meta: MetaData;
+  spec_master_id: number;
 }
 
 export interface RawRoomData {

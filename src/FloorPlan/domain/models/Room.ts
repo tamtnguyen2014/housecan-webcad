@@ -7,6 +7,7 @@ import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
+  
   id: string;
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
@@ -33,19 +34,23 @@ export class Room {
     this.walls = data.walls
       ? data.walls.map((w: any) => {
           // ===== DEBUG: Log transform từ JSON trước khi rotate =====
-          const transformBeforeRotate = Array.isArray(w.transform) ? w.transform : (w.transform?.toArray ? w.transform.toArray() : []);
+          const transformBeforeRotate = Array.isArray(w.transform)
+            ? w.transform
+            : w.transform?.toArray
+              ? w.transform.toArray()
+              : [];
           if (transformBeforeRotate.length >= 16) {
             console.log('[Room] Transform từ JSON (trước rotate):', {
               wallId: w.identifier || 'unknown',
               roomName: this.name,
               centerX: transformBeforeRotate[12],
               centerZ: transformBeforeRotate[14],
-              transformArray: transformBeforeRotate
+              transformArray: transformBeforeRotate,
             });
           }
-          
+
           w.transform = MathUtils.rotateMatrix(w.transform, rotation);
-          
+
           // ===== DEBUG: Log transform sau khi rotate =====
           if (Array.isArray(w.transform) && w.transform.length >= 16) {
             console.log('[Room] Transform sau rotate:', {
@@ -53,11 +58,11 @@ export class Room {
               roomName: this.name,
               centerX: w.transform[12],
               centerZ: w.transform[14],
-              transformArray: w.transform
+              transformArray: w.transform,
             });
           }
-          
-          // console.log('rotation data: ', rotation);
+
+          console.log('rotation data: ', rotation);
           // console.log('transform walls after: ', w.transform);
           // =====  Set parentIdentifier để Wall biết nó thuộc phòng nào =====
           // Sử dụng room identifier từ data nếu có, hoặc dùng this.id sau khi được tạo
@@ -67,6 +72,8 @@ export class Room {
           }
           const wall = new Wall(w);
           console.log('wall after construct: ', wall);
+          // console.log('rotation data: ', rotation);
+
           // ===== DEBUG: Log transform sau khi tạo Wall =====
           if (wall.transform) {
             const transformArray = wall.transform.toArray();
@@ -76,14 +83,14 @@ export class Room {
               centerX: transformArray[12],
               centerZ: transformArray[14],
               transformType: wall.transform.constructor.name,
-              transformArray: transformArray
+              transformArray: transformArray,
             });
           }
-          
+
           return wall;
         })
       : [];
-    
+
     // ===== Sau khi tạo room ID, cập nhật parentIdentifier cho tất cả walls =====
     // Đảm bảo tất cả walls biết chúng thuộc phòng nào
     this.walls.forEach((wall) => {
@@ -166,7 +173,7 @@ export class Room {
         centerY,
         length,
         angle: (angle * 180) / Math.PI,
-        roomRotation: rotation
+        roomRotation: rotation,
       });
 
       // Create wall transform
@@ -184,7 +191,7 @@ export class Room {
         wallIndex: i,
         centerX: wallTransformArray[12],
         centerZ: wallTransformArray[14],
-        transformArray: wallTransformArray
+        transformArray: wallTransformArray,
       });
 
       // Apply room rotation to wall transform
@@ -198,7 +205,7 @@ export class Room {
         wallIndex: i,
         centerX: rotatedTransform[12],
         centerZ: rotatedTransform[14],
-        transformArray: rotatedTransform
+        transformArray: rotatedTransform,
       });
 
       const wall = new Wall({
@@ -216,14 +223,17 @@ export class Room {
       // ===== DEBUG: Log transform sau khi tạo Wall =====
       if (wall.transform) {
         const transformArrayAfterWall = wall.transform.toArray();
-        console.log('[Room.createWallsFromPolygon] Transform sau khi tạo Wall:', {
-          wallIndex: i,
-          wallId: wall.id,
-          centerX: transformArrayAfterWall[12],
-          centerZ: transformArrayAfterWall[14],
-          transformType: wall.transform.constructor.name,
-          transformArray: transformArrayAfterWall
-        });
+        console.log(
+          '[Room.createWallsFromPolygon] Transform sau khi tạo Wall:',
+          {
+            wallIndex: i,
+            wallId: wall.id,
+            centerX: transformArrayAfterWall[12],
+            centerZ: transformArrayAfterWall[14],
+            transformType: wall.transform.constructor.name,
+            transformArray: transformArrayAfterWall,
+          }
+        );
       }
 
       walls.push(wall);

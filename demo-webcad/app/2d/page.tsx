@@ -19,7 +19,7 @@ import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
+import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 
 import {Category, Element, Item, RoomItem, ServiceAPI, FacilityItem} from '../../../src/Services';
@@ -117,7 +117,7 @@ const Page2D = () => {
       for (const category of categories) {
         try {
           const fileName = `${category.toLowerCase()}_menu.json`;
-          console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
+          //console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
           const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
           
           if (element && element.items) {
