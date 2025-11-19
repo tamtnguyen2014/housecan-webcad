@@ -158,16 +158,13 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
         this.previewGroup.position(currentPos);
       }
-      console.log(
-        'PlaceableDrawingHelper: previewGroup factory',
-        this.previewGroup
-      );
+      console.log('PlaceableDrawingHelper: previewGroup factory', this.previewGroup);
     } else {
       // Fallback: tạo group cơ bản
       this.previewGroup = new Konva.Group({
         x: currentPos.x,
         y: currentPos.y,
-
+       
         width: this.config.width,
         height: this.config.height,
         listening: false,
@@ -189,7 +186,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     // Thêm previewGroup vào layer
     this.layer.add(this.previewGroup);
     this.previewGroup.position(currentPos);
-
+   
     this.layer.batchDraw();
   }
 
@@ -206,4 +203,5 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       this.previewGroup = null;
     }
   }
+  
 }

@@ -5,13 +5,9 @@
 import { Wall } from '../domain/models/RoomElements';
 import * as THREE from 'three';
 import { IBaseData } from './Data';
+import { EntityType } from './EntityType';
 
-export interface RoomType {
-  id: number;
-  key: string;
-  name_en: string;
-  name_ja: string;
-  image_url: string;
+export interface RoomType extends EntityType {
 }
 
 export interface Point {

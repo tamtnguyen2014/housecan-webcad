@@ -16,17 +16,17 @@ import {
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
-import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
+import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
 import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
 // End of Add 09/11/2025
 
-import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
+import {Category, Element, Item, RoomItem, ServiceAPI, FacilityItem} from '../../../src/Services';
 import { RoomType } from '../../../src/FloorPlan/types';
 
 // Unified furniture type: Door, Stair, and Equipment
-type FurnitureType = DoorType | StairType | EquipmentType;
+type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -1026,19 +1026,12 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: RoomType | null) => {
-    console.log('Draw room:', roomType);
+  const handleDrawRoom = (roomItem: RoomItem | null) => {
+    console.log('Draw room:', roomItem);
     if (viewerRef.current) {
-      if (roomType) {
-        // Convert RoomType to the format expected by enableRoomDrawing
-        const roomTypeForDrawing = {
-          id: roomType.id,
-          key: roomType.key,
-          name: roomType.name_ja || roomType.name_en,
-          image: roomType.image_url || '',
-        };
+      if (roomItem) {
         // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing);
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -1048,35 +1041,30 @@ const Page2D = () => {
 
   // Handle door drawing from sidebar
   // Unified handler for all furniture drawing (door, stair, equipment)
-  const handleDrawEquipment = (
-    furnitureType: FurnitureType | null
-  ) => {
-    console.log('Draw furniture:', furnitureType);
+  // const handleDrawEquipment = (
+  //   furnitureType: FurnitureType | null
+  // ) => {
+  //   console.log('Draw furniture:', furnitureType);
+  //   if (viewerRef.current) {
+  //     if (furnitureType) {
+  //       // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
+  //       viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
+  //     } else {
+  //       // Disable drawing mode when deselected
+  //       viewerRef.current.disableEquipmentDrawing();
+  //     }
+  //   }
+  // };
+
+  const handleDrawFacility = (facilityItem: FacilityItem | null) => {
+    console.log('Draw facility:', facilityItem);
     if (viewerRef.current) {
-      if (furnitureType) {
-        // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-        viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
+      if (facilityItem) {
+        viewerRef.current.enableFacilityDrawing(facilityItem);
       } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableEquipmentDrawing();
+        viewerRef.current.disableFacilityDrawing();
       }
     }
-  };
-
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawDoor = (doorType: DoorType | null) => {
-    handleDrawEquipment(doorType);
-  };
-
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawStair = (stairType: StairType | null) => {
-    handleDrawEquipment(stairType);
   };
 
   // Handle duplicate room
@@ -1258,10 +1246,8 @@ const Page2D = () => {
       >
         <SidebarLeft 
           sidebarData={sidebarData}
-          onDrawRoom={handleDrawRoom} 
-          onDrawDoor={handleDrawDoor}
-          onDrawStair={handleDrawStair}
-          onDrawEquipment={handleDrawEquipment}
+            onDrawRoom={handleDrawRoom} 
+            onDrawFacility={handleDrawFacility}
         />
         <div className='relative h-[inherit]'>
           {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}

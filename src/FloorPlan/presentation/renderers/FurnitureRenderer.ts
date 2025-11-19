@@ -15,6 +15,7 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
+import { Category } from '@/src/Services';
 
 export interface FurnitureData {
   id?: string;
@@ -257,17 +258,14 @@ export class FurnitureRenderer {
     // End Add 09/11/2025
     // Create group based on type
     let group: Konva.Group;
-
-    switch (itemType) {
-      case 'stair': {
-        const imagePath =
+    const imagePath =
           (furnitureData as any).imagePath || this.defaultImagePath;
         // Pass width and height from data so resize persists after drawAll()
         console.log('furnitureData stair', furnitureData);
         group = createGroup({
+          id: furnitureData.id || '',
           x: furnitureData.x || 0,
           y: furnitureData.y || 0,
-          type: 'stair',
           imagePath,
           scale: this.scale,
           identifier: furnitureData.identifier,
@@ -277,80 +275,24 @@ export class FurnitureRenderer {
         if (!rotationDeg) {
           rotationDeg = 0;
         }
-        this.applyRotation(group, rotationDeg, 'stair');
-        break;
-      }
-
-      case 'bim': {
-        group = createGroup({
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          type: 'bim',
-          width: furnitureData.width || 200,
-          height: furnitureData.height || 40,
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'pillar': {
-        const pillarData = furnitureData as FurnitureData;
-        const size = pillarData.size || 50;
-        group = createGroup({
-          x: pillarData.x || 0,
-          y: pillarData.y || 0,
-          type: 'pillar',
-          size,
-          width: size, // For createGroup compatibility
-          height: size, // For createGroup compatibility
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'wall': {
-        const width = furnitureData.width || 400;
-        const thickness = furnitureData.height || 10; // Using height as thickness
-        group = createGroup({
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          type: 'wall',
-          width,
-          thickness,
-          height: thickness, // For createGroup compatibility
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'door': {
-        const imagePath =
-          (furnitureData as any).imagePath ||
-          this.defaultDoorImagePath ||
-          this.defaultImagePath;
-        const doorData = furnitureData as FurnitureData;
-        const width = (doorData.width || 0.5) * this.scale; // 0.5m * 100 = 50px
-        const height = (doorData.height || 0.1) * this.scale;
-        const doorType =
-          (doorData as any).doorType || 'door_western_single_hinged';
-        group = createDoorGroup({
-          x: doorData.x || 0,
-          y: doorData.y || 0,
-          width,
-          height,          
-          imagePath,
-          type: doorType,
-          scale: this.scale,
-        });
-        if (!rotationDeg) {
-          rotationDeg = 0;
-        }
+    switch (true) {
+      case furnitureData.id?.toString().startsWith(Category.fitting):         
         this.applyRotation(group, rotationDeg, 'door');
         break;
-      }
-
+      case furnitureData.id?.toString().startsWith(Category.stair):
+        this.applyRotation(group, rotationDeg, 'stair');
+        break;
+      // case furnitureData.id?.toString().startsWith(Category.bim):
+      //   this.applyRotation(group, rotationDeg, 'bim');
+      //   break;
+      // case furnitureData.id?.toString().startsWith(Category.pillar):
+      //   this.applyRotation(group, rotationDeg, 'pillar');
+      //   break;
+      // case furnitureData.id?.toString().startsWith(Category.wall):
+      //   this.applyRotation(group, rotationDeg, 'wall');
+      //   break;
       default:
-        console.warn(`Unknown furniture type: ${itemType}`);
+        console.warn(`Unknown furniture type: ${furnitureData.id}`);
         return;
     }
 

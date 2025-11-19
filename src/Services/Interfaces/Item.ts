@@ -20,7 +20,13 @@ export interface ShapeItem extends Item {
     text_color: string;
 }
 
-export interface StairItem extends Item {
+export interface StairItem extends FacilityItem{
+}
+
+export interface FittingItem extends FacilityItem{
+}
+
+export interface FacilityItem extends Item {
     height: number;
     width: number;
 }
