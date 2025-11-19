@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EventManager } from '../core/EventManager';
 import { Stage } from '../core/Stage';
 import { GridHelper } from './helpers/GridHelper';
-import { WallRenderer } from './renderers/WallRenderer';
+import { WallRenderer } from './helpers/WallRenderer';
 import { WindowRenderer } from './renderers/WindowRenderer';
 import { OpeningRenderer } from './renderers/OpeningRenderer';
 import { FurnitureRenderer } from './renderers/FurnitureRenderer';
@@ -12,6 +12,7 @@ import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
+import { DoorType, StairType, EquipmentType } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -34,11 +35,11 @@ import {
   createStairConfig,
   createWallConfig,
 } from './drawing/DrawingHelper';
-import { EquipmentType } from '../types';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
+import { Category } from '../../Services';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -436,7 +437,7 @@ export class FloorPlanViewer {
         // End of Add 09/11/2025
       );
     }
-    console.log('this.data.furniture', this.data.furniture);
+    // console.log('this.data.furniture', this.data.furniture);
     // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
     const furnitureToRender = this.data.furniture || [];
     // console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
@@ -444,6 +445,118 @@ export class FloorPlanViewer {
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
       this.furnitureRenderer?.updateFurniture(furnitureToRender);
       this.furnitureRenderer?.drawAll();
+    }
+
+    // ===== THAY ĐỔI: Khởi tạo WallRenderer và load walls từ JSON =====
+    // Debug: Kiểm tra data.walls
+    // console.log('FloorPlanViewer: this.data.walls:', this.data.walls);
+    // console.log('FloorPlanViewer: this.data.walls?.length:', this.data.walls?.length);
+
+    // Khởi tạo WallRenderer nếu chưa có và có walls trong data
+    if (this.data.walls && this.data.walls.length > 0) {
+      // console.log('FloorPlanViewer: Có walls trong data, khởi tạo WallRenderer');
+
+      if (!this.wallRenderer) {
+        this.wallRenderer = new WallRenderer(
+          this.data,
+          this.groups.walls,
+          this.stage
+        );
+        // console.log('FloorPlanViewer: WallRenderer đã được khởi tạo');
+      }
+
+      // Clear walls cũ trước khi load mới
+      this.groups.walls.destroyChildren();
+      this.wallRenderer.centerWalls = [];
+      this.wallRenderer.centerWallsByRoom.clear();
+
+      // Load từng wall từ data
+      console.log(
+        'FloorPlanViewer: Loading walls từ data:',
+        this.data.walls.length
+      );
+      let successCount = 0;
+      let errorCount = 0;
+
+      this.data.walls.forEach((wall: any, index: number) => {
+        // Lấy thông tin room từ wall data
+        const roomInfo =
+          wall.roomId && wall.roomName
+            ? { id: wall.roomId, name: wall.roomName }
+            : undefined;
+
+        try {
+          this.wallRenderer?.addWall(wall, index, roomInfo);
+          successCount++;
+        } catch (error) {
+          errorCount++;
+          console.error(
+            `FloorPlanViewer: Lỗi khi load wall ${index} (${wall.id}):`,
+            error
+          );
+        }
+      });
+
+      console.log(
+        `FloorPlanViewer: Đã load ${successCount} walls thành công, ${errorCount} walls lỗi`
+      );
+
+      // Kiểm tra số children trong group sau khi load xong
+      if (this.wallRenderer && this.wallRenderer.group) {
+        let childrenCount = 0;
+        try {
+          if (typeof this.wallRenderer.group.children === 'function') {
+            childrenCount = this.wallRenderer.group.children().length;
+          } else if (Array.isArray(this.wallRenderer.group.children)) {
+            childrenCount = this.wallRenderer.group.children.length;
+          } else if (this.wallRenderer.group.getChildren) {
+            childrenCount = this.wallRenderer.group.getChildren().length;
+          }
+        } catch (e) {
+          // Ignore
+        }
+        console.log(
+          `FloorPlanViewer: Group walls có ${childrenCount} children sau khi load xong`
+        );
+      }
+
+      // // Lấy dữ liệu từ walls và vẽ phòng thay vì vẽ tường
+      // if (this.wallRenderer) {
+      //   // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
+      //   const rooms = this.wallRenderer.printCenterWallsByRoom();
+      //   if (rooms && rooms.length > 0) {
+      //     // Vẽ phòng từ dữ liệu polygon
+      //     this.wallRenderer.drawRoomsFromWalls(rooms);
+      //   }
+      // }
+
+      // Gọi batchDraw sau khi tất cả walls đã được vẽ xong
+      if (this.wallRenderer && this.wallRenderer.stage) {
+        this.wallRenderer.stage.batchDraw();
+      } else if (
+        this.wallRenderer &&
+        this.wallRenderer.group &&
+        this.wallRenderer.group.getLayer()
+      ) {
+        this.wallRenderer.group.getLayer()?.batchDraw();
+      }
+
+      // ===== THAY ĐỔI: In ra dữ liệu sau khi load xong tất cả walls =====
+      // Gọi ngay sau khi load xong và sau 1 giây để đảm bảo
+      if (this.wallRenderer) {
+        // Gọi ngay lập tức
+        // setTimeout(() => {
+        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom ngay sau khi load xong');
+        //   this.wallRenderer?.printCenterWallsByRoom();
+        // }, 100);
+        // Gọi lại sau 1 giây để đảm bảo
+        // setTimeout(() => {
+        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom sau 1 giây');
+        //   if (this.wallRenderer) {
+        //     this.wallRenderer.printCenterWallsByRoom();
+        //   }
+        // }, 1000);
+      }
     }
 
     // Enable room dragging if not currently drawing
@@ -632,7 +745,9 @@ export class FloorPlanViewer {
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
   setGridUnit(unit: number): void {
-    this.gridHelper?.setGridUnit(unit);
+    const appliedModule = this.gridHelper?.setGridUnit(unit);
+    const moduleValue = appliedModule !== undefined ? appliedModule : unit;
+    this.roomRenderer?.setGridModule(moduleValue);
   }
 
   /**
@@ -1169,32 +1284,32 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging();
 
     // Route to appropriate drawing method based on key
-    const key = furnitureType.key;
-
+    const id = furnitureType.id;
+    console.log('[FLOORPLANVIEWER] Enable Equipment Drawing', id);
     switch (true) {
       // Door types: keys starting with 'door_'
-      case key.startsWith('door_'):
+      case id.toString().startsWith(Category.fitting):
         this.enableDoorDrawing(furnitureType);
         break;
 
       // Stair types: keys starting with 'stair_'
-      case key.startsWith('stair_'):
+      case id.toString().startsWith(Category.stair):
         this.enableStairDrawing(furnitureType);
         break;
 
       // Equipment types (bim, pillar, wall)
-      case key === 'bim':
+      case id === 'bim':
         this.enableBimDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'pillar':
+      case id === 'pillar':
         this.enablePillarDrawing(furnitureType as EquipmentType);
         break;
-      case key === 'wall':
+      case id === 'wall':
         this.enableWallDrawing(furnitureType as EquipmentType);
         break;
 
       default:
-        console.error(`Unknown furniture type: ${key}`);
+        console.error(`Unknown furniture type: ${id}`);
         return;
     }
   }
@@ -1205,7 +1320,7 @@ export class FloorPlanViewer {
    */
   private enableDoorDrawing(doorType: any): void {
     if (!doorType || !this.placeableHelper) return;
-
+    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType);
     const cfg = createDoorConfig(doorType) as any;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
@@ -1215,15 +1330,19 @@ export class FloorPlanViewer {
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
-
+    console.log(
+      '[DOOR] FloorPlanViewer: Enable Door drawing mode',
+      doorType.imagePath
+    );
     const previewGroup = createGroup({
       x: 0,
       y: 0,
-      width: cfg.width,
-      height: cfg.height,
+      width: cfg.width * 100,
+      height: cfg.height * 100,
       type: 'door',
       doorType: cfg.doorType,
       scale: undefined,
+      imagePath: doorType.imagePath,
     });
 
     this.placeableHelper.enable(placeableCfg, previewGroup);
@@ -1237,12 +1356,10 @@ export class FloorPlanViewer {
     if (!stairType || !this.placeableHelper) return;
 
     const cfg = createStairConfig(stairType);
-    const stairWidth = cfg.width || 200;
-    const stairHeight = cfg.height || 300;
     const placeableCfg: PlaceableConfig = {
       name: cfg.name,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       eventName: 'furniture-created',
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
@@ -1254,8 +1371,8 @@ export class FloorPlanViewer {
       type: 'stair',
       imagePath: stairType.imagePath,
       scale: undefined,
-      width: stairWidth,
-      height: stairHeight,
+      width: cfg.width,
+      height: cfg.height,
       listening: false,
       draggable: false,
     });

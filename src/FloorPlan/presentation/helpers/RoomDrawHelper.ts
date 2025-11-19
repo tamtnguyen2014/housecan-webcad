@@ -456,9 +456,11 @@ export class RoomDrawHelper {
       const angle = Math.atan2(end.y - start.y, end.x - start.x);
 
       // Create wall transform
+      // NOTE: makeRotationY() tạo rotation matrix và thay thế toàn bộ matrix,
+      // nên phải gọi makeRotationY() TRƯỚC setPosition()
       const wallTransform = new THREE.Matrix4();
-      wallTransform.setPosition(centerX, 0, centerY);
       wallTransform.makeRotationY(angle);
+      wallTransform.setPosition(centerX, 0, centerY);
 
       const wallTransformArray = new Array(16);
       wallTransform.toArray(wallTransformArray);
@@ -697,9 +699,11 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
 
     // Create wall transform
+    // NOTE: makeRotationY() tạo rotation matrix và thay thế toàn bộ matrix,
+    // nên phải gọi makeRotationY() TRƯỚC setPosition()
     const wallTransform = new THREE.Matrix4();
-    wallTransform.setPosition(centerX, 0, centerY);
     wallTransform.makeRotationY(angle);
+    wallTransform.setPosition(centerX, 0, centerY);
 
     const wallTransformArray = new Array(16);
     wallTransform.toArray(wallTransformArray);

@@ -103,9 +103,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private placeElement(pos: Point): void {
     if (!this.config) return;
 
-    const elementData = this.config.createDataCallback(
-      this.getPlacementPosition(pos)
-    );
+    const elementData = this.config.createDataCallback(pos);
 
     this.eventBus.emit(this.config.eventName, {
       element: elementData,
@@ -122,10 +120,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
       const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
       this.previewGroup.position(currentPos);
-      this.previewGroup.offset({
-        x: (this.config.width ?? 0) / 2,
-        y: (this.config.height ?? 0) / 2,
-      });
+      // this.previewGroup.offset({
+      //   x: (this.config.width ?? 0) / 2,
+      //   y: (this.config.height ?? 0) / 2,
+      // });
 
       // Kiểm tra xem previewGroup đã có parent chưa
       const parent = this.previewGroup.getParent();
@@ -158,7 +156,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       );
       // Set position if factory doesn't set it
       if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
-        this.previewGroup.position(this.getPlacementPosition(currentPos));
+        this.previewGroup.position(currentPos);
       }
       console.log(
         'PlaceableDrawingHelper: previewGroup factory',
@@ -190,14 +188,14 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     // Thêm previewGroup vào layer
     this.layer.add(this.previewGroup);
-    this.previewGroup.position(this.getPlacementPosition(currentPos));
+    this.previewGroup.position(currentPos);
 
     this.layer.batchDraw();
   }
 
   private updatePreviewPosition(pos: Point): void {
     if (this.previewGroup) {
-      this.previewGroup.position(this.getPlacementPosition(pos));
+      this.previewGroup.position(pos);
       this.layer.batchDraw();
     }
   }
@@ -207,19 +205,5 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       this.previewGroup.destroy();
       this.previewGroup = null;
     }
-  }
-
-  private getPlacementPosition(pos: Point): Point {
-    if (!this.config?.centerPreview) {
-      return pos;
-    }
-
-    const offsetX = (this.config.width ?? 0) / 2;
-    const offsetY = (this.config.height ?? 0) / 2;
-
-    return {
-      x: pos.x - offsetX,
-      y: pos.y - offsetY,
-    };
   }
 }
