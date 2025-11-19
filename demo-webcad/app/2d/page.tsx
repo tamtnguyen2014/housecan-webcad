@@ -285,34 +285,35 @@ const Page2D = () => {
     };
 
     // Handle furniture creation (unified for all furniture types)
-    const handleFurnitureCreated = (payload: any) => {
+    const handleFacilityCreated = (payload: any) => {
       console.log('Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
       // Extract furniture data from payload
-      const furnitureData = payload.element;
-      if (!furnitureData) return;
+      const facilityData = payload.element;
+      if (!facilityData) return;
       
       // Determine furniture type from data
-      const furnitureType = furnitureData.type;
+      const id = facilityData.id;
       // furnitureData.width = furnitureData.width;
       // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {        
-        currentFloorPlan.addStair(furnitureData);
-      } else if (furnitureType === 'door') {
-        currentFloorPlan.addOpening(furnitureData);
-      } else if (furnitureType === 'bim') {
-        currentFloorPlan.addBim(furnitureData);
-      } else if (furnitureType === 'pillar') {
-        currentFloorPlan.addPillar(furnitureData);
-      } else if (furnitureType === 'wall') {
-        currentFloorPlan.addStandaloneWall(furnitureData);
-      } else {
-        console.warn(`Unknown furniture type: ${furnitureType}`);
-        return;
+      switch (true) {
+        case id.startsWith(Category.stair):
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case id.startsWith(Category.fitting):
+          console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
+          currentFloorPlan.addOpening(facilityData);
+          break;
+        case id.startsWith(Category.stair):
+          currentFloorPlan.addStair(facilityData);
+          break;
+        default:
+          console.warn(`Unknown furniture type: ${id}`);
+          return;
       }
       
       // Reload and render
@@ -321,7 +322,7 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current.render(true);
-      viewerRef.current.disableEquipmentDrawing();
+      viewerRef.current.disableFacilityDrawing();
     };
 
     const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
@@ -782,7 +783,8 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('facility-created', handleFacilityCreated);
+    // eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
     eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
@@ -957,7 +959,8 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
-      eventBus.off('furniture-created', handleFurnitureCreated);
+      eventBus.off('facility-created', handleFacilityCreated);
+      // eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
       eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);

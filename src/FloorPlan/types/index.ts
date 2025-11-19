@@ -10,6 +10,7 @@ export * from './FittingType';
 export * from './EquipmentData';
 export * from './Config';
 export * from './Opening';
+export * from './FacilityType';
 // You can add other type files here as the project grows
 // export * from './WallData'
 // export * from './FloorData'

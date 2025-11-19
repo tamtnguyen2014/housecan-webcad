@@ -1,5 +1,5 @@
 export interface EntityType {
-    id: number;
+    id: string;
     name: string;
     imagePath: string;
 }

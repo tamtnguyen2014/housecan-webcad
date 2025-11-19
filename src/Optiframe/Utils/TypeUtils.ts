@@ -9,14 +9,14 @@ export function convertItemToType(item: Item): EntityType {
         case '1':
             const roomItem = item as RoomItem;
             return {
-                id: roomItem.id,
+                id: roomItem.id.toString(),
                 name: roomItem.name_ja || roomItem.name_en,
                 imagePath: roomItem.file_url || '',
             } as RoomType;
         case '2':
             const doorItem = item as FittingItem;
             return {
-                id: doorItem.id,
+                id: doorItem.id.toString(),
                 name: doorItem.name_ja || doorItem.name_en,
                 width: doorItem.width,
                 height: doorItem.height,
@@ -25,7 +25,7 @@ export function convertItemToType(item: Item): EntityType {
         case '3':
             const stairItem = item as StairItem;
             return {
-                id: stairItem.id,
+                id: stairItem.id.toString(),
                 name: stairItem.name_ja || stairItem.name_en,
                 width: stairItem.width,
                 height: stairItem.height,
@@ -33,7 +33,7 @@ export function convertItemToType(item: Item): EntityType {
             } as StairType;
         default:
             return {
-                id: item.id,
+                id: item.id.toString(),
                 name: item.name_ja || item.name_en,
                 imagePath: item.file_url || '',
             };

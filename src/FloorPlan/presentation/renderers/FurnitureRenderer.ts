@@ -2,7 +2,7 @@ import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
-import { createGroup, createDoorGroup } from '../drawing/DrawingHelper';
+import { createGroup } from '../drawing/DrawingHelper';
 import {
   duplicateElement,
   flashHighlight,
@@ -15,10 +15,10 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
-import { Category } from '@/src/Services';
+import { Category } from '../../../Services';
 
 export interface FurnitureData {
-  id?: string;
+  id: string;
   identifier: string;
   name: string;
   type: string;

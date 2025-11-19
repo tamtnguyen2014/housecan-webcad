@@ -8,6 +8,7 @@ import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
 import { WallData } from '../../domain/models/RoomElements';
 import { Category } from '../../../Services';
+import { FacilityType } from '../../types/FacilityType';
 export interface StairType {
   name: string;
   imagePath?: string;
@@ -118,7 +119,7 @@ function create_door_western_double_hinged_group(
   group.add(doorArc1);
   group.add(doorArc2);
 }
-export interface DoorGroupOptions {
+export interface FittingGroupOptions {
   id: string;
   x: number;
   y: number;
@@ -126,8 +127,10 @@ export interface DoorGroupOptions {
   height: number;
   imagePath?: string;
   identifier?: string;
-  type?: string;
   scale?: number;
+  listening?: boolean;
+  draggable?: boolean;
+  attachNodeHandlers?: boolean;
 }
 export interface PillarGroupOptions {
   x: number;
@@ -176,25 +179,10 @@ export interface WallGroupOptions {
   attachNodeHandlers?: boolean;
 }
 
-export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
-  const {id, x, y, width, height, scale, imagePath } = options;
-  console.log('[DOOR] createDoorGroup: imagePath', imagePath);
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: `${id}-group`,
-    listening: true,
-  });
-
-  const strokeWidth = 2;
-  console.log(options)
-  
+export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions): Konva.Group { 
+  const { width, height, imagePath } = options;
   // Kiểm tra imagePath trước khi vào switch
-  if (options.imagePath) {
+  if (imagePath) {
     // Biến để lưu SVG data để dùng trong Konva.Image.fromURL callback
     let svgViewBoxData: { x: number; y: number; width: number; height: number } | null = null;
     let svgMainRectData: { x: number; y: number; width: number; height: number } | null = null;
@@ -258,9 +246,9 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
       return false;
     };
 
-    if (options.imagePath.endsWith('.svg')) {
-      console.log('[DOOR] createDoorGroup: Fetching SVG', options.imagePath);
-      fetch(options.imagePath)
+    if (imagePath.endsWith('.svg')) {
+      console.log('[DOOR] createDoorGroup: Fetching SVG', imagePath);
+      fetch(imagePath)
         .then((response) => {
           if (!response.ok) {
             console.warn(
@@ -355,7 +343,7 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
         });
     }
 
-    Konva.Image.fromURL(options.imagePath, (imageNode) => {
+    Konva.Image.fromURL(imagePath, (imageNode) => {
       group.add(imageNode);
       console.log('[DOOR] createDoorGroup: imageNode', imageNode);
       imageNode.setAttrs({
@@ -369,7 +357,6 @@ export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
       const rectUpdated = updateRectPosition();
     });
   } 
-
   return group;
 }
 
@@ -644,33 +631,18 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   return group;
 }
 
-export function createFacilityGroup(options: FacilityGroupOptions): Konva.Group {
-  const { id, x, y, width, height, scale, imagePath, identifier, listening, draggable, attachNodeHandlers } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    listening: listening,
-    draggable: draggable,
-    name: `${id}-group`,
-    id: identifier,
-  });
-  const defaultWidth = 200;
-  const defaultHeight = 300;
-  const baseWidth = width !== undefined && width > 0 ? width : defaultWidth;
-  const baseHeight = height !== undefined && height > 0 ? height : defaultHeight;
+export function addFacilityGroup(group: Konva.Group, options: FacilityGroupOptions): Konva.Group {
+  const { width, height, imagePath } = options;
+
   if (imagePath) {
     Konva.Image.fromURL(imagePath, (imageNode) => {
       group.add(imageNode);
       console.log('[DOOR] createDoorGroup: imageNode', imageNode);
       imageNode.setAttrs({
-        x: -baseWidth / 2 ,
-        y: -baseHeight / 2,
-        width: baseWidth,
-        height: baseHeight,
+        x: -width / 2 ,
+        y: -height / 2,
+        width: width,
+        height: height,
       });
     });
   }
@@ -852,26 +824,25 @@ function updateWallGeometry(group: Konva.Group): void {
 }
 // ========= CONFIG FACTORIES =========
 
-export function createStairConfig(stairType: StairType) {
+export function createFacilityConfig(facilityType: FacilityType) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
-  
   return {
-    type: 'stair' as const,
-    name: stairType.name,
-    imagePath: stairType.imagePath,
-    width: stairType.width || defaultWidth,
-    height: stairType.height || defaultHeight,
+    id: facilityType.id,
+    name: facilityType.name,
+    imagePath: facilityType.imagePath,
+    width: facilityType.width || defaultWidth,
+    height: facilityType.height || defaultHeight,
     createDataCallback: (pos: Point) => ({
-      identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: stairType.name,
-      type: 'stair',
+      identifier: `${facilityType.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: facilityType.name,
+      id: facilityType.id,
       x: pos.x,
       y: pos.y,
-      width: stairType.width || defaultWidth,
-      height: stairType.height || defaultHeight,
-      imagePath: stairType.imagePath,
+      width: facilityType.width || defaultWidth,
+      height: facilityType.height || defaultHeight,
+      imagePath: facilityType.imagePath,
       transform: new (THREE as any).Matrix4()
         .setPosition(pos.x, 0, pos.y)
         .toArray(),
@@ -879,94 +850,121 @@ export function createStairConfig(stairType: StairType) {
   };
 }
 
-export function createDoorConfig(doorType: FittingType) {
-  // Use provided width/height if available, otherwise use default dimensions
-  const width = doorType.width || getDoorDimensions(doorType).width;
-  const height = doorType.height || getDoorDimensions(doorType).height;
-  const thickness = doorType.thickness || 10;
-  return {
-    type: 'door' as const,
-    name: doorType.name,
-    width,
-    height,
-    thickness,
-    imagePath: doorType.imagePath,
-    createDataCallback: (pos: Point) => ({
-      identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: doorType.name,
-      type: 'door', // Changed from 'opening' to 'door' for consistency
-      dimensions: [width, thickness, height],
-      imagePath: doorType.imagePath,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-      x: pos.x,
-      y: pos.y,
-      category: { opening: { isOpen: false, swingAngle: 0 } },
-      story: '0',
-      parentIdentifier: null,
-    }),
-  };
-}
+// export function createStairConfig(stairType: StairType) {
+//   // Use default dimensions if width/height not provided
+//   const defaultWidth = 200;
+//   const defaultHeight = 300;
+  
+//   return {
+//     type: 'stair' as const,
+//     name: stairType.name,
+//     imagePath: stairType.imagePath,
+//     width: stairType.width || defaultWidth,
+//     height: stairType.height || defaultHeight,
+//     createDataCallback: (pos: Point) => ({
+//       identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+//       name: stairType.name,
+//       type: 'stair',
+//       x: pos.x,
+//       y: pos.y,
+//       width: stairType.width || defaultWidth,
+//       height: stairType.height || defaultHeight,
+//       imagePath: stairType.imagePath,
+//       transform: new (THREE as any).Matrix4()
+//         .setPosition(pos.x, 0, pos.y)
+//         .toArray(),
+//     }),
+//   };
+// }
 
-export function createBimConfig(bimType: EquipmentType) {
-  const width = bimType.width || 200;
-  const height = bimType.height || 40;
-  return {
-    type: 'bim' as const,
-    name: bimType.key,
-    width,
-    height,
-    createDataCallback: (pos: Point) => ({
-      identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: bimType.key,
-      type: 'bim',
-      width,
-      height,
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
-}
+// export function createDoorConfig(doorType: FittingType) {
+//   // Use provided width/height if available, otherwise use default dimensions
+//   const width = doorType.width || getDoorDimensions(doorType).width;
+//   const height = doorType.height || getDoorDimensions(doorType).height;
+//   const thickness = doorType.thickness || 10;
+//   return {
+//     type: 'door' as const,
+//     name: doorType.name,
+//     width,
+//     height,
+//     thickness,
+//     imagePath: doorType.imagePath,
+//     createDataCallback: (pos: Point) => ({
+//       identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+//       name: doorType.name,
+//       type: 'door', // Changed from 'opening' to 'door' for consistency
+//       dimensions: [width, thickness, height],
+//       imagePath: doorType.imagePath,
+//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
+//       x: pos.x,
+//       y: pos.y,
+//       category: { opening: { isOpen: false, swingAngle: 0 } },
+//       story: '0',
+//       parentIdentifier: null,
+//     }),
+//   };
+// }
 
-export function createPillarConfig(pillarType: EquipmentType) {
-  const size = pillarType.size || 50;
-  return {
-    type: 'pillar' as const,
-    name: pillarType.key,
-    size,
-    width: size,
-    height: size,
-    createDataCallback: (pos: Point) => ({
-      identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: pillarType.key,
-      type: 'pillar',
-      size,
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
-}
+// export function createBimConfig(bimType: EquipmentType) {
+//   const width = bimType.width || 200;
+//   const height = bimType.height || 40;
+//   return {
+//     type: 'bim' as const,
+//     name: bimType.key,
+//     width,
+//     height,
+//     createDataCallback: (pos: Point) => ({
+//       identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+//       name: bimType.key,
+//       type: 'bim',
+//       width,
+//       height,
+//       x: pos.x,
+//       y: pos.y,
+//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
+//     }),
+//   };
+// }
 
-export function createWallConfig(wallType: EquipmentType): any {
-  const width = wallType.width || 400;
-  const thickness = wallType.thickness || 10;
-  return {
-    type: 'wall' as const,
-    name: wallType.key,
-    width: width,
-    height: thickness, // For PlaceableConfig compatibility
-    createDataCallback: (pos: Point) => ({
-      identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: wallType.key,
-      type: 'wall',
-      dimensions: [width, thickness, 3000],
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
-}
+// export function createPillarConfig(pillarType: EquipmentType) {
+//   const size = pillarType.size || 50;
+//   return {
+//     type: 'pillar' as const,
+//     name: pillarType.key,
+//     size,
+//     width: size,
+//     height: size,
+//     createDataCallback: (pos: Point) => ({
+//       identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+//       name: pillarType.key,
+//       type: 'pillar',
+//       size,
+//       x: pos.x,
+//       y: pos.y,
+//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
+//     }),
+//   };
+// }
+
+// export function createWallConfig(wallType: EquipmentType): any {
+//   const width = wallType.width || 400;
+//   const thickness = wallType.thickness || 10;
+//   return {
+//     type: 'wall' as const,
+//     name: wallType.key,
+//     width: width,
+//     height: thickness, // For PlaceableConfig compatibility
+//     createDataCallback: (pos: Point) => ({
+//       identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+//       name: wallType.key,
+//       type: 'wall',
+//       dimensions: [width, thickness, 3000],
+//       x: pos.x,
+//       y: pos.y,
+//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
+//     }),
+//   };
+// }
 
 // ========= UNIFIED GROUP CREATOR =========
 
@@ -976,8 +974,6 @@ export function createGroup(options: {
   y: number;
   width: number;
   height: number;
-  thickness?: number;
-  size?: number;
   scale?: number;
   imagePath?: string;
   identifier?: string;
@@ -991,8 +987,6 @@ export function createGroup(options: {
     y,
     width,
     height,
-    thickness,
-    size,
     scale,
     imagePath,
     identifier,
@@ -1000,53 +994,22 @@ export function createGroup(options: {
     draggable,
     attachNodeHandlers = true,
   } = options;
+  console.log('[GROUP] createGroup: options', options);
+  const scaledX = scale ? x / scale : x;
+  const scaledY = scale ? -y / scale : -y;
+  const group = new Konva.Group({
+    x: scaledX,
+    y: scaledY,
+    scaleX: scale ? 1 / scale : 1,
+    scaleY: scale ? -1 / scale : 1,
+    listening: listening,
+    draggable: draggable,
+    name: `${String(id).charAt(0)}-group`,
+    id: identifier,
+  });
   if ( id.toString().startsWith(Category.fitting))
-    return createDoorGroup({
-      id,
-      x,
-      y,
-      width,
-      height,
-      scale,
-      imagePath,
-    });
+    return addFittingGroup(group, options);
   else {
-    return createFacilityGroup({
-      id,
-      x,
-      y,
-      width,
-      height,
-      scale,
-      imagePath,
-      identifier,
-      listening,
-      draggable,
-      attachNodeHandlers,
-    });
+    return addFacilityGroup(group, options);
   }
-  // if (type === 'bim') return createBimGroup({ x, y, width, height, scale });
-  // if (type === 'pillar')
-  //   return createPillarGroup({ x, y, size: size || width, scale });
-  // if (type === 'stair')
-  //   return createStairGroup({
-  //     x,
-  //     y,
-  //     imagePath: imagePath || '',
-  //     width,
-  //     height,
-  //     scale,
-  //     identifier,
-  //     listening,
-  //     draggable,
-  //   });
-  // if (type === 'wall')
-  //   return createWallGroup({
-  //     x,
-  //     y,
-  //     width,
-  //     thickness: thickness || height,
-  //     scale,
-  //     attachNodeHandlers,
-  //   });
 }

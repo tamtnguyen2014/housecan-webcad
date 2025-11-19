@@ -1,7 +1,7 @@
 import { Category } from "../DataTypes/Category";
 
 export interface Item {
-    id: number;
+    id: string;
     key: string;
     category: Category;
     name_en: string;
