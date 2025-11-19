@@ -35,4 +35,5 @@ npm-debug.log*
 .DS_Store
 *.pem
 .rollup.cache/*
-temp.txt
+*.txt
+*.py

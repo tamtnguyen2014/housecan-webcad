@@ -392,7 +392,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawDoor, onDrawStair, onDrawE
                       let itemKey: string;
                       let itemName: string;
                       let itemFileUrl: string | undefined;
-                      console.log('menu.id', menu.id);
+                      
                       if (menu.id.toString() === Category.room) {
                         const roomItem = item as RoomItem;
                         itemKey = roomItem.key;

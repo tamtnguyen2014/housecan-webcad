@@ -201,8 +201,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Determine room color based on room key or name
     const roomFillColor = this.getRoomColor(room) || ROOM_COLOR_ACTIVE;
-
-    const roomShape = new Konva.Line({
+      transformPoints.forEach((point, index) => {
+        console.log(
+          `      Point ${index + 1}: [${point.x.toFixed(3)}, ${point.y.toFixed(3)}]`
+        );
+      });    
+      const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: room.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
       stroke: ROOM_BORDER_COLOR,
@@ -444,7 +448,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // Click event cho wall
       wallLine.on('click', (e) => {
         e.cancelBubble = true; // Prevent room click
-        e.evt.stopPropagation(); // Stop event propagation
+        // e.evt.stopPropagation(); // Stop event propagation
         this.handleWallClick(e, room, idx, wall.id);
       });
       roomContainerGroup.add(wallLine);
@@ -566,9 +570,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (!roomData) return;
 
-    const delta = {
+    const delta: Point = {
       x: finalPos.x,
-      y: -finalPos.y,
+      y: finalPos.y,
     };
 
     if (delta.x === 0 && delta.y === 0) return; // No drag occurred
@@ -580,11 +584,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     const deltaForModel: Point = {
       x: delta.x * cos - delta.y * sin,
-      y: delta.x * sin + delta.y * cos,
+      y: delta.x * sin - delta.y * cos,
     };
 
     this.selectedIds.forEach((selectedRoomId) => {
-      this.updateRoomPosition(selectedRoomId, deltaForModel);
+      this.updateRoomPosition(selectedRoomId, deltaForModel, delta);
     });
 
     this.drawAll();
@@ -613,7 +617,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
-
+    console.log("room with id is click:", roomData.id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
       this._removeHighlight(id);
@@ -694,8 +698,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       height: Number((maxY - minY).toFixed(2)),
     };
   }
-
-  private updateRoomPosition(roomId: string, delta: Point): void {
+  
+  private updateRoomPosition(roomId: string, delta: Point, screenDelta?: Point): void {
     const room = this.data.find((r) => r.id === roomId);
     if (!room) return;
 
@@ -711,6 +715,23 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         x: p.x + delta.x,
         y: p.y + delta.y,
       }));
+    }
+    if (room.walls && screenDelta) {
+      room.walls.forEach((wall) => {
+        if (wall.startPoint) {
+          wall.startPoint.x += screenDelta.x;
+          wall.startPoint.y += screenDelta.y;
+        }
+        if (wall.endPoint) {
+          wall.endPoint.x += screenDelta.x;
+          wall.endPoint.y += screenDelta.y;
+        }
+        // Also update wall transform if it exists
+        if (wall.transform && wall.transform.elements.length === 16) {
+          wall.transform.elements[12] += delta.x;
+          wall.transform.elements[14] += delta.y;
+        }
+      });
     }
   }
 
@@ -980,8 +1001,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     wallIndex: number,
     wallId: string
   ): void {
-    console.log(`Wall ${wallIndex} of room ${room.id} clicked`);
-    // Emit event for wall selection/editing
+    
     const payload: WallClickedPayload = {
       roomId: room.id,
       wallIndex: wallIndex,

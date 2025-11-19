@@ -17,10 +17,7 @@ import {
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
-
-// Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
-// End of Add 09/11/2025
+import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 
 import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
 import { RoomType } from '../../../src/FloorPlan/types';
@@ -117,7 +114,7 @@ const Page2D = () => {
       for (const category of categories) {
         try {
           const fileName = `${category.toLowerCase()}_menu.json`;
-          console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
+          //console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
           const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
           
           if (element && element.items) {
@@ -1001,7 +998,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/data.json');
+      const response = await fetch('/assets/bimApp.json');
       const data = await response.json();
       return data;
     } catch (error) {
