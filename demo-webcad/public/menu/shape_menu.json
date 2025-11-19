@@ -1,0 +1,163 @@
+{
+  "id": 9,
+  "category": "shape",
+  "name_ja": "図形",
+  "items": [
+    {
+      "id": 20000,
+      "category": "shape",
+      "key": "line",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20001,
+      "category": "shape",
+      "key": "arrow",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20002,
+      "category": "shape",
+      "key": "rect_stroke",
+      "text_color": null,
+      "fill_color": null,
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20003,
+      "category": "shape",
+      "key": "rect_fill",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#000000",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20004,
+      "category": "shape",
+      "key": "circle_stroke",
+      "text_color": null,
+      "fill_color": null,
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20005,
+      "category": "shape",
+      "key": "circle_fill",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#000000",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20006,
+      "category": "shape",
+      "key": "triangle_stroke",
+      "text_color": null,
+      "fill_color": null,
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20007,
+      "category": "shape",
+      "key": "triangle_fill",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#000000",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20008,
+      "category": "shape",
+      "key": "oval_stroke",
+      "text_color": null,
+      "fill_color": null,
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20009,
+      "category": "shape",
+      "key": "oval_fill",
+      "text_color": null,
+      "fill_color": "#4472c4",
+      "stroke_color": "#000000",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20010,
+      "category": "shape",
+      "key": "text",
+      "text_color": "#4472c4",
+      "fill_color": null,
+      "stroke_color": null,
+      "stroke_width": 4,
+      "font_size": 16,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    },
+    {
+      "id": 20011,
+      "category": "shape",
+      "key": "free_draw",
+      "text_color": null,
+      "fill_color": null,
+      "stroke_color": "#4472c4",
+      "stroke_width": 4,
+      "font_size": null,
+      "attributes": {
+        "example_key": "example_value"
+      }
+    }
+  ]
+}

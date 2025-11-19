@@ -16,14 +16,17 @@ import {
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
-import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
-import { FurnitureData } from '../../../src/FloorPlan/types/Data';
+import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
-import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
+// Add 09/11/2025
+import { FurnitureData } from '../../../src/FloorPlan/types/Data';
+// End of Add 09/11/2025
+
+import {Category, Element, Item, RoomItem, ServiceAPI, FacilityItem} from '../../../src/Services';
 import { RoomType } from '../../../src/FloorPlan/types';
 
 // Unified furniture type: Door, Stair, and Equipment
-type FurnitureType = DoorType | StairType | EquipmentType;
+type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -282,34 +285,35 @@ const Page2D = () => {
     };
 
     // Handle furniture creation (unified for all furniture types)
-    const handleFurnitureCreated = (payload: any) => {
+    const handleFacilityCreated = (payload: any) => {
       console.log('Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
       // Extract furniture data from payload
-      const furnitureData = payload.element;
-      if (!furnitureData) return;
+      const facilityData = payload.element;
+      if (!facilityData) return;
       
       // Determine furniture type from data
-      const furnitureType = furnitureData.type;
+      const id = facilityData.id;
       // furnitureData.width = furnitureData.width;
       // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {        
-        currentFloorPlan.addStair(furnitureData);
-      } else if (furnitureType === 'door') {
-        currentFloorPlan.addOpening(furnitureData);
-      } else if (furnitureType === 'bim') {
-        currentFloorPlan.addBim(furnitureData);
-      } else if (furnitureType === 'pillar') {
-        currentFloorPlan.addPillar(furnitureData);
-      } else if (furnitureType === 'wall') {
-        currentFloorPlan.addStandaloneWall(furnitureData);
-      } else {
-        console.warn(`Unknown furniture type: ${furnitureType}`);
-        return;
+      switch (true) {
+        case id.startsWith(Category.stair):
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case id.startsWith(Category.fitting):
+          console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
+          currentFloorPlan.addOpening(facilityData);
+          break;
+        case id.startsWith(Category.stair):
+          currentFloorPlan.addStair(facilityData);
+          break;
+        default:
+          console.warn(`Unknown furniture type: ${id}`);
+          return;
       }
       
       // Reload and render
@@ -318,7 +322,7 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current.render(true);
-      viewerRef.current.disableEquipmentDrawing();
+      viewerRef.current.disableFacilityDrawing();
     };
 
     const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
@@ -779,7 +783,8 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('facility-created', handleFacilityCreated);
+    // eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
     eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
@@ -954,7 +959,8 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
-      eventBus.off('furniture-created', handleFurnitureCreated);
+      eventBus.off('facility-created', handleFacilityCreated);
+      // eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
       eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);
@@ -1023,19 +1029,12 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: RoomType | null) => {
-    console.log('Draw room:', roomType);
+  const handleDrawRoom = (roomItem: RoomItem | null) => {
+    console.log('Draw room:', roomItem);
     if (viewerRef.current) {
-      if (roomType) {
-        // Convert RoomType to the format expected by enableRoomDrawing
-        const roomTypeForDrawing = {
-          id: roomType.id,
-          key: roomType.key,
-          name: roomType.name_ja || roomType.name_en,
-          image: roomType.image_url || '',
-        };
+      if (roomItem) {
         // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing);
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -1045,35 +1044,30 @@ const Page2D = () => {
 
   // Handle door drawing from sidebar
   // Unified handler for all furniture drawing (door, stair, equipment)
-  const handleDrawEquipment = (
-    furnitureType: FurnitureType | null
-  ) => {
-    console.log('Draw furniture:', furnitureType);
+  // const handleDrawEquipment = (
+  //   furnitureType: FurnitureType | null
+  // ) => {
+  //   console.log('Draw furniture:', furnitureType);
+  //   if (viewerRef.current) {
+  //     if (furnitureType) {
+  //       // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
+  //       viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
+  //     } else {
+  //       // Disable drawing mode when deselected
+  //       viewerRef.current.disableEquipmentDrawing();
+  //     }
+  //   }
+  // };
+
+  const handleDrawFacility = (facilityItem: FacilityItem | null) => {
+    console.log('Draw facility:', facilityItem);
     if (viewerRef.current) {
-      if (furnitureType) {
-        // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-        viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
+      if (facilityItem) {
+        viewerRef.current.enableFacilityDrawing(facilityItem);
       } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableEquipmentDrawing();
+        viewerRef.current.disableFacilityDrawing();
       }
     }
-  };
-
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawDoor = (doorType: DoorType | null) => {
-    handleDrawEquipment(doorType);
-  };
-
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawStair = (stairType: StairType | null) => {
-    handleDrawEquipment(stairType);
   };
 
   // Handle duplicate room
@@ -1255,10 +1249,8 @@ const Page2D = () => {
       >
         <SidebarLeft 
           sidebarData={sidebarData}
-          onDrawRoom={handleDrawRoom} 
-          onDrawDoor={handleDrawDoor}
-          onDrawStair={handleDrawStair}
-          onDrawEquipment={handleDrawEquipment}
+            onDrawRoom={handleDrawRoom} 
+            onDrawFacility={handleDrawFacility}
         />
         <div className='relative h-[inherit]'>
           {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}

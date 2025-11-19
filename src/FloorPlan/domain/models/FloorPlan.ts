@@ -19,6 +19,7 @@ import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
+import { Category } from '../../../Services/DataTypes/Category';
 
 export class FloorPlan {
   rooms: Room[];
@@ -302,6 +303,7 @@ export class FloorPlan {
   private static convertToElementData(item: NewFormatItem): ElementData {
     const annotation = item.annotation;
     return {
+      id: Category[annotation.item_type as keyof typeof Category],
       identifier: (annotation.identifier as string) || item.id.toString(),
       category: (annotation.category as Record<string, unknown>) || {
         [annotation.item_type]: {},
@@ -620,11 +622,12 @@ export class FloorPlan {
       // Raw data - convert to ArchitecturalElement first
       // Prepare the data in ElementData format
       const elementData = {
-        identifier: opening.identifier || opening.id,
+        identifier: opening.identifier,
+        id: opening.id,
         category:
           typeof opening.category === 'string'
             ? { [opening.category]: {} }
-            : opening.category,
+            : opening.category || { opening: {} }, // Default to { opening: {} } if category is missing
         story: opening.story || '0',
         parentIdentifier: opening.parentIdentifier || null,
         transform: Array.isArray(opening.transform)
@@ -694,7 +697,8 @@ export class FloorPlan {
     }
 
     const elementData: ElementData = {
-      identifier: stair.identifier || stair.id,
+      identifier: stair.identifier,
+      id: stair.id,
       name: stair.name || stair.identifier || 'stair',
       category:
         typeof stair.category === 'string'
@@ -789,7 +793,7 @@ export class FloorPlan {
       furniture: [], // Furniture from floor plan (stairs, etc.)
       rooms: [], // To pass room polygons to the new RoomRenderer
     };
-
+    console.log('🔄 Flattened data:', flattenedData);
     this.rooms.forEach((room) => {
       if (room.status === 'active' || room.status === 'cancelled') {
         // Include cancelled for drawing them red
@@ -865,31 +869,9 @@ export class FloorPlan {
           })
         );
         room.openings.forEach((o: ArchitecturalElement) => {
-          // const openingData: any = {
-          //   ...o,
-          //   transform: o.transform.toArray(),
-          //   id: o.id,
-          // };
-
-          // // Preserve x, y properties if they exist (from dragging)
-          // if ((o as any).x !== undefined) {
-          //   openingData.x = (o as any).x;
-          // }
-          // if ((o as any).y !== undefined) {
-          //   openingData.y = (o as any).y;
-          // }
-          // flattenedData.openings.push(openingData);
-          // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
           const transformData = MathUtils.extractTransformData(
             o.transform.elements || o.transform
           );
-
-          // console.log('opening object:', {
-          //   id: o.id,
-          //   width: (o as any).width,
-          //   _rawDimensions: (o as any)._rawDimensions,
-          //   dimensions: (o as any).dimensions,
-          // });
           const dimensions =
             (o as any).dimensions || (o as any)._rawDimensions
               ? [
@@ -1034,31 +1016,30 @@ export class FloorPlan {
 
     // Add standalone doors (openings) to furniture list for rendering
     this.openings.forEach((opening: ArchitecturalElement) => {
-      // Only add doors (openings with doorType) to furniture list
-      if ((opening as any).doorType) {
-        // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
-        const dimensions =
-          (opening as any).dimensions || (opening as any)._rawDimensions
-            ? [
-                (opening as any)._rawDimensions.d1,
-                (opening as any)._rawDimensions.d2,
-                (opening as any)._rawDimensions.d3,
-              ]
-            : [0, 0, 0];
+      // Only add doors (openings with doorType) to furniture list      
+      // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
+      const dimensions =
+        (opening as any).dimensions || (opening as any)._rawDimensions
+          ? [
+              (opening as any)._rawDimensions.d1,
+              (opening as any)._rawDimensions.d2,
+              (opening as any)._rawDimensions.d3,
+            ]
+          : [0, 0, 0];
 
-        const doorData = {
-          ...opening,
-          type: 'door',
-          transform:
-            opening.transform?.toArray() || new THREE.Matrix4().toArray(),
-          id: opening.id || (opening as any).identifier,
-          x: (opening as any).x,
-          y: (opening as any).y,
-          width: dimensions[0],
-          height: dimensions[2],
-          doorType: (opening as any).doorType,
-          imagePath: (opening as any).imagePath,
-        };
+      const doorData = {
+        ...opening,
+        type: 'door',
+        transform:
+          opening.transform?.toArray() || new THREE.Matrix4().toArray(),
+        id: opening.id.toString(), 
+        identifier: (opening as any).identifier.toString(),
+        x: (opening as any).x,
+        y: (opening as any).y,
+        width: dimensions[0],
+        height: dimensions[2],
+        imagePath: (opening as any).imagePath,
+      };
 
         console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {
           id: doorData.id,
@@ -1072,16 +1053,7 @@ export class FloorPlan {
 
         flattenedData.furniture.push(doorData);
       }
-    });
-    // console.log('🔄 Flattened data:', flattenedData);
-    // console.log('🔄 Flattened data.walls count:', flattenedData.walls.length);
-    // console.log('🔄 Flattened data.walls:', flattenedData.walls.map(w => ({
-    //   id: w.id,
-    //   roomId: (w as any).roomId,
-    //   roomName: (w as any).roomName,
-    //   hasTransform: !!w.transform,
-    //   hasDimensions: !!(w as any).dimensions
-    // })));
+    );
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {

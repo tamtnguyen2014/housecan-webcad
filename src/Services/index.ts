@@ -8,7 +8,7 @@ export { Category } from './DataTypes/Category';
 
 // Interfaces
 export type { RawEntity } from './Interfaces/RawEntity';
-export type { Item, RoomItem, ShapeItem, StairItem, Element} from './Interfaces/Item';
+export type { Item, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem} from './Interfaces/Item';
 
 // API
 export { ServiceAPI } from './API/ServiceAPI';
