@@ -1072,15 +1072,14 @@ export class FloorPlan {
     }
 
     const room = this.rooms[roomIndex];
-    // Hoán đổi vị trí với room ngay phía trên (index + 1)
-    const roomAbove = this.rooms[roomIndex + 1];
-    [this.rooms[roomIndex], this.rooms[roomIndex + 1]] = [
-      this.rooms[roomIndex + 1],
-      this.rooms[roomIndex],
-    ];
+    // Di chuyển room đến cuối mảng (lên trên cùng trong z-order)
+    // Remove room từ vị trí hiện tại
+    this.rooms.splice(roomIndex, 1);
+    // Thêm room vào cuối mảng
+    this.rooms.push(room);
 
     console.log(
-      `Room "${this.rooms[roomIndex + 1].name}" brought to front (swapped with "${roomAbove.name}")`
+      `Room "${room.name}" brought to front (moved from index ${roomIndex} to ${this.rooms.length - 1})`
     );
     console.log(
       'New room order:',
@@ -1092,7 +1091,7 @@ export class FloorPlan {
       roomId,
       roomName: room.name,
       action: 'bring-to-front',
-      newIndex: roomIndex + 1,
+      newIndex: this.rooms.length - 1,
       timestamp: Date.now(),
     });
 
@@ -1115,15 +1114,14 @@ export class FloorPlan {
     }
 
     const room = this.rooms[roomIndex];
-    // Hoán đổi vị trí với room ngay phía dưới (index - 1)
-    const roomBelow = this.rooms[roomIndex - 1];
-    [this.rooms[roomIndex], this.rooms[roomIndex - 1]] = [
-      this.rooms[roomIndex - 1],
-      this.rooms[roomIndex],
-    ];
+    // Di chuyển room đến đầu mảng (xuống dưới cùng trong z-order)
+    // Remove room từ vị trí hiện tại
+    this.rooms.splice(roomIndex, 1);
+    // Thêm room vào đầu mảng
+    this.rooms.unshift(room);
 
     console.log(
-      `Room "${this.rooms[roomIndex - 1].name}" sent to back (swapped with "${roomBelow.name}")`
+      `Room "${room.name}" sent to back (moved from index ${roomIndex} to 0)`
     );
     console.log(
       'New room order:',
@@ -1135,7 +1133,7 @@ export class FloorPlan {
       roomId,
       roomName: room.name,
       action: 'send-to-back',
-      newIndex: roomIndex - 1,
+      newIndex: 0,
       timestamp: Date.now(),
     });
 
