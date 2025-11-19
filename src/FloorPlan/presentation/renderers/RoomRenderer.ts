@@ -482,6 +482,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
+    console.log("room with ID is selected:", roomData.id)
     // console.log("room with id is click:", roomData.id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
@@ -677,39 +678,29 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (!roomData) return;
 
+    // 1. Capture Visual Transform Data
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
     const groupPos = konvaGroup.position();
-
-    // Keep a reference to the OLD transform before we calculate the new one
-    // We need this to correctly project wall points to world space
     const oldRoomTransform = [...roomData.transform];
 
-    // Get the room shape to see where points actually are after transformation
+    // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
-
-    // Get original world points to calculate Center Delta
-    const originalWorldPoints = this._applyTransform(
-      roomData.polygon,
-      oldRoomTransform
-    );
-
     const shapePoints = roomShape.points();
     const newWorldPoints: Point[] = [];
 
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-
-      // Apply the group's transformation (scale + position)
+      // Bake the Konva transform to get absolute World Coordinates
       const worldX = localX * scaleX + groupPos.x;
       const worldY = localY * scaleY + groupPos.y;
-
       newWorldPoints.push({ x: worldX, y: worldY });
     }
 
-    // Calculate the center shift in world space
+    // 3. Calculate New Room Center & Transform (Standard Logic)
+    const originalWorldPoints = this._applyTransform(roomData.polygon, oldRoomTransform);
     const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
     const originalWorldCenter = {
       x: originalWorldBbox.x + originalWorldBbox.width / 2,
@@ -727,76 +718,76 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       y: newWorldCenter.y - originalWorldCenter.y,
     };
 
-    // Calculate New Transform Matrix
     const newTransform = [...oldRoomTransform];
     newTransform[12] += worldCenterDelta.x;
-    newTransform[14] -= worldCenterDelta.y; // Sign flip as requested
+    newTransform[14] -= worldCenterDelta.y;
 
-    // Recalculate local polygon points relative to the NEW transform
-    const newLocalPolygon: Point[] = newWorldPoints.map((point) => {
-       return this._applyInverseTransform(point, newTransform);
-    });
+    // 4. Update Polygon (Localize using new Transform)
+    const newLocalPolygon: Point[] = newWorldPoints.map((p) =>
+      this._applyInverseTransform(p, newTransform)
+    );
 
-    // Calculate new local center
+    // 5. Update Walls (Direct Visual Bake)
+    // We treat walls as "points on the group" and apply the same affine transform
+    if (roomData.walls && roomData.walls.length > 0) {
+      roomData.walls.forEach((wall) => {
+        let newStartWorld: Point | null = null;
+        let newEndWorld: Point | null = null;
+
+        if (wall.startPoint) {
+          // Apply: x' = x * sx + dx
+          wall.startPoint.x = wall.startPoint.x * scaleX + groupPos.x;
+          wall.startPoint.y = wall.startPoint.y * scaleY + groupPos.y;
+          newStartWorld = { x: wall.startPoint.x, y: wall.startPoint.y };
+        }
+
+        if (wall.endPoint) {
+          // Apply: x' = x * sx + dx
+          wall.endPoint.x = wall.endPoint.x * scaleX + groupPos.x;
+          wall.endPoint.y = wall.endPoint.y * scaleY + groupPos.y;
+          newEndWorld = { x: wall.endPoint.x, y: wall.endPoint.y };
+        }
+
+        // Recalculate Length
+        if (wall.startPoint && wall.endPoint) {
+          const dx = wall.endPoint.x - wall.startPoint.x;
+          const dy = wall.endPoint.y - wall.startPoint.y;
+          wall.length = Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Update Wall 3D Transform (Matrix4)
+        // This ensures the 3D view (Three.js) receives the correct world position
+        if (wall.transform && newStartWorld && newEndWorld) {
+          const wallWorldCenterX = (newStartWorld.x + newEndWorld.x) / 2;
+          const wallWorldCenterY = (newStartWorld.y + newEndWorld.y) / 2;
+
+          const transformData =
+            Array.isArray(wall.transform) ||
+            (wall.transform as any) instanceof Float32Array
+              ? (wall.transform as unknown as number[])
+              : (wall.transform as any).elements;
+
+          if (transformData && transformData.length >= 16) {
+            transformData[12] = wallWorldCenterX;
+            // Invert Y for Z-axis (standard logic in your app)
+            transformData[14] = -wallWorldCenterY; 
+          }
+
+          if (wall.centerPoint) {
+            wall.centerPoint.x = wallWorldCenterX;
+            wall.centerPoint.y = -wallWorldCenterY;
+          }
+        }
+      });
+    }
+
+    // 6. Update Room Data
     const newLocalBbox = this._getPolygonBbox(newLocalPolygon);
     const newLocalCenter = {
       x: newLocalBbox.x + newLocalBbox.width / 2,
       y: newLocalBbox.y + newLocalBbox.height / 2,
     };
 
-    // === UPDATE WALLS INDEPENDENTLY ===
-    // We process walls based on their own data, not polygon indices.
-    if (roomData.walls && roomData.walls.length > 0) {
-      
-      // Helper to transform a single local point through the resize pipeline
-      const transformLocalPoint = (localPoint: Point): Point => {
-        // 1. Old Local -> Old World
-        const worldPoints = this._applyTransform([localPoint], oldRoomTransform);
-        const oldWorldX = worldPoints[0].x;
-        const oldWorldY = worldPoints[0].y;
-
-        // 2. Apply Resize (Konva Scale + Translate)
-        const resizedWorldX = oldWorldX * scaleX + groupPos.x;
-        const resizedWorldY = oldWorldY * scaleY + groupPos.y;
-
-        // 3. New World -> New Local
-        return this._applyInverseTransform(
-          { x: resizedWorldX, y: resizedWorldY },
-          newTransform
-        );
-      };
-
-      roomData.walls.forEach((wall) => {
-        // Update Start Point
-        if (wall.startPoint) {
-           const newStart = transformLocalPoint(wall.startPoint);
-           wall.startPoint.x = newStart.x;
-           wall.startPoint.y = newStart.y;
-        }
-
-        // Update End Point
-        if (wall.endPoint) {
-           const newEnd = transformLocalPoint(wall.endPoint);
-           wall.endPoint.x = newEnd.x;
-           wall.endPoint.y = newEnd.y;
-        }
-
-        // Update Wall Transform (Global Position)
-        // Walls must shift globally with the room center
-        if (wall.transform) {
-           const transformData = (Array.isArray(wall.transform) || wall.transform instanceof Float32Array) 
-              ? wall.transform 
-              : wall.transform.elements;
-
-           if (transformData && transformData.length >= 16) {
-              transformData[12] += worldCenterDelta.x;
-              transformData[14] -= worldCenterDelta.y; // Sign flip
-           }
-        }
-      });
-    }
-
-    // Update room data object
     roomData.polygon = newLocalPolygon;
     roomData.center = newLocalCenter;
     roomData.transform = newTransform;
@@ -804,14 +795,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomData.polygon
     );
 
-    // Reset the group's visual transform properties
+    // 7. Reset Visuals & Redraw
     konvaGroup.scaleX(1);
     konvaGroup.scaleY(1);
     konvaGroup.position({ x: 0, y: 0 });
 
-    // Redraw everything
     this.drawAll();
-    
+
+    // 8. Emit Events
     const payload: RoomResizedPayload = {
       roomId: roomData.id,
       newPolygon: roomData.polygon,
@@ -830,7 +821,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       );
     }
   }
-
+  
 
 
   private handleWallClick(
