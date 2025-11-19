@@ -577,15 +577,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (delta.x === 0 && delta.y === 0) return; // No drag occurred
 
-    const transformData = MathUtils.extractTransformData(roomData.transform);
-    const radians = (transformData.rotation * Math.PI) / 180;
-    const cos = Math.cos(radians);
-    const sin = Math.sin(radians);
-
-    const deltaForModel: Point = {
-      x: delta.x * cos - delta.y * sin,
-      y: delta.x * sin - delta.y * cos,
-    };
+    const deltaForModel: Point = MathUtils.calculateNewPosition(roomData.transform,delta);
 
     this.selectedIds.forEach((selectedRoomId) => {
       this.updateRoomPosition(selectedRoomId, deltaForModel, delta);
@@ -828,29 +820,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (!roomData) return;
 
-    // Logic resize bình thường khi snap không active
-
-    // Lưu polygon cũ trước khi resize
-    const oldPolygon = roomData.polygon.map((p) => ({ x: p.x, y: p.y }));
-    const oldCenter = { x: roomData.center.x, y: roomData.center.y };
-    const oldTransform = [...roomData.transform];
-
-    // Get the current transform state from the group after resize
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
     const groupPos = konvaGroup.position();
 
-    //test print
-    // console.log('scaleX:', scaleX)
-    // console.log('scaleY:', scaleY)
-    // console.log('groupPos:', groupPos)
-    // console.log('roomData.transform:', roomData.transform)
-    // console.log('roomData.polygon:', roomData.polygon)
-    // console.log('roomData.center:', roomData.center)
-    // console.log('roomData.id:', roomData.id)
-    // console.log('roomData.name:', roomData.name)
-
-    // Get the room shape to see where points actually are after transformation
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
 
@@ -969,25 +942,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       console.warn('FloorPlan model không có sẵn để cập nhật!');
     }
 
-    // Cập nhật polygon của object sau khi resize
-    // console.log('=== SO SÁNH POLYGON CŨ VÀ MỚI SAU RESIZE ===');
-    // console.log(`Room ID: ${roomData.id}`);
-    // console.log(`Room Name: ${roomData.name}`);
-    // console.log('--- POLYGON CŨ ---');
-    // console.log('Old Polygon:', oldPolygon);
-    // console.log('Old Center:', oldCenter);
-    // console.log('Old Transform:', oldTransform);
-    // console.log('--- POLYGON MỚI ---');
-    // console.log('New Polygon:', roomData.polygon);
-    // console.log('New Center:', roomData.center);
-    // console.log('New Transform:', roomData.transform);
-    // console.log('==========================================');
   }
 
-  /**
-   * Lấy scale hiện tại từ stage
-   * @returns Scale hiện tại
-   */
   private getCurrentScale(): number {
     const stage = this.konvaGroup.getStage();
     return stage ? stage.scaleX() : 1; // Giả sử scale đồng nhất
