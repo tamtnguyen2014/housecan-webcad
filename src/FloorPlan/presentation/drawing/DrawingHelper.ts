@@ -121,6 +121,7 @@ function create_door_western_double_hinged_group(
 }
 export interface FittingGroupOptions {
   id: string;
+  category: Category;
   x: number;
   y: number;
   width: number;
@@ -146,6 +147,8 @@ export interface BimGroupOptions {
   scale?: number;
 }
 export interface StairGroupOptions {
+  id: string;
+  category: Category;
   x: number;
   y: number;
   imagePath: string;
@@ -158,6 +161,7 @@ export interface StairGroupOptions {
 }
 export interface FacilityGroupOptions {
   id: string;
+  category: Category;
   x: number;
   y: number;
   width: number;
@@ -180,7 +184,7 @@ export interface WallGroupOptions {
 }
 
 export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions): Konva.Group { 
-  const { width, height, imagePath } = options;
+  const { category, width, height, imagePath } = options;
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Biến để lưu SVG data để dùng trong Konva.Image.fromURL callback
@@ -367,19 +371,34 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
         });
     }
 
-    Konva.Image.fromURL(imagePath, (imageNode) => {
-      group.add(imageNode);
-      console.log('[DOOR] createDoorGroup: imageNode', imageNode);
-      imageNode.setAttrs({
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const imageNode = new Konva.Image({
+        image: img,
         x: imageNodeX,
         y: imageNodeY,
         width: imageNodeWidth,
         height: imageNodeHeight,
       });
+      group.add(imageNode);
+      updateRectPosition();
+    };
+    img.src = imagePath;
+    // updateRectPosition();
+    // Konva.Image.fromURL(imagePath, (imageNode) => {
+    //   group.add(imageNode);
+    //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+    //   imageNode.setAttrs({
+    //     x: imageNodeX,
+    //     y: imageNodeY,
+    //     width: imageNodeWidth,
+    //     height: imageNodeHeight,
+    //   });
 
-      // Thử tính toán rect nếu đã có SVG data
-      const rectUpdated = updateRectPosition();
-    });
+    //   // Thử tính toán rect nếu đã có SVG data
+    //   const rectUpdated = updateRectPosition();
+    // });
   } 
   return group;
 }
@@ -657,19 +676,32 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 }
 
 export function addFacilityGroup(group: Konva.Group, options: FacilityGroupOptions): Konva.Group {
-  const { width, height, imagePath } = options;
-
+  const {category, width, height, imagePath } = options;
+  console.log('[FACILITY] addFacilityGroup:', category, width, height, imagePath);
   if (imagePath) {
-    Konva.Image.fromURL(imagePath, (imageNode) => {
-      group.add(imageNode);
-      console.log('[DOOR] createDoorGroup: imageNode', imageNode);
-      imageNode.setAttrs({
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const imageNode = new Konva.Image({
+        image: img,
         x: -width / 2 ,
         y: -height / 2,
         width: width,
         height: height,
       });
-    });
+      group.add(imageNode);
+    };
+    img.src = imagePath;
+    // Konva.Image.fromURL(imagePath, (imageNode) => {
+    //   group.add(imageNode);
+    //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+    //   imageNode.setAttrs({
+    //     x: -width / 2 ,
+    //     y: -height / 2,
+    //     width: width,
+    //     height: height,
+    //   });
+    // });
   }
   return group;
 }
@@ -855,6 +887,7 @@ export function createFacilityConfig(facilityType: FacilityType) {
   const defaultHeight = 300;
   return {
     id: facilityType.id,
+    category: facilityType.category,
     name: facilityType.name,
     imagePath: facilityType.imagePath,
     width: facilityType.width || defaultWidth,
@@ -863,6 +896,7 @@ export function createFacilityConfig(facilityType: FacilityType) {
       identifier: `${facilityType.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       name: facilityType.name,
       id: facilityType.id,
+      category: facilityType.category,
       x: pos.x,
       y: pos.y,
       width: facilityType.width || defaultWidth,
@@ -995,6 +1029,7 @@ export function createFacilityConfig(facilityType: FacilityType) {
 
 export function createGroup(options: {
   id: string;
+  category: Category;
   x: number;
   y: number;
   width: number;
@@ -1008,6 +1043,7 @@ export function createGroup(options: {
 }): Konva.Group {
   const {
     id,
+    category,
     x,
     y,
     width,
@@ -1029,12 +1065,15 @@ export function createGroup(options: {
     scaleY: scale ? -1 / scale : 1,
     listening: listening,
     draggable: draggable,
-    name: `${String(id).charAt(0)}-group`,
+    name: `${category}-group`,
     id: identifier,
   });
-  if ( id.toString().startsWith(Category.fitting))
+  if (category === Category.FITTING){
+    console.log('[FACILITY] createGroup: FITTING');
     return addFittingGroup(group, options);
+  }
   else {
+    console.log('[FACILITY] createGroup: NOT FITTING');
     return addFacilityGroup(group, options);
   }
 }

@@ -10,11 +10,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { EquipmentType, FittingType, StairType, RoomType } from '../../../../src/FloorPlan/types';
-import { Element, Item, StairItem, RoomItem, FittingItem, FacilityItem } from '../../../../src/Services';
-import { Category } from '../constants/DataTypes';
+// import { Element, Item, StairItem, RoomItem, FittingItem, FacilityItem } from '../../../../src/Services';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem } from '../constants/DataTypes';
+import { Category } from '../constants/DataEnum';
 
 interface SidebarLeftProps {
-  sidebarData: Element<Item>[];
+  sidebarData: Element<BaseItem>[];
   onDrawRoom?: (roomItem: RoomItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
 }
@@ -77,9 +78,9 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
                 value={`item-${menu.id}`}
                 className='border-none py-1'
               >
-                <AccordionTrigger className='data-[state=open]:bg-primary hover:bg-primary flex h-10 items-center py-0 pr-4 pl-2 text-base hover:text-white hover:no-underline data-[state=open]:text-white'>
+                <AccordionTrigger className='data-[state=open]:bg-primary hover:bg-primary flex h-10 items-center py-0 pr-4 pl-2 text-base text-gray-900 hover:text-white hover:no-underline data-[state=open]:text-white'>
                   <div className='flex items-center'>
-                    <span className='ml-2'>{menu.name_en}</span>
+                    <span className='ml-2'>{menu.name_ja || menu.name_en}</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className='flex flex-col gap-2 pt-1 pb-0 text-balance'>
@@ -90,39 +91,39 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
                       let itemName: string;
                       let itemFileUrl: string | undefined;
                       
-                      if (menu.id.toString() === Category.room) {
+                      if (menu.category === Category.ROOM) {
                         const roomItem = item as RoomItem;
                         itemKey = roomItem.key;
                         itemName = roomItem.name_ja || roomItem.name_en;
                         itemFileUrl = roomItem.file_url;
-                      } else if (menu.id.toString() === Category.stair) {
+                      } else if (menu.category === Category.STAIR) {
                         const stairItem = item as StairItem;
                         itemKey = stairItem.key;
                         itemName = stairItem.name_ja || stairItem.name_en;
                         itemFileUrl = stairItem.file_url;
                       } else {
-                        const regularItem = item as Item;
+                        const regularItem = item as BaseItem;
                         itemKey = regularItem.key;
                         itemName = regularItem.name_ja || regularItem.name_en;
                         itemFileUrl = regularItem.file_url;
                       }
                       
                       // Room selection: compare by key for rooms
-                      const isRoomSelected = menu.id.toString() === Category.room && selectedRoomItem?.id === (item as RoomItem).id;
+                      const isRoomSelected = menu.category === Category.ROOM && selectedRoomItem?.id === (item as RoomItem).id;
 
                       // Door selection: compare by id for doors
-                      const isDoorSelected = menu.id.toString() === Category.fitting && selectedFacilityItem && 'id' in selectedFacilityItem && 'id' in item && selectedFacilityItem.id === (item as any).id;
+                      const isDoorSelected = menu.category === Category.FITTING && selectedFacilityItem?.id === (item as FacilityItem).id;
 
                       // Stair selection: compare by id for stairs
-                      const isStairSelected = menu.id.toString() === Category.stair && selectedFacilityItem?.id === (item as StairItem).id;
+                      const isStairSelected = menu.category === Category.STAIR && selectedFacilityItem?.id === (item as FacilityItem).id;
                       
                       // Equipment selection: compare by id for equipment
-                      const isEquipmentSelected = menu.id.toString() === Category.equipment && selectedFacilityItem?.id === (item as Item).id;
+                      const isEquipmentSelected = menu.category === Category.EQUIPMENT && selectedFacilityItem?.id === (item as FacilityItem).id;
                       
-                      const isSelected = menu.id.toString() === Category.room ? isRoomSelected : 
-                                        menu.id.toString() === Category.fitting ? isDoorSelected : 
-                                        menu.id.toString() === Category.stair ? isStairSelected :
-                                        isEquipmentSelected;
+                      const isSelected = menu.category === Category.ROOM ? isRoomSelected : isEquipmentSelected;
+                                        // menu.category === Category.FITTING ? isDoorSelected : 
+                                        // menu.category === Category.STAIR ? isStairSelected :
+                                        
                       
                       return (
                         <Button
@@ -135,13 +136,17 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
                           )}
                           variant='default'
                           onClick={() => {
-                            if (menu.id.toString() === Category.room) {
+                            if (menu.category === Category.ROOM) {
                               handleRoomClick(item as RoomItem);
-                            } else if (menu.id.toString() === Category.fitting) {
-                              handleFacilityClick(item as FittingItem);
-                            } else if (menu.id.toString() === Category.stair) {
-                              handleFacilityClick(item as StairItem);
-                            } else if (menu.id.toString() === Category.equipment) {                              
+                            }
+                            // } else if (menu.category === Category.FITTING) {
+                            //   handleFacilityClick(item as FittingItem);
+                            // } else if (menu.category === Category.STAIR) {
+                            //   handleFacilityClick(item as StairItem);
+                            // } else if (menu.category === Category.EQUIPMENT) {                              
+                            //   handleFacilityClick(item as FacilityItem);
+                            // }
+                            else {
                               handleFacilityClick(item as FacilityItem);
                             }
                           }}

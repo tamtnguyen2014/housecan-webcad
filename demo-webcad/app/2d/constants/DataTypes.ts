@@ -1,31 +1,68 @@
-export enum Category {
-    room = '1',
-    stair = '2',
-    fitting = '3',
-    structure = '5',
-    equipment = '4',
-    shape = '7',
+import { Category } from "./DataEnum";
+
+export interface Element<T extends BaseItem> {
+  id: number;
+  name_en: string,
+  name_ja: string,
+  category: Category;
+  items: T[];
 }
 
-export enum RoomType {
-    "10002_room" = 10002,
-    "10003_room" = 10003,
-    "10004_room" = 10004,
-    "10005_room" = 10005,
-    "10006_room" = 10006,
-    "10007_room" = 10007,
-    "10008_room" = 10008,
-    "10009_room" = 10009,
-    "10010_room" = 10010,
-    "10011_room" = 10011,
-    "10012_room" = 10012,
-    "10013_room" = 10013,
-    "10014_room" = 10014,
-    "10015_room" = 10015,
-    "10016_room" = 10016,
-    "10017_room" = 10017,
-    "10018_room" = 10018,
-    "10019_room" = 10019,
-    "10020_room" = 10020,
-    "10021_room" = 10021,
-}
+export interface BaseItem {
+  id: number;
+  key: string;
+  category: Category;
+  file_url: string;
+  name_en: string;
+  name_ja: string;
+  attributes?: any;
+};
+
+export interface FacilityItem extends BaseItem {
+  width: number;
+  height: number;
+};
+
+export interface RoomItem extends BaseItem {
+  category: Category.ROOM;
+  wall_color?: string;
+  background_color?: string;
+};
+
+export interface StairItem extends FacilityItem {
+  category: Category.STAIR;
+};
+export interface FittingItem extends FacilityItem {
+  category: Category.FITTING;
+};
+export interface EquipmentItem extends FacilityItem {
+  category: Category.EQUIPMENT;
+};
+export interface ElectricalItem extends FacilityItem {
+  category: Category.ELECTRICAL;
+};
+export interface VentilationItem extends FacilityItem {
+  category: Category.VENTILATION_EQUIPMENT;
+};
+export interface WindowItem extends FacilityItem {
+  category: Category.WINDOW;
+};
+export interface StructureItem extends FacilityItem {
+  category: Category.STRUCTURE;
+};
+
+export interface ShapeItem extends BaseItem {
+  category: Category.SHAPE;
+  text_color?: string | null; // Màu chữ
+  fill_color?: string | null; // Màu nền
+  stroke_color?: string | null; // Màu viền
+  stroke_width?: number | null; // Độ rộng viền
+  font_size?: number | null; // Kích thước chữ
+};
+
+export interface ObjectItem extends BaseItem {
+  category: Category.OBJECT;
+  width?: number;
+  height?: number;
+  background_color?: string | null; // Màu nền của ảnh nếu có, nếu null thì transparent
+};

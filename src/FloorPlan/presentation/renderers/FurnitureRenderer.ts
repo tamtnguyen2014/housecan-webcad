@@ -264,6 +264,7 @@ export class FurnitureRenderer {
         console.log('furnitureData stair', furnitureData);
         group = createGroup({
           id: furnitureData.id || '',
+          category: furnitureData.category as Category,
           x: furnitureData.x || 0,
           y: furnitureData.y || 0,
           imagePath,
@@ -276,10 +277,10 @@ export class FurnitureRenderer {
           rotationDeg = 0;
         }
     switch (true) {
-      case furnitureData.id?.toString().startsWith(Category.fitting):         
+      case furnitureData.id?.toString().startsWith(Category.FITTING):         
         this.applyRotation(group, rotationDeg, 'door');
         break;
-      case furnitureData.id?.toString().startsWith(Category.stair):
+      case furnitureData.id?.toString().startsWith(Category.STAIR):
         this.applyRotation(group, rotationDeg, 'stair');
         break;
       // case furnitureData.id?.toString().startsWith(Category.bim):

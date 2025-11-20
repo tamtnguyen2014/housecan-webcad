@@ -1071,7 +1071,8 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging();
 
     const cfg = createFacilityConfig(facilityType as FacilityType);
-    const placeableCfg: PlaceableConfig = {
+    const placeableCfg: PlaceableConfig = {  
+      category: cfg.category,
       name: cfg.name,
       width: cfg.width,
       height: cfg.height,
@@ -1082,6 +1083,7 @@ export class FloorPlanViewer {
 
     const previewGroup = createGroup({
       id: String(facilityType.id || ''),
+      category: facilityType.category,
       x: 0,
       y: 0,
       imagePath: facilityType.imagePath,
@@ -1091,7 +1093,7 @@ export class FloorPlanViewer {
       listening: false,
       draggable: false,
     });
-
+    console.log('[FACILITY] FloorPlanViewer: previewGroup', previewGroup);
     this.placeableHelper.enable(placeableCfg, previewGroup);    
   }
 

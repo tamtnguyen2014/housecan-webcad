@@ -1,6 +1,7 @@
 // TODO: Fix import path; '@/Services' may not resolve correctly, update as needed
 import { Category } from '../Services';
-import { Item, RoomItem, ShapeItem, StairItem, Element} from '../Services';
+import { BaseItem, RoomItem, ShapeItem, StairItem, Element} from '../Services';
+
 export class LoadMenuData {
     /**
      * Load menu data from JSON file URL
@@ -8,7 +9,7 @@ export class LoadMenuData {
      * @param category - Category to filter items
      * @returns Promise<Item[]> - Array of items for the category, or empty array if failed
      */
-    async LoadDataCategoryFromJson(url: string, category: Category): Promise<Element<Item> | null> {
+    async LoadDataCategoryFromJson(url: string, category: Category): Promise<Element<BaseItem> | null> {
         try {
             console.log(`Loading menu data from ${url} for category ${category}`);
             
@@ -33,7 +34,7 @@ export class LoadMenuData {
         }
     }
 
-    async LoadDataFromJson(url: string): Promise<Element<Item> | null> {
+    async LoadDataFromJson(url: string): Promise<Element<BaseItem> | null> {
         try {            
             const response = await fetch(url);
             
@@ -56,15 +57,15 @@ export class LoadMenuData {
         }
     }
 
-    loadElement(data: any): Element<Item> {
+    loadElement(data: any): Element<BaseItem> {
         switch (data.category) {
-            case Category.room:
+            case Category.ROOM:
                 data = data as Element<RoomItem>;
                 break;
-            case Category.shape:
+            case Category.SHAPE:
                 data = data as Element<ShapeItem>;
                 break;
-            case Category.stair:
+            case Category.STAIR:
                 data = data as Element<StairItem>;
                 break;
             default:

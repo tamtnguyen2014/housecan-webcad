@@ -22,7 +22,9 @@ import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 
-import {Category, Element, Item, RoomItem, ServiceAPI, FacilityItem} from '../../../src/Services';
+import {ServiceAPI} from '../../../src/Services';
+import { Category } from './constants/DataEnum';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem } from './constants/DataTypes';
 import { RoomType } from '../../../src/FloorPlan/types';
 
 // Unified furniture type: Door, Stair, and Equipment
@@ -41,8 +43,10 @@ import {
   DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
   DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
   DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
-  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
-  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
+  DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
+  DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
+  // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+  // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
 const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
@@ -89,7 +93,7 @@ const Page2D = () => {
   });
 
     // Sidebar data state - initialized with default data
-  const [sidebarData, setSidebarData] = useState<Element<Item>[]>([
+  const [sidebarData, setSidebarData] = useState<Element<BaseItem>[]>([
     DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
     DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
     DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
@@ -97,8 +101,11 @@ const Page2D = () => {
     DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
     DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
     DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
-    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
-    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA]);
+    DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
+    DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
+    // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+    // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
+  ]);
 
 // Load menu data from API
   useEffect(() => {
@@ -301,14 +308,14 @@ const Page2D = () => {
       // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
       switch (true) {
-        case id.startsWith(Category.stair):
+        case id.startsWith(Category.STAIR):
           currentFloorPlan.addStair(facilityData);
           break;
-        case id.startsWith(Category.fitting):
+        case id.startsWith(Category.FITTING):
           console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
           currentFloorPlan.addOpening(facilityData);
           break;
-        case id.startsWith(Category.stair):
+        case id.startsWith(Category.STAIR):
           currentFloorPlan.addStair(facilityData);
           break;
         default:
