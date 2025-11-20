@@ -1,0 +1,22 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M5 275.523H12.1343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5 244.281H12.1343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.1348 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.804 275.523H507.67" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.804 244.281H507.67" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.805 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M507.67 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.1348 275.523H507.67" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.1348 244.281H507.67" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.1348 255.438H271.793" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M248.012 264.367H507.67" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M259.717 199.843V320.352" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M259.716 187.194C261.768 187.194 263.432 188.859 263.432 190.913C263.432 192.968 261.768 194.633 259.716 194.633C257.664 194.633 256 192.968 256 190.913C256 188.859 257.664 187.194 259.716 187.194Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M259.716 325.561C261.768 325.561 263.432 327.226 263.432 329.281C263.432 331.335 261.768 333 259.716 333C257.664 333 256 331.335 256 329.281C256 327.226 257.664 325.561 259.716 325.561Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M515 245H5V276H515V245Z" stroke="black" stroke-opacity="0.01" id="main_rect" stroke-width="3" />
+</svg>

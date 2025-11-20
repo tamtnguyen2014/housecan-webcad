@@ -1,0 +1,23 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M5.09766 275.523H12.2319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5.09766 244.281H12.2319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5.09766 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M507.768 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12 244L52 184L92 244" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M92 244L132 184L172 244" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M428 244L468 184L508 244" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M279.717 179.648V300.156" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M279.716 166.999C281.768 166.999 283.432 168.664 283.432 170.718C283.432 172.772 281.768 174.438 279.716 174.438C277.664 174.438 276 172.772 276 170.718C276 168.664 277.664 166.999 279.716 166.999Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M279.716 305.366C281.768 305.366 283.432 307.031 283.432 309.085C283.432 311.139 281.768 312.805 279.716 312.805C277.664 312.805 276 311.139 276 309.085C276 307.031 277.664 305.366 279.716 305.366Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514 244H4V276H514V244Z" stroke="black" stroke-opacity="0.01" id="main_rect" stroke-width="3" />
+</svg>

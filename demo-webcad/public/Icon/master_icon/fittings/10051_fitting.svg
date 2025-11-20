@@ -1,0 +1,22 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M5.09766 275.523H12.2319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5.09766 244.281H12.2319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M5.09766 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M514.902 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M507.768 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M12.2324 255.438H271.891" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M248.109 264.367H507.768" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M260 199.648V320.156" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M259.999 186.999C262.051 186.999 263.715 188.664 263.715 190.718C263.715 192.772 262.051 194.438 259.999 194.438C257.947 194.438 256.283 192.772 256.283 190.718C256.283 188.664 257.947 186.999 259.999 186.999Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M259.999 325.358C262.051 325.358 263.715 327.023 263.715 329.077C263.715 331.132 262.051 332.797 259.999 332.797C257.947 332.797 256.283 331.132 256.283 329.077C256.283 327.023 257.947 325.358 259.999 325.358Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M515 245H5V275H515V245Z" stroke="black" stroke-opacity="0.01" id="main_rect" stroke-width="3" />
+</svg>

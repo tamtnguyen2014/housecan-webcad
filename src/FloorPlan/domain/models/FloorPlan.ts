@@ -892,45 +892,52 @@ export class FloorPlan {
     });
 
     // Add standalone openings (doors, windows) to flattened data
-    this.openings.forEach((opening: ArchitecturalElement) => {
-      if (!opening) {
-        console.warn('[FLOORPLAN] Opening is undefined, skipping');
-        return;
-      }
+    // this.openings.forEach((opening: ArchitecturalElement) => {
+    //   if (!opening) {
+    //     console.warn('[FLOORPLAN] Opening is undefined, skipping');
+    //     return;
+    //   }
 
-      if (!opening.transform) {
-        console.warn('[FLOORPLAN] Opening has no transform:', opening);
-        return;
-      }
+    //   if (!opening.transform) {
+    //     console.warn('[FLOORPLAN] Opening has no transform:', opening);
+    //     return;
+    //   }
 
-      // Preserve x, y properties if they exist (user-drawn doors)
-      const openingData: any = {
-        ...opening,
-        transform: opening.transform,
-        id: opening.id || (opening as any).identifier,
-      };
-      if ((opening as any).imagePath) {
-        openingData.imagePath = (opening as any).imagePath;
-      }
+    //   // Preserve x, y properties if they exist (user-drawn doors)
+    //   const openingData: any = {
+    //     ...opening,
+    //     transform: opening.transform,
+    //     id: opening.id || (opening as any).identifier,
+    //   };
+    //   if ((opening as any).imagePath) {
+    //     openingData.imagePath = (opening as any).imagePath;
+    //   }
 
-      // Check if this opening has x, y properties (from user drawing or drag)
-      if ((opening as any).x !== undefined) {
-        openingData.x = (opening as any).x;
-      }
-      if ((opening as any).y !== undefined) {
-        openingData.y = (opening as any).y;
-      }
+    //   // Check if this opening has x, y properties (from user drawing or drag)
+    //   if ((opening as any).x !== undefined) {
+    //     openingData.x = (opening as any).x;
+    //   }
+    //   if ((opening as any).y !== undefined) {
+    //     openingData.y = (opening as any).y;
+    //   }
 
-      flattenedData.openings.push(openingData);
-    });
+    //   flattenedData.openings.push(openingData);
+    // });
 
     // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {
+      console.log('[FLOORPLAN] Flattening stair:', stair);
       flattenedData.furniture.push({
         ...stair,
         type: 'stair',
         transform: stair.transform || new THREE.Matrix4().toArray(),
-        id: stair.identifier || stair.id,
+        id: stair.id,
+        identifier: stair.identifier,
+        x: (stair as any).x,
+        y: (stair as any).y,
+        width: (stair as any).width,
+        height: (stair as any).height,
+        imagePath: (stair as any).imagePath,
       });
     });
 
@@ -939,7 +946,13 @@ export class FloorPlan {
         ...bim,
         type: 'bim',
         transform: bim.transform || new THREE.Matrix4().toArray(),
-        id: bim.identifier || bim.id,
+        id: bim.id,
+        identifier: bim.identifier,
+        x: (bim as any).x,
+        y: (bim as any).y,
+        width: (bim as any).width,
+        height: (bim as any).height,
+        imagePath: (bim as any).imagePath,
       });
     });
 
@@ -948,7 +961,13 @@ export class FloorPlan {
         ...pillar,
         type: 'pillar',
         transform: pillar.transform || new THREE.Matrix4().toArray(),
-        id: pillar.identifier || pillar.id,
+        id: pillar.id,
+        identifier: pillar.identifier,
+        x: (pillar as any).x,
+        y: (pillar as any).y,
+        width: (pillar as any).width,
+        height: (pillar as any).height,
+        imagePath: (pillar as any).imagePath,
       });
     });
 
@@ -957,7 +976,12 @@ export class FloorPlan {
         ...wall,
         type: 'wall',
         transform: wall.transform || new THREE.Matrix4().toArray(),
-        id: wall.identifier || wall.id,
+        identifier: (wall as any).identifier.toString(),
+        x: (wall as any).x,
+        y: (wall as any).y,
+        width: (wall as any).width,
+        height: (wall as any).height,
+        imagePath: (wall as any).imagePath,
       });
     });
 

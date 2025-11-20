@@ -1,4 +1,4 @@
-import { FittingItem, BaseItem, RoomItem, StairItem, Category, ShapeItem } from "../../Services";
+import { FittingItem, BaseItem, RoomItem, StairItem, Category, ShapeItem, EquipmentItem } from "../../Services";
 import { EntityType } from "../../FloorPlan/types/EntityType";
 import { FittingType } from "../../FloorPlan/types/FittingType";
 import { StairType } from "../../FloorPlan/types/StairType";
@@ -50,3 +50,6 @@ export function convertItemToType(item: BaseItem): EntityType {
             };
     }
 }
+
+// Re-export getLocalImageUrl from ImageUrlMapper for convenience
+export { getLocalImageUrl } from '../../Services/ImageUrlMapper';

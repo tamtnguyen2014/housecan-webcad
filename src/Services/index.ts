@@ -13,3 +13,6 @@ export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, Fa
 // API
 export { ServiceAPI } from './API/ServiceAPI';
 
+// Utils
+export { getLocalImageUrl } from './ImageUrlMapper';
+

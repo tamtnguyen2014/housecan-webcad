@@ -303,28 +303,37 @@ const Page2D = () => {
       if (!facilityData) return;
       
       // Determine furniture type from data
-      const id = facilityData.id;
+      const category = facilityData.category;
+      
+      console.log('[FACILITY] handleFacilityCreated: category=', category, 'facilityData=', facilityData);
       // furnitureData.width = furnitureData.width;
       // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      switch (true) {
-        case id.startsWith(Category.STAIR):
+      switch (category) {
+        case Category.STAIR:
+          console.log('[FACILITY] Adding stair:', facilityData);
           currentFloorPlan.addStair(facilityData);
           break;
-        case id.startsWith(Category.FITTING):
+        case Category.FITTING:
           console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
           currentFloorPlan.addOpening(facilityData);
           break;
-        case id.startsWith(Category.STAIR):
-          currentFloorPlan.addStair(facilityData);
+        case Category.EQUIPMENT:
+          console.log('[FACILITY] Adding equipment:', facilityData);
+          // Equipment items might need special handling, for now just log
+          console.warn('[FACILITY] Equipment handling not implemented yet');
           break;
         default:
-          console.warn(`Unknown furniture type: ${id}`);
+          console.warn(`[FACILITY] Unknown furniture type: category=${category}`);
           return;
       }
       
       // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      console.log('[FACILITY] Flattened data:', {
+        furniture: flattenedData.furniture?.length,
+        openings: flattenedData.openings?.length,
+      });
       viewerRef.current.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );

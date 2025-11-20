@@ -21,7 +21,7 @@ export interface FurnitureData {
   id: string;
   identifier: string;
   name: string;
-  type: string;
+  category: Category;
   width?: number;
   height?: number;
   size?: number;
@@ -242,7 +242,9 @@ export class FurnitureRenderer {
    * Determines which group to create based on furnitureData.type
    */
   private drawFurnitureItem(furnitureData: FurnitureData): void {
-    const itemId = furnitureData.identifier || furnitureData.id;
+    console.log('furnitureData in drawFurnitureItem', furnitureData);
+    const itemIdentifier = furnitureData.identifier;
+    const itemId = furnitureData.id;
     const itemType = furnitureData.type;
     // Add 09/11/2025
     const transform = (furnitureData.transform ?? []) as number[];
@@ -273,14 +275,15 @@ export class FurnitureRenderer {
           width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
           height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
         });
+        console.log('group in drawFurnitureItem', group);
         if (!rotationDeg) {
           rotationDeg = 0;
         }
-    switch (true) {
-      case furnitureData.id?.toString().startsWith(Category.FITTING):         
+    switch (furnitureData.category) {
+      case Category.FITTING:         
         this.applyRotation(group, rotationDeg, 'door');
         break;
-      case furnitureData.id?.toString().startsWith(Category.STAIR):
+      case Category.STAIR:
         this.applyRotation(group, rotationDeg, 'stair');
         break;
       // case furnitureData.id?.toString().startsWith(Category.bim):
@@ -323,12 +326,7 @@ export class FurnitureRenderer {
 
     this.konvaGroup.add(group);
     const stage = this.konvaGroup.getStage();
-    // console.log('[FURNITURE GROUP POSITION]', {
-    //   id: itemId,
-    //   type: itemType,
-    //   groupX: group.x(),
-    //   groupY: group.y(),
-    // });
+    console.log('[FURNITURE GROUP POSITION]', stage);
     if (stage) {
       stage.batchDraw();
     } else {

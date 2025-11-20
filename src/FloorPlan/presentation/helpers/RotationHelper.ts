@@ -1,10 +1,11 @@
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
-
+import { Category } from '../../../Services';
 type RotationFurniture = {
   id?: string;
   identifier: string;
-  type: string;
+  type?: string;
+  category?: Category;
   roomId?: string | null;
 };
 

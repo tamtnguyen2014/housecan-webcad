@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { WallData } from '../../domain/models/RoomElements';
 import { Category } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
+import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
 export interface StairType {
   name: string;
   imagePath?: string;
@@ -262,25 +263,34 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
       return false;
     };
 
-    if (imagePath.endsWith('.svg')) {
-      console.log('[DOOR] createDoorGroup: Fetching SVG', imagePath);
-      fetch(imagePath)
-        .then((response) => {
-          if (!response.ok) {
-            console.warn(
-              '[DOOR] createDoorGroup: Failed to fetch SVG:',
-              response.status,
-              response.statusText
-            );
-            return null;
-          }
-          return response.text();
-        })
-        .then((svgText) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const imageNode = new Konva.Image({
+        image: img,
+        x: imageNodeX,
+        y: imageNodeY,
+        width: imageNodeWidth,
+        height: imageNodeHeight,
+      });
+      group.add(imageNode);
+      console.log('[FITTING] addFittingGroup: Image loaded successfully', imagePath);
+      // updateRectPosition();
+      const layer = group.getLayer();
+      if (layer) {
+        layer.batchDraw();
+      }
+
+      // Fetch and parse SVG after image is loaded (for calculating rect position)
+      if (imagePath.endsWith('.svg')) {
+        console.log('[FITTING] addFittingGroup: Fetching SVG after image load', imagePath);
+        
+        // Helper function to parse SVG
+        const parseSVG = (svgText: string) => {
           if (!svgText) return;
-          console.log('[DOOR] createDoorGroup: SVG length', svgText.length);
+          console.log('[FITTING] addFittingGroup: SVG length', svgText.length);
           console.log(
-            '[DOOR] createDoorGroup: SVG preview',
+            '[FITTING] addFittingGroup: SVG preview',
             svgText.substring(0, 500)
           );
 
@@ -288,12 +298,12 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
             const parser = new DOMParser();
             const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
             console.log(
-              '[DOOR] createDoorGroup: SVG doc',
+              '[FITTING] addFittingGroup: SVG doc',
               svgDoc,
-              options.imagePath
+              imagePath
             );
             const svgEl = svgDoc.documentElement;
-            console.log('[DOOR] createDoorGroup: Parsed SVG', {
+            console.log('[FITTING] addFittingGroup: Parsed SVG', {
               svgEl: svgEl,
               tagName: svgEl.tagName,
               viewBox: svgEl.getAttribute('viewBox'),
@@ -321,8 +331,8 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
             const mainRect = svgDoc.getElementById('main_rect');
             if (mainRect) {
               console.log(
-                '[DOOR] createDoorGroup: mainRect',
-                options.imagePath
+                '[FITTING] addFittingGroup: mainRect',
+                imagePath
               );
               const rectX = mainRect.getAttribute('x');
               const rectY = mainRect.getAttribute('y');
@@ -336,7 +346,7 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
                 height: rectHeight ? parseFloat(rectHeight) : 0,
               };
 
-              console.log('[DOOR] createDoorGroup: SVG Dimensions', {
+              console.log('[FITTING] addFittingGroup: SVG Dimensions', {
                 viewBox: {
                   raw: viewBoxStr,
                   ...svgViewBoxData,
@@ -350,9 +360,9 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
               updateRectPosition();
             } else {
               console.warn(
-                '[DOOR] createDoorGroup: main_rect element not found in SVG'
+                '[FITTING] addFittingGroup: main_rect element not found in SVG'
               );
-              console.log('[DOOR] createDoorGroup: ViewBox only', {
+              console.log('[FITTING] addFittingGroup: ViewBox only', {
                 viewBox: {
                   raw: viewBoxStr,
                   ...svgViewBoxData,
@@ -361,31 +371,192 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
             }
           } catch (parseError) {
             console.error(
-              '[DOOR] createDoorGroup: SVG parse error',
+              '[FITTING] addFittingGroup: SVG parse error',
               parseError
             );
           }
-        })
-        .catch((err) => {
-          console.error('[DOOR] createDoorGroup: SVG fetch error', err);
-        });
-    }
+        };
 
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const imageNode = new Konva.Image({
-        image: img,
-        x: imageNodeX,
-        y: imageNodeY,
-        width: imageNodeWidth,
-        height: imageNodeHeight,
-      });
-      group.add(imageNode);
-      updateRectPosition();
+        // Try to fetch SVG
+        fetch(imagePath, {
+          mode: 'cors',
+          credentials: 'omit',
+        })
+          .then((response) => {
+            if (!response.ok) {
+              console.warn(
+                '[FITTING] addFittingGroup: Failed to fetch SVG (CORS?), trying local URL:',
+                response.status,
+                response.statusText
+              );
+              // Try local URL
+              const localUrl = getLocalImageUrl(options.id, options.category);
+              if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
+                console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
+                return fetch(localUrl, {
+                  mode: 'cors',
+                  credentials: 'omit',
+                });
+              }
+              return null;
+            }
+            return response;
+          })
+          .then((response) => {
+            if (!response) return null;
+            return response.text();
+          })
+          .then((svgText) => {
+            if (svgText) {
+              parseSVG(svgText);
+            } else {
+              // If still no response, try local URL directly
+              const localUrl = getLocalImageUrl(options.id, options.category);
+              if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
+                console.log('[FITTING] addFittingGroup: Fetching local SVG', localUrl);
+                fetch(localUrl, {
+                  mode: 'cors',
+                  credentials: 'omit',
+                })
+                  .then((localResponse) => {
+                    if (localResponse.ok) {
+                      return localResponse.text();
+                    }
+                    return null;
+                  })
+                  .then((localSvgText) => {
+                    if (localSvgText) {
+                      parseSVG(localSvgText);
+                    }
+                  })
+                  .catch((localErr) => {
+                    console.error('[FITTING] addFittingGroup: Failed to fetch local SVG', localUrl, localErr);
+                  });
+              }
+            }
+          })
+          .catch((err) => {
+            console.warn('[FITTING] addFittingGroup: SVG fetch error (CORS?), trying local URL', imagePath, err);
+            
+            // Try local URL as fallback
+            const localUrl = getLocalImageUrl(options.id, options.category);
+            if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
+              console.log('[FITTING] addFittingGroup: Fetching local SVG as fallback', localUrl);
+              fetch(localUrl, {
+                mode: 'cors',
+                credentials: 'omit',
+              })
+                .then((localResponse) => {
+                  if (localResponse.ok) {
+                    return localResponse.text();
+                  }
+                  return null;
+                })
+                .then((localSvgText) => {
+                  if (localSvgText) {
+                    parseSVG(localSvgText);
+                  }
+                })
+                .catch((localErr) => {
+                  console.error('[FITTING] addFittingGroup: Failed to fetch local SVG', localUrl, localErr);
+                });
+            }
+          });
+      }
+    };
+    img.onerror = (error) => {
+      console.warn('[FITTING] addFittingGroup: Failed to load image (CORS?), trying local URL', imagePath, error);
+      
+      // Thử lấy local URL từ LeftSidebarData
+      const localUrl = getLocalImageUrl(options.id, options.category);
+      if (localUrl && localUrl !== imagePath) {
+        console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
+        const fallbackImg = new Image();
+        fallbackImg.crossOrigin = 'anonymous';
+        fallbackImg.onload = () => {
+          const imageNode = new Konva.Image({
+            image: fallbackImg,
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+          });
+          group.add(imageNode);
+          console.log('[FITTING] addFittingGroup: Local image loaded successfully', localUrl);
+          updateRectPosition();
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.onerror = (fallbackError) => {
+          console.error('[FITTING] addFittingGroup: Failed to load local image', localUrl, fallbackError);
+          const placeholder = new Konva.Rect({
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+            stroke: '#dc2626',
+            strokeWidth: 2,
+            fill: '#fee2e2',
+            opacity: 0.5,
+          });
+          group.add(placeholder);
+          const errorText = new Konva.Text({
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+            text: 'Image\nFailed',
+            fontSize: 12,
+            fontFamily: 'Arial',
+            fill: '#dc2626',
+            align: 'center',
+            verticalAlign: 'middle',
+          });
+          group.add(errorText);
+          updateRectPosition();
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.src = localUrl;
+      } else {
+        console.error('[FITTING] addFittingGroup: No local URL found or same as original', imagePath);
+        const placeholder = new Konva.Rect({
+          x: imageNodeX,
+          y: imageNodeY,
+          width: imageNodeWidth,
+          height: imageNodeHeight,
+          stroke: '#dc2626',
+          strokeWidth: 2,
+          fill: '#fee2e2',
+          opacity: 0.5,
+        });
+        group.add(placeholder);
+        const errorText = new Konva.Text({
+          x: imageNodeX,
+          y: imageNodeY,
+          width: imageNodeWidth,
+          height: imageNodeHeight,
+          text: 'Image\nFailed',
+          fontSize: 12,
+          fontFamily: 'Arial',
+          fill: '#dc2626',
+          align: 'center',
+          verticalAlign: 'middle',
+        });
+        group.add(errorText);
+        updateRectPosition();
+        const layer = group.getLayer();
+        if (layer) {
+          layer.batchDraw();
+        }
+      }
     };
     img.src = imagePath;
-    // updateRectPosition();
+    updateRectPosition();
     // Konva.Image.fromURL(imagePath, (imageNode) => {
     //   group.add(imageNode);
     //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
@@ -676,7 +847,7 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
 }
 
 export function addFacilityGroup(group: Konva.Group, options: FacilityGroupOptions): Konva.Group {
-  const {category, width, height, imagePath } = options;
+  const {category, width, height, imagePath, id } = options;
   console.log('[FACILITY] addFacilityGroup:', category, width, height, imagePath);
   if (imagePath) {
     const img = new Image();
@@ -690,6 +861,99 @@ export function addFacilityGroup(group: Konva.Group, options: FacilityGroupOptio
         height: height,
       });
       group.add(imageNode);
+      console.log('[FACILITY] addFacilityGroup: Image loaded successfully', imagePath);
+      const layer = group.getLayer();
+      if (layer) {
+        layer.batchDraw();
+      }
+    };
+    img.onerror = (error) => {
+      console.warn('[FACILITY] addFacilityGroup: Failed to load image (CORS?), trying local URL', imagePath, error);
+      
+      // Thử lấy local URL từ LeftSidebarData
+      const localUrl = getLocalImageUrl(id, category);
+      if (localUrl && localUrl !== imagePath) {
+        console.log('[FACILITY] addFacilityGroup: Trying local URL', localUrl);
+        const fallbackImg = new Image();
+        fallbackImg.crossOrigin = 'anonymous';
+        fallbackImg.onload = () => {
+          const imageNode = new Konva.Image({
+            image: fallbackImg,
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+          });
+          group.add(imageNode);
+          console.log('[FACILITY] addFacilityGroup: Local image loaded successfully', localUrl);
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.onerror = (fallbackError) => {
+          console.error('[FACILITY] addFacilityGroup: Failed to load local image', localUrl, fallbackError);
+          const placeholder = new Konva.Rect({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            stroke: '#dc2626',
+            strokeWidth: 2,
+            fill: '#fee2e2',
+            opacity: 0.5,
+          });
+          group.add(placeholder);
+          const errorText = new Konva.Text({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            text: 'Image\nFailed',
+            fontSize: 12,
+            fontFamily: 'Arial',
+            fill: '#dc2626',
+            align: 'center',
+            verticalAlign: 'middle',
+          });
+          group.add(errorText);
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.src = localUrl;
+      } else {
+        console.error('[FACILITY] addFacilityGroup: No local URL found or same as original', imagePath);
+        const placeholder = new Konva.Rect({
+          x: -width / 2,
+          y: -height / 2,
+          width: width,
+          height: height,
+          stroke: '#dc2626',
+          strokeWidth: 2,
+          fill: '#fee2e2',
+          opacity: 0.5,
+        });
+        group.add(placeholder);
+        const errorText = new Konva.Text({
+          x: -width / 2,
+          y: -height / 2,
+          width: width,
+          height: height,
+          text: 'Image\nFailed',
+          fontSize: 12,
+          fontFamily: 'Arial',
+          fill: '#dc2626',
+          align: 'center',
+          verticalAlign: 'middle',
+        });
+        group.add(errorText);
+        const layer = group.getLayer();
+        if (layer) {
+          layer.batchDraw();
+        }
+      }
     };
     img.src = imagePath;
     // Konva.Image.fromURL(imagePath, (imageNode) => {
