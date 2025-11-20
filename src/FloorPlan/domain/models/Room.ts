@@ -162,7 +162,7 @@ export class Room {
       const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2);
 
       // Calculate rotation angle
-      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      const angle = -Math.atan2(end.y - start.y, end.x - start.x);
 
       // ===== DEBUG: Log trước khi tạo transform =====
       console.log('[Room.createWallsFromPolygon] Trước khi tạo transform:', {
@@ -181,7 +181,7 @@ export class Room {
       // nên phải gọi makeRotationY() TRƯỚC setPosition()
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY(angle);
-      wallTransform.setPosition(centerX, 0, centerY);
+      wallTransform.setPosition(centerX, 0, -centerY);
 
       const wallTransformArray = new Array(16);
       wallTransform.toArray(wallTransformArray);

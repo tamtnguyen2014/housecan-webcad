@@ -405,7 +405,7 @@ export class RoomDrawHelper {
     // Convert transform to array
     const transformArray = new Array(16);
     transform.toArray(transformArray);
-
+    
     // Create walls from polygon
     const walls = this.createWallsFromPolygon(polygon);
     console.log('room type: ', this.selectedRoomType);
@@ -453,14 +453,14 @@ export class RoomDrawHelper {
       const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2);
 
       // Calculate rotation angle
-      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      const angle = -Math.atan2(end.y - start.y, end.x - start.x);
 
       // Create wall transform
       // NOTE: makeRotationY() tạo rotation matrix và thay thế toàn bộ matrix,
       // nên phải gọi makeRotationY() TRƯỚC setPosition()
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY(angle);
-      wallTransform.setPosition(centerX, 0, centerY);
+      wallTransform.setPosition(centerX, 0, -centerY);
 
       const wallTransformArray = new Array(16);
       wallTransform.toArray(wallTransformArray);
@@ -647,11 +647,12 @@ function convertToRawRoomData(polygon: Point[], roomType?: any): any {
   // Create transform matrix (identity matrix with translation at origin)
   const transform = new THREE.Matrix4();
   transform.setPosition(0, 0, 0); // Origin at (0, 0, 0)
-
+  
   // Convert transform to array
+  transform.elements[6] = -1;
   const transformArray = new Array(16);
   transform.toArray(transformArray);
-
+ 
   // Create walls from polygon
   const walls = createWallsFromPolygon(polygon);
 
@@ -696,14 +697,14 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
     const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2);
 
     // Calculate rotation angle
-    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const angle = -Math.atan2(end.y - start.y, end.x - start.x);
 
     // Create wall transform
     // NOTE: makeRotationY() tạo rotation matrix và thay thế toàn bộ matrix,
     // nên phải gọi makeRotationY() TRƯỚC setPosition()
     const wallTransform = new THREE.Matrix4();
     wallTransform.makeRotationY(angle);
-    wallTransform.setPosition(centerX, 0, centerY);
+    wallTransform.setPosition(centerX, 0, -centerY);
 
     const wallTransformArray = new Array(16);
     wallTransform.toArray(wallTransformArray);
