@@ -482,7 +482,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
-    console.log("room with ID is selected:", roomData.id)
+    console.log("room with ID is selected:", roomData)
     // console.log("room with id is click:", roomData.id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);

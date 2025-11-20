@@ -1504,7 +1504,7 @@ export class FloorPlanViewer {
     // console.log('  Stage:', this.stage)
     // console.log('  FloorPlanGroup:', this.floorPlanGroup)
     // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
-
+    
     this.eventBus.emit('room-created', payload);
   }
 
