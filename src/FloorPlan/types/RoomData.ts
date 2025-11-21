@@ -7,8 +7,7 @@ import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
 import { MetaData } from './Data';
-export interface RoomType extends EntityType {
-}
+export interface RoomType extends EntityType {}
 
 export interface Point {
   x: number;

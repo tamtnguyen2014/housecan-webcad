@@ -31,15 +31,17 @@ import {
 } from './drawing/PlaceableDrawingHelper';
 import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
-import {
-  createGroup,
-  createFacilityConfig,
-} from './drawing/DrawingHelper';
+import { createGroup, createFacilityConfig } from './drawing/DrawingHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
-import { Category, FacilityItem, RoomItem, StructureItem } from '../../Services';
+import {
+  Category,
+  FacilityItem,
+  RoomItem,
+  StructureItem,
+} from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -1048,7 +1050,10 @@ export class FloorPlanViewer {
   public enableFacilityDrawing(facilityItem: FacilityItem): void {
     if (!facilityItem) return;
     const facilityType = TypeUtils.convertItemToType(facilityItem);
-    console.log('[FACILITY] FloorPlanViewer: Enable Facility drawing mode', facilityItem);
+    console.log(
+      '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
+      facilityItem
+    );
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1077,7 +1082,7 @@ export class FloorPlanViewer {
     this.roomRenderer?.disableRoomDragging();
 
     const cfg = createFacilityConfig(facilityType as FacilityType);
-    const placeableCfg: PlaceableConfig = {  
+    const placeableCfg: PlaceableConfig = {
       category: cfg.category,
       name: cfg.name,
       width: cfg.width,
@@ -1100,7 +1105,7 @@ export class FloorPlanViewer {
       draggable: false,
     });
     console.log('[FACILITY] FloorPlanViewer: previewGroup', previewGroup);
-    this.placeableHelper.enable(placeableCfg, previewGroup);    
+    this.placeableHelper.enable(placeableCfg, previewGroup);
   }
 
   public disableFacilityDrawing(): void {
@@ -1128,10 +1133,15 @@ export class FloorPlanViewer {
   ): void {
     if (!structureItem) return;
     const structureType = TypeUtils.convertItemToType(structureItem);
-    console.log('[STRUCTURE] FloorPlanViewer: Enable Structure drawing mode', structureItem);
-    
+    console.log(
+      '[STRUCTURE] FloorPlanViewer: Enable Structure drawing mode',
+      structureItem
+    );
+
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
-      console.error('Cannot initialize structure drawing: stage/layers not ready');
+      console.error(
+        'Cannot initialize structure drawing: stage/layers not ready'
+      );
       return;
     }
 
@@ -1202,7 +1212,7 @@ export class FloorPlanViewer {
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging();
   }
- 
+
   /**
    * Get furniture renderer instance
    */
@@ -1249,7 +1259,7 @@ export class FloorPlanViewer {
     // console.log('  Stage:', this.stage)
     // console.log('  FloorPlanGroup:', this.floorPlanGroup)
     // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
-    
+
     this.eventBus.emit('room-created', payload);
   }
 
@@ -1479,4 +1489,3 @@ export class FloorPlanViewer {
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components
 export { DrawMode };
 export type { CreatedRoomPayload };
-

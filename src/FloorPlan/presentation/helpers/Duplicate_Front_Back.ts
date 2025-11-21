@@ -40,7 +40,9 @@ export function generateDuplicateId(originalId: string): string {
 }
 
 /**
- * Tính toán offset mặc định cho duplicate (di chuyển sang phải và xuống dưới 20px)
+ * Updated: 2025-11-21 - Tính toán offset mặc định cho duplicate (di chuyển sang phải và xuống dưới 20px)
+ * LƯU Ý: Hàm này KHÔNG được sử dụng cho room duplicate.
+ * Room duplicate sử dụng offset từ FloorPlan.duplicateRoom (1 meter = 100 pixels, không phải 20 pixels).
  */
 export function getDefaultOffset(): DuplicateOffset {
   return { x: 20, y: 20, z: 0 };
@@ -96,20 +98,22 @@ export function duplicateRoomData(
     room.updateDisplayPolygon();
   }
 
-  // Helper function để apply offset vào transform matrix
+  // Updated: 2025-11-21 - Helper function để apply offset vào transform matrix
+  // Điều này đảm bảo phòng duplicate giống y hệt phòng gốc về rotation/scale, chỉ khác vị trí
   const applyOffsetToTransform = (transform: any): number[] => {
     const transformArray = Array.isArray(transform)
       ? [...transform]
       : transform.toArray
         ? transform.toArray()
         : new THREE.Matrix4().identity().toArray();
-    
+
     if (transformArray.length >= 16) {
       // Apply offset to translation components (index 12 = x, index 14 = z/y)
+      // KHÔNG thay đổi các thành phần khác (rotation, scale) - index 0-11
       transformArray[12] = (transformArray[12] || 0) + offset.x;
       transformArray[14] = (transformArray[14] || 0) + offset.y;
     }
-    
+
     return transformArray;
   };
 
@@ -144,11 +148,7 @@ export function duplicateRoomData(
         wall._rawDimensions.d3 || wall.height || 0,
       ];
     } else {
-      dimensions = [
-        wall.length || 0,
-        wall.thickness || 0,
-        wall.height || 0,
-      ];
+      dimensions = [wall.length || 0, wall.thickness || 0, wall.height || 0];
     }
 
     // Tạo raw data format
@@ -172,7 +172,10 @@ export function duplicateRoomData(
   };
 
   // Helper function để convert element (door, window, opening, furniture) sang raw data format
-  const convertElementToRawData = (element: any, defaultCategory: string): any => {
+  const convertElementToRawData = (
+    element: any,
+    defaultCategory: string
+  ): any => {
     const transformArray = Array.isArray(element.transform)
       ? [...element.transform]
       : element.transform?.toArray
@@ -223,17 +226,29 @@ export function duplicateRoomData(
   // Tạo dữ liệu mới cho phòng được duplicate
   const duplicatedData: any = {
     walls: (room.walls || []).map((wall: any) => convertWallToRawData(wall)),
-    doors: (room.doors || []).map((door: any) => convertElementToRawData(door, 'door')),
-    windows: (room.windows || []).map((window: any) => convertElementToRawData(window, 'window')),
-    openings: (room.openings || []).map((opening: any) => convertElementToRawData(opening, 'opening')),
-    objects: (room.furniture || []).map((furniture: any) => convertElementToRawData(furniture, 'furniture')),
+    doors: (room.doors || []).map((door: any) =>
+      convertElementToRawData(door, 'door')
+    ),
+    windows: (room.windows || []).map((window: any) =>
+      convertElementToRawData(window, 'window')
+    ),
+    openings: (room.openings || []).map((opening: any) =>
+      convertElementToRawData(opening, 'opening')
+    ),
+    objects: (room.furniture || []).map((furniture: any) =>
+      convertElementToRawData(furniture, 'furniture')
+    ),
     floors: (room.floors || []).map((floor: any) => {
       // Lấy polygonCorners gốc (local coordinates) - không offset vì sẽ được transform bởi transform matrix
       // polygonCorners là local coordinates, sẽ được transform bởi transform matrix khi render
       let polygonCorners: [number, number, number][] = [];
-      
+
       // Ưu tiên lấy từ polygonCorners trực tiếp (local coordinates)
-      if (floor.polygonCorners && Array.isArray(floor.polygonCorners) && floor.polygonCorners.length > 0) {
+      if (
+        floor.polygonCorners &&
+        Array.isArray(floor.polygonCorners) &&
+        floor.polygonCorners.length > 0
+      ) {
         // Copy polygonCorners gốc (local coordinates) - không offset
         polygonCorners = floor.polygonCorners.map((p: any) => {
           if (Array.isArray(p) && p.length >= 2) {
@@ -241,22 +256,34 @@ export function duplicateRoomData(
           }
           return [0, 0, 0] as [number, number, number];
         });
-      } else if (floor.get2DPolygon && typeof floor.get2DPolygon === 'function') {
+      } else if (
+        floor.get2DPolygon &&
+        typeof floor.get2DPolygon === 'function'
+      ) {
         // Nếu không có polygonCorners, lấy từ get2DPolygon (local coordinates)
         // get2DPolygon() trả về local coordinates từ polygonCorners
         const localPolygon = floor.get2DPolygon();
-        if (localPolygon && Array.isArray(localPolygon) && localPolygon.length > 0) {
-          polygonCorners = localPolygon.map((p: any) => [
-            typeof p.x === 'number' ? p.x : (Array.isArray(p) ? p[0] : 0),
-            typeof p.y === 'number' ? p.y : (Array.isArray(p) ? p[1] : 0),
-            0,
-          ] as [number, number, number]);
+        if (
+          localPolygon &&
+          Array.isArray(localPolygon) &&
+          localPolygon.length > 0
+        ) {
+          polygonCorners = localPolygon.map(
+            (p: any) =>
+              [
+                typeof p.x === 'number' ? p.x : Array.isArray(p) ? p[0] : 0,
+                typeof p.y === 'number' ? p.y : Array.isArray(p) ? p[1] : 0,
+                0,
+              ] as [number, number, number]
+          );
         }
       }
 
       // Nếu vẫn không có polygonCorners, log warning
       if (polygonCorners.length === 0) {
-        console.warn(`[duplicateRoomData] No polygonCorners found for floor in room "${room.name}"`);
+        console.warn(
+          `[duplicateRoomData] No polygonCorners found for floor in room "${room.name}"`
+        );
       }
 
       // Update the transform matrix to include the offset
@@ -266,10 +293,34 @@ export function duplicateRoomData(
         : floor.transform?.toArray
           ? floor.transform.toArray()
           : new THREE.Matrix4().identity().toArray();
-      
+
+      // Updated: 2025-11-21 - Lưu transform gốc trước khi offset để debug
+      const originalTransform12 = transformArray[12];
+      const originalTransform14 = transformArray[14];
+
       // Apply offset to translation components (index 12 = x, index 14 = z/y)
       transformArray[12] = (transformArray[12] || 0) + offset.x;
       transformArray[14] = (transformArray[14] || 0) + offset.y;
+
+      // Updated: 2025-11-21 - Debug log để kiểm tra offset (đã bỏ điều kiện _copy vì không còn _copy nữa)
+      if (room.name) {
+        console.log(`[duplicateRoomData] Duplicating "${room.name}":`, {
+          originalTransform: {
+            x: originalTransform12,
+            y: originalTransform14,
+          },
+          offset: {
+            x: offset.x,
+            y: offset.y,
+          },
+          newTransform: {
+            x: transformArray[12],
+            y: transformArray[14],
+          },
+          polygonCornersCount: polygonCorners.length,
+          firstPolygonCorner: polygonCorners[0] || null,
+        });
+      }
 
       return {
         ...floor,
@@ -284,7 +335,9 @@ export function duplicateRoomData(
     }),
     sections: [
       {
-        label: newName || `${room.name || 'Room'}_copy`,
+        // Updated: 2025-11-21 - Giữ nguyên tên gốc, không thêm "_copy"
+        // Phân biệt các phòng bằng ID (mỗi phòng có ID duy nhất)
+        label: newName || room.name || 'Room',
       },
     ],
     story: room.story || '',
@@ -295,13 +348,17 @@ export function duplicateRoomData(
 }
 
 /**
- * Helper để tính offset cho room duplicate
+ * Updated: 2025-11-21 - Helper để tính offset cho room duplicate
+ * LƯU Ý: Hàm này KHÔNG được sử dụng trong FloorPlan.duplicateRoom.
+ * FloorPlan.duplicateRoom sử dụng offset trực tiếp từ tham số (1 meter = 100 pixels).
+ * Hàm này chỉ được giữ lại để tương thích với code cũ, nhưng KHÔNG nên được sử dụng cho room duplicate.
  */
 export function calculateRoomOffset(
   customOffset?: DuplicateOffset
 ): THREE.Vector3 {
-  const defaultOffset = getDefaultOffset();
-  const offset = customOffset || defaultOffset;
+  // Updated: 2025-11-21 - KHÔNG sử dụng getDefaultOffset() (20 pixel) cho room duplicate
+  // Room duplicate sử dụng offset từ FloorPlan.duplicateRoom (1 meter = 100 pixels)
+  const offset = customOffset || { x: 100, y: 100, z: 0 };
   return new THREE.Vector3(offset.x || 100, offset.y || 100, offset.z || 0);
 }
 

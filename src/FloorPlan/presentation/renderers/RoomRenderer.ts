@@ -16,7 +16,10 @@ import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
 import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
-import { createZOrderHandler, flashHighlight } from '../helpers/Duplicate_Front_Back';
+import {
+  createZOrderHandler,
+  flashHighlight,
+} from '../helpers/Duplicate_Front_Back';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -89,80 +92,94 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Listen cho events từ FloorPlan và update Konva accordingly
 
     // Listen for room order changes (bring to front / send to back)
-    this.eventBus.on('room-order-changed', (payload: {
-      roomId: string;
-      roomName: string;
-      action: 'bring-to-front' | 'send-to-back';
-      newIndex: number;
-      timestamp: number;
-    }) => {
-      const { roomId, action } = payload;
-      
-      // Với room, z-order được quản lý bằng thứ tự trong mảng rooms
-      // Cần re-render tất cả rooms theo đúng thứ tự mới từ FloorPlan
-      if (this.floorPlan) {
-        const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
-        this.updateRoomsData(flattenedData.rooms as RoomData[]);
-        this.drawAll();
+    this.eventBus.on(
+      'room-order-changed',
+      (payload: {
+        roomId: string;
+        roomName: string;
+        action: 'bring-to-front' | 'send-to-back';
+        newIndex: number;
+        timestamp: number;
+      }) => {
+        const { roomId, action } = payload;
 
-        // Flash highlight cho room sau khi re-render
-        setTimeout(() => {
-          const roomGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
-          if (roomGroup) {
-            const highlightColor = action === 'bring-to-front' ? '#22c55e' : '#f59e0b';
-            flashHighlight(roomGroup, highlightColor);
-          }
-        }, 50);
+        // Với room, z-order được quản lý bằng thứ tự trong mảng rooms
+        // Cần re-render tất cả rooms theo đúng thứ tự mới từ FloorPlan
+        if (this.floorPlan) {
+          const flattenedData =
+            this.floorPlan.getFlattenedActiveElementsForViewer();
+          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+          this.drawAll();
+
+          // Flash highlight cho room sau khi re-render
+          setTimeout(() => {
+            const roomGroup = this.konvaGroup.findOne(
+              `#${roomId}`
+            ) as Konva.Group;
+            if (roomGroup) {
+              const highlightColor =
+                action === 'bring-to-front' ? '#22c55e' : '#f59e0b';
+              flashHighlight(roomGroup, highlightColor);
+            }
+          }, 50);
+        }
       }
-    });
+    );
 
-    // Listen for room duplicated event
-    this.eventBus.on('room-duplicated', (payload: {
-      originalRoomId: string;
-      originalRoomName: string;
-      newRoomId: string;
-      newRoomName: string;
-      offset: { x: number; y: number; z: number };
-      timestamp: number;
-    }) => {
-      // Re-render tất cả rooms để hiển thị room mới
-      if (this.floorPlan) {
-        const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
-        this.updateRoomsData(flattenedData.rooms as RoomData[]);
-        this.drawAll();
+    // Updated: 2025-11-21 - Listen for room duplicated event
+    this.eventBus.on(
+      'room-duplicated',
+      (payload: {
+        originalRoomId: string;
+        originalRoomName: string;
+        newRoomId: string;
+        newRoomName: string;
+        offset: { x: number; y: number; z: number };
+        timestamp: number;
+      }) => {
+        console.log('[RoomRenderer] Received room-duplicated event:', payload);
+        
+        // Re-render tất cả rooms để hiển thị room mới
+        if (this.floorPlan) {
+          const flattenedData =
+            this.floorPlan.getFlattenedActiveElementsForViewer();
+          
+          console.log('[RoomRenderer] Flattened data rooms count:', flattenedData.rooms?.length || 0);
+          
+          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+          this.drawAll();
 
-        // Flash highlight cho room mới sau khi render
-        setTimeout(() => {
-          const newRoomGroup = this.konvaGroup.findOne(`#${payload.newRoomId}`) as Konva.Group;
-          if (newRoomGroup) {
-            flashHighlight(newRoomGroup, '#3b82f6');
-          }
-        }, 100);
+          // Flash highlight cho room mới sau khi render
+          setTimeout(() => {
+            const newRoomGroup = this.konvaGroup.findOne(
+              `#${payload.newRoomId}`
+            ) as Konva.Group;
+            if (newRoomGroup) {
+              console.log('[RoomRenderer] Found duplicated room group:', payload.newRoomId);
+              flashHighlight(newRoomGroup, '#3b82f6');
+            } else {
+              console.warn('[RoomRenderer] Duplicated room group not found:', payload.newRoomId);
+            }
+          }, 100);
+        } else {
+          console.warn('[RoomRenderer] floorPlan is null, cannot re-render');
+        }
       }
-    });
+    );
 
     // Listen for room-duplicate, room-bring-to-front, room-send-to-back events (từ UI)
     // Các event này sẽ được xử lý bởi FloorPlan model, nhưng cần forward từ UI
     this.eventBus.on('room-duplicate', (payload: { roomId: string }) => {
       if (!this.floorPlan || !payload.roomId) return;
 
-      // Lấy current polygon từ Konva nếu có
-      const roomGroup = this.konvaGroup.findOne(`#${payload.roomId}`) as Konva.Group;
-      let currentPolygon: { x: number; y: number }[] | undefined;
+      // Updated: 2025-11-21 - KHONG lay current polygon tu Konva vi:
+      // - currentPolygon tu Konva la world coordinates (da transform)
+      // - room.displayPolygon can la local coordinates (chua transform)
+      // - room.duplicate() se tu dong tinh displayPolygon tu floor.get2DPolygon()
+      // Neu truyen currentPolygon, co the lam thay doi transform cua phong goc
 
-      if (roomGroup) {
-        const roomShape = roomGroup.findOne('.room-shape') as Konva.Line;
-        if (roomShape) {
-          const points = roomShape.points();
-          currentPolygon = [];
-          for (let i = 0; i < points.length; i += 2) {
-            currentPolygon.push({ x: points[i], y: points[i + 1] });
-          }
-        }
-      }
-
-      // Gọi FloorPlan.duplicateRoom
-      this.floorPlan.duplicateRoom(payload.roomId, undefined, currentPolygon);
+      // Goi FloorPlan.duplicateRoom KHONG truyen currentPolygon
+      this.floorPlan.duplicateRoom(payload.roomId, undefined);
     });
 
     this.eventBus.on('room-bring-to-front', (payload: { roomId: string }) => {
@@ -276,17 +293,31 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
 
     this._updateRoomArea(room);
-    
-    // Debug: Log transform và polygon để kiểm tra
+
+    // Updated: 2025-11-21 - Debug: Log transform và polygon để kiểm tra
     if (room.id && room.name) {
       console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
         polygonPoints: room.polygon.length,
         transformLength: room.transform?.length,
         transform: room.transform,
         firstPolygonPoint: room.polygon[0],
+        transformTranslation: room.transform
+          ? {
+              x: room.transform[12],
+              y: room.transform[14],
+            }
+          : null,
+        transformRotation: room.transform
+          ? {
+              m00: room.transform[0],
+              m02: room.transform[2],
+              m04: room.transform[4],
+              m06: room.transform[6],
+            }
+          : null,
       });
     }
-    
+
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
     // Determine room color based on room key or name
@@ -465,7 +496,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // x' = m00*x + m01*y + m03 = array[0]*x + array[4]*y + array[12]
     // y' = m10*x + m11*y + m13 = array[1]*x + array[5]*y + array[13]
     // z' = m20*x + m21*y + m23 = array[2]*x + array[6]*y + array[14]
-    // 
+    //
     // In this coordinate system, Y in 2D corresponds to Z in 3D (inverted)
     // So we use z' (array[2], array[6], array[14]) for Y and invert it
 
@@ -474,9 +505,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       const y = point.y;
 
       // Apply transform matrix (column-major format)
-      const transformedX = transformArray[0] * x + transformArray[4] * y + transformArray[12];
-      const transformedZ = transformArray[2] * x + transformArray[6] * y + transformArray[14];
-      
+      const transformedX =
+        transformArray[0] * x + transformArray[4] * y + transformArray[12];
+      const transformedZ =
+        transformArray[2] * x + transformArray[6] * y + transformArray[14];
+
       // Invert Z to get Y (matching Wall's logic: centerZ = -transformArray[14])
       const transformedY = -transformedZ;
 

@@ -16,6 +16,7 @@ import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
 import { Category } from '../../../Services';
+import { FurnitureData as TypesFurnitureData } from '../../types/Data';
 
 export interface FurnitureData {
   id: string;
@@ -260,27 +261,26 @@ export class FurnitureRenderer {
     // End Add 09/11/2025
     // Create group based on type
     let group: Konva.Group;
-    const imagePath =
-          (furnitureData as any).imagePath || this.defaultImagePath;
-        // Pass width and height from data so resize persists after drawAll()
-        console.log('furnitureData stair', furnitureData);
-        group = createGroup({
-          id: furnitureData.id || '',
-          category: furnitureData.category as Category,
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          imagePath,
-          scale: this.scale,
-          identifier: furnitureData.identifier,
-          width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
-          height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
-        });
-        console.log('group in drawFurnitureItem', group);
-        if (!rotationDeg) {
-          rotationDeg = 0;
-        }
+    const imagePath = (furnitureData as any).imagePath || this.defaultImagePath;
+    // Pass width and height from data so resize persists after drawAll()
+    console.log('furnitureData stair', furnitureData);
+    group = createGroup({
+      id: furnitureData.id || '',
+      category: furnitureData.category as Category,
+      x: furnitureData.x || 0,
+      y: furnitureData.y || 0,
+      imagePath,
+      scale: this.scale,
+      identifier: furnitureData.identifier,
+      width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
+      height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
+    });
+    console.log('group in drawFurnitureItem', group);
+    if (!rotationDeg) {
+      rotationDeg = 0;
+    }
     switch (furnitureData.category) {
-      case Category.FITTING:         
+      case Category.FITTING:
         this.applyRotation(group, rotationDeg, 'door');
         break;
       case Category.STAIR:
@@ -297,7 +297,9 @@ export class FurnitureRenderer {
       //   this.applyRotation(group, rotationDeg, 'pillar');
       //   break;
       default:
-        console.warn(`Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`);
+        console.warn(
+          `Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`
+        );
         // Don't return, continue to add group
         break;
     }
@@ -427,7 +429,7 @@ export class FurnitureRenderer {
           this.transformer.on('transformend', () => {
             this.handleDoorResizeEnd(rect, furnitureId);
           });
-          
+
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         } else {
@@ -454,7 +456,7 @@ export class FurnitureRenderer {
               furnitureType
             );
           });
-          
+
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
         }
@@ -477,22 +479,26 @@ export class FurnitureRenderer {
     if (!doorInData) {
       return;
     }
-    
+
     this.transformer?.resizeEnabled(false);
     const currentScaleX = rect.scaleX();
     if (currentScaleX < 0) {
       rect.scaleX(0.01);
       return;
     }
-    
+
     const baseWidth = rect.width();
     const newWidth = baseWidth * Math.abs(currentScaleX);
-    console.log("width after resize", newWidth, currentScaleX)
+    console.log('width after resize', newWidth, currentScaleX);
     const rectTransform = rect.getAbsoluteTransform();
 
-    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+    const konvaGroupInverseTransform = this.konvaGroup
+      .getAbsoluteTransform()
+      .copy()
+      .invert();
 
-    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+    const relativeTransform =
+      konvaGroupInverseTransform.multiply(rectTransform);
 
     const localMiddleLeft = { x: 0, y: rect.height() / 2 };
     const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
@@ -500,8 +506,14 @@ export class FurnitureRenderer {
     const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
     const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+    console.log(
+      'Position of middle-left anchor relative to this.konvaGroup:',
+      relativeMiddleLeft
+    );
+    console.log(
+      'Position of middle-right anchor relative to this.konvaGroup:',
+      relativeMiddleRight
+    );
     const rectX = rect.x();
     const rectRightEdgeX = rectX + newWidth;
 
@@ -534,7 +546,9 @@ export class FurnitureRenderer {
     };
 
     // Normalize the direction vector to get a unit vector
-    const magnitude = Math.sqrt(directionVector.x ** 2 + directionVector.y ** 2);
+    const magnitude = Math.sqrt(
+      directionVector.x ** 2 + directionVector.y ** 2
+    );
     // Avoid division by zero if magnitude is zero
     const unitVector =
       magnitude > 1e-6
@@ -578,7 +592,6 @@ export class FurnitureRenderer {
     // Get which anchor is being used for resizing
     const activeAnchor = this.transformer?.getActiveAnchor();
     const isResizingFromRight = activeAnchor === 'middle-right';
-    
 
     const baseWidth = rect.width();
     const newLocalWidth = baseWidth * currentScaleX;
@@ -586,9 +599,13 @@ export class FurnitureRenderer {
     const door = this.furniture.find((f) => (f.identifier || f.id) === doorId);
     const rectTransform = rect.getAbsoluteTransform();
 
-    const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+    const konvaGroupInverseTransform = this.konvaGroup
+      .getAbsoluteTransform()
+      .copy()
+      .invert();
 
-    const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+    const relativeTransform =
+      konvaGroupInverseTransform.multiply(rectTransform);
 
     const localMiddleLeft = { x: 0, y: rect.height() / 2 };
     const localMiddleRight = { x: rect.width(), y: rect.height() / 2 };
@@ -596,8 +613,14 @@ export class FurnitureRenderer {
     const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
     const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-    console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-    console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+    console.log(
+      'Position of middle-left anchor relative to this.konvaGroup:',
+      relativeMiddleLeft
+    );
+    console.log(
+      'Position of middle-right anchor relative to this.konvaGroup:',
+      relativeMiddleRight
+    );
     if (door) {
       door.width = newLocalWidth / this.scale;
       if ((door as any)._rawDimensions) {
@@ -974,7 +997,7 @@ export class FurnitureRenderer {
 
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
-    
+
     if (itemId) {
       this.updateTransformer(itemId);
     }
@@ -988,10 +1011,14 @@ export class FurnitureRenderer {
         const rectTransform = rect.getAbsoluteTransform();
 
         // 2. Get the inverse transform of the grandparent (this.konvaGroup)
-        const konvaGroupInverseTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+        const konvaGroupInverseTransform = this.konvaGroup
+          .getAbsoluteTransform()
+          .copy()
+          .invert();
 
         // 3. Combine transforms to get rect's position and dimensions relative to this.konvaGroup
-        const relativeTransform = konvaGroupInverseTransform.multiply(rectTransform);
+        const relativeTransform =
+          konvaGroupInverseTransform.multiply(rectTransform);
 
         // 4. Calculate the top-left, middle-left, and middle-right points in the rect's local space
         const localTopLeft = { x: 0, y: 0 };
@@ -1003,9 +1030,18 @@ export class FurnitureRenderer {
         const relativeMiddleLeft = relativeTransform.point(localMiddleLeft);
         const relativeMiddleRight = relativeTransform.point(localMiddleRight);
 
-        console.log("Position of rect's top-left relative to this.konvaGroup:", relativeTopLeft);
-        console.log("Position of middle-left anchor relative to this.konvaGroup:", relativeMiddleLeft);
-        console.log("Position of middle-right anchor relative to this.konvaGroup:", relativeMiddleRight);
+        console.log(
+          "Position of rect's top-left relative to this.konvaGroup:",
+          relativeTopLeft
+        );
+        console.log(
+          'Position of middle-left anchor relative to this.konvaGroup:',
+          relativeMiddleLeft
+        );
+        console.log(
+          'Position of middle-right anchor relative to this.konvaGroup:',
+          relativeMiddleRight
+        );
       }
     }
     // Emit unified furniture-selected event with type in payload
@@ -1039,9 +1075,24 @@ export class FurnitureRenderer {
     // Can add logic here if needed (e.g., sync multiple selected items like Room)
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
+        // Convert FurnitureData from renderer to types/Data format
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragMove(
           e,
-          this.furniture as FurnitureData[],
+          convertedFurniture,
           this.floorPlan,
           this.snapThreshold / this.scale
         );
@@ -1062,9 +1113,24 @@ export class FurnitureRenderer {
     const group = e.target as Konva.Group;
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
+        // Convert FurnitureData from renderer to types/Data format
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragEnd(
           e,
-          this.furniture as FurnitureData[],
+          convertedFurniture,
           this.floorPlan,
           this.snapThreshold / this.scale,
           this.eventBus

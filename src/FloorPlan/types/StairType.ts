@@ -1,7 +1,6 @@
-import { EntityType } from "./EntityType";
-import { FacilityType } from "./FacilityType";
-export interface StairType extends FacilityType {
-}
+import { EntityType } from './EntityType';
+import { FacilityType } from './FacilityType';
+export interface StairType extends FacilityType {}
 
 export interface CreatedStairPayload {
   stair: any;

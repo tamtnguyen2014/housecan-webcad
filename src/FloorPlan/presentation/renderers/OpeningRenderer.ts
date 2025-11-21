@@ -12,6 +12,7 @@ import {
   setupDuplicateAndZOrderHandlers,
   createZOrderHandler,
 } from '../helpers/Duplicate_Front_Back';
+import { Category } from '../../../Services';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
@@ -79,13 +80,16 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
 
       // Get door dimensions - use opening.width/height if available, otherwise use default
-      
+
       const width = opening.width || 200;
       const height = opening.height || 300;
-      
+
       // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-
+        // Convert string category to Category enum
+        const category = opening.category === 'window' 
+          ? Category.WINDOW 
+          : Category.FITTING; // Default to FITTING for doors/openings
         // Use createDoorGroup for user-drawn doors
         doorGroup = createGroup({
           x: opening.x,
@@ -93,6 +97,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           width: width,
           height: height,
           id: opening.id,
+          category: category,
           scale: this.scale, // Pass scale to handle conversion
           imagePath: opening.imagePath || undefined,
           identifier: opening.identifier,
@@ -212,12 +217,17 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
     if (opening.x !== undefined && opening.y !== undefined) {
       const doorId = opening.identifier;
+      // Convert string category to Category enum
+      const category = opening.category === 'window' 
+        ? Category.WINDOW 
+        : Category.FITTING; // Default to FITTING for doors/openings
       doorGroup = createGroup({
         x: opening.x,
         y: opening.y,
         width: width,
         height: height,
         id: opening.id,
+        category: category,
         imagePath: opening.imagePath || undefined,
         identifier: opening.identifier,
         listening: true,

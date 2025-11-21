@@ -1131,20 +1131,36 @@ const Page2D = () => {
   };
 
   // Handle duplicate room
-  const handleDuplicate = () => {
+  // Updated: 2025-11-21 - Cho phép truyền roomId trực tiếp để tránh vấn đề với async state update
+  const handleDuplicate = (roomId?: string) => {
     const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
+    // Sử dụng roomId từ tham số hoặc selectedRoomId
+    const targetRoomId = roomId || selectedRoomId;
+    
+    if (!targetRoomId || !currentFloorPlan) {
+      console.warn('Cannot duplicate: No room selected or floorPlan not available', {
+        targetRoomId,
+        selectedRoomId,
+        hasFloorPlan: !!currentFloorPlan,
+      });
       return;
     }
+    
+    console.log('Duplicating room:', targetRoomId);
+    
     // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
-    const duplicatedRoom = currentFloorPlan.duplicateRoom(selectedRoomId, {
+    const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {
       x: 0.5,  // 0.5 meters (50 cm) to the right
       y: 0.5,  // 0.5 meters (50 cm) up
       z: 0,
     });
 
     if (duplicatedRoom) {
-      
+      console.log('Room duplicated successfully:', {
+        originalId: targetRoomId,
+        newId: duplicatedRoom.id,
+        newName: duplicatedRoom.name,
+      });
       
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       
@@ -1152,14 +1168,16 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current?.render(true);
-      
+    } else {
+      console.error('Failed to duplicate room:', targetRoomId);
     }
   };
 
-  // [ADD] Context menu action handlers using specific roomId
+  // Updated: 2025-11-21 - Context menu action handlers using specific roomId
   const handleCtxDuplicate = (roomId: string) => {
+    // Truyền roomId trực tiếp vào handleDuplicate để tránh vấn đề với async state update
     setSelectedRoomId(roomId);
-    handleDuplicate();
+    handleDuplicate(roomId);
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -1658,7 +1676,7 @@ const Page2D = () => {
                           ? 'hover:bg-[#D1DBF0]' 
                           : 'opacity-50 cursor-not-allowed'
                       )}
-                      onClick={handleDuplicate}
+                      onClick={() => handleDuplicate()}
                     >
                       <Copy className='size-4' />
                     </div>
