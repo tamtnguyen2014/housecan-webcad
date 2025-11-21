@@ -23,6 +23,41 @@ export interface DuplicateOffset {
   z?: number;
 }
 
+/**
+ * Updated: 2025-11-21 - Helper function để convert cloudfront URL sang local URL
+ * Tránh lỗi CORS khi duplicate
+ */
+function convertCloudfrontToLocalUrl(imagePath: string | undefined): string | undefined {
+  if (!imagePath || !imagePath.includes('cloudfront.net')) {
+    return imagePath;
+  }
+
+  // Extract filename từ cloudfront URL
+  const filename = imagePath.split('/').pop();
+  if (!filename) {
+    return imagePath;
+  }
+
+  // Extract ID từ filename (format: {id}_fitting.svg hoặc {id}_stair.svg)
+  const idMatch = filename.match(/^(\d+)_/);
+  if (!idMatch) {
+    return imagePath;
+  }
+
+  // Extract category từ filename
+  let categoryName = 'fittings'; // default
+  if (filename.includes('_fitting')) {
+    categoryName = 'fittings';
+  } else if (filename.includes('_stair')) {
+    categoryName = 'stairs';
+  } else if (filename.includes('equipment')) {
+    categoryName = 'equipments';
+  }
+
+  // Convert sang local URL format: /Icon/master_icon/{category}/{filename}
+  return `/Icon/master_icon/${categoryName}/${filename}`;
+}
+
 export interface DuplicateResult<T> {
   clonedItem: T;
   newId: string;
@@ -368,6 +403,7 @@ export function calculateRoomOffset(
  * Duplicate Opening (Door/Window) - Tạo bản sao của cửa/cửa sổ
  * Sử dụng trong OpeningRenderer.ts
  */
+// Updated: 2025-11-21 - Đảm bảo imagePath được copy khi duplicate
 export function duplicateOpening(
   original: any,
   offset?: DuplicateOffset
@@ -377,10 +413,17 @@ export function duplicateOpening(
 
   const newId = generateDuplicateId(original.id || original.identifier);
 
+  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
+  const originalImagePath = original.imagePath || original.image_path;
+  const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
+
   const clone: RawOpening = {
     ...original,
     id: newId,
     identifier: newId,
+    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
+    imagePath: convertedImagePath,
+    image_path: convertedImagePath,
   } as RawOpening;
 
   // Offset position for clones
@@ -419,7 +462,7 @@ export function duplicateOpening(
 // ============= DUPLICATE STAIR =============
 
 /**
- * Duplicate Stair - Tạo bản sao của cầu thang
+ * Updated: 2025-11-21 - Duplicate Stair - Tạo bản sao của cầu thang
  * Sử dụng trong FurnitureRenderer.ts
  */
 export function duplicateStair(
@@ -431,10 +474,17 @@ export function duplicateStair(
 
   const newId = generateDuplicateId(original.id || original.identifier);
 
+  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
+  const originalImagePath = original.imagePath || original.image_path;
+  const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
+
   const clone = {
     ...original,
     id: newId,
     identifier: newId,
+    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
+    imagePath: convertedImagePath,
+    image_path: convertedImagePath,
     // Offset position for clones
     x: (original.x || 0) + duplicateOffset.x,
     y: (original.y || 0) + duplicateOffset.y,
@@ -450,7 +500,7 @@ export function duplicateStair(
 // ============= DUPLICATE EQUIPMENT (BIM/PILLAR/WALL) =============
 
 /**
- * Duplicate Equipment (BIM/Pillar/Wall) - Tạo bản sao của dầm/cột/tường
+ * Updated: 2025-11-21 - Duplicate Equipment (BIM/Pillar/Wall) - Tạo bản sao của dầm/cột/tường
  * Sử dụng trong FurnitureRenderer.ts
  */
 export function duplicateEquipment(
@@ -462,10 +512,17 @@ export function duplicateEquipment(
 
   const newId = generateDuplicateId(original.id || original.identifier);
 
+  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
+  const originalImagePath = original.imagePath || original.image_path;
+  const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
+
   const clone = {
     ...original,
     id: newId,
     identifier: newId,
+    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
+    imagePath: convertedImagePath,
+    image_path: convertedImagePath,
     // Offset position for clones
     x: (original.x || 0) + duplicateOffset.x,
     y: (original.y || 0) + duplicateOffset.y,
@@ -481,7 +538,7 @@ export function duplicateEquipment(
 // ============= DUPLICATE DOOR FROM FURNITURE RENDERER =============
 
 /**
- * Duplicate Door from FurnitureRenderer - Tạo bản sao cửa được render qua FurnitureRenderer
+ * Updated: 2025-11-21 - Duplicate Door from FurnitureRenderer - Tạo bản sao cửa được render qua FurnitureRenderer
  * Có xử lý đặc biệt cho width/height từ Konva
  * Sử dụng trong FurnitureRenderer.ts
  */
@@ -515,10 +572,17 @@ export function duplicateDoorFromFurniture(
 
   const newId = generateDuplicateId(original.id || original.identifier);
 
+  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
+  const originalImagePath = original.imagePath || original.image_path;
+  const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
+
   const clone = {
     ...original,
     id: newId,
     identifier: newId,
+    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
+    imagePath: convertedImagePath,
+    image_path: convertedImagePath,
     width: currentWidth,
     height: currentHeight,
     // Update dimensions array if it exists
