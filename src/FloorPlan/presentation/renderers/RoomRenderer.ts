@@ -596,6 +596,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (this.selectedIds.size > 0) {
       this.selectedIds.forEach((roomId) => this._removeHighlight(roomId));
       this.selectedIds.clear();
+      this._destroyTransformer();
       this.eventBus.emit('room-selection-changed', []);
       this.konvaGroup.getLayer()?.batchDraw();
     }
