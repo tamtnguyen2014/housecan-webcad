@@ -96,73 +96,190 @@ export function duplicateRoomData(
     room.updateDisplayPolygon();
   }
 
+  // Helper function để apply offset vào transform matrix
+  const applyOffsetToTransform = (transform: any): number[] => {
+    const transformArray = Array.isArray(transform)
+      ? [...transform]
+      : transform.toArray
+        ? transform.toArray()
+        : new THREE.Matrix4().identity().toArray();
+    
+    if (transformArray.length >= 16) {
+      // Apply offset to translation components (index 12 = x, index 14 = z/y)
+      transformArray[12] = (transformArray[12] || 0) + offset.x;
+      transformArray[14] = (transformArray[14] || 0) + offset.y;
+    }
+    
+    return transformArray;
+  };
+
+  // Helper function để convert Wall object sang raw data format
+  const convertWallToRawData = (wall: any): any => {
+    // Lấy transform array từ Matrix4 hoặc array
+    const transformArray = Array.isArray(wall.transform)
+      ? [...wall.transform]
+      : wall.transform?.toArray
+        ? wall.transform.toArray()
+        : new THREE.Matrix4().identity().toArray();
+
+    // Apply offset
+    const offsetTransform = applyOffsetToTransform(transformArray);
+
+    // Lấy category từ Wall object (có thể là string hoặc object)
+    let category: any;
+    if (typeof wall.category === 'string') {
+      category = { [wall.category]: {} };
+    } else if (wall.category && typeof wall.category === 'object') {
+      category = { ...wall.category };
+    } else {
+      category = { wall: {} };
+    }
+
+    // Lấy dimensions từ _rawDimensions hoặc từ length/thickness/height
+    let dimensions: number[];
+    if (wall._rawDimensions) {
+      dimensions = [
+        wall._rawDimensions.d1 || wall.length || 0,
+        wall._rawDimensions.d2 || wall.thickness || 0,
+        wall._rawDimensions.d3 || wall.height || 0,
+      ];
+    } else {
+      dimensions = [
+        wall.length || 0,
+        wall.thickness || 0,
+        wall.height || 0,
+      ];
+    }
+
+    // Tạo raw data format
+    // Không copy centerPoint, startPoint, endPoint vì chúng là world coordinates
+    // Wall constructor sẽ tính lại từ transform mới (đã được offset)
+    // Điều này đảm bảo startPoint và endPoint khớp với transform mới
+    return {
+      identifier: uuidv4(),
+      category: category,
+      story: wall.story || 'default',
+      parentIdentifier: undefined, // Sẽ được set sau khi tạo room
+      transform: offsetTransform,
+      dimensions: dimensions,
+      material: wall.material || 'drywall',
+      isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+      isDeleted: wall.isDeleted !== undefined ? wall.isDeleted : false,
+      // KHÔNG copy centerPoint, startPoint, endPoint
+      // Wall constructor sẽ tính lại từ transform mới (đã được offset)
+      // Điều này đảm bảo các điểm khớp với transform mới và walls sẽ di chuyển theo room
+    };
+  };
+
+  // Helper function để convert element (door, window, opening, furniture) sang raw data format
+  const convertElementToRawData = (element: any, defaultCategory: string): any => {
+    const transformArray = Array.isArray(element.transform)
+      ? [...element.transform]
+      : element.transform?.toArray
+        ? element.transform.toArray()
+        : new THREE.Matrix4().identity().toArray();
+
+    const offsetTransform = applyOffsetToTransform(transformArray);
+
+    let category: any;
+    if (typeof element.category === 'string') {
+      category = { [element.category]: {} };
+    } else if (element.category && typeof element.category === 'object') {
+      category = { ...element.category };
+    } else {
+      category = { [defaultCategory]: {} };
+    }
+
+    let dimensions: number[];
+    if (element._rawDimensions) {
+      dimensions = [
+        element._rawDimensions.d1 || 0,
+        element._rawDimensions.d2 || 0,
+        element._rawDimensions.d3 || 0,
+      ];
+    } else if (element.dimensions) {
+      dimensions = [...element.dimensions];
+    } else {
+      dimensions = [0, 0, 0];
+    }
+
+    return {
+      identifier: uuidv4(),
+      category: category,
+      story: element.story || 'default',
+      parentIdentifier: undefined,
+      transform: offsetTransform,
+      dimensions: dimensions,
+      // Copy các thuộc tính khác nếu có
+      ...(element.material && { material: element.material }),
+      ...(element.imagePath && { imagePath: element.imagePath }),
+      ...(element.name && { name: element.name }),
+      ...(element.x !== undefined && { x: element.x }),
+      ...(element.y !== undefined && { y: element.y }),
+      ...(element.stairType && { stairType: element.stairType }),
+    };
+  };
+
   // Tạo dữ liệu mới cho phòng được duplicate
   const duplicatedData: any = {
-    walls: (room.walls || []).map((wall: any) => ({
-      ...wall,
-      id: uuidv4(),
-      transform: Array.isArray(wall.transform)
-        ? [...wall.transform]
-        : wall.transform.toArray(),
-    })),
-    doors: (room.doors || []).map((door: any) => ({
-      ...door,
-      id: uuidv4(),
-      transform: Array.isArray(door.transform)
-        ? [...door.transform]
-        : door.transform.toArray(),
-    })),
-    windows: (room.windows || []).map((window: any) => ({
-      ...window,
-      id: uuidv4(),
-      transform: Array.isArray(window.transform)
-        ? [...window.transform]
-        : window.transform.toArray(),
-    })),
-    openings: (room.openings || []).map((opening: any) => ({
-      ...opening,
-      id: uuidv4(),
-      transform: Array.isArray(opening.transform)
-        ? [...opening.transform]
-        : opening.transform.toArray(),
-    })),
-    objects: (room.furniture || []).map((furniture: any) => ({
-      ...furniture,
-      id: uuidv4(),
-      transform: Array.isArray(furniture.transform)
-        ? [...furniture.transform]
-        : furniture.transform.toArray(),
-    })),
+    walls: (room.walls || []).map((wall: any) => convertWallToRawData(wall)),
+    doors: (room.doors || []).map((door: any) => convertElementToRawData(door, 'door')),
+    windows: (room.windows || []).map((window: any) => convertElementToRawData(window, 'window')),
+    openings: (room.openings || []).map((opening: any) => convertElementToRawData(opening, 'opening')),
+    objects: (room.furniture || []).map((furniture: any) => convertElementToRawData(furniture, 'furniture')),
     floors: (room.floors || []).map((floor: any) => {
-      // Sử dụng displayPolygon hiện tại để copy chính xác hình dạng đã được modify
-      const currentPolygon =
-        room.displayPolygon && room.displayPolygon.length > 0
-          ? room.displayPolygon
-          : floor.get2DPolygon
-            ? floor.get2DPolygon()
-            : [];
+      // Lấy polygonCorners gốc (local coordinates) - không offset vì sẽ được transform bởi transform matrix
+      // polygonCorners là local coordinates, sẽ được transform bởi transform matrix khi render
+      let polygonCorners: [number, number, number][] = [];
+      
+      // Ưu tiên lấy từ polygonCorners trực tiếp (local coordinates)
+      if (floor.polygonCorners && Array.isArray(floor.polygonCorners) && floor.polygonCorners.length > 0) {
+        // Copy polygonCorners gốc (local coordinates) - không offset
+        polygonCorners = floor.polygonCorners.map((p: any) => {
+          if (Array.isArray(p) && p.length >= 2) {
+            return [p[0], p[1], p[2] || 0] as [number, number, number];
+          }
+          return [0, 0, 0] as [number, number, number];
+        });
+      } else if (floor.get2DPolygon && typeof floor.get2DPolygon === 'function') {
+        // Nếu không có polygonCorners, lấy từ get2DPolygon (local coordinates)
+        // get2DPolygon() trả về local coordinates từ polygonCorners
+        const localPolygon = floor.get2DPolygon();
+        if (localPolygon && Array.isArray(localPolygon) && localPolygon.length > 0) {
+          polygonCorners = localPolygon.map((p: any) => [
+            typeof p.x === 'number' ? p.x : (Array.isArray(p) ? p[0] : 0),
+            typeof p.y === 'number' ? p.y : (Array.isArray(p) ? p[1] : 0),
+            0,
+          ] as [number, number, number]);
+        }
+      }
 
-      // Chuyển đổi từ Vector2[] sang polygonCorners format [x, y, z][]
-      const newPolygonCorners: [number, number, number][] = currentPolygon.map(
-        (point: any) => [
-          (typeof point.x === 'number' ? point.x : point[0]) + offset.x,
-          (typeof point.y === 'number' ? point.y : point[1]) + offset.y,
-          offset.z || 0,
-        ]
-      );
+      // Nếu vẫn không có polygonCorners, log warning
+      if (polygonCorners.length === 0) {
+        console.warn(`[duplicateRoomData] No polygonCorners found for floor in room "${room.name}"`);
+      }
 
       // Update the transform matrix to include the offset
+      // Chỉ offset transform, không offset polygonCorners (vì polygonCorners là local coordinates)
       const transformArray = Array.isArray(floor.transform)
         ? [...floor.transform]
-        : floor.transform.toArray();
+        : floor.transform?.toArray
+          ? floor.transform.toArray()
+          : new THREE.Matrix4().identity().toArray();
+      
+      // Apply offset to translation components (index 12 = x, index 14 = z/y)
       transformArray[12] = (transformArray[12] || 0) + offset.x;
       transformArray[14] = (transformArray[14] || 0) + offset.y;
 
       return {
         ...floor,
-        id: uuidv4(),
-        polygonCorners: newPolygonCorners,
-        transform: transformArray,
+        identifier: uuidv4(),
+        polygonCorners: polygonCorners, // Giữ nguyên local coordinates (không offset)
+        transform: transformArray, // Transform đã được offset
+        // Đảm bảo các thuộc tính cần thiết được copy
+        category: floor.category || { floor: {} },
+        story: floor.story || 'default',
+        dimensions: floor.dimensions || [0, 0, 0],
       };
     }),
     sections: [

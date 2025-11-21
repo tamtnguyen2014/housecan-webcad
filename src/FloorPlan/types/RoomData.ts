@@ -31,7 +31,7 @@ export interface RoomData extends IBaseData {
   transform: number[];
   walls: Wall[];
   zIndex?: number;
-  
+
   areaSquareMeters?: number;
   meta: MetaData;
   spec_master_id: number;
