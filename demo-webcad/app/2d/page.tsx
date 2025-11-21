@@ -23,10 +23,10 @@ import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 
 import {ServiceAPI} from '../../../src/Services';
-import { Category } from './constants/DataEnum';
-import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem } from './constants/DataTypes';
+import { Category, StructureType } from './constants/DataEnum';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem } from './constants/DataTypes';
 import { RoomType } from '../../../src/FloorPlan/types';
-
+import { StructureKey } from '../../../src/Services/DataTypes/Category';
 // Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -289,6 +289,50 @@ const Page2D = () => {
       
       // Optionally select the new room
       setSelectedRoomId(newRoom.id);
+    };
+
+    // Handle structure (wall/pillar) creation
+    const handleStructureCreated = (payload: any) => {
+      console.log('[STRUCTURE] Structure created:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      const structureData = payload.structureData || payload.element || payload.wallData; // Support both new and old format
+      if (!structureData) return;
+      
+      // Check structure type using StructureKey enum
+      const structureId = structureData.id?.toString() || structureData.identifier?.toString() || '';
+      const structureIdNum = Number(structureId) || structureData.id || structureData.identifier;
+      const isPillar = 
+        structureId === StructureKey.PILLAR || 
+        structureIdNum === StructureKey["10022_structure"] ||
+        structureId.includes('pillar');
+      const isWall = 
+        structureId === StructureKey.WALL || 
+        structureIdNum === StructureKey["10023_structure"] ||
+        (!isPillar && structureId);
+      
+      console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
+      
+      if (isPillar) {
+        currentFloorPlan.addPillar(structureData);
+      } else {
+        currentFloorPlan.addStandaloneWall(structureData);
+      }
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      console.log('[STRUCTURE] Flattened data:', {
+        furniture: flattenedData.furniture?.length,
+        walls: flattenedData.walls?.length,
+        pillars: currentFloorPlan.pillars?.length,
+      });
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+      viewerRef.current.disableStructureDrawing();
     };
 
     // Handle furniture creation (unified for all furniture types)
@@ -803,6 +847,7 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('structure-created', handleStructureCreated);
     eventBus.on('facility-created', handleFacilityCreated);
     // eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
@@ -979,6 +1024,7 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
+      eventBus.off('structure-created', handleStructureCreated);
       eventBus.off('facility-created', handleFacilityCreated);
       // eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
@@ -1062,22 +1108,16 @@ const Page2D = () => {
     }
   };
 
-  // Handle door drawing from sidebar
-  // Unified handler for all furniture drawing (door, stair, equipment)
-  // const handleDrawEquipment = (
-  //   furnitureType: FurnitureType | null
-  // ) => {
-  //   console.log('Draw furniture:', furnitureType);
-  //   if (viewerRef.current) {
-  //     if (furnitureType) {
-  //       // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-  //       viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
-  //     } else {
-  //       // Disable drawing mode when deselected
-  //       viewerRef.current.disableEquipmentDrawing();
-  //     }
-  //   }
-  // };
+  const handleDrawStructure = (structureItem: StructureItem | null) => {
+    console.log('Draw structure:', structureItem);
+    if (viewerRef.current) {
+      if (structureItem) {
+          viewerRef.current.enableStructureDrawing(DrawMode.DRAG, structureItem);        
+      } else {
+        viewerRef.current.disableStructureDrawing();
+      }
+    }
+  };
 
   const handleDrawFacility = (facilityItem: FacilityItem | null) => {
     console.log('Draw facility:', facilityItem);
@@ -1271,6 +1311,7 @@ const Page2D = () => {
           sidebarData={sidebarData}
             onDrawRoom={handleDrawRoom} 
             onDrawFacility={handleDrawFacility}
+            onDrawStructure={handleDrawStructure}
         />
         <div className='relative h-[inherit]'>
           {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}

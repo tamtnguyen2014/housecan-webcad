@@ -12,6 +12,9 @@ import { FacilityType } from '../../types/FacilityType';
 import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
 import { StructureKey } from '../../../Services/DataTypes/Category';
 import { Point2D } from '../../utils/MathUtils';
+import { DragConfig } from './DragDrawingHelper';
+import { PointConfig } from './PointDrawingHelper';
+import { DrawMode } from '../helpers/RoomDrawHelper';
 // SVG parsing types
 export interface SVGViewBoxData {
   x: number;
@@ -1165,121 +1168,220 @@ export function createFacilityConfig(facilityType: FacilityType) {
   };
 }
 
-// export function createStairConfig(stairType: StairType) {
-//   // Use default dimensions if width/height not provided
-//   const defaultWidth = 200;
-//   const defaultHeight = 300;
+/**
+ * Create drag config for structure (wall/pillar) drawing
+ * Used by DragDrawingHelper
+ */
+export function createDragStructureConfig(structureType?: any): DragConfig {
+  return {
+    eventName: 'structure-drawn',
+    createDataCallback: ({ startPos, endPos }) => {
+      // Check structure type to determine if it's wall or pillar
+      const structureId = structureType?.id?.toString() || structureType?.type?.toString() || '';
+      const isWall = structureId === StructureKey.WALL || structureId === '10023';
+      const isPillar = structureId === StructureKey.PILLAR || structureId === '10022';
+      
+      let structureData;
+      if (isWall) {
+        // For wall, create a line between 2 points
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log('[STRUCTURE PREVIEW] Wall - startPos:', startPos, 'endPos:', endPos, 'wallData:', structureData);
+      } else if (isPillar) {
+        // For pillar, create a square/rectangle from 2 points
+        structureData = convertToPillarData(startPos, endPos, structureType);
+        console.log('[STRUCTURE PREVIEW] Pillar - startPos:', startPos, 'endPos:', endPos, 'pillarData:', structureData);
+      } else {
+        // Default to wall if type is unknown
+        console.warn('[STRUCTURE] Unknown structure type, defaulting to wall. structureType:', structureType);
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
+
+      return {
+        mode: DrawMode.DRAG,
+        structureData: structureData,
+        element: structureData,
+      };
+    },
+  };
+}
+
+/**
+ * Create point config for structure (wall/pillar) drawing
+ * Used by PointDrawingHelper
+ */
+export function createPointStructureConfig(structureType?: any): PointConfig {
+  // Check structure type to determine minPoints
+  const structureId = structureType?.id?.toString() || structureType?.type?.toString() || '';
+  const isWall = structureId === StructureKey.WALL || structureId === '10023';
+  const isPillar = structureId === StructureKey.PILLAR || structureId === '10022';
   
-//   return {
-//     type: 'stair' as const,
-//     name: stairType.name,
-//     imagePath: stairType.imagePath,
-//     width: stairType.width || defaultWidth,
-//     height: stairType.height || defaultHeight,
-//     createDataCallback: (pos: Point) => ({
-//       identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-//       name: stairType.name,
-//       type: 'stair',
-//       x: pos.x,
-//       y: pos.y,
-//       width: stairType.width || defaultWidth,
-//       height: stairType.height || defaultHeight,
-//       imagePath: stairType.imagePath,
-//       transform: new (THREE as any).Matrix4()
-//         .setPosition(pos.x, 0, pos.y)
-//         .toArray(),
-//     }),
-//   };
-// }
+  // Wall needs 2 points, pillar can use 1 or 2 points
+  const minPoints = isPillar ? 1 : 2;
+  
+  return {
+    minPoints,
+    eventName: 'structure-drawn',
+    createDataCallback: (points: Point[]) => {
+      if (points.length < minPoints) {
+        console.warn(`[STRUCTURE] Need at least ${minPoints} point(s) for ${isPillar ? 'pillar' : 'wall'}`);
+        return null;
+      }
+      
+      let structureData;
+      if (isWall) {
+        // For wall, use first 2 points
+        const startPos = points[0];
+        const endPos = points[1];
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log('[STRUCTURE PREVIEW POINT] Wall - points:', points, 'wallData:', structureData);
+      } else if (isPillar) {
+        // For pillar, if 1 point use it as center, if 2 points create rectangle
+        if (points.length === 1) {
+          structureData = convertToPillarDataFromPoint(points[0], structureType);
+        } else {
+          structureData = convertToPillarData(points[0], points[1], structureType);
+        }
+        console.log('[STRUCTURE PREVIEW POINT] Pillar - points:', points, 'pillarData:', structureData);
+      } else {
+        // Default to wall if type is unknown
+        console.warn('[STRUCTURE] Unknown structure type, defaulting to wall. structureType:', structureType);
+        const startPos = points[0];
+        const endPos = points[1] || points[0]; // Fallback to same point if only 1 point
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
 
-// export function createDoorConfig(doorType: FittingType) {
-//   // Use provided width/height if available, otherwise use default dimensions
-//   const width = doorType.width || getDoorDimensions(doorType).width;
-//   const height = doorType.height || getDoorDimensions(doorType).height;
-//   const thickness = doorType.thickness || 10;
-//   return {
-//     type: 'door' as const,
-//     name: doorType.name,
-//     width,
-//     height,
-//     thickness,
-//     imagePath: doorType.imagePath,
-//     createDataCallback: (pos: Point) => ({
-//       identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-//       name: doorType.name,
-//       type: 'door', // Changed from 'opening' to 'door' for consistency
-//       dimensions: [width, thickness, height],
-//       imagePath: doorType.imagePath,
-//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-//       x: pos.x,
-//       y: pos.y,
-//       category: { opening: { isOpen: false, swingAngle: 0 } },
-//       story: '0',
-//       parentIdentifier: null,
-//     }),
-//   };
-// }
+      return {
+        mode: DrawMode.POINT,
+        structureData: structureData,
+        element: structureData,
+      };
+    },
+  };
+}
 
-// export function createBimConfig(bimType: EquipmentType) {
-//   const width = bimType.width || 200;
-//   const height = bimType.height || 40;
-//   return {
-//     type: 'bim' as const,
-//     name: bimType.key,
-//     width,
-//     height,
-//     createDataCallback: (pos: Point) => ({
-//       identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-//       name: bimType.key,
-//       type: 'bim',
-//       width,
-//       height,
-//       x: pos.x,
-//       y: pos.y,
-//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-//     }),
-//   };
-// }
+/**
+ * Convert two points to wall data
+ */
+function convertToWallData(startPos: Point, endPos: Point, structureType?: any): any {
+  // Calculate wall center
+  const centerX = (startPos.x + endPos.x) / 2;
+  const centerY = (startPos.y + endPos.y) / 2;
 
-// export function createPillarConfig(pillarType: EquipmentType) {
-//   const size = pillarType.size || 50;
-//   return {
-//     type: 'pillar' as const,
-//     name: pillarType.key,
-//     size,
-//     width: size,
-//     height: size,
-//     createDataCallback: (pos: Point) => ({
-//       identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-//       name: pillarType.key,
-//       type: 'pillar',
-//       size,
-//       x: pos.x,
-//       y: pos.y,
-//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-//     }),
-//   };
-// }
+  // Calculate wall length
+  const length = Math.sqrt((endPos.x - startPos.x) ** 2 + (endPos.y - startPos.y) ** 2);
 
-// export function createWallConfig(wallType: EquipmentType): any {
-//   const width = wallType.width || 400;
-//   const thickness = wallType.thickness || 10;
-//   return {
-//     type: 'wall' as const,
-//     name: wallType.key,
-//     width: width,
-//     height: thickness, // For PlaceableConfig compatibility
-//     createDataCallback: (pos: Point) => ({
-//       identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-//       name: wallType.key,
-//       type: 'wall',
-//       dimensions: [width, thickness, 3000],
-//       x: pos.x,
-//       y: pos.y,
-//       transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-//     }),
-//   };
-// }
+  // Calculate rotation angle
+  const angle = -Math.atan2(endPos.y - startPos.y, endPos.x - startPos.x);
+
+  // Create wall transform
+  const wallTransform = new THREE.Matrix4();
+  wallTransform.makeRotationY(angle);
+  wallTransform.setPosition(centerX, 0, -centerY);
+
+  const wallTransformArray = new Array(16);
+  wallTransform.toArray(wallTransformArray);
+
+  // Get wall dimensions from structureType or use defaults
+  const thickness = structureType?.thickness || 10;
+  const height = structureType?.height || 3000;
+
+  return {
+    identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Wall',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: wallTransformArray,
+    dimensions: [length, height, thickness], // [length, height, thickness]
+    x: centerX,
+    y: centerY,
+    width: length,
+    height: thickness,
+    imagePath: structureType?.imagePath,
+  };
+}
+
+/**
+ * Convert two points to pillar data (square/rectangle)
+ */
+function convertToPillarData(startPos: Point, endPos: Point, structureType?: any): any {
+  // Calculate rectangle dimensions from 2 points
+  const width = Math.abs(endPos.x - startPos.x);
+  const height = Math.abs(endPos.y - startPos.y);
+  
+  // Use the larger dimension for square, or use provided width/height
+  const size = Math.max(width, height) || structureType?.width || structureType?.height || 100;
+  const finalSize = size > 0 ? size : 100;
+  
+  // Calculate center (midpoint of the two points)
+  const centerX = (startPos.x + endPos.x) / 2;
+  const centerY = (startPos.y + endPos.y) / 2;
+
+  // Create pillar transform (no rotation, just position)
+  const pillarTransform = new THREE.Matrix4();
+  pillarTransform.setPosition(centerX, 0, -centerY);
+
+  const pillarTransformArray = new Array(16);
+  pillarTransform.toArray(pillarTransformArray);
+
+  // Get pillar dimensions from structureType or use defaults
+  const pillarHeight = structureType?.height || 3000;
+
+  return {
+    identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Pillar',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: pillarTransformArray,
+    dimensions: [finalSize, pillarHeight, finalSize], // [width, height, depth] - square pillar
+    x: centerX,
+    y: centerY,
+    width: finalSize,
+    height: finalSize,
+    size: finalSize,
+    imagePath: structureType?.imagePath,
+  };
+}
+
+/**
+ * Convert single point to pillar data (square at point location)
+ */
+function convertToPillarDataFromPoint(centerPos: Point, structureType?: any): any {
+  // Use provided width/height or default size
+  const size = structureType?.width || structureType?.height || 100;
+
+  // Create pillar transform (no rotation, just position)
+  const pillarTransform = new THREE.Matrix4();
+  pillarTransform.setPosition(centerPos.x, 0, -centerPos.y);
+
+  const pillarTransformArray = new Array(16);
+  pillarTransform.toArray(pillarTransformArray);
+
+  // Get pillar dimensions from structureType or use defaults
+  const pillarHeight = structureType?.height || 3000;
+
+  return {
+    identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Pillar',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: pillarTransformArray,
+    dimensions: [size, pillarHeight, size], // [width, height, depth] - square pillar
+    x: centerPos.x,
+    y: centerPos.y,
+    width: size,
+    height: size,
+    size: size,
+    imagePath: structureType?.imagePath,
+  };
+}
+
+
 
 // ========= UNIFIED GROUP CREATOR =========
 

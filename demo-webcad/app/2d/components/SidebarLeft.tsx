@@ -9,19 +9,20 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem } from '../constants/DataTypes';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem } from '../constants/DataTypes';
 import { Category } from '../constants/DataEnum';
 
 interface SidebarLeftProps {
   sidebarData: Element<BaseItem>[];
   onDrawRoom?: (roomItem: RoomItem | null) => void;
+  onDrawStructure?: (structureItem: StructureItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftProps) => {
+const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
-  // const [selectedFurnitureItem, setSelectedFurnitureItem] = useState<FurnitureItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
+  const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
   const sidebarLeftData = sidebarData;
 
   const handleRoomClick = (roomItem: RoomItem) => {
@@ -30,6 +31,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
     const newRoomItem = selectedRoomItem?.id === roomItem.id ? null : roomItem;
     setSelectedRoomItem(newRoomItem);
     setSelectedFacilityItem(null); // Clear furniture selection
+    setSelectedStructureItem(null); // Clear structure selection
     // Always call callback to notify parent of state change (including deselection)
     if (onDrawRoom) {
       onDrawRoom(newRoomItem);
@@ -42,10 +44,22 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
     const newFacilityItem = selectedFacilityItem?.id === facilityItem.id ? null : facilityItem;
     setSelectedFacilityItem(newFacilityItem);
     setSelectedRoomItem(null); // Clear room selection
-    
+    setSelectedStructureItem(null); // Clear structure selection
     // Call callback to notify parent
     if (onDrawFacility) {
       onDrawFacility(newFacilityItem);
+    }
+  };
+
+  const handleStructureClick = (structureItem: StructureItem) => {
+    console.log('Structure clicked:', structureItem);
+    // Toggle: if already selected, deselect it
+    const newStructureItem = selectedStructureItem?.id === structureItem.id ? null : structureItem;
+    setSelectedStructureItem(newStructureItem);
+    setSelectedFacilityItem(null); // Clear facility selection
+    setSelectedRoomItem(null); // Clear room selection
+    if (onDrawStructure) {
+      onDrawStructure(newStructureItem);
     }
   };
 
@@ -132,9 +146,20 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
                           )}
                           variant='default'
                           onClick={() => {
-                            if (menu.category === Category.ROOM) {
-                              handleRoomClick(item as RoomItem);
+                            switch (menu.category) {
+                              case Category.ROOM:
+                                handleRoomClick(item as RoomItem);
+                                break;
+                              case Category.STRUCTURE:
+                                handleStructureClick(item as StructureItem);
+                                break;
+                              default:
+                                handleFacilityClick(item as FacilityItem);
+                                break;
                             }
+                            // if (menu.category === Category.ROOM) {
+                            //   handleRoomClick(item as RoomItem);
+                            // }
                             // } else if (menu.category === Category.FITTING) {
                             //   handleFacilityClick(item as FittingItem);
                             // } else if (menu.category === Category.STAIR) {
@@ -142,9 +167,9 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftPro
                             // } else if (menu.category === Category.EQUIPMENT) {                              
                             //   handleFacilityClick(item as FacilityItem);
                             // }
-                            else {
-                              handleFacilityClick(item as FacilityItem);
-                            }
+                            // else {
+                            //   handleFacilityClick(item as FacilityItem);
+                            // }
                           }}
                         >
                           <div className='flex flex-col items-center justify-center'>

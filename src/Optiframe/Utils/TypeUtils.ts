@@ -23,8 +23,6 @@ export function convertItemToType(item: BaseItem): EntityType {
                 category: Category.STRUCTURE,
                 type: structureItem.id.toString() as StructureKey,
                 name: structureItem.name_ja || structureItem.name_en,
-                width: structureItem.width,
-                height: structureItem.height,
                 imagePath: structureItem.file_url || '',
             } as StructureType;
         // case Category.FITTING:

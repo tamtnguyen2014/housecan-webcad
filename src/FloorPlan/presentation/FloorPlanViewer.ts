@@ -19,6 +19,10 @@ import {
   createDragRoomConfig,
   createPointRoomConfig,
 } from './helpers/RoomDrawHelper';
+import {
+  createDragStructureConfig,
+  createPointStructureConfig,
+} from './drawing/DrawingHelper';
 import { Opening } from '../domain/models/RoomElements';
 // Helpers for placeable unified flow
 import {
@@ -35,7 +39,7 @@ import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
-import { Category, FacilityItem, RoomItem } from '../../Services';
+import { Category, FacilityItem, RoomItem, StructureItem } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -117,6 +121,8 @@ export class FloorPlanViewer {
   private windowRenderer: WindowRenderer | null;
   private currentRoomDrawMode: DrawMode = DrawMode.NONE;
   private selectedRoomType: any = null;
+  private currentStructureDrawMode: DrawMode = DrawMode.NONE;
+  private selectedStructureType: any = null;
   private openingRenderer: OpeningRenderer | null;
   private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
@@ -1111,6 +1117,91 @@ export class FloorPlanViewer {
     // Re-enable room dragging
     this.roomRenderer?.enableRoomDragging();
   }
+
+  /**
+   * Enable structure (wall) drawing mode
+   * Similar to enableRoomDrawing, uses drag and point modes
+   */
+  public enableStructureDrawing(
+    mode: DrawMode = DrawMode.DRAG,
+    structureItem?: StructureItem
+  ): void {
+    if (!structureItem) return;
+    const structureType = TypeUtils.convertItemToType(structureItem);
+    console.log('[STRUCTURE] FloorPlanViewer: Enable Structure drawing mode', structureItem);
+    
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize structure drawing: stage/layers not ready');
+      return;
+    }
+
+    // Lazy initialize helpers
+    if (!this.dragHelper) {
+      this.dragHelper = new DragDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+    }
+
+    if (!this.pointHelper) {
+      this.pointHelper = new PointDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+    }
+
+    // Listen for structure drawn events (only once)
+    if (!this.eventBus.getListenerCount('structure-drawn')) {
+      this.eventBus.on('structure-drawn', (payload: any) => {
+        this.handleStructureDrawn(payload.element);
+      });
+    }
+
+    // Store structure type
+    this.selectedStructureType = structureType;
+
+    // Disable the other mode first
+    if (mode === DrawMode.DRAG) {
+      this.pointHelper?.disable();
+      this.dragHelper.enable(createDragStructureConfig(structureType));
+    } else if (mode === DrawMode.POINT) {
+      this.dragHelper?.disable();
+      this.pointHelper.enable(createPointStructureConfig(structureType));
+    }
+
+    this.currentStructureDrawMode = mode;
+
+    // Disable stage dragging and room dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+  }
+
+  /**
+   * Disable structure (wall) drawing mode
+   */
+  public disableStructureDrawing(): void {
+    this.currentStructureDrawMode = DrawMode.NONE;
+    this.dragHelper?.disable();
+    this.pointHelper?.disable();
+
+    // Re-enable stage dragging and room dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+
+    // Re-enable room dragging
+    this.roomRenderer?.enableRoomDragging();
+  }
  
   /**
    * Get furniture renderer instance
@@ -1160,6 +1251,14 @@ export class FloorPlanViewer {
     // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
     
     this.eventBus.emit('room-created', payload);
+  }
+
+  /**
+   * Handle structure (wall) drawn event
+   */
+  private handleStructureDrawn(payload: any): void {
+    console.log('[STRUCTURE] FloorPlanViewer: Handle structure drawn', payload);
+    this.eventBus.emit('structure-created', payload);
   }
 
   private handleStairCreated(payload: any): void {
@@ -1380,3 +1479,4 @@ export class FloorPlanViewer {
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components
 export { DrawMode };
 export type { CreatedRoomPayload };
+

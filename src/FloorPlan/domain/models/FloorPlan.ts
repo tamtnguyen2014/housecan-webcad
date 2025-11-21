@@ -731,8 +731,50 @@ export class FloorPlan {
   /**
    * Add a pillar to the floor plan
    */
+  /**
+   * Add a pillar to the floor plan
+   */
   addPillar(pillar: any): void {
-    this.pillars.push(pillar);
+    // If already an ArchitecturalElement, just add it
+    if (pillar instanceof ArchitecturalElement) {
+      this.pillars.push(pillar);
+      return;
+    }
+
+    // Raw data - convert to ArchitecturalElement first
+    const elementData: ElementData = {
+      identifier: pillar.identifier,
+      id: pillar.id,
+      name: pillar.name || pillar.identifier || 'pillar',
+      category:
+        typeof pillar.category === 'string'
+          ? { [pillar.category]: {} }
+          : pillar.category || { structure: {} },
+      story: pillar.story || '0',
+      parentIdentifier: pillar.parentIdentifier || null,
+      transform: Array.isArray(pillar.transform)
+        ? pillar.transform
+        : (pillar.transform?.toArray?.() ??
+          new THREE.Matrix4().identity().toArray()),
+      dimensions: pillar.dimensions || [
+        pillar.width || pillar.size || 100,
+        pillar.height || 3000,
+        pillar.width || pillar.size || 100,
+      ],
+      x: pillar.x,
+      y: pillar.y,
+      imagePath: pillar.imagePath,
+    };
+    const pillarElement = new ArchitecturalElement(elementData);
+    // Preserve additional properties (width/height/size, transform, etc.)
+    Object.assign(pillarElement, {
+      width: pillar.width || pillar.size || 100,
+      height: pillar.height || pillar.size || 100,
+      size: pillar.size || pillar.width || pillar.height || 100,
+      transform: pillarElement.transform ?? elementData.transform,
+      imagePath: pillar.imagePath,
+    });
+    this.pillars.push(pillarElement);
   }
 
   /**
@@ -929,39 +971,6 @@ export class FloorPlan {
         );
       }
     });
-
-    // Add standalone openings (doors, windows) to flattened data
-    // this.openings.forEach((opening: ArchitecturalElement) => {
-    //   if (!opening) {
-    //     console.warn('[FLOORPLAN] Opening is undefined, skipping');
-    //     return;
-    //   }
-
-    //   if (!opening.transform) {
-    //     console.warn('[FLOORPLAN] Opening has no transform:', opening);
-    //     return;
-    //   }
-
-    //   // Preserve x, y properties if they exist (user-drawn doors)
-    //   const openingData: any = {
-    //     ...opening,
-    //     transform: opening.transform,
-    //     id: opening.id || (opening as any).identifier,
-    //   };
-    //   if ((opening as any).imagePath) {
-    //     openingData.imagePath = (opening as any).imagePath;
-    //   }
-
-    //   // Check if this opening has x, y properties (from user drawing or drag)
-    //   if ((opening as any).x !== undefined) {
-    //     openingData.x = (opening as any).x;
-    //   }
-    //   if ((opening as any).y !== undefined) {
-    //     openingData.y = (opening as any).y;
-    //   }
-
-    //   flattenedData.openings.push(openingData);
-    // });
 
     // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {

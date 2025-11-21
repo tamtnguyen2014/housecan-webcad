@@ -46,7 +46,7 @@ export interface Element<T extends BaseItem> {
   export interface WindowItem extends FacilityItem {
     category: Category.WINDOW;
   };
-  export interface StructureItem extends FacilityItem {
+  export interface StructureItem extends BaseItem {
     category: Category.STRUCTURE;
     type: StructureKey;
   };
