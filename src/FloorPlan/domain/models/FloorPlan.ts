@@ -1040,8 +1040,43 @@ export class FloorPlan {
     });
 
     // Add standalone doors (openings) to furniture list for rendering
+    // Only add openings that are NOT already in any room (standalone openings)
+    // Create a Set of all opening IDs that are already in rooms to avoid duplicates
+    const openingsInRooms = new Set<string>();
+    this.rooms.forEach((room) => {
+      room.openings.forEach((roomOpening) => {
+        if (roomOpening.id) {
+          openingsInRooms.add(String(roomOpening.id));
+        }
+        if ((roomOpening as any).identifier) {
+          openingsInRooms.add(String((roomOpening as any).identifier));
+        }
+      });
+    });
+    
+    console.log('🔄 [FLOORPLAN] Standalone openings count:', this.openings.length);
+    console.log('🔄 [FLOORPLAN] Openings in rooms (Set):', Array.from(openingsInRooms));
+    
     this.openings.forEach((opening: ArchitecturalElement) => {
-      // Only add doors (openings with doorType) to furniture list      
+      const openingId = String(opening.id || (opening as any).identifier || '');
+      
+      // Skip if opening belongs to a room
+      // Check 1: parentIdentifier
+      if ((opening as any).parentIdentifier) {
+        console.log(`🔄 [FLOORPLAN] Skipping opening ${openingId} - has parentIdentifier:`, (opening as any).parentIdentifier);
+        return;
+      }
+      
+      // Check 2: opening might be in room.openings even without parentIdentifier set
+      // So check if this opening exists in any room's openings array using Set for O(1) lookup
+      if (openingId && openingsInRooms.has(openingId)) {
+        console.log(`🔄 [FLOORPLAN] Skipping opening ${openingId} - already in room.openings`);
+        return;
+      }
+      
+      console.log(`🔄 [FLOORPLAN] Adding standalone opening ${openingId} to furniture`);
+
+      // Only add standalone openings (doors) to furniture list      
       // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
       const dimensions =
         (opening as any).dimensions || (opening as any)._rawDimensions
@@ -1066,19 +1101,18 @@ export class FloorPlan {
         imagePath: (opening as any).imagePath,
       };
 
-        console.log('🔄 [FLOORPLAN] Adding door to furniture list:', {
-          id: doorData.id,
-          x: doorData.x,
-          y: doorData.y,
-          width: doorData.width,
-          transform: doorData.transform.slice(12, 15),
-          hasXY: doorData.x !== undefined && doorData.y !== undefined,
-          isJSONDoor: !doorData.x && !doorData.y,
-        });
+      console.log('🔄 [FLOORPLAN] Adding standalone door to furniture list:', {
+        id: doorData.id,
+        x: doorData.x,
+        y: doorData.y,
+        width: doorData.width,
+        transform: doorData.transform.slice(12, 15),
+        hasXY: doorData.x !== undefined && doorData.y !== undefined,
+        isJSONDoor: !doorData.x && !doorData.y,
+      });
 
-        flattenedData.furniture.push(doorData);
-      }
-    );
+      flattenedData.furniture.push(doorData);
+    });
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {
