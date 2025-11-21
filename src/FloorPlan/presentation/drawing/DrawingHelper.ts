@@ -10,11 +10,33 @@ import { WallData } from '../../domain/models/RoomElements';
 import { Category } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
 import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
-export interface StairType {
-  name: string;
-  imagePath?: string;
-  width?: number;
-  height?: number;
+import { StructureKey } from '../../../Services/DataTypes/Category';
+import { Point2D } from '../../utils/MathUtils';
+// SVG parsing types
+export interface SVGViewBoxData {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SVGRectData {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SVGData {
+  viewBox: SVGViewBoxData;
+  mainRect: SVGRectData;
+}
+
+export interface ImageNodeDimensions {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export const DOOR_DIMENSIONS = {
@@ -34,91 +56,6 @@ export function getDoorDimensions(doorType: FittingType): {
     width: doorType.width || DOOR_DIMENSIONS.default.width,
     height: doorType.height || DOOR_DIMENSIONS.default.height,
   };
-}
-
-function create_door_western_single_hinged_group(
-  group: Konva.Group,
-  width: number,
-  height: number,
-  strokeWidth: number
-): void {
-  // Create rect
-  const rect = new Konva.Rect({
-    x: -width / 2,
-    y: -height / 2,
-    width: width,
-    height: height,
-    fill: 'rgba(255,0,0,0.2)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'opening-rect',
-  });
-  group.add(rect);
-
-  // Single door: one arc
-  const doorArc = new Konva.Arc({
-    x: width - width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width,
-    angle: 90,
-    rotation: 180,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  rect.setAttr('arcRef', doorArc);
-  group.add(doorArc);
-}
-
-function create_door_western_double_hinged_group(
-  group: Konva.Group,
-  width: number,
-  height: number,
-  strokeWidth: number
-): void {
-  // Create rect
-  const rect = new Konva.Rect({
-    x: -width / 2,
-    y: -height / 2,
-    width: width,
-    height: height,
-    fill: 'rgba(255,0,0,0.2)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'opening-rect',
-  });
-  group.add(rect);
-
-  // Double door: two arcs
-  const doorArc1 = new Konva.Arc({
-    x: width - width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width / 2,
-    angle: 90,
-    rotation: 180,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  const doorArc2 = new Konva.Arc({
-    x: -width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width / 2,
-    angle: 270,
-    clockwise: true,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  rect.setAttr('arcRef1', doorArc1);
-  rect.setAttr('arcRef2', doorArc2);
-  group.add(doorArc1);
-  group.add(doorArc2);
 }
 export interface FittingGroupOptions {
   id: string;
@@ -184,83 +121,310 @@ export interface WallGroupOptions {
   attachNodeHandlers?: boolean;
 }
 
+/**
+ * Parse SVG text and extract viewBox and main_rect data
+ */
+export function parseSVGText(svgText: string, svgUrl?: string): SVGData | null {
+  if (!svgText) return null;
+  
+  console.log('[SVG] parseSVGText: SVG length', svgText.length);
+  console.log('[SVG] parseSVGText: SVG preview', svgText.substring(0, 500));
+
+  try {
+    const parser = new DOMParser();
+    const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+    console.log('[SVG] parseSVGText: SVG doc', svgDoc, svgUrl);
+    
+    const svgEl = svgDoc.documentElement;
+    console.log('[SVG] parseSVGText: Parsed SVG', {
+      svgEl: svgEl,
+      tagName: svgEl.tagName,
+      viewBox: svgEl.getAttribute('viewBox'),
+      width: svgEl.getAttribute('width'),
+      height: svgEl.getAttribute('height'),
+      childCount: svgEl.childNodes.length,
+    });
+
+    // Parse viewBox để lấy x, y, width và height
+    const viewBoxStr = svgEl.getAttribute('viewBox');
+    let viewBoxData: SVGViewBoxData | null = null;
+    
+    if (viewBoxStr) {
+      const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
+      if (viewBoxParts.length >= 4) {
+        // viewBox format: "x y width height"
+        viewBoxData = {
+          x: viewBoxParts[0],
+          y: viewBoxParts[1],
+          width: viewBoxParts[2],
+          height: viewBoxParts[3],
+        };
+      }
+    }
+
+    if (!viewBoxData) {
+      console.warn('[SVG] parseSVGText: No viewBox found in SVG');
+      return null;
+    }
+
+    // Tìm và lấy thông tin của tag <rect> với id là main_rect
+    const mainRect = svgDoc.getElementById('main_rect');
+    if (!mainRect) {
+      console.warn('[SVG] parseSVGText: main_rect element not found in SVG');
+      console.log('[SVG] parseSVGText: ViewBox only', {
+        viewBox: {
+          raw: viewBoxStr,
+          ...viewBoxData,
+        },
+      });
+      return null;
+    }
+
+    const rectX = mainRect.getAttribute('x');
+    const rectY = mainRect.getAttribute('y');
+    const rectWidth = mainRect.getAttribute('width');
+    const rectHeight = mainRect.getAttribute('height');
+
+    const mainRectData: SVGRectData = {
+      x: rectX ? parseFloat(rectX) : 0,
+      y: rectY ? parseFloat(rectY) : 0,
+      width: rectWidth ? parseFloat(rectWidth) : 0,
+      height: rectHeight ? parseFloat(rectHeight) : 0,
+    };
+
+    console.log('[SVG] parseSVGText: SVG Dimensions', {
+      viewBox: {
+        raw: viewBoxStr,
+        ...viewBoxData,
+      },
+      main_rect: {
+        ...mainRectData,
+      },
+    });
+
+    return {
+      viewBox: viewBoxData,
+      mainRect: mainRectData,
+    };
+  } catch (parseError) {
+    console.error('[SVG] parseSVGText: SVG parse error', parseError);
+    return null;
+  }
+}
+
+/**
+ * Update rect position in Konva group based on SVG data
+ */
+export function updateRectFromSVGData(
+  group: Konva.Group,
+  svgData: SVGData,
+  imageNodeDimensions: ImageNodeDimensions
+): boolean {
+  const { viewBox, mainRect } = svgData;
+  const { x: imageNodeX, y: imageNodeY, width: imageNodeWidth, height: imageNodeHeight } = imageNodeDimensions;
+
+  console.log('[SVG] updateRectFromSVGData: svgViewBoxData', viewBox);
+  console.log('[SVG] updateRectFromSVGData: svgMainRectData', mainRect);
+
+  // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
+  const scaleX = imageNodeWidth / viewBox.width;
+  const scaleY = imageNodeHeight / viewBox.height;
+
+  // Tính vị trí rect trong hệ tọa độ Konva
+  // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
+  const rectX = (mainRect.x - viewBox.x) * scaleX + imageNodeX;
+  const rectY = (mainRect.y - viewBox.y) * scaleY + imageNodeY;
+  const rectWidth = mainRect.width * scaleX;
+  const rectHeight = mainRect.height * scaleY;
+
+  console.log('[SVG] updateRectFromSVGData: Calculated rect position', {
+    scale: { x: scaleX, y: scaleY },
+    rect: {
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+    },
+  });
+
+  // Tạo hoặc cập nhật rect với vị trí đã tính
+  let rect = group.findOne('.opening-rect') as Konva.Rect | null;
+  console.log('[SVG] updateRectFromSVGData: rect', rect);
+  
+  if (!rect) {
+    rect = new Konva.Rect({
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+      stroke: '#9ca3af',
+      strokeWidth: 2,
+      listening: true,
+      name: 'opening-rect',
+    });
+    group.add(rect);
+  } else {
+    rect.setAttrs({
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+    });
+  }
+  
+  return true;
+}
+
+/**
+ * Load and parse SVG from URL, then update rect in group
+ */
+export function loadAndParseSVG(
+  svgUrl: string,
+  group: Konva.Group,
+  imageNodeDimensions: ImageNodeDimensions,
+  options: {
+    id: string;
+    category: Category;
+  }
+): void {
+  if (!svgUrl || !svgUrl.endsWith('.svg')) {
+    return;
+  }
+  
+  console.log('[SVG] loadAndParseSVG: Fetching SVG', svgUrl);
+  
+  fetch(svgUrl, {
+    mode: 'cors',
+    credentials: 'omit',
+  })
+    .then((response) => {
+      if (!response.ok) {
+        console.warn(
+          '[SVG] loadAndParseSVG: Failed to fetch SVG (CORS?), trying local URL:',
+          response.status,
+          response.statusText,
+          svgUrl
+        );
+        // Try local URL
+        const localUrl = getLocalImageUrl(options.id, options.category);
+        if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+          console.log('[SVG] loadAndParseSVG: Trying local URL', localUrl);
+          return fetch(localUrl, {
+            mode: 'cors',
+            credentials: 'omit',
+          });
+        }
+        return null;
+      }
+      return response;
+    })
+    .then((response) => {
+      if (!response) return null;
+      return response.text();
+    })
+    .then((svgText) => {
+      if (svgText) {
+        const svgData = parseSVGText(svgText, svgUrl);
+        if (svgData) {
+          const rectAdded = updateRectFromSVGData(group, svgData, imageNodeDimensions);
+          console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+          if (rectAdded) {
+            const layer = group.getLayer();
+            if (layer) {
+              layer.batchDraw();
+            }
+          }
+        }
+      } else {
+        // If still no response, try local URL directly
+        const localUrl = getLocalImageUrl(options.id, options.category);
+        if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+          console.log('[SVG] loadAndParseSVG: Fetching local SVG', localUrl);
+          fetch(localUrl, {
+            mode: 'cors',
+            credentials: 'omit',
+          })
+            .then((localResponse) => {
+              if (localResponse.ok) {
+                return localResponse.text();
+              }
+              return null;
+            })
+            .then((localSvgText) => {
+              if (localSvgText) {
+                const svgData = parseSVGText(localSvgText, localUrl);
+                if (svgData) {
+                  const rectAdded = updateRectFromSVGData(group, svgData, imageNodeDimensions);
+                  console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+                  if (rectAdded) {
+                    const layer = group.getLayer();
+                    if (layer) {
+                      layer.batchDraw();
+                    }
+                  }
+                }
+              }
+            })
+            .catch((localErr) => {
+              console.error('[SVG] loadAndParseSVG: Failed to fetch local SVG', localUrl, localErr);
+            });
+        }
+      }
+    })
+    .catch((err) => {
+      console.warn('[SVG] loadAndParseSVG: SVG fetch error (CORS?), trying local URL', svgUrl, err);
+      
+      // Try local URL as fallback
+      const localUrl = getLocalImageUrl(options.id, options.category);
+      if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+        console.log('[SVG] loadAndParseSVG: Fetching local SVG as fallback', localUrl);
+        fetch(localUrl, {
+          mode: 'cors',
+          credentials: 'omit',
+        })
+          .then((localResponse) => {
+            if (localResponse.ok) {
+              return localResponse.text();
+            }
+            return null;
+          })
+          .then((localSvgText) => {
+            if (localSvgText) {
+              const svgData = parseSVGText(localSvgText, localUrl);
+              if (svgData) {
+                const rectAdded = updateRectFromSVGData(group, svgData, imageNodeDimensions);
+                console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+                if (rectAdded) {
+                  const layer = group.getLayer();
+                  if (layer) {
+                    layer.batchDraw();
+                  }
+                }
+              }
+            }
+          })
+          .catch((localErr) => {
+            console.error('[SVG] loadAndParseSVG: Failed to fetch local SVG', localUrl, localErr);
+          });
+      }
+    });
+}
+
 export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions): Konva.Group { 
-  const { category, width, height, imagePath } = options;
+  const { category, width, height, imagePath, id } = options;
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
-    // Biến để lưu SVG data để dùng trong Konva.Image.fromURL callback
-    let svgViewBoxData: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    } | null = null;
-    let svgMainRectData: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    } | null = null;
-
     // Kích thước imageNode trong Konva (có thể thay đổi)
-    const imageNodeWidth = 200;
-    const imageNodeHeight = 100;
+    const imageNodeWidth = width;
+    const imageNodeHeight = height;
     const imageNodeX = -imageNodeWidth / 2;
     const imageNodeY = -imageNodeHeight / 2;
 
-    // Helper function để tính toán và cập nhật rect
-    const updateRectPosition = () => {
-      if (svgViewBoxData && svgMainRectData) {
-        console.log('[DOOR] createDoorGroup: svgViewBoxData', svgViewBoxData);
-        console.log('[DOOR] createDoorGroup: svgMainRectData', svgMainRectData);
-        // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
-        const scaleX = imageNodeWidth / svgViewBoxData.width;
-        const scaleY = imageNodeHeight / svgViewBoxData.height;
-
-        // Tính vị trí rect trong hệ tọa độ Konva
-        // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
-        const rectX =
-          (svgMainRectData.x - svgViewBoxData.x) * scaleX + imageNodeX;
-        const rectY =
-          (svgMainRectData.y - svgViewBoxData.y) * scaleY + imageNodeY;
-        const rectWidth = svgMainRectData.width * scaleX;
-        const rectHeight = svgMainRectData.height * scaleY;
-
-        console.log('[DOOR] createDoorGroup: Calculated rect position', {
-          scale: { x: scaleX, y: scaleY },
-          rect: {
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-          },
-        });
-
-        // Tạo hoặc cập nhật rect với vị trí đã tính
-        let rect = group.findOne('.opening-rect') as Konva.Rect | null;
-        if (!rect) {
-          rect = new Konva.Rect({
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-            stroke: '#9ca3af',
-            strokeWidth: 2,
-            listening: true,
-            name: 'opening-rect',
-          });
-          group.add(rect);
-        } else {
-          rect.setAttrs({
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-          });
-        }
-        return true;
-      }
-      return false;
+    const imageNodeDimensions: ImageNodeDimensions = {
+      x: imageNodeX,
+      y: imageNodeY,
+      width: imageNodeWidth,
+      height: imageNodeHeight,
     };
 
     const img = new Image();
@@ -275,201 +439,23 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
       });
       group.add(imageNode);
       console.log('[FITTING] addFittingGroup: Image loaded successfully', imagePath);
-      // updateRectPosition();
       const layer = group.getLayer();
       if (layer) {
         layer.batchDraw();
       }
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
-      if (imagePath.endsWith('.svg')) {
-        console.log('[FITTING] addFittingGroup: Fetching SVG after image load', imagePath);
-        
-        // Helper function to parse SVG
-        const parseSVG = (svgText: string) => {
-          if (!svgText) return;
-          console.log('[FITTING] addFittingGroup: SVG length', svgText.length);
-          console.log(
-            '[FITTING] addFittingGroup: SVG preview',
-            svgText.substring(0, 500)
-          );
-
-          try {
-            const parser = new DOMParser();
-            const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
-            console.log(
-              '[FITTING] addFittingGroup: SVG doc',
-              svgDoc,
-              imagePath
-            );
-            const svgEl = svgDoc.documentElement;
-            console.log('[FITTING] addFittingGroup: Parsed SVG', {
-              svgEl: svgEl,
-              tagName: svgEl.tagName,
-              viewBox: svgEl.getAttribute('viewBox'),
-              width: svgEl.getAttribute('width'),
-              height: svgEl.getAttribute('height'),
-              childCount: svgEl.childNodes.length,
-            });
-
-            // Parse viewBox để lấy x, y, width và height
-            const viewBoxStr = svgEl.getAttribute('viewBox');
-            if (viewBoxStr) {
-              const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
-              if (viewBoxParts.length >= 4) {
-                // viewBox format: "x y width height"
-                svgViewBoxData = {
-                  x: viewBoxParts[0],
-                  y: viewBoxParts[1],
-                  width: viewBoxParts[2],
-                  height: viewBoxParts[3],
-                };
-              }
-            }
-
-            // Tìm và lấy thông tin của tag <rect> với id là main_rect
-            const mainRect = svgDoc.getElementById('main_rect');
-            if (mainRect) {
-              console.log(
-                '[FITTING] addFittingGroup: mainRect',
-                imagePath
-              );
-              const rectX = mainRect.getAttribute('x');
-              const rectY = mainRect.getAttribute('y');
-              const rectWidth = mainRect.getAttribute('width');
-              const rectHeight = mainRect.getAttribute('height');
-
-              svgMainRectData = {
-                x: rectX ? parseFloat(rectX) : 0,
-                y: rectY ? parseFloat(rectY) : 0,
-                width: rectWidth ? parseFloat(rectWidth) : 0,
-                height: rectHeight ? parseFloat(rectHeight) : 0,
-              };
-
-              console.log('[FITTING] addFittingGroup: SVG Dimensions', {
-                viewBox: {
-                  raw: viewBoxStr,
-                  ...svgViewBoxData,
-                },
-                main_rect: {
-                  ...svgMainRectData,
-                },
-              });
-
-              // Cập nhật rect nếu imageNode đã load
-              updateRectPosition();
-            } else {
-              console.warn(
-                '[FITTING] addFittingGroup: main_rect element not found in SVG'
-              );
-              console.log('[FITTING] addFittingGroup: ViewBox only', {
-                viewBox: {
-                  raw: viewBoxStr,
-                  ...svgViewBoxData,
-                },
-              });
-            }
-          } catch (parseError) {
-            console.error(
-              '[FITTING] addFittingGroup: SVG parse error',
-              parseError
-            );
-          }
-        };
-
-        // Try to fetch SVG
-        fetch(imagePath, {
-          mode: 'cors',
-          credentials: 'omit',
-        })
-          .then((response) => {
-            if (!response.ok) {
-              console.warn(
-                '[FITTING] addFittingGroup: Failed to fetch SVG (CORS?), trying local URL:',
-                response.status,
-                response.statusText
-              );
-              // Try local URL
-              const localUrl = getLocalImageUrl(options.id, options.category);
-              if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
-                console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
-                return fetch(localUrl, {
-                  mode: 'cors',
-                  credentials: 'omit',
-                });
-              }
-              return null;
-            }
-            return response;
-          })
-          .then((response) => {
-            if (!response) return null;
-            return response.text();
-          })
-          .then((svgText) => {
-            if (svgText) {
-              parseSVG(svgText);
-            } else {
-              // If still no response, try local URL directly
-              const localUrl = getLocalImageUrl(options.id, options.category);
-              if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
-                console.log('[FITTING] addFittingGroup: Fetching local SVG', localUrl);
-                fetch(localUrl, {
-                  mode: 'cors',
-                  credentials: 'omit',
-                })
-                  .then((localResponse) => {
-                    if (localResponse.ok) {
-                      return localResponse.text();
-                    }
-                    return null;
-                  })
-                  .then((localSvgText) => {
-                    if (localSvgText) {
-                      parseSVG(localSvgText);
-                    }
-                  })
-                  .catch((localErr) => {
-                    console.error('[FITTING] addFittingGroup: Failed to fetch local SVG', localUrl, localErr);
-                  });
-              }
-            }
-          })
-          .catch((err) => {
-            console.warn('[FITTING] addFittingGroup: SVG fetch error (CORS?), trying local URL', imagePath, err);
-            
-            // Try local URL as fallback
-            const localUrl = getLocalImageUrl(options.id, options.category);
-            if (localUrl && localUrl !== imagePath && localUrl.endsWith('.svg')) {
-              console.log('[FITTING] addFittingGroup: Fetching local SVG as fallback', localUrl);
-              fetch(localUrl, {
-                mode: 'cors',
-                credentials: 'omit',
-              })
-                .then((localResponse) => {
-                  if (localResponse.ok) {
-                    return localResponse.text();
-                  }
-                  return null;
-                })
-                .then((localSvgText) => {
-                  if (localSvgText) {
-                    parseSVG(localSvgText);
-                  }
-                })
-                .catch((localErr) => {
-                  console.error('[FITTING] addFittingGroup: Failed to fetch local SVG', localUrl, localErr);
-                });
-            }
-          });
-      }
+      loadAndParseSVG(imagePath, group, imageNodeDimensions, {
+        id: id || '',
+        category,
+      });
     };
     img.onerror = (error) => {
       console.warn('[FITTING] addFittingGroup: Failed to load image (CORS?), trying local URL', imagePath, error);
       
       // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(options.id, options.category);
-      if (localUrl && localUrl !== imagePath) {
+      const localUrl = getLocalImageUrl(id || '', category);
+      if (localUrl && localUrl !== imagePath) {        
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
         fallbackImg.crossOrigin = 'anonymous';
@@ -483,11 +469,16 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
           });
           group.add(imageNode);
           console.log('[FITTING] addFittingGroup: Local image loaded successfully', localUrl);
-          updateRectPosition();
           const layer = group.getLayer();
           if (layer) {
             layer.batchDraw();
           }
+
+          // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
+          loadAndParseSVG(localUrl, group, imageNodeDimensions, {
+            id: id || '',
+            category,
+          });
         };
         fallbackImg.onerror = (fallbackError) => {
           console.error('[FITTING] addFittingGroup: Failed to load local image', localUrl, fallbackError);
@@ -515,7 +506,6 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
             verticalAlign: 'middle',
           });
           group.add(errorText);
-          updateRectPosition();
           const layer = group.getLayer();
           if (layer) {
             layer.batchDraw();
@@ -548,7 +538,6 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
           verticalAlign: 'middle',
         });
         group.add(errorText);
-        updateRectPosition();
         const layer = group.getLayer();
         if (layer) {
           layer.batchDraw();
@@ -556,7 +545,7 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
       }
     };
     img.src = imagePath;
-    updateRectPosition();
+    // updateRectPosition() will be called after SVG is parsed (line 360)
     // Konva.Image.fromURL(imagePath, (imageNode) => {
     //   group.add(imageNode);
     //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
@@ -571,6 +560,7 @@ export function addFittingGroup(group: Konva.Group, options: FittingGroupOptions
     //   const rectUpdated = updateRectPosition();
     // });
   } 
+  console.log('[FITTING] addFittingGroup: group', group);
   return group;
 }
 
@@ -970,22 +960,24 @@ export function addFacilityGroup(group: Konva.Group, options: FacilityGroupOptio
   return group;
 }
 
-export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const { x, y, width, thickness, scale, attachNodeHandlers = true } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'wall-group',
-    listening: true,
-  });
-
+export function createWallGroup(group: Konva.Group, options: FacilityGroupOptions): Konva.Group {
+  const { x, y, width, scale, attachNodeHandlers = true } = options;
+  const thickness = 10;
+  // const scaledX = scale ? x / scale : x;
+  // const scaledY = scale ? -y / scale : -y;
+  // const group = new Konva.Group({
+  //   x: scaledX,
+  //   y: scaledY,
+  //   scaleX: scale ? 1 / scale : 1,
+  //   scaleY: scale ? -1 / scale : 1,
+  //   name: 'wall-group',
+  //   listening: true,
+  // });
+  const startPoint: Point2D = { x: -width/2, y: 0 };
+  const endPoint: Point2D = { x: width/2, y: 0 };
   // Create wall line (horizontal by default)
   const wallLine = new Konva.Line({
-    points: [0, 0, width, 0],
+    points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
     stroke: '#4a5568',
     strokeWidth: thickness,
     lineCap: 'round',
@@ -998,8 +990,8 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
   // Add 2 nodes at ends
   const nodeRadius = 5;
   const startNode = new Konva.Circle({
-    x: 0,
-    y: 0,
+    x: startPoint.x,
+    y: startPoint.y,
     radius: nodeRadius,
     fill: '#ef4444',
     stroke: '#ffffff',
@@ -1009,8 +1001,8 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
     draggable: true,
   });
   const endNode = new Konva.Circle({
-    x: width,
-    y: 0,
+    x: endPoint.x,
+    y: endPoint.y,
     radius: nodeRadius,
     fill: '#ef4444',
     stroke: '#ffffff',
@@ -1335,6 +1327,11 @@ export function createGroup(options: {
   if (category === Category.FITTING){
     console.log('[FACILITY] createGroup: FITTING');
     return addFittingGroup(group, options);
+  }
+  else if (id === StructureKey.WALL){
+    console.log('[FACILITY] createGroup: STRUCTURE');
+    group.setAttr('name', 'wall-group');
+    return createWallGroup(group, options);    
   }
   else {
     console.log('[FACILITY] createGroup: NOT FITTING');

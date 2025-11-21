@@ -49,6 +49,7 @@ export interface WindowItem extends FacilityItem {
 };
 export interface StructureItem extends FacilityItem {
   category: Category.STRUCTURE;
+  type: string;
 };
 
 export interface ShapeItem extends BaseItem {

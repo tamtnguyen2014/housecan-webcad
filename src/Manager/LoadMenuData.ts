@@ -1,5 +1,5 @@
 // TODO: Fix import path; '@/Services' may not resolve correctly, update as needed
-import { Category } from '../Services';
+import { Category, ElectricalItem, WindowItem, EquipmentItem, FittingItem, StructureItem, VentilationItem, ObjectItem } from '../Services';
 import { BaseItem, RoomItem, ShapeItem, StairItem, Element} from '../Services';
 
 export class LoadMenuData {
@@ -67,6 +67,27 @@ export class LoadMenuData {
                 break;
             case Category.STAIR:
                 data = data as Element<StairItem>;
+                break;
+            case Category.STRUCTURE:
+                data = data as Element<StructureItem>;
+                break;
+            case Category.FITTING:
+                data = data as Element<FittingItem>;
+                break;
+            case Category.EQUIPMENT:
+                data = data as Element<EquipmentItem>;
+                break;
+            case Category.ELECTRICAL:
+                data = data as Element<ElectricalItem>;
+                break;
+            case Category.VENTILATION_EQUIPMENT:
+                data = data as Element<VentilationItem>;
+                break;
+            case Category.WINDOW:
+                data = data as Element<WindowItem>;
+                break;
+            case Category.OBJECT:
+                data = data as Element<ObjectItem>;
                 break;
             default:
                 break;

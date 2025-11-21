@@ -1,16 +1,22 @@
-<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M5.09766 275.523H12.2319" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M5.09766 244.281H12.2319" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M5.09766 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M12.2324 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M514.902 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M514.902 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M514.902 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M507.768 275.523V244.281" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M12.2324 275.523H507.768" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M12.2324 244.281H507.768" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M331.717 184.648V335.156" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M331.716 171.999C333.768 171.999 335.432 173.664 335.432 175.718C335.432 177.772 333.768 179.438 331.716 179.438C329.664 179.438 328 177.772 328 175.718C328 173.664 329.664 171.999 331.716 171.999Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M331.716 340.366C333.768 340.366 335.432 342.031 335.432 344.085C335.432 346.139 333.768 347.805 331.716 347.805C329.664 347.805 328 346.139 328 344.085C328 342.031 329.664 340.366 331.716 340.366Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
-<path d="M220 244L260 184L300 244" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<svg width="513" height="179" viewBox="0 0 513 179" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.59766 105.024H8.7319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 73.7822H8.7319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 105.024V73.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 105.024V73.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 105.024H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 73.7822H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 105.024V73.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.268 105.024V73.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 105.024H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 73.7822H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M328.217 14.1494V164.657" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M328.216 1.5C330.268 1.5 331.932 3.16501 331.932 5.21901C331.932 7.27301 330.268 8.93901 328.216 8.93901C326.164 8.93901 324.5 7.27301 324.5 5.21901C324.5 3.16501 326.164 1.5 328.216 1.5Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M328.216 169.867C330.268 169.867 331.932 171.532 331.932 173.586C331.932 175.64 330.268 177.306 328.216 177.306C326.164 177.306 324.5 175.64 324.5 173.586C324.5 171.532 326.164 169.867 328.216 169.867Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M216.5 73.501L256.5 13.501L296.5 73.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="1.5" y="73.501" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
 </svg>

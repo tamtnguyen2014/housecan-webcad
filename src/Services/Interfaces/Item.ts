@@ -1,4 +1,4 @@
-import { Category } from "../DataTypes/Category";
+import { Category, StructureKey } from "../DataTypes/Category";
 export interface Element<T extends BaseItem> {
     id: number;
     name_en: string,
@@ -48,6 +48,7 @@ export interface Element<T extends BaseItem> {
   };
   export interface StructureItem extends FacilityItem {
     category: Category.STRUCTURE;
+    type: StructureKey;
   };
   
   export interface ShapeItem extends BaseItem {

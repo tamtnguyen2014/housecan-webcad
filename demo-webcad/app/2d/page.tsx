@@ -42,6 +42,7 @@ import {
   DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
   DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
   DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+  DEFAULT_LEFT_SIDEBAR_WINDOW_DATA,
   DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
   DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
   DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
@@ -100,11 +101,10 @@ const Page2D = () => {
     DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
     DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
     DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+    DEFAULT_LEFT_SIDEBAR_WINDOW_DATA,
     DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
     DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
     DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
-    // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
-    // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
   ]);
 
 // Load menu data from API
@@ -317,6 +317,10 @@ const Page2D = () => {
         case Category.FITTING:
           console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
           currentFloorPlan.addOpening(facilityData);
+          break;
+        case Category.STRUCTURE:
+          console.log('[FACILITY] Adding structure (wall):', facilityData);
+          currentFloorPlan.addStandaloneWall(facilityData);
           break;
         case Category.EQUIPMENT:
           console.log('[FACILITY] Adding equipment:', facilityData);

@@ -286,18 +286,20 @@ export class FurnitureRenderer {
       case Category.STAIR:
         this.applyRotation(group, rotationDeg, 'stair');
         break;
+      case Category.STRUCTURE:
+        // Wall rotation - walls are typically horizontal by default
+        this.applyRotation(group, rotationDeg, 'wall');
+        break;
       // case furnitureData.id?.toString().startsWith(Category.bim):
       //   this.applyRotation(group, rotationDeg, 'bim');
       //   break;
       // case furnitureData.id?.toString().startsWith(Category.pillar):
       //   this.applyRotation(group, rotationDeg, 'pillar');
       //   break;
-      // case furnitureData.id?.toString().startsWith(Category.wall):
-      //   this.applyRotation(group, rotationDeg, 'wall');
-      //   break;
       default:
-        console.warn(`Unknown furniture type: ${furnitureData.id}`);
-        return;
+        console.warn(`Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`);
+        // Don't return, continue to add group
+        break;
     }
 
     // Set common attributes - same as room (no dragDistance, use Konva default ~3px)

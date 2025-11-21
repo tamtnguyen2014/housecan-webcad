@@ -11,7 +11,7 @@ export enum Category {
     OBJECT = "object",
 }
 
-export enum RoomType {
+export enum RoomKey {
     "10002_room" = 10002,
     "10003_room" = 10003,
     "10004_room" = 10004,
@@ -34,7 +34,7 @@ export enum RoomType {
     "10021_room" = 10021,
 }
 
-export enum StairType {
+export enum StairKey {
     "10025_stair" = 10025,
     "10026_stair" = 10026,
     "10027_stair" = 10027,
@@ -54,7 +54,7 @@ export enum StairType {
     "10041_stair" = 10041,
 }
 
-export enum FittingType {
+export enum FittingKey {
     "10043_fitting" = 10043,
     "10044_fitting" = 10044,
     "10045_fitting" = 10045,
@@ -95,7 +95,7 @@ export enum FittingType {
     "10080_fitting" = 10080,
 }
 
-export enum EquipmentType {
+export enum EquipmentKey {
     "10082_equipment" = 10082,
     "10083_equipment" = 10083,
     "10084_equipment" = 10084,
@@ -117,7 +117,7 @@ export enum EquipmentType {
     "10107_equipment" = 10107,
 }
 
-export enum ElectricalType {
+export enum ElectricalKey {
     "10108_electrical" = 10108,
     "10110_electrical" = 10110,
     "10111_electrical" = 10111,
@@ -141,14 +141,14 @@ export enum ElectricalType {
     "10132_electrical" = 10132,
 }
 
-export enum VentilationEquipmentType {
+export enum VentilationEquipmentKey {
     "10134_ventilation_equipment" = 10134,
     "10135_ventilation_equipment" = 10135,
     "10136_ventilation_equipment" = 10136,
     "10137_ventilation_equipment" = 10137,
 }
 
-export enum WindowType {
+export enum WindowKey {
     "10139_window" = 10139,
     "10140_window" = 10140,
     "10141_window" = 10141,
@@ -160,9 +160,11 @@ export enum WindowType {
     "10147_window" = 10147,
 }
 
-export enum StructureType {
+export enum StructureKey {
     "10022_structure" = 10022,
     "10023_structure" = 10023,
+    PILLAR = "10022",
+    WALL = "10023",
 }
 
 export enum ShapeType {

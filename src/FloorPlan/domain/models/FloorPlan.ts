@@ -739,7 +739,46 @@ export class FloorPlan {
    * Add a standalone wall to the floor plan
    */
   addStandaloneWall(wall: any): void {
-    this.walls.push(wall);
+    // If already an ArchitecturalElement, just add it
+    if (wall instanceof ArchitecturalElement) {
+      this.walls.push(wall);
+      return;
+    }
+
+    // Raw data - convert to ArchitecturalElement first
+    const elementData: ElementData = {
+      identifier: wall.identifier,
+      id: wall.id,
+      name: wall.name || wall.identifier || 'wall',
+      category:
+        typeof wall.category === 'string'
+          ? { [wall.category]: {} }
+          : wall.category || { structure: {} },
+      story: wall.story || '0',
+      parentIdentifier: wall.parentIdentifier || null,
+      transform: Array.isArray(wall.transform)
+        ? wall.transform
+        : (wall.transform?.toArray?.() ??
+          new THREE.Matrix4().identity().toArray()),
+      dimensions: wall.dimensions || [
+        wall.width || 0,
+        wall.thickness || 10,
+        wall.height || 3000,
+      ],
+      x: wall.x,
+      y: wall.y,
+      imagePath: wall.imagePath,
+    };
+    const wallElement = new ArchitecturalElement(elementData);
+    // Preserve additional properties (width/height, transform, etc.)
+    Object.assign(wallElement, {
+      width: wall.width,
+      height: wall.height,
+      thickness: wall.thickness || 10,
+      transform: wallElement.transform ?? elementData.transform,
+      imagePath: wall.imagePath,
+    });
+    this.walls.push(wallElement);
   }
 
   /**
@@ -972,11 +1011,17 @@ export class FloorPlan {
     });
 
     this.walls.forEach((wall) => {
+      console.log('[FLOORPLAN] Flattening wall:', wall);
+      const transform = wall.transform || new THREE.Matrix4();
+      const transformArray = Array.isArray(transform) ? transform : transform.toArray();
+      
       flattenedData.furniture.push({
         ...wall,
         type: 'wall',
-        transform: wall.transform || new THREE.Matrix4().toArray(),
-        identifier: (wall as any).identifier.toString(),
+        category: (wall as any).category || Category.STRUCTURE,
+        transform: transformArray,
+        id: (wall as any).id,
+        identifier: (wall as any).identifier?.toString(),
         x: (wall as any).x,
         y: (wall as any).y,
         width: (wall as any).width,

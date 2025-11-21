@@ -9,8 +9,6 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { EquipmentType, FittingType, StairType, RoomType } from '../../../../src/FloorPlan/types';
-// import { Element, Item, StairItem, RoomItem, FittingItem, FacilityItem } from '../../../../src/Services';
 import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem } from '../constants/DataTypes';
 import { Category } from '../constants/DataEnum';
 
@@ -19,8 +17,6 @@ interface SidebarLeftProps {
   onDrawRoom?: (roomItem: RoomItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
 }
-// Unified furniture type: Door, Stair, and Equipment all use this type
-type FurnitureType = EquipmentType | StairType | FittingType;
 
 const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
