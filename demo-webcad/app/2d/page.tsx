@@ -205,7 +205,7 @@ const Page2D = () => {
           const transform = room.floors[0].transform;
           const currentTransform = transform.toArray();
           currentTransform[12] += delta.x;
-          currentTransform[14] += delta.y;
+          currentTransform[14] -= delta.y;
           transform.fromArray(currentTransform);
         }
       });
