@@ -341,6 +341,19 @@ const Page2D = () => {
         console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
       }
     };
+    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number } }) => {
+      console.log('[SHAPE] Shape dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.shapeId);
+      
+      if (shape) {
+        shape.x = payload.newPosition.x;
+        shape.y = payload.newPosition.y;
+      }
+    };
+    eventBus.on('shape-dragged', handleShapeDragged);
     eventBus.on('shape-transformed', handleShapeTransformed);
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
@@ -1168,6 +1181,7 @@ const Page2D = () => {
       eventBus.off('shape-context-menu', handleShapeContextMenu);
       eventBus.off('shape-update-property', handleShapeUpdateProperty);
       eventBus.off('shape-transformed', handleShapeTransformed);
+      eventBus.off('shape-dragged', handleShapeDragged);
       // End add
       window.removeEventListener('click', handleGlobalClick);
     };

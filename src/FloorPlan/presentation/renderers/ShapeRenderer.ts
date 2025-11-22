@@ -18,15 +18,22 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     let shape: Konva.Shape;
 
     switch (shapeData.type) {
-      case 'rect_stroke':
-        shape = this.drawRectangle(shapeData as RectangleData);
-        break;
-      case 'circle_stroke':
-        shape = this.drawCircle(shapeData as CircleData);
-        break;
-      case 'oval_stroke':
-        shape = this.drawOval(shapeData as OvalData);
-        break;
+        case 'rect_stroke':
+        case 'rect_fill':
+            shape = this.drawRectangle(shapeData as RectangleData);
+            break;
+        case 'circle_stroke':
+        case 'circle_fill':
+            shape = this.drawCircle(shapeData as CircleData);
+            break;
+        case 'oval_stroke':
+        case 'oval_fill':
+            shape = this.drawOval(shapeData as OvalData);
+            break;
+        case 'triangle_stroke':
+        case 'triangle_fill':
+            shape = this.drawTriangle(shapeData as TriangleData);
+            break;
       case 'line':
         shape = this.drawLine(shapeData as LineData);
         break;
@@ -35,9 +42,6 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         break;
       case 'text':
         shape = this.drawText(shapeData as TextData);
-        break;
-      case 'triangle_stroke':
-        shape = this.drawTriangle(shapeData as TriangleData);
         break;
       default:
         throw new Error(`Unknown shape type: ${(shapeData as any).type}`);
@@ -312,7 +316,10 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   private handleTransformEnd(shapeId: string, shape: Konva.Shape): void {
     const shapeData = this.data.find(s => s.id === shapeId);
         if (!shapeData) return;
-    if (shapeData.type === 'line' || shapeData.type === 'arrow' || shapeData.type === 'triangle_stroke') {
+    if (shapeData.type === 'line' || 
+            shapeData.type === 'arrow' || 
+            shapeData.type === 'triangle_stroke' || 
+            shapeData.type === 'triangle_fill') {
         const lineNode = shape as Konva.Line;
         
         // 1. Get the current transform (includes drag x/y, scale, rotation)
@@ -439,6 +446,8 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
 
   private drawLine(data: LineData): Konva.Line {
     return new Konva.Line({
+      x: data.x || 0, 
+      y: data.y || 0,
       points: data.points,
       stroke: data.stroke || '#1976d2',
       strokeWidth: data.strokeWidth || 2,
@@ -449,6 +458,8 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
 
   private drawArrow(data: ArrowData): Konva.Arrow {
     return new Konva.Arrow({
+      x: data.x || 0, 
+      y: data.y || 0,
       points: data.points,
       stroke: data.stroke || '#1976d2',
       strokeWidth: data.strokeWidth || 2,
@@ -478,6 +489,8 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   }
   private drawTriangle(data: TriangleData): Konva.Line {
         return new Konva.Line({
+            x: data.x || 0, 
+            y: data.y || 0,
             points: data.points,
             stroke: data.stroke || '#1976d2',
             strokeWidth: data.strokeWidth || 2,
@@ -529,6 +542,14 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
 
   private onShapeDragEnd(shapeId: string, target: Konva.Shape): void {
     const newPosition = { x: target.x(), y: target.y() };
+    
+    // [FIX] Update local data source so drawAll uses the new position
+    const shapeData = this.data.find(s => s.id === shapeId);
+    if (shapeData) {
+        shapeData.x = newPosition.x;
+        shapeData.y = newPosition.y;
+    }
+
     this.eventBus.emit('shape-dragged', {
       shapeId,
       newPosition,
@@ -620,5 +641,16 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     }
 
     this.konvaGroup.getLayer()?.batchDraw();
+  }
+  public clearSelection(): void {
+    if (this.selectedIds.size === 0) return;
+    
+    this.selectedIds.clear();
+    this.updateTransformer();
+    
+    this.eventBus.emit('shape-selection-changed', {
+      selectedIds: [],
+      shapeId: null,
+    });
   }
 }

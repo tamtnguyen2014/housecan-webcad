@@ -398,6 +398,7 @@ export class FloorPlanViewer {
         // Always clear selection on empty stage click
         this.openingRenderer?.clearSelection();
         this.furnitureRenderer?.clearSelection();
+        this.shapeRenderer?.clearSelection();
       }
     });
   }

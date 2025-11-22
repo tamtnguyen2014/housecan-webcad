@@ -1,5 +1,9 @@
-export type ShapeType = 'rect_stroke' | 'circle_stroke' | 'oval_stroke' | 'line' | 'arrow' | 'text' | 'triangle_stroke';
-
+export type ShapeType = 
+  | 'rect_stroke' | 'rect_fill' 
+  | 'circle_stroke' | 'circle_fill'
+  | 'oval_stroke' | 'oval_fill'
+  | 'triangle_stroke' | 'triangle_fill' // Assuming 'triangle' is the stroke version
+  | 'line' | 'arrow' | 'text';
 export interface BaseShapeData {
   id: string;
   type: ShapeType;
@@ -15,23 +19,27 @@ export interface BaseShapeData {
 }
 
 export interface RectangleData extends BaseShapeData {
-  type: 'rect_stroke';
+  type: 'rect_stroke' | 'rect_fill';
   width: number;
   height: number;
   cornerRadius?: number;
 }
 
 export interface CircleData extends BaseShapeData {
-  type: 'circle_stroke';
+  type: 'circle_stroke'| 'circle_fill';
   radius: number;
 }
 
 export interface OvalData extends BaseShapeData {
-  type: 'oval_stroke';
+  type: 'oval_stroke'| 'oval_fill';
   radiusX: number;
   radiusY: number;
 }
-
+export interface TriangleData extends BaseShapeData {
+  type: 'triangle_stroke'| 'triangle_fill';
+  points: number[]; // [x1, y1, x2, y2, x3, y3]
+  strokeWidth: number;
+}
 export interface LineData extends BaseShapeData {
   type: 'line';
   points: number[];
@@ -56,9 +64,5 @@ export interface TextData extends BaseShapeData {
   align: string,
   text: string;
 }
-export interface TriangleData extends BaseShapeData {
-  type: 'triangle_stroke';
-  points: number[]; // [x1, y1, x2, y2, x3, y3]
-  strokeWidth: number;
-}
+
 export type ShapeData = RectangleData | CircleData | OvalData | LineData | ArrowData | TextData | TriangleData;

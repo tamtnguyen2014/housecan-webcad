@@ -119,38 +119,64 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const minY = Math.min(startPoint.y, endPoint.y);
     const maxY = Math.max(startPoint.y, endPoint.y);
     const centerTriangleX = (minX + maxX) / 2;
+    const defaultStroke = '#1976d2';
+    const defaultFill = '#42a5f5'
+    console.log("this is type when draw shape:", this.config)
     switch (this.config.type) {
       case 'rect_stroke':
+      case 'rect_fill':
         return new Konva.Rect({
           x: Math.min(startPoint.x, endPoint.x),
           y: Math.min(startPoint.y, endPoint.y),
           width,
           height,
-          fill: this.config.fill || 'transparent',
-          stroke: this.config.stroke || '#1976d2',
+          // Logic: If type is fill, use config.fill OR defaultFill. If stroke, use config.fill OR transparent.
+          fill: this.config.type === 'rect_fill' 
+                ? ( defaultFill) 
+                : ( 'transparent'),
+          stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
         });
 
       case 'circle_stroke':
+      case 'circle_fill':
         const radius = Math.sqrt(width * width + height * height) / 2;
         return new Konva.Circle({
           x: centerX,
           y: centerY,
           radius,
-          fill: this.config.fill || 'transparent',
-          stroke: this.config.stroke || '#1976d2',
+          fill: this.config.type === 'circle_fill' 
+                ? ( defaultFill) 
+                : ( 'transparent'),
+          stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
         });
 
       case 'oval_stroke':
+      case 'oval_fill':
         return new Konva.Ellipse({
           x: centerX,
           y: centerY,
           radiusX: width / 2,
           radiusY: height / 2,
-          fill: this.config.fill || 'transparent',
-          stroke: this.config.stroke || '#1976d2',
+          fill: this.config.type === 'oval_fill' 
+                ? ( defaultFill) 
+                : ( 'transparent'),
+          stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
+        });
+
+      case 'triangle_stroke':
+      case 'triangle_fill':
+        return new Konva.Line({
+          points: [centerTriangleX, minY, maxX, maxY, minX, maxY],
+          stroke: this.config.stroke || defaultStroke,
+          strokeWidth: this.config.strokeWidth || 0.05,
+          fill: this.config.type === 'triangle_fill' 
+                ? ( defaultFill) 
+                : ( 'transparent'),
+          closed: true,
+          lineJoin: 'round',
         });
 
       case 'line':
@@ -193,19 +219,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           scaleX: scaleRatio,
           scaleY: -scaleRatio,
         });
-        case 'triangle_stroke':
-          return new Konva.Line({
-            points: [
-              centerTriangleX, minY,  // Top Center
-              maxX, maxY,     // Bottom Right
-              minX, maxY      // Bottom Left
-            ],
-            stroke: this.config.stroke || '#1976d2',
-            strokeWidth: this.config.strokeWidth || 0.05,
-            fill: this.config.fill || 'transparent',
-            closed: true, // Important: Closes the path
-            lineJoin: 'round',
-          });
+        
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
@@ -223,49 +237,64 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const minY = Math.min(startPoint.y, endPoint.y);
     const maxY = Math.max(startPoint.y, endPoint.y);
     const centerTriangleX = (minX + maxX) / 2;
+    const defaultFill = '#42a5f5';
+
     const baseData = {
       id: `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: this.config.type,
       x: Math.min(startPoint.x, endPoint.x),
       y: Math.min(startPoint.y, endPoint.y),
-      fill: this.config.fill || '#e3f2fd',
+      // Determine fill based on type name
+      fill: this.config.type.includes('_fill') || this.config.type === 'triangle_fill'
+            ? ( defaultFill) 
+            : ( 'transparent'),
       stroke: this.config.stroke || '#1976d2',
       strokeWidth: this.config.strokeWidth || 2,
       draggable: true,
     };
   
-    console.log('[ShapeDrawingHelper] Creating shape data:', baseData.type, baseData);
     
     switch (this.config.type) {
       case 'rect_stroke':
+      case 'rect_fill':
         return {
           ...baseData,
-          type: 'rect_stroke',
-          x: Math.min(startPoint.x, endPoint.x),
-          y: Math.min(startPoint.y, endPoint.y),
+          type: this.config.type,
           width,
           height,
         } as RectangleData;
   
       case 'circle_stroke':
+      case 'circle_fill':
         const radius = Math.sqrt(width * width + height * height) / 2;
         return {
           ...baseData,
-          type: 'circle_stroke',
+          type: this.config.type,
           x: centerX,
           y: centerY,
           radius,
         } as CircleData;
   
       case 'oval_stroke':
+      case 'oval_fill':
         return {
           ...baseData,
-          type: 'oval_stroke',
+          type: this.config.type,
           x: centerX,
           y: centerY,
           radiusX: width / 2,
           radiusY: height / 2,
         } as OvalData;
+
+      case 'triangle_stroke':
+      case 'triangle_fill':
+        return {
+            ...baseData,
+            type: this.config.type,
+            x: 0,
+            y: 0,
+            points: [centerTriangleX, minY, maxX, maxY, minX, maxY],
+        } as TriangleData;
   
       case 'line':
         return {
@@ -310,19 +339,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           scaleX: scaleRatio,
           scaleY: -scaleRatio, // Store negative scale for renderer
         } as TextData;
-      case 'triangle_stroke':
-        return {
-          ...baseData,
-          type: 'triangle_stroke',
-          x: 0, // Position is handled by points
-          y: 0,
-          points: [
-            centerTriangleX, minY,
-            maxX, maxY,
-            minX, maxY
-          ],
-          strokeWidth: this.config.strokeWidth || 2,
-        } as TriangleData;
+      
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
