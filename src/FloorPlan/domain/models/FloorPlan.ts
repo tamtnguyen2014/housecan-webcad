@@ -20,6 +20,9 @@ import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
+// Add by Long
+import { ShapeData } from '../../types/ShapeData';
+// End add
 
 export class FloorPlan {
   rooms: Room[];
@@ -28,6 +31,9 @@ export class FloorPlan {
   bims: any[]; // BIM (dầm)
   pillars: any[]; // Pillars (cột)
   walls: any[]; // Standalone walls
+  // Add by Long
+  shapes: ShapeData[]; // Shapes (rectangles, circles, etc.)
+  // End add
   version: string | null;
   eventBus: EventBus;
   constructor() {
@@ -37,6 +43,9 @@ export class FloorPlan {
     this.bims = [];
     this.pillars = [];
     this.walls = [];
+    // Add by Long
+    this.shapes = [];
+    // End add
     this.version = null;
     this.eventBus = EventBus.getInstance();
   }

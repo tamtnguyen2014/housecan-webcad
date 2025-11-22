@@ -188,7 +188,7 @@ export class FurnitureRenderer {
     // Door groups have name like "door_western_single_hinged-group", so find all groups with name containing "door" and ending with "-group"
     const existingDoors = this.konvaGroup.find((node: Konva.Node) => {
       const name = node.name();
-      return name && name.includes('door') && name.endsWith('-group');
+      return name && name.includes('fitting') && name.endsWith('-group');
     });
     existingBims.forEach((node: Konva.Node) => node.destroy());
     existingPillars.forEach((node: Konva.Node) => node.destroy());

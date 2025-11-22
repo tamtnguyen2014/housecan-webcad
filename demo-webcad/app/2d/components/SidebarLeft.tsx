@@ -9,21 +9,42 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem } from '../constants/DataTypes';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from '../constants/DataTypes';
 import { Category } from '../constants/DataEnum';
+
+import { ShapeType as FloorPlanShapeType } from '../../../../src/FloorPlan/types/ShapeData';
 
 interface SidebarLeftProps {
   sidebarData: Element<BaseItem>[];
   onDrawRoom?: (roomItem: RoomItem | null) => void;
   onDrawStructure?: (structureItem: StructureItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
+   // Add by Long
+   onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
+   // End add
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure }: SidebarLeftProps) => {
+const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
   const sidebarLeftData = sidebarData;
+   // Add by Long
+   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
+  console.log("SIDE DATA", sidebarLeftData)
+
+   // Thêm handler
+   const handleShapeClick = (shape: ShapeItem) => {
+    const shapeKey = shape.key as FloorPlanShapeType;
+    const newShapeType = selectedShapeType === shapeKey ? null : shapeKey;
+    setSelectedShapeType(newShapeType);
+    // setSelectedRoomType(null);
+    // setSelectedFurnitureType(null);
+    
+    if (onDrawShape) {
+      onDrawShape(newShapeType as FloorPlanShapeType | null);
+    }
+  };
 
   const handleRoomClick = (roomItem: RoomItem) => {
     console.log('Room clicked:', roomItem);
@@ -111,12 +132,18 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure 
                         itemKey = stairItem.key;
                         itemName = stairItem.name_ja || stairItem.name_en;
                         itemFileUrl = stairItem.file_url;
+                      } else if (menu.category === Category.SHAPE) {
+                        const shapeItem = item as ShapeItem;
+                        itemKey = shapeItem.key;
+                        itemName = shapeItem.name_ja || shapeItem.name_en;
+                        itemFileUrl = shapeItem.file_url;
+                        console.log("SHAPE ITEM", shapeItem)
                       } else {
                         const regularItem = item as BaseItem;
                         itemKey = regularItem.key;
                         itemName = regularItem.name_ja || regularItem.name_en;
                         itemFileUrl = regularItem.file_url;
-                      }
+                      } 
                       
                       // Room selection: compare by key for rooms
                       const isRoomSelected = menu.category === Category.ROOM && selectedRoomItem?.id === (item as RoomItem).id;
@@ -129,6 +156,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure 
                       
                       // Equipment selection: compare by id for equipment
                       const isEquipmentSelected = menu.category === Category.EQUIPMENT && selectedFacilityItem?.id === (item as FacilityItem).id;
+                      
+                      const isShapeSelected = menu.category === Category.SHAPE && selectedShapeType === (item as ShapeItem).key;
                       
                       const isSelected = menu.category === Category.ROOM ? isRoomSelected : isEquipmentSelected;
                                         // menu.category === Category.FITTING ? isDoorSelected : 
@@ -152,6 +181,9 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure 
                                 break;
                               case Category.STRUCTURE:
                                 handleStructureClick(item as StructureItem);
+                                break;
+                              case Category.SHAPE:
+                                handleShapeClick(item as ShapeItem);
                                 break;
                               default:
                                 handleFacilityClick(item as FacilityItem);
