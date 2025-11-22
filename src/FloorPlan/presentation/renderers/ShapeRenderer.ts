@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import { BaseRenderer } from './BaseRenderer';
-import { ShapeData, RectangleData, CircleData, EllipseData, LineData, ArrowData } from '../../types/ShapeData';
+import { ShapeData, RectangleData, CircleData, OvalData, LineData, ArrowData, TextData } from '../../types/ShapeData';
 import { EventBus } from '../../core/EventBus';
 
 export class ShapeRenderer extends BaseRenderer<ShapeData> {
@@ -24,14 +24,17 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         case 'circle_stroke':
             shape = this.drawCircle(shapeData as CircleData);
             break;
-        case 'ellipse_stroke':
-            shape = this.drawEllipse(shapeData as EllipseData);
+        case 'oval_stroke':
+            shape = this.drawOval(shapeData as OvalData);
             break;
         case 'line':
             shape = this.drawLine(shapeData as LineData);
             break;
         case 'arrow':
             shape = this.drawArrow(shapeData as ArrowData);
+            break;
+         case 'text':
+            shape = this.drawText(shapeData as TextData);
             break;
         default:
             throw new Error(`Unknown shape type: ${(shapeData as any).type}`);
@@ -107,7 +110,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         });
     }
 
-    private drawEllipse(data: EllipseData): Konva.Ellipse {
+    private drawOval(data: OvalData): Konva.Ellipse {
         return new Konva.Ellipse({
         x: data.x,
         y: data.y,
@@ -139,6 +142,22 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         pointerWidth: data.pointerWidth || 20,
         lineCap: 'round',
         lineJoin: 'round',
+        });
+    }
+    private drawText(data: TextData): Konva.Text {
+        return new Konva.Text({
+            x: data.x,
+            y: data.y,
+            text: data.text,
+            fontSize: data.fontSize, 
+            fontFamily: data.fontFamily,
+            fontStyle: data.fontStyle,
+            align: data.align,
+            draggable: true,
+            width: data.width, 
+            height: data.height,
+            scaleX: data.scaleX, 
+            scaleY: data.scaleY, 
         });
     }
 
@@ -223,7 +242,8 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
             child instanceof Konva.Circle ||
             child instanceof Konva.Ellipse ||
             child instanceof Konva.Line ||
-            child instanceof Konva.Arrow
+            child instanceof Konva.Arrow ||
+            child instanceof Konva.Text
           );
         });
         

@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import { BaseDrawingHelper } from './BaseDrawingHelper';
-import { ShapeData, ShapeType, RectangleData, CircleData, EllipseData, LineData, ArrowData } from '../../types/ShapeData';
+import { ShapeData, ShapeType, RectangleData, CircleData, OvalData, LineData, ArrowData, TextData } from '../../types/ShapeData';
 import { Point } from '../../types';
 
 export interface ShapeDrawConfig {
@@ -9,6 +9,9 @@ export interface ShapeDrawConfig {
   strokeWidth?: number;
   fill?: string;
 }
+
+// CONSTANT for text rendering resolution
+const VIRTUAL_FONT_SIZE = 50; 
 
 export class ShapeDrawingHelper extends BaseDrawingHelper {
   private config: ShapeDrawConfig | null = null;
@@ -57,11 +60,6 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     this.stopEvent(e);
     this.startPoint = this.getCurrentMousePosition() || { x: 0, y: 0 };
     this.isDrawing = true;
-
-    // For line and arrow, create immediately on mousedown
-    // if (this.config.type === 'line' || this.config.type === 'arrow') {
-    //   this.createShape(this.startPoint, this.startPoint);
-    // }
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
@@ -117,8 +115,6 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const centerX = (startPoint.x + endPoint.x) / 2;
     const centerY = (startPoint.y + endPoint.y) / 2;
 
-
-
     switch (this.config.type) {
       case 'rect_stroke':
         return new Konva.Rect({
@@ -142,7 +138,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           strokeWidth: this.config.strokeWidth || 0.05,
         });
 
-      case 'ellipse_stroke':
+      case 'oval_stroke':
         return new Konva.Ellipse({
           x: centerX,
           y: centerY,
@@ -168,8 +164,30 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           stroke: this.config.stroke || '#1976d2',
           strokeWidth: this.config.strokeWidth || 0.05,
           fill: this.config.stroke || '#1976d2',
-          pointerLength: 20,
-          pointerWidth: 20,
+          pointerLength: 0.20,
+          pointerWidth: 0.20,
+        });
+
+      case 'text':
+        // Calculate scale based on desired height vs virtual font size
+        // If height is 0 (just started drawing), use a small default scale
+        const safeHeight = 0.5;
+        const scaleRatio = safeHeight / VIRTUAL_FONT_SIZE;
+
+        return new Konva.Text({
+          x: startPoint.x,
+          y: startPoint.y,
+          // The actual width of the text box in "virtual" pixels
+          width: width / scaleRatio, 
+          // High resolution font size
+          fontSize: VIRTUAL_FONT_SIZE, 
+          text: 'TextBox',
+          fontFamily: 'Arial',
+          fontStyle: 'bold',
+          align: 'center',
+          // Apply scale. Note scaleY is negative to handle coordinate flip
+          scaleX: scaleRatio,
+          scaleY: -scaleRatio,
         });
 
       default:
@@ -187,7 +205,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
   
     const baseData = {
       id: `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: this.config.type, // Đảm bảo type được set đúng
+      type: this.config.type,
       x: Math.min(startPoint.x, endPoint.x),
       y: Math.min(startPoint.y, endPoint.y),
       fill: this.config.fill || '#e3f2fd',
@@ -196,8 +214,8 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       draggable: true,
     };
   
-    console.log('[ShapeDrawingHelper] Creating shape data:', baseData.type, baseData); // Debug log
-  
+    console.log('[ShapeDrawingHelper] Creating shape data:', baseData.type, baseData);
+    
     switch (this.config.type) {
       case 'rect_stroke':
         return {
@@ -219,15 +237,15 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           radius,
         } as CircleData;
   
-      case 'ellipse_stroke':
+      case 'oval_stroke':
         return {
           ...baseData,
-          type: 'ellipse_stroke',
+          type: 'oval_stroke',
           x: centerX,
           y: centerY,
           radiusX: width / 2,
           radiusY: height / 2,
-        } as EllipseData;
+        } as OvalData;
   
       case 'line':
         return {
@@ -247,10 +265,32 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           y: 0,
           points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
           strokeWidth: this.config.strokeWidth || 2,
-          pointerLength: 20,
-          pointerWidth: 20,
+          pointerLength: 0.20,
+          pointerWidth: 0.20,
         } as ArrowData;
-  
+
+      case 'text':
+        const safeHeight = 0.5;
+        const scaleRatio = safeHeight / VIRTUAL_FONT_SIZE;
+        
+        return {
+          ...baseData,
+          type: 'text',
+          x: startPoint.x,
+          y: startPoint.y,
+          // We store the dimensions in world units for reference if needed, 
+          // but the renderer will mostly rely on fontSize/Scale
+          width: width / scaleRatio, // Store virtual width
+          height: height, // Store real world height
+          text: 'TextBox',
+          fontSize: VIRTUAL_FONT_SIZE, // Store high res font size
+          fontFamily: 'Arial',
+          fontStyle: 'bold',
+          align: 'center',
+          scaleX: scaleRatio,
+          scaleY: -scaleRatio, // Store negative scale for renderer
+        } as TextData;
+
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
