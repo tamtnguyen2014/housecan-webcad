@@ -31,7 +31,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const sidebarLeftData = sidebarData;
    // Add by Long
    const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
-  console.log("SIDE DATA", sidebarLeftData)
+  //console.log("SIDE DATA", sidebarLeftData)
 
    // Thêm handler
    const handleShapeClick = (shape: ShapeItem) => {
@@ -137,7 +137,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         itemKey = shapeItem.key;
                         itemName = shapeItem.name_ja || shapeItem.name_en;
                         itemFileUrl = shapeItem.file_url;
-                        console.log("SHAPE ITEM", shapeItem)
+                        // console.log("SHAPE ITEM", shapeItem)
                       } else {
                         const regularItem = item as BaseItem;
                         itemKey = regularItem.key;

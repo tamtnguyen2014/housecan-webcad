@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import { BaseDrawingHelper } from './BaseDrawingHelper';
-import { ShapeData, ShapeType, RectangleData, CircleData, OvalData, LineData, ArrowData, TextData } from '../../types/ShapeData';
+import { ShapeData, ShapeType, RectangleData, TriangleData, CircleData, OvalData, LineData, ArrowData, TextData } from '../../types/ShapeData';
 import { Point } from '../../types';
 
 export interface ShapeDrawConfig {
@@ -114,7 +114,11 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const height = Math.abs(endPoint.y - startPoint.y);
     const centerX = (startPoint.x + endPoint.x) / 2;
     const centerY = (startPoint.y + endPoint.y) / 2;
-
+    const minX = Math.min(startPoint.x, endPoint.x);
+    const maxX = Math.max(startPoint.x, endPoint.x);
+    const minY = Math.min(startPoint.y, endPoint.y);
+    const maxY = Math.max(startPoint.y, endPoint.y);
+    const centerTriangleX = (minX + maxX) / 2;
     switch (this.config.type) {
       case 'rect_stroke':
         return new Konva.Rect({
@@ -189,7 +193,19 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           scaleX: scaleRatio,
           scaleY: -scaleRatio,
         });
-
+        case 'triangle_stroke':
+          return new Konva.Line({
+            points: [
+              centerTriangleX, minY,  // Top Center
+              maxX, maxY,     // Bottom Right
+              minX, maxY      // Bottom Left
+            ],
+            stroke: this.config.stroke || '#1976d2',
+            strokeWidth: this.config.strokeWidth || 0.05,
+            fill: this.config.fill || 'transparent',
+            closed: true, // Important: Closes the path
+            lineJoin: 'round',
+          });
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
@@ -202,7 +218,11 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const height = Math.abs(endPoint.y - startPoint.y);
     const centerX = (startPoint.x + endPoint.x) / 2;
     const centerY = (startPoint.y + endPoint.y) / 2;
-  
+    const minX = Math.min(startPoint.x, endPoint.x);
+    const maxX = Math.max(startPoint.x, endPoint.x);
+    const minY = Math.min(startPoint.y, endPoint.y);
+    const maxY = Math.max(startPoint.y, endPoint.y);
+    const centerTriangleX = (minX + maxX) / 2;
     const baseData = {
       id: `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: this.config.type,
@@ -290,7 +310,19 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           scaleX: scaleRatio,
           scaleY: -scaleRatio, // Store negative scale for renderer
         } as TextData;
-
+      case 'triangle_stroke':
+        return {
+          ...baseData,
+          type: 'triangle_stroke',
+          x: 0, // Position is handled by points
+          y: 0,
+          points: [
+            centerTriangleX, minY,
+            maxX, maxY,
+            minX, maxY
+          ],
+          strokeWidth: this.config.strokeWidth || 2,
+        } as TriangleData;
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }

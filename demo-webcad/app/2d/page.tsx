@@ -288,8 +288,62 @@ const Page2D = () => {
         shapeData: payload.shapeData,
       });
     };
+    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> }) => {
+      console.log('[SHAPE] Updating property:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      // 1. Update the Source of Truth (FloorPlan Model)
+      // We assume floorPlanRef.current has a 'shapes' array.
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.id);
+
+      if (shape) {
+        // Merges the new properties (e.g., { text: "New Value" }) into the shape object
+        Object.assign(shape, payload.properties); 
+        console.log('[SHAPE] Shape model updated:', shape);
+        
+        // Optional: If you have an auto-save function, trigger it here
+        // handleAutoSave(); 
+      } else {
+        console.warn('[SHAPE] Shape not found in model:', payload.id);
+      }
+    };
+    const handleShapeTransformed = (payload: {
+      shapeId: string;
+      transform: {
+        x: number;
+        y: number;
+        rotation: number;
+        scaleX: number;
+        scaleY: number;
+        width: number;
+        height: number;
+      };
+    }) => {
+      console.log('[SHAPE] Shape transformed:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      // Find the shape in the FloorPlan model
+      // We assume 'shapes' exists on your FloorPlan class based on previous context
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.shapeId);
+
+      if (shape) {
+        // Update geometric properties
+        shape.x = payload.transform.x;
+        shape.y = payload.transform.y;
+        shape.rotation = payload.transform.rotation;
+        shape.scaleX = payload.transform.scaleX;
+        shape.scaleY = payload.transform.scaleY;
+
+        
+      } else {
+        console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
+      }
+    };
+    eventBus.on('shape-transformed', handleShapeTransformed);
     eventBus.on('shape-context-menu', handleShapeContextMenu);
-    
+    eventBus.on('shape-update-property', handleShapeUpdateProperty);
   
     // End add
     
@@ -1112,6 +1166,8 @@ const Page2D = () => {
       eventBus.off('shape-created', handleShapeCreated);
       eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
       eventBus.off('shape-context-menu', handleShapeContextMenu);
+      eventBus.off('shape-update-property', handleShapeUpdateProperty);
+      eventBus.off('shape-transformed', handleShapeTransformed);
       // End add
       window.removeEventListener('click', handleGlobalClick);
     };
