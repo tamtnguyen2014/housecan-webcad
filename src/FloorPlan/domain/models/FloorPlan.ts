@@ -64,33 +64,33 @@ export class FloorPlan {
     console.log('[FROM JSON] jsonData:', jsonData.rooms);
 
     // ===== DEBUG: Log JSON data cho walls =====
-    if (jsonData.rooms && jsonData.rooms.length > 0) {
-      jsonData.rooms.forEach((roomData, roomIdx) => {
-        if (roomData.walls && roomData.walls.length > 0) {
-          console.log(
-            `[FROM JSON] Room ${roomIdx} (${roomData.name || 'unknown'}) có ${roomData.walls.length} walls từ JSON:`
-          );
-          roomData.walls.forEach((wall: any, wallIdx: number) => {
-            const transformArray = Array.isArray(wall.transform)
-              ? wall.transform
-              : wall.transform?.toArray
-                ? wall.transform.toArray()
-                : [];
-            if (transformArray.length >= 16) {
-              console.log(
-                `[FROM JSON] Wall ${wallIdx} (${wall.identifier || 'unknown'}):`,
-                {
-                  wallId: wall.identifier || 'unknown',
-                  centerX: transformArray[12],
-                  centerZ: transformArray[14],
-                  transformArray: transformArray,
-                }
-              );
-            }
-          });
-        }
-      });
-    }
+    // if (jsonData.rooms && jsonData.rooms.length > 0) {
+    //   jsonData.rooms.forEach((roomData, roomIdx) => {
+    //     if (roomData.walls && roomData.walls.length > 0) {
+    //       console.log(
+    //         `[FROM JSON] Room ${roomIdx} (${roomData.name || 'unknown'}) có ${roomData.walls.length} walls từ JSON:`
+    //       );
+    //       roomData.walls.forEach((wall: any, wallIdx: number) => {
+    //         const transformArray = Array.isArray(wall.transform)
+    //           ? wall.transform
+    //           : wall.transform?.toArray
+    //             ? wall.transform.toArray()
+    //             : [];
+    //         if (transformArray.length >= 16) {
+    //           console.log(
+    //             `[FROM JSON] Wall ${wallIdx} (${wall.identifier || 'unknown'}):`,
+    //             {
+    //               wallId: wall.identifier || 'unknown',
+    //               centerX: transformArray[12],
+    //               centerZ: transformArray[14],
+    //               transformArray: transformArray,
+    //             }
+    //           );
+    //         }
+    //       });
+    //     }
+    //   });
+    // }
     const floor =
       jsonData.rooms && jsonData.rooms[0].floors && jsonData.rooms[0].floors[0]
         ? jsonData.rooms[0].floors[0]
@@ -109,14 +109,14 @@ export class FloorPlan {
           //   floor && floor.transform
           //     ? MathUtils.getRotationFromMatrix(floor.transform)
           //     : 0;
-          console.log(
-            `[FROM JSON] Room ${idx} rotation:`,
-            rotation,
-            'from floor:',
-            floor,
-            'room transform in fromJson: ',
-            roomData.floors[0].transform
-          );
+          // console.log(
+          //   `[FROM JSON] Room ${idx} rotation:`,
+          //   rotation,
+          //   'from floor:',
+          //   floor,
+          //   'room transform in fromJson: ',
+          //   roomData.floors[0].transform
+          // );
           // roomData.floors[0].transform = MathUtils.rotateMatrix(roomData.floors[0].transform, rotation);
           // roomData.floors[0].transform = transformMatrix
           return new Room(roomData, rotation);
@@ -127,11 +127,11 @@ export class FloorPlan {
 
   static fromNewFormat(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
-    console.log(
-      '[FROM JSON] Processing new format data:',
-      items.length,
-      'items'
-    );
+    // console.log(
+    //   '[FROM JSON] Processing new format data:',
+    //   items.length,
+    //   'items'
+    // );
 
     // Group items by type and room
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
@@ -259,10 +259,18 @@ export class FloorPlan {
     const sections = (annotation.sections as any[]) || [];
     const roomName = sections[0]?.label || `Room ${roomItem.id}`;
 
+    // Get key, background_color, and wall_color from annotation if available
+    // These should be saved when creating the room
+    const roomKey = (annotation.key as string) || undefined;
+    const backgroundColor = (annotation.background_color as string) || undefined;
+    const wallColor = (annotation.wall_color as string) || undefined;
+
     return {
       id: roomItem.id.toString(),
       name: roomName,
-      key: undefined, // You might want to derive this from category or other fields
+      key: roomKey, // Get key from annotation
+      background_color: backgroundColor, // Get background_color from annotation
+      wall_color: wallColor, // Get wall_color from annotation
       status: 'active',
       story: annotation.story?.toString() || '0',
       walls,
@@ -895,26 +903,26 @@ export class FloorPlan {
         room.walls.forEach((w: ArchitecturalElement) => {
           // ===== DEBUG: Log transform trước khi flatten =====
           const transformArrayBeforeFlatten = w.transform.toArray();
-          console.log('[FloorPlan] Transform trước khi flatten:', {
-            wallId: w.id,
-            roomName: room.name,
-            centerX: transformArrayBeforeFlatten[12],
-            centerZ: transformArrayBeforeFlatten[14],
-            transformType: w.transform.constructor.name,
-            transformArray: transformArrayBeforeFlatten,
-          });
+          // console.log('[FloorPlan] Transform trước khi flatten:', {
+          //   wallId: w.id,
+          //   roomName: room.name,
+          //   centerX: transformArrayBeforeFlatten[12],
+          //   centerZ: transformArrayBeforeFlatten[14],
+          //   transformType: w.transform.constructor.name,
+          //   transformArray: transformArrayBeforeFlatten,
+          // });
 
           const transformArray = w.transform.toArray();
 
           // ===== DEBUG: Log transform sau khi flatten =====
-          console.log('[FloorPlan] Transform sau khi flatten:', {
-            wallId: w.id,
-            roomName: room.name,
-            centerX: transformArray[12],
-            centerZ: transformArray[14],
-            transformArrayLength: transformArray.length,
-            transformArray: transformArray,
-          });
+          // console.log('[FloorPlan] Transform sau khi flatten:', {
+          //   wallId: w.id,
+          //   roomName: room.name,
+          //   centerX: transformArray[12],
+          //   centerZ: transformArray[14],
+          //   transformArrayLength: transformArray.length,
+          //   transformArray: transformArray,
+          // });
 
           const wallData = {
             ...w,
@@ -1006,6 +1014,8 @@ export class FloorPlan {
           id: room.id,
           name: room.name,
           key: room.key, // Include room key for color mapping
+          background_color: room.background_color, // Include background color from menu JSON
+          wall_color: room.wall_color, // Include wall color from menu JSON
           status: room.status,
           polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
             x: p.x,
@@ -1133,6 +1143,22 @@ export class FloorPlan {
       '🔄 [FLOORPLAN] Openings in rooms (Set):',
       Array.from(openingsInRooms)
     );
+
+    // Filter out openings that belong to non-existent rooms
+    this.openings = this.openings.filter((opening: ArchitecturalElement) => {
+      if ((opening as any).parentIdentifier) {
+        const parentRoomId = (opening as any).parentIdentifier;
+        const parentRoom = this.rooms.find((r) => r.id === parentRoomId);
+        if (!parentRoom) {
+          // Room doesn't exist, remove this orphaned opening
+          console.warn(
+            `🔄 [FLOORPLAN] Removing orphaned opening ${opening.id || (opening as any).identifier} - parent room ${parentRoomId} not found`
+          );
+          return false; // Remove from array
+        }
+      }
+      return true; // Keep in array
+    });
 
     this.openings.forEach((opening: ArchitecturalElement) => {
       const openingId = String(opening.id || (opening as any).identifier || '');

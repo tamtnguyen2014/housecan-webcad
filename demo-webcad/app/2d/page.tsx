@@ -138,11 +138,11 @@ const Page2D = () => {
             if (categoryIndex !== -1) {
               // Update the entire Element with loaded data
               updatedData[categoryIndex] = element;
-              console.log(`✅ Loaded ${element.items.length} items for category ${category}`);
+              // console.log(`✅ Loaded ${element.items.length} items for category ${category}`);
             } else {
               // Add new category if it doesn't exist in default data
               updatedData.push(element);
-              console.log(`✅ Added new category ${category} with ${element.items.length} items`);
+              // console.log(`✅ Added new category ${category} with ${element.items.length} items`);
             }
           }
         } catch (error) {
@@ -485,21 +485,55 @@ const Page2D = () => {
       // Add furniture to FloorPlan model based on type
       switch (category) {
         case Category.STAIR:
+        case 'stair':
           console.log('[FACILITY] Adding stair:', facilityData);
           currentFloorPlan.addStair(facilityData);
           break;
         case Category.FITTING:
-          console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
+        case 'fitting':
+          console.log('[FLOORPLAN] Adding opening:', facilityData);
           currentFloorPlan.addOpening(facilityData);
           break;
         case Category.STRUCTURE:
+        case 'structure':
           console.log('[FACILITY] Adding structure (wall):', facilityData);
           currentFloorPlan.addStandaloneWall(facilityData);
           break;
         case Category.EQUIPMENT:
+        case 'equipment':
           console.log('[FACILITY] Adding equipment:', facilityData);
-          // Equipment items might need special handling, for now just log
-          console.warn('[FACILITY] Equipment handling not implemented yet');
+          // Treat equipment similar to stair (as standalone furniture)
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case Category.VENTILATION_EQUIPMENT:
+        case 'ventilation_equipment':
+          console.log('[FACILITY] Adding ventilation equipment:', facilityData);
+          // Treat ventilation equipment similar to stair (as standalone furniture)
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case Category.ELECTRICAL:
+        case 'electrical':
+          console.log('[FACILITY] Adding electrical:', facilityData);
+          // Treat electrical similar to stair (as standalone furniture)
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case Category.WINDOW:
+        case 'window':
+          console.log('[FACILITY] Adding window:', facilityData);
+          // Windows are handled as openings
+          currentFloorPlan.addOpening(facilityData);
+          break;
+        case Category.SHAPE:
+        case 'shape':
+          console.log('[FACILITY] Adding shape:', facilityData);
+          // Shapes might need special handling
+          console.warn('[FACILITY] Shape handling not implemented yet');
+          break;
+        case Category.OBJECT:
+        case 'object':
+          console.log('[FACILITY] Adding object:', facilityData);
+          // Objects might need special handling
+          console.warn('[FACILITY] Object handling not implemented yet');
           break;
         default:
           console.warn(`[FACILITY] Unknown furniture type: category=${category}`);

@@ -7,7 +7,11 @@ import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
 import { MetaData } from './Data';
-export interface RoomType extends EntityType {}
+export interface RoomType extends EntityType {
+  key?: string; // Room type key (e.g., '10011_room')
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
+}
 
 export interface Point {
   x: number;
@@ -30,6 +34,8 @@ export interface RoomData extends IBaseData {
   transform: number[];
   walls: Wall[];
   zIndex?: number;
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
 
   areaSquareMeters?: number;
   meta: MetaData;
@@ -42,6 +48,8 @@ export interface RawRoomData {
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   status?: string;
   story?: string;
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
   walls?: any[];
   doors?: any[];
   windows?: any[];

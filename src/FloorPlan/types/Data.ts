@@ -42,6 +42,8 @@ export interface FlattenedData {
     id: string;
     name: string;
     key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
+    background_color?: string; // Background color from menu JSON
+    wall_color?: string; // Wall color from menu JSON
     status: string;
     polygon: { x: number; y: number }[];
     center: { x: number; y: number };

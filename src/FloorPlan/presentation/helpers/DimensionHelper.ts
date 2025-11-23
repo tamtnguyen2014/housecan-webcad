@@ -146,6 +146,9 @@ export class DimensionHelper {
         this.furnitureGroup = this.floorPlanGroup.findOne(
           '.furnitureGroup'
         ) as Konva.Group;
+        this.roomGroup = this.floorPlanGroup.findOne(
+          '.roomGroup'
+        ) as Konva.Group;       
       }
     }
   }

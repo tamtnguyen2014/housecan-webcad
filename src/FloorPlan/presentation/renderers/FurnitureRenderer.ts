@@ -262,11 +262,21 @@ export class FurnitureRenderer {
     // Create group based on type
     let group: Konva.Group;
     const imagePath = (furnitureData as any).imagePath || this.defaultImagePath;
+    // Map "opening" category to FITTING (door) or WINDOW based on type
+    const originalCategory = furnitureData.category as string | Category;
+    let category: Category;
+    if (originalCategory === 'opening' || originalCategory === 'door') {
+      // Check if it's a window based on type field
+      const itemType = (furnitureData as any).type || furnitureData.type;
+      category = itemType === 'window' ? Category.WINDOW : Category.FITTING;
+    } else {
+      category = originalCategory as Category;
+    }
     // Pass width and height from data so resize persists after drawAll()
     console.log('furnitureData stair', furnitureData);
     group = createGroup({
       id: furnitureData.id || '',
-      category: furnitureData.category as Category,
+      category: category,
       x: furnitureData.x || 0,
       y: furnitureData.y || 0,
       imagePath,
@@ -279,9 +289,13 @@ export class FurnitureRenderer {
     if (!rotationDeg) {
       rotationDeg = 0;
     }
-    switch (furnitureData.category) {
+    // Use mapped category for switch statement
+    switch (category) {
       case Category.FITTING:
         this.applyRotation(group, rotationDeg, 'door');
+        break;
+      case Category.WINDOW:
+        this.applyRotation(group, rotationDeg, 'door'); // Windows also use door rotation logic
         break;
       case Category.STAIR:
         this.applyRotation(group, rotationDeg, 'stair');
@@ -290,6 +304,12 @@ export class FurnitureRenderer {
         // Wall rotation - walls are typically horizontal by default
         this.applyRotation(group, rotationDeg, 'wall');
         break;
+      case Category.VENTILATION_EQUIPMENT:
+      case Category.EQUIPMENT:
+      case Category.ELECTRICAL:
+      case Category.OBJECT:
+        // These categories don't need special rotation, use default (no rotation applied)
+        break;
       // case furnitureData.id?.toString().startsWith(Category.bim):
       //   this.applyRotation(group, rotationDeg, 'bim');
       //   break;
@@ -297,9 +317,13 @@ export class FurnitureRenderer {
       //   this.applyRotation(group, rotationDeg, 'pillar');
       //   break;
       default:
-        console.warn(
-          `Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`
-        );
+        // Only warn if it's not a known category (not opening/door which we already mapped)
+        const originalCategoryStr = String(furnitureData.category);
+        if (originalCategoryStr !== 'opening' && originalCategoryStr !== 'door') {
+          console.warn(
+            `Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`
+          );
+        }
         // Don't return, continue to add group
         break;
     }
@@ -1076,20 +1100,22 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
-          id: f.id,
-          identifier: f.identifier,
-          name: f.name,
-          type: f.type || 'door',
-          width: f.width,
-          height: f.height,
-          size: f.size,
-          x: f.x,
-          y: f.y,
-          transform: f.transform,
-          meta: (f as any).meta || {},
-          spec_master_id: (f as any).spec_master_id || 0,
-        }));
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+          (f) => ({
+            id: f.id,
+            identifier: f.identifier,
+            name: f.name,
+            type: f.type || 'door',
+            width: f.width,
+            height: f.height,
+            size: f.size,
+            x: f.x,
+            y: f.y,
+            transform: f.transform,
+            meta: (f as any).meta || {},
+            spec_master_id: (f as any).spec_master_id || 0,
+          })
+        );
         DoorRenderer.handleDragMove(
           e,
           convertedFurniture,
@@ -1114,20 +1140,22 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
-          id: f.id,
-          identifier: f.identifier,
-          name: f.name,
-          type: f.type || 'door',
-          width: f.width,
-          height: f.height,
-          size: f.size,
-          x: f.x,
-          y: f.y,
-          transform: f.transform,
-          meta: (f as any).meta || {},
-          spec_master_id: (f as any).spec_master_id || 0,
-        }));
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+          (f) => ({
+            id: f.id,
+            identifier: f.identifier,
+            name: f.name,
+            type: f.type || 'door',
+            width: f.width,
+            height: f.height,
+            size: f.size,
+            x: f.x,
+            y: f.y,
+            transform: f.transform,
+            meta: (f as any).meta || {},
+            spec_master_id: (f as any).spec_master_id || 0,
+          })
+        );
         DoorRenderer.handleDragEnd(
           e,
           convertedFurniture,

@@ -90,6 +90,12 @@ const IMAGE_URL_MAP: Record<string, Record<number, string>> = {
     10106: '/Icon/master_icon/equipments/wall_mounted_air_conditioner.svg',
     10107: '/Icon/master_icon/equipments/ceiling_mounted_air_conditioner.svg',
   },
+  [Category.VENTILATION_EQUIPMENT]: {
+    10134: '/Icon/master_icon/ventilation/default.svg',
+    10135: '/Icon/master_icon/ventilation/default.svg',
+    10136: '/Icon/master_icon/ventilation/default.svg',
+    10137: '/Icon/master_icon/ventilation/default.svg',
+  },
 };
 
 /**
@@ -108,7 +114,20 @@ export function getLocalImageUrl(id: string | number, category: Category): strin
     }
     
     const url = categoryMap[itemId];
-    return url || null;
+    if (url) {
+      return url;
+    }
+    
+    // Fallback to default.svg if specific ID not found
+    const defaultUrls: Record<string, string> = {
+      [Category.FITTING]: '/Icon/master_icon/fittings/default.svg',
+      [Category.WINDOW]: '/Icon/master_icon/fittings/default.svg', // Windows use same default as fittings
+      [Category.VENTILATION_EQUIPMENT]: '/Icon/master_icon/ventilation/default.svg',
+      [Category.EQUIPMENT]: '/Icon/master_icon/equipments/gas_water_heater.svg', // Use existing file as default
+      [Category.STAIR]: '/Icon/master_icon/stairs/10025_stair.svg', // Use existing file as default
+    };
+    
+    return defaultUrls[category] || null;
   } catch (error) {
     console.error('[ImageUrlMapper] getLocalImageUrl error:', error);
     return null;

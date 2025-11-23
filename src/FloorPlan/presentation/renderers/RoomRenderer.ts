@@ -15,7 +15,6 @@ import { BaseRenderer } from './BaseRenderer';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
-import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
 import {
   createZOrderHandler,
   flashHighlight,
@@ -243,47 +242,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    * Priority: room.key > room.name
    * For duplicated rooms (ending with _copy), use the original room's color
    */
-  private getRoomColor(room: { key?: string; name: string }): string | null {
-    // Priority 1: Try to get color from room.key
-    if (room.key) {
-      const colorFromKey = getRoomTypeColor(room.key);
-      if (colorFromKey) return colorFromKey;
-    }
-
-    // Priority 2: Fallback to room.name (for backward compatibility)
-    let baseRoomName = room.name;
-    if (room.name.endsWith('_copy')) {
-      baseRoomName = room.name.replace('_copy', '');
-    }
-
-    const roomColors: Record<string, string> = {
-      Bedroom: '#e3f2fd', // Light Blue - Phòng ngủ
-      'Living Room': '#f3e5f5', // Light Purple - Phòng khách
-      Kitchen: '#fff3e0', // Light Orange - Bếp
-      Bathroom: '#e8f5e8', // Light Green - Phòng tắm
-      Office: '#f1f8e9', // Light Lime - Văn phòng
-      Storage: '#fafafa', // Light Gray - Kho chứa đồ
-      'Dining Room': '#fff8e1', // Light Yellow - Phòng ăn
-      'Western Style Room': '#fce4ec', // Light Pink - Phòng kiểu Tây
-      'Japanese Style Room (Tatami)': '#e8f5e8', // Light Green - Phòng kiểu Nhật
-      'Entrance Hall / Main Entrance': '#e1f5fe', // Light Cyan - Sảnh vào
-      'Porch / Front Awning': '#f3e5f5', // Light Purple - Hiên/Mái che
-      'Garage / Car Storage': '#efebe9', // Light Brown - Garage
-      'Living & Dining Room': '#f1f8e9', // Light Lime - Phòng khách + ăn
-      'Living + Dining + Kitchen': '#fff3e0', // Light Orange - Phòng khách + ăn + bếp
-      Toilet: '#e8f5e8', // Light Green - Nhà vệ sinh
-      'Washroom / Lavatory': '#e0f2f1', // Light Teal - Phòng rửa mặt
-      'Corridor / Hallway': '#f5f5f5', // Light Gray - Hành lang
-      Balcony: '#e3f2fd', // Light Blue - Ban công
-      'Decorative Alcove (Tokonoma)': '#fff8e1', // Light Yellow - Hốc trang trí
-      'External Corridor (Engawa)': '#f3e5f5', // Light Purple - Hành lang ngoài
-      'Loft / Open Space': '#fce4ec', // Light Pink - Gác thông tầng
-      'Earth Floor / Sunken Area': '#efebe9', // Light Brown - Sàn đất
-      Other: '#f5f5f5', // Light Gray - Khác
-    };
-
-    const colorFromName = roomColors[baseRoomName] || null;
-    return colorFromName;
+  private getRoomColor(room: RoomData): string | null {
+    // Only use background_color from menu JSON - no hardcoded mapping
+    // This ensures colors come directly from room_menu.json
+    return room.background_color || null;
   }
 
   private drawSingleRoom(room: RoomData): void {
@@ -295,28 +257,28 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this._updateRoomArea(room);
 
     // Updated: 2025-11-21 - Debug: Log transform và polygon để kiểm tra
-    if (room.id && room.name) {
-      console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
-        polygonPoints: room.polygon.length,
-        transformLength: room.transform?.length,
-        transform: room.transform,
-        firstPolygonPoint: room.polygon[0],
-        transformTranslation: room.transform
-          ? {
-              x: room.transform[12],
-              y: room.transform[14],
-            }
-          : null,
-        transformRotation: room.transform
-          ? {
-              m00: room.transform[0],
-              m02: room.transform[2],
-              m04: room.transform[4],
-              m06: room.transform[6],
-            }
-          : null,
-      });
-    }
+    // if (room.id && room.name) {
+    //   console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
+    //     polygonPoints: room.polygon.length,
+    //     transformLength: room.transform?.length,
+    //     transform: room.transform,
+    //     firstPolygonPoint: room.polygon[0],
+    //     transformTranslation: room.transform
+    //       ? {
+    //           x: room.transform[12],
+    //           y: room.transform[14],
+    //         }
+    //       : null,
+    //     transformRotation: room.transform
+    //       ? {
+    //           m00: room.transform[0],
+    //           m02: room.transform[2],
+    //           m04: room.transform[4],
+    //           m06: room.transform[6],
+    //         }
+    //       : null,
+    //   });
+    // }
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
