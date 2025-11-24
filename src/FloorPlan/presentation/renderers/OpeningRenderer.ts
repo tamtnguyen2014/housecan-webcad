@@ -87,9 +87,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
         // Convert string category to Category enum
-        const category = opening.category === 'window' 
-          ? Category.WINDOW 
-          : Category.FITTING; // Default to FITTING for doors/openings
+        const category =
+          opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
         // Use createDoorGroup for user-drawn doors
         doorGroup = createGroup({
           x: opening.x,
@@ -218,9 +217,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     if (opening.x !== undefined && opening.y !== undefined) {
       const doorId = opening.identifier;
       // Convert string category to Category enum
-      const category = opening.category === 'window' 
-        ? Category.WINDOW 
-        : Category.FITTING; // Default to FITTING for doors/openings
+      const category =
+        opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
       doorGroup = createGroup({
         x: opening.x,
         y: opening.y,

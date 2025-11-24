@@ -138,14 +138,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         timestamp: number;
       }) => {
         console.log('[RoomRenderer] Received room-duplicated event:', payload);
-        
+
         // Re-render tất cả rooms để hiển thị room mới
         if (this.floorPlan) {
           const flattenedData =
             this.floorPlan.getFlattenedActiveElementsForViewer();
-          
-          console.log('[RoomRenderer] Flattened data rooms count:', flattenedData.rooms?.length || 0);
-          
+
+          console.log(
+            '[RoomRenderer] Flattened data rooms count:',
+            flattenedData.rooms?.length || 0
+          );
+
           this.updateRoomsData(flattenedData.rooms as RoomData[]);
           this.drawAll();
 
@@ -155,10 +158,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
               `#${payload.newRoomId}`
             ) as Konva.Group;
             if (newRoomGroup) {
-              console.log('[RoomRenderer] Found duplicated room group:', payload.newRoomId);
+              console.log(
+                '[RoomRenderer] Found duplicated room group:',
+                payload.newRoomId
+              );
               flashHighlight(newRoomGroup, '#3b82f6');
             } else {
-              console.warn('[RoomRenderer] Duplicated room group not found:', payload.newRoomId);
+              console.warn(
+                '[RoomRenderer] Duplicated room group not found:',
+                payload.newRoomId
+              );
             }
           }, 100);
         } else {

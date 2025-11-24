@@ -149,7 +149,8 @@ export class FloorPlanViewer {
   private roomDrawHelper: RoomDrawHelper | null = null;
   private doorHelper: any = null; // PlaceableDrawingHelper for doors
   private selectedElementId: string | null = null;
-  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null = null;
+  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null =
+    null;
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeRenderer: ShapeRenderer | null = null;
@@ -217,7 +218,6 @@ export class FloorPlanViewer {
       scaleY: -this.scale,
     });
 
-
     this.aiDetectGroup = new Konva.Group({ name: 'aiDetectGroup' });
 
     // Create sub-groups
@@ -263,12 +263,13 @@ export class FloorPlanViewer {
     this.setupWheelEvent();
     this.setupTransformEvent();
     // Add by Long
-    this.groups.shapes = new Konva.Group({ name: 'shapesGroup', listening: true });
+    this.groups.shapes = new Konva.Group({
+      name: 'shapesGroup',
+      listening: true,
+    });
     this.floorPlanGroup.add(this.groups.shapes);
     // End add
-
   }
-
 
   private setupWheelEvent(): void {
     this.stage?.on('wheel', (e) => {
@@ -471,7 +472,6 @@ export class FloorPlanViewer {
 
     // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
-    
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
         this.eventBus,
@@ -613,13 +613,11 @@ export class FloorPlanViewer {
         // }, 1000);
       }
 
-      
-    
       // Update shape data if needed
       if (this.floorPlan?.shapes) {
         this.shapeRenderer.updateData(this.floorPlan.shapes);
       }
-    
+
       // Draw shapes
       this.shapeRenderer.drawAll();
     }
@@ -1468,7 +1466,7 @@ export class FloorPlanViewer {
     }
 
     console.log('[enableShapeDrawing] Enable shape drawing', shapeType);
-  
+
     if (!shapeType) {
       console.log('[enableShapeDrawing] Disable shape drawing');
       // Disable shape drawing và restore các settings
@@ -1477,26 +1475,26 @@ export class FloorPlanViewer {
       if (this.shapeRenderer) {
         this.shapeRenderer.setShapesListening(true);
       }
-      
+
       // Re-enable stage dragging
       if (this.stage) {
         this.stage.draggable(true);
       }
-      
+
       // Re-enable room dragging
       this.roomRenderer?.enableRoomDragging();
-      
+
       // Clear selection
       this.selectedElementType = null;
-      
+
       return;
     }
-  
+
     // Disable other drawing modes (chỉ khi enable shape drawing)
     this.disableRoomDrawing();
     // this.disableEquipmentDrawing();
     this.roomRenderer?.disableRoomDragging();
-  
+
     // Lazy initialize shape helper
     if (!this.shapeHelper) {
       this.shapeHelper = new ShapeDrawingHelper(
@@ -1508,29 +1506,29 @@ export class FloorPlanViewer {
       );
     }
 
-     // Disable listening cho shapes khi đang ở chế độ vẽ
+    // Disable listening cho shapes khi đang ở chế độ vẽ
     if (this.shapeRenderer) {
       this.shapeRenderer.setShapesListening(false);
     }
-    
+
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
       this.eventBus.on('shape-drawn', (payload: any) => {
         this.handleShapeDrawn(payload.shapeData);
       });
     }
-  
+
     // Configure and enable shape drawing
     const config = {
       type: shapeType,
       stroke: '#1976d2',
       strokeWidth: 0.05,
-      fill: 'transparent'
+      fill: 'transparent',
     };
-  
+
     this.shapeHelper.enable(config);
     this.selectedElementType = 'shape';
-  
+
     // Disable stage dragging when drawing
     this.stage.draggable(false);
   }
@@ -1541,29 +1539,28 @@ export class FloorPlanViewer {
       console.warn('FloorPlan not initialized');
       return;
     }
-  
+
     // Add shape to floor plan data
     if (!this.floorPlan.shapes) {
       this.floorPlan.shapes = [];
     }
     this.floorPlan.shapes.push(shapeData);
-  
+
     // Emit event for React component
-    this.eventBus.emit('shape-created', { 
+    this.eventBus.emit('shape-created', {
       shape: shapeData,
-      floorPlan: this.floorPlan 
+      floorPlan: this.floorPlan,
     });
-  
+
     // Re-render với isUpdate=true để không gọi fitToScreen
     this.render(true);
-    
+
     // Hoặc chỉ update shape renderer thay vì render toàn bộ
     if (this.shapeRenderer) {
       this.shapeRenderer.updateData(this.floorPlan.shapes);
       this.shapeRenderer.drawAll();
     }
   }
-
 
   /**
    * Setup event listeners for element selection

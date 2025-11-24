@@ -1076,20 +1076,22 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
-          id: f.id,
-          identifier: f.identifier,
-          name: f.name,
-          type: f.type || 'door',
-          width: f.width,
-          height: f.height,
-          size: f.size,
-          x: f.x,
-          y: f.y,
-          transform: f.transform,
-          meta: (f as any).meta || {},
-          spec_master_id: (f as any).spec_master_id || 0,
-        }));
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+          (f) => ({
+            id: f.id,
+            identifier: f.identifier,
+            name: f.name,
+            type: f.type || 'door',
+            width: f.width,
+            height: f.height,
+            size: f.size,
+            x: f.x,
+            y: f.y,
+            transform: f.transform,
+            meta: (f as any).meta || {},
+            spec_master_id: (f as any).spec_master_id || 0,
+          })
+        );
         DoorRenderer.handleDragMove(
           e,
           convertedFurniture,
@@ -1114,20 +1116,22 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
-          id: f.id,
-          identifier: f.identifier,
-          name: f.name,
-          type: f.type || 'door',
-          width: f.width,
-          height: f.height,
-          size: f.size,
-          x: f.x,
-          y: f.y,
-          transform: f.transform,
-          meta: (f as any).meta || {},
-          spec_master_id: (f as any).spec_master_id || 0,
-        }));
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+          (f) => ({
+            id: f.id,
+            identifier: f.identifier,
+            name: f.name,
+            type: f.type || 'door',
+            width: f.width,
+            height: f.height,
+            size: f.size,
+            x: f.x,
+            y: f.y,
+            transform: f.transform,
+            meta: (f as any).meta || {},
+            spec_master_id: (f as any).spec_master_id || 0,
+          })
+        );
         DoorRenderer.handleDragEnd(
           e,
           convertedFurniture,

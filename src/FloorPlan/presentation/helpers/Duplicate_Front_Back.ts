@@ -27,7 +27,9 @@ export interface DuplicateOffset {
  * Updated: 2025-11-21 - Helper function để convert cloudfront URL sang local URL
  * Tránh lỗi CORS khi duplicate
  */
-function convertCloudfrontToLocalUrl(imagePath: string | undefined): string | undefined {
+function convertCloudfrontToLocalUrl(
+  imagePath: string | undefined
+): string | undefined {
   if (!imagePath || !imagePath.includes('cloudfront.net')) {
     return imagePath;
   }

@@ -1283,10 +1283,7 @@ export class FloorPlan {
     return true;
   }
   // Updated: 2025-11-21 - Removed currentPolygon parameter to prevent incorrect world coordinates from affecting original room
-  public duplicateRoom(
-    roomId: string,
-    offset?: Delta
-  ): Room | null {
+  public duplicateRoom(roomId: string, offset?: Delta): Room | null {
     console.log('DEBUG: duplicateRoom called with roomId =', roomId);
     console.log(
       'DEBUG: Available rooms =',
@@ -1306,7 +1303,9 @@ export class FloorPlan {
     }
 
     // ========== LOG TRẠNG THÁI PHÒNG GỐC TRƯỚC KHI DUPLICATE ==========
-    console.log('========== TRẠNG THÁI PHÒNG GỐC TRƯỚC KHI DUPLICATE ==========');
+    console.log(
+      '========== TRẠNG THÁI PHÒNG GỐC TRƯỚC KHI DUPLICATE =========='
+    );
     const originalFloorTransform = room.floors[0]?.transform?.toArray() || [];
     console.log('PHONG GOC:', {
       id: room.id,
@@ -1323,23 +1322,30 @@ export class FloorPlan {
         y: originalFloorTransform[13],
         z: originalFloorTransform[14],
       },
-      floorPolygonCorners: room.floors[0]?.polygonCorners?.map((p, i) => ({
-        index: i,
-        x: p[0],
-        y: p[1],
-        z: p[2],
-      })) || [],
+      floorPolygonCorners:
+        room.floors[0]?.polygonCorners?.map((p, i) => ({
+          index: i,
+          x: p[0],
+          y: p[1],
+          z: p[2],
+        })) || [],
       wallsCount: room.walls.length,
       walls: room.walls.map((w, i) => ({
         index: i,
         id: w.identifier,
         transform: w.transform?.toArray() || [],
-        centerPoint: w.centerPoint ? { x: w.centerPoint.x, y: w.centerPoint.y } : null,
-        startPoint: w.startPoint ? { x: w.startPoint.x, y: w.startPoint.y } : null,
+        centerPoint: w.centerPoint
+          ? { x: w.centerPoint.x, y: w.centerPoint.y }
+          : null,
+        startPoint: w.startPoint
+          ? { x: w.startPoint.x, y: w.startPoint.y }
+          : null,
         endPoint: w.endPoint ? { x: w.endPoint.x, y: w.endPoint.y } : null,
       })),
     });
-    console.log('==============================================================');
+    console.log(
+      '=============================================================='
+    );
 
     // Updated: 2025-11-21 - Tạo offset mặc định nếu không được cung cấp - offset 1 meter (100 pixels)
     // LƯU Ý: KHÔNG sử dụng getDefaultOffset() (20 pixel) cho room duplicate
@@ -1364,7 +1370,8 @@ export class FloorPlan {
 
     // ========== LOG TRẠNG THÁI SAU KHI DUPLICATE ==========
     console.log('========== TRẠNG THÁI SAU KHI DUPLICATE ==========');
-    const duplicatedFloorTransform = duplicatedRoom.floors[0]?.transform?.toArray() || [];
+    const duplicatedFloorTransform =
+      duplicatedRoom.floors[0]?.transform?.toArray() || [];
     console.log('PHONG GOC (SAU DUPLICATE):', {
       id: room.id,
       name: room.name,
@@ -1396,23 +1403,28 @@ export class FloorPlan {
         y: duplicatedFloorTransform[13],
         z: duplicatedFloorTransform[14],
       },
-      floorPolygonCorners: duplicatedRoom.floors[0]?.polygonCorners?.map((p, i) => ({
-        index: i,
-        x: p[0],
-        y: p[1],
-        z: p[2],
-      })) || [],
+      floorPolygonCorners:
+        duplicatedRoom.floors[0]?.polygonCorners?.map((p, i) => ({
+          index: i,
+          x: p[0],
+          y: p[1],
+          z: p[2],
+        })) || [],
       wallsCount: duplicatedRoom.walls.length,
       walls: duplicatedRoom.walls.map((w, i) => ({
         index: i,
         id: w.identifier,
         transform: w.transform?.toArray() || [],
-        centerPoint: w.centerPoint ? { x: w.centerPoint.x, y: w.centerPoint.y } : null,
-        startPoint: w.startPoint ? { x: w.startPoint.x, y: w.startPoint.y } : null,
+        centerPoint: w.centerPoint
+          ? { x: w.centerPoint.x, y: w.centerPoint.y }
+          : null,
+        startPoint: w.startPoint
+          ? { x: w.startPoint.x, y: w.startPoint.y }
+          : null,
         endPoint: w.endPoint ? { x: w.endPoint.x, y: w.endPoint.y } : null,
       })),
     });
-    
+
     // So sánh transform để phát hiện offset
     const transformDiff = {
       x: duplicatedFloorTransform[12] - originalFloorTransform[12],
@@ -1428,10 +1440,11 @@ export class FloorPlan {
         z: offsetVector.z,
       },
       actualOffset: transformDiff,
-      offsetMatch: Math.abs(transformDiff.x - offsetVector.x) < 0.01 && 
-                   Math.abs(transformDiff.z - offsetVector.y) < 0.01,
+      offsetMatch:
+        Math.abs(transformDiff.x - offsetVector.x) < 0.01 &&
+        Math.abs(transformDiff.z - offsetVector.y) < 0.01,
     });
-    
+
     // So sánh displayPolygon points
     if (room.displayPolygon.length === duplicatedRoom.displayPolygon.length) {
       console.log('SO SANH DISPLAY POLYGON POINTS:');
