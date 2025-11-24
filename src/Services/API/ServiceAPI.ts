@@ -1,7 +1,7 @@
 import { Category } from "../DataTypes/Category";
 import { DrawMode } from "../DataTypes/DrawMode";
 import { LoadMenuData } from "../../Manager/LoadMenuData";
-import { Element, Item } from "../Interfaces/Item";
+import { Element, BaseItem } from "../Interfaces/Item";
 export class ServiceAPI {
   private static instance: ServiceAPI;
   private loadMenuData: LoadMenuData;
@@ -19,7 +19,7 @@ export class ServiceAPI {
   // loadJsonScanData(url: string): Promise<Element | null> {
   //   return this.loadMenuData.LoadDataFromJson(url);
   // }
-  loadJsonmMenuData(url: string, category?: Category): Promise<Element<Item> | null> {
+  loadJsonmMenuData(url: string, category?: Category): Promise<Element<BaseItem> | null> {
     if (!category) {
       return this.loadMenuData.LoadDataFromJson(url);
     }

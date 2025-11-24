@@ -4,6 +4,7 @@ import { Point } from '../../types/RoomData';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import * as THREE from 'three';
 import { StairType } from '../../types';
+import { Category } from '../../../Services';
 
 export class StairDrawHelper {
   private stage: Konva.Stage;
@@ -39,8 +40,10 @@ export class StairDrawHelper {
   enableStairDrawing(stairType?: StairType): void {
     this.isEnabled = true;
     this.stairType = stairType || {
-      key: 'straight',
+      id: 'straight',
+      category: Category.STAIR,
       name: 'Straight Stair',
+      imagePath: '/Icon/Stair_1.png',
       width: 2.0, // Only used for preview size, will be replaced by image dimensions
       height: 2.0, // Only used for preview size, will be replaced by image dimensions
     };

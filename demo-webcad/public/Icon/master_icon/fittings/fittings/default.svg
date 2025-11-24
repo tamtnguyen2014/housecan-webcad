@@ -1,0 +1,16 @@
+<svg width="514" height="209" viewBox="0 0 514 209" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M352.5 207.5V1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M160.5 207.5V177.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M345.5 177.5V1.5C260.761 1.5 160.5 73.5 160.5 177.5" stroke="black" stroke-width="3"
+        stroke-linecap="square" />
+    <path d="M153.5 177.5H160.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M153.5 207.5H160.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M352.5 207.5H359.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M345.5 177.5H359.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.5 177.5H359.5V207.5H511.5V177.5Z" stroke="black" stroke-width="3" />
+    <path d="M153.5 177.5H1.5V207.5H153.5V177.5Z" stroke="black" stroke-width="3" />
+    <path d="M345.5 1.5H352.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M306.5 147.5V207.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="2" y="177.5" width="510" height="30" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+</svg>

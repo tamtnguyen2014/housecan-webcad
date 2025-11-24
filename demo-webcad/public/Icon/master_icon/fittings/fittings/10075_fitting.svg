@@ -1,0 +1,23 @@
+<svg width="513" height="149" viewBox="0 0 513 149" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.5 89.8291H8.6343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.5 58.5869H8.6343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.5 89.8289V58.5869" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 89.8289V58.5869" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.304 89.8291H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.304 58.5869H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.305 89.8289V58.5869" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.17 89.8289V58.5869" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 89.8291H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 58.5869H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 69.7441H268.293" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M244.512 78.6729H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.217 14.1484V134.657" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M256.216 1.5C258.268 1.5 259.932 3.16499 259.932 5.21899C259.932 7.27399 258.268 8.939 256.216 8.939C254.164 8.939 252.5 7.27399 252.5 5.21899C252.5 3.16499 254.164 1.5 256.216 1.5Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M256.216 139.866C258.268 139.866 259.932 141.531 259.932 143.586C259.932 145.64 258.268 147.305 256.216 147.305C254.164 147.305 252.5 145.64 252.5 143.586C252.5 141.531 254.164 139.866 256.216 139.866Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="1.5" y="58.3057" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+</svg>

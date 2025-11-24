@@ -1,7 +1,7 @@
 import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
-import { FurnitureData } from './FurnitureRenderer';
+import { FurnitureData } from '../../types/Data';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { EventBus } from '../../core/EventBus';
 import * as THREE from 'three';
@@ -29,14 +29,6 @@ export class DoorRenderer {
       console.error(`Opening rect not found for door ${door.id}`);
       return;
     }
-
-    const rectLocalCenter = {
-      x: rect.width() / 2,
-      y: rect.height() / 2,
-    };
-    // Set offset mới
-    doorGroup.offsetX(rectLocalCenter.x);
-    doorGroup.offsetY(rectLocalCenter.y);
 
     // Lấy vị trí hiện tại
     const currentX = doorGroup.x();
@@ -214,7 +206,7 @@ export class DoorRenderer {
         door.rotation = newRotation;
       }
     }
-    console.log('door:', door);
+
     eventBus.emit('furniture-dragged', {
       id: doorId,
       x: newPosition.x,

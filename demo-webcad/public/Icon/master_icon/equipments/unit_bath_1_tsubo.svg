@@ -1,0 +1,24 @@
+<svg width="440" height="380" viewBox="0 0 440 380" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M438.5 1.5V378.5H1.5V1.5H438.5Z" stroke="black" stroke-width="3" />
+    <path d="M430.5 9.5V370.5H9.5V9.5H430.5Z" stroke="black" stroke-width="3" />
+    <path d="M430.5 9.5V71.5H218.5V9.5H430.5Z" stroke="black" stroke-width="3" />
+    <path d="M430.5 129.5V316.5H406.5V129.5H430.5Z" stroke="black" stroke-width="3" />
+    <path d="M261.5 191.5V253.5H218.5V191.5H261.5Z" stroke="black" stroke-width="3" />
+    <path d="M198.5 131.5V193.5H188.5V131.5H198.5Z" stroke="black" stroke-width="3" />
+    <path d="M37.5 131.5V193.5H27.5V131.5H37.5Z" stroke="black" stroke-width="3" />
+    <path d="M347.5 9.5V18.5H302.5V9.5H347.5Z" stroke="black" stroke-width="3" />
+    <path d="M335.181 9.5L329.362 39.5H320.638L314.819 9.5H335.181Z" fill="white" stroke="black" stroke-width="3" />
+    <path d="M218.5 8L218.5 371" stroke="black" stroke-width="3" />
+    <path
+        d="M58 19.5H168C189.263 19.5 206.5 36.737 206.5 58V322C206.5 343.263 189.263 360.5 168 360.5H58C36.737 360.5 19.5 343.263 19.5 322V58C19.5 36.737 36.737 19.5 58 19.5Z"
+        stroke="black" stroke-width="3" />
+    <path
+        d="M58 27.5H168C184.845 27.5 198.5 41.1553 198.5 58V322C198.5 338.845 184.845 352.5 168 352.5H58C41.1553 352.5 27.5 338.845 27.5 322V58C27.5 41.1553 41.1553 27.5 58 27.5Z"
+        stroke="black" stroke-width="3" />
+    <path d="M26 284H200" stroke="black" stroke-width="3" />
+    <path d="M26 276H200" stroke="black" stroke-width="3" />
+    <path
+        d="M325 46.5C327.611 46.5 329.5 48.4111 329.5 50.5C329.5 52.5889 327.611 54.5 325 54.5C322.389 54.5 320.5 52.5889 320.5 50.5C320.5 48.4111 322.389 46.5 325 46.5Z"
+        stroke="black" stroke-width="3" />
+    <circle cx="113" cy="69" r="8.5" stroke="black" stroke-width="3" />
+</svg>

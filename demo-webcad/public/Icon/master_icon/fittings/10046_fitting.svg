@@ -1,0 +1,25 @@
+<svg width="513" height="149" viewBox="0 0 513 149" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.59766 90.0244H8.7319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 58.7822H8.7319" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 90.0242V58.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 90.0242V58.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 90.0244H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 58.7822H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 90.0242V58.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.5 73.501V59.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M276.5 73.501V59.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.268 90.0242V58.7822" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 90.0244H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 58.7822H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M9.5 82.501H276.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.5 73.501H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M138.217 14.1494V134.657" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M138.216 1.5C140.268 1.5 141.932 3.16501 141.932 5.21901C141.932 7.27301 140.268 8.93901 138.216 8.93901C136.164 8.93901 134.5 7.27301 134.5 5.21901C134.5 3.16501 136.164 1.5 138.216 1.5Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M138.216 139.867C140.268 139.867 141.932 141.532 141.932 143.586C141.932 145.64 140.268 147.306 138.216 147.306C136.164 147.306 134.5 145.64 134.5 143.586C134.5 141.532 136.164 139.867 138.216 139.867Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="1.5" y="58.501" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+</svg>

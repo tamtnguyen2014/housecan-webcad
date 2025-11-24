@@ -1,0 +1,501 @@
+{
+    "id": 3,
+    "category": "fitting",
+    "name_ja": "建具",
+    "items": [
+        {
+            "id": 10043,
+            "category": "fitting",
+            "key": "10043_fitting",
+            "name_en": "Western Single Door",
+            "name_ja": "洋-片開戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10043_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10044,
+            "category": "fitting",
+            "key": "10044_fitting",
+            "name_en": "Western Style Parent Child Door",
+            "name_ja": "洋‐親子戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10044_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10045,
+            "category": "fitting",
+            "key": "10045_fitting",
+            "name_en": "Western Style Double Swing Doors",
+            "name_ja": "洋‐両開戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10045_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10046,
+            "category": "fitting",
+            "key": "10046_fitting",
+            "name_en": "Western Single Sliding Door",
+            "name_ja": "洋‐片引戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10046_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10047,
+            "category": "fitting",
+            "key": "10047_fitting",
+            "name_en": "Western Two Panel Single Slide Door",
+            "name_ja": "洋‐2枚片引戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10047_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10048,
+            "category": "fitting",
+            "key": "10048_fitting",
+            "name_en": "Western Three Panel Single Slide Door",
+            "name_ja": "洋‐3枚片引戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10048_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10049,
+            "category": "fitting",
+            "key": "10049_fitting",
+            "name_en": "Western Style Sliding Door",
+            "name_ja": "洋‐引込戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10049_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10050,
+            "category": "fitting",
+            "key": "10050_fitting",
+            "name_en": "Western Style Offset Sliding Door",
+            "name_ja": "洋‐アウトセット引戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10050_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10051,
+            "category": "fitting",
+            "key": "10051_fitting",
+            "name_en": "Western Two Panel Sliding Door",
+            "name_ja": "洋‐2枚引違戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10051_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10052,
+            "category": "fitting",
+            "key": "10052_fitting",
+            "name_en": "Western Three Panel Sliding Door",
+            "name_ja": "洋‐3枚引違戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10052_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10053,
+            "category": "fitting",
+            "key": "10053_fitting",
+            "name_en": "Western Style Four Panel Sliding Door",
+            "name_ja": "洋‐4枚引違戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10053_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10054,
+            "category": "fitting",
+            "key": "10054_fitting",
+            "name_en": "Western Style Double Folding Door",
+            "name_ja": "洋‐2枚折戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10054_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10055,
+            "category": "fitting",
+            "key": "10055_fitting",
+            "name_en": "Western Style Four Panel Folding Door",
+            "name_ja": "洋‐4枚折戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10055_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10056,
+            "category": "fitting",
+            "key": "10056_fitting",
+            "name_en": "Western Style Six Panel Folding Door",
+            "name_ja": "洋‐6枚折戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10056_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10057,
+            "category": "fitting",
+            "key": "10057_fitting",
+            "name_en": "Western Style Eight Panel Folding Door",
+            "name_ja": "洋‐8枚折戸",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10057_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10058,
+            "category": "fitting",
+            "key": "10058_fitting",
+            "name_en": "Japanese Single Sliding Door",
+            "name_ja": "和-片開戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10058_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10059,
+            "category": "fitting",
+            "key": "10059_fitting",
+            "name_en": "Japanese Style Sliding Doors",
+            "name_ja": "和‐親子戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10059_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10060,
+            "category": "fitting",
+            "key": "10060_fitting",
+            "name_en": "Japanese Style Double Sliding Doors",
+            "name_ja": "和‐両開戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10060_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10061,
+            "category": "fitting",
+            "key": "10061_fitting",
+            "name_en": "Japanese Style Sliding Door",
+            "name_ja": "和‐片引戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10061_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10062,
+            "category": "fitting",
+            "key": "10062_fitting",
+            "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+            "name_ja": "和‐2枚片引戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10062_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10063,
+            "category": "fitting",
+            "key": "10063_fitting",
+            "name_en": "Japanese Style Sliding Door With Three Panels",
+            "name_ja": "和‐3枚片引戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10063_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10064,
+            "category": "fitting",
+            "key": "10064_fitting",
+            "name_en": "Japanese Style Sliding Doors",
+            "name_ja": "和‐引込戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10064_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10065,
+            "category": "fitting",
+            "key": "10065_fitting",
+            "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+            "name_ja": "和‐2枚引違戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10066,
+            "category": "fitting",
+            "key": "10066_fitting",
+            "name_en": "Japanese Style Sliding Door With Three Panels",
+            "name_ja": "和‐3枚引違戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10067,
+            "category": "fitting",
+            "key": "10067_fitting",
+            "name_en": "Japanese Style Sliding Door With Four Panels",
+            "name_ja": "和‐4枚引違戸　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10068,
+            "category": "fitting",
+            "key": "10068_fitting",
+            "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+            "name_ja": "和‐2枚引違天袋　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10068_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10069,
+            "category": "fitting",
+            "key": "10069_fitting",
+            "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+            "name_ja": "和‐2枚引違地袋　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10069_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10070,
+            "category": "fitting",
+            "key": "10070_fitting",
+            "name_en": "Japanese Style Sliding Door With Four Sliding Doors",
+            "name_ja": "和‐4枚引違天袋　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10070_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10071,
+            "category": "fitting",
+            "key": "10071_fitting",
+            "name_en": "Japanese Four Sliding Sliding Doors",
+            "name_ja": "和‐4枚引違地袋　襖",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10071_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10072,
+            "category": "fitting",
+            "key": "10072_fitting",
+            "name_en": "Japanese Style Two Panel Sliding Door Shoji",
+            "name_ja": "和‐2枚引違戸　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10072_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10073,
+            "category": "fitting",
+            "key": "10073_fitting",
+            "name_en": "Japanese Style Three Panel Sliding Door Shoji",
+            "name_ja": "和‐3枚引違戸　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10073_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10074,
+            "category": "fitting",
+            "key": "10074_fitting",
+            "name_en": "Japanese Style Four Panel Sliding Door Shoji",
+            "name_ja": "和‐4枚引違戸　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10074_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10075,
+            "category": "fitting",
+            "key": "10075_fitting",
+            "name_en": "Japanese Style Sliding Screen With Two Sliding Transoms",
+            "name_ja": "和‐2枚引違欄間　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10075_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10076,
+            "category": "fitting",
+            "key": "10076_fitting",
+            "name_en": "Japanese Style Sliding Door Shoin",
+            "name_ja": "和‐2枚引違書院　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10076_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10077,
+            "category": "fitting",
+            "key": "10077_fitting",
+            "name_en": "Japanese Four Sliding Doors Shoin Shoji",
+            "name_ja": "和‐4枚引違書院　障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10077_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10078,
+            "category": "fitting",
+            "key": "10078_fitting",
+            "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+            "name_ja": "和‐2枚中連引違　内障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10079,
+            "category": "fitting",
+            "key": "10079_fitting",
+            "name_en": "Japanese Style Three Panel Sliding Door With Inner Screen",
+            "name_ja": "和‐3枚中連引違　内障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10079_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10080,
+            "category": "fitting",
+            "key": "10080_fitting",
+            "name_en": "Japanese Style Four Panel Sliding Door With Inner Screen",
+            "name_ja": "和‐4枚中連引違　内障子",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/10080_fitting.svg",
+            "width": 200,
+            "height": 80,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        }
+    ]
+}

@@ -1,0 +1,280 @@
+{
+    "id": 5,
+    "category": "electrical",
+    "name_ja": "電気",
+    "items": [
+        {
+            "id": 10108,
+            "category": "electrical",
+            "key": "10082_electrical",
+            "name_en": "Water Heater Remote Control",
+            "name_ja": "給湯器リモコン",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10110,
+            "category": "electrical",
+            "key": "10110_electrical",
+            "name_en": "TV-equipped",
+            "name_ja": "TV付き",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10111,
+            "category": "electrical",
+            "key": "10111_electrical",
+            "name_en": "TV-unequipped",
+            "name_ja": "TVなし",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10112,
+            "category": "electrical",
+            "key": "10112_electrical",
+            "name_en": "Chime Only",
+            "name_ja": "チャイムのみ",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10113,
+            "category": "electrical",
+            "key": "10109_electrical",
+            "name_en": "Distribution Board", 
+            "name_ja": "分電盤",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10114,
+            "category": "electrical",
+            "key": "10114_electrical",
+            "name_en": "Fire Alarm Wireless",
+            "name_ja": "防災無線",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10116,
+            "category": "electrical",
+            "key": "10116_electrical",
+            "name_en": "One Outlet",
+            "name_ja": "1口コンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10117,
+            "category": "electrical",
+            "key": "10117_electrical",
+            "name_en": "Two Outlet",
+            "name_ja": "2口コンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10118,
+            "category": "electrical",
+            "key": "10118_electrical",
+            "name_en": "Earth-equipped Outlet",
+            "name_ja": "アース付コンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10119,
+            "category": "electrical",
+            "key": "10119_electrical",
+            "name_en": "Air Conditioner Outlet",
+            "name_ja": "エアコンコンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10120,
+            "category": "electrical",
+            "key": "10120_electrical",
+            "name_en": "Waterproof Outlet",
+            "name_ja": "防水コンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10121,
+            "category": "electrical",
+            "key": "10121_electrical",
+            "name_en": "TV Outlet",
+            "name_ja": "テレビコンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10122,
+            "category": "electrical",
+            "key": "10122_electrical",
+            "name_en": "Phone Outlet",
+            "name_ja": "電話コンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10123,
+            "category": "electrical",
+            "key": "10123_electrical",
+            "name_en": "Internet Outlet",
+            "name_ja": "インターネットコンセント",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10125,
+            "category": "electrical",
+            "key": "10125_electrical",
+            "name_en": "Ceiling Light",
+            "name_ja": "天井付け照明器具",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10126,
+            "category": "electrical",
+            "key": "10126_electrical",
+            "name_en": "Down Light",
+            "name_ja": "ダウン照明器具",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10127,
+            "category": "electrical",
+            "key": "10127_electrical",
+            "name_en": "Bracket Light",
+            "name_ja": "ブラケット照明器具",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10129,
+            "category": "electrical",
+            "key": "10129_electrical",
+            "name_en": "Button Number(1)",
+            "name_ja": "ボタン数(1)",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10130,
+            "category": "electrical",
+            "key": "10130_electrical",
+            "name_en": "Button Number(2)",
+            "name_ja": "ボタン数(2)",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10131,
+            "category": "electrical",
+            "key": "10131_electrical",
+            "name_en": "Button Number(3)",
+            "name_ja": "ボタン数(3)",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10132,
+            "category": "electrical",
+            "key": "10132_electrical",
+            "name_en": "Button Number(4)",
+            "name_ja": "ボタン数(4)",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        }
+    ]
+}

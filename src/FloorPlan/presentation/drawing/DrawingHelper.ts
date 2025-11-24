@@ -4,15 +4,42 @@
  */
 
 import Konva from 'konva';
-import { Point, EquipmentType, DoorType } from '../../types';
+import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
 import { WallData } from '../../domain/models/RoomElements';
+import { Category } from '../../../Services';
+import { FacilityType } from '../../types/FacilityType';
+import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
+import { StructureKey } from '../../../Services/DataTypes/Category';
+import { Point2D } from '../../utils/MathUtils';
+import { DragConfig } from './DragDrawingHelper';
+import { PointConfig } from './PointDrawingHelper';
+import { DrawMode } from '../helpers/RoomDrawHelper';
+// SVG parsing types
+export interface SVGViewBoxData {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-export interface StairType {
-  name: string;
-  imagePath?: string;
-  width?: number;
-  height?: number;
+export interface SVGRectData {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SVGData {
+  viewBox: SVGViewBoxData;
+  mainRect: SVGRectData;
+}
+
+export interface ImageNodeDimensions {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export const DOOR_DIMENSIONS = {
@@ -21,7 +48,7 @@ export const DOOR_DIMENSIONS = {
   default: { width: 0.5, height: 0.1 },
 };
 
-export function getDoorDimensions(doorType: DoorType): {
+export function getDoorDimensions(doorType: FittingType): {
   width: number;
   height: number;
 } {
@@ -33,99 +60,19 @@ export function getDoorDimensions(doorType: DoorType): {
     height: doorType.height || DOOR_DIMENSIONS.default.height,
   };
 }
-
-function create_door_western_single_hinged_group(
-  group: Konva.Group,
-  width: number,
-  height: number,
-  strokeWidth: number
-): void {
-  // Create rect
-  const rect = new Konva.Rect({
-    x: -width / 2,
-    y: -height / 2,
-    width: width,
-    height: height,
-    fill: 'rgba(255,0,0,0.2)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'opening-rect',
-  });
-  group.add(rect);
-
-  // Single door: one arc
-  const doorArc = new Konva.Arc({
-    x: width - width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width,
-    angle: 90,
-    rotation: 180,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  rect.setAttr('arcRef', doorArc);
-  group.add(doorArc);
-}
-
-function create_door_western_double_hinged_group(
-  group: Konva.Group,
-  width: number,
-  height: number,
-  strokeWidth: number
-): void {
-  // Create rect
-  const rect = new Konva.Rect({
-    x: -width / 2,
-    y: -height / 2,
-    width: width,
-    height: height,
-    fill: 'rgba(255,0,0,0.2)',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'opening-rect',
-  });
-  group.add(rect);
-
-  // Double door: two arcs
-  const doorArc1 = new Konva.Arc({
-    x: width - width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width / 2,
-    angle: 90,
-    rotation: 180,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  const doorArc2 = new Konva.Arc({
-    x: -width / 2,
-    y: -height / 2,
-    innerRadius: 0,
-    outerRadius: width / 2,
-    angle: 270,
-    clockwise: true,
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-  });
-  rect.setAttr('arcRef1', doorArc1);
-  rect.setAttr('arcRef2', doorArc2);
-  group.add(doorArc1);
-  group.add(doorArc2);
-}
-export interface DoorGroupOptions {
+export interface FittingGroupOptions {
+  id: string;
+  category: Category;
   x: number;
   y: number;
   width: number;
   height: number;
   imagePath?: string;
-  type?: string;
+  identifier?: string;
   scale?: number;
+  listening?: boolean;
+  draggable?: boolean;
+  attachNodeHandlers?: boolean;
 }
 export interface PillarGroupOptions {
   x: number;
@@ -141,6 +88,8 @@ export interface BimGroupOptions {
   scale?: number;
 }
 export interface StairGroupOptions {
+  id: string;
+  category: Category;
   x: number;
   y: number;
   imagePath: string;
@@ -151,6 +100,21 @@ export interface StairGroupOptions {
   listening?: boolean;
   draggable?: boolean;
 }
+export interface FacilityGroupOptions {
+  id: string;
+  category: Category;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale?: number;
+  imagePath?: string;
+  identifier?: string;
+  listening?: boolean;
+  draggable?: boolean;
+  attachNodeHandlers?: boolean;
+}
+
 export interface WallGroupOptions {
   x: number;
   y: number;
@@ -160,253 +124,498 @@ export interface WallGroupOptions {
   attachNodeHandlers?: boolean;
 }
 
-export function createDoorGroup(options: DoorGroupOptions): Konva.Group {
-  const { x, y, width, height, type = '', scale, imagePath } = options;
-  console.log('[DOOR] createDoorGroup: imagePath', imagePath);
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: `${type}-group`,
-    listening: true,
+/**
+ * Parse SVG text and extract viewBox and main_rect data
+ */
+export function parseSVGText(svgText: string, svgUrl?: string): SVGData | null {
+  if (!svgText) return null;
+
+  console.log('[SVG] parseSVGText: SVG length', svgText.length);
+  console.log('[SVG] parseSVGText: SVG preview', svgText.substring(0, 500));
+
+  try {
+    const parser = new DOMParser();
+    const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+    console.log('[SVG] parseSVGText: SVG doc', svgDoc, svgUrl);
+
+    const svgEl = svgDoc.documentElement;
+    console.log('[SVG] parseSVGText: Parsed SVG', {
+      svgEl: svgEl,
+      tagName: svgEl.tagName,
+      viewBox: svgEl.getAttribute('viewBox'),
+      width: svgEl.getAttribute('width'),
+      height: svgEl.getAttribute('height'),
+      childCount: svgEl.childNodes.length,
+    });
+
+    // Parse viewBox để lấy x, y, width và height
+    const viewBoxStr = svgEl.getAttribute('viewBox');
+    let viewBoxData: SVGViewBoxData | null = null;
+
+    if (viewBoxStr) {
+      const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
+      if (viewBoxParts.length >= 4) {
+        // viewBox format: "x y width height"
+        viewBoxData = {
+          x: viewBoxParts[0],
+          y: viewBoxParts[1],
+          width: viewBoxParts[2],
+          height: viewBoxParts[3],
+        };
+      }
+    }
+
+    if (!viewBoxData) {
+      console.warn('[SVG] parseSVGText: No viewBox found in SVG');
+      return null;
+    }
+
+    // Tìm và lấy thông tin của tag <rect> với id là main_rect
+    const mainRect = svgDoc.getElementById('main_rect');
+    if (!mainRect) {
+      console.warn('[SVG] parseSVGText: main_rect element not found in SVG');
+      console.log('[SVG] parseSVGText: ViewBox only', {
+        viewBox: {
+          raw: viewBoxStr,
+          ...viewBoxData,
+        },
+      });
+      return null;
+    }
+
+    const rectX = mainRect.getAttribute('x');
+    const rectY = mainRect.getAttribute('y');
+    const rectWidth = mainRect.getAttribute('width');
+    const rectHeight = mainRect.getAttribute('height');
+
+    const mainRectData: SVGRectData = {
+      x: rectX ? parseFloat(rectX) : 0,
+      y: rectY ? parseFloat(rectY) : 0,
+      width: rectWidth ? parseFloat(rectWidth) : 0,
+      height: rectHeight ? parseFloat(rectHeight) : 0,
+    };
+
+    console.log('[SVG] parseSVGText: SVG Dimensions', {
+      viewBox: {
+        raw: viewBoxStr,
+        ...viewBoxData,
+      },
+      main_rect: {
+        ...mainRectData,
+      },
+    });
+
+    return {
+      viewBox: viewBoxData,
+      mainRect: mainRectData,
+    };
+  } catch (parseError) {
+    console.error('[SVG] parseSVGText: SVG parse error', parseError);
+    return null;
+  }
+}
+
+/**
+ * Update rect position in Konva group based on SVG data
+ */
+export function updateRectFromSVGData(
+  group: Konva.Group,
+  svgData: SVGData,
+  imageNodeDimensions: ImageNodeDimensions
+): boolean {
+  const { viewBox, mainRect } = svgData;
+  const {
+    x: imageNodeX,
+    y: imageNodeY,
+    width: imageNodeWidth,
+    height: imageNodeHeight,
+  } = imageNodeDimensions;
+
+  console.log('[SVG] updateRectFromSVGData: svgViewBoxData', viewBox);
+  console.log('[SVG] updateRectFromSVGData: svgMainRectData', mainRect);
+
+  // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
+  const scaleX = imageNodeWidth / viewBox.width;
+  const scaleY = imageNodeHeight / viewBox.height;
+
+  // Tính vị trí rect trong hệ tọa độ Konva
+  // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
+  const rectX = (mainRect.x - viewBox.x) * scaleX + imageNodeX;
+  const rectY = (mainRect.y - viewBox.y) * scaleY + imageNodeY;
+  const rectWidth = mainRect.width * scaleX;
+  const rectHeight = mainRect.height * scaleY;
+
+  console.log('[SVG] updateRectFromSVGData: Calculated rect position', {
+    scale: { x: scaleX, y: scaleY },
+    rect: {
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+    },
   });
 
-  const strokeWidth = 2;
-  console.log(options);
+  // Tạo hoặc cập nhật rect với vị trí đã tính
+  let rect = group.findOne('.opening-rect') as Konva.Rect | null;
+  console.log('[SVG] updateRectFromSVGData: rect', rect);
 
+  if (!rect) {
+    rect = new Konva.Rect({
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+      stroke: '#9ca3af',
+      strokeWidth: 2,
+      listening: true,
+      name: 'opening-rect',
+    });
+    group.add(rect);
+  } else {
+    rect.setAttrs({
+      x: rectX,
+      y: rectY,
+      width: rectWidth,
+      height: rectHeight,
+    });
+  }
+
+  return true;
+}
+
+/**
+ * Load and parse SVG from URL, then update rect in group
+ */
+export function loadAndParseSVG(
+  svgUrl: string,
+  group: Konva.Group,
+  imageNodeDimensions: ImageNodeDimensions,
+  options: {
+    id: string;
+    category: Category;
+  }
+): void {
+  if (!svgUrl || !svgUrl.endsWith('.svg')) {
+    return;
+  }
+
+  console.log('[SVG] loadAndParseSVG: Fetching SVG', svgUrl);
+
+  fetch(svgUrl, {
+    mode: 'cors',
+    credentials: 'omit',
+  })
+    .then((response) => {
+      if (!response.ok) {
+        console.warn(
+          '[SVG] loadAndParseSVG: Failed to fetch SVG (CORS?), trying local URL:',
+          response.status,
+          response.statusText,
+          svgUrl
+        );
+        // Try local URL
+        const localUrl = getLocalImageUrl(options.id, options.category);
+        if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+          console.log('[SVG] loadAndParseSVG: Trying local URL', localUrl);
+          return fetch(localUrl, {
+            mode: 'cors',
+            credentials: 'omit',
+          });
+        }
+        return null;
+      }
+      return response;
+    })
+    .then((response) => {
+      if (!response) return null;
+      return response.text();
+    })
+    .then((svgText) => {
+      if (svgText) {
+        const svgData = parseSVGText(svgText, svgUrl);
+        if (svgData) {
+          const rectAdded = updateRectFromSVGData(
+            group,
+            svgData,
+            imageNodeDimensions
+          );
+          console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+          if (rectAdded) {
+            const layer = group.getLayer();
+            if (layer) {
+              layer.batchDraw();
+            }
+          }
+        }
+      } else {
+        // If still no response, try local URL directly
+        const localUrl = getLocalImageUrl(options.id, options.category);
+        if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+          console.log('[SVG] loadAndParseSVG: Fetching local SVG', localUrl);
+          fetch(localUrl, {
+            mode: 'cors',
+            credentials: 'omit',
+          })
+            .then((localResponse) => {
+              if (localResponse.ok) {
+                return localResponse.text();
+              }
+              return null;
+            })
+            .then((localSvgText) => {
+              if (localSvgText) {
+                const svgData = parseSVGText(localSvgText, localUrl);
+                if (svgData) {
+                  const rectAdded = updateRectFromSVGData(
+                    group,
+                    svgData,
+                    imageNodeDimensions
+                  );
+                  console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+                  if (rectAdded) {
+                    const layer = group.getLayer();
+                    if (layer) {
+                      layer.batchDraw();
+                    }
+                  }
+                }
+              }
+            })
+            .catch((localErr) => {
+              console.error(
+                '[SVG] loadAndParseSVG: Failed to fetch local SVG',
+                localUrl,
+                localErr
+              );
+            });
+        }
+      }
+    })
+    .catch((err) => {
+      console.warn(
+        '[SVG] loadAndParseSVG: SVG fetch error (CORS?), trying local URL',
+        svgUrl,
+        err
+      );
+
+      // Try local URL as fallback
+      const localUrl = getLocalImageUrl(options.id, options.category);
+      if (localUrl && localUrl !== svgUrl && localUrl.endsWith('.svg')) {
+        console.log(
+          '[SVG] loadAndParseSVG: Fetching local SVG as fallback',
+          localUrl
+        );
+        fetch(localUrl, {
+          mode: 'cors',
+          credentials: 'omit',
+        })
+          .then((localResponse) => {
+            if (localResponse.ok) {
+              return localResponse.text();
+            }
+            return null;
+          })
+          .then((localSvgText) => {
+            if (localSvgText) {
+              const svgData = parseSVGText(localSvgText, localUrl);
+              if (svgData) {
+                const rectAdded = updateRectFromSVGData(
+                  group,
+                  svgData,
+                  imageNodeDimensions
+                );
+                console.log('[SVG] loadAndParseSVG: rectAdded', rectAdded);
+                if (rectAdded) {
+                  const layer = group.getLayer();
+                  if (layer) {
+                    layer.batchDraw();
+                  }
+                }
+              }
+            }
+          })
+          .catch((localErr) => {
+            console.error(
+              '[SVG] loadAndParseSVG: Failed to fetch local SVG',
+              localUrl,
+              localErr
+            );
+          });
+      }
+    });
+}
+
+export function addFittingGroup(
+  group: Konva.Group,
+  options: FittingGroupOptions
+): Konva.Group {
+  const { category, width, height, imagePath, id } = options;
   // Kiểm tra imagePath trước khi vào switch
-  if (options.imagePath) {
-    // Biến để lưu SVG data để dùng trong Konva.Image.fromURL callback
-    let svgViewBoxData: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    } | null = null;
-    let svgMainRectData: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    } | null = null;
-
+  if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
-    const imageNodeWidth = 200;
-    const imageNodeHeight = 100;
+    const imageNodeWidth = width;
+    const imageNodeHeight = height;
     const imageNodeX = -imageNodeWidth / 2;
     const imageNodeY = -imageNodeHeight / 2;
 
-    // Helper function để tính toán và cập nhật rect
-    const updateRectPosition = () => {
-      if (svgViewBoxData && svgMainRectData) {
-        console.log('[DOOR] createDoorGroup: svgViewBoxData', svgViewBoxData);
-        console.log('[DOOR] createDoorGroup: svgMainRectData', svgMainRectData);
-        // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
-        const scaleX = imageNodeWidth / svgViewBoxData.width;
-        const scaleY = imageNodeHeight / svgViewBoxData.height;
-
-        // Tính vị trí rect trong hệ tọa độ Konva
-        // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
-        const rectX =
-          (svgMainRectData.x - svgViewBoxData.x) * scaleX + imageNodeX;
-        const rectY =
-          (svgMainRectData.y - svgViewBoxData.y) * scaleY + imageNodeY;
-        const rectWidth = svgMainRectData.width * scaleX;
-        const rectHeight = svgMainRectData.height * scaleY;
-
-        console.log('[DOOR] createDoorGroup: Calculated rect position', {
-          scale: { x: scaleX, y: scaleY },
-          rect: {
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-          },
-        });
-
-        // Tạo hoặc cập nhật rect với vị trí đã tính
-        let rect = group.findOne('.opening-rect') as Konva.Rect | null;
-        if (!rect) {
-          rect = new Konva.Rect({
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-            stroke: '#9ca3af',
-            strokeWidth: 2,
-            listening: true,
-            name: 'opening-rect',
-          });
-          group.add(rect);
-        } else {
-          rect.setAttrs({
-            x: rectX,
-            y: rectY,
-            width: rectWidth,
-            height: rectHeight,
-          });
-        }
-        return true;
-      }
-      return false;
+    const imageNodeDimensions: ImageNodeDimensions = {
+      x: imageNodeX,
+      y: imageNodeY,
+      width: imageNodeWidth,
+      height: imageNodeHeight,
     };
 
-    if (options.imagePath.endsWith('.svg')) {
-      console.log('[DOOR] createDoorGroup: Fetching SVG', options.imagePath);
-      fetch(options.imagePath)
-        .then((response) => {
-          if (!response.ok) {
-            console.warn(
-              '[DOOR] createDoorGroup: Failed to fetch SVG:',
-              response.status,
-              response.statusText
-            );
-            return null;
-          }
-          return response.text();
-        })
-        .then((svgText) => {
-          if (!svgText) return;
-          console.log('[DOOR] createDoorGroup: SVG length', svgText.length);
-          console.log(
-            '[DOOR] createDoorGroup: SVG preview',
-            svgText.substring(0, 500)
-          );
-
-          try {
-            const parser = new DOMParser();
-            const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
-            console.log(
-              '[DOOR] createDoorGroup: SVG doc',
-              svgDoc,
-              options.imagePath
-            );
-            const svgEl = svgDoc.documentElement;
-            console.log('[DOOR] createDoorGroup: Parsed SVG', {
-              svgEl: svgEl,
-              tagName: svgEl.tagName,
-              viewBox: svgEl.getAttribute('viewBox'),
-              width: svgEl.getAttribute('width'),
-              height: svgEl.getAttribute('height'),
-              childCount: svgEl.childNodes.length,
-            });
-
-            // Parse viewBox để lấy x, y, width và height
-            const viewBoxStr = svgEl.getAttribute('viewBox');
-            if (viewBoxStr) {
-              const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
-              if (viewBoxParts.length >= 4) {
-                // viewBox format: "x y width height"
-                svgViewBoxData = {
-                  x: viewBoxParts[0],
-                  y: viewBoxParts[1],
-                  width: viewBoxParts[2],
-                  height: viewBoxParts[3],
-                };
-              }
-            }
-
-            // Tìm và lấy thông tin của tag <rect> với id là main_rect
-            const mainRect = svgDoc.getElementById('main_rect');
-            if (mainRect) {
-              console.log(
-                '[DOOR] createDoorGroup: mainRect',
-                options.imagePath
-              );
-              const rectX = mainRect.getAttribute('x');
-              const rectY = mainRect.getAttribute('y');
-              const rectWidth = mainRect.getAttribute('width');
-              const rectHeight = mainRect.getAttribute('height');
-
-              svgMainRectData = {
-                x: rectX ? parseFloat(rectX) : 0,
-                y: rectY ? parseFloat(rectY) : 0,
-                width: rectWidth ? parseFloat(rectWidth) : 0,
-                height: rectHeight ? parseFloat(rectHeight) : 0,
-              };
-
-              console.log('[DOOR] createDoorGroup: SVG Dimensions', {
-                viewBox: {
-                  raw: viewBoxStr,
-                  ...svgViewBoxData,
-                },
-                main_rect: {
-                  ...svgMainRectData,
-                },
-              });
-
-              // Cập nhật rect nếu imageNode đã load
-              updateRectPosition();
-            } else {
-              console.warn(
-                '[DOOR] createDoorGroup: main_rect element not found in SVG'
-              );
-              console.log('[DOOR] createDoorGroup: ViewBox only', {
-                viewBox: {
-                  raw: viewBoxStr,
-                  ...svgViewBoxData,
-                },
-              });
-            }
-          } catch (parseError) {
-            console.error(
-              '[DOOR] createDoorGroup: SVG parse error',
-              parseError
-            );
-          }
-        })
-        .catch((err) => {
-          console.error('[DOOR] createDoorGroup: SVG fetch error', err);
-        });
-    }
-
-    Konva.Image.fromURL(options.imagePath, (imageNode) => {
-      group.add(imageNode);
-      console.log('[DOOR] createDoorGroup: imageNode', imageNode);
-      imageNode.setAttrs({
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const imageNode = new Konva.Image({
+        image: img,
         x: imageNodeX,
         y: imageNodeY,
         width: imageNodeWidth,
         height: imageNodeHeight,
       });
+      group.add(imageNode);
+      console.log(
+        '[FITTING] addFittingGroup: Image loaded successfully',
+        imagePath
+      );
+      const layer = group.getLayer();
+      if (layer) {
+        layer.batchDraw();
+      }
 
-      // Thử tính toán rect nếu đã có SVG data
-      const rectUpdated = updateRectPosition();
-    });
-  } else {
-    // Check door type and call appropriate function
-    switch (type) {
-      case 'door_western_single_hinged':
-        create_door_western_single_hinged_group(
-          group,
-          width,
-          height,
-          strokeWidth
+      // Fetch and parse SVG after image is loaded (for calculating rect position)
+      loadAndParseSVG(imagePath, group, imageNodeDimensions, {
+        id: id || '',
+        category,
+      });
+    };
+    img.onerror = (error) => {
+      console.warn(
+        '[FITTING] addFittingGroup: Failed to load image (CORS?), trying local URL',
+        imagePath,
+        error
+      );
+
+      // Thử lấy local URL từ LeftSidebarData
+      const localUrl = getLocalImageUrl(id || '', category);
+      if (localUrl && localUrl !== imagePath) {
+        console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
+        const fallbackImg = new Image();
+        fallbackImg.crossOrigin = 'anonymous';
+        fallbackImg.onload = () => {
+          const imageNode = new Konva.Image({
+            image: fallbackImg,
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+          });
+          group.add(imageNode);
+          console.log(
+            '[FITTING] addFittingGroup: Local image loaded successfully',
+            localUrl
+          );
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+
+          // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
+          loadAndParseSVG(localUrl, group, imageNodeDimensions, {
+            id: id || '',
+            category,
+          });
+        };
+        fallbackImg.onerror = (fallbackError) => {
+          console.error(
+            '[FITTING] addFittingGroup: Failed to load local image',
+            localUrl,
+            fallbackError
+          );
+          const placeholder = new Konva.Rect({
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+            stroke: '#dc2626',
+            strokeWidth: 2,
+            fill: '#fee2e2',
+            opacity: 0.5,
+          });
+          group.add(placeholder);
+          const errorText = new Konva.Text({
+            x: imageNodeX,
+            y: imageNodeY,
+            width: imageNodeWidth,
+            height: imageNodeHeight,
+            text: 'Image\nFailed',
+            fontSize: 12,
+            fontFamily: 'Arial',
+            fill: '#dc2626',
+            align: 'center',
+            verticalAlign: 'middle',
+          });
+          group.add(errorText);
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.src = localUrl;
+      } else {
+        console.error(
+          '[FITTING] addFittingGroup: No local URL found or same as original',
+          imagePath
         );
-        break;
-      case 'door_western_double_hinged':
-        create_door_western_double_hinged_group(
-          group,
-          width,
-          height,
-          strokeWidth
-        );
-        break;
-      default:
-        // For other door types, create double door
-        create_door_western_single_hinged_group(
-          group,
-          width,
-          height,
-          strokeWidth
-        );
-        break;
-    }
+        const placeholder = new Konva.Rect({
+          x: imageNodeX,
+          y: imageNodeY,
+          width: imageNodeWidth,
+          height: imageNodeHeight,
+          stroke: '#dc2626',
+          strokeWidth: 2,
+          fill: '#fee2e2',
+          opacity: 0.5,
+        });
+        group.add(placeholder);
+        const errorText = new Konva.Text({
+          x: imageNodeX,
+          y: imageNodeY,
+          width: imageNodeWidth,
+          height: imageNodeHeight,
+          text: 'Image\nFailed',
+          fontSize: 12,
+          fontFamily: 'Arial',
+          fill: '#dc2626',
+          align: 'center',
+          verticalAlign: 'middle',
+        });
+        group.add(errorText);
+        const layer = group.getLayer();
+        if (layer) {
+          layer.batchDraw();
+        }
+      }
+    };
+    img.src = imagePath;
+    // updateRectPosition() will be called after SVG is parsed (line 360)
+    // Konva.Image.fromURL(imagePath, (imageNode) => {
+    //   group.add(imageNode);
+    //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+    //   imageNode.setAttrs({
+    //     x: imageNodeX,
+    //     y: imageNodeY,
+    //     width: imageNodeWidth,
+    //     height: imageNodeHeight,
+    //   });
+
+    //   // Thử tính toán rect nếu đã có SVG data
+    //   const rectUpdated = updateRectPosition();
+    // });
   }
-
+  console.log('[FITTING] addFittingGroup: group', group);
   return group;
 }
 
@@ -682,22 +891,177 @@ export function createStairGroup(options: StairGroupOptions): Konva.Group {
   return group;
 }
 
-export function createWallGroup(options: WallGroupOptions): Konva.Group {
-  const { x, y, width, thickness, scale, attachNodeHandlers = true } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'wall-group',
-    listening: true,
-  });
+export function addFacilityGroup(
+  group: Konva.Group,
+  options: FacilityGroupOptions
+): Konva.Group {
+  const { category, width, height, imagePath, id } = options;
+  console.log(
+    '[FACILITY] addFacilityGroup:',
+    category,
+    width,
+    height,
+    imagePath
+  );
+  if (imagePath) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const imageNode = new Konva.Image({
+        image: img,
+        x: -width / 2,
+        y: -height / 2,
+        width: width,
+        height: height,
+      });
+      group.add(imageNode);
+      console.log(
+        '[FACILITY] addFacilityGroup: Image loaded successfully',
+        imagePath
+      );
+      const layer = group.getLayer();
+      if (layer) {
+        layer.batchDraw();
+      }
+    };
+    img.onerror = (error) => {
+      console.warn(
+        '[FACILITY] addFacilityGroup: Failed to load image (CORS?), trying local URL',
+        imagePath,
+        error
+      );
 
+      // Thử lấy local URL từ LeftSidebarData
+      const localUrl = getLocalImageUrl(id, category);
+      if (localUrl && localUrl !== imagePath) {
+        console.log('[FACILITY] addFacilityGroup: Trying local URL', localUrl);
+        const fallbackImg = new Image();
+        fallbackImg.crossOrigin = 'anonymous';
+        fallbackImg.onload = () => {
+          const imageNode = new Konva.Image({
+            image: fallbackImg,
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+          });
+          group.add(imageNode);
+          console.log(
+            '[FACILITY] addFacilityGroup: Local image loaded successfully',
+            localUrl
+          );
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.onerror = (fallbackError) => {
+          console.error(
+            '[FACILITY] addFacilityGroup: Failed to load local image',
+            localUrl,
+            fallbackError
+          );
+          const placeholder = new Konva.Rect({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            stroke: '#dc2626',
+            strokeWidth: 2,
+            fill: '#fee2e2',
+            opacity: 0.5,
+          });
+          group.add(placeholder);
+          const errorText = new Konva.Text({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            text: 'Image\nFailed',
+            fontSize: 12,
+            fontFamily: 'Arial',
+            fill: '#dc2626',
+            align: 'center',
+            verticalAlign: 'middle',
+          });
+          group.add(errorText);
+          const layer = group.getLayer();
+          if (layer) {
+            layer.batchDraw();
+          }
+        };
+        fallbackImg.src = localUrl;
+      } else {
+        console.error(
+          '[FACILITY] addFacilityGroup: No local URL found or same as original',
+          imagePath
+        );
+        const placeholder = new Konva.Rect({
+          x: -width / 2,
+          y: -height / 2,
+          width: width,
+          height: height,
+          stroke: '#dc2626',
+          strokeWidth: 2,
+          fill: '#fee2e2',
+          opacity: 0.5,
+        });
+        group.add(placeholder);
+        const errorText = new Konva.Text({
+          x: -width / 2,
+          y: -height / 2,
+          width: width,
+          height: height,
+          text: 'Image\nFailed',
+          fontSize: 12,
+          fontFamily: 'Arial',
+          fill: '#dc2626',
+          align: 'center',
+          verticalAlign: 'middle',
+        });
+        group.add(errorText);
+        const layer = group.getLayer();
+        if (layer) {
+          layer.batchDraw();
+        }
+      }
+    };
+    img.src = imagePath;
+    // Konva.Image.fromURL(imagePath, (imageNode) => {
+    //   group.add(imageNode);
+    //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
+    //   imageNode.setAttrs({
+    //     x: -width / 2 ,
+    //     y: -height / 2,
+    //     width: width,
+    //     height: height,
+    //   });
+    // });
+  }
+  return group;
+}
+
+export function createWallGroup(
+  group: Konva.Group,
+  options: FacilityGroupOptions
+): Konva.Group {
+  const { x, y, width, scale, attachNodeHandlers = true } = options;
+  const thickness = 10;
+  // const scaledX = scale ? x / scale : x;
+  // const scaledY = scale ? -y / scale : -y;
+  // const group = new Konva.Group({
+  //   x: scaledX,
+  //   y: scaledY,
+  //   scaleX: scale ? 1 / scale : 1,
+  //   scaleY: scale ? -1 / scale : 1,
+  //   name: 'wall-group',
+  //   listening: true,
+  // });
+  const startPoint: Point2D = { x: -width / 2, y: 0 };
+  const endPoint: Point2D = { x: width / 2, y: 0 };
   // Create wall line (horizontal by default)
   const wallLine = new Konva.Line({
-    points: [0, 0, width, 0],
+    points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
     stroke: '#4a5568',
     strokeWidth: thickness,
     lineCap: 'round',
@@ -710,8 +1074,8 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
   // Add 2 nodes at ends
   const nodeRadius = 5;
   const startNode = new Konva.Circle({
-    x: 0,
-    y: 0,
+    x: startPoint.x,
+    y: startPoint.y,
     radius: nodeRadius,
     fill: '#ef4444',
     stroke: '#ffffff',
@@ -721,8 +1085,8 @@ export function createWallGroup(options: WallGroupOptions): Konva.Group {
     draggable: true,
   });
   const endNode = new Konva.Circle({
-    x: width,
-    y: 0,
+    x: endPoint.x,
+    y: endPoint.y,
     radius: nodeRadius,
     fill: '#ef4444',
     stroke: '#ffffff',
@@ -857,26 +1221,27 @@ function updateWallGeometry(group: Konva.Group): void {
 }
 // ========= CONFIG FACTORIES =========
 
-export function createStairConfig(stairType: StairType) {
+export function createFacilityConfig(facilityType: FacilityType) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
-
   return {
-    type: 'stair' as const,
-    name: stairType.name,
-    imagePath: stairType.imagePath,
-    width: stairType.width || defaultWidth,
-    height: stairType.height || defaultHeight,
+    id: facilityType.id,
+    category: facilityType.category,
+    name: facilityType.name,
+    imagePath: facilityType.imagePath,
+    width: facilityType.width || defaultWidth,
+    height: facilityType.height || defaultHeight,
     createDataCallback: (pos: Point) => ({
-      identifier: `stair_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: stairType.name,
-      type: 'stair',
+      identifier: `${facilityType.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: facilityType.name,
+      id: facilityType.id,
+      category: facilityType.category,
       x: pos.x,
       y: pos.y,
-      width: stairType.width || defaultWidth,
-      height: stairType.height || defaultHeight,
-      imagePath: stairType.imagePath,
+      width: facilityType.width || defaultWidth,
+      height: facilityType.height || defaultHeight,
+      imagePath: facilityType.imagePath,
       transform: new (THREE as any).Matrix4()
         .setPosition(pos.x, 0, pos.y)
         .toArray(),
@@ -884,108 +1249,289 @@ export function createStairConfig(stairType: StairType) {
   };
 }
 
-export function createDoorConfig(doorType: DoorType) {
-  // Use provided width/height if available, otherwise use default dimensions
-  const width = doorType.width || getDoorDimensions(doorType).width;
-  const height = doorType.height || getDoorDimensions(doorType).height;
-  const thickness = doorType.thickness || 10;
+/**
+ * Create drag config for structure (wall/pillar) drawing
+ * Used by DragDrawingHelper
+ */
+export function createDragStructureConfig(structureType?: any): DragConfig {
   return {
-    type: 'door' as const,
-    name: doorType.name,
-    width,
-    height,
-    thickness,
-    doorType: doorType.key,
-    imagePath: doorType.imagePath,
-    createDataCallback: (pos: Point) => ({
-      identifier: `door_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: doorType.name,
-      type: 'door', // Changed from 'opening' to 'door' for consistency
-      dimensions: [width, thickness, height],
-      imagePath: doorType.imagePath,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-      x: pos.x,
-      y: pos.y,
-      category: { opening: { isOpen: false, swingAngle: 0 } },
-      story: '0',
-      parentIdentifier: null,
-      doorType: doorType.key,
-    }),
+    eventName: 'structure-drawn',
+    createDataCallback: ({ startPos, endPos }) => {
+      // Check structure type to determine if it's wall or pillar
+      const structureId =
+        structureType?.id?.toString() || structureType?.type?.toString() || '';
+      const isWall =
+        structureId === StructureKey.WALL || structureId === '10023';
+      const isPillar =
+        structureId === StructureKey.PILLAR || structureId === '10022';
+
+      let structureData;
+      if (isWall) {
+        // For wall, create a line between 2 points
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW] Wall - startPos:',
+          startPos,
+          'endPos:',
+          endPos,
+          'wallData:',
+          structureData
+        );
+      } else if (isPillar) {
+        // For pillar, create a square/rectangle from 2 points
+        structureData = convertToPillarData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW] Pillar - startPos:',
+          startPos,
+          'endPos:',
+          endPos,
+          'pillarData:',
+          structureData
+        );
+      } else {
+        // Default to wall if type is unknown
+        console.warn(
+          '[STRUCTURE] Unknown structure type, defaulting to wall. structureType:',
+          structureType
+        );
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
+
+      return {
+        mode: DrawMode.DRAG,
+        structureData: structureData,
+        element: structureData,
+      };
+    },
   };
 }
 
-export function createBimConfig(bimType: EquipmentType) {
-  const width = bimType.width || 200;
-  const height = bimType.height || 40;
+/**
+ * Create point config for structure (wall/pillar) drawing
+ * Used by PointDrawingHelper
+ */
+export function createPointStructureConfig(structureType?: any): PointConfig {
+  // Check structure type to determine minPoints
+  const structureId =
+    structureType?.id?.toString() || structureType?.type?.toString() || '';
+  const isWall = structureId === StructureKey.WALL || structureId === '10023';
+  const isPillar =
+    structureId === StructureKey.PILLAR || structureId === '10022';
+
+  // Wall needs 2 points, pillar can use 1 or 2 points
+  const minPoints = isPillar ? 1 : 2;
+
   return {
-    type: 'bim' as const,
-    name: bimType.key,
-    width,
-    height,
-    createDataCallback: (pos: Point) => ({
-      identifier: `bim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: bimType.key,
-      type: 'bim',
-      width,
-      height,
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
+    minPoints,
+    eventName: 'structure-drawn',
+    createDataCallback: (points: Point[]) => {
+      if (points.length < minPoints) {
+        console.warn(
+          `[STRUCTURE] Need at least ${minPoints} point(s) for ${isPillar ? 'pillar' : 'wall'}`
+        );
+        return null;
+      }
+
+      let structureData;
+      if (isWall) {
+        // For wall, use first 2 points
+        const startPos = points[0];
+        const endPos = points[1];
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW POINT] Wall - points:',
+          points,
+          'wallData:',
+          structureData
+        );
+      } else if (isPillar) {
+        // For pillar, if 1 point use it as center, if 2 points create rectangle
+        if (points.length === 1) {
+          structureData = convertToPillarDataFromPoint(
+            points[0],
+            structureType
+          );
+        } else {
+          structureData = convertToPillarData(
+            points[0],
+            points[1],
+            structureType
+          );
+        }
+        console.log(
+          '[STRUCTURE PREVIEW POINT] Pillar - points:',
+          points,
+          'pillarData:',
+          structureData
+        );
+      } else {
+        // Default to wall if type is unknown
+        console.warn(
+          '[STRUCTURE] Unknown structure type, defaulting to wall. structureType:',
+          structureType
+        );
+        const startPos = points[0];
+        const endPos = points[1] || points[0]; // Fallback to same point if only 1 point
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
+
+      return {
+        mode: DrawMode.POINT,
+        structureData: structureData,
+        element: structureData,
+      };
+    },
   };
 }
 
-export function createPillarConfig(pillarType: EquipmentType) {
-  const size = pillarType.size || 50;
+/**
+ * Convert two points to wall data
+ */
+function convertToWallData(
+  startPos: Point,
+  endPos: Point,
+  structureType?: any
+): any {
+  // Calculate wall center
+  const centerX = (startPos.x + endPos.x) / 2;
+  const centerY = (startPos.y + endPos.y) / 2;
+
+  // Calculate wall length
+  const length = Math.sqrt(
+    (endPos.x - startPos.x) ** 2 + (endPos.y - startPos.y) ** 2
+  );
+
+  // Calculate rotation angle
+  const angle = -Math.atan2(endPos.y - startPos.y, endPos.x - startPos.x);
+
+  // Create wall transform
+  const wallTransform = new THREE.Matrix4();
+  wallTransform.makeRotationY(angle);
+  wallTransform.setPosition(centerX, 0, -centerY);
+
+  const wallTransformArray = new Array(16);
+  wallTransform.toArray(wallTransformArray);
+
+  // Get wall dimensions from structureType or use defaults
+  const thickness = structureType?.thickness || 10;
+  const height = structureType?.height || 3000;
+
   return {
-    type: 'pillar' as const,
-    name: pillarType.key,
-    size,
+    identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Wall',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: wallTransformArray,
+    dimensions: [length, height, thickness], // [length, height, thickness]
+    x: centerX,
+    y: centerY,
+    width: length,
+    height: thickness,
+    imagePath: structureType?.imagePath,
+  };
+}
+
+/**
+ * Convert two points to pillar data (square/rectangle)
+ */
+function convertToPillarData(
+  startPos: Point,
+  endPos: Point,
+  structureType?: any
+): any {
+  // Calculate rectangle dimensions from 2 points
+  const width = Math.abs(endPos.x - startPos.x);
+  const height = Math.abs(endPos.y - startPos.y);
+
+  // Use the larger dimension for square, or use provided width/height
+  const size =
+    Math.max(width, height) ||
+    structureType?.width ||
+    structureType?.height ||
+    100;
+  const finalSize = size > 0 ? size : 100;
+
+  // Calculate center (midpoint of the two points)
+  const centerX = (startPos.x + endPos.x) / 2;
+  const centerY = (startPos.y + endPos.y) / 2;
+
+  // Create pillar transform (no rotation, just position)
+  const pillarTransform = new THREE.Matrix4();
+  pillarTransform.setPosition(centerX, 0, -centerY);
+
+  const pillarTransformArray = new Array(16);
+  pillarTransform.toArray(pillarTransformArray);
+
+  // Get pillar dimensions from structureType or use defaults
+  const pillarHeight = structureType?.height || 3000;
+
+  return {
+    identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Pillar',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: pillarTransformArray,
+    dimensions: [finalSize, pillarHeight, finalSize], // [width, height, depth] - square pillar
+    x: centerX,
+    y: centerY,
+    width: finalSize,
+    height: finalSize,
+    size: finalSize,
+    imagePath: structureType?.imagePath,
+  };
+}
+
+/**
+ * Convert single point to pillar data (square at point location)
+ */
+function convertToPillarDataFromPoint(
+  centerPos: Point,
+  structureType?: any
+): any {
+  // Use provided width/height or default size
+  const size = structureType?.width || structureType?.height || 100;
+
+  // Create pillar transform (no rotation, just position)
+  const pillarTransform = new THREE.Matrix4();
+  pillarTransform.setPosition(centerPos.x, 0, -centerPos.y);
+
+  const pillarTransformArray = new Array(16);
+  pillarTransform.toArray(pillarTransformArray);
+
+  // Get pillar dimensions from structureType or use defaults
+  const pillarHeight = structureType?.height || 3000;
+
+  return {
+    identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: structureType?.id?.toString() || '',
+    name: structureType?.name || 'Pillar',
+    category: { structure: {} },
+    story: 'default',
+    parentIdentifier: null,
+    transform: pillarTransformArray,
+    dimensions: [size, pillarHeight, size], // [width, height, depth] - square pillar
+    x: centerPos.x,
+    y: centerPos.y,
     width: size,
     height: size,
-    createDataCallback: (pos: Point) => ({
-      identifier: `pillar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: pillarType.key,
-      type: 'pillar',
-      size,
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
-  };
-}
-
-export function createWallConfig(wallType: EquipmentType): any {
-  const width = wallType.width || 400;
-  const thickness = wallType.thickness || 10;
-  return {
-    type: 'wall' as const,
-    name: wallType.key,
-    width: width,
-    height: thickness, // For PlaceableConfig compatibility
-    createDataCallback: (pos: Point) => ({
-      identifier: `wall_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: wallType.key,
-      type: 'wall',
-      dimensions: [width, thickness, 3000],
-      x: pos.x,
-      y: pos.y,
-      transform: new THREE.Matrix4().setPosition(pos.x, 0, pos.y).toArray(),
-    }),
+    size: size,
+    imagePath: structureType?.imagePath,
   };
 }
 
 // ========= UNIFIED GROUP CREATOR =========
 
 export function createGroup(options: {
+  id: string;
+  category: Category;
   x: number;
   y: number;
   width: number;
   height: number;
-  thickness?: number;
-  size?: number;
-  type: 'door' | 'bim' | 'pillar' | 'stair' | 'wall';
-  doorType?: 'single' | 'double';
   scale?: number;
   imagePath?: string;
   identifier?: string;
@@ -994,14 +1540,12 @@ export function createGroup(options: {
   attachNodeHandlers?: boolean;
 }): Konva.Group {
   const {
+    id,
+    category,
     x,
     y,
     width,
     height,
-    thickness,
-    size,
-    type,
-    doorType,
     scale,
     imagePath,
     identifier,
@@ -1009,39 +1553,28 @@ export function createGroup(options: {
     draggable,
     attachNodeHandlers = true,
   } = options;
-  if (type === 'door')
-    return createDoorGroup({
-      x,
-      y,
-      width,
-      height,
-      type: doorType || 'single',
-      scale,
-      imagePath,
-    });
-  if (type === 'bim') return createBimGroup({ x, y, width, height, scale });
-  if (type === 'pillar')
-    return createPillarGroup({ x, y, size: size || width, scale });
-  if (type === 'stair')
-    return createStairGroup({
-      x,
-      y,
-      imagePath: imagePath || '',
-      width,
-      height,
-      scale,
-      identifier,
-      listening,
-      draggable,
-    });
-  if (type === 'wall')
-    return createWallGroup({
-      x,
-      y,
-      width,
-      thickness: thickness || height,
-      scale,
-      attachNodeHandlers,
-    });
-  throw new Error(`Unknown group type: ${type}`);
+  console.log('[GROUP] createGroup: options', options);
+  const scaledX = scale ? x / scale : x;
+  const scaledY = scale ? -y / scale : -y;
+  const group = new Konva.Group({
+    x: scaledX,
+    y: scaledY,
+    scaleX: scale ? 1 / scale : 1,
+    scaleY: scale ? -1 / scale : 1,
+    listening: listening,
+    draggable: draggable,
+    name: `${category}-group`,
+    id: identifier,
+  });
+  if (category === Category.FITTING) {
+    console.log('[FACILITY] createGroup: FITTING');
+    return addFittingGroup(group, options);
+  } else if (id === StructureKey.WALL) {
+    console.log('[FACILITY] createGroup: STRUCTURE');
+    group.setAttr('name', 'wall-group');
+    return createWallGroup(group, options);
+  } else {
+    console.log('[FACILITY] createGroup: NOT FITTING');
+    return addFacilityGroup(group, options);
+  }
 }

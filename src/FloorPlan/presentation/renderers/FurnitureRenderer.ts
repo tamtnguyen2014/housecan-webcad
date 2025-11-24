@@ -2,7 +2,7 @@ import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
-import { createGroup, createDoorGroup } from '../drawing/DrawingHelper';
+import { createGroup } from '../drawing/DrawingHelper';
 import {
   duplicateElement,
   flashHighlight,
@@ -15,7 +15,22 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
-import { FurnitureData } from '../../types/Data';
+import { Category } from '../../../Services';
+import { FurnitureData as TypesFurnitureData } from '../../types/Data';
+
+export interface FurnitureData {
+  id: string;
+  identifier: string;
+  name: string;
+  category: Category;
+  width?: number;
+  height?: number;
+  size?: number;
+  x: number;
+  y: number;
+  transform?: number[];
+  [key: string]: any;
+}
 
 export class FurnitureRenderer {
   private konvaGroup: Konva.Group;
@@ -173,7 +188,7 @@ export class FurnitureRenderer {
     // Door groups have name like "door_western_single_hinged-group", so find all groups with name containing "door" and ending with "-group"
     const existingDoors = this.konvaGroup.find((node: Konva.Node) => {
       const name = node.name();
-      return name && name.includes('door') && name.endsWith('-group');
+      return name && name.includes('fitting') && name.endsWith('-group');
     });
     existingBims.forEach((node: Konva.Node) => node.destroy());
     existingPillars.forEach((node: Konva.Node) => node.destroy());
@@ -228,7 +243,9 @@ export class FurnitureRenderer {
    * Determines which group to create based on furnitureData.type
    */
   private drawFurnitureItem(furnitureData: FurnitureData): void {
-    const itemId = furnitureData.identifier || furnitureData.id;
+    console.log('furnitureData in drawFurnitureItem', furnitureData);
+    const itemIdentifier = furnitureData.identifier;
+    const itemId = furnitureData.id;
     const itemType = furnitureData.type;
     // Add 09/11/2025
     const transform = (furnitureData.transform ?? []) as number[];
@@ -244,101 +261,47 @@ export class FurnitureRenderer {
     // End Add 09/11/2025
     // Create group based on type
     let group: Konva.Group;
-
-    switch (itemType) {
-      case 'stair': {
-        const imagePath =
-          (furnitureData as any).imagePath || this.defaultImagePath;
-        // Pass width and height from data so resize persists after drawAll()
-        console.log('furnitureData stair', furnitureData);
-        group = createGroup({
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          type: 'stair',
-          imagePath,
-          scale: this.scale,
-          identifier: furnitureData.identifier,
-          width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
-          height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
-        });
-        if (!rotationDeg) {
-          rotationDeg = 0;
-        }
-        this.applyRotation(group, rotationDeg, 'stair');
-        break;
-      }
-
-      case 'bim': {
-        group = createGroup({
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          type: 'bim',
-          width: furnitureData.width || 200,
-          height: furnitureData.height || 40,
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'pillar': {
-        const pillarData = furnitureData as FurnitureData;
-        const size = pillarData.size || 50;
-        group = createGroup({
-          x: pillarData.x || 0,
-          y: pillarData.y || 0,
-          type: 'pillar',
-          size,
-          width: size, // For createGroup compatibility
-          height: size, // For createGroup compatibility
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'wall': {
-        const width = furnitureData.width || 400;
-        const thickness = furnitureData.height || 10; // Using height as thickness
-        group = createGroup({
-          x: furnitureData.x || 0,
-          y: furnitureData.y || 0,
-          type: 'wall',
-          width,
-          thickness,
-          height: thickness, // For createGroup compatibility
-          scale: this.scale,
-        });
-        break;
-      }
-
-      case 'door': {
-        const imagePath =
-          (furnitureData as any).imagePath ||
-          this.defaultDoorImagePath ||
-          this.defaultImagePath;
-        const doorData = furnitureData as FurnitureData;
-        const width = (doorData.width || 0.5) * this.scale; // 0.5m * 100 = 50px
-        const height = (doorData.height || 0.1) * this.scale;
-        const doorType =
-          (doorData as any).doorType || 'door_western_single_hinged';
-        group = createDoorGroup({
-          x: doorData.x || 0,
-          y: doorData.y || 0,
-          width,
-          height,
-          imagePath,
-          type: doorType,
-          scale: this.scale,
-        });
-        if (!rotationDeg) {
-          rotationDeg = 0;
-        }
+    const imagePath = (furnitureData as any).imagePath || this.defaultImagePath;
+    // Pass width and height from data so resize persists after drawAll()
+    console.log('furnitureData stair', furnitureData);
+    group = createGroup({
+      id: furnitureData.id || '',
+      category: furnitureData.category as Category,
+      x: furnitureData.x || 0,
+      y: furnitureData.y || 0,
+      imagePath,
+      scale: this.scale,
+      identifier: furnitureData.identifier,
+      width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
+      height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
+    });
+    console.log('group in drawFurnitureItem', group);
+    if (!rotationDeg) {
+      rotationDeg = 0;
+    }
+    switch (furnitureData.category) {
+      case Category.FITTING:
         this.applyRotation(group, rotationDeg, 'door');
         break;
-      }
-
+      case Category.STAIR:
+        this.applyRotation(group, rotationDeg, 'stair');
+        break;
+      case Category.STRUCTURE:
+        // Wall rotation - walls are typically horizontal by default
+        this.applyRotation(group, rotationDeg, 'wall');
+        break;
+      // case furnitureData.id?.toString().startsWith(Category.bim):
+      //   this.applyRotation(group, rotationDeg, 'bim');
+      //   break;
+      // case furnitureData.id?.toString().startsWith(Category.pillar):
+      //   this.applyRotation(group, rotationDeg, 'pillar');
+      //   break;
       default:
-        console.warn(`Unknown furniture type: ${itemType}`);
-        return;
+        console.warn(
+          `Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`
+        );
+        // Don't return, continue to add group
+        break;
     }
 
     // Set common attributes - same as room (no dragDistance, use Konva default ~3px)
@@ -367,12 +330,7 @@ export class FurnitureRenderer {
 
     this.konvaGroup.add(group);
     const stage = this.konvaGroup.getStage();
-    // console.log('[FURNITURE GROUP POSITION]', {
-    //   id: itemId,
-    //   type: itemType,
-    //   groupX: group.x(),
-    //   groupY: group.y(),
-    // });
+    console.log('[FURNITURE GROUP POSITION]', stage);
     if (stage) {
       stage.batchDraw();
     } else {
@@ -1117,9 +1075,24 @@ export class FurnitureRenderer {
     // Can add logic here if needed (e.g., sync multiple selected items like Room)
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
+        // Convert FurnitureData from renderer to types/Data format
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragMove(
           e,
-          this.furniture as FurnitureData[],
+          convertedFurniture,
           this.floorPlan,
           this.snapThreshold / this.scale
         );
@@ -1140,9 +1113,24 @@ export class FurnitureRenderer {
     const group = e.target as Konva.Group;
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
+        // Convert FurnitureData from renderer to types/Data format
+        const convertedFurniture: TypesFurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragEnd(
           e,
-          this.furniture as FurnitureData[],
+          convertedFurniture,
           this.floorPlan,
           this.snapThreshold / this.scale,
           this.eventBus
