@@ -1,0 +1,254 @@
+{
+    "id": 4,
+    "category": "equipment",
+    "name_ja": "住宅設備",
+    "items": [
+        {
+            "id": 10082,
+            "category": "equipment",
+            "key": "10082_equipment",
+            "name_en": "Kitchen I Type Right Sink",
+            "name_ja": "キッチン I型 右シンク",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/kitchen_i_type_right_sink.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10083,
+            "category": "equipment",
+            "key": "10083_equipment",
+            "name_en": "Kitchen I Type Left Sink",
+            "name_ja": "キッチン I型 左シンク",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/kitchen_i_type_left_sink.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10084,
+            "category": "equipment",
+            "key": "10084_equipment",
+            "name_en": "Kitchen L Type Right Sink",
+            "name_ja": "キッチン L型 右シンク",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/kitchen_l_type_right_sink.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10085,
+            "category": "equipment",
+            "key": "10085_equipment",
+            "name_en": "Kitchen L Type Left Sink",
+            "name_ja": "キッチン L型 左シンク",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/kitchen_l_type_left_sink.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10087,
+            "category": "equipment",
+            "key": "10087_equipment",
+            "name_en": "Bathtub Conventional",
+            "name_ja": "浴槽 在来風呂",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/bathtub_conventional.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10088,
+            "category": "equipment",
+            "key": "10088_equipment",
+            "name_en": "Unit Bath 0.75 Tsubo",
+            "name_ja": "ユニットバス0.75坪",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/unit_bath_0_75_tsubo.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10089,
+            "category": "equipment",
+            "key": "10089_equipment",
+            "name_en": "Unit Bath 1 Tsubo",
+            "name_ja": "ユニットバス1坪",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/unit_bath_1_tsubo.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10090,
+            "category": "equipment",
+            "key": "10090_equipment",
+            "name_en": "Unit Bath 1.25 Tsubo",
+            "name_ja": "ユニットバス1.25坪",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/unit_bath_1_25_tsubo.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10092,
+            "category": "equipment",
+            "key": "10092_equipment",
+            "name_en": "Washbasin 1",
+            "name_ja": "洗面台_1",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/washbasin_1.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10093,
+            "category": "equipment",
+            "key": "10093_equipment",
+            "name_en": "Washbasin 2",
+            "name_ja": "洗面台_2",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/washbasin_2.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10094,
+            "category": "equipment",
+            "key": "10094_equipment",
+            "name_en": "Washbasin 3",
+            "name_ja": "洗面台_3",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/washbasin_3.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10097,
+            "category": "equipment",
+            "key": "10097_equipment",
+            "name_en": "Western Style Toilet",
+            "name_ja": "洋風便器",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/western_style_toilet.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10098,
+            "category": "equipment",
+            "key": "10098_equipment",
+            "name_en": "Japanese Style Toilet",
+            "name_ja": "和式便器",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/japanese_style_toilet.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10101,
+            "category": "equipment",
+            "key": "10101_equipment",
+            "name_en": "Gas Water Heater",
+            "name_ja": "ガス給湯器",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/gas_water_heater.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10102,
+            "category": "equipment",
+            "key": "10102_equipment",
+            "name_en": "Kerosene Boiler",
+            "name_ja": "灯油ボイラー",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/kerosene_boiler.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10103,
+            "category": "equipment",
+            "key": "10103_equipment",
+            "name_en": "Electric Water Heater",
+            "name_ja": "電気温水器",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/electric_water_heater.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10104,
+            "category": "equipment",
+            "key": "10104_equipment",
+            "name_en": "Eco Cute Heat Pump",
+            "name_ja": "エコキュート",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/eco_cute_heat_pump.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10106,
+            "category": "equipment",
+            "key": "10106_equipment",
+            "name_en": "Wall Mounted Air Conditioner",
+            "name_ja": "壁掛けエアコン",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/wall_mounted_air_conditioner.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10107,
+            "category": "equipment",
+            "key": "10107_equipment",
+            "name_en": "Ceiling Mounted Air Conditioner",
+            "name_ja": "天井埋込エアコン",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/housing_equipments/ceiling_mounted_air_conditioner.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        }
+    ]
+}

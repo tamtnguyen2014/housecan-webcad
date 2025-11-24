@@ -95,4 +95,3 @@ export interface FurnitureData {
 export interface IBaseData {
   id: string;
 }
-

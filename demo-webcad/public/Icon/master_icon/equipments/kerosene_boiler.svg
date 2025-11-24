@@ -1,0 +1,30 @@
+<svg width="237" height="515" viewBox="0 0 237 515" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+        d="M24 110.5H213C221.008 110.5 227.5 116.992 227.5 125V491C227.5 499.008 221.008 505.5 213 505.5H24C15.9919 505.5 9.5 499.008 9.5 491V125C9.5 116.992 15.9919 110.5 24 110.5Z"
+        stroke="black" stroke-width="3" />
+    <path d="M92 1.5H145C153.008 1.5 159.5 7.99187 159.5 16V102.5H77.5V16C77.5 7.99187 83.9919 1.5 92 1.5Z"
+        stroke="black" stroke-width="3" />
+    <path d="M94 9.5H143C147.694 9.5 151.5 13.3056 151.5 18V102.5H85.5V18C85.5 13.3056 89.3056 9.5 94 9.5Z"
+        stroke="black" stroke-width="3" />
+    <path
+        d="M24 102.5H213C225.426 102.5 235.5 112.574 235.5 125V491C235.5 503.426 225.426 513.5 213 513.5H24C11.5736 513.5 1.5 503.426 1.5 491V125C1.5 112.574 11.5736 102.5 24 102.5Z"
+        stroke="black" stroke-width="3" />
+    <line x1="95.5" y1="49" x2="95.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="95.5" y1="73" x2="95.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="103.5" y1="49" x2="103.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="103.5" y1="73" x2="103.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="111.5" y1="49" x2="111.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="111.5" y1="73" x2="111.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="119.5" y1="49" x2="119.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="119.5" y1="73" x2="119.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="127.5" y1="49" x2="127.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="127.5" y1="73" x2="127.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="135.5" y1="49" x2="135.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="135.5" y1="73" x2="135.5" y2="91" stroke="black" stroke-width="3" />
+    <line x1="143.5" y1="49" x2="143.5" y2="67" stroke="black" stroke-width="3" />
+    <line x1="143.5" y1="73" x2="143.5" y2="91" stroke="black" stroke-width="3" />
+    <rect x="46.5" y="151.5" width="144" height="60" rx="6.5" stroke="black" stroke-width="3" />
+    <path d="M53 467.5H184C187.59 467.5 190.5 470.41 190.5 474V505.5H46.5V474C46.5 470.41 49.4101 467.5 53 467.5Z"
+        stroke="black" stroke-width="3" />
+    <line x1="85" y1="31.5" x2="151" y2="31.5" stroke="black" stroke-width="3" />
+</svg>

@@ -6,9 +6,10 @@
 import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
-
+import { Category } from '../../../Services';
 // Type definitions
 export interface PlaceableConfig {
+  category: Category;
   name: string;
   imagePath?: string;
   width: number;
@@ -116,7 +117,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     // Nếu đã có previewGroup (từ enable), chỉ cần set vị trí
     if (this.previewGroup) {
-      console.log('PlaceableDrawingHelper: Using existing previewGroup');
+      console.log(
+        'PlaceableDrawingHelper: Using existing previewGroup',
+        this.previewGroup
+      );
 
       const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
       this.previewGroup.position(currentPos);

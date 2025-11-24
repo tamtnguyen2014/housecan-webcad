@@ -7,7 +7,6 @@ import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
-  
   id: string;
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
@@ -49,7 +48,11 @@ export class Room {
             });
           }
 
-          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          // Khi duplicate, rotation = 0 vì transform đã có rotation rồi
+          if (rotation !== 0) {
+            w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          }
 
           // ===== DEBUG: Log transform sau khi rotate =====
           if (Array.isArray(w.transform) && w.transform.length >= 16) {
@@ -100,31 +103,47 @@ export class Room {
     });
     this.doors = data.doors
       ? data.doors.map((d: any) => {
-          d.transform = MathUtils.rotateMatrix(d.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          if (rotation !== 0) {
+            d.transform = MathUtils.rotateMatrix(d.transform, rotation);
+          }
           return new Door(d);
         })
       : [];
     this.windows = data.windows
       ? data.windows.map((w: any) => {
-          w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          if (rotation !== 0) {
+            w.transform = MathUtils.rotateMatrix(w.transform, rotation);
+          }
           return new Window(w);
         })
       : [];
     this.openings = data.openings
       ? data.openings.map((o: any) => {
-          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          if (rotation !== 0) {
+            o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          }
           return new Opening(o);
         })
       : [];
     this.furniture = data.objects
       ? data.objects.map((o: any) => {
-          o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          if (rotation !== 0) {
+            o.transform = MathUtils.rotateMatrix(o.transform, rotation);
+          }
           return new Furniture(o);
         })
       : [];
     this.floors = data.floors
       ? data.floors.map((f: any) => {
-          f.transform = MathUtils.rotateMatrix(f.transform, rotation);
+          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+          // Khi duplicate, rotation = 0 vì transform đã có rotation rồi
+          if (rotation !== 0) {
+            f.transform = MathUtils.rotateMatrix(f.transform, rotation);
+          }
           return new Floor(f);
         })
       : [];
@@ -162,7 +181,7 @@ export class Room {
       const length = Math.sqrt((end.x - start.x) ** 2 + (end.y - start.y) ** 2);
 
       // Calculate rotation angle
-      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      const angle = -Math.atan2(end.y - start.y, end.x - start.x);
 
       // ===== DEBUG: Log trước khi tạo transform =====
       console.log('[Room.createWallsFromPolygon] Trước khi tạo transform:', {
@@ -181,7 +200,7 @@ export class Room {
       // nên phải gọi makeRotationY() TRƯỚC setPosition()
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY(angle);
-      wallTransform.setPosition(centerX, 0, centerY);
+      wallTransform.setPosition(centerX, 0, -centerY);
 
       const wallTransformArray = new Array(16);
       wallTransform.toArray(wallTransformArray);
@@ -209,6 +228,7 @@ export class Room {
       });
 
       const wall = new Wall({
+        id: '7',
         identifier: `wall_${Date.now()}_${i}`,
         category: { wall: {} },
         story: 'default',
@@ -293,10 +313,52 @@ export class Room {
   /**
    * Cập nhật displayPolygon từ polygonCorners hiện tại
    * Được gọi sau khi phòng được resize hoặc modify
+   * displayPolygon phải là local coordinates (từ polygonCorners), không phải world coordinates
+   * Khi render, displayPolygon sẽ được transform bởi room.transform trong RoomRenderer._applyTransform
    */
   updateDisplayPolygon(): void {
     if (this.floors.length > 0) {
+      // get2DPolygon() trả về local coordinates từ polygonCorners
+      // Đây là local coordinates, sẽ được transform bởi room.transform khi render
+      const polygonCorners = this.floors[0].polygonCorners || [];
       this.displayPolygon = this.floors[0].get2DPolygon();
+
+      // Debug log để kiểm tra
+      if (this.displayPolygon.length > 0) {
+        console.log(
+          `[Room.updateDisplayPolygon] Updated displayPolygon for room "${this.name}":`,
+          {
+            polygonPoints: this.displayPolygon.length,
+            polygonCornersCount: polygonCorners.length,
+            firstPolygonCorner: polygonCorners[0]
+              ? [polygonCorners[0][0], polygonCorners[0][1]]
+              : null,
+            firstDisplayPolygonPoint: {
+              x: this.displayPolygon[0].x,
+              y: this.displayPolygon[0].y,
+            },
+            floorTransform: this.floors[0]?.transform?.toArray()
+              ? {
+                  x: this.floors[0].transform.toArray()[12],
+                  z: this.floors[0].transform.toArray()[14],
+                }
+              : null,
+          }
+        );
+      } else {
+        console.warn(
+          `[Room.updateDisplayPolygon] Room "${this.name}" has empty displayPolygon!`,
+          {
+            polygonCornersCount: polygonCorners.length,
+            hasFloor: this.floors.length > 0,
+          }
+        );
+      }
+    } else {
+      console.warn(
+        `[Room.updateDisplayPolygon] Room "${this.name}" has no floors!`
+      );
+      this.displayPolygon = [];
     }
   }
 
@@ -320,8 +382,39 @@ export class Room {
       floorPolygonLength: this.floors[0]?.get2DPolygon()?.length || 0,
     });
 
-    // Tạo phòng mới từ dữ liệu đã duplicate
-    const duplicatedRoom = new Room(duplicatedData, this.rotation);
+    // Updated: 2025-11-21 - Tạo phòng mới từ dữ liệu đã duplicate
+    // LƯU Ý: Truyền rotation = 0 vì transform trong duplicatedData đã có rotation từ phòng gốc
+    // Nếu truyền this.rotation, constructor sẽ apply rotation thêm một lần nữa, làm sai transform
+    const duplicatedRoom = new Room(duplicatedData, 0);
+    // Sau đó set lại rotation để giữ thông tin rotation (nhưng không apply lại vì transform đã có rotation)
+    duplicatedRoom.rotation = this.rotation;
+
+    // Đảm bảo displayPolygon được cập nhật sau khi tạo room mới
+    // displayPolygon sẽ được tính từ floor.get2DPolygon() (local coordinates)
+    duplicatedRoom.updateDisplayPolygon();
+
+    // Log để debug
+    console.log('[Room.duplicate] After creating duplicated room:', {
+      originalRoomName: this.name,
+      duplicatedRoomName: duplicatedRoom.name,
+      originalPolygonCorners: this.floors[0]?.polygonCorners?.length || 0,
+      duplicatedPolygonCorners:
+        duplicatedRoom.floors[0]?.polygonCorners?.length || 0,
+      originalDisplayPolygon: this.displayPolygon.length,
+      duplicatedDisplayPolygon: duplicatedRoom.displayPolygon.length,
+      originalTransform: this.floors[0]?.transform?.toArray()
+        ? {
+            x: this.floors[0].transform.toArray()[12],
+            z: this.floors[0].transform.toArray()[14],
+          }
+        : null,
+      duplicatedTransform: duplicatedRoom.floors[0]?.transform?.toArray()
+        ? {
+            x: duplicatedRoom.floors[0].transform.toArray()[12],
+            z: duplicatedRoom.floors[0].transform.toArray()[14],
+          }
+        : null,
+    });
 
     console.log(
       `Duplicated room "${this.name}" (ID: ${this.id}) to "${duplicatedRoom.name}" (ID: ${duplicatedRoom.id})`
@@ -338,6 +431,22 @@ export class Room {
     console.log(
       'Duplicated polygon corners:',
       duplicatedRoom.floors[0]?.polygonCorners?.length
+    );
+    console.log(
+      'Original floor transform[12]:',
+      this.floors[0]?.transform?.toArray()[12]
+    );
+    console.log(
+      'Duplicated floor transform[12]:',
+      duplicatedRoom.floors[0]?.transform?.toArray()[12]
+    );
+    console.log(
+      'Original floor transform[14]:',
+      this.floors[0]?.transform?.toArray()[14]
+    );
+    console.log(
+      'Duplicated floor transform[14]:',
+      duplicatedRoom.floors[0]?.transform?.toArray()[14]
     );
 
     return duplicatedRoom;

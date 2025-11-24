@@ -16,17 +16,21 @@ import {
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
-import { EquipmentType, DoorType } from '../../../src/FloorPlan/types';
+import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/presentation/renderers/FurnitureRenderer';
+import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
+import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
 
-import {Category, Element, Item, ServiceAPI} from '../../../src/Services';
+
+import {ServiceAPI} from '../../../src/Services';
+import { Category, StructureType } from './constants/DataEnum';
+import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from './constants/DataTypes';
 import { RoomType } from '../../../src/FloorPlan/types';
-
+import { StructureKey } from '../../../src/Services/DataTypes/Category';
 // Unified furniture type: Door, Stair, and Equipment
-type FurnitureType = DoorType | StairType | EquipmentType;
+type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
   Tooltip,
@@ -40,10 +44,15 @@ import {
   DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
   DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
   DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+  DEFAULT_LEFT_SIDEBAR_WINDOW_DATA,
   DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
-  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
-  DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
+  DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
+  DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
+  // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
+  // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
+
+
 const Page2D = () => {
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
@@ -89,16 +98,18 @@ const Page2D = () => {
   });
 
     // Sidebar data state - initialized with default data
-  const [sidebarData, setSidebarData] = useState<Element<Item>[]>([
+  const [sidebarData, setSidebarData] = useState<Element<BaseItem>[]>([
     DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
     DEFAULT_LEFT_SIDEBAR_STAIR_DATA, 
     DEFAULT_LEFT_SIDEBAR_FITTING_DATA, 
     DEFAULT_LEFT_SIDEBAR_HOUSING_EQUIPMENT_DATA, 
     DEFAULT_LEFT_SIDEBAR_ELECTRICAL_OBJECT_DATA, 
     DEFAULT_LEFT_SIDEBAR_VENTILATION_EQUIPMENT_DATA,
+    DEFAULT_LEFT_SIDEBAR_WINDOW_DATA,
     DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
-    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
-    DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA]);
+    DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
+    DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
+  ]);
 
 // Load menu data from API
   useEffect(() => {
@@ -110,14 +121,15 @@ const Page2D = () => {
       // Categories to load
       const categories: Category[] = Object.values(Category);
 
+      console.log("SIDEBAR DATA (1)", sidebarData)
       // Start with default data
       const updatedData = [...sidebarData];
-
+      console.log("UPDATED DATA (1)", updatedData)
       // Load data for each category
       for (const category of categories) {
         try {
           const fileName = `${category.toLowerCase()}_menu.json`;
-          console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
+          //console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
           const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
           
           if (element && element.items) {
@@ -137,7 +149,7 @@ const Page2D = () => {
           console.warn(`⚠️ Failed to load data for category ${category}, using default:`, error);
         }
       }
-
+      console.log("UPDATED DATA", updatedData)
       // Update sidebar data
       setSidebarData(updatedData);
     };
@@ -145,11 +157,32 @@ const Page2D = () => {
     loadMenuData();
   }, []);
 
+  // Add by Long
+  const [shapeCtxMenu, setShapeCtxMenu] = useState<{ 
+    visible: boolean; 
+    x: number; 
+    y: number; 
+    shapeId: string | null;
+    shapeData: any | null;
+  }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    shapeId: null,
+    shapeData: null,
+  });
+  
 
+
+  const [selectedShapeType, setSelectedShapeType] = useState<ShapeItem | null>(null);
+  
+  
+  // End add
   useEffect(() => {
     renderFloorPlan();
   
     const eventBus = EventBus.getInstance();
+
     
     // Listen for grid module changes from Header
     const handleGridModuleChanged = (module: number) => {
@@ -198,7 +231,7 @@ const Page2D = () => {
           const transform = room.floors[0].transform;
           const currentTransform = transform.toArray();
           currentTransform[12] += delta.x;
-          currentTransform[14] += delta.y;
+          currentTransform[14] -= delta.y;
           transform.fromArray(currentTransform);
         }
       });
@@ -222,6 +255,110 @@ const Page2D = () => {
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
       setCurrentZoom(event.scale);
     };
+
+    // Add by Long
+    const handleShapeCreated = (payload: any) => {
+      console.log('Shape created:', payload);
+      // Update floor plan state if needed
+    };
+  
+    const handleShapeSelectionChanged = (payload: any) => {
+      console.log('Shape selection changed:', payload);
+    };
+    
+    // Add by Long - Shape context menu handler
+    const handleShapeContextMenu = (payload: { 
+      shapeId: string; 
+      shapeData: any; 
+      top: number; 
+      left: number 
+    }) => {
+      console.log('[SHAPE] Shape context menu:', {
+        shapeId: payload.shapeId,
+        data: payload.shapeData,
+      });
+
+      setSelectedElementId(payload.shapeId);
+      setSelectedElementType('shape');
+      setShapeCtxMenu({ 
+        visible: true, 
+        x: payload.left, 
+        y: payload.top, 
+        shapeId: payload.shapeId,
+        shapeData: payload.shapeData,
+      });
+    };
+    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> }) => {
+      console.log('[SHAPE] Updating property:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      // 1. Update the Source of Truth (FloorPlan Model)
+      // We assume floorPlanRef.current has a 'shapes' array.
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.id);
+
+      if (shape) {
+        // Merges the new properties (e.g., { text: "New Value" }) into the shape object
+        Object.assign(shape, payload.properties); 
+        console.log('[SHAPE] Shape model updated:', shape);
+        
+        // Optional: If you have an auto-save function, trigger it here
+        // handleAutoSave(); 
+      } else {
+        console.warn('[SHAPE] Shape not found in model:', payload.id);
+      }
+    };
+    const handleShapeTransformed = (payload: {
+      shapeId: string;
+      transform: {
+        x: number;
+        y: number;
+        rotation: number;
+        scaleX: number;
+        scaleY: number;
+        width: number;
+        height: number;
+      };
+    }) => {
+      console.log('[SHAPE] Shape transformed:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      // Find the shape in the FloorPlan model
+      // We assume 'shapes' exists on your FloorPlan class based on previous context
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.shapeId);
+
+      if (shape) {
+        // Update geometric properties
+        shape.x = payload.transform.x;
+        shape.y = payload.transform.y;
+        shape.rotation = payload.transform.rotation;
+        shape.scaleX = payload.transform.scaleX;
+        shape.scaleY = payload.transform.scaleY;
+
+        
+      } else {
+        console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
+      }
+    };
+    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number } }) => {
+      console.log('[SHAPE] Shape dragged:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan) return;
+
+      const shape = currentFloorPlan.shapes?.find((s: any) => s.id === payload.shapeId);
+      
+      if (shape) {
+        shape.x = payload.newPosition.x;
+        shape.y = payload.newPosition.y;
+      }
+    };
+    eventBus.on('shape-dragged', handleShapeDragged);
+    eventBus.on('shape-transformed', handleShapeTransformed);
+    eventBus.on('shape-context-menu', handleShapeContextMenu);
+    eventBus.on('shape-update-property', handleShapeUpdateProperty);
+  
+    // End add
     
     const handleWallClicked = (payload: { 
       roomId: string; 
@@ -284,44 +421,102 @@ const Page2D = () => {
       setSelectedRoomId(newRoom.id);
     };
 
+    // Handle structure (wall/pillar) creation
+    const handleStructureCreated = (payload: any) => {
+      console.log('[STRUCTURE] Structure created:', payload);
+      const currentFloorPlan = floorPlanRef.current;
+      
+      if (!currentFloorPlan || !viewerRef.current) return;
+      
+      const structureData = payload.structureData || payload.element || payload.wallData; // Support both new and old format
+      if (!structureData) return;
+      
+      // Check structure type using StructureKey enum
+      const structureId = structureData.id?.toString() || structureData.identifier?.toString() || '';
+      const structureIdNum = Number(structureId) || structureData.id || structureData.identifier;
+      const isPillar = 
+        structureId === StructureKey.PILLAR || 
+        structureIdNum === StructureKey["10022_structure"] ||
+        structureId.includes('pillar');
+      const isWall = 
+        structureId === StructureKey.WALL || 
+        structureIdNum === StructureKey["10023_structure"] ||
+        (!isPillar && structureId);
+      
+      console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
+      
+      if (isPillar) {
+        currentFloorPlan.addPillar(structureData);
+      } else {
+        currentFloorPlan.addStandaloneWall(structureData);
+      }
+      
+      // Reload and render
+      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      console.log('[STRUCTURE] Flattened data:', {
+        furniture: flattenedData.furniture?.length,
+        walls: flattenedData.walls?.length,
+        pillars: currentFloorPlan.pillars?.length,
+      });
+      viewerRef.current.loadData(
+        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+      viewerRef.current.disableStructureDrawing();
+    };
+
     // Handle furniture creation (unified for all furniture types)
-    const handleFurnitureCreated = (payload: any) => {
+    const handleFacilityCreated = (payload: any) => {
       console.log('Furniture created:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
       // Extract furniture data from payload
-      const furnitureData = payload.element;
-      if (!furnitureData) return;
+      const facilityData = payload.element;
+      if (!facilityData) return;
       
       // Determine furniture type from data
-      const furnitureType = furnitureData.type;
+      const category = facilityData.category;
+      
+      console.log('[FACILITY] handleFacilityCreated: category=', category, 'facilityData=', facilityData);
       // furnitureData.width = furnitureData.width;
       // furnitureData.height = furnitureData.height;
       // Add furniture to FloorPlan model based on type
-      if (furnitureType === 'stair') {        
-        currentFloorPlan.addStair(furnitureData);
-      } else if (furnitureType === 'door') {
-        currentFloorPlan.addOpening(furnitureData);
-      } else if (furnitureType === 'bim') {
-        currentFloorPlan.addBim(furnitureData);
-      } else if (furnitureType === 'pillar') {
-        currentFloorPlan.addPillar(furnitureData);
-      } else if (furnitureType === 'wall') {
-        currentFloorPlan.addStandaloneWall(furnitureData);
-      } else {
-        console.warn(`Unknown furniture type: ${furnitureType}`);
-        return;
+      switch (category) {
+        case Category.STAIR:
+          console.log('[FACILITY] Adding stair:', facilityData);
+          currentFloorPlan.addStair(facilityData);
+          break;
+        case Category.FITTING:
+          console.log('🔄 [FLOORPLAN] Adding opening:', facilityData);
+          currentFloorPlan.addOpening(facilityData);
+          break;
+        case Category.STRUCTURE:
+          console.log('[FACILITY] Adding structure (wall):', facilityData);
+          currentFloorPlan.addStandaloneWall(facilityData);
+          break;
+        case Category.EQUIPMENT:
+          console.log('[FACILITY] Adding equipment:', facilityData);
+          // Equipment items might need special handling, for now just log
+          console.warn('[FACILITY] Equipment handling not implemented yet');
+          break;
+        default:
+          console.warn(`[FACILITY] Unknown furniture type: category=${category}`);
+          return;
       }
       
       // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      console.log('[FACILITY] Flattened data:', {
+        furniture: flattenedData.furniture?.length,
+        openings: flattenedData.openings?.length,
+      });
       viewerRef.current.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current.render(true);
-      viewerRef.current.disableEquipmentDrawing();
+      viewerRef.current.disableFacilityDrawing();
     };
 
     const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
@@ -770,6 +965,7 @@ const Page2D = () => {
       setDoorCtxMenu((s) => ({ ...s, visible: false }));
       setStairCtxMenu((s) => ({ ...s, visible: false }));
       setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
+      setShapeCtxMenu((s) => ({ ...s, visible: false })); // Thêm dòng này
     };
     
     eventBus.on('grid-module-changed', handleGridModuleChanged);
@@ -782,7 +978,9 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('structure-created', handleStructureCreated);
+    eventBus.on('facility-created', handleFacilityCreated);
+    // eventBus.on('furniture-created', handleFurnitureCreated);
     eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
     eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
@@ -791,6 +989,10 @@ const Page2D = () => {
     // Add 09/11/2025
     eventBus.on('furniture-rotated', handleFurnitureRotated);
     // End of Add 09/11/2025
+    // Add by Long
+    eventBus.on('shape-created', handleShapeCreated);
+    eventBus.on('shape-selection-changed', handleShapeSelectionChanged);
+    // End add
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
       // Log door info to console for debugging/requested output
@@ -957,7 +1159,9 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
-      eventBus.off('furniture-created', handleFurnitureCreated);
+      eventBus.off('structure-created', handleStructureCreated);
+      eventBus.off('facility-created', handleFacilityCreated);
+      // eventBus.off('furniture-created', handleFurnitureCreated);
       eventBus.off('furniture-dragged', handleFurnitureDragged);
       eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);
@@ -971,6 +1175,14 @@ const Page2D = () => {
       eventBus.off('opening-duplicated', handleOpeningDuplicated);
       eventBus.off('opening-rotate', handleOpeningRotate);
       eventBus.off('stair-rotate', handleStairRotated);
+      // Add by Long
+      eventBus.off('shape-created', handleShapeCreated);
+      eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
+      eventBus.off('shape-context-menu', handleShapeContextMenu);
+      eventBus.off('shape-update-property', handleShapeUpdateProperty);
+      eventBus.off('shape-transformed', handleShapeTransformed);
+      eventBus.off('shape-dragged', handleShapeDragged);
+      // End add
       window.removeEventListener('click', handleGlobalClick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1026,19 +1238,12 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomType: RoomType | null) => {
-    console.log('Draw room:', roomType);
+  const handleDrawRoom = (roomItem: RoomItem | null) => {
+    console.log('Draw room:', roomItem);
     if (viewerRef.current) {
-      if (roomType) {
-        // Convert RoomType to the format expected by enableRoomDrawing
-        const roomTypeForDrawing = {
-          id: roomType.id,
-          key: roomType.key,
-          name: roomType.name_ja || roomType.name_en,
-          image: roomType.image_url || '',
-        };
+      if (roomItem) {
         // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomTypeForDrawing);
+        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -1046,54 +1251,59 @@ const Page2D = () => {
     }
   };
 
-  // Handle door drawing from sidebar
-  // Unified handler for all furniture drawing (door, stair, equipment)
-  const handleDrawEquipment = (
-    furnitureType: FurnitureType | null
-  ) => {
-    console.log('Draw furniture:', furnitureType);
+  const handleDrawStructure = (structureItem: StructureItem | null) => {
+    console.log('Draw structure:', structureItem);
     if (viewerRef.current) {
-      if (furnitureType) {
-        // Enable furniture drawing mode (handles door, stair, bim, pillar, wall)
-        viewerRef.current.enableEquipmentDrawing(furnitureType as FurnitureType);
+      if (structureItem) {
+          viewerRef.current.enableStructureDrawing(DrawMode.DRAG, structureItem);        
       } else {
-        // Disable drawing mode when deselected
-        viewerRef.current.disableEquipmentDrawing();
+        viewerRef.current.disableStructureDrawing();
       }
     }
   };
 
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawDoor = (doorType: DoorType | null) => {
-    handleDrawEquipment(doorType);
-  };
-
-  // DEPRECATED: Use handleDrawEquipment instead
-  /**
-   * @deprecated Use handleDrawEquipment instead
-   */
-  const handleDrawStair = (stairType: StairType | null) => {
-    handleDrawEquipment(stairType);
+  const handleDrawFacility = (facilityItem: FacilityItem | null) => {
+    console.log('Draw facility:', facilityItem);
+    if (viewerRef.current) {
+      if (facilityItem) {
+        viewerRef.current.enableFacilityDrawing(facilityItem);
+      } else {
+        viewerRef.current.disableFacilityDrawing();
+      }
+    }
   };
 
   // Handle duplicate room
-  const handleDuplicate = () => {
+  // Updated: 2025-11-21 - Cho phép truyền roomId trực tiếp để tránh vấn đề với async state update
+  const handleDuplicate = (roomId?: string) => {
     const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
+    // Sử dụng roomId từ tham số hoặc selectedRoomId
+    const targetRoomId = roomId || selectedRoomId;
+    
+    if (!targetRoomId || !currentFloorPlan) {
+      console.warn('Cannot duplicate: No room selected or floorPlan not available', {
+        targetRoomId,
+        selectedRoomId,
+        hasFloorPlan: !!currentFloorPlan,
+      });
       return;
     }
+    
+    console.log('Duplicating room:', targetRoomId);
+    
     // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
-    const duplicatedRoom = currentFloorPlan.duplicateRoom(selectedRoomId, {
+    const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {
       x: 0.5,  // 0.5 meters (50 cm) to the right
       y: 0.5,  // 0.5 meters (50 cm) up
       z: 0,
     });
 
     if (duplicatedRoom) {
-      
+      console.log('Room duplicated successfully:', {
+        originalId: targetRoomId,
+        newId: duplicatedRoom.id,
+        newName: duplicatedRoom.name,
+      });
       
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       
@@ -1101,14 +1311,16 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current?.render(true);
-      
+    } else {
+      console.error('Failed to duplicate room:', targetRoomId);
     }
   };
 
-  // [ADD] Context menu action handlers using specific roomId
+  // Updated: 2025-11-21 - Context menu action handlers using specific roomId
   const handleCtxDuplicate = (roomId: string) => {
+    // Truyền roomId trực tiếp vào handleDuplicate để tránh vấn đề với async state update
     setSelectedRoomId(roomId);
-    handleDuplicate();
+    handleDuplicate(roomId);
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -1248,6 +1460,21 @@ const Page2D = () => {
     }
   };
 
+  // Add by Long
+  // Thêm handler
+  const handleDrawShape = (shapeType: FloorPlanShapeType | null) => {
+    setSelectedShapeType(null);
+    setSelectedRoomId(null);
+    setSelectedElementId(null);
+    setSelectedElementType(null);
+    setWallEditMode(null);
+    
+    viewerRef.current?.enableShapeDrawing(shapeType);
+  };
+
+  
+  // End add
+
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
       <Header />
@@ -1258,10 +1485,10 @@ const Page2D = () => {
       >
         <SidebarLeft 
           sidebarData={sidebarData}
-          onDrawRoom={handleDrawRoom} 
-          onDrawDoor={handleDrawDoor}
-          onDrawStair={handleDrawStair}
-          onDrawEquipment={handleDrawEquipment}
+            onDrawRoom={handleDrawRoom} 
+            onDrawFacility={handleDrawFacility}
+            onDrawStructure={handleDrawStructure}
+            onDrawShape={handleDrawShape}
         />
         <div className='relative h-[inherit]'>
           {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}
@@ -1557,6 +1784,174 @@ const Page2D = () => {
               </button>
             </div>
           )}
+          {/* Shape Context Menu: Settings for fill, stroke color, fill color, stroke width */}
+          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && (
+            <div
+              className='absolute z-[60] min-w-[280px] rounded-md bg-white shadow-lg border border-gray-200 p-3'
+              style={{ top: shapeCtxMenu.y, left: shapeCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-2 py-1 text-xs text-gray-500 border-b mb-2'>
+                Shape Settings: {shapeCtxMenu.shapeId.substring(0, 8)}...
+              </div>
+              
+              {/* Toggle Fill */}
+              <div className='mb-3'>
+                <label className='flex items-center gap-2 text-sm'>
+                  <input
+                    type='checkbox'
+                    checked={shapeCtxMenu.shapeData.fill && shapeCtxMenu.shapeData.fill !== 'transparent'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape) {
+                        shape.fill = e.target.checked ? '#e3f2fd' : 'transparent';
+                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                          fill: shape.fill
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
+                      }
+                    }}
+                    className='rounded'
+                  />
+                  <span>Fill Shape</span>
+                </label>
+              </div>
+              
+              {/* Stroke Color */}
+              <div className='mb-3'>
+                <label className='block text-xs text-gray-600 mb-1'>Stroke Color</label>
+                <div className='flex items-center gap-2'>
+                  <input
+                    type='color'
+                    value={shapeCtxMenu.shapeData.stroke || '#1976d2'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape) {
+                        shape.stroke = e.target.value;
+                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                          stroke: shape.stroke
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
+                      }
+                    }}
+                    className='w-10 h-8 rounded border border-gray-300 cursor-pointer'
+                  />
+                  <input
+                    type='text'
+                    value={shapeCtxMenu.shapeData.stroke || '#1976d2'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape) {
+                        shape.stroke = e.target.value;
+                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                          stroke: shape.stroke
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
+                      }
+                    }}
+                    className='flex-1 px-2 py-1 text-xs border border-gray-300 rounded'
+                    placeholder='#1976d2'
+                  />
+                </div>
+              </div>
+              
+              {/* Fill Color */}
+              <div className='mb-3'>
+                <label className='block text-xs text-gray-600 mb-1'>Fill Color</label>
+                <div className='flex items-center gap-2'>
+                  <input
+                    type='color'
+                    value={shapeCtxMenu.shapeData.fill && shapeCtxMenu.shapeData.fill !== 'transparent' 
+                      ? shapeCtxMenu.shapeData.fill 
+                      : '#e3f2fd'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape) {
+                        shape.fill = e.target.value;
+                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                          fill: shape.fill
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
+                      }
+                    }}
+                    className='w-10 h-8 rounded border border-gray-300 cursor-pointer'
+                    disabled={!shapeCtxMenu.shapeData.fill || shapeCtxMenu.shapeData.fill === 'transparent'}
+                  />
+                  <input
+                    type='text'
+                    value={shapeCtxMenu.shapeData.fill && shapeCtxMenu.shapeData.fill !== 'transparent' 
+                      ? shapeCtxMenu.shapeData.fill 
+                      : '#e3f2fd'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape) {
+                        shape.fill = e.target.value;
+                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                          fill: shape.fill
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
+                      }
+                    }}
+                    className='flex-1 px-2 py-1 text-xs border border-gray-300 rounded'
+                    placeholder='#e3f2fd'
+                    disabled={!shapeCtxMenu.shapeData.fill || shapeCtxMenu.shapeData.fill === 'transparent'}
+                  />
+                </div>
+              </div>
+              
+              {/* Stroke Width */}
+              <div className='mb-3'>
+                <label className='block text-xs text-gray-600 mb-1'>
+                  Stroke Width: {shapeCtxMenu.shapeData.strokeWidth || 2}
+                </label>
+                <input
+                  type='range'
+                  min='0.01'
+                  max='10'
+                  step='0.01'
+                  value={shapeCtxMenu.shapeData.strokeWidth || 2}
+                  onChange={(e) => {
+                    const currentFloorPlan = floorPlanRef.current;
+                    if (!currentFloorPlan || !viewerRef.current) return;
+                    
+                    const newWidth = parseFloat(e.target.value);
+                    const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                    if (shape) {
+                      shape.strokeWidth = newWidth;
+                      viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
+                        strokeWidth: shape.strokeWidth
+                      });
+                      setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, strokeWidth: shape.strokeWidth } }));
+                    }
+                  }}
+                  className='w-full'
+                />
+              </div>
+              
+              {/* Close button */}
+              <button
+                className='w-full mt-2 px-3 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded'
+                onClick={() => setShapeCtxMenu((s) => ({ ...s, visible: false }))}
+              >
+                Close
+              </button>
+            </div>
+          )}
           {/* Wall Edit Mode Indicator */}
           {wallEditMode && (
             <div className={cn(
@@ -1608,7 +2003,7 @@ const Page2D = () => {
                           ? 'hover:bg-[#D1DBF0]' 
                           : 'opacity-50 cursor-not-allowed'
                       )}
-                      onClick={handleDuplicate}
+                      onClick={() => handleDuplicate()}
                     >
                       <Copy className='size-4' />
                     </div>

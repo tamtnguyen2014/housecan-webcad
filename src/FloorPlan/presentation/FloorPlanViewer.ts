@@ -12,13 +12,17 @@ import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
-import { DoorType, StairType, EquipmentType } from '../types';
+import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
   createDragRoomConfig,
   createPointRoomConfig,
 } from './helpers/RoomDrawHelper';
+import {
+  createDragStructureConfig,
+  createPointStructureConfig,
+} from './drawing/DrawingHelper';
 import { Opening } from '../domain/models/RoomElements';
 // Helpers for placeable unified flow
 import {
@@ -27,19 +31,24 @@ import {
 } from './drawing/PlaceableDrawingHelper';
 import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
-import {
-  createGroup,
-  createBimConfig,
-  createPillarConfig,
-  createDoorConfig,
-  createStairConfig,
-  createWallConfig,
-} from './drawing/DrawingHelper';
+import { createGroup, createFacilityConfig } from './drawing/DrawingHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
-import { Category } from '../../Services';
+import {
+  Category,
+  FacilityItem,
+  RoomItem,
+  StructureItem,
+} from '../../Services';
+import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
+
+// Add by Long
+import { ShapeRenderer } from './renderers/ShapeRenderer';
+import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
+import { ShapeData, ShapeType } from '../types/ShapeData';
+// End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -95,6 +104,9 @@ interface Groups {
   furniture: Konva.Group;
   dimension: Konva.Group;
   AIDetect: Konva.Group;
+  // Add by Long
+  shapes: Konva.Group;
+  // End add
 }
 
 interface StageConfig {
@@ -120,6 +132,8 @@ export class FloorPlanViewer {
   private windowRenderer: WindowRenderer | null;
   private currentRoomDrawMode: DrawMode = DrawMode.NONE;
   private selectedRoomType: any = null;
+  private currentStructureDrawMode: DrawMode = DrawMode.NONE;
+  private selectedStructureType: any = null;
   private openingRenderer: OpeningRenderer | null;
   private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
@@ -135,7 +149,13 @@ export class FloorPlanViewer {
   private roomDrawHelper: RoomDrawHelper | null = null;
   private doorHelper: any = null; // PlaceableDrawingHelper for doors
   private selectedElementId: string | null = null;
-  private selectedElementType: 'room' | 'door' | 'stair' | null = null;
+  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null = null;
+  // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
+  // Add by Long
+  private shapeRenderer: ShapeRenderer | null = null;
+  private shapeHelper: ShapeDrawingHelper | null = null;
+  private shapesGroup: Konva.Group;
+  // end add
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -160,6 +180,10 @@ export class FloorPlanViewer {
     this.currentScale = 1;
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
+
+    // Add by Long
+    this.shapesGroup = new Konva.Group({ name: 'shapesGroup' });
+    // end add
 
     // Debug: Log zoom config
     // console.log('FloorPlanViewer: Zoom config loaded:', {
@@ -193,6 +217,7 @@ export class FloorPlanViewer {
       scaleY: -this.scale,
     });
 
+
     this.aiDetectGroup = new Konva.Group({ name: 'aiDetectGroup' });
 
     // Create sub-groups
@@ -205,6 +230,9 @@ export class FloorPlanViewer {
       furniture: new Konva.Group({ name: 'furnitureGroup' }),
       dimension: new Konva.Group({ name: 'dimensionGroup' }),
       AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
+      // Add by Long
+      shapes: new Konva.Group({ name: 'shapesGroup' }),
+      // End add
     };
 
     // Add all sub-groups to the main floor plan group
@@ -215,6 +243,9 @@ export class FloorPlanViewer {
     this.floorPlanGroup.add(this.groups.openings);
     this.floorPlanGroup.add(this.groups.furniture);
     this.aiDetectGroup.add(this.groups.AIDetect);
+    // Add by Long
+    this.floorPlanGroup.add(this.groups.shapes);
+    // End add
 
     // Dimension group được thêm vào mainLayer (không bị scaleY = -1)
     this.mainLayer.add(this.groups.dimension);
@@ -231,7 +262,13 @@ export class FloorPlanViewer {
 
     this.setupWheelEvent();
     this.setupTransformEvent();
+    // Add by Long
+    this.groups.shapes = new Konva.Group({ name: 'shapesGroup', listening: true });
+    this.floorPlanGroup.add(this.groups.shapes);
+    // End add
+
   }
+
 
   private setupWheelEvent(): void {
     this.stage?.on('wheel', (e) => {
@@ -317,6 +354,9 @@ export class FloorPlanViewer {
   }
 
   updateData(newData: FloorPlanData): void {
+    // Add by Long
+    this.data = newData;
+    // End add
     // console.log('🔄 [UPDATE DATA]')
     // console.log('  Rooms count:', newData.rooms.length)
     // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
@@ -333,6 +373,9 @@ export class FloorPlanViewer {
     this.openingRenderer = null;
     this.furnitureRenderer = null;
     this.roomRenderer = null;
+    // Add by Long
+    this.shapeRenderer = null; // Reset shape renderer
+    // End add
 
     // Load the new data
     this.loadData(newData);
@@ -355,6 +398,7 @@ export class FloorPlanViewer {
         // Always clear selection on empty stage click
         this.openingRenderer?.clearSelection();
         this.furnitureRenderer?.clearSelection();
+        this.shapeRenderer?.clearSelection();
       }
     });
   }
@@ -427,6 +471,7 @@ export class FloorPlanViewer {
 
     // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
+    
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
         this.eventBus,
@@ -446,6 +491,16 @@ export class FloorPlanViewer {
       this.furnitureRenderer?.updateFurniture(furnitureToRender);
       this.furnitureRenderer?.drawAll();
     }
+    // Add by Long
+    if (!this.shapeRenderer) {
+      this.shapeRenderer = new ShapeRenderer(
+        this.floorPlan?.shapes || [],
+        this.groups.shapes,
+        this.eventBus,
+        this.scale
+      );
+    }
+    // End add
 
     // ===== THAY ĐỔI: Khởi tạo WallRenderer và load walls từ JSON =====
     // Debug: Kiểm tra data.walls
@@ -557,6 +612,16 @@ export class FloorPlanViewer {
         //   }
         // }, 1000);
       }
+
+      
+    
+      // Update shape data if needed
+      if (this.floorPlan?.shapes) {
+        this.shapeRenderer.updateData(this.floorPlan.shapes);
+      }
+    
+      // Draw shapes
+      this.shapeRenderer.drawAll();
     }
 
     // Enable room dragging if not currently drawing
@@ -938,8 +1003,10 @@ export class FloorPlanViewer {
    */
   public enableRoomDrawing(
     mode: DrawMode = DrawMode.DRAG,
-    roomType?: any
+    roomItem?: RoomItem
   ): void {
+    if (!roomItem) return;
+    const roomType = TypeUtils.convertItemToType(roomItem);
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error('Cannot initialize room drawing: stage/layers not ready');
       return;
@@ -1038,224 +1105,15 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Enable BIM drawing mode
-   * Internal method called by enableEquipmentDrawing after common setup
+   * Enable facility drawing mode
    */
-  private enableBimDrawing(bimType: EquipmentType): void {
-    if (!bimType || !this.placeableHelper) return;
-
-    const cfg = createBimConfig(bimType) as any;
-    const placeableCfg: PlaceableConfig = {
-      name: cfg.name,
-      width: cfg.width,
-      height: cfg.height,
-      eventName: 'furniture-created',
-      createDataCallback: cfg.createDataCallback,
-      centerPreview: true,
-    };
-
-    const previewGroup = createGroup({
-      x: 0,
-      y: 0,
-      width: cfg.width,
-      height: cfg.height,
-      type: 'bim',
-      scale: undefined,
-    });
-
-    this.placeableHelper.enable(placeableCfg, previewGroup);
-  }
-
-  /**
-   * Public method for backward compatibility
-   * DEPRECATED: Use enableEquipmentDrawing instead
-   */
-  public enableBimDrawingPublic(bimType?: EquipmentType): void {
-    if (bimType) {
-      this.enableEquipmentDrawing(bimType);
-    }
-  }
-
-  /**
-   * Disable BIM drawing mode
-   */
-  public disableBimDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling BIM drawing mode')
-
-    // Disable placeableHelper if using unified flow
-    if (this.placeableHelper) {
-      this.placeableHelper.disable();
-    }
-
-    // Re-enable stage dragging
-    if (this.stage) {
-      this.stage.draggable(true);
-    }
-
-    // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
-  }
-
-  /**
-   * Enable Pillar drawing mode
-   * Internal method called by enableEquipmentDrawing after common setup
-   */
-  private enablePillarDrawing(pillarType: EquipmentType): void {
-    if (!pillarType || !this.placeableHelper) return;
-
-    const cfg = createPillarConfig(pillarType) as any;
-    const size = cfg.size || cfg.width || 50;
-    const placeableCfg: PlaceableConfig = {
-      name: cfg.name,
-      width: size,
-      height: size,
-      eventName: 'furniture-created',
-      createDataCallback: cfg.createDataCallback,
-      centerPreview: true,
-    };
-
-    const previewGroup = createGroup({
-      x: 0,
-      y: 0,
-      width: size,
-      height: size,
-      size: size,
-      type: 'pillar',
-      scale: undefined,
-    });
-
-    this.placeableHelper.enable(placeableCfg, previewGroup);
-  }
-
-  private handleDoorCreated(payload: any): void {
-    console.log('[DOOR] FloorPlanViewer: Door created event received', payload);
-
-    // Add the door to the FloorPlan model first
-    const currentFloorPlan = this.floorPlan;
-    if (currentFloorPlan) {
-      currentFloorPlan.addOpening(payload.element);
-      console.log(
-        '[DOOR] FloorPlanViewer: Door added to FloorPlan model with id:',
-        payload.element.id || payload.element.identifier
-      );
-    }
-
-    // Add the door to the data.openings array for immediate rendering
-    if (this.data) {
-      const existingPositions = new Map<string, { x: number; y: number }>();
-
-      // Store current positions of user-created doors
-      if (this.data.openings) {
-        this.data.openings.forEach((opening) => {
-          if (opening.x !== undefined && opening.y !== undefined) {
-            existingPositions.set(opening.id || opening.identifier || '', {
-              x: opening.x,
-              y: opening.y,
-            });
-          }
-        });
-      }
-
-      this.data.openings = currentFloorPlan?.openings.map((o) => {
-        const doorId = o.id || (o as any).identifier;
-
-        // Check if this door already has a stored position
-        const existingPos = existingPositions.get(doorId);
-
-        // Check if the opening is already in RawOpening format (user-created)
-        const isRawOpening = 'width' in o && 'thickness' in o && 'height' in o;
-
-        if (isRawOpening) {
-          // Already in correct format, preserve x/y if exists
-          return {
-            ...(o as any),
-            transform: o.transform,
-            id: doorId,
-            // Preserve x/y coordinates if they exist
-            x: existingPos?.x ?? (o as any).x,
-            y: existingPos?.y ?? (o as any).y,
-          } as RawOpening;
-        } else {
-          // Convert ArchitecturalElement to RawOpening format
-          const rawDims = (o as any)._rawDimensions || { d1: 0, d2: 0, d3: 0 };
-
-          return {
-            id: doorId,
-            identifier: (o as any).identifier || doorId,
-            category: o.category,
-            story: o.story,
-            parentIdentifier: o.parentIdentifier,
-            transform: o.transform,
-            width: rawDims.d1 || 0,
-            thickness: rawDims.d2 || 0,
-            height: rawDims.d3 || 0,
-            _rawDimensions: rawDims,
-            dimensions: [rawDims.d1, rawDims.d2, rawDims.d3],
-            ...(existingPos && { x: existingPos.x, y: existingPos.y }),
-          } as RawOpening;
-        }
-      });
-
-      // Update the openingRenderer's data and render only the new door
-      if (this.openingRenderer && this.data.openings) {
-        this.openingRenderer.updateData(this.data.openings);
-        this.openingRenderer.drawSingleOpening(payload.element);
-
-        console.log(
-          '[DOOR] FloorPlanViewer: New door rendered. Total doors in renderer:',
-          this.data.openings.length
-        );
-      }
-    } else {
-      console.warn('[DOOR] FloorPlanViewer: Cannot add door - no data loaded');
-    }
-
-    // Batch draw and ensure layer is updated
-    if (this.mainLayer) {
-      this.mainLayer.batchDraw();
-    }
-    this.stage?.batchDraw();
-  }
-
-  /**
-   * Public method for backward compatibility
-   * DEPRECATED: Use enableEquipmentDrawing instead
-   */
-  public enablePillarDrawingPublic(pillarType?: EquipmentType): void {
-    if (pillarType) {
-      this.enableEquipmentDrawing(pillarType);
-    }
-  }
-
-  /**
-   * Disable Pillar drawing mode
-   */
-  public disablePillarDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling Pillar drawing mode')
-
-    // Disable placeableHelper if using unified flow
-    if (this.placeableHelper) {
-      this.placeableHelper.disable();
-    }
-
-    // Re-enable stage dragging
-    if (this.stage) {
-      this.stage.draggable(true);
-    }
-
-    // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
-  }
-
-  // ========== EQUIPMENT DRAWING METHODS ==========
-
-  /**
-   * Enable furniture drawing mode (Stair, Door, BIM, Pillar, Wall)
-   * Unified function for all furniture types
-   */
-  public enableEquipmentDrawing(furnitureType: any): void {
-    if (!furnitureType || !furnitureType.key) return;
-
+  public enableFacilityDrawing(facilityItem: FacilityItem): void {
+    if (!facilityItem) return;
+    const facilityType = TypeUtils.convertItemToType(facilityItem);
+    console.log(
+      '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
+      facilityItem
+    );
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1283,108 +1141,38 @@ export class FloorPlanViewer {
     this.stage.draggable(false);
     this.roomRenderer?.disableRoomDragging();
 
-    // Route to appropriate drawing method based on key
-    const id = furnitureType.id;
-    console.log('[FLOORPLANVIEWER] Enable Equipment Drawing', id);
-    switch (true) {
-      // Door types: keys starting with 'door_'
-      case id.toString().startsWith(Category.fitting):
-        this.enableDoorDrawing(furnitureType);
-        break;
-
-      // Stair types: keys starting with 'stair_'
-      case id.toString().startsWith(Category.stair):
-        this.enableStairDrawing(furnitureType);
-        break;
-
-      // Equipment types (bim, pillar, wall)
-      case id === 'bim':
-        this.enableBimDrawing(furnitureType as EquipmentType);
-        break;
-      case id === 'pillar':
-        this.enablePillarDrawing(furnitureType as EquipmentType);
-        break;
-      case id === 'wall':
-        this.enableWallDrawing(furnitureType as EquipmentType);
-        break;
-
-      default:
-        console.error(`Unknown furniture type: ${id}`);
-        return;
-    }
-  }
-
-  /**
-   * Enable Door drawing mode
-   * Internal method called by enableEquipmentDrawing after common setup
-   */
-  private enableDoorDrawing(doorType: any): void {
-    if (!doorType || !this.placeableHelper) return;
-    console.log('[DOOR] FloorPlanViewer: Enable Door drawing mode', doorType);
-    const cfg = createDoorConfig(doorType) as any;
+    const cfg = createFacilityConfig(facilityType as FacilityType);
     const placeableCfg: PlaceableConfig = {
+      category: cfg.category,
       name: cfg.name,
       width: cfg.width,
       height: cfg.height,
-      eventName: 'furniture-created',
-      createDataCallback: cfg.createDataCallback,
-      centerPreview: true,
-    };
-    console.log(
-      '[DOOR] FloorPlanViewer: Enable Door drawing mode',
-      doorType.imagePath
-    );
-    const previewGroup = createGroup({
-      x: 0,
-      y: 0,
-      width: cfg.width * 100,
-      height: cfg.height * 100,
-      type: 'door',
-      doorType: cfg.doorType,
-      scale: undefined,
-      imagePath: doorType.imagePath,
-    });
-
-    this.placeableHelper.enable(placeableCfg, previewGroup);
-  }
-
-  /**
-   * Enable Stair drawing mode
-   * Internal method called by enableEquipmentDrawing after common setup
-   */
-  private enableStairDrawing(stairType: any): void {
-    if (!stairType || !this.placeableHelper) return;
-
-    const cfg = createStairConfig(stairType);
-    const placeableCfg: PlaceableConfig = {
-      name: cfg.name,
-      width: cfg.width,
-      height: cfg.height,
-      eventName: 'furniture-created',
+      eventName: 'facility-created',
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
 
     const previewGroup = createGroup({
+      id: String(facilityType.id || ''),
+      category: facilityType.category,
       x: 0,
       y: 0,
-      type: 'stair',
-      imagePath: stairType.imagePath,
+      imagePath: facilityType.imagePath,
       scale: undefined,
       width: cfg.width,
       height: cfg.height,
       listening: false,
       draggable: false,
     });
-
+    console.log('[FACILITY] FloorPlanViewer: previewGroup', previewGroup);
     this.placeableHelper.enable(placeableCfg, previewGroup);
   }
 
-  /**
-   * Disable equipment drawing mode
-   */
-  public disableEquipmentDrawing(): void {
-    this.placeableHelper?.disable();
+  public disableFacilityDrawing(): void {
+    // Disable placeableHelper if using unified flow
+    if (this.placeableHelper) {
+      this.placeableHelper.disable();
+    }
 
     // Re-enable stage dragging
     if (this.stage) {
@@ -1396,60 +1184,87 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Enable Wall drawing mode
-   * Internal method called by enableEquipmentDrawing after common setup
+   * Enable structure (wall) drawing mode
+   * Similar to enableRoomDrawing, uses drag and point modes
    */
-  private enableWallDrawing(wallType: EquipmentType): void {
-    if (!wallType || !this.placeableHelper) return;
+  public enableStructureDrawing(
+    mode: DrawMode = DrawMode.DRAG,
+    structureItem?: StructureItem
+  ): void {
+    if (!structureItem) return;
+    const structureType = TypeUtils.convertItemToType(structureItem);
+    console.log(
+      '[STRUCTURE] FloorPlanViewer: Enable Structure drawing mode',
+      structureItem
+    );
 
-    const cfg = createWallConfig(wallType) as any;
-    const width = cfg.width || 400;
-    const thickness = cfg.thickness || cfg.height || 10;
-
-    const placeableCfg: PlaceableConfig = {
-      name: cfg.name,
-      width,
-      height: thickness,
-      eventName: 'furniture-created',
-      createDataCallback: cfg.createDataCallback,
-      centerPreview: true,
-    };
-
-    const previewGroup = createGroup({
-      x: 0,
-      y: 0,
-      width,
-      thickness,
-      height: thickness,
-      type: 'wall',
-      scale: undefined,
-      attachNodeHandlers: false,
-    });
-
-    this.placeableHelper.enable(placeableCfg, previewGroup);
-  }
-
-  // ========== WALL DRAWING METHODS ==========
-
-  /**
-   * Public method for backward compatibility
-   * DEPRECATED: Use enableEquipmentDrawing instead
-   */
-  public enableWallDrawingPublic(wallType: EquipmentType): void {
-    this.enableEquipmentDrawing(wallType);
-  }
-
-  /**
-   * Disable wall drawing mode
-   */
-  public disableWallDrawing(): void {
-    // console.log('FloorPlanViewer: Disabling wall drawing mode')
-
-    if (this.placeableHelper) {
-      this.placeableHelper.disable();
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error(
+        'Cannot initialize structure drawing: stage/layers not ready'
+      );
+      return;
     }
 
-    // Re-enable stage dragging
+    // Lazy initialize helpers
+    if (!this.dragHelper) {
+      this.dragHelper = new DragDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+    }
+
+    if (!this.pointHelper) {
+      this.pointHelper = new PointDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+    }
+
+    // Listen for structure drawn events (only once)
+    if (!this.eventBus.getListenerCount('structure-drawn')) {
+      this.eventBus.on('structure-drawn', (payload: any) => {
+        this.handleStructureDrawn(payload.element);
+      });
+    }
+
+    // Store structure type
+    this.selectedStructureType = structureType;
+
+    // Disable the other mode first
+    if (mode === DrawMode.DRAG) {
+      this.pointHelper?.disable();
+      this.dragHelper.enable(createDragStructureConfig(structureType));
+    } else if (mode === DrawMode.POINT) {
+      this.dragHelper?.disable();
+      this.pointHelper.enable(createPointStructureConfig(structureType));
+    }
+
+    this.currentStructureDrawMode = mode;
+
+    // Disable stage dragging and room dragging when drawing
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+
+    // Disable room dragging
+    this.roomRenderer?.disableRoomDragging();
+  }
+
+  /**
+   * Disable structure (wall) drawing mode
+   */
+  public disableStructureDrawing(): void {
+    this.currentStructureDrawMode = DrawMode.NONE;
+    this.dragHelper?.disable();
+    this.pointHelper?.disable();
+
+    // Re-enable stage dragging and room dragging
     if (this.stage) {
       this.stage.draggable(true);
     }
@@ -1496,6 +1311,12 @@ export class FloorPlanViewer {
     return 0;
   }
 
+  // Add by Long
+  public getShapeRenderer(): ShapeRenderer | null {
+    return this.shapeRenderer;
+  }
+  // End add
+
   /**
    * Handle room drawn event
    */
@@ -1506,6 +1327,14 @@ export class FloorPlanViewer {
     // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
 
     this.eventBus.emit('room-created', payload);
+  }
+
+  /**
+   * Handle structure (wall) drawn event
+   */
+  private handleStructureDrawn(payload: any): void {
+    console.log('[STRUCTURE] FloorPlanViewer: Handle structure drawn', payload);
+    this.eventBus.emit('structure-created', payload);
   }
 
   private handleStairCreated(payload: any): void {
@@ -1534,7 +1363,8 @@ export class FloorPlanViewer {
    */
   public getSelectedElement(): {
     id: string | null;
-    type: 'room' | 'door' | 'stair' | null;
+    type: 'room' | 'door' | 'stair' | 'shape' | null;
+    // type: 'room' | 'door' | 'stair' | null;
   } {
     return {
       id: this.selectedElementId,
@@ -1628,6 +1458,112 @@ export class FloorPlanViewer {
 
     return success;
   }
+
+  // Add by Long
+  // Thêm method enableShapeDrawing
+  enableShapeDrawing(shapeType: ShapeType | null): void {
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize shape drawing: stage/layers not ready');
+      return;
+    }
+
+    console.log('[enableShapeDrawing] Enable shape drawing', shapeType);
+  
+    if (!shapeType) {
+      console.log('[enableShapeDrawing] Disable shape drawing');
+      // Disable shape drawing và restore các settings
+      this.shapeHelper?.disable();
+
+      if (this.shapeRenderer) {
+        this.shapeRenderer.setShapesListening(true);
+      }
+      
+      // Re-enable stage dragging
+      if (this.stage) {
+        this.stage.draggable(true);
+      }
+      
+      // Re-enable room dragging
+      this.roomRenderer?.enableRoomDragging();
+      
+      // Clear selection
+      this.selectedElementType = null;
+      
+      return;
+    }
+  
+    // Disable other drawing modes (chỉ khi enable shape drawing)
+    this.disableRoomDrawing();
+    // this.disableEquipmentDrawing();
+    this.roomRenderer?.disableRoomDragging();
+  
+    // Lazy initialize shape helper
+    if (!this.shapeHelper) {
+      this.shapeHelper = new ShapeDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale
+      );
+    }
+
+     // Disable listening cho shapes khi đang ở chế độ vẽ
+    if (this.shapeRenderer) {
+      this.shapeRenderer.setShapesListening(false);
+    }
+    
+    // Listen for shape drawn events
+    if (!this.eventBus.getListenerCount('shape-drawn')) {
+      this.eventBus.on('shape-drawn', (payload: any) => {
+        this.handleShapeDrawn(payload.shapeData);
+      });
+    }
+  
+    // Configure and enable shape drawing
+    const config = {
+      type: shapeType,
+      stroke: '#1976d2',
+      strokeWidth: 0.05,
+      fill: 'transparent'
+    };
+  
+    this.shapeHelper.enable(config);
+    this.selectedElementType = 'shape';
+  
+    // Disable stage dragging when drawing
+    this.stage.draggable(false);
+  }
+
+  // Thêm handleShapeDrawn method
+  private handleShapeDrawn(shapeData: ShapeData): void {
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
+  
+    // Add shape to floor plan data
+    if (!this.floorPlan.shapes) {
+      this.floorPlan.shapes = [];
+    }
+    this.floorPlan.shapes.push(shapeData);
+  
+    // Emit event for React component
+    this.eventBus.emit('shape-created', { 
+      shape: shapeData,
+      floorPlan: this.floorPlan 
+    });
+  
+    // Re-render với isUpdate=true để không gọi fitToScreen
+    this.render(true);
+    
+    // Hoặc chỉ update shape renderer thay vì render toàn bộ
+    if (this.shapeRenderer) {
+      this.shapeRenderer.updateData(this.floorPlan.shapes);
+      this.shapeRenderer.drawAll();
+    }
+  }
+
 
   /**
    * Setup event listeners for element selection

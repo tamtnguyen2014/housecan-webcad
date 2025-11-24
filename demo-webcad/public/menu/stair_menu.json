@@ -1,0 +1,228 @@
+{
+    "id": 2,
+    "category": "stair",
+    "name_ja": "階段",
+    "items": [
+        {
+            "id": 10025,
+            "category": "stair",
+            "key": "10025_stair",
+            "name_en": "Straight Stairs",
+            "name_ja": "直階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10025_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10026,
+            "category": "stair",
+            "key": "10026_stair",
+            "name_en": "Turning Stairs",
+            "name_ja": "折返し階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10026_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10027,
+            "category": "stair",
+            "key": "10027_stair",
+            "name_en": "Folding Stairs",
+            "name_ja": "かね折れ階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10027_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10028,
+            "category": "stair",
+            "key": "10028_stair",
+            "name_en": "Spiral Staircase",
+            "name_ja": "らせん階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10028_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10029,
+            "category": "stair",
+            "key": "10029_stair",
+            "name_en": "U Turn Stairs",
+            "name_ja": "Uターン階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10029_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10030,
+            "category": "stair",
+            "key": "10030_stair",
+            "name_en": "L Shaped Stairs",
+            "name_ja": "L型階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10030_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10031,
+            "category": "stair",
+            "key": "10031_stair",
+            "name_en": "Winding Staircase",
+            "name_ja": "曲がり階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10031_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10032,
+            "category": "stair",
+            "key": "10032_stair",
+            "name_en": "Cantilevered Stairs",
+            "name_ja": "片持ち階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10032_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10033,
+            "category": "stair",
+            "key": "10033_stair",
+            "name_en": "Uneven Staircase",
+            "name_ja": "段違い階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10033_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10034,
+            "category": "stair",
+            "key": "10034_stair",
+            "name_en": "Stairs With Landing",
+            "name_ja": "踊り場付き階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10034_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10035,
+            "category": "stair",
+            "key": "10035_stair",
+            "name_en": "Skeleton Stairs",
+            "name_ja": "スケルトン階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10035_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10036,
+            "category": "stair",
+            "key": "10036_stair",
+            "name_en": "Two Way Stairs",
+            "name_ja": "二方向階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10036_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10037,
+            "category": "stair",
+            "key": "10037_stair",
+            "name_en": "Straight Staircase",
+            "name_ja": "ストレート階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10037_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10038,
+            "category": "stair",
+            "key": "10038_stair",
+            "name_en": "Box Stairs",
+            "name_ja": "箱階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10038_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10039,
+            "category": "stair",
+            "key": "10039_stair",
+            "name_en": "Alternating Tread Stairs",
+            "name_ja": "交互踏板階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10039_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10040,
+            "category": "stair",
+            "key": "10040_stair",
+            "name_en": "One Way Staircase",
+            "name_ja": "片廻り階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10040_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10041,
+            "category": "stair",
+            "key": "10041_stair",
+            "name_en": "Two Story Stairwell",
+            "name_ja": "二層吹抜け階段",
+            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/stairs/10041_stair.svg",
+            "width": 100,
+            "height": 200,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        }
+    ]
+}

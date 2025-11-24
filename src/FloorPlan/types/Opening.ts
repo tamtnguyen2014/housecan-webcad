@@ -58,4 +58,7 @@ export interface RawOpening {
 
   /** Dimensions array [width, thickness, height] */
   dimensions?: number[];
+
+  /** Image path of the opening */
+  imagePath?: string;
 }
