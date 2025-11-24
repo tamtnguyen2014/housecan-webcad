@@ -377,7 +377,22 @@ export function duplicateRoomData(
     ],
     story: room.story || '',
     key: room.key, // Copy key để giữ lại màu của room gốc khi duplicate
+    menuId: room.menuId, // Copy menuId từ room gốc (ID from room_menu.json, e.g., '10017')
+    background_color: room.background_color, // Copy background_color từ room gốc
+    wall_color: room.wall_color, // Copy wall_color từ room gốc
   };
+
+//   // Log để kiểm tra các thông tin được copy
+  console.log('[duplicateRoomData] Room data copied:', {
+    originalMenuId: room.menuId,
+    duplicatedMenuId: duplicatedData.menuId,
+    originalKey: room.key,
+    duplicatedKey: duplicatedData.key,
+    originalBackgroundColor: room.background_color,
+    duplicatedBackgroundColor: duplicatedData.background_color,
+    originalWallColor: room.wall_color,
+    duplicatedWallColor: duplicatedData.wall_color,
+  });
 
   return duplicatedData;
 }
@@ -542,7 +557,7 @@ export function duplicateEquipment(
  * Có xử lý đặc biệt cho width/height từ Konva
  * Sử dụng trong FurnitureRenderer.ts
  */
-export function duplicateDoorFromFurniture(
+export function duplicateFittingFromFurniture(
   original: any,
   doorGroup?: Konva.Group,
   offset?: DuplicateOffset
@@ -711,7 +726,7 @@ export function duplicateElement(
     case 'door':
       // Door từ FurnitureRenderer cần doorGroup để lấy width/height từ Konva
       if (options?.doorGroup) {
-        return duplicateDoorFromFurniture(original, options.doorGroup, offset);
+        return duplicateFittingFromFurniture(original, options.doorGroup, offset);
       }
       // Door từ OpeningRenderer
       return duplicateOpening(original, offset);
@@ -786,7 +801,8 @@ export interface DuplicateHandlersConfig {
   drawSingleItem?: (item: any) => void; // Cho opening renderer
   emitDuplicateEvent?: (eventName: string, payload: any) => void; // Để emit events như 'stair-duplicated'
   elementType?: DuplicateElementType; // Loại element để emit event
-  getDoorGroup?: (id: string) => Konva.Group | null; // Cho door duplicate từ FurnitureRenderer
+  getFittingGroup?: (id: string) => Konva.Group | null; // Cho fitting duplicate từ FurnitureRenderer
+  getDoorGroup?: (id: string) => Konva.Group | null; // @deprecated Use getFittingGroup instead
 }
 
 /**
@@ -812,9 +828,13 @@ export function setupDuplicateAndZOrderHandlers(
     drawSingleItem,
     emitDuplicateEvent,
     elementType,
-    getDoorGroup,
+    getFittingGroup,
+    getDoorGroup, // @deprecated
     getKonvaItem,
   } = config;
+
+  // Use getFittingGroup if available, fallback to getDoorGroup for backward compatibility
+  const getFittingGroupWithFallback = getFittingGroup || getDoorGroup;
 
   // ============= BRING TO FRONT =============
   eventBus.on(
@@ -908,7 +928,7 @@ export function setupDuplicateAndZOrderHandlers(
       // Xử lý đặc biệt cho door từ FurnitureRenderer
       let doorGroup: Konva.Group | undefined = undefined;
       if (prefix === 'opening' || prefix === 'door') {
-        doorGroup = getDoorGroup ? getDoorGroup(id) || undefined : undefined;
+        doorGroup = getFittingGroupWithFallback ? getFittingGroupWithFallback(id) || undefined : undefined;
       }
 
       // Duplicate item

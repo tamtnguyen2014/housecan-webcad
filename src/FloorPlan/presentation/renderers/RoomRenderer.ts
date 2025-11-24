@@ -36,7 +36,16 @@ const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
 const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
-  private isSnapActive: boolean = false; // Thêm snap state
+  private isSnapActive: boolean = false
+
+  /**
+   * Helper function to get room identifier from RoomData
+   * FlattenedData uses 'identifier' field, but RoomData interface uses 'id'
+   * This function handles both cases for compatibility
+   */
+  private getRoomIdentifier(roomData: RoomData): string {
+    return (roomData as any).identifier || roomData.id;
+  }; // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
@@ -107,7 +116,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         if (this.floorPlan) {
           const flattenedData =
             this.floorPlan.getFlattenedActiveElementsForViewer();
-          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
           this.drawAll();
 
           // Flash highlight cho room sau khi re-render
@@ -145,7 +154,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           
           console.log('[RoomRenderer] Flattened data rooms count:', flattenedData.rooms?.length || 0);
           
-          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
           this.drawAll();
 
           // Flash highlight cho room mới sau khi render
@@ -210,7 +219,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   updateRoomFloorTransform(roomId: string, floorTransform: number[]): void {
-    const room = this.data.find((r) => r.id === roomId);
+    const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
     if (room) {
       room.transform = floorTransform;
     }
@@ -534,7 +543,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const draggedGroup = e.target as Konva.Group;
     let finalPos = draggedGroup.position();
     const roomId = draggedGroup.id();
-    const roomData = this.data.find((r) => r.id === roomId);
+    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
 
     if (!roomData) return;
 
@@ -575,7 +584,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData: RoomData
   ): void {
     e.cancelBubble = true;
-    const { id } = roomData;
+    const id = this.getRoomIdentifier(roomData); // Use helper to get identifier
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
@@ -583,8 +592,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
-    console.log('room with ID is selected:', roomData.id);
-    // console.log("room with id is click:", roomData.id)
+    console.log('room with ID is selected:', id);
+    // console.log("room with id is click:", id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
       this._removeHighlight(id);
@@ -662,7 +671,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     delta: Point,
     screenDelta?: Point
   ): void {
-    const room = this.data.find((r) => r.id === roomId);
+    const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
     if (!room) return;
 
     // Update the transform which stores the room's position
@@ -712,10 +721,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData: RoomData
   ): void {
     e.cancelBubble = true;
-    if (!this.selectedIds.has(roomData.id)) {
+    const id = this.getRoomIdentifier(roomData);
+    if (!this.selectedIds.has(id)) {
       this.clearSelection();
-      this.selectedIds.add(roomData.id);
-      this._applyHighlight(roomData.id);
+      this.selectedIds.add(id);
+      this._applyHighlight(id);
       this.eventBus.emit(
         'room-selection-changed',
         Array.from(this.selectedIds)
@@ -737,7 +747,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
     if (!konvaGroup) return;
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
-    const roomData = this.data.find((r) => r.id === roomId);
+    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
     if (roomShape && roomData) {
       roomShape.stroke(ROOM_BORDER_COLOR);
       roomShape.strokeWidth(2 / this.scale);
@@ -780,7 +790,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
     const konvaGroup = e.target as Konva.Group;
     const roomId = konvaGroup.id();
-    const roomData = this.data.find((r) => r.id === roomId);
+    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
 
     if (!roomData) return;
 
@@ -913,7 +923,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // 8. Emit Events
     const payload: RoomResizedPayload = {
-      roomId: roomData.id,
+      roomId: this.getRoomIdentifier(roomData),
       newPolygon: roomData.polygon,
       newCenter: roomData.center,
       newTransform: roomData.transform,
@@ -923,7 +933,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     if (this.floorPlan) {
       this.floorPlan.updateRoomGeometry(
-        roomData.id,
+        this.getRoomIdentifier(roomData),
         roomData.polygon,
         roomData.center,
         roomData.transform
@@ -1269,7 +1279,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (!pointerPosition) return;
 
     const payload: RoomContextMenuPayload = {
-      roomId: roomData.id,
+      roomId: this.getRoomIdentifier(roomData), // Use helper to get identifier
       top: pointerPosition.y,
       left: pointerPosition.x,
     };

@@ -7,9 +7,10 @@ import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
-  id: string;
+  id: string; // UUID identifier for the room instance
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
+  menuId?: string; // ID from menu JSON (e.g., '10017' from room_menu.json) - different from id (UUID)
   story: string;
   status: RoomStatus;
   walls: Wall[];
@@ -25,10 +26,11 @@ export class Room {
   wall_color?: string; // Wall color from menu JSON
 
   constructor(data: RawRoomData, rotation: number) {
-    this.id = uuidv4();
+    this.id = uuidv4(); // Generate unique UUID for this room instance
     // Check if data.name exists first, then fallback to sections
     this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
     this.key = data.key; // Save room key for color mapping
+    this.menuId = data.menuId; // Save menu ID from room_menu.json (e.g., '10017')
     this.background_color = data.background_color; // Save background color from menu JSON
     this.wall_color = data.wall_color; // Save wall color from menu JSON
     this.story = data.story || '';
@@ -401,6 +403,14 @@ export class Room {
     console.log('[Room.duplicate] After creating duplicated room:', {
       originalRoomName: this.name,
       duplicatedRoomName: duplicatedRoom.name,
+      originalMenuId: this.menuId, // Log menuId from original room
+      duplicatedMenuId: duplicatedRoom.menuId, // Log menuId from duplicated room
+      originalKey: this.key, // Log key from original room
+      duplicatedKey: duplicatedRoom.key, // Log key from duplicated room
+      originalBackgroundColor: this.background_color, // Log background_color from original room
+      duplicatedBackgroundColor: duplicatedRoom.background_color, // Log background_color from duplicated room
+      originalWallColor: this.wall_color, // Log wall_color from original room
+      duplicatedWallColor: duplicatedRoom.wall_color, // Log wall_color from duplicated room
       originalPolygonCorners: this.floors[0]?.polygonCorners?.length || 0,
       duplicatedPolygonCorners:
         duplicatedRoom.floors[0]?.polygonCorners?.length || 0,

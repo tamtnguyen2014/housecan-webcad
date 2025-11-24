@@ -39,9 +39,10 @@ export interface FlattenedData {
   objects: any[];
   furniture: any[];
   rooms: {
-    id: string;
+    identifier: string; // UUID identifier for the room instance
     name: string;
     key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
+    id?: string; // ID from menu JSON (e.g., '10017' from room_menu.json)
     background_color?: string; // Background color from menu JSON
     wall_color?: string; // Wall color from menu JSON
     status: string;

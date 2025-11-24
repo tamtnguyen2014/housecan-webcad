@@ -421,6 +421,7 @@ export class RoomDrawHelper {
       transform: transformArray,
       name: this.selectedRoomType?.name || 'New Room',
       key: this.selectedRoomType?.key || undefined, // Save room key for color mapping
+      menuId: this.selectedRoomType?.id || undefined, // Save menu ID from room_menu.json (e.g., '10017')
       background_color: this.selectedRoomType?.background_color || undefined, // Save background color from menu JSON
       wall_color: this.selectedRoomType?.wall_color || undefined, // Save wall color from menu JSON
       floors: [

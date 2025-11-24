@@ -259,9 +259,10 @@ export class FloorPlan {
     const sections = (annotation.sections as any[]) || [];
     const roomName = sections[0]?.label || `Room ${roomItem.id}`;
 
-    // Get key, background_color, and wall_color from annotation if available
+    // Get key, menuId, background_color, and wall_color from annotation if available
     // These should be saved when creating the room
     const roomKey = (annotation.key as string) || undefined;
+    const menuId = (annotation.menuId as string) || undefined; // Get menuId from annotation (ID from room_menu.json)
     const backgroundColor = (annotation.background_color as string) || undefined;
     const wallColor = (annotation.wall_color as string) || undefined;
 
@@ -269,6 +270,7 @@ export class FloorPlan {
       id: roomItem.id.toString(),
       name: roomName,
       key: roomKey, // Get key from annotation
+      menuId: menuId, // Get menuId from annotation (ID from room_menu.json, e.g., '10017')
       background_color: backgroundColor, // Get background_color from annotation
       wall_color: wallColor, // Get wall_color from annotation
       status: 'active',
@@ -967,6 +969,13 @@ export class FloorPlan {
           })
         );
         room.openings.forEach((o: ArchitecturalElement) => {
+          // Chỉ thêm opening nếu parentIdentifier trỏ đến room hiện tại hoặc không có parentIdentifier
+          const openingParentId = (o as any).parentIdentifier;
+          if (openingParentId && openingParentId !== room.id) {
+            // Opening này thuộc về room khác, bỏ qua
+            return;
+          }
+          
           const transformData = MathUtils.extractTransformData(
             o.transform.elements || o.transform
           );
@@ -1011,9 +1020,10 @@ export class FloorPlan {
 
         // Add room itself for drawing its polygon and label
         flattenedData.rooms.push({
-          id: room.id,
+          identifier: room.id, // UUID identifier for the room instance
           name: room.name,
           key: room.key, // Include room key for color mapping
+          id: room.menuId, // ID from menu JSON (e.g., '10017' from room_menu.json)
           background_color: room.background_color, // Include background color from menu JSON
           wall_color: room.wall_color, // Include wall color from menu JSON
           status: room.status,
@@ -1445,56 +1455,18 @@ export class FloorPlan {
       y: duplicatedFloorTransform[13] - originalFloorTransform[13],
       z: duplicatedFloorTransform[14] - originalFloorTransform[14],
     };
-    console.log('SO SANH TRANSFORM:', {
-      offsetVector: { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z },
-      transformDifference: transformDiff,
-      expectedOffset: {
-        x: offsetVector.x,
-        y: offsetVector.y,
-        z: offsetVector.z,
-      },
-      actualOffset: transformDiff,
-      offsetMatch: Math.abs(transformDiff.x - offsetVector.x) < 0.01 && 
-                   Math.abs(transformDiff.z - offsetVector.y) < 0.01,
-    });
-    
-    // So sánh displayPolygon points
-    if (room.displayPolygon.length === duplicatedRoom.displayPolygon.length) {
-      console.log('SO SANH DISPLAY POLYGON POINTS:');
-      room.displayPolygon.forEach((origPoint, i) => {
-        const dupPoint = duplicatedRoom.displayPolygon[i];
-        const diff = {
-          x: dupPoint.x - origPoint.x,
-          y: dupPoint.y - origPoint.y,
-        };
-        console.log(`  Point ${i}:`, {
-          original: { x: origPoint.x, y: origPoint.y },
-          duplicated: { x: dupPoint.x, y: dupPoint.y },
-          difference: diff,
-        });
-      });
-    }
-    console.log('==================================================');
-
-    console.log('DEBUG: Duplication completed');
-    console.log('Original displayPolygon points:', room.displayPolygon.length);
-    console.log(
-      'Duplicated displayPolygon points:',
-      duplicatedRoom.displayPolygon.length
-    );
-
-    // Updated: 2025-11-21 - Log ID để phân biệt các phòng duplicate
-    console.log('========== DUPLICATE ROOM ==========');
-    console.log('Original Room:', {
-      id: roomId,
-      name: room.name,
-    });
-    console.log('Duplicated Room:', {
-      id: duplicatedRoom.id,
-      name: duplicatedRoom.name,
-    });
-    console.log('====================================');
-
+    // console.log('SO SANH TRANSFORM:', {
+    //   offsetVector: { x: offsetVector.x, y: offsetVector.y, z: offsetVector.z },
+    //   transformDifference: transformDiff,
+    //   expectedOffset: {
+    //     x: offsetVector.x,
+    //     y: offsetVector.y,
+    //     z: offsetVector.z,
+    //   },
+    //   actualOffset: transformDiff,
+    //   offsetMatch: Math.abs(transformDiff.x - offsetVector.x) < 0.01 && 
+    //                Math.abs(transformDiff.z - offsetVector.y) < 0.01,
+    // });
     // Emit event for UI to react
     this.eventBus.emit('room-duplicated', {
       originalRoomId: roomId,
