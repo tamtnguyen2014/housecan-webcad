@@ -1,0 +1,35 @@
+{
+    "id": 8,
+    "category": "structure",
+    "name_ja": "構造",
+    "items": [
+        {
+            "id": 10022,
+            "category": "structure",
+            "type": "pillar",
+            "key": "10022_structure",
+            "name_en": "Pillar",
+            "name_ja": "柱",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        },
+        {
+            "id": 10023,
+            "category": "structure",
+            "type": "wall",
+            "key": "10023_structure",
+            "name_en": "Wall",
+            "name_ja": "壁",
+            "file_url": "",
+            "width": 100,
+            "height": 100,
+            "attributes": {
+                "example_key": "example_value"
+            }
+        }
+    ]
+}

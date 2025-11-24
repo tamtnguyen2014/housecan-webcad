@@ -1,7 +1,6 @@
 {
     "id": 1,
     "category": "room",
-    "name_en": "Room",
     "name_ja": "部屋",
     "items": [
         {
@@ -12,7 +11,10 @@
             "name_ja": "洋室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E6F1EE"
+            "background_color": "#E6F1EE",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10003,
@@ -22,7 +24,10 @@
             "name_ja": "和室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EDE4D0"
+            "background_color": "#EDE4D0",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10004,
@@ -32,7 +37,10 @@
             "name_ja": "玄関",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E6E2DA"
+            "background_color": "#E6E2DA",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10005,
@@ -42,7 +50,10 @@
             "name_ja": "ポーチ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E8E8E8"
+            "background_color": "#E8E8E8",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10006,
@@ -52,7 +63,10 @@
             "name_ja": "ガレージ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#D9DEE2"
+            "background_color": "#D9DEE2",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10007,
@@ -62,7 +76,10 @@
             "name_ja": "リビング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7"
+            "background_color": "#FFF5E7",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10008,
@@ -72,7 +89,10 @@
             "name_ja": "ダイニング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7"
+            "background_color": "#FFF5E7",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10009,
@@ -82,7 +102,10 @@
             "name_ja": "キッチン",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7"
+            "background_color": "#FFF5E7",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10010,
@@ -92,7 +115,10 @@
             "name_ja": "リビングダイニング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7"
+            "background_color": "#FFF5E7",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10011,
@@ -102,7 +128,10 @@
             "name_ja": "LDK",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7"
+            "background_color": "#FFF5E7",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10012,
@@ -112,7 +141,10 @@
             "name_ja": "浴室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#DDF4FA"
+            "background_color": "#DDF4FA",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10013,
@@ -122,7 +154,10 @@
             "name_ja": "トイレ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#DDF4FA"
+            "background_color": "#DDF4FA",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10014,
@@ -132,7 +167,10 @@
             "name_ja": "洗面所",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#F2F4F5"
+            "background_color": "#F2F4F5",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10015,
@@ -142,7 +180,10 @@
             "name_ja": "廊下",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#F3F3F3"
+            "background_color": "#F3F3F3",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10016,
@@ -152,7 +193,10 @@
             "name_ja": "バルコニー",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E4E7DF"
+            "background_color": "#E4E7DF",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10017,
@@ -162,7 +206,10 @@
             "name_ja": "床の間",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFEBC9"
+            "background_color": "#FFEBC9",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10018,
@@ -172,7 +219,10 @@
             "name_ja": "縁側",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EDE7DC"
+            "background_color": "#EDE7DC",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10019,
@@ -182,7 +232,10 @@
             "name_ja": "吹抜け",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EBEBEB"
+            "background_color": "#EBEBEB",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10020,
@@ -192,7 +245,10 @@
             "name_ja": "収納",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E1E1E1"
+            "background_color": "#E1E1E1",
+            "attributes": {
+                "example_key": "example_value"
+            }
         },
         {
             "id": 10021,
@@ -202,7 +258,10 @@
             "name_ja": "土間",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E1E1E1"
+            "background_color": "#E1E1E1",
+            "attributes": {
+                "example_key": "example_value"
+            }
         }
     ]
 }
