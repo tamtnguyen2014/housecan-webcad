@@ -1,6 +1,6 @@
 import { IEntity } from "../Interfaces/IEntity";
 import { IEntityCollection } from "../Interfaces/IEntityCollection";
-import { Category } from "@/src/Services";
+import { Category } from "../../Services";
 export class EntityCollection<T extends IEntity> implements IEntityCollection<T> {
     items: T[] = [];
     add(item: T): void {

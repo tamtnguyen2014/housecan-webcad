@@ -1,9 +1,8 @@
-import { Category } from "@/src/Services";
+import { Category, RoomItem } from "../../Services";
 import { BaseEntity } from "./BaseEntity";
 import { IRoom } from "../Interfaces/IRoom";
 import { IEntityCollection } from "../Interfaces/IEntityCollection";
 import { IEntity } from "../Interfaces/IEntity";
-import { RoomItem } from "@/src/Services";
 import { EntityCollection } from "./EntityCollection";
 import { Point2D } from "../Utils/MathUtils";
 export class RoomEntity extends BaseEntity implements IRoom{
