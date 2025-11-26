@@ -5,15 +5,17 @@ import * as THREE from 'three';
 import { IMetaData } from "../Properties/IMetaData";
 export abstract class BaseEntity implements IEntity, IMetaData {
     identifier: string;
-    id: number;
-    name: string;
-    category: Category;
-    imagePath: string;
-    transform: THREE.Matrix4;
-    attributes: any;
-    metaData: any;
-    constructor(item: BaseItem) {
+    id: number = 0;
+    name: string = '';
+    category: Category = Category.NONE;
+    imagePath: string = '';
+    transform: THREE.Matrix4 = new THREE.Matrix4();
+    attributes: any = {};
+    metaData: any = {};
+    constructor() {
         this.identifier = uuidv4();
+    }
+    setEntityByItem(item: BaseItem) {
         this.id = item.id;
         this.name = item.name_ja || item.name_en;
         this.category = item.category;

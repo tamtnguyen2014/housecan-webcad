@@ -67,7 +67,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   createFromJson(rawData: any, rotation: number): RoomEntity {
-    return new RoomEntity(rawData, rotation);
+    const roomEntity = new RoomEntity();
+    roomEntity.setEntityByItem(rawData);
+    return roomEntity;
   }
 
   // ========== IMPLEMENT ABSTRACT METHODS ==========
@@ -139,7 +141,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     const roomItem = item as RoomItem;
-    const roomEntity = new RoomEntity(roomItem);
+    const roomEntity = new RoomEntity();
+    roomEntity.setEntityByItem(roomItem);
 
     // Set polygon
     roomEntity.polygon = polygon;

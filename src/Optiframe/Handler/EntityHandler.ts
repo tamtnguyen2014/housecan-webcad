@@ -40,14 +40,20 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   createFromItem(item: BaseItem): BaseEntity {
     switch (item.category) {
       case Category.ROOM:
-        return new RoomEntity(item as RoomItem);
+        const roomEntity = new RoomEntity();
+        roomEntity.setEntityByItem(item as RoomItem);
+        return roomEntity;
       
       case Category.FITTING:
-        return new FittingEntity(item as FittingItem);
+        const fittingEntity = new FittingEntity();
+        fittingEntity.setEntityByItem(item as FittingItem);
+        return fittingEntity;
       
       case Category.STAIR:
-        return new StairEntity(item as StairItem);
-      
+        const stairEntity = new StairEntity();
+        stairEntity.setEntityByItem(item as StairItem);
+        return stairEntity;
+        
       // Thêm các cases khác khi có Entity classes tương ứng
       // case Category.EQUIPMENT:
       //   return new EquipmentEntity(item as any) as TEntity;

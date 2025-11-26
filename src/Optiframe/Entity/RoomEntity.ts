@@ -22,26 +22,27 @@ const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 export class RoomEntity extends BaseEntity implements IRoom {
   parentIdentifier: string = '';
   parent: IEntity | null = null;
-  wallColor: string;
-  backgroundColor: string;
-  entities: IEntityCollection<IEntity>;
-  walls: WallEntity[] = [];
-  polygon: Point2D[];
+  wallColor: string = '';
+  backgroundColor: string = '';
+  entities: IEntityCollection<IEntity> = new EntityCollection<IEntity>();
+  polygon: Point2D[] = [];
   center?: Point2D;
-  areaSquareMeters?: number;
-  status?: 'active' | 'cancelled' | 'merged';
-  story?: string;
-  constructor(rawData: any, rotation: number);
-  constructor(item: RoomItem); 
-  constructor(item: RoomItem) {
-    super(item);
+  areaSquareMeters: number = 0;
+  status: 'active' | 'cancelled' | 'merged' = 'active';
+  story: string = '';  
+  constructor() {
+    super();
+  }
+
+  setEntityByItem(item: RoomItem) {
+    super.setEntityByItem(item);
     this.wallColor = item.wall_color || '';
     this.backgroundColor = item.background_color || '';
     this.entities = new EntityCollection<IEntity>();
-    this.category = Category.ROOM;
     this.polygon = [];
     this.status = 'active';
   }
+  
   /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
