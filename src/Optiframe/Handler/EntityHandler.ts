@@ -1,0 +1,98 @@
+// src/Optiframe/Handler/EntityHandler.ts
+import { IEntity } from '../Interfaces/IEntity';
+import { BaseItem, FittingItem, RoomItem, StairItem } from '../../Services';
+import { EventBus } from '../../FloorPlan/core/EventBus';
+import { Category } from '../../Services';
+import { RoomEntity } from '../Entity/RoomEntity';
+import { FittingEntity } from '../Entity/FittingEntity';
+import { StairEntity } from '../Entity/StairEntity';
+import Konva from 'konva';
+import { BaseEntity } from '../Entity/BaseEntity';
+
+/**
+ * Base Handler class cho tất cả Entity handlers
+ * CHỈ chứa các abstract methods thực sự chung cho TẤT CẢ entities
+ */
+export abstract class EntityHandler<TEntity extends IEntity> {
+  protected eventBus?: EventBus;
+  protected scale: number = 100;
+  protected konvaGroup?: Konva.Group;
+
+  /**
+   * Set rendering context (EventBus, scale, konvaGroup)
+   */
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group
+  ): void {
+    this.eventBus = eventBus;
+    this.scale = scale;
+    this.konvaGroup = konvaGroup;
+  }
+
+  // ========== CONCRETE METHODS (dùng switch case) ==========
+
+  /**
+   * Tạo entity từ BaseItem (menu item)
+   * Sử dụng switch case để phân loại category
+   */
+  createFromItem(item: BaseItem): BaseEntity {
+    switch (item.category) {
+      case Category.ROOM:
+        return new RoomEntity(item as RoomItem);
+      
+      case Category.FITTING:
+        return new FittingEntity(item as FittingItem);
+      
+      case Category.STAIR:
+        return new StairEntity(item as StairItem);
+      
+      // Thêm các cases khác khi có Entity classes tương ứng
+      // case Category.EQUIPMENT:
+      //   return new EquipmentEntity(item as any) as TEntity;
+      // case Category.ELECTRICAL:
+      //   return new ElectricalEntity(item as any) as TEntity;
+      // case Category.VENTILATION_EQUIPMENT:
+      //   return new VentilationEquipmentEntity(item as any) as TEntity;
+      // case Category.WINDOW:
+      //   return new WindowEntity(item as any) as TEntity;
+      // case Category.STRUCTURE:
+      //   return new StructureEntity(item as any) as TEntity;
+      // case Category.SHAPE:
+      //   return new ShapeEntity(item as any) as TEntity;
+      // case Category.OBJECT:
+      //   return new ObjectEntity(item as any) as TEntity;
+      
+      default:
+        throw new Error(`Unsupported category: ${item.category}`);
+    }
+  }
+
+
+  // ========== ABSTRACT METHODS (chỉ những methods thực sự chung) ==========
+
+  /**
+   * Tạo entity từ JSON data (khi load từ file)
+   * Tất cả entities đều có thể load từ JSON
+   */
+  abstract createFromJson(rawData: any, rotation: number): TEntity;
+
+  /**
+   * Validate entity data
+   * Tất cả entities đều cần validate
+   */
+  abstract validate(entity: TEntity): boolean;
+
+  /**
+   * Render entity lên Konva
+   * Tất cả entities đều cần render
+   */
+  abstract render(entity: TEntity): void;
+
+  /**
+   * Render tất cả entities
+   * Tất cả entities đều cần render all
+   */
+  abstract renderAll(entities: TEntity[]): void;
+}

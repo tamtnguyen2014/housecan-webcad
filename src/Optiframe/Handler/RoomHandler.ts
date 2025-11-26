@@ -1,0 +1,246 @@
+// src/Optiframe/Handler/RoomHandler.ts
+import { EntityHandler } from './EntityHandler';
+import { RoomEntity } from '../Entity/RoomEntity';
+import { RoomItem, BaseItem, Category } from '../../Services';
+import { NewFormatItem } from '../../FloorPlan/types/Data';
+import { Point2D, MathUtils } from '../Utils/MathUtils';
+import * as THREE from 'three';
+import Konva from 'konva';
+import { EventBus } from '../../FloorPlan/core/EventBus';
+import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
+import { SnapManager } from '../../FloorPlan/utils/SnapManager';
+// Constants - CHỈ dùng cho Room
+const ROOM_COLOR_ACTIVE = '#e0f7fa';
+const ROOM_COLOR_CANCELLED = '#ffcdd2';
+const ROOM_BORDER_COLOR = '#00bcd4';
+const ROOM_HIGHLIGHT_COLOR = '#ffeb3b';
+const ROOM_NAME = 'room-shape';
+const WALL_COLOR = ViewerConfig.COLORS.WALL;
+const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
+
+/**
+ * Handler cho RoomEntity
+ * Xử lý tạo RoomEntity từ các nguồn khác nhau VÀ render lên Konva
+ */
+export class RoomHandler extends EntityHandler<RoomEntity> {
+  // ========== ROOM-SPECIFIC PROPERTIES ==========
+  private snapManager?: SnapManager;
+  private isSnapActive: boolean = false;
+  private currentSnapValue: string = '1';
+  private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
+  private roomContainers: Map<string, Konva.Group> = new Map();
+
+  // ========== OVERRIDE setRenderingContext ==========
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup);
+
+    // Initialize SnapManager (chỉ Room cần)
+    this.snapManager = new SnapManager(
+      15,
+      ViewerConfig.GRID.DEFAULT_MODULE,
+      scale,
+      0.5
+    );
+
+    // Listen for snap events (chỉ Room cần)
+    this.eventBus?.on('snap-state-changed', (isActive: boolean) => {
+      this.isSnapActive = isActive;
+      this.snapManager?.setEnabled(isActive);
+    });
+
+    this.eventBus?.on('snap-value-changed', (snapValue: string) => {
+      this.currentSnapValue = snapValue;
+      const numericValue = this.snapManager?.parseSnapValue(snapValue);
+      if (numericValue !== undefined) {
+        this.snapManager?.setSnapValue(numericValue);
+      }
+    });
+
+    this.eventBus?.on('grid-module-changed', (module: number) => {
+      this.gridModule = module;
+      this.snapManager?.setGridModule(module);
+    });
+  }
+
+  createFromJson(rawData: any, rotation: number): RoomEntity {
+    return new RoomEntity(rawData, rotation);
+  }
+
+  // ========== IMPLEMENT ABSTRACT METHODS ==========
+
+
+  validate(entity: RoomEntity): boolean {
+    if (!entity.polygon || entity.polygon.length < 3) {
+      console.warn('RoomEntity must have at least 3 polygon points');
+      return false;
+    }
+
+    if (!entity.name || entity.name.trim() === '') {
+      console.warn('RoomEntity must have a name');
+      return false;
+    }
+
+    return true;
+  }
+
+  render(room: RoomEntity): void {
+    if (!this.konvaGroup || !this.validate(room)) {
+      return;
+    }
+
+    // Remove old container nếu có
+    const oldContainer = this.roomContainers.get(room.identifier);
+    if (oldContainer) {
+      oldContainer.destroy();
+    }
+
+    const roomContainerGroup = room.render(EventBus.getInstance(), this.scale);
+
+    // Add to Konva group
+    this.konvaGroup.add(roomContainerGroup);
+    this.roomContainers.set(room.identifier, roomContainerGroup);
+  }
+
+  renderAll(rooms: RoomEntity[]): void {
+    if (!this.konvaGroup) {
+      return;
+    }
+
+    // Clear old containers
+    this.roomContainers.forEach(container => container.destroy());
+    this.roomContainers.clear();
+
+    // Render từng room
+    rooms.forEach(room => {
+      if (this.validate(room)) {
+        this.render(room);
+      }
+    });
+  }
+
+  clear(): void {
+    this.roomContainers.forEach(container => container.destroy());
+    this.roomContainers.clear();
+  }
+
+  // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
+
+  /**
+   * Tạo RoomEntity từ polygon khi vẽ
+   * CHỈ Room có method này, không phải tất cả entities
+   */
+  createFromPolygon(polygon: Point2D[], item: BaseItem): RoomEntity {
+    if (item.category !== Category.ROOM) {
+      throw new Error('Item must be a RoomItem');
+    }
+
+    const roomItem = item as RoomItem;
+    const roomEntity = new RoomEntity(roomItem);
+
+    // Set polygon
+    roomEntity.polygon = polygon;
+
+    // Sử dụng MathUtils trực tiếp
+    const center = MathUtils.calculateCenter(polygon);
+    (roomEntity as any).center = center;
+
+    const area = MathUtils.calculateAreaInSquareMeters(polygon);
+    (roomEntity as any).areaSquareMeters = area;
+
+    // Sử dụng MathUtils trực tiếp
+    roomEntity.transform = MathUtils.createIdentityTransform();
+
+    // Set status và story
+    (roomEntity as any).status = 'active';
+    (roomEntity as any).story = 'default';
+
+    return roomEntity;
+  }
+
+  // ========== PRIVATE ROOM-SPECIFIC METHODS ==========
+
+  private getRoomColor(room: RoomEntity): string {
+    return room.backgroundColor || ROOM_COLOR_ACTIVE;
+  }
+
+  private createLabelText(name: string, area: number): string {
+    const lines = [name || 'Room'];
+    if (area > 0) {
+      lines.push(`${area.toFixed(2)} m²`);
+    }
+    return lines.join('\n');
+  }
+
+  private setupRoomEventHandlers(
+    containerGroup: Konva.Group,
+    room: RoomEntity
+  ): void {
+    containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleRoomClick(e, room);
+    });
+
+    containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragStart(e, room);
+    });
+
+    containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragMove(e);
+    });
+
+    containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragEnd(e, room);
+    });
+
+    containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+      this.handleRoomContextMenu(e, room);
+    });
+  }
+
+  private handleRoomClick(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    room: RoomEntity
+  ): void {
+    e.cancelBubble = true;
+    this.eventBus?.emit('room-clicked', {
+      roomId: room.identifier,
+      room: room
+    });
+  }
+
+  private handleRoomDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    room: RoomEntity
+  ): void {
+    // Room-specific logic
+  }
+
+  private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
+    // Room-specific logic
+  }
+
+  private handleRoomDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    room: RoomEntity
+  ): void {
+    this.eventBus?.emit('room-dragged', {
+      roomId: room.identifier,
+      delta: { x: e.target.x(), y: e.target.y() }
+    });
+  }
+
+  private handleRoomContextMenu(
+    e: Konva.KonvaEventObject<PointerEvent>,
+    room: RoomEntity
+  ): void {
+    e.evt.preventDefault();
+    this.eventBus?.emit('room-context-menu', {
+      roomId: room.identifier,
+      top: e.evt.clientY,
+      left: e.evt.clientX
+    });
+  }
+}
