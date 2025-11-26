@@ -68,7 +68,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   createFromJson(rawData: any, rotation: number): RoomEntity {
     const roomEntity = new RoomEntity();
-    roomEntity.setEntityByItem(rawData);
+    roomEntity.setEntityByItem(rawData); // TODO: Create SetEntityFromRawData method
     return roomEntity;
   }
 
