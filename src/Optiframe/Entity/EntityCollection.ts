@@ -1,6 +1,7 @@
 import { IEntity } from "../Interfaces/IEntity";
 import { IEntityCollection } from "../Interfaces/IEntityCollection";
 import { Category } from "../../Services";
+import { BaseEntity } from "./BaseEntity";
 export class EntityCollection<T extends IEntity> implements IEntityCollection<T> {
     items: T[] = [];
     add(item: T): void {
@@ -20,6 +21,9 @@ export class EntityCollection<T extends IEntity> implements IEntityCollection<T>
     }
     getByCategory(category: Category): T[] | undefined {
         return this.items.filter(i => i.category === category);
+    }
+    getTypes<E extends BaseEntity & T>(type: new () => E): E[] {
+        return this.items.filter((item): item is E => item instanceof type);
     }
     clear(): void {
         this.items = [];

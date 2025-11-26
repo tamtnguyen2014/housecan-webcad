@@ -14,6 +14,13 @@ export interface Point3D extends IPoint {
   z: number;
 }
 
+export interface TransformData {
+  posX: number;
+  posY: number;
+  posZ: number;
+  rotation: number;
+}
+
 /**
  * Math utility class với các static methods cho geometry calculations
  */
@@ -100,6 +107,36 @@ export class MathUtils {
     }
     
     return transform;
+  }
+
+  /**
+   * Trích xuất dữ liệu biến đổi từ ma trận transform
+   * @param transform - Ma trận biến đổi (number[] | Float32Array | THREE.Matrix4)
+   * @returns Đối tượng chứa vị trí và góc xoay
+   */
+  static extractTransformData(
+    transform: number[] | Float32Array | THREE.Matrix4
+  ): TransformData {
+    let transformArray: number[] | Float32Array;
+    
+    // Convert THREE.Matrix4 to array if needed
+    if (transform instanceof THREE.Matrix4) {
+      transformArray = transform.toArray();
+    } else {
+      transformArray = transform;
+    }
+    
+    // Validate array length
+    if (!transformArray || transformArray.length < 16) {
+      throw new Error('Invalid transform matrix: must have at least 16 elements');
+    }
+    
+    return {
+      posX: transformArray[12], // Vị trí X
+      posY: transformArray[13], // Vị trí Y
+      posZ: -transformArray[14], // Vị trí Z (đảo chiều Y)
+      rotation: (Math.atan2(transformArray[8], transformArray[10]) * 180) / Math.PI, // Góc xoay (degrees)
+    };
   }
 
   /**

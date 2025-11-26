@@ -1,5 +1,5 @@
 import { Category } from "@/src/Services";
-import { IEntity } from "./IEntity";
+import { BaseEntity } from "../Entity/BaseEntity";
 export interface IEntityCollection<T> {
     items: T[];
     add(item: T): void;
@@ -8,5 +8,6 @@ export interface IEntityCollection<T> {
     getByIdentifier(identifier: string): T | undefined;
     getById(id: number): T[] | undefined;
     getByCategory(category: Category): T[] | undefined;
+    getTypes<E extends BaseEntity & T>(type: new () => E): E[] | undefined;
     clear(): void;
 }

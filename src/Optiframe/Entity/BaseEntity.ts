@@ -9,7 +9,6 @@ export abstract class BaseEntity implements IEntity, IMetaData {
     name: string = '';
     category: Category = Category.NONE;
     imagePath: string = '';
-    transform: THREE.Matrix4 = new THREE.Matrix4();
     attributes: any = {};
     metaData: any = {};
     constructor() {
@@ -21,6 +20,5 @@ export abstract class BaseEntity implements IEntity, IMetaData {
         this.category = item.category;
         this.imagePath = item.file_url;
         this.attributes = item.attributes;
-        this.transform = new THREE.Matrix4();
     }
 }
