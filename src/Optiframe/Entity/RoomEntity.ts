@@ -122,7 +122,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   /**
    * Create room group
    */
-  createGroup(eventBus: EventBus): void {
+  createGroup(): void {
     // Trích xuất dữ liệu transform
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
@@ -174,7 +174,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.group?.add(label);
 
     // Setup event handlers
-    this.setupEventHandlers(this.group, eventBus);
+    this.setupEventHandlers(this.group, EventBus.getInstance());
   }
 
   /**
