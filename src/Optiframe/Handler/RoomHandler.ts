@@ -21,8 +21,33 @@ const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 /**
  * Handler cho RoomEntity
  * Xử lý tạo RoomEntity từ các nguồn khác nhau VÀ render lên Konva
+ * Singleton pattern - chỉ có 1 instance duy nhất
  */
 export class RoomHandler extends EntityHandler<RoomEntity> {
+  // ========== SINGLETON PATTERN ==========
+  private static instance: RoomHandler | null = null;
+
+  /**
+   * Get singleton instance của RoomHandler
+   * @returns RoomHandler instance
+   */
+  static getInstance(): RoomHandler {
+    if (!RoomHandler.instance) {
+      RoomHandler.instance = new RoomHandler();
+    }
+    return RoomHandler.instance;
+  }
+
+  /**
+   * Reset singleton instance (chủ yếu dùng cho testing)
+   */
+  static resetInstance(): void {
+    if (RoomHandler.instance) {
+      RoomHandler.instance.clear();
+      RoomHandler.instance = null;
+    }
+  }
+
   // ========== ROOM-SPECIFIC PROPERTIES ==========
   private snapManager?: SnapManager;
   private isSnapActive: boolean = false;
@@ -30,13 +55,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
   private roomContainers: Map<string, Konva.Group> = new Map();
 
+  /**
+   * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
+   */
+  private constructor() {
+    super();
+  }
+
   // ========== OVERRIDE setRenderingContext ==========
   setRenderingContext(
     eventBus: EventBus,
     scale: number,
-    konvaGroup: Konva.Group
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
   ): void {
-    super.setRenderingContext(eventBus, scale, konvaGroup);
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
 
     // Initialize SnapManager (chỉ Room cần)
     this.snapManager = new SnapManager(

@@ -6,4 +6,6 @@ export interface IWall extends IStructureEntity {
     wallType: WallType;
     startPoint: Point2D;
     endPoint: Point2D;
+    thickness: number;
+    length: number;
 }

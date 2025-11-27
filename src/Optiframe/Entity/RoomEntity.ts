@@ -187,8 +187,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
 
     let nodes: Konva.Circle[] = [];
-
-    const nodeRadius = 0.05;
     walls.forEach((wall) => {
       let start = wall.startPoint;
       let end = wall.endPoint;
@@ -206,10 +204,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let node = new Konva.Circle({
         x: wall.startPoint.x,
         y: wall.startPoint.y,
-        radius: nodeRadius,
+        radius: wall.nodeRadius / wall.scale,
         fill: WALL_NODE_COLOR,
         stroke: WALL_NODE_STROKE_COLOR,
-        strokeWidth: 0.01,
+        strokeWidth: 1 / wall.scale,
         listening: true, // Nodes có thể interactive
         name: `${wall.identifier}_wall_node`,
         id: `${wall.identifier}_wall_node`,

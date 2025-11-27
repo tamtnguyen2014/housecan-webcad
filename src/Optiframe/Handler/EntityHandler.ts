@@ -8,7 +8,7 @@ import { FittingEntity } from '../Entity/FittingEntity';
 import { StairEntity } from '../Entity/StairEntity';
 import Konva from 'konva';
 import { BaseEntity } from '../Entity/BaseEntity';
-
+import { EntityCollection } from '../Entity/EntityCollection';
 /**
  * Base Handler class cho tất cả Entity handlers
  * CHỈ chứa các abstract methods thực sự chung cho TẤT CẢ entities
@@ -16,19 +16,23 @@ import { BaseEntity } from '../Entity/BaseEntity';
 export abstract class EntityHandler<TEntity extends IEntity> {
   protected eventBus?: EventBus;
   protected scale: number = 100;
+  protected konvaLayer?: Konva.Layer;
   protected konvaGroup?: Konva.Group;
-
+  protected entities: EntityCollection<TEntity> =
+    new EntityCollection<TEntity>();
   /**
    * Set rendering context (EventBus, scale, konvaGroup)
    */
   setRenderingContext(
     eventBus: EventBus,
     scale: number,
-    konvaGroup: Konva.Group
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
   ): void {
     this.eventBus = eventBus;
     this.scale = scale;
     this.konvaGroup = konvaGroup;
+    this.konvaLayer = konvaLayer;
   }
 
   // ========== CONCRETE METHODS (dùng switch case) ==========
@@ -43,17 +47,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         const roomEntity = new RoomEntity();
         roomEntity.setEntityByItem(item as RoomItem);
         return roomEntity;
-      
+
       case Category.FITTING:
         const fittingEntity = new FittingEntity();
         fittingEntity.setEntityByItem(item as FittingItem);
         return fittingEntity;
-      
+
       case Category.STAIR:
         const stairEntity = new StairEntity();
         stairEntity.setEntityByItem(item as StairItem);
         return stairEntity;
-        
+
       // Thêm các cases khác khi có Entity classes tương ứng
       // case Category.EQUIPMENT:
       //   return new EquipmentEntity(item as any) as TEntity;
@@ -69,12 +73,11 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       //   return new ShapeEntity(item as any) as TEntity;
       // case Category.OBJECT:
       //   return new ObjectEntity(item as any) as TEntity;
-      
+
       default:
         throw new Error(`Unsupported category: ${item.category}`);
     }
   }
-
 
   // ========== ABSTRACT METHODS (chỉ những methods thực sự chung) ==========
 
