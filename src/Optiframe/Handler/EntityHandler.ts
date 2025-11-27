@@ -35,6 +35,18 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     this.konvaLayer = konvaLayer;
   }
 
+  /**
+   * Check if rendering context has been set up
+   */
+  isContextReady(): boolean {
+    return !!(
+      this.eventBus &&
+      this.konvaGroup &&
+      this.konvaLayer &&
+      this.scale > 0
+    );
+  }
+
   // ========== CONCRETE METHODS (dùng switch case) ==========
 
   /**

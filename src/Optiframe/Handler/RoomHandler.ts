@@ -133,11 +133,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       oldContainer.destroy();
     }
 
-    const roomContainerGroup = room.render(EventBus.getInstance(), this.scale);
-
-    // Add to Konva group
-    this.konvaGroup.add(roomContainerGroup);
-    this.roomContainers.set(room.identifier, roomContainerGroup);
+    const roomContainerGroup = room.render(this.scale);
+    if (roomContainerGroup) {
+      console.log('add room container group to konva layer', roomContainerGroup);
+      this.konvaLayer?.add(roomContainerGroup);
+    }
   }
 
   renderAll(): void {
@@ -182,22 +182,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(roomItem);
 
-    // Set polygon
-    roomEntity.polygon = polygon;
-
-    // Sử dụng MathUtils trực tiếp
-    const center = MathUtils.calculateCenter(polygon);
-    (roomEntity as any).center = center;
-
-    const area = MathUtils.calculateAreaInSquareMeters(polygon);
-    (roomEntity as any).areaSquareMeters = area;
-
-    // Sử dụng MathUtils trực tiếp
-    roomEntity.transform = MathUtils.createIdentityTransform();
-
-    // Set status và story
-    (roomEntity as any).status = 'active';
-    (roomEntity as any).story = 'default';
+    // Set polygon và tính toán các properties liên quan
+    roomEntity.setPolygon(polygon);
 
     this.entities.add(roomEntity);
     return roomEntity;

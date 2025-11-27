@@ -15,6 +15,7 @@ import {
   Redo,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
+import { RoomHandler } from '../../../src/Optiframe/Handler/RoomHandler';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
@@ -25,7 +26,8 @@ import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/Sh
 
 
 import {ServiceAPI} from '../../../src/Services';
-import { Category, StructureType } from './constants/DataEnum';
+import { Category } from '../../../src/Services/DataTypes/Category';
+import { StructureType } from './constants/DataEnum';
 import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from './constants/DataTypes';
 import { RoomType } from '../../../src/FloorPlan/types';
 import { StructureKey } from '../../../src/Services/DataTypes/Category';
@@ -399,26 +401,67 @@ const Page2D = () => {
       }
     };
     const handleRoomCreated = (payload: CreatedRoomPayload) => {
-      console.log('Room created:', payload);
+      console.log('[🏠 handleRoomCreated] Payload received:', {
+        hasRoomEntity: !!payload.roomEntity,
+        hasRawRoomData: !!payload.rawRoomData,
+        mode: payload.mode
+      });
+      
       const currentFloorPlan = floorPlanRef.current;
       
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Create new room from raw data
-      const newRoom = new Room(payload.rawRoomData, 0);
-      
-      // Add the new room to the floor plan
-      currentFloorPlan.rooms.push(newRoom);
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      // ✅ Gọi method trong FloorPlan để xử lý logic
+      const result = currentFloorPlan.addRoomFromPayload(
+        payload.roomEntity,
+        payload.rawRoomData
       );
-      viewerRef.current.render(true);
       
-      // Optionally select the new room
-      setSelectedRoomId(newRoom.id);
+      // ✅ Render dựa trên kết quả
+      if (result.roomEntity) {
+        // Setup RoomHandler context (chỉ setup một lần nếu chưa có)
+        const roomHandler = RoomHandler.getInstance();
+        if (!roomHandler.isContextReady()) {
+          const roomsGroup = viewerRef.current.getRoomsGroup();
+          const mainLayer = viewerRef.current.getMainLayer();
+          const eventBus = EventBus.getInstance();
+          const scale = viewerRef.current.getScale();
+          
+          roomHandler.setRenderingContext(
+            eventBus,
+            scale,
+            roomsGroup,
+            mainLayer
+          );
+          console.log('[✅ FLOW MỚI] RoomHandler context initialized');
+        }
+        
+        // Render tất cả room entities
+        roomHandler.renderAll();
+        console.log('[✅ FLOW MỚI] RoomHandler.renderAll() called');
+        
+        // Select room
+        setSelectedRoomId(result.roomEntity.identifier);
+        console.log('[✅ FLOW MỚI] Room selected:', result.roomEntity.identifier);
+      } 
+      // ⚠️ FALLBACK: Flow cũ với rawRoomData
+      else if (result.room) {
+        console.log('[⚠️ FLOW CŨ] Room added (fallback), rendering...');
+        
+        // Reload and render (flow cũ)
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+        console.log('[⚠️ FLOW CŨ] RoomRenderer.drawAll() called');
+        
+        // Select room
+        setSelectedRoomId(result.room.id);
+        console.log('[⚠️ FLOW CŨ] Room selected:', result.room.id);
+      } else {
+        console.error('[❌ ERROR] No roomEntity or room was added');
+      }
     };
 
     // Handle structure (wall/pillar) creation

@@ -43,6 +43,7 @@ import {
   StructureItem,
 } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
+import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
 
 // Add by Long
 import { ShapeRenderer } from './renderers/ShapeRenderer';
@@ -432,6 +433,22 @@ export class FloorPlanViewer {
     setTimeout(() => {
       this.eventBus.emit('sync-snap-state');
     }, 0);
+
+    // ✅ Setup RoomHandler context (flow mới) - chỉ setup một lần khi render
+    if (this.floorPlan) {
+      const roomEntities = this.floorPlan.getRoomEntities();
+      if (roomEntities.length > 0) {
+        const roomHandler = RoomHandler.getInstance();
+        roomHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.rooms,
+          this.mainLayer!
+        );
+        // Render room entities (flow mới)
+        roomHandler.renderAll();
+      }
+    }
 
     // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
 
@@ -1006,7 +1023,9 @@ export class FloorPlanViewer {
     roomItem?: RoomItem
   ): void {
     if (!roomItem) return;
-    const roomType = TypeUtils.convertItemToType(roomItem);
+    // ✅ Truyền roomItem trực tiếp (function sẽ tự xử lý cả roomItem và roomType)
+    // const roomType = TypeUtils.convertItemToType(roomItem); // Không cần convert nữa
+    
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error('Cannot initialize room drawing: stage/layers not ready');
       return;
@@ -1040,16 +1059,19 @@ export class FloorPlanViewer {
       });
     }
 
-    // Store room type
+    // Store room type (có thể giữ để backward compatibility)
+    const roomType = TypeUtils.convertItemToType(roomItem);
     this.selectedRoomType = roomType;
 
     // Disable the other mode first
     if (mode === DrawMode.DRAG) {
       this.pointHelper?.disable();
-      this.dragHelper.enable(createDragRoomConfig(roomType));
+      // ✅ Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
+      this.dragHelper.enable(createDragRoomConfig(roomItem));
     } else if (mode === DrawMode.POINT) {
       this.dragHelper?.disable();
-      this.pointHelper.enable(createPointRoomConfig(roomType));
+      // ✅ Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
+      this.pointHelper.enable(createPointRoomConfig(roomItem));
     }
 
     this.currentRoomDrawMode = mode;
@@ -1656,6 +1678,32 @@ export class FloorPlanViewer {
         }
       });
     }
+  }
+
+  // ========== HELPER METHODS (cho RoomHandler) ==========
+  
+  /**
+   * Get rooms group (Konva.Group) - dùng cho RoomHandler
+   */
+  getRoomsGroup(): Konva.Group {
+    return this.groups.rooms;
+  }
+
+  /**
+   * Get main layer (Konva.Layer) - dùng cho RoomHandler
+   */
+  getMainLayer(): Konva.Layer {
+    if (!this.mainLayer) {
+      throw new Error('Main layer not initialized');
+    }
+    return this.mainLayer;
+  }
+
+  /**
+   * Get current scale - dùng cho RoomHandler
+   */
+  getScale(): number {
+    return this.scale;
   }
 }
 

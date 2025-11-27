@@ -3,6 +3,7 @@ import { IEntity } from "../Interfaces/IEntity";
 import { v4 as uuidv4 } from 'uuid';
 import * as THREE from 'three';
 import { IMetaData } from "../Properties/IMetaData";
+import Konva from 'konva';
 export abstract class BaseEntity implements IEntity, IMetaData {
     identifier: string;
     id: number = 0;
@@ -13,6 +14,9 @@ export abstract class BaseEntity implements IEntity, IMetaData {
     metaData: any = {};
     constructor() {
         this.identifier = uuidv4();
+    }
+    render(scale: number): Konva.Group | null {
+        return null;
     }
     setEntityByItem(item: BaseItem) {
         this.id = item.id;

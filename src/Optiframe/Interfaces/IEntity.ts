@@ -1,5 +1,6 @@
 import { Category } from "../../Services";
-export interface IEntity {
+import { IDraw } from "../Properties/IDraw";
+export interface IEntity extends IDraw {
     identifier: string;
     id: number;
     name: string;

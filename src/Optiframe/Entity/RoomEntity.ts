@@ -15,6 +15,7 @@ import { IGroupEntity } from '../Properties/IGroupEntity';
 import * as THREE from 'three';
 import { WallType } from '../Types/WallTypes';
 import { WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
+import { IDraw } from '../Properties/IDraw';
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -44,6 +45,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   setEntityByItem(item: RoomItem) {
     super.setEntityByItem(item);
+    console.log('setEntityByItem: ', item);
     this.wallColor = item.wall_color || '';
     this.backgroundColor = item.background_color || '';
     this.entities = new EntityCollection<IEntity>();
@@ -52,71 +54,38 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   /**
+   * Set polygon và tính toán các properties liên quan
+   * @param polygon - Array of Point2D
+   */
+  setPolygon(polygon: Point2D[]): void {
+    // Set polygon
+    this.polygon = polygon;
+    
+    // Tính toán center và area
+    this.center = MathUtils.calculateCenter(polygon);
+    this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
+    
+    // Set transform (identity transform tại origin)
+    this.transform = MathUtils.createIdentityTransform();
+    
+    // Set status và story
+    this.status = 'active';
+    this.story = 'default';
+    
+    // Tạo external walls từ polygon
+    this.addExternalWalls();
+  }
+
+  /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
    * @param scale - Scale factor
    * @returns Konva.Group chứa room shapes
    */
-  render(eventBus: EventBus, scale: number): Konva.Group {
-    const roomContainerGroup = new Konva.Group({
-      id: this.identifier,
-      draggable: true,
-    });
-
-    // Apply transform lên polygon
-    const transformPoints = MathUtils.applyTransform(
-      this.polygon,
-      this.transform
-    );
-
-    // Get room color
-    const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
-
-    // Create room shape
-    const roomShape = new Konva.Line({
-      points: transformPoints.flatMap((p) => [p.x, p.y]),
-      fill: this.status === 'cancelled' ? ROOM_COLOR_CANCELLED : roomFillColor,
-      stroke: this.wallColor || ROOM_BORDER_COLOR,
-      strokeWidth: 2 / scale,
-      closed: true,
-      listening: true,
-      name: ROOM_NAME,
-    });
-
-    // roomContainerGroup.add(roomShape);
-
-    // // Draw walls
-    // this.drawWalls(roomContainerGroup, scale);
-
-    // Draw label
-    const center = MathUtils.calculateCenter(transformPoints);
-    const area =
-      this.areaSquareMeters ||
-      MathUtils.calculateAreaInSquareMeters(this.polygon);
-    const labelText = this.createLabelText(area);
-
-    const label = new Konva.Text({
-      x: center.x,
-      y: center.y,
-      text: labelText,
-      fontSize: 14 / scale,
-      fontFamily: 'Arial',
-      fill: '#333',
-      align: 'center',
-      verticalAlign: 'middle',
-      listening: false,
-      scaleY: -1,
-      lineHeight: 1.1,
-    });
-
-    label.offsetX(label.width() / 2);
-    label.offsetY(label.height() / 2);
-    roomContainerGroup.add(label);
-
-    // Setup event handlers
-    this.setupEventHandlers(roomContainerGroup, eventBus);
-
-    return roomContainerGroup;
+  render(scale: number): Konva.Group | null {
+    this.scale = scale;
+    this.createGroup();      
+    return this.group;
   }
 
   /**
@@ -129,7 +98,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.transform || []
     );
     console.log('Transform points in createGroup: ', transformPoints);
-    const roomFillColor = ROOM_COLOR_ACTIVE;
+    const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     this.group = new Konva.Group({
       id: this.identifier,
       draggable: true,
@@ -152,7 +121,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.center = MathUtils.calculateCenter(transformPoints);
     const area =
       this.areaSquareMeters ||
-      MathUtils.calculateAreaInSquareMeters(this.polygon);
+      MathUtils.calculateArea(this.polygon);
     const labelText = this.createLabelText(area);
 
     const label = new Konva.Text({
@@ -172,8 +141,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     label.offsetX(label.width() / 2);
     label.offsetY(label.height() / 2);
     this.group?.add(label);
-
-    // Setup event handlers
     this.setupEventHandlers(this.group, EventBus.getInstance());
   }
 
@@ -185,7 +152,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Room-specific logic
     const walls =
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
-
+    console.log('walls in drawWalls: ', walls);
     let nodes: Konva.Circle[] = [];
     walls.forEach((wall) => {
       let start = wall.startPoint;
@@ -200,6 +167,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
       });
+      console.log('add wall line to room group', wallLine);
       this.group?.add(wallLine);
       let node = new Konva.Circle({
         x: wall.startPoint.x,
@@ -216,6 +184,71 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       nodes.push(node);
     });
     nodes.forEach((node) => this.group?.add(node));
+  }
+
+  /**
+   * Add external walls to room from polygon
+   * Tạo WallEntity cho mỗi cạnh của polygon và add vào this.entities
+   */
+  addExternalWalls(): void {
+    if (!this.polygon || this.polygon.length < 3) {
+      console.warn('[RoomEntity] Cannot create walls: polygon has less than 3 points');
+      return;
+    }
+
+    // Duyệt qua các cạnh của polygon
+    for (let i = 0; i < this.polygon.length; i++) {
+      const start = this.polygon[i];
+      const end = this.polygon[(i + 1) % this.polygon.length];
+
+      // Tính toán thông tin wall
+      const centerX = (start.x + end.x) / 2;
+      const centerY = (start.y + end.y) / 2;
+      const length = Math.sqrt(
+        Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+      );
+
+      // Tính rotation angle (degrees)
+      const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
+
+      // Tạo transform matrix từ center và rotation
+      const wallTransform = new THREE.Matrix4();
+      wallTransform.makeRotationY((angle * Math.PI) / 180);
+      wallTransform.setPosition(centerX, 0, -centerY);
+
+      // Tạo WallEntity
+      const wallEntity = new WallEntity();
+      
+      // Set basic properties
+      wallEntity.wallType = WallType.EXTERNAL;
+      wallEntity.startPoint = { x: start.x, y: start.y };
+      wallEntity.endPoint = { x: end.x, y: end.y };
+      wallEntity.center = { x: centerX, y: centerY };
+      wallEntity.length = length;
+      wallEntity.thickness = WALL_THICKNESS;
+      wallEntity.color = this.wallColor || WALL_COLOR;
+      wallEntity.scale = this.scale;
+      wallEntity.transform = wallTransform;
+
+      // Set parent relationship
+      wallEntity.parentIdentifier = this.identifier;
+      wallEntity.parent = this;
+
+      // Set name và identifier
+      wallEntity.name = `${this.name}_wall_${i}`;
+      wallEntity.identifier = `${this.identifier}_wall_${i}`;
+
+      // Add vào entities collection
+      this.entities.add(wallEntity);
+
+      console.log(`[RoomEntity] Created wall ${i}:`, {
+        identifier: wallEntity.identifier,
+        start: wallEntity.startPoint,
+        end: wallEntity.endPoint,
+        length: wallEntity.length,
+        wallType: wallEntity.wallType,
+      });
+    }
   }
 
   /**
@@ -271,4 +304,5 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
     );
   }
+  
 }

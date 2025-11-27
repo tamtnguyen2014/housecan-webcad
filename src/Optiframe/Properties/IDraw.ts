@@ -1,3 +1,4 @@
+import Konva from 'konva';
 export interface IDraw {
-    render(): void;
+    render(scale: number): Konva.Group | null;
 }

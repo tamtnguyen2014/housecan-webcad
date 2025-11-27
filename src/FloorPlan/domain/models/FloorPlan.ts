@@ -23,9 +23,16 @@ import { Category } from '../../../Services/DataTypes/Category';
 // Add by Long
 import { ShapeData } from '../../types/ShapeData';
 // End add
+// ✅ Flow mới: Entities collection
+import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
+import { IEntity } from '../../../Optiframe/Interfaces/IEntity';
+import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
+import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 
 export class FloorPlan {
-  rooms: Room[];
+  rooms: Room[]; // ⚠️ Flow cũ (giữ để backward compatibility)
+  // ✅ Flow mới: Collection chung cho TẤT CẢ entities
+  entities: EntityCollection<IEntity>;
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
   stairs: StairElement[]; // Stairs
   bims: any[]; // BIM (dầm)
@@ -38,6 +45,7 @@ export class FloorPlan {
   eventBus: EventBus;
   constructor() {
     this.rooms = [];
+    this.entities = new EntityCollection<IEntity>(); // ✅ Initialize entities collection
     this.openings = [];
     this.stairs = [];
     this.bims = [];
@@ -1739,6 +1747,96 @@ export class FloorPlan {
     }
   }
   // End of Add 09/11/2025
+
+  // ========== ENTITIES COLLECTION HELPER METHODS ==========
+  
+  /**
+   * Get all room entities from entities collection
+   */
+  getRoomEntities(): RoomEntity[] {
+    return this.entities.getByCategory(Category.ROOM) as RoomEntity[] || [];
+  }
+
+  /**
+   * Get all wall entities from entities collection
+   */
+  getWallEntities(): WallEntity[] {
+    const structureEntities = this.entities.getByCategory(Category.STRUCTURE) || [];
+    return structureEntities.filter(
+      (e): e is WallEntity => e instanceof WallEntity
+    );
+  }
+
+  /**
+   * Get all entities by category
+   */
+  getEntitiesByCategory(category: Category): IEntity[] {
+    return this.entities.getByCategory(category) || [];
+  }
+
+  /**
+   * Add entity to collection
+   */
+  addEntity(entity: IEntity): void {
+    this.entities.add(entity);
+  }
+
+  /**
+   * Remove entity from collection
+   */
+  removeEntity(entity: IEntity): void {
+    this.entities.remove(entity);
+  }
+
+  /**
+   * Get entity by identifier
+   */
+  getEntityByIdentifier(identifier: string): IEntity | undefined {
+    return this.entities.getByIdentifier(identifier);
+  }
+
+  /**
+   * Clear all entities
+   */
+  clearEntities(): void {
+    this.entities.clear();
+  }
+
+  // ========== ROOM CREATION FROM PAYLOAD ==========
+
+  /**
+   * Add room from payload (xử lý cả flow mới và flow cũ)
+   * @param roomEntity - RoomEntity từ flow mới (optional, ưu tiên)
+   * @param rawRoomData - RawRoomData từ flow cũ (optional, fallback)
+   * @returns Object chứa roomEntity và room đã được add
+   */
+  addRoomFromPayload(
+    roomEntity?: RoomEntity,
+    rawRoomData?: RawRoomData
+  ): { roomEntity?: RoomEntity; room?: Room } {
+    const result: { roomEntity?: RoomEntity; room?: Room } = {};
+
+    // ✅ ƯU TIÊN: Flow mới với RoomEntity
+    if (roomEntity) {
+      this.entities.add(roomEntity);
+      result.roomEntity = roomEntity;
+
+      // ⚠️ VẪN TẠO Room (flow cũ) để backward compatibility nếu có rawRoomData
+      if (rawRoomData) {
+        const newRoom = new Room(rawRoomData, 0);
+        this.rooms.push(newRoom);
+        result.room = newRoom;
+      }
+    }
+    // ⚠️ FALLBACK: Flow cũ với rawRoomData
+    else if (rawRoomData) {
+      const newRoom = new Room(rawRoomData, 0);
+      this.rooms.push(newRoom);
+      result.room = newRoom;
+    }
+
+    return result;
+  }
 }
 
 // Re-export Room for external use
