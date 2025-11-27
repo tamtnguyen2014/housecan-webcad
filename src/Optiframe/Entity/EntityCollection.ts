@@ -25,6 +25,9 @@ export class EntityCollection<T extends IEntity> implements IEntityCollection<T>
     getTypes<E extends BaseEntity & T>(type: new () => E): E[] {
         return this.items.filter((item): item is E => item instanceof type);
     }
+    forEach(callback: (item: T, index: number) => void): void {
+        this.items.forEach((item, index) => callback(item, index));
+    }
     clear(): void {
         this.items = [];
     }

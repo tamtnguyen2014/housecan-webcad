@@ -9,5 +9,6 @@ export interface IEntityCollection<T> {
     getById(id: number): T[] | undefined;
     getByCategory(category: Category): T[] | undefined;
     getTypes<E extends BaseEntity & T>(type: new () => E): E[] | undefined;
+    forEach(callback: (item: T, index: number) => void): void;
     clear(): void;
 }

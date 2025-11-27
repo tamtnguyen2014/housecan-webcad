@@ -140,21 +140,26 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.roomContainers.set(room.identifier, roomContainerGroup);
   }
 
-  renderAll(rooms: RoomEntity[]): void {
+  renderAll(): void {
     if (!this.konvaGroup) {
       return;
     }
-
-    // Clear old containers
-    this.roomContainers.forEach(container => container.destroy());
-    this.roomContainers.clear();
-
-    // Render từng room
-    rooms.forEach(room => {
+    this.entities.forEach(room => {
       if (this.validate(room)) {
         this.render(room);
       }
     });
+
+    // Clear old containers
+    // this.roomContainers.forEach(container => container.destroy());
+    // this.roomContainers.clear();
+
+    // // Render từng room
+    // rooms.forEach(room => {
+    //   if (this.validate(room)) {
+    //     this.render(room);
+    //   }
+    // });
   }
 
   clear(): void {
@@ -193,7 +198,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Set status và story
     (roomEntity as any).status = 'active';
     (roomEntity as any).story = 'default';
-    
+
     this.entities.add(roomEntity);
     return roomEntity;
   }
