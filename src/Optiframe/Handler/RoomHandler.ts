@@ -193,7 +193,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Set status và story
     (roomEntity as any).status = 'active';
     (roomEntity as any).story = 'default';
-
+    
+    this.entities.add(roomEntity);
     return roomEntity;
   }
 
