@@ -5,13 +5,14 @@ import { MathUtils } from '../../utils/MathUtils';
 import { Opening } from '../../domain/models/RoomElements';
 import { BaseRenderer } from './BaseRenderer';
 import { EventBus } from '../../core/EventBus';
-import { createDoorGroup, getDoorDimensions } from '../drawing/DrawingHelper';
+import { createGroup, getDoorDimensions } from '../drawing/DrawingHelper';
 import { RawOpening } from '../../types';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import {
   setupDuplicateAndZOrderHandlers,
   createZOrderHandler,
 } from '../helpers/Duplicate_Front_Back';
+import { Category } from '../../../Services';
 
 export class OpeningRenderer extends BaseRenderer<RawOpening> {
   private isFixedDepth: boolean;
@@ -62,18 +63,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       const transformData = MathUtils.extractTransformData(
         opening.transform.elements || opening.transform
       );
-
-      // console.log('🚪 OpeningRenderer: Drawing opening with:', {
-      //   id: opening.id,
-      //   hasXY: !!(opening.x !== undefined && opening.y !== undefined),
-      //   x: opening.x,
-      //   y: opening.y,
-      //   dimensions: opening.dimensions,
-      //   _rawDimensions: opening._rawDimensions,
-      //   transformData: transformData,
-      //   source: (opening.x !== undefined && opening.y !== undefined) ? 'USER_DRAWING' : 'JSON_FILE'
-      // })
-
       let doorGroup: Konva.Group;
 
       // Determine door type (single or double)
@@ -91,43 +80,29 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       }
 
       // Get door dimensions - use opening.width/height if available, otherwise use default
-      const defaultDimensions = getDoorDimensions({
-        key: doorType === 'double' ? 'door_double' : 'door_single',
-        name: doorType === 'double' ? 'double door' : 'single door',
-      });
-      const width = opening.width || defaultDimensions.width;
-      const height = opening.height || defaultDimensions.height;
 
-      // console.log('🚪 [OPENING RENDER] Scale and dimensions:', {
-      //   scale: this.scale,
-      //   width,
-      //   height,
-      //   doorType,
-      //   openingName,
-      //   openingWidth: opening.width,
-      //   openingHeight: opening.height,
-      //   defaultWidth: defaultDimensions.width,
-      //   defaultHeight: defaultDimensions.height,
-      //   isDouble: openingName.toLowerCase().includes('double')
-      // })
+      const width = opening.width || 200;
+      const height = opening.height || 300;
 
       // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
-        // console.log('🚪 [OPENING RENDER] Using createDoorGroup for user-drawn door:', {
-        //   originalX: opening.x,
-        //   originalY: opening.y,
-        //   id: opening.id,
-        //   doorType
-        // })
-
+        // Convert string category to Category enum
+        const category =
+          opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
         // Use createDoorGroup for user-drawn doors
-        doorGroup = createDoorGroup({
+        doorGroup = createGroup({
           x: opening.x,
           y: opening.y,
           width: width,
           height: height,
-          type: doorType,
+          id: opening.id,
+          category: category,
           scale: this.scale, // Pass scale to handle conversion
+          imagePath: opening.imagePath || undefined,
+          identifier: opening.identifier,
+          listening: true,
+          draggable: true,
+          attachNodeHandlers: true,
         });
 
         doorGroup.name(`opening-${opening.id}`);
@@ -225,13 +200,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       // Thêm doorGroup vào konvaGroup
       this.konvaGroup.add(doorGroup);
     });
-
-    // Log Stage and Group AFTER rendering openings
-    // console.log('🚪 [OPENING RENDERED]')
-    // const stage = this.konvaGroup.getStage()
-    // console.log('  Stage:', stage)
-    // console.log('  konvaGroup:', this.konvaGroup)
-    // console.log('  konvaGroup children:', this.konvaGroup.children.length)
   }
 
   drawSingleOpening(opening: RawOpening): void {
@@ -243,37 +211,28 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       : transform.toArray();
     const transformData = MathUtils.extractTransformData(transformArray);
     let doorGroup: Konva.Group;
-    const openingName = opening.name || 'single door';
-
-    let doorType: 'single' | 'double';
-    if (opening.doorType) {
-      doorType = opening.doorType;
-    } else {
-      doorType = openingName.toLowerCase().includes('double')
-        ? 'double'
-        : 'single';
-    }
-
-    const dimensions = getDoorDimensions({
-      key: doorType === 'double' ? 'door_double' : 'door_single',
-      name: openingName,
-    });
-    const width = dimensions.width;
-    const height = dimensions.height;
+    const width = opening.width || 200;
+    const height = opening.height || 300;
 
     if (opening.x !== undefined && opening.y !== undefined) {
-      const doorId = opening.id || opening.identifier;
-      doorGroup = createDoorGroup({
+      const doorId = opening.identifier;
+      // Convert string category to Category enum
+      const category =
+        opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
+      doorGroup = createGroup({
         x: opening.x,
         y: opening.y,
         width: width,
         height: height,
-        type: doorType,
+        id: opening.id,
+        category: category,
+        imagePath: opening.imagePath || undefined,
+        identifier: opening.identifier,
+        listening: true,
+        draggable: true,
+        attachNodeHandlers: true,
         scale: this.scale,
       });
-
-      doorGroup.name(`opening-${doorId}`);
-      doorGroup.id(doorId);
       doorGroup.listening(true);
       doorGroup.draggable(true);
     } else {

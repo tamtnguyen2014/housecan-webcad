@@ -22,4 +22,4 @@ export type {
 } from './FloorPlan/core/EventBus';
 export type { StairType } from './FloorPlan/types/StairType';
 export type { EquipmentType } from './FloorPlan/types/EquipmentData';
-export type { DoorType } from './FloorPlan/types/DoorType';
+// export type { DoorType } from './FloorPlan/types/DoorType';

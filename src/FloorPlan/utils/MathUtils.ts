@@ -7,6 +7,17 @@ export interface Point {
   y: number;
 }
 
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface Point3D {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface TransformData {
   posX: number;
   posY: number;
@@ -123,7 +134,27 @@ export class MathUtils {
       rotation: (Math.atan2(transform[8], transform[10]) * 180) / Math.PI, // Góc xoay
     };
   }
+  static calculateNewPosition(
+    transformArray: number[] | Float32Array,
+    point: Point
+  ) {
+    const x = point.x;
+    const y = point.y;
 
+    const transformedX =
+      transformArray[0] * x + transformArray[4] * y + transformArray[12];
+
+    const transformedY = -(
+      transformArray[2] * x +
+      transformArray[6] * y +
+      transformArray[14]
+    );
+
+    return {
+      x: transformedX,
+      y: transformedY,
+    };
+  }
   /**
    * Tính thứ tự ưu tiên từ trên xuống dựa trên vị trí Y
    * @param transform - Ma trận biến đổi

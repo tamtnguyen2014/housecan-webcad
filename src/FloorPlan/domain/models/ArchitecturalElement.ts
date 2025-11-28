@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 export interface ElementData {
+  id: string;
   // Add 09/11/2025
   name?: string;
   // End Add 09/11/2025
@@ -24,6 +25,7 @@ export interface RawDimensions {
 }
 
 export class ArchitecturalElement {
+  identifier: string;
   id: string;
   category: string;
   story: string;
@@ -33,7 +35,8 @@ export class ArchitecturalElement {
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
-    this.id = data.identifier;
+    this.id = data.id;
+    this.identifier = data.identifier;
     this.category = Object.keys(data.category)[0];
     this.story = data.story;
     this.parentIdentifier = data.parentIdentifier || null;
@@ -118,7 +121,6 @@ export class ArchitecturalElement {
 // Add 09/11/2025
 export class StairElement extends ArchitecturalElement {
   name?: string;
-  identifier?: string;
   x?: number;
   y?: number;
   width?: number;
@@ -129,7 +131,6 @@ export class StairElement extends ArchitecturalElement {
   constructor(data: ElementData) {
     super(data);
     this.name = data.name || '';
-    this.identifier = data.identifier;
     this.x = data.x;
     this.y = data.y;
     this.width = this._rawDimensions.d1;

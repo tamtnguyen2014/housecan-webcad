@@ -1,0 +1,26 @@
+<svg width="513" height="149" viewBox="0 0 513 149" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.5 90.0244H8.6343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.5 58.501H8.6343" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.5 90.0244V59.0244" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 90.0239V58.5029" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.304 90.501H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.304 58.501H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.305 90.0239V58.5029" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.17 90.501V58.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.63477 90.501H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M9.40234 58.501H503.402" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M9.40234 66.501H203.402" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M154.402 74.501H359.402" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M339.402 89.501V82.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M359.402 89.501V82.501" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M340.17 82.501H504.17" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M177.119 14.1494V134.657" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M177.118 1.5C179.17 1.5 180.834 3.16501 180.834 5.21901C180.834 7.27301 179.17 8.93901 177.118 8.93901C175.066 8.93901 173.402 7.27301 173.402 5.21901C173.402 3.16501 175.066 1.5 177.118 1.5Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path
+        d="M177.118 139.867C179.17 139.867 180.834 141.532 180.834 143.586C180.834 145.64 179.17 147.306 177.118 147.306C175.066 147.306 173.402 145.64 173.402 143.586C173.402 141.532 175.066 139.867 177.118 139.867Z"
+        stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="1.5" y="58.501" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+</svg>
