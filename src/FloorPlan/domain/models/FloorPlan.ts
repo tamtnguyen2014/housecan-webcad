@@ -1977,6 +1977,120 @@ export class FloorPlan {
     // End
   }
 
+  /**
+   * Helper function để xử lý rotation cho ArchitecturalElement (stair, equipment, ventilation_equipment)
+   */
+  private rotateArchitecturalElement(
+    element: ArchitecturalElement,
+    furnitureId: string,
+    furnitureType: string,
+    rotation: number
+  ): boolean {
+    // Lấy rotation hiện tại trước khi rotate
+    const beforeRotationRad = Math.atan2(element.transform.elements[8], element.transform.elements[10]);
+    const beforeRotationDeg = (beforeRotationRad * 180) / Math.PI;
+    
+    // Log thông tin trước khi rotate
+    console.log(`[${furnitureType.toUpperCase()} ROTATE BEFORE] ${furnitureType} ${furnitureId}:`, {
+      rotateBy: `${rotation}°`,
+      beforeRotation: `${beforeRotationDeg.toFixed(2)}°`,
+      beforeTransform: {
+        e0: element.transform.elements[0].toFixed(4),
+        e1: element.transform.elements[1].toFixed(4),
+        e2: element.transform.elements[2].toFixed(4),
+        e4: element.transform.elements[4].toFixed(4),
+        e5: element.transform.elements[5].toFixed(4),
+        e6: element.transform.elements[6].toFixed(4),
+        e8: element.transform.elements[8].toFixed(4),
+        e9: element.transform.elements[9].toFixed(4),
+        e10: element.transform.elements[10].toFixed(4),
+        e12: element.transform.elements[12].toFixed(4),
+        e13: element.transform.elements[13].toFixed(4),
+        e14: element.transform.elements[14].toFixed(4),
+      },
+      position: {
+        x: element.transform.elements[12].toFixed(2),
+        y: element.transform.elements[13].toFixed(2),
+        z: element.transform.elements[14].toFixed(2),
+      },
+    });
+    
+    // Gọi method rotate() để cập nhật transform matrix
+    const savedRotateProperty = (element as any).rotate;
+    const elementAsAny = element as any;
+    
+    console.log(`[${furnitureType.toUpperCase()} ROTATE] Checking rotate method:`, {
+      hasRotateMethod: typeof element.rotate === 'function',
+      rotateType: typeof element.rotate,
+      rotateProperty: savedRotateProperty,
+      isArchitecturalElement: elementAsAny instanceof ArchitecturalElement,
+      elementClass: element.constructor.name,
+    });
+    
+    // Luôn gọi method rotate() từ ArchitecturalElement
+    if (typeof element.rotate === 'function') {
+      console.log(`[${furnitureType.toUpperCase()} ROTATE] Calling element.rotate(${rotation}°)`);
+      element.rotate(rotation);
+    } else if (elementAsAny instanceof ArchitecturalElement) {
+      console.log(`[${furnitureType.toUpperCase()} ROTATE] Calling ArchitecturalElement.rotate(${rotation}°) via prototype`);
+      ArchitecturalElement.prototype.rotate.call(element, rotation);
+    } else {
+      console.error(`[${furnitureType.toUpperCase()} ROTATE] ERROR: Cannot call rotate()!`, {
+        rotateValue: savedRotateProperty,
+        rotateType: typeof savedRotateProperty,
+        isArchitecturalElement: elementAsAny instanceof ArchitecturalElement,
+      });
+      return false;
+    }
+    
+    console.log(`[${furnitureType.toUpperCase()} ROTATE] After calling rotate(), transform:`, {
+      e8: element.transform.elements[8].toFixed(4),
+      e10: element.transform.elements[10].toFixed(4),
+    });
+    
+    // Tính rotation mới từ transform matrix (sau khi đã rotate)
+    const afterRotationRad = Math.atan2(element.transform.elements[8], element.transform.elements[10]);
+    const afterRotationDeg = (afterRotationRad * 180) / Math.PI;
+    
+    // Normalize góc về range -180 đến 180
+    const normalizedRotation = ((afterRotationDeg % 360) + 540) % 360 - 180;
+    
+    // Cập nhật rotateAngle và rotate property để lưu góc quay mới
+    (element as any).rotateAngle = normalizedRotation;
+    if (typeof (element as any).rotate !== 'function') {
+      (element as any).rotate = normalizedRotation;
+    }
+    
+    // Log thông tin sau khi rotate
+    console.log(`[${furnitureType.toUpperCase()} ROTATE AFTER] ${furnitureType} ${furnitureId}:`, {
+      rotateBy: `${rotation}°`,
+      beforeRotation: `${beforeRotationDeg.toFixed(2)}°`,
+      afterRotation: `${afterRotationDeg.toFixed(2)}°`,
+      normalizedRotation: `${normalizedRotation.toFixed(2)}°`,
+      afterTransform: {
+        e0: element.transform.elements[0].toFixed(4),
+        e1: element.transform.elements[1].toFixed(4),
+        e2: element.transform.elements[2].toFixed(4),
+        e4: element.transform.elements[4].toFixed(4),
+        e5: element.transform.elements[5].toFixed(4),
+        e6: element.transform.elements[6].toFixed(4),
+        e8: element.transform.elements[8].toFixed(4),
+        e9: element.transform.elements[9].toFixed(4),
+        e10: element.transform.elements[10].toFixed(4),
+        e12: element.transform.elements[12].toFixed(4),
+        e13: element.transform.elements[13].toFixed(4),
+        e14: element.transform.elements[14].toFixed(4),
+      },
+      position: {
+        x: element.transform.elements[12].toFixed(2),
+        y: element.transform.elements[13].toFixed(2),
+        z: element.transform.elements[14].toFixed(2),
+      },
+    });
+    
+    return true;
+  }
+
   public updateFurnitureRotation(
     roomId: string | null,
     furnitureId: string,
@@ -2041,112 +2155,7 @@ export class FloorPlan {
         (s) => s.id === furnitureId || s.identifier === furnitureId
       );
       if (stair) {
-        // Lấy rotation hiện tại trước khi rotate
-        const beforeRotationRad = Math.atan2(stair.transform.elements[8], stair.transform.elements[10]);
-        const beforeRotationDeg = (beforeRotationRad * 180) / Math.PI;
-        
-        // Log thông tin trước khi rotate
-        console.log(`[STAIR ROTATE BEFORE] Stair ${furnitureId}:`, {
-          rotateBy: `${rotation}°`,
-          beforeRotation: `${beforeRotationDeg.toFixed(2)}°`,
-          beforeTransform: {
-            e0: stair.transform.elements[0].toFixed(4),
-            e1: stair.transform.elements[1].toFixed(4),
-            e2: stair.transform.elements[2].toFixed(4),
-            e4: stair.transform.elements[4].toFixed(4),
-            e5: stair.transform.elements[5].toFixed(4),
-            e6: stair.transform.elements[6].toFixed(4),
-            e8: stair.transform.elements[8].toFixed(4),
-            e9: stair.transform.elements[9].toFixed(4),
-            e10: stair.transform.elements[10].toFixed(4),
-            e12: stair.transform.elements[12].toFixed(4),
-            e13: stair.transform.elements[13].toFixed(4),
-            e14: stair.transform.elements[14].toFixed(4),
-          },
-          position: {
-            x: stair.transform.elements[12].toFixed(2),
-            y: stair.transform.elements[13].toFixed(2),
-            z: stair.transform.elements[14].toFixed(2),
-          },
-        });
-        
-        // Gọi method rotate() để cập nhật transform matrix
-        // Lưu rotate property hiện tại (nếu có) để tránh conflict
-        const savedRotateProperty = (stair as any).rotate;
-        const stairAsAny = stair as any;
-        
-        console.log(`[STAIR ROTATE] Checking rotate method:`, {
-          hasRotateMethod: typeof stair.rotate === 'function',
-          rotateType: typeof stair.rotate,
-          rotateProperty: savedRotateProperty,
-          isStairElement: stairAsAny instanceof ArchitecturalElement,
-          stairClass: stair.constructor.name,
-        });
-        
-        // Luôn gọi method rotate() từ ArchitecturalElement
-        // Nếu stair.rotate là property, gọi từ prototype
-        if (typeof stair.rotate === 'function') {
-          console.log(`[STAIR ROTATE] Calling stair.rotate(${rotation}°)`);
-          stair.rotate(rotation);
-        } else if (stairAsAny instanceof ArchitecturalElement) {
-          // Gọi method từ prototype nếu rotate bị override thành property
-          console.log(`[STAIR ROTATE] Calling ArchitecturalElement.rotate(${rotation}°) via prototype`);
-          ArchitecturalElement.prototype.rotate.call(stair, rotation);
-        } else {
-          console.error(`[STAIR ROTATE] ERROR: Cannot call rotate()!`, {
-            rotateValue: savedRotateProperty,
-            rotateType: typeof savedRotateProperty,
-            isStairElement: stairAsAny instanceof ArchitecturalElement,
-          });
-        }
-        
-        // Restore rotate property nếu cần (sẽ được update sau)
-        console.log(`[STAIR ROTATE] After calling rotate(), transform:`, {
-          e8: stair.transform.elements[8].toFixed(4),
-          e10: stair.transform.elements[10].toFixed(4),
-        });
-        
-        // Tính rotation mới từ transform matrix (sau khi đã rotate)
-        const afterRotationRad = Math.atan2(stair.transform.elements[8], stair.transform.elements[10]);
-        const afterRotationDeg = (afterRotationRad * 180) / Math.PI;
-        
-        // Normalize góc về range -180 đến 180
-        const normalizedRotation = ((afterRotationDeg % 360) + 540) % 360 - 180;
-        
-        // Cập nhật rotateAngle và rotate property để lưu góc quay mới
-        (stair as any).rotateAngle = normalizedRotation;
-        if (typeof (stair as any).rotate !== 'function') {
-          (stair as any).rotate = normalizedRotation;
-        }
-        
-        // Log thông tin sau khi rotate
-        console.log(`[STAIR ROTATE AFTER] Stair ${furnitureId}:`, {
-          rotateBy: `${rotation}°`,
-          beforeRotation: `${beforeRotationDeg.toFixed(2)}°`,
-          afterRotation: `${afterRotationDeg.toFixed(2)}°`,
-          normalizedRotation: `${normalizedRotation.toFixed(2)}°`,
-          afterTransform: {
-            e0: stair.transform.elements[0].toFixed(4),
-            e1: stair.transform.elements[1].toFixed(4),
-            e2: stair.transform.elements[2].toFixed(4),
-            e4: stair.transform.elements[4].toFixed(4),
-            e5: stair.transform.elements[5].toFixed(4),
-            e6: stair.transform.elements[6].toFixed(4),
-            e8: stair.transform.elements[8].toFixed(4),
-            e9: stair.transform.elements[9].toFixed(4),
-            e10: stair.transform.elements[10].toFixed(4),
-            e12: stair.transform.elements[12].toFixed(4),
-            e13: stair.transform.elements[13].toFixed(4),
-            e14: stair.transform.elements[14].toFixed(4),
-          },
-          position: {
-            x: stair.transform.elements[12].toFixed(2),
-            y: stair.transform.elements[13].toFixed(2),
-            z: stair.transform.elements[14].toFixed(2),
-          },
-        });
-        
-        return true;
+        return this.rotateArchitecturalElement(stair, furnitureId, furnitureType, rotation);
       }
     } else if (furnitureType === 'bim') {
       const bim = this.bims.find(
@@ -2192,6 +2201,39 @@ export class FloorPlan {
         (wall as any).rotateAngle = currentRotateAngle + rotation;
         console.log(`Wall ${furnitureId} rotated to ${rotation}°, new rotateAngle: ${(wall as any).rotateAngle}°`);
         return true;
+      }
+    } else if (furnitureType === 'equipment' || furnitureType === 'ventilation_equipment') {
+      // Tìm trong entities collection theo category
+      let equipment: any = null;
+      
+      // Tìm trong equipment category
+      const equipmentEntities = this.entities.getByCategory(Category.EQUIPMENT) || [];
+      equipment = equipmentEntities.find(
+        (e: any) => e.id === furnitureId || e.identifier === furnitureId
+      );
+      
+      // Nếu không tìm thấy, tìm trong ventilation_equipment category
+      if (!equipment) {
+        const ventilationEntities = this.entities.getByCategory(Category.VENTILATION_EQUIPMENT) || [];
+        equipment = ventilationEntities.find(
+          (e: any) => e.id === furnitureId || e.identifier === furnitureId
+        );
+      }
+      
+      // Nếu vẫn không tìm thấy, tìm trong furniture array của các rooms
+      if (!equipment) {
+        for (const room of this.rooms) {
+          equipment = room.furniture.find(
+            (f: any) => 
+              (f.id === furnitureId || f.identifier === furnitureId) &&
+              (f.category === 'equipment' || f.category === 'ventilation_equipment')
+          );
+          if (equipment) break;
+        }
+      }
+      
+      if (equipment && equipment instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(equipment, furnitureId, furnitureType, rotation);
       }
     }
     console.warn(`Furniture ${furnitureId} not found for rotation update.`);
