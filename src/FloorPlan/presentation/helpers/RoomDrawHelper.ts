@@ -592,7 +592,9 @@ export class RoomDrawHelper {
  * Used by DragDrawingHelper
  * ✅ Updated: Hỗ trợ cả roomItem (flow mới) và roomType (flow cũ)
  */
-export function createDragRoomConfig(roomItemOrType?: RoomItem | any): DragConfig {
+export function createDragRoomConfig(
+  roomItemOrType?: RoomItem | any
+): DragConfig {
   return {
     eventName: 'room-drawn',
     createDataCallback: ({ startPos, endPos }) => {
@@ -615,26 +617,34 @@ export function createDragRoomConfig(roomItemOrType?: RoomItem | any): DragConfi
 
       // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
       let roomEntity: RoomEntity | undefined;
-      if (roomItemOrType && 'category' in roomItemOrType && roomItemOrType.category === Category.ROOM) {
+      if (
+        roomItemOrType &&
+        'category' in roomItemOrType &&
+        roomItemOrType.category === Category.ROOM
+      ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log('[✅ FLOW MỚI] Creating RoomEntity from roomItem:', roomItem);
+        console.log(
+          '[✅ FLOW MỚI] Creating RoomEntity from roomItem:',
+          roomItem
+        );
         const roomHandler = RoomHandler.getInstance();
-        const polygon2D: Point2D[] = polygon.map(p => ({ x: p.x, y: p.y }));
+        const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
         console.log('[✅ FLOW MỚI] RoomEntity created:', {
           identifier: roomEntity.identifier,
           name: roomEntity.name,
           polygon: roomEntity.polygon,
-          area: roomEntity.areaSquareMeters
+          area: roomEntity.areaSquareMeters,
         });
       } else {
         console.log('[⚠️ FLOW CŨ] No roomItem provided, using roomType only');
       }
 
       // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
-      const roomType = roomItemOrType && 'category' in roomItemOrType
-        ? convertItemToType(roomItemOrType as RoomItem)
-        : roomItemOrType;
+      const roomType =
+        roomItemOrType && 'category' in roomItemOrType
+          ? convertItemToType(roomItemOrType as RoomItem)
+          : roomItemOrType;
       const rawRoomData = convertToRawRoomData(polygon, roomType);
 
       // Return data that will be wrapped by DragDrawingHelper
@@ -642,16 +652,16 @@ export function createDragRoomConfig(roomItemOrType?: RoomItem | any): DragConfi
         mode: DrawMode.DRAG,
         polygon,
         rawRoomData, // ⚠️ Bắt buộc (flow cũ)
-        roomEntity,  // ✅ Optional (flow mới, ưu tiên nếu có)
+        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
         element: roomEntity || rawRoomData, // Ưu tiên roomEntity
       };
-      
+
       console.log('[📦 PAYLOAD] Created payload:', {
         hasRoomEntity: !!payload.roomEntity,
         hasRawRoomData: !!payload.rawRoomData,
-        mode: payload.mode
+        mode: payload.mode,
       });
-      
+
       return payload;
     },
   };
@@ -662,35 +672,47 @@ export function createDragRoomConfig(roomItemOrType?: RoomItem | any): DragConfi
  * Used by PointDrawingHelper
  * ✅ Updated: Hỗ trợ cả roomItem (flow mới) và roomType (flow cũ)
  */
-export function createPointRoomConfig(roomItemOrType?: RoomItem | any): PointConfig {
+export function createPointRoomConfig(
+  roomItemOrType?: RoomItem | any
+): PointConfig {
   return {
     minPoints: 3,
     eventName: 'room-drawn',
     createDataCallback: (points: Point[]) => {
       console.log('[PREVIEW POINT] points:', points);
-      
+
       // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
       let roomEntity: RoomEntity | undefined;
-      if (roomItemOrType && 'category' in roomItemOrType && roomItemOrType.category === Category.ROOM) {
+      if (
+        roomItemOrType &&
+        'category' in roomItemOrType &&
+        roomItemOrType.category === Category.ROOM
+      ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log('[✅ FLOW MỚI] Creating RoomEntity from roomItem (POINT mode):', roomItem);
+        console.log(
+          '[✅ FLOW MỚI] Creating RoomEntity from roomItem (POINT mode):',
+          roomItem
+        );
         const roomHandler = RoomHandler.getInstance();
-        const polygon2D: Point2D[] = points.map(p => ({ x: p.x, y: p.y }));
+        const polygon2D: Point2D[] = points.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
         console.log('[✅ FLOW MỚI] RoomEntity created (POINT mode):', {
           identifier: roomEntity.identifier,
           name: roomEntity.name,
           polygon: roomEntity.polygon,
-          area: roomEntity.areaSquareMeters
+          area: roomEntity.areaSquareMeters,
         });
       } else {
-        console.log('[⚠️ FLOW CŨ] No roomItem provided (POINT mode), using roomType only');
+        console.log(
+          '[⚠️ FLOW CŨ] No roomItem provided (POINT mode), using roomType only'
+        );
       }
 
       // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
-      const roomType = roomItemOrType && 'category' in roomItemOrType
-        ? convertItemToType(roomItemOrType as RoomItem)
-        : roomItemOrType;
+      const roomType =
+        roomItemOrType && 'category' in roomItemOrType
+          ? convertItemToType(roomItemOrType as RoomItem)
+          : roomItemOrType;
       const rawRoomData = convertToRawRoomData(points, roomType);
 
       // Return data that will be wrapped by PointDrawingHelper
@@ -698,16 +720,16 @@ export function createPointRoomConfig(roomItemOrType?: RoomItem | any): PointCon
         mode: DrawMode.POINT,
         polygon: points,
         rawRoomData, // ⚠️ Bắt buộc (flow cũ)
-        roomEntity,  // ✅ Optional (flow mới, ưu tiên nếu có)
+        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
         element: roomEntity || rawRoomData, // Ưu tiên roomEntity
       };
-      
+
       console.log('[📦 PAYLOAD] Created payload (POINT mode):', {
         hasRoomEntity: !!payload.roomEntity,
         hasRawRoomData: !!payload.rawRoomData,
-        mode: payload.mode
+        mode: payload.mode,
       });
-      
+
       return payload;
     },
   };
@@ -838,11 +860,11 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
 //   // But now colors should come from background_color in menu JSON
 //   // Only use this as fallback if background_color is not available
 //   if (!roomKey) return null;
-  
+
 //   // Try exact key match first (e.g., "10011_room")
 //   const exactMatch = ROOM_TYPE_COLOR_MAP[roomKey.toLowerCase()];
 //   if (exactMatch) return exactMatch;
-  
+
 //   // Try to extract base key from format "10011_room" -> "living_dining_kitchen"
 //   // This handles keys from menu JSON like "10011_room"
 //   const keyParts = roomKey.toLowerCase().split('_');
@@ -871,13 +893,13 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
 //       '10020': 'storage', // Storage
 //       '10021': 'earth_floor', // Earth Floor
 //     };
-    
+
 //     const roomId = keyParts[0];
 //     const mappedKey = roomIdMappings[roomId];
 //     if (mappedKey) {
 //       return ROOM_TYPE_COLOR_MAP[mappedKey] || null;
 //     }
 //   }
-  
+
 //   return null;
 // }

@@ -10,17 +10,17 @@ import { WallData } from '../../domain/models/RoomElements';
 import { Category } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
 import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
-import { 
-  StructureKey, 
-  FittingKey, 
-  ShapeType, 
-  WindowKey, 
+import {
+  StructureKey,
+  FittingKey,
+  ShapeType,
+  WindowKey,
   VentilationEquipmentKey,
   StairKey,
   EquipmentKey,
   ElectricalKey,
   RoomKey,
-  ObjectType
+  ObjectType,
 } from '../../../Services/DataTypes/Category';
 import { Point2D } from '../../utils/MathUtils';
 import { DragConfig } from './DragDrawingHelper';
@@ -464,11 +464,21 @@ export function addFittingGroup(
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
-    const imageNodeWidth = width;
-    const imageNodeHeight = height;
-    const imageNodeX = -imageNodeWidth / 2;
-    const imageNodeY = -imageNodeHeight / 2;
+    // QUAN TRỌNG: Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước gốc của image khi load
+    // Nhưng nếu width và height > 0, sử dụng chúng (đã được resize)
+    let imageNodeWidth = width;
+    let imageNodeHeight = height;
+    let useImageNaturalSize = false;
+    
+    // Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước tự nhiên của image
+    if (!width || width <= 0 || !height || height <= 0) {
+      useImageNaturalSize = true;
+    }
+    
+    const imageNodeX = useImageNaturalSize ? 0 : -imageNodeWidth / 2;
+    const imageNodeY = useImageNaturalSize ? 0 : -imageNodeHeight / 2;
 
+    // Tạo imageNodeDimensions với giá trị ban đầu (có thể thay đổi sau khi image load)
     const imageNodeDimensions: ImageNodeDimensions = {
       x: imageNodeX,
       y: imageNodeY,
@@ -479,17 +489,47 @@ export function addFittingGroup(
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      // Nếu cần sử dụng kích thước tự nhiên của image, lấy từ img.naturalWidth và img.naturalHeight
+      if (useImageNaturalSize) {
+        imageNodeWidth = img.naturalWidth;
+        imageNodeHeight = img.naturalHeight;
+        // Cập nhật lại imageNodeDimensions với kích thước thực tế
+        imageNodeDimensions.width = imageNodeWidth;
+        imageNodeDimensions.height = imageNodeHeight;
+        imageNodeDimensions.x = -imageNodeWidth / 2;
+        imageNodeDimensions.y = -imageNodeHeight / 2;
+      }
+      
+      console.log('[FITTING] addFittingGroup: Creating imageNode with dimensions', {
+        width: imageNodeDimensions.width,
+        height: imageNodeDimensions.height,
+        x: imageNodeDimensions.x,
+        y: imageNodeDimensions.y,
+        useImageNaturalSize,
+        optionsWidth: width,
+        optionsHeight: height,
+      });
+      
       const imageNode = new Konva.Image({
         image: img,
-        x: imageNodeX,
-        y: imageNodeY,
-        width: imageNodeWidth,
-        height: imageNodeHeight,
+        x: imageNodeDimensions.x,
+        y: imageNodeDimensions.y,
+        width: imageNodeDimensions.width,
+        height: imageNodeDimensions.height,
       });
       group.add(imageNode);
       console.log(
         '[FITTING] addFittingGroup: Image loaded successfully',
-        imagePath
+        imagePath,
+        { 
+          width: imageNodeDimensions.width, 
+          height: imageNodeDimensions.height, 
+          useImageNaturalSize,
+          optionsWidth: width,
+          optionsHeight: height,
+          naturalWidth: img.naturalWidth,
+          naturalHeight: img.naturalHeight,
+        }
       );
       const layer = group.getLayer();
       if (layer) {
@@ -516,17 +556,29 @@ export function addFittingGroup(
         const fallbackImg = new Image();
         fallbackImg.crossOrigin = 'anonymous';
         fallbackImg.onload = () => {
+          // Nếu cần sử dụng kích thước tự nhiên của image, lấy từ fallbackImg.naturalWidth và fallbackImg.naturalHeight
+          if (useImageNaturalSize) {
+            imageNodeWidth = fallbackImg.naturalWidth;
+            imageNodeHeight = fallbackImg.naturalHeight;
+            // Cập nhật lại imageNodeDimensions với kích thước thực tế
+            imageNodeDimensions.width = imageNodeWidth;
+            imageNodeDimensions.height = imageNodeHeight;
+            imageNodeDimensions.x = -imageNodeWidth / 2;
+            imageNodeDimensions.y = -imageNodeHeight / 2;
+          }
+          
           const imageNode = new Konva.Image({
             image: fallbackImg,
-            x: imageNodeX,
-            y: imageNodeY,
-            width: imageNodeWidth,
-            height: imageNodeHeight,
+            x: imageNodeDimensions.x,
+            y: imageNodeDimensions.y,
+            width: imageNodeDimensions.width,
+            height: imageNodeDimensions.height,
           });
           group.add(imageNode);
           console.log(
             '[FITTING] addFittingGroup: Local image loaded successfully',
-            localUrl
+            localUrl,
+            { width: imageNodeDimensions.width, height: imageNodeDimensions.height, useImageNaturalSize }
           );
           const layer = group.getLayer();
           if (layer) {
@@ -918,7 +970,7 @@ export function addFacilityGroup(
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
     const localUrl = getLocalImageUrl(id, category);
     const urlToTry = localUrl && localUrl !== imagePath ? localUrl : imagePath;
-    
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -928,7 +980,77 @@ export function addFacilityGroup(
         y: -height / 2,
         width: width,
         height: height,
+        name: 'facility-image', // Thêm class name để có thể tìm và resize
+        listening: true, // Cho phép click vào hình ảnh để trigger transformer
       });
+      
+      // Thêm click handler để trigger selection khi click vào hình ảnh
+      imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+        // Chỉ xử lý left click
+        if (e.evt.button !== 0 && e.evt.button !== undefined) {
+          return;
+        }
+        
+        console.log('[FACILITY] Image clicked, finding parent group...');
+        
+        // Tìm group cha (furniture group) có id (identifier)
+        const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
+          return node instanceof Konva.Group && !!node.id();
+        }) as Konva.Group;
+        
+        if (parentGroup && parentGroup.id()) {
+          console.log('[FACILITY] Found parent group with id:', parentGroup.id());
+          
+          // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
+          const furnitureData = (parentGroup as any).furnitureData;
+          
+          if (furnitureData) {
+            // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
+            const stage = imageNode.getStage();
+            if (stage) {
+              // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
+              const furnitureGroup = stage.findOne((node: Konva.Node) => {
+                return node instanceof Konva.Group && node.name() === 'furnitureGroup';
+              }) as Konva.Group;
+              if (furnitureGroup) {
+                // Lấy FurnitureRenderer từ furnitureGroup
+                const furnitureRenderer = (furnitureGroup as any).furnitureRenderer;
+                
+                if (furnitureRenderer) {
+                  // Gọi trực tiếp handleClick với furnitureData
+                  const syntheticEvent = {
+                    evt: e.evt,
+                    target: parentGroup,
+                    currentTarget: parentGroup,
+                    type: 'click',
+                    cancelBubble: false,
+                    pointerId: e.pointerId || 0,
+                  } as unknown as Konva.KonvaEventObject<MouseEvent>;
+                  
+                  furnitureRenderer.handleClick(syntheticEvent, furnitureData);
+                  console.log('[FACILITY] Called handleClick directly with furnitureData');
+                  return;
+                }
+              }
+            }
+          }
+          
+          // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
+          const syntheticEvent = {
+            evt: e.evt,
+            target: parentGroup,
+            currentTarget: parentGroup,
+            type: 'click',
+            cancelBubble: false,
+          };
+          
+          parentGroup.fire('click', syntheticEvent);
+          console.log('[FACILITY] Fired click event on group (fallback)');
+        } else {
+          console.warn('[FACILITY] Parent group not found or has no id');
+        }
+      });
+      
       group.add(imageNode);
       console.log(
         '[FACILITY] addFacilityGroup: Image loaded successfully',
@@ -955,7 +1077,77 @@ export function addFacilityGroup(
             y: -height / 2,
             width: width,
             height: height,
+            name: 'facility-image', // Thêm class name để có thể tìm và resize
+            listening: true, // Cho phép click vào hình ảnh để trigger transformer
           });
+          
+          // Thêm click handler để trigger selection khi click vào hình ảnh
+          imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+            // Chỉ xử lý left click
+            if (e.evt.button !== 0 && e.evt.button !== undefined) {
+              return;
+            }
+            
+            console.log('[FACILITY] Image clicked (fallback), finding parent group...');
+            
+            // Tìm group cha (furniture group) có id (identifier)
+            const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
+              return node instanceof Konva.Group && !!node.id();
+            }) as Konva.Group;
+            
+            if (parentGroup && parentGroup.id()) {
+              console.log('[FACILITY] Found parent group with id (fallback):', parentGroup.id());
+              
+              // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
+              const furnitureData = (parentGroup as any).furnitureData;
+              
+              if (furnitureData) {
+                // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
+                const stage = imageNode.getStage();
+                if (stage) {
+                    // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
+                    const furnitureGroup = stage.findOne((node: Konva.Node) => {
+                      return node instanceof Konva.Group && node.name() === 'furnitureGroup';
+                    }) as Konva.Group;
+                  if (furnitureGroup) {
+                    // Lấy FurnitureRenderer từ furnitureGroup
+                    const furnitureRenderer = (furnitureGroup as any).furnitureRenderer;
+                    
+                    if (furnitureRenderer) {
+                      // Gọi trực tiếp handleClick với furnitureData
+                      const syntheticEvent = {
+                        evt: e.evt,
+                        target: parentGroup,
+                        currentTarget: parentGroup,
+                        type: 'click',
+                        cancelBubble: false,
+                        pointerId: e.pointerId || 0,
+                      } as unknown as Konva.KonvaEventObject<MouseEvent>;
+                      
+                      furnitureRenderer.handleClick(syntheticEvent, furnitureData);
+                      console.log('[FACILITY] Called handleClick directly with furnitureData (fallback)');
+                      return;
+                    }
+                  }
+                }
+              }
+              
+              // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
+              const syntheticEvent = {
+                evt: e.evt,
+                target: parentGroup,
+                currentTarget: parentGroup,
+                type: 'click',
+                cancelBubble: false,
+              };
+              
+              parentGroup.fire('click', syntheticEvent);
+              console.log('[FACILITY] Fired click event on group (fallback)');
+            } else {
+              console.warn('[FACILITY] Parent group not found or has no id (fallback)');
+            }
+          });
+          
           group.add(imageNode);
           console.log(
             '[FACILITY] addFacilityGroup: Remote image loaded successfully',
@@ -1541,10 +1733,13 @@ function convertToPillarDataFromPoint(
 /**
  * Helper function chung để kiểm tra id có thuộc enum không
  */
-function isKeyInEnum(id: string | number, enumObject: Record<string, number | string>): boolean {
+function isKeyInEnum(
+  id: string | number,
+  enumObject: Record<string, number | string>
+): boolean {
   const idNum = typeof id === 'string' ? parseInt(id, 10) : id;
   if (isNaN(idNum)) return false;
-  
+
   // Kiểm tra xem id có nằm trong các giá trị của enum không
   return Object.values(enumObject).includes(idNum);
 }
@@ -1642,7 +1837,13 @@ export function createGroup(options: {
     draggable,
     attachNodeHandlers = true,
   } = options;
-  console.log('[GROUP] createGroup: options', options);
+  console.log('[GROUP] createGroup: options', {
+    ...options,
+    width: options.width,
+    height: options.height,
+    hasWidth: options.width !== undefined && options.width !== null && options.width > 0,
+    hasHeight: options.height !== undefined && options.height !== null && options.height > 0,
+  });
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -1661,64 +1862,108 @@ export function createGroup(options: {
   if (categoryStr === 'opening' || categoryStr === 'door') {
     mappedCategory = Category.FITTING;
   }
-  
+
   // Kiểm tra FITTING bằng cả category và id (FittingKey)
   if (mappedCategory === Category.FITTING || isFittingKey(id)) {
-    console.log('[FACILITY] createGroup: FITTING', { category, mappedCategory, id, isFittingKey: isFittingKey(id) });
+    console.log('[FACILITY] createGroup: FITTING', {
+      category,
+      mappedCategory,
+      id,
+      isFittingKey: isFittingKey(id),
+    });
     return addFittingGroup(group, options);
-  } 
+  }
   // Kiểm tra STRUCTURE (WALL/PILLAR)
-  else if (id === StructureKey.WALL || String(id) === String(StructureKey.WALL) || 
-           id === StructureKey.PILLAR || String(id) === String(StructureKey.PILLAR)) {
+  else if (
+    id === StructureKey.WALL ||
+    String(id) === String(StructureKey.WALL) ||
+    id === StructureKey.PILLAR ||
+    String(id) === String(StructureKey.PILLAR)
+  ) {
     console.log('[FACILITY] createGroup: STRUCTURE', { id });
     group.setAttr('name', 'wall-group');
     return createWallGroup(group, options);
   }
   // Kiểm tra SHAPE bằng cả category và id (ShapeType)
   else if (category === Category.SHAPE || isShapeType(id)) {
-    console.log('[FACILITY] createGroup: SHAPE', { category, id, isShapeType: isShapeType(id) });
+    console.log('[FACILITY] createGroup: SHAPE', {
+      category,
+      id,
+      isShapeType: isShapeType(id),
+    });
     group.setAttr('name', 'shape-group');
     return addFacilityGroup(group, options); // Hoặc createShapeGroup nếu có
   }
   // Kiểm tra WINDOW bằng cả category và id (WindowKey)
   else if (category === Category.WINDOW || isWindowKey(id)) {
-    console.log('[FACILITY] createGroup: WINDOW', { category, id, isWindowKey: isWindowKey(id) });
+    console.log('[FACILITY] createGroup: WINDOW', {
+      category,
+      id,
+      isWindowKey: isWindowKey(id),
+    });
     group.setAttr('name', 'window-group');
     return addFacilityGroup(group, options); // Hoặc createWindowGroup nếu có
   }
   // Kiểm tra VENTILATION_EQUIPMENT bằng cả category và id (VentilationEquipmentKey)
-  else if (category === Category.VENTILATION_EQUIPMENT || isVentilationEquipmentKey(id)) {
-    console.log('[FACILITY] createGroup: VENTILATION_EQUIPMENT', { category, id, isVentilationEquipmentKey: isVentilationEquipmentKey(id) });
+  else if (
+    category === Category.VENTILATION_EQUIPMENT ||
+    isVentilationEquipmentKey(id)
+  ) {
+    console.log('[FACILITY] createGroup: VENTILATION_EQUIPMENT', {
+      category,
+      id,
+      isVentilationEquipmentKey: isVentilationEquipmentKey(id),
+    });
     group.setAttr('name', 'ventilation-equipment-group');
     return addFacilityGroup(group, options); // Hoặc createVentilationEquipmentGroup nếu có
   }
   // Kiểm tra STAIR bằng cả category và id (StairKey)
   else if (category === Category.STAIR || isStairKey(id)) {
-    console.log('[FACILITY] createGroup: STAIR', { category, id, isStairKey: isStairKey(id) });
+    console.log('[FACILITY] createGroup: STAIR', {
+      category,
+      id,
+      isStairKey: isStairKey(id),
+    });
     group.setAttr('name', 'stair-group');
     return addFacilityGroup(group, options); // Hoặc createStairGroup nếu có
   }
   // Kiểm tra EQUIPMENT bằng cả category và id (EquipmentKey)
   else if (category === Category.EQUIPMENT || isEquipmentKey(id)) {
-    console.log('[FACILITY] createGroup: EQUIPMENT', { category, id, isEquipmentKey: isEquipmentKey(id) });
+    console.log('[FACILITY] createGroup: EQUIPMENT', {
+      category,
+      id,
+      isEquipmentKey: isEquipmentKey(id),
+    });
     group.setAttr('name', 'equipment-group');
     return addFacilityGroup(group, options); // Hoặc createEquipmentGroup nếu có
   }
   // Kiểm tra ELECTRICAL bằng cả category và id (ElectricalKey)
   else if (category === Category.ELECTRICAL || isElectricalKey(id)) {
-    console.log('[FACILITY] createGroup: ELECTRICAL', { category, id, isElectricalKey: isElectricalKey(id) });
+    console.log('[FACILITY] createGroup: ELECTRICAL', {
+      category,
+      id,
+      isElectricalKey: isElectricalKey(id),
+    });
     group.setAttr('name', 'electrical-group');
     return addFacilityGroup(group, options); // Hoặc createElectricalGroup nếu có
   }
   // Kiểm tra ROOM bằng cả category và id (RoomKey)
   else if (category === Category.ROOM || isRoomKey(id)) {
-    console.log('[FACILITY] createGroup: ROOM', { category, id, isRoomKey: isRoomKey(id) });
+    console.log('[FACILITY] createGroup: ROOM', {
+      category,
+      id,
+      isRoomKey: isRoomKey(id),
+    });
     group.setAttr('name', 'room-group');
     return addFacilityGroup(group, options); // Hoặc createRoomGroup nếu có
   }
   // Kiểm tra OBJECT bằng cả category và id (ObjectType)
   else if (category === Category.OBJECT || isObjectType(id)) {
-    console.log('[FACILITY] createGroup: OBJECT', { category, id, isObjectType: isObjectType(id) });
+    console.log('[FACILITY] createGroup: OBJECT', {
+      category,
+      id,
+      isObjectType: isObjectType(id),
+    });
     group.setAttr('name', 'object-group');
     return addFacilityGroup(group, options); // Hoặc createObjectGroup nếu có
   }
@@ -1726,5 +1971,5 @@ export function createGroup(options: {
   else {
     console.log('[FACILITY] createGroup: DEFAULT FACILITY', { category, id });
     return addFacilityGroup(group, options);
-  } 
+  }
 }
