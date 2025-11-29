@@ -212,7 +212,7 @@ export class DoorRenderer {
       x: newPosition.x,
       y: newPosition.y,
       rotation: newRotation,
-      door: door,
+      data: door,
       roomId: door.roomId || null,
       type: 'door',
     });

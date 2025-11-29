@@ -1,6 +1,6 @@
 // src/modules/FloorPlan/models/ArchitecturalElement.ts
 import * as THREE from 'three';
-
+import { MetaData } from '../../types/Data';
 export interface ElementData {
   id: string;
   // Add 09/11/2025
@@ -16,6 +16,8 @@ export interface ElementData {
   y?: number;
   imagePath?: string;
   stairType?: string;
+  meta: MetaData;
+  spec_master_id: any;
 }
 
 export interface RawDimensions {
@@ -32,6 +34,8 @@ export class ArchitecturalElement {
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
   type: string;
+  meta: MetaData;
+  spec_master_id: any;
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
@@ -44,6 +48,8 @@ export class ArchitecturalElement {
     this.type = Object.keys(data.category)[0];
     const [d1, d2, d3] = data.dimensions || [0, 0, 0];
     this._rawDimensions = { d1, d2, d3 };
+    this.meta=data.meta;
+    this.spec_master_id= data.spec_master_id;
   }
 
   getPosition(): THREE.Vector3 {

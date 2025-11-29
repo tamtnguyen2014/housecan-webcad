@@ -36,7 +36,7 @@ const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
 const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
-  private isSnapActive: boolean = false
+  private isSnapActive: boolean = false;
 
   /**
    * Helper function to get room identifier from RoomData
@@ -45,7 +45,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private getRoomIdentifier(roomData: RoomData): string {
     return (roomData as any).identifier || roomData.id;
-  }; // Thêm snap state
+  } // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
@@ -146,14 +146,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         timestamp: number;
       }) => {
         console.log('[RoomRenderer] Received room-duplicated event:', payload);
-        
+
         // Re-render tất cả rooms để hiển thị room mới
         if (this.floorPlan) {
           const flattenedData =
             this.floorPlan.getFlattenedActiveElementsForViewer();
-          
-          console.log('[RoomRenderer] Flattened data rooms count:', flattenedData.rooms?.length || 0);
-          
+
+          console.log(
+            '[RoomRenderer] Flattened data rooms count:',
+            flattenedData.rooms?.length || 0
+          );
+
           this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
           this.drawAll();
 
@@ -163,10 +166,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
               `#${payload.newRoomId}`
             ) as Konva.Group;
             if (newRoomGroup) {
-              console.log('[RoomRenderer] Found duplicated room group:', payload.newRoomId);
+              console.log(
+                '[RoomRenderer] Found duplicated room group:',
+                payload.newRoomId
+              );
               flashHighlight(newRoomGroup, '#3b82f6');
             } else {
-              console.warn('[RoomRenderer] Duplicated room group not found:', payload.newRoomId);
+              console.warn(
+                '[RoomRenderer] Duplicated room group not found:',
+                payload.newRoomId
+              );
             }
           }, 100);
         } else {
@@ -543,7 +552,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const draggedGroup = e.target as Konva.Group;
     let finalPos = draggedGroup.position();
     const roomId = draggedGroup.id();
-    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
 
     if (!roomData) return;
 
@@ -574,6 +585,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     ).map((id) => ({
       roomId: id,
       delta: deltaForModel,
+      data: roomData
     }));
 
     this.eventBus.emit('rooms-dragged', roomsDraggedPayload);
@@ -584,24 +596,25 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData: RoomData
   ): void {
     e.cancelBubble = true;
-    const id = this.getRoomIdentifier(roomData); // Use helper to get identifier
+    const identifier = this.getRoomIdentifier(roomData); // Use helper to get identifier
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
-      if (this.selectedIds.size !== 1 || !this.selectedIds.has(id)) {
+      if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
         this.clearSelection();
       }
     }
-    console.log('room with ID is selected:', id);
+    console.log('room with ID is selected:', identifier);
     // console.log("room with id is click:", id)
-    if (this.selectedIds.has(id)) {
-      this.selectedIds.delete(id);
-      this._removeHighlight(id);
+    if (this.selectedIds.has(identifier)) {
+      this.selectedIds.delete(identifier);
+      this._removeHighlight(identifier);
     } else {
-      this.selectedIds.add(id);
-      this._applyHighlight(id);
+      this.selectedIds.add(identifier);
+      this._applyHighlight(identifier);
     }
     this._updateTransformer();
+    
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));
     this.konvaGroup.getLayer()?.batchDraw();
   }
@@ -747,7 +760,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
     if (!konvaGroup) return;
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
-    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
     if (roomShape && roomData) {
       roomShape.stroke(ROOM_BORDER_COLOR);
       roomShape.strokeWidth(2 / this.scale);
@@ -790,7 +805,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
     const konvaGroup = e.target as Konva.Group;
     const roomId = konvaGroup.id();
-    const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
 
     if (!roomData) return;
 
@@ -927,6 +944,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPolygon: roomData.polygon,
       newCenter: roomData.center,
       newTransform: roomData.transform,
+      data: roomData
     };
 
     this.eventBus.emit('room-resized', payload);
@@ -951,7 +969,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomId: room.id,
       wallIndex: wallIndex,
       wallId: wallId,
-      room: room,
+      data: room,
     };
     this.eventBus.emit('wall-clicked', payload);
   }
@@ -1185,6 +1203,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPosition: newPosition,
       newPolygon: room.polygon,
       newCenter: room.center,
+      data: room
     };
     this.eventBus.emit('room-node-dragged', payload);
 
@@ -1194,6 +1213,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPolygon: room.polygon,
       newCenter: room.center,
       newTransform: room.transform,
+      data: room
     };
     this.eventBus.emit('room-resized', resizePayload);
   }
@@ -1282,6 +1302,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomId: this.getRoomIdentifier(roomData), // Use helper to get identifier
       top: pointerPosition.y,
       left: pointerPosition.x,
+      data: roomData
     };
 
     this.eventBus.emit('room-context-menu', payload);
@@ -1585,6 +1606,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           roomId: room.id,
           angle: totalRotation,
           center: { x: room.center.x, y: room.center.y, z: 0 },
+          data: room
         });
       }
 

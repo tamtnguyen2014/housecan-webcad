@@ -87,9 +87,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
         // Convert string category to Category enum
-        const category = opening.category === 'window' 
-          ? Category.WINDOW 
-          : Category.FITTING; // Default to FITTING for doors/openings
+        const category =
+          opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
         // Use createDoorGroup for user-drawn doors
         doorGroup = createGroup({
           x: opening.x,
@@ -218,9 +217,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     if (opening.x !== undefined && opening.y !== undefined) {
       const doorId = opening.identifier;
       // Convert string category to Category enum
-      const category = opening.category === 'window' 
-        ? Category.WINDOW 
-        : Category.FITTING; // Default to FITTING for doors/openings
+      const category =
+        opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
       doorGroup = createGroup({
         x: opening.x,
         y: opening.y,
@@ -330,8 +328,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
 
-    this._updateTransformer();
-    // batchDraw() is now called inside _updateTransformer(), no need to call here
   }
 
   public handleDragStart(
@@ -463,194 +459,11 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   public clearSelection(): void {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
-      this._updateTransformer();
       this.eventBus.emit('door-deselected', { doorId: null });
     }
   }
 
-  private _updateTransformer(): void {
-    this._destroyTransformer();
-    if (this.selectedIds.size === 1) {
-      const doorId = this.selectedIds.values().next().value;
-      if (!doorId) {
-        return;
-      }
-      const doorExists = this.data.find((d) => d.id === doorId);
-      if (!doorExists) {
-        this.selectedIds.delete(doorId);
-        return;
-      }
-
-      const doorGroup = this.konvaGroup.findOne(`#${doorId}`) as Konva.Group;
-
-      if (doorGroup) {
-        const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
-
-        if (rect) {
-          this.transformer = new Konva.Transformer({
-            nodes: [rect],
-            keepRatio: false,
-            borderDash: [3, 3],
-            rotateEnabled: false,
-            centeredScaling: false,
-            flipEnabled: false,
-            enabledAnchors: ['middle-left', 'middle-right'],
-          });
-
-          this.transformer.on('transform', () => {
-            const currentScaleX = rect.scaleX();
-            if (currentScaleX < 0) {
-              rect.scaleX(0.01);
-              return;
-            }
-
-            const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
-            const baseWidth = rect.width();
-            const newWidth = baseWidth * currentScaleX;
-
-            const arc = rect.getAttr('arcRef') as Konva.Arc;
-            if (arc) {
-              if (isSmallCoordSystem) {
-                arc.outerRadius(newWidth - 0.02);
-                arc.x(0.02);
-              } else {
-                arc.outerRadius(newWidth);
-                arc.x(newWidth);
-              }
-            }
-
-            const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
-            if (arc2) {
-              const halfWidth = newWidth / 2;
-              if (isSmallCoordSystem) {
-                arc.outerRadius(halfWidth - 0.01);
-                arc.x(halfWidth + 0.01);
-                arc2.outerRadius(halfWidth - 0.01);
-                arc2.x(0.01);
-              } else {
-                // UI door coordinate system
-                arc.outerRadius(halfWidth);
-                arc.x(newWidth);
-                arc2.outerRadius(halfWidth);
-                arc2.x(0);
-              }
-            }
-
-            rect.getLayer()?.batchDraw();
-          });
-
-          // Add transformend event to persist size changes
-          this.transformer.on('transformend', () => {
-            const currentScaleX = rect.scaleX();
-
-            if (currentScaleX <= 0) return;
-
-            const doorId = doorGroup.id();
-
-            // ✅ VALIDATION: Check if door still exists in data
-            const doorInData = this.data.find((d) => d.id === doorId);
-            if (!doorInData) {
-              return;
-            }
-
-            const isSmallCoordSystem = rect.width() < 10;
-            const baseWidth = rect.width();
-            const finalWidth = baseWidth * currentScaleX;
-
-            // Calculate actual dimensions based on coordinate system
-            let actualWidth: number;
-            if (isSmallCoordSystem) {
-              // JSON door coordinate system - convert back to original units
-              actualWidth = finalWidth * 20; // Reverse the /20 division
-            } else {
-              // UI door coordinate system - use as-is
-              actualWidth = finalWidth;
-            }
-
-            // ✅ Step 1: Update renderer's local data (this.data)
-            const door = this.data.find((d) => d.id === doorId);
-
-            if (door) {
-              door.width = actualWidth;
-              // Update raw dimensions if they exist
-              if (door._rawDimensions) {
-                door._rawDimensions.d1 = actualWidth;
-              }
-              // Update dimensions array if it exists
-              if (door.dimensions) {
-                door.dimensions[0] = actualWidth;
-              }
-            }
-
-            // ✅ Step 2: Update FloorPlan model (source of truth)
-            if (this.floorPlan) {
-              // Find the opening in FloorPlan model
-              let opening = this.floorPlan.openings.find(
-                (o) => o.id === doorId || (o as any).identifier === doorId
-              );
-
-              // If not found in standalone openings, search in rooms
-              if (!opening) {
-                for (const room of this.floorPlan.rooms) {
-                  opening = room.doors.find(
-                    (d) => d.id === doorId || (d as any).identifier === doorId
-                  );
-                  if (opening) {
-                    break;
-                  }
-
-                  if (!opening) {
-                    opening = room.windows.find(
-                      (w) => w.id === doorId || (w as any).identifier === doorId
-                    );
-                    if (opening) {
-                      console.log('🔍 Found in room windows:', room.name);
-                      break;
-                    }
-                  }
-
-                  if (!opening) {
-                    opening = room.openings.find(
-                      (o) => o.id === doorId || (o as any).identifier === doorId
-                    );
-                    if (opening) {
-                      console.log('🔍 Found in room openings:', room.id);
-                      break;
-                    }
-                  }
-                }
-              }
-
-              // Update the opening's dimensions in FloorPlan model
-              if (opening) {
-                const rawDims = (opening as any)._rawDimensions;
-                if (rawDims) {
-                  rawDims.d1 = actualWidth;
-                }
-              }
-            }
-
-            // ✅ Step 3: Normalize Konva properties to prevent accumulation
-            rect.scaleX(1);
-            rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
-
-            // ✅ Step 4: Emit event for external listeners
-            this.eventBus.emit('opening-resized', {
-              id: doorId,
-              width: actualWidth,
-              door: door,
-            });
-
-            rect.getLayer()?.batchDraw();
-          });
-          this.konvaGroup.getLayer()?.add(this.transformer);
-        }
-      }
-    }
-
-    // Trigger redraw after transformer update
-    this.konvaGroup.getLayer()?.batchDraw();
-  }
+  // 
 
   /**
    * Destroy current transformer

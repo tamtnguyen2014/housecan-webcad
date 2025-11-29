@@ -16,21 +16,8 @@ import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
 import { Category } from '../../../Services';
-import { FurnitureData as TypesFurnitureData } from '../../types/Data';
-
-export interface FurnitureData {
-  id: string;
-  identifier: string;
-  name: string;
-  category: Category;
-  width?: number;
-  height?: number;
-  size?: number;
-  x: number;
-  y: number;
-  transform?: number[];
-  [key: string]: any;
-}
+import { FurnitureData } from '../../types/Data';
+import { MetaData } from '../../types/Data';
 
 export class FurnitureRenderer {
   private konvaGroup: Konva.Group;
@@ -135,6 +122,7 @@ export class FurnitureRenderer {
       emitDuplicateEvent: (eventName, payload) =>
         this.eventBus.emit(eventName, payload),
     });
+    
   }
 
   private setupStairImageLoadListener(): void {
@@ -174,9 +162,7 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    // console.log('[DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
-
-    // Clear transformer before clearing furniture (will be recreated if selected)
+    console.log("this is furniture data:,", this.furniture)
     this.destroyTransformer();
     this.containmentState.clear();
 
@@ -319,7 +305,10 @@ export class FurnitureRenderer {
       default:
         // Only warn if it's not a known category (not opening/door which we already mapped)
         const originalCategoryStr = String(furnitureData.category);
-        if (originalCategoryStr !== 'opening' && originalCategoryStr !== 'door') {
+        if (
+          originalCategoryStr !== 'opening' &&
+          originalCategoryStr !== 'door'
+        ) {
           console.warn(
             `Unknown furniture type: category=${furnitureData.category}, id=${furnitureData.id}`
           );
@@ -686,7 +675,7 @@ export class FurnitureRenderer {
       id: doorId,
       type: 'door',
       width: newLocalWidth / 100,
-      furnitureData: door,
+      data: door,
     });
 
     this.konvaGroup.getLayer()?.batchDraw();
@@ -947,7 +936,7 @@ export class FurnitureRenderer {
       width: furnitureItem.width,
       height: furnitureItem.height,
       size: furnitureItem.size,
-      furnitureData: furnitureItem, // Include full data object
+      data: furnitureItem, // Include full data object
     });
 
     // Batch draw to show the changes
@@ -961,6 +950,7 @@ export class FurnitureRenderer {
     this.eventBus.emit('furniture-selected', {
       id: null,
       type: null,
+      data: null
     });
   }
 
@@ -1100,7 +1090,7 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+        const convertedFurniture: FurnitureData[] = this.furniture.map(
           (f) => ({
             id: f.id,
             identifier: f.identifier,
@@ -1140,7 +1130,7 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
+        const convertedFurniture: FurnitureData[] = this.furniture.map(
           (f) => ({
             id: f.id,
             identifier: f.identifier,
@@ -1189,6 +1179,7 @@ export class FurnitureRenderer {
         id: itemId,
         x: newX,
         y: newY,
+        data: furnitureData
       });
       this.detectFurnitureContainment(group, furnitureData);
     }
@@ -1221,15 +1212,16 @@ export class FurnitureRenderer {
       // Stair context menu
       this.eventBus.emit('stair-context-menu', {
         stairId: itemId,
-        stairData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
+
       });
     } else if (itemType === 'door') {
       // Door context menu - emit opening-context-menu for consistency with OpeningRenderer
       this.eventBus.emit('opening-context-menu', {
         openingId: itemId,
-        openingData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
       });
@@ -1238,7 +1230,7 @@ export class FurnitureRenderer {
       this.eventBus.emit('furniture-context-menu', {
         id: itemId,
         type: itemType,
-        furnitureData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
       });

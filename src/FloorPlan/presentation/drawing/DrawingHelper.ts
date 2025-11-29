@@ -10,17 +10,17 @@ import { WallData } from '../../domain/models/RoomElements';
 import { Category } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
 import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
-import { 
-  StructureKey, 
-  FittingKey, 
-  ShapeType, 
-  WindowKey, 
+import {
+  StructureKey,
+  FittingKey,
+  ShapeType,
+  WindowKey,
   VentilationEquipmentKey,
   StairKey,
   EquipmentKey,
   ElectricalKey,
   RoomKey,
-  ObjectType
+  ObjectType,
 } from '../../../Services/DataTypes/Category';
 import { Point2D } from '../../utils/MathUtils';
 import { DragConfig } from './DragDrawingHelper';
@@ -918,7 +918,7 @@ export function addFacilityGroup(
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
     const localUrl = getLocalImageUrl(id, category);
     const urlToTry = localUrl && localUrl !== imagePath ? localUrl : imagePath;
-    
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -1541,10 +1541,13 @@ function convertToPillarDataFromPoint(
 /**
  * Helper function chung để kiểm tra id có thuộc enum không
  */
-function isKeyInEnum(id: string | number, enumObject: Record<string, number | string>): boolean {
+function isKeyInEnum(
+  id: string | number,
+  enumObject: Record<string, number | string>
+): boolean {
   const idNum = typeof id === 'string' ? parseInt(id, 10) : id;
   if (isNaN(idNum)) return false;
-  
+
   // Kiểm tra xem id có nằm trong các giá trị của enum không
   return Object.values(enumObject).includes(idNum);
 }
@@ -1661,64 +1664,108 @@ export function createGroup(options: {
   if (categoryStr === 'opening' || categoryStr === 'door') {
     mappedCategory = Category.FITTING;
   }
-  
+
   // Kiểm tra FITTING bằng cả category và id (FittingKey)
   if (mappedCategory === Category.FITTING || isFittingKey(id)) {
-    console.log('[FACILITY] createGroup: FITTING', { category, mappedCategory, id, isFittingKey: isFittingKey(id) });
+    console.log('[FACILITY] createGroup: FITTING', {
+      category,
+      mappedCategory,
+      id,
+      isFittingKey: isFittingKey(id),
+    });
     return addFittingGroup(group, options);
-  } 
+  }
   // Kiểm tra STRUCTURE (WALL/PILLAR)
-  else if (id === StructureKey.WALL || String(id) === String(StructureKey.WALL) || 
-           id === StructureKey.PILLAR || String(id) === String(StructureKey.PILLAR)) {
+  else if (
+    id === StructureKey.WALL ||
+    String(id) === String(StructureKey.WALL) ||
+    id === StructureKey.PILLAR ||
+    String(id) === String(StructureKey.PILLAR)
+  ) {
     console.log('[FACILITY] createGroup: STRUCTURE', { id });
     group.setAttr('name', 'wall-group');
     return createWallGroup(group, options);
   }
   // Kiểm tra SHAPE bằng cả category và id (ShapeType)
   else if (category === Category.SHAPE || isShapeType(id)) {
-    console.log('[FACILITY] createGroup: SHAPE', { category, id, isShapeType: isShapeType(id) });
+    console.log('[FACILITY] createGroup: SHAPE', {
+      category,
+      id,
+      isShapeType: isShapeType(id),
+    });
     group.setAttr('name', 'shape-group');
     return addFacilityGroup(group, options); // Hoặc createShapeGroup nếu có
   }
   // Kiểm tra WINDOW bằng cả category và id (WindowKey)
   else if (category === Category.WINDOW || isWindowKey(id)) {
-    console.log('[FACILITY] createGroup: WINDOW', { category, id, isWindowKey: isWindowKey(id) });
+    console.log('[FACILITY] createGroup: WINDOW', {
+      category,
+      id,
+      isWindowKey: isWindowKey(id),
+    });
     group.setAttr('name', 'window-group');
     return addFacilityGroup(group, options); // Hoặc createWindowGroup nếu có
   }
   // Kiểm tra VENTILATION_EQUIPMENT bằng cả category và id (VentilationEquipmentKey)
-  else if (category === Category.VENTILATION_EQUIPMENT || isVentilationEquipmentKey(id)) {
-    console.log('[FACILITY] createGroup: VENTILATION_EQUIPMENT', { category, id, isVentilationEquipmentKey: isVentilationEquipmentKey(id) });
+  else if (
+    category === Category.VENTILATION_EQUIPMENT ||
+    isVentilationEquipmentKey(id)
+  ) {
+    console.log('[FACILITY] createGroup: VENTILATION_EQUIPMENT', {
+      category,
+      id,
+      isVentilationEquipmentKey: isVentilationEquipmentKey(id),
+    });
     group.setAttr('name', 'ventilation-equipment-group');
     return addFacilityGroup(group, options); // Hoặc createVentilationEquipmentGroup nếu có
   }
   // Kiểm tra STAIR bằng cả category và id (StairKey)
   else if (category === Category.STAIR || isStairKey(id)) {
-    console.log('[FACILITY] createGroup: STAIR', { category, id, isStairKey: isStairKey(id) });
+    console.log('[FACILITY] createGroup: STAIR', {
+      category,
+      id,
+      isStairKey: isStairKey(id),
+    });
     group.setAttr('name', 'stair-group');
     return addFacilityGroup(group, options); // Hoặc createStairGroup nếu có
   }
   // Kiểm tra EQUIPMENT bằng cả category và id (EquipmentKey)
   else if (category === Category.EQUIPMENT || isEquipmentKey(id)) {
-    console.log('[FACILITY] createGroup: EQUIPMENT', { category, id, isEquipmentKey: isEquipmentKey(id) });
+    console.log('[FACILITY] createGroup: EQUIPMENT', {
+      category,
+      id,
+      isEquipmentKey: isEquipmentKey(id),
+    });
     group.setAttr('name', 'equipment-group');
     return addFacilityGroup(group, options); // Hoặc createEquipmentGroup nếu có
   }
   // Kiểm tra ELECTRICAL bằng cả category và id (ElectricalKey)
   else if (category === Category.ELECTRICAL || isElectricalKey(id)) {
-    console.log('[FACILITY] createGroup: ELECTRICAL', { category, id, isElectricalKey: isElectricalKey(id) });
+    console.log('[FACILITY] createGroup: ELECTRICAL', {
+      category,
+      id,
+      isElectricalKey: isElectricalKey(id),
+    });
     group.setAttr('name', 'electrical-group');
     return addFacilityGroup(group, options); // Hoặc createElectricalGroup nếu có
   }
   // Kiểm tra ROOM bằng cả category và id (RoomKey)
   else if (category === Category.ROOM || isRoomKey(id)) {
-    console.log('[FACILITY] createGroup: ROOM', { category, id, isRoomKey: isRoomKey(id) });
+    console.log('[FACILITY] createGroup: ROOM', {
+      category,
+      id,
+      isRoomKey: isRoomKey(id),
+    });
     group.setAttr('name', 'room-group');
     return addFacilityGroup(group, options); // Hoặc createRoomGroup nếu có
   }
   // Kiểm tra OBJECT bằng cả category và id (ObjectType)
   else if (category === Category.OBJECT || isObjectType(id)) {
-    console.log('[FACILITY] createGroup: OBJECT', { category, id, isObjectType: isObjectType(id) });
+    console.log('[FACILITY] createGroup: OBJECT', {
+      category,
+      id,
+      isObjectType: isObjectType(id),
+    });
     group.setAttr('name', 'object-group');
     return addFacilityGroup(group, options); // Hoặc createObjectGroup nếu có
   }
@@ -1726,5 +1773,5 @@ export function createGroup(options: {
   else {
     console.log('[FACILITY] createGroup: DEFAULT FACILITY', { category, id });
     return addFacilityGroup(group, options);
-  } 
+  }
 }

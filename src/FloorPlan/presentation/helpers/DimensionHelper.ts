@@ -148,7 +148,7 @@ export class DimensionHelper {
         ) as Konva.Group;
         this.roomGroup = this.floorPlanGroup.findOne(
           '.roomGroup'
-        ) as Konva.Group;       
+        ) as Konva.Group;
       }
     }
   }

@@ -13,6 +13,7 @@ import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
+import { FloorPlanData } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -49,52 +50,10 @@ import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
 import { ShapeRenderer } from './renderers/ShapeRenderer';
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../types/ShapeData';
+import { FurnitureData } from '../types/Data';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
-
-interface FloorData {
-  transform: number[];
-  [key: string]: unknown;
-}
-
-interface RawWall {
-  id: string;
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawDoor {
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawWindow {
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawFurniture {
-  transform: unknown;
-  dimensions: number[];
-  category?: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-interface FloorPlanData {
-  rooms: RoomData[];
-  walls?: RawWall[];
-  doors?: RawDoor[];
-  windows?: RawWindow[];
-  openings?: RawOpening[];
-  objects?: RawFurniture[];
-  furniture?: any[]; // Furniture (stairs, etc.)
-  floors?: FloorData[];
-  [key: string]: unknown;
-}
 
 interface Groups {
   rooms: Konva.Group;
@@ -150,7 +109,8 @@ export class FloorPlanViewer {
   private roomDrawHelper: RoomDrawHelper | null = null;
   private doorHelper: any = null; // PlaceableDrawingHelper for doors
   private selectedElementId: string | null = null;
-  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null = null;
+  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null =
+    null;
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeRenderer: ShapeRenderer | null = null;
@@ -218,7 +178,6 @@ export class FloorPlanViewer {
       scaleY: -this.scale,
     });
 
-
     this.aiDetectGroup = new Konva.Group({ name: 'aiDetectGroup' });
 
     // Create sub-groups
@@ -264,12 +223,13 @@ export class FloorPlanViewer {
     this.setupWheelEvent();
     this.setupTransformEvent();
     // Add by Long
-    this.groups.shapes = new Konva.Group({ name: 'shapesGroup', listening: true });
+    this.groups.shapes = new Konva.Group({
+      name: 'shapesGroup',
+      listening: true,
+    });
     this.floorPlanGroup.add(this.groups.shapes);
     // End add
-
   }
-
 
   private setupWheelEvent(): void {
     this.stage?.on('wheel', (e) => {
@@ -357,14 +317,8 @@ export class FloorPlanViewer {
   updateData(newData: FloorPlanData): void {
     // Add by Long
     this.data = newData;
-    // End add
-    // console.log('🔄 [UPDATE DATA]')
-    // console.log('  Rooms count:', newData.rooms.length)
-    // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
-
-    // Clear all existing shapes from their groups
+    
     Object.values(this.groups).forEach((group) => {
-      // console.log(`  Clearing group: ${group.name()}, children: ${group.children.length}`)
       group.destroyChildren();
     });
 
@@ -450,45 +404,8 @@ export class FloorPlanViewer {
       }
     }
 
-    // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
-
-    // Render openings (doors, windows)
-    // console.log('🚪 FloorPlanViewer: Checking openings data:', {
-    //   hasOpenings: !!(this.data.openings),
-    //   openingsLength: this.data.openings?.length || 0,
-    //   openings: this.data.openings
-    // })
-    // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
-
-    // if (this.data.openings && this.data.openings.length > 0) {
-    //   if (!this.openingRenderer) {
-    //     // Chỉ tạo OpeningRenderer lần đầu
-    //     this.openingRenderer = new OpeningRenderer(
-    //       this.data.openings,
-    //       this.groups.openings,
-    //       this.eventBus,
-    //       this.scale,
-    //       this.floorPlan || null
-    //     );
-    //     this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
-    //     this.openingRenderer.drawAll();
-    //   } else {
-    //     // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
-    //     if (this.floorPlan && this.data) {
-    //       const flattenedData =
-    //         this.floorPlan.getFlattenedActiveElementsForViewer();
-    //       this.data.openings = flattenedData.openings;
-    //       this.openingRenderer.updateData(this.data.openings);
-    //     }
-    //     // Nếu đã có OpeningRenderer, chỉ render door mới
-    //     // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
-    //     this.openingRenderer.drawAll();
-    //   }
-    // }
-
-    // Initialize furniture renderer for stairs
-    if (!this.furnitureRenderer) {
     
+    if (!this.furnitureRenderer) {
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
         this.eventBus,
@@ -499,10 +416,8 @@ export class FloorPlanViewer {
         // End of Add 09/11/2025
       );
     }
-    // console.log('this.data.furniture', this.data.furniture);
-    // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
-    const furnitureToRender = this.data.furniture || [];
-    // console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
+    
+    const furnitureToRender: FurnitureData[] = this.data.furniture || [];
 
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
       this.furnitureRenderer?.updateFurniture(furnitureToRender);
@@ -519,10 +434,6 @@ export class FloorPlanViewer {
     }
     // End add
 
-    // ===== THAY ĐỔI: Khởi tạo WallRenderer và load walls từ JSON =====
-    // Debug: Kiểm tra data.walls
-    // console.log('FloorPlanViewer: this.data.walls:', this.data.walls);
-    // console.log('FloorPlanViewer: this.data.walls?.length:', this.data.walls?.length);
 
     // Khởi tạo WallRenderer nếu chưa có và có walls trong data
     if (this.data.walls && this.data.walls.length > 0) {
@@ -630,13 +541,11 @@ export class FloorPlanViewer {
         // }, 1000);
       }
 
-      
-    
       // Update shape data if needed
       if (this.floorPlan?.shapes) {
         this.shapeRenderer.updateData(this.floorPlan.shapes);
       }
-    
+
       // Draw shapes
       this.shapeRenderer.drawAll();
     }
@@ -1025,7 +934,7 @@ export class FloorPlanViewer {
     if (!roomItem) return;
     // ✅ Truyền roomItem trực tiếp (function sẽ tự xử lý cả roomItem và roomType)
     // const roomType = TypeUtils.convertItemToType(roomItem); // Không cần convert nữa
-    
+
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error('Cannot initialize room drawing: stage/layers not ready');
       return;
@@ -1490,7 +1399,7 @@ export class FloorPlanViewer {
     }
 
     console.log('[enableShapeDrawing] Enable shape drawing', shapeType);
-  
+
     if (!shapeType) {
       console.log('[enableShapeDrawing] Disable shape drawing');
       // Disable shape drawing và restore các settings
@@ -1499,26 +1408,26 @@ export class FloorPlanViewer {
       if (this.shapeRenderer) {
         this.shapeRenderer.setShapesListening(true);
       }
-      
+
       // Re-enable stage dragging
       if (this.stage) {
         this.stage.draggable(true);
       }
-      
+
       // Re-enable room dragging
       this.roomRenderer?.enableRoomDragging();
-      
+
       // Clear selection
       this.selectedElementType = null;
-      
+
       return;
     }
-  
+
     // Disable other drawing modes (chỉ khi enable shape drawing)
     this.disableRoomDrawing();
     // this.disableEquipmentDrawing();
     this.roomRenderer?.disableRoomDragging();
-  
+
     // Lazy initialize shape helper
     if (!this.shapeHelper) {
       this.shapeHelper = new ShapeDrawingHelper(
@@ -1530,29 +1439,29 @@ export class FloorPlanViewer {
       );
     }
 
-     // Disable listening cho shapes khi đang ở chế độ vẽ
+    // Disable listening cho shapes khi đang ở chế độ vẽ
     if (this.shapeRenderer) {
       this.shapeRenderer.setShapesListening(false);
     }
-    
+
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
       this.eventBus.on('shape-drawn', (payload: any) => {
         this.handleShapeDrawn(payload.shapeData);
       });
     }
-  
+
     // Configure and enable shape drawing
     const config = {
       type: shapeType,
       stroke: '#1976d2',
       strokeWidth: 0.05,
-      fill: 'transparent'
+      fill: 'transparent',
     };
-  
+
     this.shapeHelper.enable(config);
     this.selectedElementType = 'shape';
-  
+
     // Disable stage dragging when drawing
     this.stage.draggable(false);
   }
@@ -1563,29 +1472,28 @@ export class FloorPlanViewer {
       console.warn('FloorPlan not initialized');
       return;
     }
-  
+
     // Add shape to floor plan data
     if (!this.floorPlan.shapes) {
       this.floorPlan.shapes = [];
     }
     this.floorPlan.shapes.push(shapeData);
-  
+
     // Emit event for React component
-    this.eventBus.emit('shape-created', { 
+    this.eventBus.emit('shape-created', {
       shape: shapeData,
-      floorPlan: this.floorPlan 
+      floorPlan: this.floorPlan,
     });
-  
+
     // Re-render với isUpdate=true để không gọi fitToScreen
     this.render(true);
-    
+
     // Hoặc chỉ update shape renderer thay vì render toàn bộ
     if (this.shapeRenderer) {
       this.shapeRenderer.updateData(this.floorPlan.shapes);
       this.shapeRenderer.drawAll();
     }
   }
-
 
   /**
    * Setup event listeners for element selection
@@ -1681,7 +1589,7 @@ export class FloorPlanViewer {
   }
 
   // ========== HELPER METHODS (cho RoomHandler) ==========
-  
+
   /**
    * Get rooms group (Konva.Group) - dùng cho RoomHandler
    */

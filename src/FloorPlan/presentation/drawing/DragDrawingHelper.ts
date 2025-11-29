@@ -23,7 +23,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
   enable(config: DragConfig): void {
     this.isEnabled = true;
     this.config = config;
-
+    
     this.setCursor('crosshair');
     this.setupListeners();
   }
@@ -137,6 +137,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     if (!this.config) return;
 
     const elementData = this.config.createDataCallback({ startPos, endPos });
+    
     this.eventBus.emit(this.config.eventName, {
       element: elementData,
       elementType: this.config,
