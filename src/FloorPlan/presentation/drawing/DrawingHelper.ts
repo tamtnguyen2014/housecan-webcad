@@ -26,6 +26,7 @@ import { Point2D } from '../../utils/MathUtils';
 import { DragConfig } from './DragDrawingHelper';
 import { PointConfig } from './PointDrawingHelper';
 import { DrawMode } from '../helpers/RoomDrawHelper';
+import { MetaData } from '../../types/Data';
 // SVG parsing types
 export interface SVGViewBoxData {
   x: number;
@@ -1232,11 +1233,59 @@ function updateWallGeometry(group: Konva.Group): void {
   });
 }
 // ========= CONFIG FACTORIES =========
-
+function getCurrentTimestampWithOffset(): string {
+    const now = new Date();
+  
+    const pad = (num: number, size: number = 2) =>
+      num.toString().padStart(size, '0');
+  
+    const year = now.getFullYear();
+    const month = pad(now.getMonth() + 1);
+    const day = pad(now.getDate());
+    const hours = pad(now.getHours());
+    const minutes = pad(now.getMinutes());
+    const seconds = pad(now.getSeconds());
+    // JS only has milliseconds (3 digits). We pad with '000' to simulate microseconds (6 digits) as requested.
+    const ms = pad(now.getMilliseconds(), 3) + '000';
+  
+    // Calculate timezone offset (e.g., -540 minutes for +09:00)
+    const timezoneOffsetMin = now.getTimezoneOffset();
+    const offsetSign = timezoneOffsetMin > 0 ? '-' : '+';
+    const absOffset = Math.abs(timezoneOffsetMin);
+    const offsetHours = pad(Math.floor(absOffset / 60));
+    const offsetMinutes = pad(absOffset % 60);
+  
+    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${ms}${offsetSign}${offsetHours}:${offsetMinutes}`;
+  }
+  
+  export function initMetaData(id: string): MetaData {
+    const currentTime = getCurrentTimestampWithOffset();
+  
+    return {
+      id: id,
+      created_at: currentTime,
+      updated_at: currentTime,
+      created_by: null,
+      updated_by: null,
+      deleted_at: null,
+      client_id: 2,
+      project_room_id: 40,
+      project_drawing2ds_id: null,
+      type: 'existing',
+      category_spec_master_id: null,
+      element_master_id: null,
+      specs_id: null,
+      room_specs_id: null,
+      object_type: null,
+      project: 8,
+      location: 64,
+    } as MetaData; 
+  }
 export function createFacilityConfig(facilityType: FacilityType) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
+  
   return {
     id: facilityType.id,
     category: facilityType.category,
@@ -1258,6 +1307,7 @@ export function createFacilityConfig(facilityType: FacilityType) {
       transform: new (THREE as any).Matrix4()
         .setPosition(pos.x, 0, pos.y)
         .toArray(),
+      meta: initMetaData(facilityType.id),
     }),
   };
 }

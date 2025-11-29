@@ -6,6 +6,7 @@
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
 import { Point } from '../../types';
+import { MetaData } from '../../types/Data';
 
 export abstract class BaseDrawingHelper {
   protected stage: Konva.Stage;
@@ -78,7 +79,7 @@ export abstract class BaseDrawingHelper {
     e.evt.stopPropagation();
     e.evt.preventDefault();
   }
-
+  
   /**
    * Abstract methods - implement by subclasses
    */

@@ -162,7 +162,7 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    console.log("this is furniture data:,", this.furniture)
+    
     this.destroyTransformer();
     this.containmentState.clear();
 

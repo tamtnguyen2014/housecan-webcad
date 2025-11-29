@@ -7,7 +7,7 @@ export interface JsonData {
 
 // New format interface for the array-based data structure
 export interface NewFormatItem {
-  id: number;
+  id: string;
   created_at: string;
   updated_at: string;
   created_by: number | null;
@@ -65,7 +65,7 @@ export interface Delta {
 }
 
 export interface MetaData {
-  id: number;
+  id: string;
   created_at: string;
   updated_at: string;
   created_by: number | null;

@@ -1446,6 +1446,7 @@ export class FloorPlanViewer {
 
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
+      
       this.eventBus.on('shape-drawn', (payload: any) => {
         this.handleShapeDrawn(payload.shapeData);
       });
