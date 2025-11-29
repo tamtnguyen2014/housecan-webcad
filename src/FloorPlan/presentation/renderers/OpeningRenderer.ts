@@ -545,7 +545,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
             const doorId = doorGroup.id();
 
-            // ✅ VALIDATION: Check if door still exists in data
+            // VALIDATION: Check if door still exists in data
             const doorInData = this.data.find((d) => d.id === doorId);
             if (!doorInData) {
               return;
@@ -565,7 +565,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               actualWidth = finalWidth;
             }
 
-            // ✅ Step 1: Update renderer's local data (this.data)
+            // Step 1: Update renderer's local data (this.data)
             const door = this.data.find((d) => d.id === doorId);
 
             if (door) {
@@ -580,7 +580,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               }
             }
 
-            // ✅ Step 2: Update FloorPlan model (source of truth)
+            // Step 2: Update FloorPlan model (source of truth)
             if (this.floorPlan) {
               // Find the opening in FloorPlan model
               let opening = this.floorPlan.openings.find(
@@ -628,11 +628,11 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               }
             }
 
-            // ✅ Step 3: Normalize Konva properties to prevent accumulation
+            // Step 3: Normalize Konva properties to prevent accumulation
             rect.scaleX(1);
             rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
 
-            // ✅ Step 4: Emit event for external listeners
+            // Step 4: Emit event for external listeners
             this.eventBus.emit('opening-resized', {
               id: doorId,
               width: actualWidth,

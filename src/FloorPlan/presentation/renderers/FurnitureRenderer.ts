@@ -996,21 +996,15 @@ export class FurnitureRenderer {
       ) as Konva.Rect;
 
       if (imageToResize) {
-        // IMPORTANT: Get original dimensions from data, not from scaled image
-        // The image might already be scaled by the transformer, so we need to use
-        // the original data from furnitureItem
-        // Nếu furnitureItem.width/height không có hoặc = 0, lấy từ image
-        // Nhưng cần đảm bảo lấy đúng kích thước gốc (chưa bị scale bởi transformer)
+        // Get original dimensions from data, not from scaled image
         const imageWidth = imageToResize.width();
         const imageHeight = imageToResize.height();
         const imageScaleX = imageToResize.scaleX();
         const imageScaleY = imageToResize.scaleY();
         
-        // Lấy kích thước gốc của image (nếu đã bị scale, chia lại)
         const originalImageWidth = imageWidth / Math.abs(imageScaleX || 1);
         const originalImageHeight = imageHeight / Math.abs(imageScaleY || 1);
         
-        // Ưu tiên lấy từ furnitureItem, nếu không có thì lấy từ image gốc
         const originalLocalWidth = furnitureItem.width && furnitureItem.width > 0 
           ? furnitureItem.width 
           : originalImageWidth;
@@ -1018,41 +1012,17 @@ export class FurnitureRenderer {
           ? furnitureItem.height 
           : originalImageHeight;
 
-        // Calculate new local dimensions (apply transformer scale only)
         const newLocalWidth = originalLocalWidth * transformerScaleX;
         const newLocalHeight = originalLocalHeight * transformerScaleY;
 
-        console.log('[STAIR RESIZE]', {
-          furnitureItemWidth: furnitureItem.width,
-          furnitureItemHeight: furnitureItem.height,
-          imageWidth,
-          imageHeight,
-          imageScaleX,
-          imageScaleY,
-          originalImageWidth,
-          originalImageHeight,
-          originalLocalWidth,
-          originalLocalHeight,
-          transformerScaleX,
-          transformerScaleY,
-          newLocalWidth,
-          newLocalHeight,
-          isStairImage: !!stairImage,
-          isFacilityImage: !!facilityImage,
-        });
-
-        // Update data (store in local coordinates)
         furnitureItem.width = newLocalWidth;
         furnitureItem.height = newLocalHeight;
 
-        // Reset image scale to 1 before updating dimensions to avoid double scaling
         imageToResize.scaleX(1);
         imageToResize.scaleY(1);
-        // Update shapes in local coordinate space
         imageToResize.width(newLocalWidth);
         imageToResize.height(newLocalHeight);
         
-        // Nếu là facility-image, cập nhật lại vị trí để giữ center
         if (facilityImage && !stairImage) {
           imageToResize.x(-newLocalWidth / 2);
           imageToResize.y(-newLocalHeight / 2);
@@ -1125,50 +1095,23 @@ export class FurnitureRenderer {
           }
         }
       } else if (facilityImage) {
-        // Xử lý resize cho các hình ảnh thông thường (equipment, electrical, object, door/fitting với image)
-        // IMPORTANT: Get original dimensions from data, not from scaled image
-        // The image might already be scaled by the transformer, so we need to use
-        // the original data from furnitureItem
-        // Lấy từ furnitureItem.width/height trước, nếu không có thì mới lấy từ image
-        // Điều này đảm bảo khi drawAll() được gọi lại, nó sử dụng kích thước mới
+        // Resize for regular images (equipment, electrical, object, door/fitting with image)
+        // Get original dimensions from data, not from scaled image
         const originalLocalWidth = furnitureItem.width || facilityImage.width();
         const originalLocalHeight = furnitureItem.height || facilityImage.height();
 
-        // Calculate new local dimensions (apply transformer scale only)
         const newLocalWidth = originalLocalWidth * transformerScaleX;
         const newLocalHeight = originalLocalHeight * transformerScaleY;
 
-        console.log('🖼️ [IMAGE RESIZE]', {
-          furnitureType,
-          originalLocalWidth,
-          originalLocalHeight,
-          newLocalWidth,
-          newLocalHeight,
-          oldDataWidth: furnitureItem.width,
-          oldDataHeight: furnitureItem.height,
-          transformerScaleX,
-          transformerScaleY,
-        });
-
-        // Update data (store in local coordinates) - Cập nhật vào furnitureItem để drawAll() sử dụng
         furnitureItem.width = newLocalWidth;
         furnitureItem.height = newLocalHeight;
 
-        // Reset image scale to 1 before updating dimensions to avoid double scaling
         facilityImage.scaleX(1);
         facilityImage.scaleY(1);
-        // Update shapes in local coordinate space
         facilityImage.width(newLocalWidth);
         facilityImage.height(newLocalHeight);
-        
-        // Cập nhật lại vị trí để giữ center
         facilityImage.x(-newLocalWidth / 2);
         facilityImage.y(-newLocalHeight / 2);
-
-        console.log('🖼️ [IMAGE RESIZE] Updated data', {
-          newDataWidth: furnitureItem.width,
-          newDataHeight: furnitureItem.height,
-        });
       }
     }
 
@@ -1176,47 +1119,21 @@ export class FurnitureRenderer {
     group.scaleX(baseScaleX);
     group.scaleY(-baseScaleY); // Negative for Y to maintain coordinate system
 
-    // Emit event to notify that furniture was resized
-    // Include the updated furniture data so FloorPlanViewer can update its source data
-    // Convert từ pixels (local coordinates) sang meters cho stair và các furniture khác
-    // furnitureItem.width và furnitureItem.height đang ở đơn vị pixels (local coordinates)
-    // Nhưng stair.width và stair.height trong FloorPlan model ở đơn vị meters
-    // Conversion: meters = pixels / 100 (vì scale = 100, nên 1 meter = 100 pixels)
-    // LUÔN convert từ pixels sang meters, không phụ thuộc vào giá trị
+    // Convert from pixels (local coordinates) to meters for FloorPlan model
+    // Conversion: meters = pixels / 100 (scale = 100, so 1 meter = 100 pixels)
     const widthInMeters = furnitureItem.width ? furnitureItem.width / 100 : undefined;
     const heightInMeters = furnitureItem.height ? furnitureItem.height / 100 : undefined;
-    
-    console.log('[FURNITURE RESIZE] Emitting event:', {
-      furnitureId,
-      furnitureType,
-      widthPixels: furnitureItem.width,
-      heightPixels: furnitureItem.height,
-      widthMeters: widthInMeters,
-      heightMeters: heightInMeters,
-    });
     
     this.eventBus.emit('furniture-resized', {
       id: furnitureId,
       type: furnitureType,
-      width: widthInMeters, // Convert sang meters
-      height: heightInMeters, // Convert sang meters
+      width: widthInMeters,
+      height: heightInMeters,
       size: furnitureItem.size,
-      furnitureData: furnitureItem, // Include full data object (vẫn giữ pixels cho renderer)
+      furnitureData: furnitureItem,
     });
 
-    // Batch draw to show the changes (chỉ vẽ lại ảnh đã resize, không vẽ lại toàn bộ)
     this.konvaGroup.getLayer()?.batchDraw();
-    
-    console.log('[FURNITURE RESIZE] Resized image directly:', {
-      furnitureId,
-      furnitureType,
-      width: furnitureItem.width,
-      height: furnitureItem.height,
-      // Verify data is saved correctly
-      furnitureItemInArray: this.furniture.find(
-        (f) => (f.identifier || f.id) === furnitureId
-      ),
-    });
   }
 
   /**

@@ -969,7 +969,20 @@ export function addFacilityGroup(
   if (imagePath) {
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
     const localUrl = getLocalImageUrl(id, category);
-    const urlToTry = localUrl && localUrl !== imagePath ? localUrl : imagePath;
+    
+    // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
+    const isDefaultPath = imagePath.includes('default.svg') || 
+                          (category === Category.WINDOW && imagePath.includes('fittings/')) ||
+                          (category === Category.FITTING && imagePath.includes('windows/'));
+    
+    const urlToTry = (localUrl && (isDefaultPath || localUrl !== imagePath)) ? localUrl : imagePath;
+    
+    if (isDefaultPath && localUrl) {
+      console.log(`[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`, {
+        oldPath: imagePath,
+        newPath: localUrl,
+      });
+    }
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -1913,7 +1926,20 @@ export function createGroup(options: {
       category,
       id,
       isWindowKey: isWindowKey(id),
+      imagePath: options.imagePath,
     });
+    
+    // Nếu không có imagePath, lấy từ menu
+    if (!options.imagePath && id) {
+      const menuImagePath = getLocalImageUrl(id, Category.WINDOW);
+      if (menuImagePath) {
+        options.imagePath = menuImagePath;
+        console.log(`[FACILITY] Using imagePath from menu for window ${id}:`, menuImagePath);
+      } else {
+        console.warn(`[FACILITY] No imagePath found in menu for window ${id}`);
+      }
+    }
+    
     group.setAttr('name', 'window-group');
     return addFacilityGroup(group, options); // Hoặc createWindowGroup nếu có
   }

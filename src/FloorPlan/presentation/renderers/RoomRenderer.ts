@@ -834,7 +834,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         console.log('[ROOM TRANSFORMER] Checking RoomEntities:', roomEntities.map(re => re.identifier));
         const roomEntity = roomEntities.find((re) => re.identifier === roomId);
         if (roomEntity) {
-          console.log('[ROOM TRANSFORMER] ✅ Room is RoomEntity (flow mới), RoomHandler will handle transformer. Skipping RoomRenderer transformer.');
+          console.log('[ROOM TRANSFORMER] Room is RoomEntity (flow mới), RoomHandler will handle transformer. Skipping RoomRenderer transformer.');
           return; // RoomHandler sẽ xử lý transformer cho RoomEntity
         } else {
           console.log('[ROOM TRANSFORMER] Room is NOT RoomEntity, checking RoomRenderer.data');
@@ -844,10 +844,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       // Chỉ xử lý transformer cho rooms cũ (RoomData - flow cũ)
       const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
       if (!roomData) {
-        console.log('[ROOM TRANSFORMER] ❌ Room not found in RoomRenderer.data, skipping transformer');
+        console.log('[ROOM TRANSFORMER] Room not found in RoomRenderer.data, skipping transformer');
         return;
       }
-      console.log('[ROOM TRANSFORMER] ✅ Room found in RoomRenderer.data, creating transformer');
+      console.log('[ROOM TRANSFORMER] Room found in RoomRenderer.data, creating transformer');
       
       const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
       if (konvaGroup) {
