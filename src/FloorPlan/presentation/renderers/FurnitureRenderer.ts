@@ -29,6 +29,7 @@ export interface FurnitureData {
   x: number;
   y: number;
   transform?: number[];
+  rotate?: number; // Góc quay ban đầu, mặc định = 0
   [key: string]: any;
 }
 
@@ -253,13 +254,18 @@ export class FurnitureRenderer {
     // Add 09/11/2025
     const transform = (furnitureData.transform ?? []) as number[];
     let rotationDeg = 0;
+    
+    // Ưu tiên tính từ transform matrix (source of truth) vì nó luôn sync với rotation thực tế
     if (transform.length === 16) {
-      const rotationRad = Math.atan2(transform[8], transform[10]); // giống trong ArchitecturalElement.rotate()
+      const rotationRad = Math.atan2(transform[8], transform[10]);
       rotationDeg = (rotationRad * 180) / Math.PI;
     } else if (transform instanceof THREE.Matrix4) {
       const elements = transform.elements;
       const rotationRad = Math.atan2(elements[8], elements[10]);
       rotationDeg = (rotationRad * 180) / Math.PI;
+    } else if (furnitureData.rotate !== undefined && furnitureData.rotate !== null) {
+      // Fallback: sử dụng rotate từ furnitureData nếu transform không có
+      rotationDeg = furnitureData.rotate;
     }
     // End Add 09/11/2025
     // Create group based on type
@@ -281,6 +287,7 @@ export class FurnitureRenderer {
       id: furnitureData.id,
       type: furnitureData.type,
       category: furnitureData.category,
+      rotate: furnitureData.rotate ?? 0,
       width: furnitureData.width,
       height: furnitureData.height,
       hasWidth: furnitureData.width !== undefined && furnitureData.width !== null,
@@ -296,10 +303,12 @@ export class FurnitureRenderer {
       identifier: furnitureData.identifier,
       width: furnitureData.width ?? 0, // Use width from data (0 will use image dimensions as fallback)
       height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
+      rotate: furnitureData.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
-    console.log('[DRAW FURNITURE] createGroup called with width/height:', {
+    console.log('[DRAW FURNITURE] createGroup called with width/height/rotate:', {
       width: furnitureData.width ?? 0,
       height: furnitureData.height ?? 0,
+      rotate: furnitureData.rotate ?? 0,
     });
     console.log('group in drawFurnitureItem', group);
     if (!rotationDeg) {
@@ -321,10 +330,24 @@ export class FurnitureRenderer {
         this.applyRotation(group, rotationDeg, 'wall');
         break;
       case Category.VENTILATION_EQUIPMENT:
+        // Apply rotation for ventilation equipment (similar to stair)
+        this.applyRotation(group, rotationDeg, 'ventilation_equipment');
+        break;
       case Category.EQUIPMENT:
+        // Apply rotation for equipment (similar to stair)
+        this.applyRotation(group, rotationDeg, 'equipment');
+        break;
       case Category.ELECTRICAL:
+        // Apply rotation for electrical (similar to stair)
+        this.applyRotation(group, rotationDeg, 'electrical');
+        break;
       case Category.OBJECT:
-        // These categories don't need special rotation, use default (no rotation applied)
+        // Apply rotation for object (similar to stair)
+        this.applyRotation(group, rotationDeg, 'object');
+        break;
+      case Category.SHAPE:
+        // Apply rotation for shape (similar to stair)
+        this.applyRotation(group, rotationDeg, 'shape');
         break;
       // case furnitureData.id?.toString().startsWith(Category.bim):
       //   this.applyRotation(group, rotationDeg, 'bim');
@@ -348,7 +371,7 @@ export class FurnitureRenderer {
     }
 
     // Set common attributes - same as room (no dragDistance, use Konva default ~3px)
-    // QUAN TRỌNG: Sử dụng identifier làm id của group để updateTransformer có thể tìm thấy
+    // Sử dụng identifier làm id của group để updateTransformer có thể tìm thấy
     // identifier là unique ID (ví dụ: 10083_1764403091128_2wv077ii0), còn id là id từ menu (ví dụ: 10083)
     const groupId = itemIdentifier || itemId;
     group.setAttrs({
@@ -408,8 +431,17 @@ export class FurnitureRenderer {
           // group.offsetX(centerX);
           // group.offsetY(centerY);
         }
+      } else if (type === 'ventilation_equipment' || type === 'equipment' || 
+                 type === 'electrical' || type === 'object' || type === 'shape' ||
+                 type === 'wall') {
+        // For these categories, apply rotation similar to stair
+        // They use image-based rendering, so rotation can be applied directly to the group
+        // No special rect handling needed
       }
-      group.rotation(rotationDeg);
+      // Konva sử dụng góc quay theo chiều kim đồng hồ (clockwise)
+      // Nếu góc quay từ model/transform là counter-clockwise, cần đảo dấu
+      // Đảo dấu để phù hợp với Konva (positive = clockwise)
+      group.rotation(-rotationDeg);
     }
   }
   // End of Add 09/11/2025
@@ -497,7 +529,7 @@ export class FurnitureRenderer {
             transformerConfig.enabledAnchors = ['middle-left', 'middle-right'];
           }
 
-          // QUAN TRỌNG: Lưu scale ban đầu của group để tính transformerScale đúng
+          // Lưu scale ban đầu của group để tính transformerScale đúng
           // Transformer sẽ thay đổi scale của group trực tiếp, nên cần lưu scale ban đầu
           const initialScaleX = furnitureGroup.scaleX();
           const initialScaleY = furnitureGroup.scaleY();
@@ -779,7 +811,7 @@ export class FurnitureRenderer {
       return;
     }
 
-    // QUAN TRỌNG: Lấy scale ban đầu từ group (đã lưu khi tạo transformer)
+    // Lấy scale ban đầu từ group (đã lưu khi tạo transformer)
     // Transformer thay đổi scale của group trực tiếp, nên cần so sánh với scale ban đầu
     const initialScaleX = (group as any)._initialScaleX;
     const initialScaleY = (group as any)._initialScaleY;
@@ -953,7 +985,7 @@ export class FurnitureRenderer {
       }
     } else if (furnitureType === 'stair') {
       // For stair: update image or text dimensions
-      // QUAN TRỌNG: Một số furniture có type='stair' nhưng được render như facility (ventilation_equipment)
+      // Một số furniture có type='stair' nhưng được render như facility (ventilation_equipment)
       // Nên cần kiểm tra cả .stair-image và .facility-image
       const stairImage = group.findOne('.stair-image') as Konva.Image;
       const facilityImage = group.findOne('.facility-image') as Konva.Image;
@@ -967,7 +999,7 @@ export class FurnitureRenderer {
         // IMPORTANT: Get original dimensions from data, not from scaled image
         // The image might already be scaled by the transformer, so we need to use
         // the original data from furnitureItem
-        // QUAN TRỌNG: Nếu furnitureItem.width/height không có hoặc = 0, lấy từ image
+        // Nếu furnitureItem.width/height không có hoặc = 0, lấy từ image
         // Nhưng cần đảm bảo lấy đúng kích thước gốc (chưa bị scale bởi transformer)
         const imageWidth = imageToResize.width();
         const imageHeight = imageToResize.height();
@@ -1052,7 +1084,7 @@ export class FurnitureRenderer {
       }
     } else {
       // Xử lý resize cho các hình ảnh thông thường (equipment, electrical, object, door/fitting, etc.)
-      // QUAN TRỌNG: Door/fitting cũng có thể đi qua đây nếu không phải là door với rect riêng
+      // Door/fitting cũng có thể đi qua đây nếu không phải là door với rect riêng
       const facilityImage = group.findOne('.facility-image') as Konva.Image;
       const openingRect = group.findOne('.opening-rect') as Konva.Rect;
       
@@ -1097,7 +1129,7 @@ export class FurnitureRenderer {
         // IMPORTANT: Get original dimensions from data, not from scaled image
         // The image might already be scaled by the transformer, so we need to use
         // the original data from furnitureItem
-        // QUAN TRỌNG: Lấy từ furnitureItem.width/height trước, nếu không có thì mới lấy từ image
+        // Lấy từ furnitureItem.width/height trước, nếu không có thì mới lấy từ image
         // Điều này đảm bảo khi drawAll() được gọi lại, nó sử dụng kích thước mới
         const originalLocalWidth = furnitureItem.width || facilityImage.width();
         const originalLocalHeight = furnitureItem.height || facilityImage.height();
@@ -1118,7 +1150,7 @@ export class FurnitureRenderer {
           transformerScaleY,
         });
 
-        // Update data (store in local coordinates) - QUAN TRỌNG: Cập nhật vào furnitureItem để drawAll() sử dụng
+        // Update data (store in local coordinates) - Cập nhật vào furnitureItem để drawAll() sử dụng
         furnitureItem.width = newLocalWidth;
         furnitureItem.height = newLocalHeight;
 
@@ -1146,7 +1178,7 @@ export class FurnitureRenderer {
 
     // Emit event to notify that furniture was resized
     // Include the updated furniture data so FloorPlanViewer can update its source data
-    // QUAN TRỌNG: Convert từ pixels (local coordinates) sang meters cho stair và các furniture khác
+    // Convert từ pixels (local coordinates) sang meters cho stair và các furniture khác
     // furnitureItem.width và furnitureItem.height đang ở đơn vị pixels (local coordinates)
     // Nhưng stair.width và stair.height trong FloorPlan model ở đơn vị meters
     // Conversion: meters = pixels / 100 (vì scale = 100, nên 1 meter = 100 pixels)
@@ -1187,9 +1219,21 @@ export class FurnitureRenderer {
     });
   }
 
+  /**
+   * Lưu góc quay hiện tại của tất cả furniture đang có rotation control visible
+   */
+  public saveAllRotations(): void {
+    this.rotationHelper.saveCurrentRotations();
+  }
+
   public clearSelection(): void {
+    // Lưu góc quay trước khi clear selection
+    this.saveAllRotations();
+    
     this.selectedId = null;
     this.updateTransformer(null);
+    // Ẩn rotation control khi clear selection
+    this.rotationHelper.hideAllRotationControls();
     // Emit event to notify that furniture selection is cleared (for page.tsx to update state)
     this.eventBus.emit('furniture-selected', {
       id: null,

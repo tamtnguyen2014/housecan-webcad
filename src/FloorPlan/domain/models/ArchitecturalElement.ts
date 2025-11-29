@@ -59,6 +59,12 @@ export class ArchitecturalElement {
     this.transform.premultiply(translationMatrix);
   }
   rotate(angleDegrees: number): void {
+    // Nếu rotation là 0, không cần update
+    if (angleDegrees === 0) {
+      console.log(`[ARCHITECTURAL ELEMENT ROTATE] ${this.identifier}: rotation is 0, skipping update`);
+      return;
+    }
+    
     // Lưu position hiện tại
     const currentPosition = this.getPosition();
 
@@ -68,9 +74,11 @@ export class ArchitecturalElement {
       this.transform.elements[8],
       this.transform.elements[10]
     );
+    const currentRotationDeg = (currentRotationRad * 180) / Math.PI;
 
     // Tính rotation mới (incremental)
     const newRotationRad = currentRotationRad + (angleDegrees * Math.PI) / 180;
+    const newRotationDeg = (newRotationRad * 180) / Math.PI;
 
     // Lưu scale và position trước khi update rotation
     const tempTransform = new THREE.Matrix4().copy(this.transform);
@@ -80,24 +88,78 @@ export class ArchitecturalElement {
 
     // Decompose để lấy scale và position
     tempTransform.decompose(position, quaternion, scale);
+    
+    // Log thông tin decompose
+    console.log(`[ARCHITECTURAL ELEMENT ROTATE DECOMPOSE] ${this.identifier}:`, {
+      scale: {
+        x: scale.x.toFixed(4),
+        y: scale.y.toFixed(4),
+        z: scale.z.toFixed(4),
+      },
+      position: {
+        x: position.x.toFixed(4),
+        y: position.y.toFixed(4),
+        z: position.z.toFixed(4),
+      },
+      currentPosition: {
+        x: currentPosition.x.toFixed(4),
+        y: currentPosition.y.toFixed(4),
+        z: currentPosition.z.toFixed(4),
+      },
+    });
 
     // Build lại matrix với rotation mới
-    const newTransform = new THREE.Matrix4();
-
-    // Thứ tự: Rotation -> Scale -> Translation
-    // 1. Apply rotation (around Y axis for 2D floor plan)
-    newTransform.makeRotationY(newRotationRad);
-
-    // 2. Apply scale
-    newTransform.scale(scale);
-
-    // 3. Apply position (keep original position)
-    newTransform.setPosition(currentPosition);
-    // Update
-    this.transform.copy(newTransform);
-    console.log(
-      `Rotated by ${angleDegrees}°: ${(currentRotationRad * 180) / Math.PI}° -> ${(newRotationRad * 180) / Math.PI}°`
+    // Sử dụng compose để đảm bảo thứ tự đúng: Translation * Rotation * Scale
+    const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0), // Y axis
+      newRotationRad
     );
+    
+    const newTransform = new THREE.Matrix4();
+    newTransform.compose(currentPosition, newQuaternion, scale);
+    
+    // Log transform trước khi update
+    console.log(`[ARCHITECTURAL ELEMENT ROTATE COMPOSE] ${this.identifier}:`, {
+      newRotationRad: newRotationRad.toFixed(4),
+      newRotationDeg: newRotationDeg.toFixed(2),
+      newTransform: {
+        e0: newTransform.elements[0].toFixed(4),
+        e1: newTransform.elements[1].toFixed(4),
+        e2: newTransform.elements[2].toFixed(4),
+        e4: newTransform.elements[4].toFixed(4),
+        e5: newTransform.elements[5].toFixed(4),
+        e6: newTransform.elements[6].toFixed(4),
+        e8: newTransform.elements[8].toFixed(4),
+        e9: newTransform.elements[9].toFixed(4),
+        e10: newTransform.elements[10].toFixed(4),
+        e12: newTransform.elements[12].toFixed(4),
+        e13: newTransform.elements[13].toFixed(4),
+        e14: newTransform.elements[14].toFixed(4),
+      },
+    });
+    
+    // Update transform
+    this.transform.copy(newTransform);
+    
+    // Verify rotation sau khi update
+    const verifyRotationRad = Math.atan2(this.transform.elements[8], this.transform.elements[10]);
+    const verifyRotationDeg = (verifyRotationRad * 180) / Math.PI;
+    
+    console.log(`[ARCHITECTURAL ELEMENT ROTATE] ${this.identifier}:`, {
+      rotateBy: `${angleDegrees}°`,
+      beforeRotation: `${currentRotationDeg.toFixed(2)}°`,
+      expectedRotation: `${newRotationDeg.toFixed(2)}°`,
+      actualRotation: `${verifyRotationDeg.toFixed(2)}°`,
+      transformElements: {
+        e8: this.transform.elements[8].toFixed(4),
+        e10: this.transform.elements[10].toFixed(4),
+      },
+      position: {
+        x: currentPosition.x.toFixed(2),
+        y: currentPosition.y.toFixed(2),
+        z: currentPosition.z.toFixed(2),
+      },
+    });
   }
   // End Add 09/11/2025
 

@@ -464,7 +464,7 @@ export function addFittingGroup(
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
-    // QUAN TRỌNG: Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước gốc của image khi load
+    // Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước gốc của image khi load
     // Nhưng nếu width và height > 0, sử dụng chúng (đã được resize)
     let imageNodeWidth = width;
     let imageNodeHeight = height;
@@ -1450,6 +1450,7 @@ export function createFacilityConfig(facilityType: FacilityType) {
       transform: new (THREE as any).Matrix4()
         .setPosition(pos.x, 0, pos.y)
         .toArray(),
+      rotate: 0, // Góc quay ban đầu, mặc định = 0
     }),
   };
 }
@@ -1635,6 +1636,7 @@ function convertToWallData(
     width: length,
     height: thickness,
     imagePath: structureType?.imagePath,
+    rotate: 0, // Góc quay ban đầu, mặc định = 0
   };
 }
 
@@ -1687,6 +1689,7 @@ function convertToPillarData(
     height: finalSize,
     size: finalSize,
     imagePath: structureType?.imagePath,
+    rotate: 0, // Góc quay ban đầu, mặc định = 0
   };
 }
 
@@ -1725,6 +1728,7 @@ function convertToPillarDataFromPoint(
     height: size,
     size: size,
     imagePath: structureType?.imagePath,
+    rotate: 0, // Góc quay ban đầu, mặc định = 0
   };
 }
 
@@ -1822,6 +1826,7 @@ export function createGroup(options: {
   listening?: boolean;
   draggable?: boolean;
   attachNodeHandlers?: boolean;
+  rotate?: number; // Góc quay ban đầu, mặc định = 0
 }): Konva.Group {
   const {
     id,
@@ -1835,12 +1840,20 @@ export function createGroup(options: {
     identifier,
     listening,
     draggable,
+    rotate,
     attachNodeHandlers = true,
   } = options;
   console.log('[GROUP] createGroup: options', {
-    ...options,
+    id: options.id,
+    category: options.category,
+    x: options.x,
+    y: options.y,
     width: options.width,
     height: options.height,
+    rotate: options.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
+    scale: options.scale,
+    imagePath: options.imagePath,
+    identifier: options.identifier,
     hasWidth: options.width !== undefined && options.width !== null && options.width > 0,
     hasHeight: options.height !== undefined && options.height !== null && options.height > 0,
   });

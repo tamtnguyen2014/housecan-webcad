@@ -519,11 +519,6 @@ export class FloorPlanViewer {
     }
     // End add
 
-    // ===== THAY ĐỔI: Khởi tạo WallRenderer và load walls từ JSON =====
-    // Debug: Kiểm tra data.walls
-    // console.log('FloorPlanViewer: this.data.walls:', this.data.walls);
-    // console.log('FloorPlanViewer: this.data.walls?.length:', this.data.walls?.length);
-
     // Khởi tạo WallRenderer nếu chưa có và có walls trong data
     if (this.data.walls && this.data.walls.length > 0) {
       // console.log('FloorPlanViewer: Có walls trong data, khởi tạo WallRenderer');
@@ -1134,6 +1129,12 @@ export class FloorPlanViewer {
       '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
       facilityItem
     );
+    
+    // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
+    if (this.furnitureRenderer) {
+      this.furnitureRenderer.saveAllRotations();
+    }
+    
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(

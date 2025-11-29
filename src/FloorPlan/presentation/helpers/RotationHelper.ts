@@ -10,6 +10,8 @@ type RotationFurniture = {
   type?: string;
   category?: Category;
   roomId?: string | null;
+  transform?: number[] | any;
+  rotate?: number;
 };
 
 interface RotationHelperDependencies {
@@ -78,9 +80,80 @@ export class RotationHelper {
     konvaGroup.getLayer()?.batchDraw();
   }
 
+  /**
+   * Lưu góc quay hiện tại của tất cả furniture đang có rotation control visible
+   */
+  public saveCurrentRotations(): void {
+    const { konvaGroup } = this.deps;
+    konvaGroup.getChildren().forEach((child) => {
+      if (
+        child instanceof Konva.Group &&
+        child.name() === 'rotation-control-group' &&
+        child.visible()
+      ) {
+        // Lấy furnitureId từ rotation control group id
+        const controlId = child.id();
+        if (controlId && controlId.startsWith('rotation-control-')) {
+          const furnitureId = controlId.replace('rotation-control-', '');
+          
+          // Tìm furniture group từ furnitureId
+          const furnitureGroup = konvaGroup.findOne(`#${furnitureId}`) as Konva.Group;
+          if (furnitureGroup) {
+          // Lấy góc quay hiện tại từ Konva group
+          // Konva sử dụng góc quay theo chiều kim đồng hồ (clockwise)
+          // Model sử dụng góc quay ngược chiều kim đồng hồ (counter-clockwise)
+          // Cần đảo dấu khi lưu vào model
+          const currentRotation = furnitureGroup.rotation();
+          const modelRotation = -currentRotation; // Đảo dấu để phù hợp với model
+          
+          // Tìm furniture data và lưu góc quay
+          const furnitureData = this.findFurniture(furnitureId);
+          if (furnitureData) {
+            (furnitureData as any).rotateAngle = modelRotation;
+            if (typeof (furnitureData as any).rotate !== 'function') {
+              (furnitureData as any).rotate = modelRotation;
+            }
+            console.log(`[ROTATION] Saved rotation for ${furnitureId}: Konva=${currentRotation}°, Model=${modelRotation}°`);
+          }
+          }
+        }
+      }
+    });
+  }
+
+  public hideAllRotationControls(): void {
+    // Lưu góc quay hiện tại trước khi ẩn rotation control
+    this.saveCurrentRotations();
+    
+    const { konvaGroup } = this.deps;
+    konvaGroup.getChildren().forEach((child) => {
+      if (
+        child instanceof Konva.Group &&
+        child.name() === 'rotation-control-group'
+      ) {
+        child.visible(false);
+      }
+    });
+    konvaGroup.getLayer()?.batchDraw();
+  }
+
   public drawRotationControl(furnitureId: string): void {
     console.log(`[ROTATION] RotationHelper.drawRotationControl called with furnitureId: ${furnitureId}`);
     
+    const { konvaGroup } = this.deps;
+    
+    // Kiểm tra xem rotation control đã tồn tại chưa
+    const existingControl = konvaGroup.findOne(
+      `#rotation-control-${furnitureId}`
+    ) as Konva.Group;
+    
+    if (existingControl && existingControl.visible()) {
+      // Nếu đã tồn tại và đang visible thì không làm gì (không toggle)
+      console.log(`[ROTATION] Rotation control already visible for furniture: ${furnitureId}`);
+      return;
+    }
+    
+    // Nếu không tồn tại hoặc đang ẩn thì hiện nó
     // Clear rotation controls cũ trước khi vẽ mới
     this.clearAllRotationControls();
     
@@ -91,8 +164,6 @@ export class RotationHelper {
       return;
     }
     console.log(`[ROTATION] Found furniture:`, { id: furniture.id, identifier: furniture.identifier, type: furniture.type });
-
-    const { konvaGroup } = this.deps;
     
     // Thử tìm bằng id trước, nếu không tìm thấy thì thử bằng identifier
     let furnitureGroup = konvaGroup.findOne(
@@ -123,6 +194,20 @@ export class RotationHelper {
       return;
     }
 
+    const { konvaGroup } = this.deps;
+    
+    // Kiểm tra xem rotation control đã tồn tại chưa
+    const existingControl = konvaGroup.findOne(
+      `#rotation-control-${roomId}`
+    ) as Konva.Group;
+    
+    if (existingControl && existingControl.visible()) {
+      // Nếu đã tồn tại và đang visible thì không làm gì (không toggle)
+      console.log(`[ROTATION] Rotation control already visible for room: ${roomId}`);
+      return;
+    }
+    
+    // Nếu không tồn tại hoặc đang ẩn thì hiện nó
     // Clear rotation controls cũ trước khi vẽ mới
     this.clearAllRotationControls();
     
@@ -137,8 +222,6 @@ export class RotationHelper {
     let roomIdentifier = roomId;
     let roomGroup: Konva.Group | null = null;
     let roomCenter: { x: number; y: number } = { x: 0, y: 0 };
-    
-    const { konvaGroup } = this.deps;
     const floorPlan = this.deps.getFloorPlan();
     
     // Nếu không tìm thấy trong RoomRenderer.data, tìm trong FloorPlan.entities (RoomEntity - flow mới)
@@ -253,7 +336,7 @@ export class RotationHelper {
       room.center = roomCenter;
     }
     
-    // QUAN TRỌNG: Kiểm tra roomGroup.position() trước khi sử dụng
+    // Kiểm tra roomGroup.position() trước khi sử dụng
     const groupPos = roomGroup.position();
     if (!groupPos || typeof groupPos.x !== 'number' || typeof groupPos.y !== 'number') {
       console.error('[ROTATION] Room group position is invalid:', groupPos);
@@ -287,8 +370,8 @@ export class RotationHelper {
     const trackRadius = 15 / this.deps.getScale(); // Giảm kích thước vòng tròn
     const buttonRadius = 8 / this.deps.getScale(); // Tăng kích thước nút để dễ nhìn hơn
     
-    // Đặt track ở cạnh dưới với khoảng cách xa hơn (như trong hình)
-    const distanceFromBottom = 50 / this.deps.getScale(); // 50px trong stage (xa hơn như hình)
+    // Đặt track ở cạnh dưới với khoảng cách gần hơn
+    const distanceFromBottom = 30 / this.deps.getScale(); // 30px trong stage (gần hơn)
     const trackYRelative = distanceFromBottom; // Y relative to rotationControlGroup
 
     // Tính vị trí bottom center trong stage coordinates để đặt rotationControlGroup
@@ -312,10 +395,16 @@ export class RotationHelper {
       listening: true,
     });
 
-    // Rotation button - đặt ở phía trên (xa hơn như hình)
+    // Click handler để stop propagation - tránh ẩn rotation control khi click vào group
+    rotationControlGroup.on('click', (e) => {
+      e.cancelBubble = true;
+      e.evt.stopPropagation();
+    });
+
+    // Rotation button - đặt gần bottom, chỉ cách một khoảng nhỏ
     const rotationButton = new Konva.Group({
       x: 0, // Relative to rotationControlGroup (center X)
-      y: trackYRelative - roomHeight, // Đặt ở đầu (top), cách bottom một khoảng bằng roomHeight
+      y: -distanceFromBottom, // Đặt ở phía trên bottom, cách một khoảng nhỏ (âm vì Y bị invert)
       listening: true,
       name: 'rotation-button',
       id: `button-${roomIdentifier}`,
@@ -345,10 +434,10 @@ export class RotationHelper {
     rotationButton.add(buttonBg);
     rotationButton.add(highlightRing);
 
-    // Text hiển thị thông tin room (tên, góc, diện tích) - đặt ở giữa đường thẳng
+    // Text hiển thị thông tin room (tên, góc, diện tích) - đặt gần bottom
     const angleText = new Konva.Text({
       x: 0, // Relative to rotationControlGroup (center X)
-      y: trackYRelative - roomHeight / 2, // Đặt ở giữa đường thẳng
+      y: -distanceFromBottom / 2, // Đặt ở giữa khoảng cách từ bottom đến button
       text: '0°',
       fontSize: 12 / this.deps.getScale(),
       fontFamily: 'Arial, sans-serif',
@@ -360,6 +449,12 @@ export class RotationHelper {
       fontStyle: 'bold',
       scaleX: 1,
       scaleY: -1,
+    });
+
+    // Click handler để stop propagation - tránh ẩn rotation control khi click vào button
+    rotationButton.on('click', (e) => {
+      e.cancelBubble = true;
+      e.evt.stopPropagation();
     });
 
     // Hover effects cho rotation button
@@ -393,7 +488,7 @@ export class RotationHelper {
       );
 
       // Sử dụng roomGroup và roomCenter đã tìm được
-      // QUAN TRỌNG: Kiểm tra roomGroup và room.center trước khi sử dụng
+      // Kiểm tra roomGroup và room.center trước khi sử dụng
       if (roomGroup) {
         if (room.center && typeof room.center.x === 'number' && typeof room.center.y === 'number') {
           roomGroup.offsetX(room.center.x);
@@ -568,6 +663,95 @@ export class RotationHelper {
     }
   }
 
+  public updateRotationControlPosition(roomId: string): void {
+    console.log(`[ROTATION] updateRotationControlPosition called with roomId: ${roomId}`);
+    
+    if (!this.deps.getRooms || !this.deps.getRoomIdentifier || !this.deps.getFloorPlan) {
+      return;
+    }
+
+    const { konvaGroup } = this.deps;
+    
+    // Tìm rotation control đã tồn tại
+    const rotationControlGroup = konvaGroup.findOne(
+      `#rotation-control-${roomId}`
+    ) as Konva.Group;
+    
+    if (!rotationControlGroup || !rotationControlGroup.visible()) {
+      // Không có rotation control hoặc đang ẩn, không cần cập nhật
+      return;
+    }
+
+    // Tìm room group
+    const stage = konvaGroup.getStage();
+    if (!stage) return;
+    
+    let roomGroup = stage.findOne(`#${roomId}`) as Konva.Group;
+    if (!roomGroup) {
+      // Thử tìm bằng identifier
+      const floorPlan = this.deps.getFloorPlan();
+      if (floorPlan) {
+        const roomEntities = floorPlan.getRoomEntities();
+        const roomEntity = roomEntities.find(re => re.identifier === roomId);
+        if (roomEntity) {
+          roomGroup = stage.findOne(`#${roomEntity.identifier}`) as Konva.Group;
+        }
+      }
+    }
+    
+    if (!roomGroup) {
+      console.warn(`[ROTATION] Room group not found for updating rotation control position: ${roomId}`);
+      return;
+    }
+
+    // Tính lại vị trí bottom center của room
+    const roomBbox = roomGroup.getClientRect();
+    const bottomCenterStage = {
+      x: roomBbox.x + roomBbox.width / 2,
+      y: roomBbox.y + roomBbox.height
+    };
+    
+    // Chuyển bottom center từ stage coordinates sang local coordinates của konvaGroup
+    const konvaGroupTransform = konvaGroup.getAbsoluteTransform();
+    const toKonvaGroupLocal = konvaGroupTransform.copy().invert();
+    const bottomCenterLocal = toKonvaGroupLocal.point(bottomCenterStage);
+
+    // Cập nhật vị trí của rotation control group
+    rotationControlGroup.position({
+      x: bottomCenterLocal.x,
+      y: bottomCenterLocal.y
+    });
+
+    // Cập nhật vị trí của rotation button (relative to rotationControlGroup)
+    const rotationButton = rotationControlGroup.findOne('.rotation-button') as Konva.Group;
+    if (rotationButton) {
+      const distanceFromBottom = 30 / this.deps.getScale();
+      
+      rotationButton.position({
+        x: 0,
+        y: -distanceFromBottom // Đặt gần bottom, cách một khoảng nhỏ
+      });
+    }
+
+    // Cập nhật vị trí của angle text (relative to rotationControlGroup)
+    const angleText = rotationControlGroup.findOne('.angle-text') as Konva.Text;
+    if (angleText) {
+      const distanceFromBottom = 30 / this.deps.getScale();
+      
+      angleText.position({
+        x: 0,
+        y: -distanceFromBottom / 2 // Đặt ở giữa khoảng cách từ bottom đến button
+      });
+    }
+
+    // Vẽ lại layer
+    const layer = konvaGroup.getLayer();
+    if (layer) {
+      layer.batchDraw();
+      console.log(`[ROTATION] Rotation control position updated for: ${roomId}`);
+    }
+  }
+
   private drawFurnitureRotationControl(
     furniture: RotationFurniture,
     furnitureGroup: Konva.Group
@@ -601,10 +785,10 @@ export class RotationHelper {
     const trackRadius = 15 / this.deps.getScale(); // Giảm kích thước vòng tròn (chỉ dùng cho button)
     const buttonRadius = 8 / this.deps.getScale(); // Tăng kích thước nút để dễ nhìn hơn (từ 6 lên 8)
     
-    // Đặt track ở cạnh dưới với khoảng cách xa hơn (như trong hình)
+    // Đặt track ở cạnh dưới với khoảng cách gần hơn
     // Trong local coordinates, "dưới" là Y dương (vì scaleY = -100)
     // trackYRelative là relative position trong rotationControlGroup (0,0 = bottom center)
-    const distanceFromBottom = 50 / this.deps.getScale(); // 50px trong stage = 0.5 trong local (xa hơn như hình)
+    const distanceFromBottom = 30 / this.deps.getScale(); // 30px trong stage (gần hơn)
     const trackYRelative = distanceFromBottom; // Y dương = phía dưới (không cần + trackRadius vì dùng Line)
     
     console.log(`[ROTATION] Position calculation:`, {
@@ -647,10 +831,16 @@ export class RotationHelper {
       listening: true, // Đảm bảo có thể click
     });
 
-    // Rotation button - đặt ở phía trên cùng của đường thẳng
+    // Click handler để stop propagation - tránh ẩn rotation control khi click vào group
+    rotationControlGroup.on('click', (e) => {
+      e.cancelBubble = true;
+      e.evt.stopPropagation();
+    });
+
+    // Rotation button - đặt gần bottom, chỉ cách một khoảng nhỏ
     const rotationButton = new Konva.Group({
       x: 0,
-      y: trackYRelative - furnitureHeight, // Đặt ở phía trên cùng của đường thẳng
+      y: -distanceFromBottom, // Đặt ở phía trên bottom, cách một khoảng nhỏ (âm vì Y bị invert)
       listening: true,
       name: 'rotation-button',
       id: `button-${furniture.identifier || furniture.id}`,
@@ -680,9 +870,15 @@ export class RotationHelper {
     rotationButton.add(buttonBg);
     rotationButton.add(highlightRing); // Thêm highlight ring
 
+    // Click handler để stop propagation - tránh ẩn rotation control khi click vào button
+    rotationButton.on('click', (e) => {
+      e.cancelBubble = true;
+      e.evt.stopPropagation();
+    });
+
     const angleText = new Konva.Text({
       x: 0,
-      y: trackYRelative - furnitureHeight / 2, // Đặt ở giữa đường thẳng
+      y: -distanceFromBottom / 2, // Đặt ở giữa khoảng cách từ bottom đến button
       text: '0°',
       fontSize: 12 / this.deps.getScale(),
       fontFamily: 'Arial, sans-serif',
@@ -735,7 +931,21 @@ export class RotationHelper {
       })
     );
 
-    rotationButton.on('dragend', (e) =>
+    rotationButton.on('dragend', (e) => {
+      // Lưu góc quay trước khi xử lý drag end
+      // Konva sử dụng góc quay theo chiều kim đồng hồ (clockwise)
+      // Model sử dụng góc quay ngược chiều kim đồng hồ (counter-clockwise)
+      // Cần đảo dấu khi lưu vào model
+      const currentRotation = furnitureGroup.rotation();
+      const modelRotation = -currentRotation; // Đảo dấu để phù hợp với model
+      const furnitureData = this.findFurniture(furnitureGroup.id());
+      if (furnitureData) {
+        (furnitureData as any).rotateAngle = modelRotation;
+        if (typeof (furnitureData as any).rotate !== 'function') {
+          (furnitureData as any).rotate = modelRotation;
+        }
+      }
+      
       this.handleRotationDragEnd(e, {
         rotationButton,
         angleText,
@@ -744,8 +954,8 @@ export class RotationHelper {
         trackRadius,
         rect,
         arc,
-      })
-    );
+      });
+    });
 
     rotationControlGroup.add(rotationButton);
     rotationControlGroup.add(angleText);
@@ -896,6 +1106,21 @@ export class RotationHelper {
 
     context.furnitureGroup.rotation(angleInDegrees);
     context.furnitureGroup.getLayer()?.batchDraw();
+    
+    // Lưu góc quay hiện tại vào furniture data ngay khi drag
+    // Konva sử dụng góc quay theo chiều kim đồng hồ (clockwise)
+    // Model sử dụng góc quay ngược chiều kim đồng hồ (counter-clockwise)
+    // Cần đảo dấu khi lưu vào model
+    const furnitureData = this.findFurniture(context.furnitureGroup.id());
+    if (furnitureData) {
+      const modelRotation = -angleInDegrees; // Đảo dấu để phù hợp với model
+      // Lưu góc quay hiện tại của Konva group vào rotateAngle
+      (furnitureData as any).rotateAngle = modelRotation;
+      // Cũng cập nhật rotate property nếu không phải function
+      if (typeof (furnitureData as any).rotate !== 'function') {
+        (furnitureData as any).rotate = modelRotation;
+      }
+    }
   }
 
   private handleRotationDragEnd(
@@ -925,9 +1150,34 @@ export class RotationHelper {
     const furnitureIdentifier =
       furnitureData.identifier || furnitureData.id || '';
 
+    // Tính góc quay hiện tại từ transform (nếu có) hoặc từ rotate field
+    let currentRotationDegrees = 0;
+    if (furnitureData.transform && Array.isArray(furnitureData.transform) && furnitureData.transform.length === 16) {
+      const rotationRad = Math.atan2(furnitureData.transform[8], furnitureData.transform[10]);
+      currentRotationDegrees = (rotationRad * 180) / Math.PI;
+    } else if ((furnitureData as any).rotate !== undefined) {
+      currentRotationDegrees = (furnitureData as any).rotate;
+    }
+
+    // Tính góc quay mới (tổng góc = góc ban đầu + delta)
+    const newRotationDegrees = currentRotationDegrees + (totalRotation * 180) / Math.PI;
+
+    // Lấy góc quay hiện tại từ Konva group (đã được cập nhật trong drag move)
+    const currentGroupRotation = context.furnitureGroup.rotation();
+    
+    // Đảm bảo góc quay được lưu vào furniture data ngay khi drag end
+    (furnitureData as any).rotateAngle = currentGroupRotation;
+    if (typeof (furnitureData as any).rotate !== 'function') {
+      (furnitureData as any).rotate = currentGroupRotation;
+    }
+    
     this.deps.eventBus.emit('furniture-rotated', {
-      furnitureId: furnitureIdentifier,
+      id: furnitureIdentifier,
+      type: furnitureData.type || 'stair',
       angle: totalRotation,
+      rotation: newRotationDegrees, // Góc quay mới (tổng)
+      currentRotation: currentRotationDegrees, // Góc quay hiện tại
+      roomId: furnitureData.roomId || null,
     });
 
     if (furnitureData?.type === 'door') {

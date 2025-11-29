@@ -140,7 +140,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (roomContainerGroup) {
       console.log('add room container group to konva layer', roomContainerGroup);
       
-      // QUAN TRỌNG: Setup event handlers trong RoomHandler thay vì để RoomEntity tự setup
+      // Setup event handlers trong RoomHandler thay vì để RoomEntity tự setup
       // Điều này đảm bảo handleRoomClick được gọi và transformer được hiển thị
       this.setupRoomEventHandlers(roomContainerGroup, room);
       
@@ -179,6 +179,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
+
+  /**
+   * Add RoomEntity vào collection
+   */
+  addEntity(roomEntity: RoomEntity): void {
+    this.entities.add(roomEntity);
+  }
 
   /**
    * Tạo RoomEntity từ polygon khi vẽ
@@ -448,7 +455,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }));
 
     // 5. Update RoomEntity polygon và center
-    // QUAN TRỌNG: Kiểm tra format của RoomEntity trước khi resize
+    // Kiểm tra format của RoomEntity trước khi resize
     const beforeResizeFormat = {
       id: room.id,
       identifier: room.identifier,
@@ -461,13 +468,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     };
     console.log('[ROOM HANDLER] Before resize - RoomEntity format:', beforeResizeFormat);
     
-    // QUAN TRỌNG: preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
+    // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
     room.setPolygon(newLocalPolygon.map(p => ({
       x: p.x + newCenter.x,
       y: p.y + newCenter.y
     })), true); // preserveTransform = true để giữ nguyên transform
     
-    // QUAN TRỌNG: Kiểm tra format của RoomEntity sau khi resize
+    // Kiểm tra format của RoomEntity sau khi resize
     const afterResizeFormat = {
       id: room.id,
       identifier: room.identifier,
@@ -494,7 +501,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     // 6. Reset Visuals & Update chỉ room đã resize, không vẽ lại tất cả
-    // QUAN TRỌNG: Đảm bảo id của group luôn là identifier
+    // Đảm bảo id của group luôn là identifier
     konvaGroup.id(room.identifier);
     konvaGroup.name(`${room.identifier}_room_group`);
     konvaGroup.scaleX(1);

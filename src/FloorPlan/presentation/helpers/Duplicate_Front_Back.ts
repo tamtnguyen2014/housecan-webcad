@@ -377,6 +377,7 @@ export function duplicateRoomData(
         label: newName || room.name || 'Room',
       },
     ],
+    identifier: `room_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate new identifier for duplicated room
     story: room.story || '',
     key: room.key, // Copy key để giữ lại màu của room gốc khi duplicate
     menuId: room.menuId, // Copy menuId từ room gốc (ID from room_menu.json, e.g., '10017')

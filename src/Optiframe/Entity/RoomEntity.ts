@@ -52,7 +52,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.polygon = [];
     this.status = 'active';
     
-    // QUAN TRỌNG: Lưu tất cả các trường từ item vào attributes để giữ nguyên khi resize
+    // Lưu tất cả các trường từ item vào attributes để giữ nguyên khi resize
     // Bao gồm: key, name_en, name_ja, background_color, wall_color, file_url
     if (!this.attributes) {
       this.attributes = {};
@@ -131,7 +131,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       console.log(`[ROOM] Created referenceOriginTransform from center:`, { centerX, centerY, identifier: this.identifier });
     } else {
       // Khi resize, giữ nguyên transform và referenceOriginTransform
-      // QUAN TRỌNG: Đảm bảo attributes không bị reset, giữ nguyên tất cả các trường từ setEntityByItem
+      // Đảm bảo attributes không bị reset, giữ nguyên tất cả các trường từ setEntityByItem
       console.log(`[ROOM] Preserving transform and referenceOriginTransform during resize`, {
         identifier: this.identifier,
         id: this.id,
@@ -145,7 +145,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         attributes: { ...this.attributes }, // Log toàn bộ attributes để kiểm tra
       });
       
-      // QUAN TRỌNG: Đảm bảo attributes không bị reset hoặc mất các trường quan trọng
+      // Đảm bảo attributes không bị reset hoặc mất các trường
       if (!this.attributes) {
         console.warn(`[ROOM] ⚠️ Attributes is null/undefined during resize!`);
         this.attributes = {};
@@ -194,7 +194,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     console.log('Transform points in createGroup: ', transformPoints);
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     
-    // QUAN TRỌNG: Nếu group đã tồn tại, chỉ cập nhật id và các thuộc tính, không tạo mới
+    // Nếu group đã tồn tại, chỉ cập nhật id và các thuộc tính, không tạo mới
     if (this.group) {
       // Đảm bảo id của group luôn là identifier
       this.group.id(this.identifier);
@@ -212,7 +212,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         scaleY: -this.scale,
       });
     }
-    // QUAN TRỌNG: Nếu group đã tồn tại, xóa các children cũ trước khi thêm mới
+    // Nếu group đã tồn tại, xóa các children cũ trước khi thêm mới
     if (this.group && this.group.children.length > 0) {
       // Xóa tất cả children cũ (room shape và walls)
       this.group.destroyChildren();
@@ -310,7 +310,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       return;
     }
 
-    // QUAN TRỌNG: Xóa walls cũ trước khi tạo mới để tránh duplicate
+    // Xóa walls cũ trước khi tạo mới để tránh duplicate
     const existingWalls = this.entities.getTypes<WallEntity>(WallEntity) || [];
     existingWalls.forEach((wall) => {
       if (wall.parentIdentifier === this.identifier) {

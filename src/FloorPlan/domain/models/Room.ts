@@ -8,6 +8,7 @@ import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
 export class Room {
   id: string; // UUID identifier for the room instance
+  identifier?: string; // Original identifier from RawRoomData (used by RoomRenderer)
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
   menuId?: string; // ID from menu JSON (e.g., '10017' from room_menu.json) - different from id (UUID)
@@ -27,6 +28,8 @@ export class Room {
 
   constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4(); // Generate unique UUID for this room instance
+    // Save identifier from RawRoomData if available (used by RoomRenderer for context menu)
+    this.identifier = (data as any).identifier || data.id || undefined;
     // Check if data.name exists first, then fallback to sections
     this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
     this.key = data.key; // Save room key for color mapping

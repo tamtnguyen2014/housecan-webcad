@@ -667,6 +667,18 @@ const Page2D = () => {
         incrementalRotation
       );
       
+      // Cập nhật rotate field trong furniture data (lưu vào rotateAngle để không ghi đè method rotate)
+      // Note: updateFurnitureRotation đã cập nhật rotateAngle, nhưng cần đảm bảo rotate property cũng được cập nhật
+      if (currentFurniture && payload.rotation !== undefined) {
+        // Lưu vào rotateAngle (đã được cập nhật bởi updateFurnitureRotation)
+        (currentFurniture as any).rotateAngle = payload.rotation;
+        // Cũng cập nhật rotate property (nếu không phải function) để tương thích
+        if (typeof (currentFurniture as any).rotate !== 'function') {
+          (currentFurniture as any).rotate = payload.rotation;
+        }
+        console.log(`[ROTATION] Updated rotate field for ${payload.type} ${payload.id}: rotateAngle=${payload.rotation}°, rotate=${(currentFurniture as any).rotate}`);
+      }
+      
 
     
     };
@@ -1728,6 +1740,16 @@ const Page2D = () => {
     
     console.log('Duplicating room:', targetRoomId);
     
+    // Check if room exists before duplication (to determine if it's Room or RoomEntity)
+    const roomBefore = currentFloorPlan.getRoomById(targetRoomId);
+    const roomEntityBefore = currentFloorPlan.getRoomEntities().find(re => re.identifier === targetRoomId);
+    const roomEntitiesCountBefore = currentFloorPlan.getRoomEntities().length;
+    
+    if (!roomBefore && !roomEntityBefore) {
+      console.error('Room not found for duplication:', targetRoomId);
+      return;
+    }
+    
     // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
     const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {
       x: 0.5,  // 0.5 meters (50 cm) to the right
@@ -1735,22 +1757,41 @@ const Page2D = () => {
       z: 0,
     });
 
+    // Updated: 2025-01-XX - Support both Room (flow cũ) and RoomEntity (flow mới)
+    // RoomEntity duplicate returns null, but still succeeds
     if (duplicatedRoom) {
+      // Room (flow cũ) duplicated successfully
       console.log('Room duplicated successfully:', {
         originalId: targetRoomId,
         newId: duplicatedRoom.id,
         newName: duplicatedRoom.name,
       });
-      
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
+    } else if (roomEntityBefore) {
+      // RoomEntity (flow mới) duplicated successfully (returns null but succeeds)
+      // Check if new RoomEntity was created by counting entities
+      const roomEntitiesCountAfter = currentFloorPlan.getRoomEntities().length;
+      if (roomEntitiesCountAfter > roomEntitiesCountBefore) {
+        console.log('RoomEntity duplicated successfully:', {
+          originalId: targetRoomId,
+          newCount: roomEntitiesCountAfter,
+          oldCount: roomEntitiesCountBefore,
+        });
+      } else {
+        console.error('Failed to duplicate RoomEntity:', targetRoomId);
+        return;
+      }
     } else {
       console.error('Failed to duplicate room:', targetRoomId);
+      return;
     }
+    
+    // Always update viewer after successful duplication (both Room and RoomEntity)
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    
+    viewerRef.current?.loadData(
+      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+    );
+    viewerRef.current?.render(true);
   };
 
   // Updated: 2025-11-21 - Context menu action handlers using specific roomId

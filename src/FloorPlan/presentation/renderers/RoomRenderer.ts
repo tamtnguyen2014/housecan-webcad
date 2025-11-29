@@ -292,7 +292,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
     }
     
-    // QUAN TRỌNG: Sử dụng identifier làm id của group để transformer có thể tìm thấy
+    // Sử dụng identifier làm id của group để transformer có thể tìm thấy
     // identifier là unique ID (ví dụ: 10007_1764403091128_2wv077ii0), còn id là id từ menu (ví dụ: 10007)
     const roomContainerGroup = new Konva.Group({
       id: roomIdentifier, // Sử dụng identifier thay vì id từ menu
@@ -607,6 +607,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     this.drawAll();
 
+    // Update rotation control positions for dragged rooms
+    this.selectedIds.forEach((selectedRoomId) => {
+      this.updateRotationControlPosition(selectedRoomId);
+    });
+
     const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(
       this.selectedIds
     ).map((id) => ({
@@ -624,7 +629,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     e.cancelBubble = true;
     const id = this.getRoomIdentifier(roomData); // Use helper to get identifier
     
-    // QUAN TRỌNG: Kiểm tra xem room có phải là RoomEntity (flow mới) không
+    // Kiểm tra xem room có phải là RoomEntity (flow mới) không
     // Nếu là RoomEntity, RoomHandler sẽ xử lý click, không cần RoomRenderer xử lý
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
@@ -766,10 +771,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.selectedIds.forEach((roomId) => this._removeHighlight(roomId));
       this.selectedIds.clear();
       this._destroyTransformer();
-      // Xóa rotation control khi clear selection
-      this.rotationHelper.clearAllRotationControls();
+      // Ẩn rotation control khi clear selection (thay vì destroy để có thể hiện lại sau)
+      this.rotationHelper.hideAllRotationControls();
       this.eventBus.emit('room-selection-changed', []);
       this.konvaGroup.getLayer()?.batchDraw();
+    } else {
+      // Nếu không có selection nào, vẫn ẩn rotation control khi click ra ngoài
+      this.rotationHelper.hideAllRotationControls();
     }
   }
 
@@ -819,7 +827,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       const roomId = this.selectedIds.values().next().value;
       console.log('[ROOM TRANSFORMER] Looking for room group with id:', roomId);
       
-      // QUAN TRỌNG: Kiểm tra xem room có phải là RoomEntity (flow mới) không
+      // Kiểm tra xem room có phải là RoomEntity (flow mới) không
       // Nếu là RoomEntity, RoomHandler sẽ xử lý transformer, không cần RoomRenderer xử lý
       if (this.floorPlan) {
         const roomEntities = this.floorPlan.getRoomEntities();
@@ -1408,6 +1416,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Redraw the entire room to ensure consistency
     this.drawAll();
 
+    // Update rotation control position if it exists
+    this.updateRotationControlPosition(room.id);
+
     // Emit event for room shape change
     const payload: RoomNodeDraggedPayload = {
       roomId: room.id,
@@ -1569,6 +1580,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   // Add 09/11/2025 - Draw Rotation Control
   public drawRotationControl(roomId: string): void {
     this.rotationHelper.drawRoomRotationControl(roomId);
+  }
+
+  // Update rotation control position when room is resized
+  public updateRotationControlPosition(roomId: string): void {
+    this.rotationHelper.updateRotationControlPosition(roomId);
   }
 
 
