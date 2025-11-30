@@ -23,7 +23,7 @@ import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
-
+import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
 
 import {ServiceAPI} from '../../../src/Services';
 import { Category } from '../../../src/Services/DataTypes/Category';
@@ -515,66 +515,108 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Extract furniture data from payload
-      const facilityData = payload.element;
-      if (!facilityData) return;
+      // Extract từ payload.element (có thể là object chứa entity và rawFacilityData)
+      const element = payload.element;
+      const entity = element?.entity as any;
+      const rawFacilityData = element?.rawFacilityData || (element?.entity ? undefined : element);
       
       // Determine furniture type from data
-      const category = facilityData.category;
+      const category = entity?.category || rawFacilityData?.category;
       
-      console.log('[FACILITY] handleFacilityCreated: category=', category, 'facilityData=', facilityData);
-      // furnitureData.width = furnitureData.width;
-      // furnitureData.height = furnitureData.height;
+      console.log('[FACILITY] handleFacilityCreated: category=', category, {
+        hasEntity: !!entity,
+        hasRawFacilityData: !!rawFacilityData
+      });
       // Add furniture to FloorPlan model based on type
       switch (category) {
         case Category.STAIR:
-        case 'stair':
-          console.log('[FACILITY] Adding stair:', facilityData);
-          currentFloorPlan.addStair(facilityData);
+          console.log('[FACILITY] Adding stair:', rawFacilityData);
+          currentFloorPlan.addStair(rawFacilityData);
           break;
         case Category.FITTING:
-        case 'fitting':
-          console.log('[FLOORPLAN] Adding opening:', facilityData);
-          currentFloorPlan.addOpening(facilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log('[✅ FLOW MỚI] Adding fitting entity:', {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào FittingHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup FittingHandler context (chỉ setup một lần nếu chưa có)
+            const fittingHandler = FittingHandler.getInstance();
+            if (!fittingHandler.isContextReady()) {
+              // Dùng openings group cho fittings (doors, windows)
+              const openingsGroup = (viewerRef.current as any).groups?.openings;
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (openingsGroup && mainLayer) {
+                fittingHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  openingsGroup,
+                  mainLayer
+                );
+                console.log('[✅ FLOW MỚI] FittingHandler context initialized');
+              } else {
+                console.warn('[FITTING] Cannot setup context: missing openingsGroup or mainLayer');
+              }
+            }
+            
+            // Render tất cả fitting entities (chỉ render một lần)
+            fittingHandler.renderAll();
+            console.log('[✅ FLOW MỚI] FittingHandler.renderAll() called');
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log('[⚠️ FLOW CŨ] Adding opening (fallback):', rawFacilityData);
+            currentFloorPlan.addOpening(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.STRUCTURE:
-        case 'structure':
-          console.log('[FACILITY] Adding structure (wall):', facilityData);
-          currentFloorPlan.addStandaloneWall(facilityData);
+          console.log('[FACILITY] Adding structure (wall):', rawFacilityData);
+          currentFloorPlan.addStandaloneWall(rawFacilityData);
           break;
         case Category.EQUIPMENT:
-        case 'equipment':
-          console.log('[FACILITY] Adding equipment:', facilityData);
+          console.log('[FACILITY] Adding equipment:', rawFacilityData);
           // Treat equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
+          currentFloorPlan.addStair(rawFacilityData);
           break;
         case Category.VENTILATION_EQUIPMENT:
-        case 'ventilation_equipment':
-          console.log('[FACILITY] Adding ventilation equipment:', facilityData);
+          console.log('[FACILITY] Adding ventilation equipment:', rawFacilityData);
           // Treat ventilation equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
+          currentFloorPlan.addStair(rawFacilityData);
           break;
         case Category.ELECTRICAL:
-        case 'electrical':
-          console.log('[FACILITY] Adding electrical:', facilityData);
+          console.log('[FACILITY] Adding electrical:', rawFacilityData);
           // Treat electrical similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
+          currentFloorPlan.addStair(rawFacilityData);
           break;
         case Category.WINDOW:
-        case 'window':
-          console.log('[FACILITY] Adding window:', facilityData);
+          console.log('[FACILITY] Adding window:', rawFacilityData);
           // Windows are handled as openings
-          currentFloorPlan.addOpening(facilityData);
+          currentFloorPlan.addOpening(rawFacilityData);
           break;
         case Category.SHAPE:
-        case 'shape':
-          console.log('[FACILITY] Adding shape:', facilityData);
+          console.log('[FACILITY] Adding shape:', rawFacilityData);
           // Shapes might need special handling
           console.warn('[FACILITY] Shape handling not implemented yet');
           break;
         case Category.OBJECT:
-        case 'object':
-          console.log('[FACILITY] Adding object:', facilityData);
+          console.log('[FACILITY] Adding object:', rawFacilityData);
           // Objects might need special handling
           console.warn('[FACILITY] Object handling not implemented yet');
           break;

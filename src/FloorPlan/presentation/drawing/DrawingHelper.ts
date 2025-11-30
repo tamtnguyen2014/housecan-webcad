@@ -26,6 +26,8 @@ import { Point2D } from '../../utils/MathUtils';
 import { DragConfig } from './DragDrawingHelper';
 import { PointConfig } from './PointDrawingHelper';
 import { DrawMode } from '../helpers/RoomDrawHelper';
+import { EntityHandler } from '../../../Optiframe/Handler/EntityHandler';
+import { FacilityItem } from '../../../Services';
 // SVG parsing types
 export interface SVGViewBoxData {
   x: number;
@@ -1233,32 +1235,54 @@ function updateWallGeometry(group: Konva.Group): void {
 }
 // ========= CONFIG FACTORIES =========
 
-export function createFacilityConfig(facilityType: FacilityType) {
+export function createFacilityConfig(facilityItem: FacilityItem) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
   return {
-    id: facilityType.id,
-    category: facilityType.category,
-    name: facilityType.name,
-    imagePath: facilityType.imagePath,
-    width: facilityType.width || defaultWidth,
-    height: facilityType.height || defaultHeight,
-    createDataCallback: (pos: Point) => ({
-      identifier: `${facilityType.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: facilityType.name,
-      id: facilityType.id,
-      key: facilityType.key, // Thêm key từ menu JSON
-      category: facilityType.category,
-      x: pos.x,
-      y: pos.y,
-      width: facilityType.width || defaultWidth,
-      height: facilityType.height || defaultHeight,
-      imagePath: facilityType.imagePath,
-      transform: new (THREE as any).Matrix4()
-        .setPosition(pos.x, 0, pos.y)
-        .toArray(),
-    }),
+    id: facilityItem.id,
+    category: facilityItem.category,
+    name: facilityItem.name_en || facilityItem.name_ja || '', // Dùng name_en hoặc name_ja
+    imagePath: facilityItem.file_url, // Dùng file_url thay vì imagePath
+    width: facilityItem.width || defaultWidth,
+    height: facilityItem.height || defaultHeight,
+    createDataCallback: (pos: Point) => {
+      // ⚠️ LƯU Ý: pos chỉ có được SAU KHI user click vào canvas
+      // Preview shape chỉ di chuyển theo mouse, chưa tạo entity
+      // Tạo entity từ position (tự động add vào collection)
+      const position2D: Point2D = { x: pos.x, y: pos.y };
+      const entity = EntityHandler.createFromPosition(position2D, facilityItem);
+      
+      console.log('[✅ FLOW MỚI] Entity created and added to handler:', {
+        identifier: entity.identifier,
+        name: entity.name,
+        position: entity.center,
+        category: entity.category,
+      });
+      // ⚠️ Flow cũ: Tạo rawFacilityData (backward compatibility)
+      const rawFacilityData = {
+        identifier: `${facilityItem.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        name: facilityItem.name_en || facilityItem.name_ja || '', // Dùng name_en hoặc name_ja
+        id: facilityItem.id,
+        key: facilityItem.key, // Thêm key từ menu JSON
+        category: facilityItem.category,
+        x: pos.x,
+        y: pos.y,
+        width: facilityItem.width || defaultWidth,
+        height: facilityItem.height || defaultHeight,
+        imagePath: facilityItem.file_url, // Dùng file_url thay vì imagePath
+        transform: new (THREE as any).Matrix4()
+          .setPosition(pos.x, 0, pos.y)
+          .toArray(),
+      };
+
+      // Return payload với cả hai
+      return {
+        entity,   // ✅ Flow mới (có position từ click)
+        rawFacilityData, // ⚠️ Flow cũ
+        element: entity || rawFacilityData,
+      };
+    },
   };
 }
 

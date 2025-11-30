@@ -36,14 +36,10 @@ import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
-import {
-  Category,
-  FacilityItem,
-  RoomItem,
-  StructureItem,
-} from '../../Services';
+import { Category, FacilityItem, RoomItem, StructureItem } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
+import { FittingEntity } from '../../Optiframe/Entity/FittingEntity';
 
 // Add by Long
 import { ShapeRenderer } from './renderers/ShapeRenderer';
@@ -1131,7 +1127,6 @@ export class FloorPlanViewer {
    */
   public enableFacilityDrawing(facilityItem: FacilityItem): void {
     if (!facilityItem) return;
-    const facilityType = TypeUtils.convertItemToType(facilityItem);
     console.log(
       '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
       facilityItem
@@ -1163,7 +1158,8 @@ export class FloorPlanViewer {
     this.stage.draggable(false);
     this.roomRenderer?.disableRoomDragging();
 
-    const cfg = createFacilityConfig(facilityType as FacilityType);
+    // Tạo config từ facilityItem (không cần convert sang facilityType nữa)
+    const cfg = createFacilityConfig(facilityItem);
     const placeableCfg: PlaceableConfig = {
       category: cfg.category,
       name: cfg.name,
@@ -1174,13 +1170,16 @@ export class FloorPlanViewer {
       centerPreview: true,
     };
 
+    // Tạo preview group trực tiếp từ createGroup (không tạo entity)
+    // Entity chỉ tạo khi user click (có position thật)
+    // Lưu ý: scale = undefined để PlaceableDrawingHelper tự xử lý position
     const previewGroup = createGroup({
-      id: String(facilityType.id || ''),
-      category: facilityType.category,
+      id: String(facilityItem.id || ''),
+      category: facilityItem.category,
       x: 0,
       y: 0,
-      imagePath: facilityType.imagePath,
-      scale: undefined,
+      imagePath: facilityItem.file_url || '',
+      scale: undefined, // Không set scale cho preview, để PlaceableDrawingHelper tự xử lý
       width: cfg.width,
       height: cfg.height,
       listening: false,

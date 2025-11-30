@@ -28,6 +28,7 @@ import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
 import { IEntity } from '../../../Optiframe/Interfaces/IEntity';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
+import { BaseEntity } from '@/src/Optiframe/Entity/BaseEntity';
 
 export class FloorPlan {
   rooms: Room[]; // ⚠️ Flow cũ (giữ để backward compatibility)
@@ -1835,6 +1836,33 @@ export class FloorPlan {
       result.room = newRoom;
     }
 
+    return result;
+  }
+
+  /**
+   * Add fitting from payload (xử lý cả flow mới và flow cũ)
+   * @param fittingEntity - FittingEntity từ flow mới (optional, ưu tiên)
+   * @param rawFacilityData - Raw facility data từ flow cũ (optional, fallback)
+   * @returns Object chứa fittingEntity và opening đã được add
+   */
+  addEntityFromPayload(
+    entity?: BaseEntity,
+    rawFacilityData?: any
+  ): { entity?: BaseEntity; } {
+    const result: { entity?: BaseEntity; } = {};
+
+    // ✅ ƯU TIÊN: Flow mới với BaseEntity
+    if (entity) {
+      this.entities.add(entity);
+      result.entity = entity;
+    }
+    // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+    else if (rawFacilityData) {
+      const newOpening = new ArchitecturalElement(
+        FloorPlan.convertToElementData(rawFacilityData as any)
+      );
+      this.openings.push(newOpening);
+    }
     return result;
   }
 }

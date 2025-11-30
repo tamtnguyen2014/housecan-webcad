@@ -61,6 +61,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private constructor() {
     super();
   }
+  
 
   // ========== OVERRIDE setRenderingContext ==========
   setRenderingContext(
