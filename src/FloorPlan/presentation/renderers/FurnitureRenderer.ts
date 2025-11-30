@@ -16,22 +16,8 @@ import { DoorRenderer } from './DoorRenderer';
 import { RotationHelper } from '../helpers/RotationHelper';
 import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHelper';
 import { Category } from '../../../Services';
-import { FurnitureData as TypesFurnitureData } from '../../types/Data';
-
-export interface FurnitureData {
-  id: string;
-  identifier: string;
-  name: string;
-  category: Category;
-  width?: number;
-  height?: number;
-  size?: number;
-  x: number;
-  y: number;
-  transform?: number[];
-  rotate?: number; // Góc quay ban đầu, mặc định = 0
-  [key: string]: any;
-}
+import { FurnitureData } from '../../types/Data';
+import { MetaData } from '../../types/Data';
 
 export class FurnitureRenderer {
   private konvaGroup: Konva.Group;
@@ -74,7 +60,7 @@ export class FurnitureRenderer {
     this.eventBus = eventBus;
     this.scale = scale;
     this.defaultImagePath = imagePath || null;
-    
+
     // Lưu reference đến FurnitureRenderer instance vào konvaGroup để có thể truy cập từ image click handler
     (this.konvaGroup as any).furnitureRenderer = this;
 
@@ -178,9 +164,6 @@ export class FurnitureRenderer {
    * Draw all furniture (stairs, bims, pillars)
    */
   drawAll(): void {
-    // console.log('[DRAWALL] furniture count:', this.furniture.length, 'items:', this.furniture.map(f => ({ type: f.type, id: f.identifier })))
-
-    // Clear transformer before clearing furniture (will be recreated if selected)
     this.destroyTransformer();
     this.containmentState.clear();
 
@@ -254,7 +237,7 @@ export class FurnitureRenderer {
     // Add 09/11/2025
     const transform = (furnitureData.transform ?? []) as number[];
     let rotationDeg = 0;
-    
+
     // Ưu tiên tính từ transform matrix (source of truth) vì nó luôn sync với rotation thực tế
     if (transform.length === 16) {
       const rotationRad = Math.atan2(transform[8], transform[10]);
@@ -263,7 +246,10 @@ export class FurnitureRenderer {
       const elements = transform.elements;
       const rotationRad = Math.atan2(elements[8], elements[10]);
       rotationDeg = (rotationRad * 180) / Math.PI;
-    } else if (furnitureData.rotate !== undefined && furnitureData.rotate !== null) {
+    } else if (
+      furnitureData.rotate !== undefined &&
+      furnitureData.rotate !== null
+    ) {
       // Fallback: sử dụng rotate từ furnitureData nếu transform không có
       rotationDeg = furnitureData.rotate;
     }
@@ -290,8 +276,10 @@ export class FurnitureRenderer {
       rotate: furnitureData.rotate ?? 0,
       width: furnitureData.width,
       height: furnitureData.height,
-      hasWidth: furnitureData.width !== undefined && furnitureData.width !== null,
-      hasHeight: furnitureData.height !== undefined && furnitureData.height !== null,
+      hasWidth:
+        furnitureData.width !== undefined && furnitureData.width !== null,
+      hasHeight:
+        furnitureData.height !== undefined && furnitureData.height !== null,
     });
     group = createGroup({
       id: furnitureData.id || '',
@@ -305,11 +293,14 @@ export class FurnitureRenderer {
       height: furnitureData.height ?? 0, // Use height from data (0 will use image dimensions as fallback)
       rotate: furnitureData.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
-    console.log('[DRAW FURNITURE] createGroup called with width/height/rotate:', {
-      width: furnitureData.width ?? 0,
-      height: furnitureData.height ?? 0,
-      rotate: furnitureData.rotate ?? 0,
-    });
+    console.log(
+      '[DRAW FURNITURE] createGroup called with width/height/rotate:',
+      {
+        width: furnitureData.width ?? 0,
+        height: furnitureData.height ?? 0,
+        rotate: furnitureData.rotate ?? 0,
+      }
+    );
     console.log('group in drawFurnitureItem', group);
     if (!rotationDeg) {
       rotationDeg = 0;
@@ -379,7 +370,7 @@ export class FurnitureRenderer {
       listening: true,
       draggable: true,
     });
-    
+
     // Lưu furnitureData vào group để có thể truy cập từ image click handler
     (group as any).furnitureData = furnitureData;
 
@@ -431,9 +422,14 @@ export class FurnitureRenderer {
           // group.offsetX(centerX);
           // group.offsetY(centerY);
         }
-      } else if (type === 'ventilation_equipment' || type === 'equipment' || 
-                 type === 'electrical' || type === 'object' || type === 'shape' ||
-                 type === 'wall') {
+      } else if (
+        type === 'ventilation_equipment' ||
+        type === 'equipment' ||
+        type === 'electrical' ||
+        type === 'object' ||
+        type === 'shape' ||
+        type === 'wall'
+      ) {
         // For these categories, apply rotation similar to stair
         // They use image-based rendering, so rotation can be applied directly to the group
         // No special rect handling needed
@@ -477,7 +473,11 @@ export class FurnitureRenderer {
       ) as Konva.Group;
 
       if (furnitureGroup) {
-        console.log('[TRANSFORMER] Found group:', furnitureGroup.id(), furnitureGroup.name());
+        console.log(
+          '[TRANSFORMER] Found group:',
+          furnitureGroup.id(),
+          furnitureGroup.name()
+        );
         // Check if this is a door by checking the group name
         const groupName = furnitureGroup.name() || '';
         const isDoor =
@@ -535,7 +535,7 @@ export class FurnitureRenderer {
           const initialScaleY = furnitureGroup.scaleY();
           (furnitureGroup as any)._initialScaleX = initialScaleX;
           (furnitureGroup as any)._initialScaleY = initialScaleY;
-          
+
           console.log('[TRANSFORMER] Saved initial scale:', {
             furnitureId,
             initialScaleX,
@@ -555,16 +555,21 @@ export class FurnitureRenderer {
 
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
-          console.log('[TRANSFORMER] Transformer created and attached successfully');
+          console.log(
+            '[TRANSFORMER] Transformer created and attached successfully'
+          );
         }
       } else {
         console.warn('[TRANSFORMER] Group not found with id:', furnitureId);
         // Debug: List all groups to see what ids exist
         const allGroups = this.konvaGroup.find('Group');
-        console.log('[TRANSFORMER] Available group ids:', allGroups.map((g: Konva.Node) => ({
-          id: g.id(),
-          name: g.name(),
-        })));
+        console.log(
+          '[TRANSFORMER] Available group ids:',
+          allGroups.map((g: Konva.Node) => ({
+            id: g.id(),
+            name: g.name(),
+          }))
+        );
       }
     } else {
       this.selectedId = null;
@@ -767,7 +772,7 @@ export class FurnitureRenderer {
       id: doorId,
       type: 'door',
       width: newLocalWidth / 100,
-      furnitureData: door,
+      data: door,
     });
 
     this.konvaGroup.getLayer()?.batchDraw();
@@ -815,20 +820,22 @@ export class FurnitureRenderer {
     // Transformer thay đổi scale của group trực tiếp, nên cần so sánh với scale ban đầu
     const initialScaleX = (group as any)._initialScaleX;
     const initialScaleY = (group as any)._initialScaleY;
-    
+
     // Nếu không có scale ban đầu, sử dụng baseScale làm fallback
     const baseScaleX = Math.abs(1 / this.scale); // 0.01
     const baseScaleY = Math.abs(1 / this.scale); // 0.01
-    
-    const referenceScaleX = initialScaleX !== undefined ? Math.abs(initialScaleX) : baseScaleX;
-    const referenceScaleY = initialScaleY !== undefined ? Math.abs(initialScaleY) : baseScaleY;
+
+    const referenceScaleX =
+      initialScaleX !== undefined ? Math.abs(initialScaleX) : baseScaleX;
+    const referenceScaleY =
+      initialScaleY !== undefined ? Math.abs(initialScaleY) : baseScaleY;
 
     // The transformer has applied additional scale on top of the group's initial scale
     // We need to extract just the transformer's scale contribution
     // transformerScale = currentScale / initialScale
     const transformerScaleX = Math.abs(scaleX) / referenceScaleX;
     const transformerScaleY = Math.abs(scaleY) / referenceScaleY;
-    
+
     console.log('[FURNITURE RESIZE] Scale calculation:', {
       scaleX,
       scaleY,
@@ -1001,16 +1008,18 @@ export class FurnitureRenderer {
         const imageHeight = imageToResize.height();
         const imageScaleX = imageToResize.scaleX();
         const imageScaleY = imageToResize.scaleY();
-        
+
         const originalImageWidth = imageWidth / Math.abs(imageScaleX || 1);
         const originalImageHeight = imageHeight / Math.abs(imageScaleY || 1);
-        
-        const originalLocalWidth = furnitureItem.width && furnitureItem.width > 0 
-          ? furnitureItem.width 
-          : originalImageWidth;
-        const originalLocalHeight = furnitureItem.height && furnitureItem.height > 0 
-          ? furnitureItem.height 
-          : originalImageHeight;
+
+        const originalLocalWidth =
+          furnitureItem.width && furnitureItem.width > 0
+            ? furnitureItem.width
+            : originalImageWidth;
+        const originalLocalHeight =
+          furnitureItem.height && furnitureItem.height > 0
+            ? furnitureItem.height
+            : originalImageHeight;
 
         const newLocalWidth = originalLocalWidth * transformerScaleX;
         const newLocalHeight = originalLocalHeight * transformerScaleY;
@@ -1022,7 +1031,7 @@ export class FurnitureRenderer {
         imageToResize.scaleY(1);
         imageToResize.width(newLocalWidth);
         imageToResize.height(newLocalHeight);
-        
+
         if (facilityImage && !stairImage) {
           imageToResize.x(-newLocalWidth / 2);
           imageToResize.y(-newLocalHeight / 2);
@@ -1057,7 +1066,7 @@ export class FurnitureRenderer {
       // Door/fitting cũng có thể đi qua đây nếu không phải là door với rect riêng
       const facilityImage = group.findOne('.facility-image') as Konva.Image;
       const openingRect = group.findOne('.opening-rect') as Konva.Rect;
-      
+
       // Ưu tiên xử lý door với rect riêng (nếu có)
       if (openingRect && furnitureType === 'door') {
         // Door với rect riêng - xử lý tương tự handleDoorResizeEnd
@@ -1065,7 +1074,7 @@ export class FurnitureRenderer {
         if (currentScaleX > 0) {
           const baseWidth = openingRect.width();
           const newLocalWidth = baseWidth * currentScaleX;
-          
+
           // Update data
           furnitureItem.width = newLocalWidth;
           if ((furnitureItem as any)._rawDimensions) {
@@ -1074,18 +1083,18 @@ export class FurnitureRenderer {
           if ((furnitureItem as any).dimensions) {
             (furnitureItem as any).dimensions[0] = newLocalWidth;
           }
-          
+
           // Update rect
           openingRect.width(newLocalWidth);
           openingRect.scaleX(1);
           openingRect.scaleY(1);
-          
+
           // Update arc if exists
           const arc = openingRect.getAttr('arcRef') as Konva.Arc;
           if (arc) {
             arc.outerRadius(newLocalWidth);
           }
-          
+
           const arc1 = openingRect.getAttr('arcRef1') as Konva.Arc;
           if (arc1) {
             const arc2 = openingRect.getAttr('arcRef2') as Konva.Arc;
@@ -1098,7 +1107,8 @@ export class FurnitureRenderer {
         // Resize for regular images (equipment, electrical, object, door/fitting with image)
         // Get original dimensions from data, not from scaled image
         const originalLocalWidth = furnitureItem.width || facilityImage.width();
-        const originalLocalHeight = furnitureItem.height || facilityImage.height();
+        const originalLocalHeight =
+          furnitureItem.height || facilityImage.height();
 
         const newLocalWidth = originalLocalWidth * transformerScaleX;
         const newLocalHeight = originalLocalHeight * transformerScaleY;
@@ -1121,16 +1131,20 @@ export class FurnitureRenderer {
 
     // Convert from pixels (local coordinates) to meters for FloorPlan model
     // Conversion: meters = pixels / 100 (scale = 100, so 1 meter = 100 pixels)
-    const widthInMeters = furnitureItem.width ? furnitureItem.width / 100 : undefined;
-    const heightInMeters = furnitureItem.height ? furnitureItem.height / 100 : undefined;
-    
+    const widthInMeters = furnitureItem.width
+      ? furnitureItem.width / 100
+      : undefined;
+    const heightInMeters = furnitureItem.height
+      ? furnitureItem.height / 100
+      : undefined;
+
     this.eventBus.emit('furniture-resized', {
       id: furnitureId,
       type: furnitureType,
       width: widthInMeters,
       height: heightInMeters,
       size: furnitureItem.size,
-      furnitureData: furnitureItem,
+      data: furnitureItem, // Include full data object
     });
 
     this.konvaGroup.getLayer()?.batchDraw();
@@ -1146,7 +1160,7 @@ export class FurnitureRenderer {
   public clearSelection(): void {
     // Lưu góc quay trước khi clear selection
     this.saveAllRotations();
-    
+
     this.selectedId = null;
     this.updateTransformer(null);
     // Ẩn rotation control khi clear selection
@@ -1155,6 +1169,7 @@ export class FurnitureRenderer {
     this.eventBus.emit('furniture-selected', {
       id: null,
       type: null,
+      data: null,
     });
   }
 
@@ -1219,7 +1234,7 @@ export class FurnitureRenderer {
     if (itemId) {
       this.updateTransformer(itemId);
     }
-    
+
     // Hiển thị rotation control cho các category là image (KHÔNG bao gồm ROOM vì room là polygon, xử lý riêng)
     // Áp dụng cho: NONE, STAIR, FITTING, EQUIPMENT, ELECTRICAL, VENTILATION_EQUIPMENT, WINDOW, STRUCTURE, SHAPE, OBJECT
     const supportedCategories = [
@@ -1234,22 +1249,26 @@ export class FurnitureRenderer {
       Category.SHAPE,
       Category.OBJECT,
     ];
-    
+
     const supportedTypes = ['door', 'stair', 'opening'];
-    
+
     const category = furnitureData.category;
     const type = itemType?.toLowerCase();
-    
+
     // Kiểm tra category hoặc type (KHÔNG bao gồm ROOM)
-    if ((category && supportedCategories.includes(category as Category)) || 
-        (type && supportedTypes.includes(type))) {
+    if (
+      (category && supportedCategories.includes(category as Category)) ||
+      (type && supportedTypes.includes(type))
+    ) {
       const identifier = furnitureData.identifier || furnitureData.id;
       if (identifier) {
-        console.log(`[ROTATION] Calling drawRotationControl for ${type || category} with identifier: ${identifier}`);
+        console.log(
+          `[ROTATION] Calling drawRotationControl for ${type || category} with identifier: ${identifier}`
+        );
         this.drawRotationControl(String(identifier));
       }
     }
-    
+
     if (itemType === 'door') {
       // Find the group and the rect within it
       const group = e.target.findAncestor('Group', true) as Konva.Group;
@@ -1325,22 +1344,20 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
-          (f) => ({
-            id: f.id,
-            identifier: f.identifier,
-            name: f.name,
-            type: f.type || 'door',
-            width: f.width,
-            height: f.height,
-            size: f.size,
-            x: f.x,
-            y: f.y,
-            transform: f.transform,
-            meta: (f as any).meta || {},
-            spec_master_id: (f as any).spec_master_id || 0,
-          })
-        );
+        const convertedFurniture: FurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragMove(
           e,
           convertedFurniture,
@@ -1365,22 +1382,20 @@ export class FurnitureRenderer {
     if (furnitureData.type === 'door') {
       if (this.floorPlan) {
         // Convert FurnitureData from renderer to types/Data format
-        const convertedFurniture: TypesFurnitureData[] = this.furniture.map(
-          (f) => ({
-            id: f.id,
-            identifier: f.identifier,
-            name: f.name,
-            type: f.type || 'door',
-            width: f.width,
-            height: f.height,
-            size: f.size,
-            x: f.x,
-            y: f.y,
-            transform: f.transform,
-            meta: (f as any).meta || {},
-            spec_master_id: (f as any).spec_master_id || 0,
-          })
-        );
+        const convertedFurniture: FurnitureData[] = this.furniture.map((f) => ({
+          id: f.id,
+          identifier: f.identifier,
+          name: f.name,
+          type: f.type || 'door',
+          width: f.width,
+          height: f.height,
+          size: f.size,
+          x: f.x,
+          y: f.y,
+          transform: f.transform,
+          meta: (f as any).meta || {},
+          spec_master_id: (f as any).spec_master_id || 0,
+        }));
         DoorRenderer.handleDragEnd(
           e,
           convertedFurniture,
@@ -1414,6 +1429,7 @@ export class FurnitureRenderer {
         id: itemId,
         x: newX,
         y: newY,
+        data: furnitureData,
       });
       this.detectFurnitureContainment(group, furnitureData);
     }
@@ -1446,7 +1462,7 @@ export class FurnitureRenderer {
       // Stair context menu
       this.eventBus.emit('stair-context-menu', {
         stairId: itemId,
-        stairData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
       });
@@ -1454,7 +1470,7 @@ export class FurnitureRenderer {
       // Door context menu - emit opening-context-menu for consistency with OpeningRenderer
       this.eventBus.emit('opening-context-menu', {
         openingId: itemId,
-        openingData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
       });
@@ -1463,7 +1479,7 @@ export class FurnitureRenderer {
       this.eventBus.emit('furniture-context-menu', {
         id: itemId,
         type: itemType,
-        furnitureData: furnitureData,
+        data: furnitureData,
         top: mousePos.y,
         left: mousePos.x,
       });
@@ -1693,7 +1709,9 @@ export class FurnitureRenderer {
 
   // Vẽ rotation control với circular track
   public drawRotationControl(furnitureId: string): void {
-    console.log(`[ROTATION] FurnitureRenderer.drawRotationControl called with furnitureId: ${furnitureId}`);
+    console.log(
+      `[ROTATION] FurnitureRenderer.drawRotationControl called with furnitureId: ${furnitureId}`
+    );
     this.rotationHelper.drawRotationControl(furnitureId);
   }
   // End by long

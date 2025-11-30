@@ -327,9 +327,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       this.selectedIds.add(id);
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
-
-    this._updateTransformer();
-    // batchDraw() is now called inside _updateTransformer(), no need to call here
   }
 
   public handleDragStart(
@@ -461,7 +458,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   public clearSelection(): void {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
-      this._updateTransformer();
       this.eventBus.emit('door-deselected', { doorId: null });
     }
   }
@@ -602,7 +598,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
                       (w) => w.id === doorId || (w as any).identifier === doorId
                     );
                     if (opening) {
-                      console.log('[OPENING] Found in room windows:', room.name);
+                      console.log(
+                        '[OPENING] Found in room windows:',
+                        room.name
+                      );
                       break;
                     }
                   }

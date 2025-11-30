@@ -75,7 +75,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       getRooms: () => this.data,
       getRoomIdentifier: (room) => this.getRoomIdentifier(room),
       getFloorPlan: () => this.floorPlan,
-      calculateArea: (polygon) => this._calculateAreaSquareMetersFromPolygon(polygon),
+      calculateArea: (polygon) =>
+        this._calculateAreaSquareMetersFromPolygon(polygon),
     });
 
     // Initialize SnapManager with snap enabled and default value of 0.5 (1/2)
@@ -287,13 +288,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const roomIdentifier = this.getRoomIdentifier(room);
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
-      const roomEntity = roomEntities.find((re) => re.identifier === roomIdentifier);
+      const roomEntity = roomEntities.find(
+        (re) => re.identifier === roomIdentifier
+      );
       if (roomEntity) {
-        console.log('[ROOM RENDERER] Room is RoomEntity (flow mới), skipping drawSingleRoom');
+        console.log(
+          '[ROOM RENDERER] Room is RoomEntity (flow mới), skipping drawSingleRoom'
+        );
         return; // RoomHandler sẽ vẽ RoomEntity
       }
     }
-    
+
     // Sử dụng identifier làm id của group để transformer có thể tìm thấy
     // identifier là unique ID (ví dụ: 10007_1764403091128_2wv077ii0), còn id là id từ menu (ví dụ: 10007)
     const roomContainerGroup = new Konva.Group({
@@ -622,6 +627,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     ).map((id) => ({
       roomId: id,
       delta: deltaForModel,
+      data: roomData,
     }));
 
     this.eventBus.emit('rooms-dragged', roomsDraggedPayload);
@@ -633,19 +639,21 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   ): void {
     e.cancelBubble = true;
     const id = this.getRoomIdentifier(roomData); // Use helper to get identifier
-    
+
     // Kiểm tra xem room có phải là RoomEntity (flow mới) không
     // Nếu là RoomEntity, RoomHandler sẽ xử lý click, không cần RoomRenderer xử lý
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
       const roomEntity = roomEntities.find((re) => re.identifier === id);
       if (roomEntity) {
-        console.log('[ROOM CLICK] Room is RoomEntity (flow mới), RoomHandler will handle click');
+        console.log(
+          '[ROOM CLICK] Room is RoomEntity (flow mới), RoomHandler will handle click'
+        );
         // Không xử lý click ở đây, để RoomHandler xử lý
         return;
       }
     }
-    
+
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
@@ -831,33 +839,50 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (this.selectedIds.size === 1) {
       const roomId = this.selectedIds.values().next().value;
       console.log('[ROOM TRANSFORMER] Looking for room group with id:', roomId);
-      
+
       // Kiểm tra xem room có phải là RoomEntity (flow mới) không
       // Nếu là RoomEntity, RoomHandler sẽ xử lý transformer, không cần RoomRenderer xử lý
       if (this.floorPlan) {
         const roomEntities = this.floorPlan.getRoomEntities();
-        console.log('[ROOM TRANSFORMER] Checking RoomEntities:', roomEntities.map(re => re.identifier));
+        console.log(
+          '[ROOM TRANSFORMER] Checking RoomEntities:',
+          roomEntities.map((re) => re.identifier)
+        );
         const roomEntity = roomEntities.find((re) => re.identifier === roomId);
         if (roomEntity) {
-          console.log('[ROOM TRANSFORMER] Room is RoomEntity (flow mới), RoomHandler will handle transformer. Skipping RoomRenderer transformer.');
+          console.log(
+            '[ROOM TRANSFORMER] Room is RoomEntity (flow mới), RoomHandler will handle transformer. Skipping RoomRenderer transformer.'
+          );
           return; // RoomHandler sẽ xử lý transformer cho RoomEntity
         } else {
-          console.log('[ROOM TRANSFORMER] Room is NOT RoomEntity, checking RoomRenderer.data');
+          console.log(
+            '[ROOM TRANSFORMER] Room is NOT RoomEntity, checking RoomRenderer.data'
+          );
         }
       }
-      
+
       // Chỉ xử lý transformer cho rooms cũ (RoomData - flow cũ)
-      const roomData = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
+      const roomData = this.data.find(
+        (r) => this.getRoomIdentifier(r) === roomId
+      );
       if (!roomData) {
-        console.log('[ROOM TRANSFORMER] Room not found in RoomRenderer.data, skipping transformer');
+        console.log(
+          '[ROOM TRANSFORMER] Room not found in RoomRenderer.data, skipping transformer'
+        );
         return;
       }
-      console.log('[ROOM TRANSFORMER] Room found in RoomRenderer.data, creating transformer');
-      
+      console.log(
+        '[ROOM TRANSFORMER] Room found in RoomRenderer.data, creating transformer'
+      );
+
       const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
       if (konvaGroup) {
-        console.log('[ROOM TRANSFORMER] Found room group:', konvaGroup.id(), konvaGroup.name());
-        
+        console.log(
+          '[ROOM TRANSFORMER] Found room group:',
+          konvaGroup.id(),
+          konvaGroup.name()
+        );
+
         // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh)
         this.transformer = new Konva.Transformer({
           nodes: [konvaGroup],
@@ -870,14 +895,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           resizeEnabled: true, // Đảm bảo resize được bật
           // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
           enabledAnchors: [
-            'top-left',     // Góc trên trái
-            'top-center',   // Cạnh trên
-            'top-right',    // Góc trên phải
+            'top-left', // Góc trên trái
+            'top-center', // Cạnh trên
+            'top-right', // Góc trên phải
             'middle-right', // Cạnh phải
             'bottom-right', // Góc dưới phải
-            'bottom-center',// Cạnh dưới
-            'bottom-left',  // Góc dưới trái
-            'middle-left',  // Cạnh trái
+            'bottom-center', // Cạnh dưới
+            'bottom-left', // Góc dưới trái
+            'middle-left', // Cạnh trái
           ],
           anchorSize: 8, // Kích thước anchor (handles)
           anchorFill: '#00D9FF', // Màu xanh cho handles
@@ -895,42 +920,57 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         const layer = this.konvaGroup.getLayer();
         if (layer) {
           layer.add(this.transformer);
-          
+
           // Đảm bảo transformer được force update để hiển thị handles
           this.transformer.forceUpdate();
-          
+
           // Đảm bảo transformer ở trên cùng để hiển thị
           this.transformer.moveToTop();
-          
+
           layer.batchDraw();
-          
+
           // Debug: Kiểm tra bounding box của room group
           const box = konvaGroup.getClientRect();
-          console.log('[ROOM TRANSFORMER] Transformer created and added to layer successfully', {
-            roomId: roomId,
-            groupBounds: {
-              x: box.x,
-              y: box.y,
-              width: box.width,
-              height: box.height,
-            },
-            transformerNodes: this.transformer.nodes().length,
-            enabledAnchors: this.transformer.enabledAnchors(),
-          });
+          console.log(
+            '[ROOM TRANSFORMER] Transformer created and added to layer successfully',
+            {
+              roomId: roomId,
+              groupBounds: {
+                x: box.x,
+                y: box.y,
+                width: box.width,
+                height: box.height,
+              },
+              transformerNodes: this.transformer.nodes().length,
+              enabledAnchors: this.transformer.enabledAnchors(),
+            }
+          );
         } else {
-          console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
+          console.warn(
+            '[ROOM TRANSFORMER] Layer not found, cannot add transformer'
+          );
         }
       } else {
-        console.warn('[ROOM TRANSFORMER] Room group not found with id:', roomId);
+        console.warn(
+          '[ROOM TRANSFORMER] Room group not found with id:',
+          roomId
+        );
         // Debug: List all groups to see what ids exist
         const allGroups = this.konvaGroup.find('Group');
-        console.log('[ROOM TRANSFORMER] Available group ids:', allGroups.map((g: Konva.Node) => ({
-          id: g.id(),
-          name: g.name(),
-        })));
+        console.log(
+          '[ROOM TRANSFORMER] Available group ids:',
+          allGroups.map((g: Konva.Node) => ({
+            id: g.id(),
+            name: g.name(),
+          }))
+        );
       }
     } else {
-      console.log('[ROOM TRANSFORMER] No transformer (selectedIds.size =', this.selectedIds.size, ')');
+      console.log(
+        '[ROOM TRANSFORMER] No transformer (selectedIds.size =',
+        this.selectedIds.size,
+        ')'
+      );
     }
   }
 
@@ -1141,10 +1181,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         newPoints.push(p.x, p.y);
       });
       roomShape.points(newPoints);
-      
+
       // Cập nhật walls trong group nếu có
       roomData.walls?.forEach((wall, index) => {
-        const wallLine = konvaGroup.findOne(`.wall-line-${index}`) as Konva.Line;
+        const wallLine = konvaGroup.findOne(
+          `.wall-line-${index}`
+        ) as Konva.Line;
         if (wallLine && wall.startPoint && wall.endPoint) {
           wallLine.points([
             wall.startPoint.x,
@@ -1155,12 +1197,12 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         }
       });
     }
-    
+
     // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
     if (this.selectedIds.has(roomId)) {
       this._updateTransformer();
     }
-    
+
     // Chỉ batchDraw layer, không vẽ lại tất cả
     this.konvaGroup.getLayer()?.batchDraw();
 
@@ -1170,6 +1212,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPolygon: roomData.polygon,
       newCenter: roomData.center,
       newTransform: roomData.transform,
+      data: roomData,
     };
 
     this.eventBus.emit('room-resized', payload);
@@ -1194,7 +1237,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomId: room.id,
       wallIndex: wallIndex,
       wallId: wallId,
-      room: room,
+      data: room,
     };
     this.eventBus.emit('wall-clicked', payload);
   }
@@ -1431,6 +1474,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPosition: newPosition,
       newPolygon: room.polygon,
       newCenter: room.center,
+      data: room,
     };
     this.eventBus.emit('room-node-dragged', payload);
 
@@ -1440,6 +1484,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPolygon: room.polygon,
       newCenter: room.center,
       newTransform: room.transform,
+      data: room,
     };
     this.eventBus.emit('room-resized', resizePayload);
   }
@@ -1528,6 +1573,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomId: this.getRoomIdentifier(roomData), // Use helper to get identifier
       top: pointerPosition.y,
       left: pointerPosition.x,
+      data: roomData,
     };
 
     this.eventBus.emit('room-context-menu', payload);
@@ -1591,7 +1637,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   public updateRotationControlPosition(roomId: string): void {
     this.rotationHelper.updateRotationControlPosition(roomId);
   }
-
 
   // ============================================================================
   // SNAP METHODS

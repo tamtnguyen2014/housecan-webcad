@@ -11,6 +11,7 @@ import { RoomItem, Category } from '../../../Services';
 import { Point2D } from '../../../Optiframe/Utils/MathUtils';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { convertItemToType } from '../../../Optiframe/Utils/TypeUtils';
+import { RoomData } from '../../types';
 
 // Type definitions
 export enum DrawMode {
@@ -639,6 +640,7 @@ export function createDragRoomConfig(
         roomItemOrType.category === Category.ROOM
       ) {
         const roomItem = roomItemOrType as RoomItem;
+        console.log('[FLOW MỚI] Creating RoomEntity from roomItem:', roomItem);
         const roomHandler = RoomHandler.getInstance();
         const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);

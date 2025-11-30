@@ -13,6 +13,7 @@ import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
+import { FloorPlanData } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -51,52 +52,10 @@ import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
 import { ShapeRenderer } from './renderers/ShapeRenderer';
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../types/ShapeData';
+import { FurnitureData } from '../types/Data';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
-
-interface FloorData {
-  transform: number[];
-  [key: string]: unknown;
-}
-
-interface RawWall {
-  id: string;
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawDoor {
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawWindow {
-  transform: unknown;
-  dimensions: number[];
-  [key: string]: unknown;
-}
-
-interface RawFurniture {
-  transform: unknown;
-  dimensions: number[];
-  category?: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-interface FloorPlanData {
-  rooms: RoomData[];
-  walls?: RawWall[];
-  doors?: RawDoor[];
-  windows?: RawWindow[];
-  openings?: RawOpening[];
-  objects?: RawFurniture[];
-  furniture?: any[]; // Furniture (stairs, etc.)
-  floors?: FloorData[];
-  [key: string]: unknown;
-}
 
 interface Groups {
   rooms: Konva.Group;
@@ -360,14 +319,8 @@ export class FloorPlanViewer {
   updateData(newData: FloorPlanData): void {
     // Add by Long
     this.data = newData;
-    // End add
-    // console.log('🔄 [UPDATE DATA]')
-    // console.log('  Rooms count:', newData.rooms.length)
-    // console.log('  Groups.rooms children before clear:', this.groups.rooms.children.length)
 
-    // Clear all existing shapes from their groups
     Object.values(this.groups).forEach((group) => {
-      // console.log(`  Clearing group: ${group.name()}, children: ${group.children.length}`)
       group.destroyChildren();
     });
 
@@ -465,43 +418,6 @@ export class FloorPlanViewer {
       }
     }
 
-    // console.log('  Groups.rooms children after drawAll:', this.groups.rooms.children.length)
-
-    // Render openings (doors, windows)
-    // console.log('🚪 FloorPlanViewer: Checking openings data:', {
-    //   hasOpenings: !!(this.data.openings),
-    //   openingsLength: this.data.openings?.length || 0,
-    //   openings: this.data.openings
-    // })
-    // console.log('🚪 FloorPlanViewer: Full openings array:', this.data.openings)
-
-    // if (this.data.openings && this.data.openings.length > 0) {
-    //   if (!this.openingRenderer) {
-    //     // Chỉ tạo OpeningRenderer lần đầu
-    //     this.openingRenderer = new OpeningRenderer(
-    //       this.data.openings,
-    //       this.groups.openings,
-    //       this.eventBus,
-    //       this.scale,
-    //       this.floorPlan || null
-    //     );
-    //     this.openingRenderer.floorPlan = this.floorPlan; // Set floorPlan reference
-    //     this.openingRenderer.drawAll();
-    //   } else {
-    //     // Đồng bộ data từ FloorPlan model trước khi render để đảm bảo door duplicate không bị mất
-    //     if (this.floorPlan && this.data) {
-    //       const flattenedData =
-    //         this.floorPlan.getFlattenedActiveElementsForViewer();
-    //       this.data.openings = flattenedData.openings;
-    //       this.openingRenderer.updateData(this.data.openings);
-    //     }
-    //     // Nếu đã có OpeningRenderer, chỉ render door mới
-    //     // console.log('🚪 FloorPlanViewer: Re-rendering all doors')
-    //     this.openingRenderer.drawAll();
-    //   }
-    // }
-
-    // Initialize furniture renderer for stairs
     if (!this.furnitureRenderer) {
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
@@ -513,10 +429,8 @@ export class FloorPlanViewer {
         // End of Add 09/11/2025
       );
     }
-    // console.log('this.data.furniture', this.data.furniture);
-    // Update and render furniture (stairs, bims, pillars) from flattened data OR floorPlan model
-    const furnitureToRender = this.data.furniture || [];
-    // console.log('🪜 FloorPlanViewer render: furnitureToRender count:', furnitureToRender.length, 'items:', furnitureToRender.map(f => ({ type: f.type, id: f.identifier })))
+
+    const furnitureToRender: FurnitureData[] = this.data.furniture || [];
 
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
       this.furnitureRenderer?.updateFurniture(furnitureToRender);
@@ -1146,12 +1060,12 @@ export class FloorPlanViewer {
       '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
       facilityItem
     );
-    
+
     // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
     if (this.furnitureRenderer) {
       this.furnitureRenderer.saveAllRotations();
     }
-    
+
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(

@@ -7,7 +7,7 @@ export interface JsonData {
 
 // New format interface for the array-based data structure
 export interface NewFormatItem {
-  id: number;
+  id: string;
   created_at: string;
   updated_at: string;
   created_by: number | null;
@@ -18,17 +18,17 @@ export interface NewFormatItem {
   project_drawing2ds_id: number | null;
   type: string;
   category_spec_master_id: number | null;
-  spec_master_id: number | null;
   element_master_id: number | null;
   specs_id: number | null;
   room_specs_id: number | null;
   object_type: string | null;
+  project: number;
+  location: number;
+  spec_master_id: number | null;
   annotation: {
     item_type: string;
     [key: string]: unknown;
   };
-  project: number;
-  location: number;
 }
 
 export interface FlattenedData {
@@ -52,7 +52,10 @@ export interface FlattenedData {
     walls: Wall[];
     zIndex?: number; // Thêm zIndex để hỗ trợ layering
     areaSquareMeters?: number;
+    meta?: MetaData;
+    spec_master_id?: any;
   }[];
+  [key: string]: any;
 }
 
 export interface Delta {
@@ -62,7 +65,7 @@ export interface Delta {
 }
 
 export interface MetaData {
-  id: number;
+  id: string;
   created_at: string;
   updated_at: string;
   created_by: number | null;

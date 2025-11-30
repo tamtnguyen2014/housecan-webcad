@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
+import { RoomData } from '../../../src/FloorPlan/types';
 import {
   Copy,
   BringToFront,
@@ -203,11 +204,13 @@ const Page2D = () => {
       setSelectedElementType(roomId ? 'room' : null);
     };
 
-    const handleRoomDeleted = (_e: { 
+    const handleRoomDeleted = (event: { 
       roomId: string; 
       roomName: string;
       roomsRemaining: number;
+      roomData: RoomData;
     }) => {
+      console.log("this is room deleted:",event)
       setSelectedRoomId(null);
     };
     
@@ -215,6 +218,7 @@ const Page2D = () => {
       originalRoomId: string;
       newRoomId: string;
       newRoomName: string;
+      roomData: RoomData;
     }) => {
       setSelectedRoomId(event.newRoomId);
     };
@@ -223,12 +227,14 @@ const Page2D = () => {
       roomId: string;
       roomName: string;
       action: string;
+      roomData: RoomData;
     }) => {
       console.log('Room order changed:', event);
     };
     
-    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number } }>) => {
-      payload.forEach(({ roomId, delta }) => {
+    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: RoomData }>) => {
+      
+      payload.forEach(({ roomId, delta, roomData }) => {
         const room = floorPlanRef.current.getRoomById(roomId);
         if (room && room.floors.length > 0) {
           const transform = room.floors[0].transform;
@@ -245,6 +251,7 @@ const Page2D = () => {
       newPolygon: { x: number; y: number }[];
       newCenter: { x: number; y: number };
       newTransform: number[];
+      roomData: RoomData;
     }) => {
       console.log('[ROOM RESIZE] Room resized:', payload);
       
@@ -1679,7 +1686,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/bimApp.json');
+      const response = await fetch('/assets/data.json');
       const data = await response.json();
       return data;
     } catch (error) {

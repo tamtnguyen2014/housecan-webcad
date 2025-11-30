@@ -1,6 +1,6 @@
 // src/modules/FloorPlan/models/ArchitecturalElement.ts
 import * as THREE from 'three';
-
+import { MetaData } from '../../types/Data';
 export interface ElementData {
   id: string;
   // Add 09/11/2025
@@ -16,6 +16,8 @@ export interface ElementData {
   y?: number;
   imagePath?: string;
   stairType?: string;
+  meta: MetaData;
+  spec_master_id: any;
 }
 
 export interface RawDimensions {
@@ -32,6 +34,8 @@ export class ArchitecturalElement {
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
   type: string;
+  meta: MetaData;
+  spec_master_id: any;
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
@@ -44,6 +48,8 @@ export class ArchitecturalElement {
     this.type = Object.keys(data.category)[0];
     const [d1, d2, d3] = data.dimensions || [0, 0, 0];
     this._rawDimensions = { d1, d2, d3 };
+    this.meta = data.meta;
+    this.spec_master_id = data.spec_master_id;
   }
 
   getPosition(): THREE.Vector3 {
@@ -61,10 +67,12 @@ export class ArchitecturalElement {
   rotate(angleDegrees: number): void {
     // Nếu rotation là 0, không cần update
     if (angleDegrees === 0) {
-      console.log(`[ARCHITECTURAL ELEMENT ROTATE] ${this.identifier}: rotation is 0, skipping update`);
+      console.log(
+        `[ARCHITECTURAL ELEMENT ROTATE] ${this.identifier}: rotation is 0, skipping update`
+      );
       return;
     }
-    
+
     // Lưu position hiện tại
     const currentPosition = this.getPosition();
 
@@ -88,25 +96,28 @@ export class ArchitecturalElement {
 
     // Decompose để lấy scale và position
     tempTransform.decompose(position, quaternion, scale);
-    
+
     // Log thông tin decompose
-    console.log(`[ARCHITECTURAL ELEMENT ROTATE DECOMPOSE] ${this.identifier}:`, {
-      scale: {
-        x: scale.x.toFixed(4),
-        y: scale.y.toFixed(4),
-        z: scale.z.toFixed(4),
-      },
-      position: {
-        x: position.x.toFixed(4),
-        y: position.y.toFixed(4),
-        z: position.z.toFixed(4),
-      },
-      currentPosition: {
-        x: currentPosition.x.toFixed(4),
-        y: currentPosition.y.toFixed(4),
-        z: currentPosition.z.toFixed(4),
-      },
-    });
+    console.log(
+      `[ARCHITECTURAL ELEMENT ROTATE DECOMPOSE] ${this.identifier}:`,
+      {
+        scale: {
+          x: scale.x.toFixed(4),
+          y: scale.y.toFixed(4),
+          z: scale.z.toFixed(4),
+        },
+        position: {
+          x: position.x.toFixed(4),
+          y: position.y.toFixed(4),
+          z: position.z.toFixed(4),
+        },
+        currentPosition: {
+          x: currentPosition.x.toFixed(4),
+          y: currentPosition.y.toFixed(4),
+          z: currentPosition.z.toFixed(4),
+        },
+      }
+    );
 
     // Build lại matrix với rotation mới
     // Sử dụng compose để đảm bảo thứ tự đúng: Translation * Rotation * Scale
@@ -114,10 +125,10 @@ export class ArchitecturalElement {
       new THREE.Vector3(0, 1, 0), // Y axis
       newRotationRad
     );
-    
+
     const newTransform = new THREE.Matrix4();
     newTransform.compose(currentPosition, newQuaternion, scale);
-    
+
     // Log transform trước khi update
     console.log(`[ARCHITECTURAL ELEMENT ROTATE COMPOSE] ${this.identifier}:`, {
       newRotationRad: newRotationRad.toFixed(4),
@@ -137,14 +148,17 @@ export class ArchitecturalElement {
         e14: newTransform.elements[14].toFixed(4),
       },
     });
-    
+
     // Update transform
     this.transform.copy(newTransform);
-    
+
     // Verify rotation sau khi update
-    const verifyRotationRad = Math.atan2(this.transform.elements[8], this.transform.elements[10]);
+    const verifyRotationRad = Math.atan2(
+      this.transform.elements[8],
+      this.transform.elements[10]
+    );
     const verifyRotationDeg = (verifyRotationRad * 180) / Math.PI;
-    
+
     console.log(`[ARCHITECTURAL ELEMENT ROTATE] ${this.identifier}:`, {
       rotateBy: `${angleDegrees}°`,
       beforeRotation: `${currentRotationDeg.toFixed(2)}°`,
