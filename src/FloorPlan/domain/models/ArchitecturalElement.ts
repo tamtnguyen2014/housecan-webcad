@@ -1,6 +1,6 @@
 // src/modules/FloorPlan/models/ArchitecturalElement.ts
 import * as THREE from 'three';
-
+import { MetaData } from '../../types/Data';
 export interface ElementData {
   id: string;
   // Add 09/11/2025
@@ -16,6 +16,8 @@ export interface ElementData {
   y?: number;
   imagePath?: string;
   stairType?: string;
+  meta: MetaData;
+  spec_master_id: any;
 }
 
 export interface RawDimensions {
@@ -32,6 +34,8 @@ export class ArchitecturalElement {
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
   type: string;
+  meta: MetaData;
+  spec_master_id: any;
   protected _rawDimensions: RawDimensions;
 
   constructor(data: ElementData) {
@@ -44,6 +48,8 @@ export class ArchitecturalElement {
     this.type = Object.keys(data.category)[0];
     const [d1, d2, d3] = data.dimensions || [0, 0, 0];
     this._rawDimensions = { d1, d2, d3 };
+    this.meta = data.meta;
+    this.spec_master_id = data.spec_master_id;
   }
 
   getPosition(): THREE.Vector3 {
@@ -59,6 +65,11 @@ export class ArchitecturalElement {
     this.transform.premultiply(translationMatrix);
   }
   rotate(angleDegrees: number): void {
+    // Nếu rotation là 0, không cần update
+    if (angleDegrees === 0) {
+      return;
+    }
+
     // Lưu position hiện tại
     const currentPosition = this.getPosition();
 
@@ -75,29 +86,23 @@ export class ArchitecturalElement {
     // Lưu scale và position trước khi update rotation
     const tempTransform = new THREE.Matrix4().copy(this.transform);
     const scale = new THREE.Vector3();
-    const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
 
     // Decompose để lấy scale và position
-    tempTransform.decompose(position, quaternion, scale);
+    tempTransform.decompose(new THREE.Vector3(), quaternion, scale);
 
     // Build lại matrix với rotation mới
-    const newTransform = new THREE.Matrix4();
-
-    // Thứ tự: Rotation -> Scale -> Translation
-    // 1. Apply rotation (around Y axis for 2D floor plan)
-    newTransform.makeRotationY(newRotationRad);
-
-    // 2. Apply scale
-    newTransform.scale(scale);
-
-    // 3. Apply position (keep original position)
-    newTransform.setPosition(currentPosition);
-    // Update
-    this.transform.copy(newTransform);
-    console.log(
-      `Rotated by ${angleDegrees}°: ${(currentRotationRad * 180) / Math.PI}° -> ${(newRotationRad * 180) / Math.PI}°`
+    // Sử dụng compose để đảm bảo thứ tự đúng: Translation * Rotation * Scale
+    const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0), // Y axis
+      newRotationRad
     );
+
+    const newTransform = new THREE.Matrix4();
+    newTransform.compose(currentPosition, newQuaternion, scale);
+
+    // Update transform
+    this.transform.copy(newTransform);
   }
   // End Add 09/11/2025
 

@@ -15,11 +15,11 @@ import { BaseRenderer } from './BaseRenderer';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { SnapManager, SnapType } from '../../utils/SnapManager';
-import { getRoomTypeColor } from '../helpers/RoomDrawHelper';
 import {
   createZOrderHandler,
   flashHighlight,
 } from '../helpers/Duplicate_Front_Back';
+import { RotationHelper } from '../helpers/RotationHelper';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -37,17 +37,24 @@ const SNAP_THRESHOLD_PX = 10; // Ngưỡng để hiển thị soft snap preview
 const UNIT_TO_PX = 1; // Conversion factor từ unit sang pixel (có thể điều chỉnh)
 
 export class RoomRenderer extends BaseRenderer<RoomData> {
-  private isSnapActive: boolean = false; // Thêm snap state
+  private isSnapActive: boolean = false;
+
+  /**
+   * Helper function to get room identifier from RoomData
+   * FlattenedData uses 'identifier' field, but RoomData interface uses 'id'
+   * This function handles both cases for compatibility
+   */
+  private getRoomIdentifier(roomData: RoomData): string {
+    return (roomData as any).identifier || roomData.id;
+  } // Thêm snap state
   private currentSnapValue: string = '1'; // Thêm snap value
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE; // Grid module value (mm) - động thay đổi theo user
   private floorPlan: FloorPlan | null = null;
   private isRotateMode: boolean = false;
-  private rotateStartAngle: number = 0;
-  private roomCenterOnRotateStart: { x: number; y: number } | null = null;
-  private currentRotationAngle: number = 0; // Thêm để track góc hiện tại
-  private rotationTrackCenter: { x: number; y: number } | null = null;
   private snapManager: SnapManager; // Snap Manager instance
   private snapIndicator: Konva.Group | null = null; // Visual snap indicator
+  private rotationHelper: RotationHelper;
+  private roomsBeingResized: Set<string> = new Set(); // Track rooms đang được resize để tránh vòng lặp
 
   constructor(
     initialRoomsData: RoomData[],
@@ -59,6 +66,19 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     super(initialRoomsData, konvaGroup, eventBus, scale);
 
     this.floorPlan = floorPlan || null;
+
+    // Initialize RotationHelper
+    this.rotationHelper = new RotationHelper({
+      konvaGroup: this.konvaGroup,
+      eventBus: this.eventBus,
+      getScale: () => this.scale,
+      getFurniture: () => [], // Not used for room rotation
+      getRooms: () => this.data,
+      getRoomIdentifier: (room) => this.getRoomIdentifier(room),
+      getFloorPlan: () => this.floorPlan,
+      calculateArea: (polygon) =>
+        this._calculateAreaSquareMetersFromPolygon(polygon),
+    });
 
     // Initialize SnapManager with snap enabled and default value of 0.5 (1/2)
     this.snapManager = new SnapManager(
@@ -108,7 +128,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         if (this.floorPlan) {
           const flattenedData =
             this.floorPlan.getFlattenedActiveElementsForViewer();
-          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
           this.drawAll();
 
           // Flash highlight cho room sau khi re-render
@@ -138,15 +158,18 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         timestamp: number;
       }) => {
         console.log('[RoomRenderer] Received room-duplicated event:', payload);
-        
+
         // Re-render tất cả rooms để hiển thị room mới
         if (this.floorPlan) {
           const flattenedData =
             this.floorPlan.getFlattenedActiveElementsForViewer();
-          
-          console.log('[RoomRenderer] Flattened data rooms count:', flattenedData.rooms?.length || 0);
-          
-          this.updateRoomsData(flattenedData.rooms as RoomData[]);
+
+          console.log(
+            '[RoomRenderer] Flattened data rooms count:',
+            flattenedData.rooms?.length || 0
+          );
+
+          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
           this.drawAll();
 
           // Flash highlight cho room mới sau khi render
@@ -155,10 +178,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
               `#${payload.newRoomId}`
             ) as Konva.Group;
             if (newRoomGroup) {
-              console.log('[RoomRenderer] Found duplicated room group:', payload.newRoomId);
+              console.log(
+                '[RoomRenderer] Found duplicated room group:',
+                payload.newRoomId
+              );
               flashHighlight(newRoomGroup, '#3b82f6');
             } else {
-              console.warn('[RoomRenderer] Duplicated room group not found:', payload.newRoomId);
+              console.warn(
+                '[RoomRenderer] Duplicated room group not found:',
+                payload.newRoomId
+              );
             }
           }, 100);
         } else {
@@ -211,7 +240,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
 
   updateRoomFloorTransform(roomId: string, floorTransform: number[]): void {
-    const room = this.data.find((r) => r.id === roomId);
+    const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
     if (room) {
       room.transform = floorTransform;
     }
@@ -227,7 +256,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.konvaGroup.destroyChildren();
   }
   drawAll(): void {
+    // destroyChildren() sẽ cleanup tất cả event listeners và children
+    // Đảm bảo không có duplicate listeners
     this.konvaGroup.destroyChildren();
+    
+    // Xóa tất cả room rotation controls cũ (room giờ dùng transformer để rotate)
+    this.clearAllRoomRotationControls();
+    
     this.data.forEach((room) => {
       if (room.polygon && room.polygon.length > 0) {
         this.drawSingleRoom(room);
@@ -235,6 +270,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
 
     this.selectedIds.forEach((roomId) => this._applyHighlight(roomId));
+    // Cập nhật transformer sau khi vẽ lại để đảm bảo nó attach vào group mới
+    if (this.selectedIds.size === 1) {
+      this._updateTransformer();
+    }
     this.konvaGroup.getLayer()?.batchDraw();
   }
 
@@ -243,80 +282,62 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    * Priority: room.key > room.name
    * For duplicated rooms (ending with _copy), use the original room's color
    */
-  private getRoomColor(room: { key?: string; name: string }): string | null {
-    // Priority 1: Try to get color from room.key
-    if (room.key) {
-      const colorFromKey = getRoomTypeColor(room.key);
-      if (colorFromKey) return colorFromKey;
-    }
-
-    // Priority 2: Fallback to room.name (for backward compatibility)
-    let baseRoomName = room.name;
-    if (room.name.endsWith('_copy')) {
-      baseRoomName = room.name.replace('_copy', '');
-    }
-
-    const roomColors: Record<string, string> = {
-      Bedroom: '#e3f2fd', // Light Blue - Phòng ngủ
-      'Living Room': '#f3e5f5', // Light Purple - Phòng khách
-      Kitchen: '#fff3e0', // Light Orange - Bếp
-      Bathroom: '#e8f5e8', // Light Green - Phòng tắm
-      Office: '#f1f8e9', // Light Lime - Văn phòng
-      Storage: '#fafafa', // Light Gray - Kho chứa đồ
-      'Dining Room': '#fff8e1', // Light Yellow - Phòng ăn
-      'Western Style Room': '#fce4ec', // Light Pink - Phòng kiểu Tây
-      'Japanese Style Room (Tatami)': '#e8f5e8', // Light Green - Phòng kiểu Nhật
-      'Entrance Hall / Main Entrance': '#e1f5fe', // Light Cyan - Sảnh vào
-      'Porch / Front Awning': '#f3e5f5', // Light Purple - Hiên/Mái che
-      'Garage / Car Storage': '#efebe9', // Light Brown - Garage
-      'Living & Dining Room': '#f1f8e9', // Light Lime - Phòng khách + ăn
-      'Living + Dining + Kitchen': '#fff3e0', // Light Orange - Phòng khách + ăn + bếp
-      Toilet: '#e8f5e8', // Light Green - Nhà vệ sinh
-      'Washroom / Lavatory': '#e0f2f1', // Light Teal - Phòng rửa mặt
-      'Corridor / Hallway': '#f5f5f5', // Light Gray - Hành lang
-      Balcony: '#e3f2fd', // Light Blue - Ban công
-      'Decorative Alcove (Tokonoma)': '#fff8e1', // Light Yellow - Hốc trang trí
-      'External Corridor (Engawa)': '#f3e5f5', // Light Purple - Hành lang ngoài
-      'Loft / Open Space': '#fce4ec', // Light Pink - Gác thông tầng
-      'Earth Floor / Sunken Area': '#efebe9', // Light Brown - Sàn đất
-      Other: '#f5f5f5', // Light Gray - Khác
-    };
-
-    const colorFromName = roomColors[baseRoomName] || null;
-    return colorFromName;
+  private getRoomColor(room: RoomData): string | null {
+    // Only use background_color from menu JSON - no hardcoded mapping
+    // This ensures colors come directly from room_menu.json
+    return room.background_color || null;
   }
 
   private drawSingleRoom(room: RoomData): void {
+    // Nếu là RoomEntity, RoomHandler sẽ vẽ, không cần RoomRenderer vẽ
+    const roomIdentifier = this.getRoomIdentifier(room);
+    if (this.floorPlan) {
+      const roomEntities = this.floorPlan.getRoomEntities();
+      const roomEntity = roomEntities.find(
+        (re) => re.identifier === roomIdentifier
+      );
+      if (roomEntity) {
+        console.log(
+          '[ROOM RENDERER] Room is RoomEntity (flow mới), skipping drawSingleRoom'
+        );
+        return; // RoomHandler sẽ vẽ RoomEntity
+      }
+    }
+
+    // Sử dụng identifier làm id của group để transformer có thể tìm thấy
+    // identifier là unique ID (ví dụ: 10007_1764403091128_2wv077ii0), còn id là id từ menu (ví dụ: 10007)
     const roomContainerGroup = new Konva.Group({
-      id: room.id,
+      id: roomIdentifier, // Sử dụng identifier thay vì id từ menu
       draggable: true,
+      x: 0, // Đảm bảo position luôn bắt đầu từ (0, 0)
+      y: 0, // Transform sẽ được áp dụng qua _applyTransform, không qua position
     });
 
     this._updateRoomArea(room);
 
     // Updated: 2025-11-21 - Debug: Log transform và polygon để kiểm tra
-    if (room.id && room.name) {
-      console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
-        polygonPoints: room.polygon.length,
-        transformLength: room.transform?.length,
-        transform: room.transform,
-        firstPolygonPoint: room.polygon[0],
-        transformTranslation: room.transform
-          ? {
-              x: room.transform[12],
-              y: room.transform[14],
-            }
-          : null,
-        transformRotation: room.transform
-          ? {
-              m00: room.transform[0],
-              m02: room.transform[2],
-              m04: room.transform[4],
-              m06: room.transform[6],
-            }
-          : null,
-      });
-    }
+    // if (room.id && room.name) {
+    //   console.log(`[RoomRenderer] Drawing room "${room.name}" (${room.id}):`, {
+    //     polygonPoints: room.polygon.length,
+    //     transformLength: room.transform?.length,
+    //     transform: room.transform,
+    //     firstPolygonPoint: room.polygon[0],
+    //     transformTranslation: room.transform
+    //       ? {
+    //           x: room.transform[12],
+    //           y: room.transform[14],
+    //         }
+    //       : null,
+    //     transformRotation: room.transform
+    //       ? {
+    //           m00: room.transform[0],
+    //           m02: room.transform[2],
+    //           m04: room.transform[4],
+    //           m06: room.transform[6],
+    //         }
+    //       : null,
+    //   });
+    // }
 
     const transformPoints = this._applyTransform(room.polygon, room.transform);
 
@@ -390,7 +411,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (!room.walls) return;
     // console.log('room children walls: ', room.walls);
     const wallThickness = WALL_THICKNESS / this.scale;
-    const wallColor = WALL_COLOR;
+    // Sử dụng wall_color từ menu JSON nếu có, nếu không thì dùng màu mặc định
+    const wallColor = room.wall_color || WALL_COLOR;
 
     // Logic here uses _applyTransform implicitly via wall.transform usually
     // or depends on Room transform logic.
@@ -572,7 +594,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const draggedGroup = e.target as Konva.Group;
     let finalPos = draggedGroup.position();
     const roomId = draggedGroup.id();
-    const roomData = this.data.find((r) => r.id === roomId);
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
 
     if (!roomData) return;
 
@@ -598,11 +622,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     this.drawAll();
 
+    // Không cần cập nhật rotation control vì room giờ dùng transformer để rotate
+
     const roomsDraggedPayload: RoomDraggedPayload[] = Array.from(
       this.selectedIds
     ).map((id) => ({
       roomId: id,
       delta: deltaForModel,
+      data: roomData,
     }));
 
     this.eventBus.emit('rooms-dragged', roomsDraggedPayload);
@@ -613,7 +640,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData: RoomData
   ): void {
     e.cancelBubble = true;
-    const { id } = roomData;
+    const id = this.getRoomIdentifier(roomData); // Use helper to get identifier
+
+    // Kiểm tra xem room có phải là RoomEntity (flow mới) không
+    // Nếu là RoomEntity, RoomHandler sẽ xử lý click, không cần RoomRenderer xử lý
+    if (this.floorPlan) {
+      const roomEntities = this.floorPlan.getRoomEntities();
+      const roomEntity = roomEntities.find((re) => re.identifier === id);
+      if (roomEntity) {
+        console.log(
+          '[ROOM CLICK] Room is RoomEntity (flow mới), RoomHandler will handle click'
+        );
+        // Không xử lý click ở đây, để RoomHandler xử lý
+        return;
+      }
+    }
+
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
@@ -621,15 +663,21 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         this.clearSelection();
       }
     }
-    console.log('room with ID is selected:', roomData.id);
-    // console.log("room with id is click:", roomData.id)
+    console.log('room with ID is selected:', id);
+    // console.log("room with id is click:", id)
     if (this.selectedIds.has(id)) {
       this.selectedIds.delete(id);
       this._removeHighlight(id);
+      // Xóa rotation control khi deselect room (room giờ dùng transformer để rotate)
+      this.clearAllRoomRotationControls();
     } else {
       this.selectedIds.add(id);
       this._applyHighlight(id);
+      // Xóa tất cả rotation control cũ trước khi hiển thị transformer
+      // Room giờ dùng transformer của Konva để rotate, không cần rotation control riêng
+      this.clearAllRoomRotationControls();
     }
+    // Update transformer - transformer sẽ tự động hiển thị rotation handle nếu rotateEnabled: true
     this._updateTransformer();
     this.eventBus.emit('room-selection-changed', Array.from(this.selectedIds));
     this.konvaGroup.getLayer()?.batchDraw();
@@ -653,6 +701,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const areaSquareMm = areaSquareUnits * gridModuleMm * gridModuleMm;
     const areaSquareMeters = areaSquareMm / 1_000_000;
     return Number.isFinite(areaSquareMeters) ? areaSquareMeters : 0;
+  }
+
+  private _calculatePolygonCenter(polygon: Point[]): Point {
+    if (polygon.length === 0) {
+      return { x: 0, y: 0 };
+    }
+    let sumX = 0;
+    let sumY = 0;
+    for (const point of polygon) {
+      sumX += point.x;
+      sumY += point.y;
+    }
+    return {
+      x: sumX / polygon.length,
+      y: sumY / polygon.length,
+    };
   }
 
   private _updateRoomArea(room: RoomData): void {
@@ -700,7 +764,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     delta: Point,
     screenDelta?: Point
   ): void {
-    const room = this.data.find((r) => r.id === roomId);
+    const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
     if (!room) return;
 
     // Update the transform which stores the room's position
@@ -740,8 +804,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.selectedIds.forEach((roomId) => this._removeHighlight(roomId));
       this.selectedIds.clear();
       this._destroyTransformer();
+      // Xóa hoàn toàn rotation control cũ (room giờ dùng transformer để rotate)
+      this.clearAllRoomRotationControls();
       this.eventBus.emit('room-selection-changed', []);
       this.konvaGroup.getLayer()?.batchDraw();
+    } else {
+      // Nếu không có selection nào, vẫn xóa rotation control khi click ra ngoài
+      this.clearAllRoomRotationControls();
     }
   }
 
@@ -750,10 +819,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     roomData: RoomData
   ): void {
     e.cancelBubble = true;
-    if (!this.selectedIds.has(roomData.id)) {
+    const id = this.getRoomIdentifier(roomData);
+    if (!this.selectedIds.has(id)) {
       this.clearSelection();
-      this.selectedIds.add(roomData.id);
-      this._applyHighlight(roomData.id);
+      this.selectedIds.add(id);
+      this._applyHighlight(id);
       this.eventBus.emit(
         'room-selection-changed',
         Array.from(this.selectedIds)
@@ -775,7 +845,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
     if (!konvaGroup) return;
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
-    const roomData = this.data.find((r) => r.id === roomId);
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
     if (roomShape && roomData) {
       roomShape.stroke(ROOM_BORDER_COLOR);
       roomShape.strokeWidth(2 / this.scale);
@@ -784,27 +856,185 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
   private _updateTransformer(): void {
     this._destroyTransformer();
+    
+    // Xóa tất cả rotation control cũ từ mọi nơi (room giờ dùng transformer)
+    this.rotationHelper.clearAllRotationControls();
+    
+    // Đảm bảo xóa tất cả rotation control từ stage và các layer
+    const stage = this.konvaGroup.getStage();
+    if (stage) {
+      // Tìm tất cả rotation control groups
+      stage.find('.rotation-control-group').forEach((control) => {
+        control.destroy();
+      });
+      // Tìm tất cả các node có id bắt đầu bằng 'rotation-control-' (room rotation controls)
+      stage.find('Group').forEach((node) => {
+        const id = node.id();
+        if (id && typeof id === 'string' && id.startsWith('rotation-control-')) {
+          // Kiểm tra xem có phải là room rotation control không (có thể có furniture rotation control)
+          // Chỉ xóa nếu là room rotation control
+          const roomId = id.replace('rotation-control-', '');
+          const roomData = this.data.find((r) => {
+            const roomIdentifier = this.getRoomIdentifier(r);
+            return roomIdentifier === roomId || r.id === roomId || (r as any).identifier === roomId;
+          });
+          if (roomData) {
+            node.destroy();
+          }
+        }
+      });
+    }
+    
     if (this.selectedIds.size === 1) {
       const roomId = this.selectedIds.values().next().value;
-      const konvaGroup = this.konvaGroup.findOne(`#${roomId}`);
+      
+      // Ngăn chặn update transformer nếu room đang được resize
+      if (roomId && this.roomsBeingResized.has(roomId)) {
+        console.log('[ROOM TRANSFORMER] Room is being resized, skipping transformer update:', roomId);
+        return;
+      }
+      
+      console.log('[ROOM TRANSFORMER] Looking for room group with id:', roomId);
+
+      // Kiểm tra xem room có phải là RoomEntity (flow mới) không
+      // Nếu là RoomEntity, RoomHandler sẽ xử lý transformer, không cần RoomRenderer xử lý
+      if (this.floorPlan) {
+        const roomEntities = this.floorPlan.getRoomEntities();
+        console.log(
+          '[ROOM TRANSFORMER] Checking RoomEntities:',
+          roomEntities.map((re) => re.identifier)
+        );
+        const roomEntity = roomEntities.find((re) => re.identifier === roomId);
+        if (roomEntity) {
+          console.log(
+            '[ROOM TRANSFORMER] Room is RoomEntity (flow mới), RoomHandler will handle transformer. Skipping RoomRenderer transformer.'
+          );
+          return; // RoomHandler sẽ xử lý transformer cho RoomEntity
+        } else {
+          console.log(
+            '[ROOM TRANSFORMER] Room is NOT RoomEntity, checking RoomRenderer.data'
+          );
+        }
+      }
+
+      // Chỉ xử lý transformer cho rooms cũ (RoomData - flow cũ)
+      const roomData = this.data.find(
+        (r) => this.getRoomIdentifier(r) === roomId
+      );
+      if (!roomData) {
+        console.log(
+          '[ROOM TRANSFORMER] Room not found in RoomRenderer.data, skipping transformer'
+        );
+        return;
+      }
+      console.log(
+        '[ROOM TRANSFORMER] Room found in RoomRenderer.data, creating transformer'
+      );
+
+      const konvaGroup = this.konvaGroup.findOne(`#${roomId}`) as Konva.Group;
       if (konvaGroup) {
+        console.log(
+          '[ROOM TRANSFORMER] Found room group:',
+          konvaGroup.id(),
+          konvaGroup.name()
+        );
+
+        // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh) + rotation handle
         this.transformer = new Konva.Transformer({
           nodes: [konvaGroup],
           keepRatio: false,
           borderDash: [3, 3],
-          rotateEnabled: false,
-          centeredScaling: false,
+          borderStroke: '#00D9FF', // Màu xanh cho border
+          borderStrokeWidth: 2,
+          rotateEnabled: true, // Bật rotation để hiển thị rotation handle (đuôi xoay)
+          centeredScaling: true, // Scale từ tâm để giữ nguyên vị trí center
+          resizeEnabled: true, // Đảm bảo resize được bật
+          // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
+          enabledAnchors: [
+            'top-left', // Góc trên trái
+            'top-center', // Cạnh trên
+            'top-right', // Góc trên phải
+            'middle-right', // Cạnh phải
+            'bottom-right', // Góc dưới phải
+            'bottom-center', // Cạnh dưới
+            'bottom-left', // Góc dưới trái
+            'middle-left', // Cạnh trái
+          ],
+          anchorSize: 8, // Kích thước anchor (handles)
+          anchorFill: '#00D9FF', // Màu xanh cho handles
+          anchorStroke: '#FFFFFF', // Viền trắng cho handles
+          anchorStrokeWidth: 2,
           anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
             return this.calculateTransformerAnchorSnapPosition(newAbsPos);
           },
         });
 
-        konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
-          this.handleRoomResizeEnd(e)
-        );
+        // Chỉ add transformend listener nếu room không đang được resize
+        // Tránh trigger khi transformer được tạo lại sau resize
+        if (roomId && !this.roomsBeingResized.has(roomId)) {
+          konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
+            this.handleRoomTransformEnd(e)
+          );
+        }
 
-        this.konvaGroup.getLayer()?.add(this.transformer);
+        const layer = this.konvaGroup.getLayer();
+        if (layer) {
+          // Xóa tất cả rotation control cũ một lần nữa trước khi add transformer
+          // Đảm bảo không còn chấm xanh (rotation control cũ)
+          this.clearAllRoomRotationControls();
+          
+          layer.add(this.transformer);
+
+          // Đảm bảo transformer được force update để hiển thị handles
+          this.transformer.forceUpdate();
+
+          // Đảm bảo transformer ở trên cùng để hiển thị
+          this.transformer.moveToTop();
+
+          layer.batchDraw();
+
+          // Debug: Kiểm tra bounding box của room group
+          const box = konvaGroup.getClientRect();
+          console.log(
+            '[ROOM TRANSFORMER] Transformer created and added to layer successfully',
+            {
+              roomId: roomId,
+              groupBounds: {
+                x: box.x,
+                y: box.y,
+                width: box.width,
+                height: box.height,
+              },
+              transformerNodes: this.transformer.nodes().length,
+              enabledAnchors: this.transformer.enabledAnchors(),
+            }
+          );
+        } else {
+          console.warn(
+            '[ROOM TRANSFORMER] Layer not found, cannot add transformer'
+          );
+        }
+      } else {
+        console.warn(
+          '[ROOM TRANSFORMER] Room group not found with id:',
+          roomId
+        );
+        // Debug: List all groups to see what ids exist
+        const allGroups = this.konvaGroup.find('Group');
+        console.log(
+          '[ROOM TRANSFORMER] Available group ids:',
+          allGroups.map((g: Konva.Node) => ({
+            id: g.id(),
+            name: g.name(),
+          }))
+        );
       }
+    } else {
+      console.log(
+        '[ROOM TRANSFORMER] No transformer (selectedIds.size =',
+        this.selectedIds.size,
+        ')'
+      );
     }
   }
 
@@ -815,117 +1045,200 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     }
   }
 
-  private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
+  private handleRoomTransformEnd(e: Konva.KonvaEventObject<Event>): void {
     const konvaGroup = e.target as Konva.Group;
     const roomId = konvaGroup.id();
-    const roomData = this.data.find((r) => r.id === roomId);
+    
+    // Ngăn chặn vòng lặp vô hạn: nếu room đang được resize, bỏ qua
+    if (this.roomsBeingResized.has(roomId)) {
+      console.log('[ROOM RENDERER] Room is being transformed, skipping transform handler to prevent loop:', roomId);
+      return;
+    }
+    
+    const roomData = this.data.find(
+      (r) => this.getRoomIdentifier(r) === roomId
+    );
 
     if (!roomData) return;
+    
+    // Đánh dấu room đang được transform
+    this.roomsBeingResized.add(roomId);
 
-    // 1. Capture Visual Transform Data
+    // 1. Capture Visual Transform Data (bao gồm cả rotation)
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
+    const rotation = konvaGroup.rotation(); // Lấy rotation từ Konva (degrees)
     const groupPos = konvaGroup.position();
     const oldRoomTransform = [...roomData.transform];
+    
+    // Kiểm tra xem có rotation không
+    const hasRotation = Math.abs(rotation) > 0.01; // Cho phép sai số nhỏ
+    
+    // Nếu có rotation, áp dụng rotation vào transform matrix
+    // Rotation trong Konva là absolute rotation (tính từ 0 độ ban đầu của group)
+    // Khi group được tạo, rotation = 0. Khi user rotate, rotation tăng.
+    // Vì transform matrix đã được áp dụng khi vẽ room, rotation hiện tại trong matrix = 0.
+    // Vậy ta có thể áp dụng rotation mới trực tiếp vào transform matrix.
+    let transformAfterRotation = oldRoomTransform;
+    if (hasRotation) {
+      // Áp dụng rotation mới vào transform matrix
+      // Rotation này là incremental từ rotation ban đầu (0)
+      transformAfterRotation = MathUtils.rotateMatrix(oldRoomTransform, rotation);
+    }
 
     // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
+    // Với centeredScaling: true, group position là tâm của scale và rotation
+    // Các điểm local được scale và rotate từ (0,0) - tâm của group
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
     const shapePoints = roomShape.points();
     const newWorldPoints: Point[] = [];
+    
+    // Tính toán rotation trong radians
+    const rotationRad = (rotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
 
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-      // Bake the Konva transform to get absolute World Coordinates
-      const worldX = localX * scaleX + groupPos.x;
-      const worldY = localY * scaleY + groupPos.y;
+      
+      // Áp dụng scale trước
+      const scaledX = localX * scaleX;
+      const scaledY = localY * scaleY;
+      
+      // Sau đó áp dụng rotation quanh tâm (0, 0)
+      const rotatedX = scaledX * cos - scaledY * sin;
+      const rotatedY = scaledX * sin + scaledY * cos;
+      
+      // Cuối cùng áp dụng translation (group position)
+      const worldX = groupPos.x + rotatedX;
+      const worldY = groupPos.y + rotatedY;
+      
       newWorldPoints.push({ x: worldX, y: worldY });
     }
 
-    // 3. Calculate New Room Center & Transform (Standard Logic)
+    // 3. Calculate New Room Center & Transform
+    // Với centeredScaling: true, group position là tâm scale của Konva
+    // Nhưng center của room phải tính từ polygon world mới (centroid hoặc bbox center)
     const originalWorldPoints = this._applyTransform(
       roomData.polygon,
       oldRoomTransform
     );
-    const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
-    const originalWorldCenter = {
-      x: originalWorldBbox.x + originalWorldBbox.width / 2,
-      y: originalWorldBbox.y + originalWorldBbox.height / 2,
+    
+    // Tính center world mới từ polygon world mới (sử dụng centroid)
+    const newWorldCenter = this._calculatePolygonCenter(newWorldPoints);
+    
+    // Tính center world cũ từ transform
+    const oldWorldCenter = {
+      x: oldRoomTransform[12],
+      y: -oldRoomTransform[14], // Invert Y
     };
 
-    const newWorldBbox = this._getPolygonBbox(newWorldPoints);
-    const newWorldCenter = {
-      x: newWorldBbox.x + newWorldBbox.width / 2,
-      y: newWorldBbox.y + newWorldBbox.height / 2,
-    };
-
-    const worldCenterDelta = {
-      x: newWorldCenter.x - originalWorldCenter.x,
-      y: newWorldCenter.y - originalWorldCenter.y,
-    };
-
-    const newTransform = [...oldRoomTransform];
-    newTransform[12] += worldCenterDelta.x;
-    newTransform[14] -= worldCenterDelta.y;
+    // Cập nhật transform với center mới và rotation (nếu có)
+    let newTransform = transformAfterRotation;
+    newTransform[12] = newWorldCenter.x;
+    newTransform[14] = -newWorldCenter.y; // Invert Y for Z-axis
 
     // 4. Update Polygon (Localize using new Transform)
-    const newLocalPolygon: Point[] = newWorldPoints.map((p) =>
-      this._applyInverseTransform(p, newTransform)
-    );
+    // Polygon local mới = (world points - world center)
+    // Vì scale từ tâm, cần tính lại polygon local dựa trên center mới
+    const newLocalPolygon: Point[] = newWorldPoints.map((p) => ({
+      x: p.x - newWorldCenter.x,
+      y: p.y - newWorldCenter.y,
+    }));
 
-    // 5. Update Walls (Direct Visual Bake)
-    // We treat walls as "points on the group" and apply the same affine transform
-    if (roomData.walls && roomData.walls.length > 0) {
-      roomData.walls.forEach((wall) => {
-        let newStartWorld: Point | null = null;
-        let newEndWorld: Point | null = null;
+    // 5. Update Walls từ polygon mới để đảm bảo khớp với polygon
+    // Tạo lại walls từ polygon mới thay vì chỉ scale/translate
+    if (
+      roomData.walls &&
+      roomData.walls.length > 0 &&
+      newLocalPolygon.length >= 3
+    ) {
+      const expectedWallCount = newLocalPolygon.length;
+      const currentWallCount = roomData.walls.length;
 
-        if (wall.startPoint) {
-          // Apply: x' = x * sx + dx
-          wall.startPoint.x = wall.startPoint.x * scaleX + groupPos.x;
-          wall.startPoint.y = wall.startPoint.y * scaleY + groupPos.y;
-          newStartWorld = { x: wall.startPoint.x, y: wall.startPoint.y };
+      // CASE A: Recreating walls (count mismatch)
+      if (currentWallCount !== expectedWallCount) {
+        const newWalls: any[] = [];
+        for (let i = 0; i < newLocalPolygon.length; i++) {
+          const startLocal = newLocalPolygon[i];
+          const endLocal = newLocalPolygon[(i + 1) % newLocalPolygon.length];
+
+          // FIX: Convert Local -> World using the NEW transform
+          // This ensures walls are saved as World Coordinates
+          const worldPoints = this._applyTransform([startLocal, endLocal], newTransform);
+          const startWorld = worldPoints[0];
+          const endWorld = worldPoints[1];
+
+          // Calculate lengths and centers
+          const dx = endWorld.x - startWorld.x;
+          const dy = endWorld.y - startWorld.y;
+          const length = Math.sqrt(dx * dx + dy * dy);
+          const centerWorldX = (startWorld.x + endWorld.x) / 2;
+          const centerWorldY = (startWorld.y + endWorld.y) / 2;
+
+          const oldWall = roomData.walls[i % currentWallCount];
+          const newWall = {
+            ...oldWall,
+            startPoint: { x: startWorld.x, y: startWorld.y },
+            endPoint: { x: endWorld.x, y: endWorld.y },
+            length: length,
+            centerPoint: { x: centerWorldX, y: centerWorldY },
+          };
+
+          // Update Wall Transform matrix (Standard logic)
+          if (newWall.transform) {
+             const transformData = Array.isArray(newWall.transform) ? newWall.transform : (newWall.transform as any).elements;
+             if (transformData && transformData.length >= 16) {
+               transformData[12] = centerWorldX;
+               transformData[14] = -centerWorldY;
+             }
+          }
+          newWalls.push(newWall);
         }
+        roomData.walls = newWalls;
+      } 
+      // CASE B: Updating existing walls
+      else {
+        roomData.walls.forEach((wall, index) => {
+          const startLocal = newLocalPolygon[index];
+          const endLocal = newLocalPolygon[(index + 1) % newLocalPolygon.length];
 
-        if (wall.endPoint) {
-          // Apply: x' = x * sx + dx
-          wall.endPoint.x = wall.endPoint.x * scaleX + groupPos.x;
-          wall.endPoint.y = wall.endPoint.y * scaleY + groupPos.y;
-          newEndWorld = { x: wall.endPoint.x, y: wall.endPoint.y };
-        }
+          // FIX: Convert Local -> World using NEW transform
+          const worldPoints = this._applyTransform([startLocal, endLocal], newTransform);
+          const startWorld = worldPoints[0];
+          const endWorld = worldPoints[1];
 
-        // Recalculate Length
-        if (wall.startPoint && wall.endPoint) {
-          const dx = wall.endPoint.x - wall.startPoint.x;
-          const dy = wall.endPoint.y - wall.startPoint.y;
-          wall.length = Math.sqrt(dx * dx + dy * dy);
-        }
-
-        // Update Wall 3D Transform (Matrix4)
-        // This ensures the 3D view (Three.js) receives the correct world position
-        if (wall.transform && newStartWorld && newEndWorld) {
-          const wallWorldCenterX = (newStartWorld.x + newEndWorld.x) / 2;
-          const wallWorldCenterY = (newStartWorld.y + newEndWorld.y) / 2;
-
-          const transformData =
-            Array.isArray(wall.transform) ||
-            (wall.transform as any) instanceof Float32Array
-              ? (wall.transform as unknown as number[])
-              : (wall.transform as any).elements;
-
-          if (transformData && transformData.length >= 16) {
-            transformData[12] = wallWorldCenterX;
-            // Invert Y for Z-axis (standard logic in your app)
-            transformData[14] = -wallWorldCenterY;
+          // Update Wall Points to World Coordinates
+          if (wall.startPoint) {
+            wall.startPoint.x = startWorld.x;
+            wall.startPoint.y = startWorld.y;
+          }
+          if (wall.endPoint) {
+            wall.endPoint.x = endWorld.x;
+            wall.endPoint.y = endWorld.y;
           }
 
-          if (wall.centerPoint) {
-            wall.centerPoint.x = wallWorldCenterX;
-            wall.centerPoint.y = -wallWorldCenterY;
+          // Recalculate Length
+          if (wall.startPoint && wall.endPoint) {
+            const dx = wall.endPoint.x - wall.startPoint.x;
+            const dy = wall.endPoint.y - wall.startPoint.y;
+            wall.length = Math.sqrt(dx * dx + dy * dy);
           }
-        }
-      });
+          
+          // ... (Existing logic for updating wall.transform matrix if needed) ...
+           if (wall.transform) {
+             const centerX = (startWorld.x + endWorld.x) / 2;
+             const centerY = (startWorld.y + endWorld.y) / 2;
+             const transformData = Array.isArray(wall.transform) ? wall.transform : (wall.transform as any).elements;
+             if(transformData && transformData.length >= 16) {
+                transformData[12] = centerX;
+                transformData[14] = -centerY;
+             }
+           }
+        });
+      }
     }
 
     // 6. Update Room Data
@@ -942,26 +1255,66 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomData.polygon
     );
 
-    // 7. Reset Visuals & Redraw
+    // 7. Reset Visuals & Redraw room đã transform (resize + rotate) với transform mới
+    // VẤN ĐỀ: Polygon được vẽ với world coordinates (đã transform qua _applyTransform),
+    // còn walls được vẽ với local coordinates. Khi transform, cả hai đều được cập nhật với
+    // local coordinates mới, nhưng cần đảm bảo chúng được vẽ lại với transform mới và khớp nhau.
+    // GIẢI PHÁP: Vẽ lại toàn bộ room để đảm bảo polygon và walls đều được vẽ với transform mới.
     konvaGroup.scaleX(1);
     konvaGroup.scaleY(1);
+    konvaGroup.rotation(0); // Reset rotation về 0 vì đã áp dụng vào transform matrix
     konvaGroup.position({ x: 0, y: 0 });
 
-    this.drawAll();
+    // Lưu lại trạng thái selection trước khi vẽ lại
+    const wasSelected = this.selectedIds.has(roomId);
+    
+    // Tạm thời remove transformend listener để tránh trigger khi vẽ lại
+    konvaGroup.off('transformend');
+    
+    // Bỏ đánh dấu room đang được resize TRƯỚC KHI destroy
+    // Điều này cho phép transformer được update mà không trigger lại resize
+    this.roomsBeingResized.delete(roomId);
+    
+    // Xóa room group cũ và vẽ lại với dữ liệu mới
+    // Việc vẽ lại đảm bảo polygon và walls đều được transform đúng và khớp nhau
+    konvaGroup.destroy();
+    this.drawSingleRoom(roomData);
+    
+    // Khôi phục selection, transformer và rotation control nếu cần
+    if (wasSelected) {
+      this.selectedIds.add(roomId);
+      this._applyHighlight(roomId);
+      
+      // Đợi room group được vẽ xong trước khi update transformer và rotation control
+      // Sử dụng requestAnimationFrame để đảm bảo DOM đã được update
+      requestAnimationFrame(() => {
+        // Update transformer với bounding box mới của room đã resize
+        this._updateTransformer();
+        
+        // Không cần cập nhật rotation control vì room giờ dùng transformer để rotate
+        
+        // Force update layer để đảm bảo transformer được vẽ đúng
+        const layer = this.konvaGroup.getLayer();
+        if (layer) {
+          layer.batchDraw();
+        }
+      });
+    }
 
     // 8. Emit Events
     const payload: RoomResizedPayload = {
-      roomId: roomData.id,
+      roomId: this.getRoomIdentifier(roomData),
       newPolygon: roomData.polygon,
       newCenter: roomData.center,
       newTransform: roomData.transform,
+      data: roomData,
     };
-
+    console.log("this is run before emit")
     this.eventBus.emit('room-resized', payload);
 
     if (this.floorPlan) {
       this.floorPlan.updateRoomGeometry(
-        roomData.id,
+        this.getRoomIdentifier(roomData),
         roomData.polygon,
         roomData.center,
         roomData.transform
@@ -979,7 +1332,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomId: room.id,
       wallIndex: wallIndex,
       wallId: wallId,
-      room: room,
+      data: room,
     };
     this.eventBus.emit('wall-clicked', payload);
   }
@@ -1206,6 +1559,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Redraw the entire room to ensure consistency
     this.drawAll();
 
+    // Không cần cập nhật rotation control vì room giờ dùng transformer để rotate
+
     // Emit event for room shape change
     const payload: RoomNodeDraggedPayload = {
       roomId: room.id,
@@ -1213,6 +1568,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPosition: newPosition,
       newPolygon: room.polygon,
       newCenter: room.center,
+      data: room,
     };
     this.eventBus.emit('room-node-dragged', payload);
 
@@ -1222,6 +1578,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newPolygon: room.polygon,
       newCenter: room.center,
       newTransform: room.transform,
+      data: room,
     };
     this.eventBus.emit('room-resized', resizePayload);
   }
@@ -1307,9 +1664,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (!pointerPosition) return;
 
     const payload: RoomContextMenuPayload = {
-      roomId: roomData.id,
+      roomId: this.getRoomIdentifier(roomData), // Use helper to get identifier
       top: pointerPosition.y,
       left: pointerPosition.x,
+      data: roomData,
     };
 
     this.eventBus.emit('room-context-menu', payload);
@@ -1339,17 +1697,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       if (child instanceof Konva.Group) {
         if (child.name() === 'rotation-control-group') {
           // Show/hide rotation controls
-          const rotationTrack = child.findOne(
-            '.rotation-track'
-          ) as Konva.Circle;
           const rotationButton = child.findOne(
             '.rotation-button'
-          ) as Konva.Circle;
-          const centerDot = child.findOne('.center-dot') as Konva.Circle;
+          ) as Konva.Group;
 
-          if (rotationTrack) rotationTrack.visible(enabled);
           if (rotationButton) rotationButton.visible(enabled);
-          if (centerDot) centerDot.visible(enabled);
         } else {
           child.draggable(!enabled); // Tắt drag khi rotate mode bật
         }
@@ -1370,301 +1722,81 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   }
   // End of Add 09/11/2025
 
-  // Add 09/11/2025 - Draw Rotation Control
+  // DEPRECATED: Room rotation giờ sử dụng transformer của Konva (rotateEnabled: true)
+  // Không cần rotation control riêng nữa
   public drawRotationControl(roomId: string): void {
-    const room = this.data.find((r) => r.id === roomId);
-    if (!room) {
-      console.error(`Room with id ${roomId} not found`);
-      return;
-    }
-    const trackRadius = 60 / this.scale; // Bán kính đường tròn
-    const buttonRadius = 8 / this.scale; // Bán kính button
+    // Clear tất cả rotation controls cũ để tránh hiển thị chấm xanh
+    this.clearAllRoomRotationControls();
+  }
 
-    // Tính khoảng cách từ center đến edge xa nhất của polygon
-    const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
+  // DEPRECATED: Room rotation giờ sử dụng transformer của Konva
+  // Không cần cập nhật rotation control position nữa
+  public updateRotationControlPosition(roomId: string): void {
+    // Không làm gì - transformer tự động cập nhật
+  }
 
-    // Đặt track bên ngoài polygon với khoảng cách an toàn
-    const trackDistance = trackRadius + 100 / this.scale; // Khoảng cách từ center room
-
-    // Tạo rotation control group riêng biệt
-    const rotationControlGroup = new Konva.Group({
-      id: `rotation-control-${room.id}`,
-      name: 'rotation-control-group',
+  /**
+   * Xóa tất cả room rotation controls từ stage và các layer
+   * Room giờ dùng transformer của Konva để rotate, không cần rotation control riêng
+   */
+  private clearAllRoomRotationControls(): void {
+    // Xóa từ rotationHelper trước
+    this.rotationHelper.clearAllRotationControls();
+    
+    // Xóa từ konvaGroup
+    this.konvaGroup.find('.rotation-control-group').forEach((control) => {
+      control.destroy();
     });
-
-    // Vẽ track circle
-    const rotationTrack = new Konva.Circle({
-      x: roomGroup.position().x,
-      y: roomGroup.position().y + trackDistance,
-      radius: trackRadius,
-      stroke: '#3b82f6',
-      strokeWidth: 3 / this.scale,
-      dash: [8, 4],
-      listening: false,
-      name: 'rotation-track',
-      id: `track-${room.id}`,
-      opacity: 0.7,
-    });
-
-    // Background track
-    const backgroundTrack = new Konva.Circle({
-      x: roomGroup.position().x,
-      y: roomGroup.position().y + trackDistance,
-      radius: trackRadius,
-      stroke: '#e5e7eb',
-      strokeWidth: 2 / this.scale,
-      listening: false,
-      name: 'background-track',
-      id: `bg-track-${room.id}`,
-      opacity: 0.3,
-    });
-
-    // Rotation button
-    const rotationButton = new Konva.Group({
-      x: roomGroup.position().x,
-      y: roomGroup.position().y + trackRadius + trackDistance, // Vị trí ban đầu ở đỉnh
-      listening: true,
-      name: 'rotation-button',
-      id: `button-${room.id}`,
-      draggable: true,
-    });
-
-    // Background circle của button
-    const buttonBg = new Konva.Circle({
-      radius: buttonRadius,
-      fill: '#3b82f6',
-      stroke: '#ffffff',
-      strokeWidth: 2 / this.scale,
-      shadowColor: 'rgba(0,0,0,0.3)',
-      shadowBlur: 6,
-      shadowOffset: { x: 2, y: 2 },
-    });
-
-    // Icon xoay
-    const rotationIcon = new Konva.Path({
-      data: 'M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1zM3.5 6a.5.5 0 0 1 .5.5v1.5a.5.5 0 0 1-1 0V6.5a.5.5 0 0 1 .5-.5z',
-      fill: '#ffffff',
-      scale: { x: 0.8 / this.scale, y: 0.8 / this.scale },
-      offsetX: 8,
-      offsetY: 8,
-    });
-
-    rotationButton.add(buttonBg);
-    rotationButton.add(rotationIcon);
-
-    // Text hiển thị góc
-    const angleText = new Konva.Text({
-      x: roomGroup.position().x,
-      y: roomGroup.position().y + trackDistance,
-      text: '0°',
-      fontSize: 12 / this.scale,
-      fontFamily: 'Arial, sans-serif',
-      fill: '#374151',
-      align: 'center',
-      listening: false,
-      name: 'angle-text',
-      id: `angle-${room.id}`,
-      fontStyle: 'bold',
-      scaleX: 1,
-      scaleY: -1,
-    });
-
-    // Center dot circle
-    const centerDot = new Konva.Circle({
-      x: roomGroup.position().x,
-      y: roomGroup.position().y + trackDistance,
-      fill: '#3b82f6',
-      listening: false,
-      name: 'center-dot',
-      id: `center-${room.id}`,
-      shadowColor: 'rgba(59, 130, 246, 0.5)',
-      shadowBlur: 4,
-      shadowOffset: { x: 0, y: 0 },
-    });
-
-    // Hover effects cho rotation button
-    rotationButton.on('mouseenter', () => {
-      buttonBg.fill('#ff8c42');
-      rotationButton.scale({ x: 1.2, y: 1.2 });
-      centerDot.fill('#1d4ed8');
-      rotationControlGroup.getLayer()?.batchDraw();
-    });
-
-    rotationButton.on('mouseleave', () => {
-      buttonBg.fill('#ff6b35');
-      rotationButton.scale({ x: 1, y: 1 });
-      centerDot.fill('#3b82f6');
-      rotationControlGroup.getLayer()?.batchDraw();
-    });
-
-    // Drag start handler
-    rotationButton.on('dragstart', (e) => {
-      e.cancelBubble = true;
-      e.evt.stopPropagation();
-      const trackCenter = { x: rotationTrack.x(), y: rotationTrack.y() };
-      this.rotationTrackCenter = trackCenter;
-      this.rotateStartAngle = this.calculateAngle(
-        trackCenter,
-        rotationButton.position()
-      );
-
-      const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
-      if (roomGroup) {
-        roomGroup.offsetX(room.center.x);
-        roomGroup.offsetY(room.center.y);
-      }
-
-      // Start display angle text
-      angleText.visible(true);
-      angleText.text('0°');
-    });
-
-    // Drag move handler
-    rotationButton.on('dragmove', (e) => {
-      e.cancelBubble = true;
-      e.evt.stopPropagation();
-      const buttonPos = rotationButton.position();
-      const trackCenter = { x: rotationTrack.x(), y: rotationTrack.y() };
-
-      // Tính khoảng cách từ center đến button
-      const dx = buttonPos.x - trackCenter.x;
-      const dy = buttonPos.y - trackCenter.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      // Nếu button ở ngoài đường tròn, kéo nó về đường tròn
-      if (distance > trackRadius) {
-        const angle = Math.atan2(dy, dx);
-        const newX = trackCenter.x + Math.cos(angle) * trackRadius;
-        const newY = trackCenter.y + Math.sin(angle) * trackRadius;
-        rotationButton.position({ x: newX, y: newY });
-      }
-
-      // Tính góc và xoay room
-      const currentAngle = this.calculateAngle(
-        trackCenter,
-        rotationButton.position()
-      );
-      const angleInDegrees = Math.round(currentAngle * (180 / Math.PI));
-      let deltaAngle = currentAngle - this.rotateStartAngle;
-
-      // Cập nhật text hiển thị góc
-      angleText.text(`${angleInDegrees}°`);
-
-      // Thêm snap points (tự động dừng tại các góc đặc biệt)
-      const snapAngles = [
-        0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225,
-        240, 255, 270, 285, 300, 315, 330, 345,
-      ];
-      const snapThreshold = 5; // Độ
-
-      for (const snapAngle of snapAngles) {
-        if (Math.abs(angleInDegrees - snapAngle) < snapThreshold) {
-          // Snap to exact angle
-          const snapRadians = (snapAngle * Math.PI) / 180;
-          const snapX =
-            trackCenter.x + Math.cos(snapRadians + Math.PI / 2) * trackRadius;
-          const snapY =
-            trackCenter.y + Math.sin(snapRadians + Math.PI / 2) * trackRadius;
-          rotationButton.position({ x: snapX, y: snapY });
-          angleText.text(`${snapAngle}°`);
-          break;
+    
+    // Xóa từ stage (bao gồm cả RoomHandler rotation controls)
+    const stage = this.konvaGroup.getStage();
+    if (stage) {
+      // Tìm tất cả rotation control groups từ mọi layer
+      stage.find('.rotation-control-group').forEach((control) => {
+        control.destroy();
+      });
+      
+      // Tìm tất cả các group có id bắt đầu bằng 'rotation-control-'
+      stage.find('Group').forEach((node) => {
+        const id = node.id();
+        if (id && typeof id === 'string' && id.startsWith('rotation-control-')) {
+          // Kiểm tra xem có phải là room rotation control không
+          const roomId = id.replace('rotation-control-', '');
+          const roomData = this.data.find((r) => {
+            const roomIdentifier = this.getRoomIdentifier(r);
+            return roomIdentifier === roomId || r.id === roomId || (r as any).identifier === roomId;
+          });
+          if (roomData) {
+            node.destroy();
+          }
         }
-      }
-
-      if (deltaAngle > Math.PI) {
-        deltaAngle -= 2 * Math.PI;
-      } else if (deltaAngle < -Math.PI) {
-        deltaAngle += 2 * Math.PI;
-      }
-
-      const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
-      if (roomGroup) {
-        roomGroup.rotation(currentAngle * (180 / Math.PI));
-        roomGroup.getLayer()?.batchDraw();
-      }
-    });
-
-    // Drag end handler
-    rotationButton.on('dragend', (e) => {
-      e.cancelBubble = true;
-      e.evt.stopPropagation();
-      if (!this.rotationTrackCenter) return;
-
-      const finalAngle = this.calculateAngle(
-        this.rotationTrackCenter,
-        rotationButton.position()
-      );
-      let totalRotation = finalAngle;
-
-      if (totalRotation > Math.PI) {
-        totalRotation -= 2 * Math.PI;
-      } else if (totalRotation < -Math.PI) {
-        totalRotation += 2 * Math.PI;
-      }
-
-      // Reset visual rotation
-      const roomGroup = this.konvaGroup.findOne(`#${room.id}`) as Konva.Group;
-      if (roomGroup) {
-        roomGroup.rotation(0);
-      }
-      // Emit event
-      if (Math.abs(totalRotation) > Math.PI / 180) {
-        this.eventBus.emit('room-rotated', {
-          roomId: room.id,
-          angle: totalRotation,
-          center: { x: room.center.x, y: room.center.y, z: 0 },
-        });
-      }
-
-      // Reset state
-      this.rotateStartAngle = 0;
-      this.rotationTrackCenter = null;
-      this.currentRotationAngle = 0;
-
-      roomGroup?.getLayer()?.batchDraw();
-    });
-    // Thêm vào group
-    rotationControlGroup.add(rotationTrack);
-    rotationControlGroup.add(rotationButton);
-    rotationControlGroup.add(centerDot);
-    rotationControlGroup.add(backgroundTrack);
-    rotationControlGroup.add(angleText);
-
-    // Ban đầu ẩn angle text
-    angleText.visible(false);
-
-    // Ban đầu ẩn rotation control
-    rotationTrack.visible(true);
-    rotationButton.visible(true);
-    centerDot.visible(true);
-
-    // Thêm rotation control group vào main konva group
-    this.konvaGroup.add(rotationControlGroup);
-  }
-  // End of Add 09/11/2025
-
-  // Add 09/11/2025 - Calculate angle between two points
-  private calculateAngle(
-    center: { x: number; y: number },
-    point: { x: number; y: number }
-  ): number {
-    const dx = point.x - center.x;
-    const dy = point.y - center.y;
-    let angle = Math.atan2(dy, dx);
-
-    if (angle < 0) {
-      angle += 2 * Math.PI;
+      });
+      
+      // Xóa tất cả các Circle có id bắt đầu bằng 'button-' (rotation button)
+      stage.find('Circle').forEach((node) => {
+        const id = node.id();
+        if (id && typeof id === 'string' && id.startsWith('button-')) {
+          const roomId = id.replace('button-', '');
+          const roomData = this.data.find((r) => {
+            const roomIdentifier = this.getRoomIdentifier(r);
+            return roomIdentifier === roomId || r.id === roomId || (r as any).identifier === roomId;
+          });
+          if (roomData) {
+            // Tìm parent group và destroy
+            const parent = node.getParent();
+            if (parent && parent.name() === 'rotation-control-group') {
+              parent.destroy();
+            }
+          }
+        }
+      });
+      
+      // Batch draw để cập nhật
+      stage.getLayers().forEach((layer) => {
+        layer.batchDraw();
+      });
     }
-
-    angle = angle - Math.PI / 2;
-
-    if (angle < 0) {
-      angle += 2 * Math.PI;
-    }
-
-    return angle;
   }
-  // End of Add 09/11/2025
 
   // ============================================================================
   // SNAP METHODS

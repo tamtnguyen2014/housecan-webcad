@@ -95,3 +95,4 @@ export class LoadMenuData {
         return data;
     }
 }
+

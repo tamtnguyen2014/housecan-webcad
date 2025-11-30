@@ -5,6 +5,13 @@ import * as THREE from 'three';
 import { Point } from '../../types';
 import { DragConfig } from '../drawing/DragDrawingHelper';
 import { PointConfig } from '../drawing/PointDrawingHelper';
+// Flow mới: Imports cho RoomHandler và RoomEntity
+import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+import { RoomItem, Category } from '../../../Services';
+import { Point2D } from '../../../Optiframe/Utils/MathUtils';
+import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
+import { convertItemToType } from '../../../Optiframe/Utils/TypeUtils';
+import { RoomData } from '../../types';
 
 // Type definitions
 export enum DrawMode {
@@ -36,7 +43,8 @@ const DEFAULT_CONFIG: RoomDrawConfig = {
 export interface CreatedRoomPayload {
   mode: DrawMode;
   polygon: Point[];
-  rawRoomData: any;
+  rawRoomData: any; // Flow cũ (bắt buộc để backward compatibility)
+  roomEntity?: RoomEntity; // Flow mới (optional, ưu tiên nếu có)
 }
 
 export class RoomDrawHelper {
@@ -380,6 +388,22 @@ export class RoomDrawHelper {
       rawRoomData,
     };
 
+    // Log một lần duy nhất trước khi emit
+    if (payload.roomEntity) {
+      console.log('[📤 EMIT] Emitting room-drawn (FLOW MỚI):', {
+        mode: payload.mode,
+        roomEntityIdentifier: payload.roomEntity.identifier,
+        roomEntityName: payload.roomEntity.name,
+        backgroundColor: payload.roomEntity.backgroundColor,
+        wallColor: payload.roomEntity.wallColor,
+      });
+    } else {
+      console.log('[📤 EMIT] Emitting room-drawn (FLOW CŨ):', {
+        mode: payload.mode,
+        hasRawRoomData: !!payload.rawRoomData,
+      });
+    }
+
     this.eventBus.emit('room-drawn', payload);
 
     // Clear drawing state
@@ -420,6 +444,10 @@ export class RoomDrawHelper {
       parentIdentifier: null,
       transform: transformArray,
       name: this.selectedRoomType?.name || 'New Room',
+      key: this.selectedRoomType?.key || undefined, // Save room key for color mapping
+      menuId: this.selectedRoomType?.id || undefined, // Save menu ID from room_menu.json (e.g., '10017')
+      background_color: this.selectedRoomType?.background_color || undefined, // Save background color from menu JSON
+      wall_color: this.selectedRoomType?.wall_color || undefined, // Save wall color from menu JSON
       floors: [
         {
           identifier: `floor_${Date.now()}`,
@@ -579,8 +607,11 @@ export class RoomDrawHelper {
 /**
  * Create drag config for room drawing
  * Used by DragDrawingHelper
+ * ✅ Updated: Hỗ trợ cả roomItem (flow mới) và roomType (flow cũ)
  */
-export function createDragRoomConfig(roomType?: any): DragConfig {
+export function createDragRoomConfig(
+  roomItemOrType?: RoomItem | any
+): DragConfig {
   return {
     eventName: 'room-drawn',
     createDataCallback: ({ startPos, endPos }) => {
@@ -601,15 +632,42 @@ export function createDragRoomConfig(roomType?: any): DragConfig {
         polygon
       );
 
+      // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
+      let roomEntity: RoomEntity | undefined;
+      if (
+        roomItemOrType &&
+        'category' in roomItemOrType &&
+        roomItemOrType.category === Category.ROOM
+      ) {
+        const roomItem = roomItemOrType as RoomItem;
+        console.log('[FLOW MỚI] Creating RoomEntity from roomItem:', roomItem);
+        const roomHandler = RoomHandler.getInstance();
+        const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
+        roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
+        // Log đã được thực hiện trong RoomEntity.setEntityByItem, không cần log lại
+      } else {
+        console.log('[FLOW CŨ] No roomItem provided, using roomType only');
+      }
+
+      // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
+      const roomType =
+        roomItemOrType && 'category' in roomItemOrType
+          ? convertItemToType(roomItemOrType as RoomItem)
+          : roomItemOrType;
       const rawRoomData = convertToRawRoomData(polygon, roomType);
 
       // Return data that will be wrapped by DragDrawingHelper
-      return {
+      const payload = {
         mode: DrawMode.DRAG,
         polygon,
-        rawRoomData,
-        element: rawRoomData,
+        rawRoomData, // ⚠️ Bắt buộc (flow cũ)
+        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
+        element: roomEntity || rawRoomData, // Ưu tiên roomEntity
       };
+
+      // Log đã được thực hiện trong completeDrawing, không cần log lại
+
+      return payload;
     },
   };
 }
@@ -617,22 +675,67 @@ export function createDragRoomConfig(roomType?: any): DragConfig {
 /**
  * Create point config for room drawing
  * Used by PointDrawingHelper
+ * ✅ Updated: Hỗ trợ cả roomItem (flow mới) và roomType (flow cũ)
  */
-export function createPointRoomConfig(roomType?: any): PointConfig {
+export function createPointRoomConfig(
+  roomItemOrType?: RoomItem | any
+): PointConfig {
   return {
     minPoints: 3,
     eventName: 'room-drawn',
     createDataCallback: (points: Point[]) => {
       console.log('[PREVIEW POINT] points:', points);
+
+      // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
+      let roomEntity: RoomEntity | undefined;
+      if (
+        roomItemOrType &&
+        'category' in roomItemOrType &&
+        roomItemOrType.category === Category.ROOM
+      ) {
+        const roomItem = roomItemOrType as RoomItem;
+        console.log(
+          '[✅ FLOW MỚI] Creating RoomEntity from roomItem (POINT mode):',
+          roomItem
+        );
+        const roomHandler = RoomHandler.getInstance();
+        const polygon2D: Point2D[] = points.map((p) => ({ x: p.x, y: p.y }));
+        roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
+        console.log('[✅ FLOW MỚI] RoomEntity created (POINT mode):', {
+          identifier: roomEntity.identifier,
+          name: roomEntity.name,
+          polygon: roomEntity.polygon,
+          area: roomEntity.areaSquareMeters,
+        });
+      } else {
+        console.log(
+          '[⚠️ FLOW CŨ] No roomItem provided (POINT mode), using roomType only'
+        );
+      }
+
+      // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
+      const roomType =
+        roomItemOrType && 'category' in roomItemOrType
+          ? convertItemToType(roomItemOrType as RoomItem)
+          : roomItemOrType;
       const rawRoomData = convertToRawRoomData(points, roomType);
 
       // Return data that will be wrapped by PointDrawingHelper
-      return {
+      const payload = {
         mode: DrawMode.POINT,
         polygon: points,
-        rawRoomData,
-        element: rawRoomData,
+        rawRoomData, // ⚠️ Bắt buộc (flow cũ)
+        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
+        element: roomEntity || rawRoomData, // Ưu tiên roomEntity
       };
+
+      console.log('[📦 PAYLOAD] Created payload (POINT mode):', {
+        hasRoomEntity: !!payload.roomEntity,
+        hasRawRoomData: !!payload.rawRoomData,
+        mode: payload.mode,
+      });
+
+      return payload;
     },
   };
 }
@@ -664,6 +767,8 @@ function convertToRawRoomData(polygon: Point[], roomType?: any): any {
     transform: transformArray,
     name: roomType?.name || 'New Room',
     key: roomType?.key || undefined, // Save room key for color mapping
+    background_color: (roomType as any)?.background_color || undefined, // Save background color from menu JSON
+    wall_color: (roomType as any)?.wall_color || undefined, // Save wall color from menu JSON
     floors: [
       {
         identifier: `floor_${Date.now()}`,
@@ -726,35 +831,80 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
  * Room type color mapping based on key
  * Maps room keys from SidebarLeft to background colors
  */
-export const ROOM_TYPE_COLOR_MAP: Record<string, string> = {
-  bedroom: '#e3f2fd', // Light Blue - 洋室
-  japanese: '#e8f5e8', // Light Green - 和室
-  entrance: '#e1f5fe', // Light Cyan - 玄関
-  porch: '#f3e5f5', // Light Purple - ポーチ
-  garage: '#efebe9', // Light Brown - ガレージ
-  living: '#fff9c4', // Light Yellow - リビング
-  dining: '#fff8e1', // Light Cream - ダイニング
-  kitchen: '#fff3e0', // Light Orange - キッチン
-  living_dining: '#d4edda', // Light Mint - リビングダイニング
-  living_dining_kitchen: '#ffeaa7', // Light Gold - LDK
-  bathroom: '#c8e6c9', // Light Green 2 - 浴室
-  toilet: '#a5d6a7', // Medium Light Green - トイレ
-  washroom: '#e0f2f1', // Light Teal - 洗面所
-  corridor: '#f5f5f5', // Light Gray - 廊下
-  balcony: '#bbdefb', // Medium Light Blue - バルコニー
-  tokonoma: '#fff59d', // Light Amber - 床の間
-  engawa: '#e1bee7', // Medium Light Purple - 縁側
-  loft: '#fce4ec', // Light Pink - 吹き抜け
-  storage: '#e0e0e0', // Medium Light Gray - 収納
-  earth_floor: '#d7ccc8', // Medium Light Brown - 土間
-};
+// export const ROOM_TYPE_COLOR_MAP: Record<string, string> = {
+//   bedroom: '#e3f2fd', // Light Blue - 洋室
+//   japanese: '#e8f5e8', // Light Green - 和室
+//   entrance: '#e1f5fe', // Light Cyan - 玄関
+//   porch: '#f3e5f5', // Light Purple - ポーチ
+//   garage: '#efebe9', // Light Brown - ガレージ
+//   living: '#fff9c4', // Light Yellow - リビング
+//   dining: '#fff8e1', // Light Cream - ダイニング
+//   kitchen: '#fff3e0', // Light Orange - キッチン
+//   living_dining: '#d4edda', // Light Mint - リビングダイニング
+//   living_dining_kitchen: '#ffeaa7', // Light Gold - LDK
+//   bathroom: '#c8e6c9', // Light Green 2 - 浴室
+//   toilet: '#a5d6a7', // Medium Light Green - トイレ
+//   washroom: '#e0f2f1', // Light Teal - 洗面所
+//   corridor: '#f5f5f5', // Light Gray - 廊下
+//   balcony: '#bbdefb', // Medium Light Blue - バルコニー
+//   tokonoma: '#fff59d', // Light Amber - 床の間
+//   engawa: '#e1bee7', // Medium Light Purple - 縁側
+//   loft: '#fce4ec', // Light Pink - 吹き抜け
+//   storage: '#e0e0e0', // Medium Light Gray - 収納
+//   earth_floor: '#d7ccc8', // Medium Light Brown - 土間
 
-/**
- * Get room color based on room key
- * @param roomKey - The room key (e.g., 'bedroom', 'kitchen', etc.)
- * @returns Color string or null if not found
- */
-export function getRoomTypeColor(roomKey: string | undefined): string | null {
-  if (!roomKey) return null;
-  return ROOM_TYPE_COLOR_MAP[roomKey.toLowerCase()] || null;
-}
+// };
+
+// /**
+//  * Get room color based on room key
+//  * @param roomKey - The room key (e.g., 'bedroom', 'kitchen', etc.)
+//  * @returns Color string or null if not found
+//  */
+// export function getRoomTypeColor(roomKey: string | undefined): string | null {
+//   // This function is kept for backward compatibility
+//   // But now colors should come from background_color in menu JSON
+//   // Only use this as fallback if background_color is not available
+//   if (!roomKey) return null;
+
+//   // Try exact key match first (e.g., "10011_room")
+//   const exactMatch = ROOM_TYPE_COLOR_MAP[roomKey.toLowerCase()];
+//   if (exactMatch) return exactMatch;
+
+//   // Try to extract base key from format "10011_room" -> "living_dining_kitchen"
+//   // This handles keys from menu JSON like "10011_room"
+//   const keyParts = roomKey.toLowerCase().split('_');
+//   if (keyParts.length >= 2) {
+//     // For keys like "10011_room", try to map based on ID
+//     // Map common room IDs to their color names
+//     const roomIdMappings: Record<string, string> = {
+//       '10002': 'bedroom', // Western Style Room
+//       '10003': 'japanese', // Japanese Style Room
+//       '10004': 'entrance', // Entrance
+//       '10005': 'porch', // Porch
+//       '10006': 'garage', // Garage
+//       '10007': 'living', // Living Room
+//       '10008': 'dining', // Dining Room
+//       '10009': 'kitchen', // Kitchen
+//       '10010': 'living_dining', // Living & Dining
+//       '10011': 'living_dining_kitchen', // LDK
+//       '10012': 'bathroom', // Bathroom
+//       '10013': 'toilet', // Toilet
+//       '10014': 'washroom', // Washroom
+//       '10015': 'corridor', // Corridor
+//       '10016': 'balcony', // Balcony
+//       '10017': 'tokonoma', // Tokonoma
+//       '10018': 'engawa', // Engawa
+//       '10019': 'loft', // Loft
+//       '10020': 'storage', // Storage
+//       '10021': 'earth_floor', // Earth Floor
+//     };
+
+//     const roomId = keyParts[0];
+//     const mappedKey = roomIdMappings[roomId];
+//     if (mappedKey) {
+//       return ROOM_TYPE_COLOR_MAP[mappedKey] || null;
+//     }
+//   }
+
+//   return null;
+// }
