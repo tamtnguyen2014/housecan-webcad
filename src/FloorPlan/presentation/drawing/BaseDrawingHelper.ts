@@ -79,7 +79,7 @@ export abstract class BaseDrawingHelper {
     e.evt.stopPropagation();
     e.evt.preventDefault();
   }
-  
+
   /**
    * Abstract methods - implement by subclasses
    */

@@ -1,4 +1,4 @@
-import { MetaData } from "./Data";
+import { MetaData } from './Data';
 
 export enum ShapeType {
   RECT_STROKE = 'rect_stroke',
@@ -29,7 +29,7 @@ export const SHAPE_ID_MAP: Record<ShapeType, string> = {
 export interface BaseShapeData {
   id: string;
   identifier: string;
-  type?: ShapeType| undefined;
+  type?: ShapeType | undefined;
   x: number;
   y: number;
   fill?: string;
@@ -39,7 +39,7 @@ export interface BaseShapeData {
   rotation?: number;
   scaleX?: number;
   scaleY?: number;
-  meta: MetaData
+  meta: MetaData;
 }
 
 export interface RectangleData extends BaseShapeData {

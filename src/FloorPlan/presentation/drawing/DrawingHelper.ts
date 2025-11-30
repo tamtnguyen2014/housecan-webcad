@@ -470,12 +470,12 @@ export function addFittingGroup(
     let imageNodeWidth = width;
     let imageNodeHeight = height;
     let useImageNaturalSize = false;
-    
+
     // Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước tự nhiên của image
     if (!width || width <= 0 || !height || height <= 0) {
       useImageNaturalSize = true;
     }
-    
+
     const imageNodeX = useImageNaturalSize ? 0 : -imageNodeWidth / 2;
     const imageNodeY = useImageNaturalSize ? 0 : -imageNodeHeight / 2;
 
@@ -500,17 +500,20 @@ export function addFittingGroup(
         imageNodeDimensions.x = -imageNodeWidth / 2;
         imageNodeDimensions.y = -imageNodeHeight / 2;
       }
-      
-      console.log('[FITTING] addFittingGroup: Creating imageNode with dimensions', {
-        width: imageNodeDimensions.width,
-        height: imageNodeDimensions.height,
-        x: imageNodeDimensions.x,
-        y: imageNodeDimensions.y,
-        useImageNaturalSize,
-        optionsWidth: width,
-        optionsHeight: height,
-      });
-      
+
+      console.log(
+        '[FITTING] addFittingGroup: Creating imageNode with dimensions',
+        {
+          width: imageNodeDimensions.width,
+          height: imageNodeDimensions.height,
+          x: imageNodeDimensions.x,
+          y: imageNodeDimensions.y,
+          useImageNaturalSize,
+          optionsWidth: width,
+          optionsHeight: height,
+        }
+      );
+
       const imageNode = new Konva.Image({
         image: img,
         x: imageNodeDimensions.x,
@@ -522,9 +525,9 @@ export function addFittingGroup(
       console.log(
         '[FITTING] addFittingGroup: Image loaded successfully',
         imagePath,
-        { 
-          width: imageNodeDimensions.width, 
-          height: imageNodeDimensions.height, 
+        {
+          width: imageNodeDimensions.width,
+          height: imageNodeDimensions.height,
           useImageNaturalSize,
           optionsWidth: width,
           optionsHeight: height,
@@ -567,7 +570,7 @@ export function addFittingGroup(
             imageNodeDimensions.x = -imageNodeWidth / 2;
             imageNodeDimensions.y = -imageNodeHeight / 2;
           }
-          
+
           const imageNode = new Konva.Image({
             image: fallbackImg,
             x: imageNodeDimensions.x,
@@ -579,7 +582,11 @@ export function addFittingGroup(
           console.log(
             '[FITTING] addFittingGroup: Local image loaded successfully',
             localUrl,
-            { width: imageNodeDimensions.width, height: imageNodeDimensions.height, useImageNaturalSize }
+            {
+              width: imageNodeDimensions.width,
+              height: imageNodeDimensions.height,
+              useImageNaturalSize,
+            }
           );
           const layer = group.getLayer();
           if (layer) {
@@ -970,19 +977,26 @@ export function addFacilityGroup(
   if (imagePath) {
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
     const localUrl = getLocalImageUrl(id, category);
-    
+
     // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
-    const isDefaultPath = imagePath.includes('default.svg') || 
-                          (category === Category.WINDOW && imagePath.includes('fittings/')) ||
-                          (category === Category.FITTING && imagePath.includes('windows/'));
-    
-    const urlToTry = (localUrl && (isDefaultPath || localUrl !== imagePath)) ? localUrl : imagePath;
-    
+    const isDefaultPath =
+      imagePath.includes('default.svg') ||
+      (category === Category.WINDOW && imagePath.includes('fittings/')) ||
+      (category === Category.FITTING && imagePath.includes('windows/'));
+
+    const urlToTry =
+      localUrl && (isDefaultPath || localUrl !== imagePath)
+        ? localUrl
+        : imagePath;
+
     if (isDefaultPath && localUrl) {
-      console.log(`[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`, {
-        oldPath: imagePath,
-        newPath: localUrl,
-      });
+      console.log(
+        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`,
+        {
+          oldPath: imagePath,
+          newPath: localUrl,
+        }
+      );
     }
 
     const img = new Image();
@@ -997,39 +1011,46 @@ export function addFacilityGroup(
         name: 'facility-image', // Thêm class name để có thể tìm và resize
         listening: true, // Cho phép click vào hình ảnh để trigger transformer
       });
-      
+
       // Thêm click handler để trigger selection khi click vào hình ảnh
       imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
         // Chỉ xử lý left click
         if (e.evt.button !== 0 && e.evt.button !== undefined) {
           return;
         }
-        
+
         console.log('[FACILITY] Image clicked, finding parent group...');
-        
+
         // Tìm group cha (furniture group) có id (identifier)
         const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
           return node instanceof Konva.Group && !!node.id();
         }) as Konva.Group;
-        
+
         if (parentGroup && parentGroup.id()) {
-          console.log('[FACILITY] Found parent group with id:', parentGroup.id());
-          
+          console.log(
+            '[FACILITY] Found parent group with id:',
+            parentGroup.id()
+          );
+
           // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
           const furnitureData = (parentGroup as any).furnitureData;
-          
+
           if (furnitureData) {
             // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
             const stage = imageNode.getStage();
             if (stage) {
               // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
               const furnitureGroup = stage.findOne((node: Konva.Node) => {
-                return node instanceof Konva.Group && node.name() === 'furnitureGroup';
+                return (
+                  node instanceof Konva.Group &&
+                  node.name() === 'furnitureGroup'
+                );
               }) as Konva.Group;
               if (furnitureGroup) {
                 // Lấy FurnitureRenderer từ furnitureGroup
-                const furnitureRenderer = (furnitureGroup as any).furnitureRenderer;
-                
+                const furnitureRenderer = (furnitureGroup as any)
+                  .furnitureRenderer;
+
                 if (furnitureRenderer) {
                   // Gọi trực tiếp handleClick với furnitureData
                   const syntheticEvent = {
@@ -1040,15 +1061,17 @@ export function addFacilityGroup(
                     cancelBubble: false,
                     pointerId: e.pointerId || 0,
                   } as unknown as Konva.KonvaEventObject<MouseEvent>;
-                  
+
                   furnitureRenderer.handleClick(syntheticEvent, furnitureData);
-                  console.log('[FACILITY] Called handleClick directly with furnitureData');
+                  console.log(
+                    '[FACILITY] Called handleClick directly with furnitureData'
+                  );
                   return;
                 }
               }
             }
           }
-          
+
           // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
           const syntheticEvent = {
             evt: e.evt,
@@ -1057,14 +1080,14 @@ export function addFacilityGroup(
             type: 'click',
             cancelBubble: false,
           };
-          
+
           parentGroup.fire('click', syntheticEvent);
           console.log('[FACILITY] Fired click event on group (fallback)');
         } else {
           console.warn('[FACILITY] Parent group not found or has no id');
         }
       });
-      
+
       group.add(imageNode);
       console.log(
         '[FACILITY] addFacilityGroup: Image loaded successfully',
@@ -1094,39 +1117,48 @@ export function addFacilityGroup(
             name: 'facility-image', // Thêm class name để có thể tìm và resize
             listening: true, // Cho phép click vào hình ảnh để trigger transformer
           });
-          
+
           // Thêm click handler để trigger selection khi click vào hình ảnh
           imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
             // Chỉ xử lý left click
             if (e.evt.button !== 0 && e.evt.button !== undefined) {
               return;
             }
-            
-            console.log('[FACILITY] Image clicked (fallback), finding parent group...');
-            
+
+            console.log(
+              '[FACILITY] Image clicked (fallback), finding parent group...'
+            );
+
             // Tìm group cha (furniture group) có id (identifier)
             const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
               return node instanceof Konva.Group && !!node.id();
             }) as Konva.Group;
-            
+
             if (parentGroup && parentGroup.id()) {
-              console.log('[FACILITY] Found parent group with id (fallback):', parentGroup.id());
-              
+              console.log(
+                '[FACILITY] Found parent group with id (fallback):',
+                parentGroup.id()
+              );
+
               // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
               const furnitureData = (parentGroup as any).furnitureData;
-              
+
               if (furnitureData) {
                 // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
                 const stage = imageNode.getStage();
                 if (stage) {
-                    // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
-                    const furnitureGroup = stage.findOne((node: Konva.Node) => {
-                      return node instanceof Konva.Group && node.name() === 'furnitureGroup';
-                    }) as Konva.Group;
+                  // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
+                  const furnitureGroup = stage.findOne((node: Konva.Node) => {
+                    return (
+                      node instanceof Konva.Group &&
+                      node.name() === 'furnitureGroup'
+                    );
+                  }) as Konva.Group;
                   if (furnitureGroup) {
                     // Lấy FurnitureRenderer từ furnitureGroup
-                    const furnitureRenderer = (furnitureGroup as any).furnitureRenderer;
-                    
+                    const furnitureRenderer = (furnitureGroup as any)
+                      .furnitureRenderer;
+
                     if (furnitureRenderer) {
                       // Gọi trực tiếp handleClick với furnitureData
                       const syntheticEvent = {
@@ -1137,15 +1169,20 @@ export function addFacilityGroup(
                         cancelBubble: false,
                         pointerId: e.pointerId || 0,
                       } as unknown as Konva.KonvaEventObject<MouseEvent>;
-                      
-                      furnitureRenderer.handleClick(syntheticEvent, furnitureData);
-                      console.log('[FACILITY] Called handleClick directly with furnitureData (fallback)');
+
+                      furnitureRenderer.handleClick(
+                        syntheticEvent,
+                        furnitureData
+                      );
+                      console.log(
+                        '[FACILITY] Called handleClick directly with furnitureData (fallback)'
+                      );
                       return;
                     }
                   }
                 }
               }
-              
+
               // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
               const syntheticEvent = {
                 evt: e.evt,
@@ -1154,14 +1191,16 @@ export function addFacilityGroup(
                 type: 'click',
                 cancelBubble: false,
               };
-              
+
               parentGroup.fire('click', syntheticEvent);
               console.log('[FACILITY] Fired click event on group (fallback)');
             } else {
-              console.warn('[FACILITY] Parent group not found or has no id (fallback)');
+              console.warn(
+                '[FACILITY] Parent group not found or has no id (fallback)'
+              );
             }
           });
-          
+
           group.add(imageNode);
           console.log(
             '[FACILITY] addFacilityGroup: Remote image loaded successfully',
@@ -1439,58 +1478,58 @@ function updateWallGeometry(group: Konva.Group): void {
 }
 // ========= CONFIG FACTORIES =========
 function getCurrentTimestampWithOffset(): string {
-    const now = new Date();
-  
-    const pad = (num: number, size: number = 2) =>
-      num.toString().padStart(size, '0');
-  
-    const year = now.getFullYear();
-    const month = pad(now.getMonth() + 1);
-    const day = pad(now.getDate());
-    const hours = pad(now.getHours());
-    const minutes = pad(now.getMinutes());
-    const seconds = pad(now.getSeconds());
-    // JS only has milliseconds (3 digits). We pad with '000' to simulate microseconds (6 digits) as requested.
-    const ms = pad(now.getMilliseconds(), 3) + '000';
-  
-    // Calculate timezone offset (e.g., -540 minutes for +09:00)
-    const timezoneOffsetMin = now.getTimezoneOffset();
-    const offsetSign = timezoneOffsetMin > 0 ? '-' : '+';
-    const absOffset = Math.abs(timezoneOffsetMin);
-    const offsetHours = pad(Math.floor(absOffset / 60));
-    const offsetMinutes = pad(absOffset % 60);
-  
-    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${ms}${offsetSign}${offsetHours}:${offsetMinutes}`;
-  }
-  
-  export function initMetaData(id: string): MetaData {
-    const currentTime = getCurrentTimestampWithOffset();
-  
-    return {
-      id: id,
-      created_at: currentTime,
-      updated_at: currentTime,
-      created_by: null,
-      updated_by: null,
-      deleted_at: null,
-      client_id: 2,
-      project_room_id: 40,
-      project_drawing2ds_id: null,
-      type: 'existing',
-      category_spec_master_id: null,
-      element_master_id: null,
-      specs_id: null,
-      room_specs_id: null,
-      object_type: null,
-      project: 8,
-      location: 64,
-    } as MetaData; 
-  }
+  const now = new Date();
+
+  const pad = (num: number, size: number = 2) =>
+    num.toString().padStart(size, '0');
+
+  const year = now.getFullYear();
+  const month = pad(now.getMonth() + 1);
+  const day = pad(now.getDate());
+  const hours = pad(now.getHours());
+  const minutes = pad(now.getMinutes());
+  const seconds = pad(now.getSeconds());
+  // JS only has milliseconds (3 digits). We pad with '000' to simulate microseconds (6 digits) as requested.
+  const ms = pad(now.getMilliseconds(), 3) + '000';
+
+  // Calculate timezone offset (e.g., -540 minutes for +09:00)
+  const timezoneOffsetMin = now.getTimezoneOffset();
+  const offsetSign = timezoneOffsetMin > 0 ? '-' : '+';
+  const absOffset = Math.abs(timezoneOffsetMin);
+  const offsetHours = pad(Math.floor(absOffset / 60));
+  const offsetMinutes = pad(absOffset % 60);
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${ms}${offsetSign}${offsetHours}:${offsetMinutes}`;
+}
+
+export function initMetaData(id: string): MetaData {
+  const currentTime = getCurrentTimestampWithOffset();
+
+  return {
+    id: id,
+    created_at: currentTime,
+    updated_at: currentTime,
+    created_by: null,
+    updated_by: null,
+    deleted_at: null,
+    client_id: 2,
+    project_room_id: 40,
+    project_drawing2ds_id: null,
+    type: 'existing',
+    category_spec_master_id: null,
+    element_master_id: null,
+    specs_id: null,
+    room_specs_id: null,
+    object_type: null,
+    project: 8,
+    location: 64,
+  } as MetaData;
+}
 export function createFacilityConfig(facilityType: FacilityType) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
   const defaultHeight = 300;
-  
+
   return {
     id: facilityType.id,
     category: facilityType.category,
@@ -1917,8 +1956,14 @@ export function createGroup(options: {
     scale: options.scale,
     imagePath: options.imagePath,
     identifier: options.identifier,
-    hasWidth: options.width !== undefined && options.width !== null && options.width > 0,
-    hasHeight: options.height !== undefined && options.height !== null && options.height > 0,
+    hasWidth:
+      options.width !== undefined &&
+      options.width !== null &&
+      options.width > 0,
+    hasHeight:
+      options.height !== undefined &&
+      options.height !== null &&
+      options.height > 0,
   });
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
@@ -1978,18 +2023,21 @@ export function createGroup(options: {
       isWindowKey: isWindowKey(id),
       imagePath: options.imagePath,
     });
-    
+
     // Nếu không có imagePath, lấy từ menu
     if (!options.imagePath && id) {
       const menuImagePath = getLocalImageUrl(id, Category.WINDOW);
       if (menuImagePath) {
         options.imagePath = menuImagePath;
-        console.log(`[FACILITY] Using imagePath from menu for window ${id}:`, menuImagePath);
+        console.log(
+          `[FACILITY] Using imagePath from menu for window ${id}:`,
+          menuImagePath
+        );
       } else {
         console.warn(`[FACILITY] No imagePath found in menu for window ${id}`);
       }
     }
-    
+
     group.setAttr('name', 'window-group');
     return addFacilityGroup(group, options); // Hoặc createWindowGroup nếu có
   }

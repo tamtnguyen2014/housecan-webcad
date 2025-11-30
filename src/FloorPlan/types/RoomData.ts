@@ -79,7 +79,7 @@ export type RoomStatus = 'active' | 'cancelled' | 'merged';
 export interface RoomDraggedPayload {
   roomId: string;
   delta: Point;
-  data:RoomData;
+  data: RoomData;
 }
 
 export interface RoomResizedPayload {
@@ -87,7 +87,7 @@ export interface RoomResizedPayload {
   newPolygon: Point[];
   newCenter: Point;
   newTransform: number[];
-  data:RoomData;
+  data: RoomData;
 }
 
 export interface RoomNodeDraggedPayload {
@@ -96,7 +96,7 @@ export interface RoomNodeDraggedPayload {
   newPosition: Point;
   newPolygon: Point[];
   newCenter: Point;
-  data:RoomData;
+  data: RoomData;
 }
 
 export interface WallClickedPayload {
@@ -104,12 +104,11 @@ export interface WallClickedPayload {
   wallIndex: number;
   wallId: string;
   data: RoomData;
-
 }
 
 export interface RoomContextMenuPayload {
   roomId: string;
   top: number;
   left: number;
-  data:RoomData;
+  data: RoomData;
 }

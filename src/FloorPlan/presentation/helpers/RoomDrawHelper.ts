@@ -624,10 +624,7 @@ export function createDragRoomConfig(
         roomItemOrType.category === Category.ROOM
       ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log(
-          '[FLOW MỚI] Creating RoomEntity from roomItem:',
-          roomItem
-        );
+        console.log('[FLOW MỚI] Creating RoomEntity from roomItem:', roomItem);
         const roomHandler = RoomHandler.getInstance();
         const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);

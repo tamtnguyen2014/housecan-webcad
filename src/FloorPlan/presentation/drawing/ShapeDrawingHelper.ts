@@ -143,7 +143,10 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           width,
           height,
           // Logic: If type is fill, use config.fill OR defaultFill. If stroke, use config.fill OR transparent.
-          fill: this.config.type === ShapeType.RECT_FILL ? defaultFill : 'transparent',
+          fill:
+            this.config.type === ShapeType.RECT_FILL
+              ? defaultFill
+              : 'transparent',
           stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
         });
@@ -156,7 +159,9 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           y: centerY,
           radius,
           fill:
-            this.config.type === ShapeType.CIRCLE_FILL ? defaultFill : 'transparent',
+            this.config.type === ShapeType.CIRCLE_FILL
+              ? defaultFill
+              : 'transparent',
           stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
         });
@@ -168,7 +173,10 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           y: centerY,
           radiusX: width / 2,
           radiusY: height / 2,
-          fill: this.config.type === ShapeType.OVAL_FILL ? defaultFill : 'transparent',
+          fill:
+            this.config.type === ShapeType.OVAL_FILL
+              ? defaultFill
+              : 'transparent',
           stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
         });
@@ -180,7 +188,9 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           stroke: this.config.stroke || defaultStroke,
           strokeWidth: this.config.strokeWidth || 0.05,
           fill:
-            this.config.type === ShapeType.TRIANGLE_FILL ? defaultFill : 'transparent',
+            this.config.type === ShapeType.TRIANGLE_FILL
+              ? defaultFill
+              : 'transparent',
           closed: true,
           lineJoin: 'round',
         });
@@ -251,7 +261,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     };
     return baseData;
   }
-  private getShapeID(type: ShapeType): string{
+  private getShapeID(type: ShapeType): string {
     const id = SHAPE_ID_MAP[type];
     if (!id) {
       throw new Error(`Unknown shape type: ${type}`);
@@ -270,14 +280,12 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const minY = Math.min(startPoint.y, endPoint.y);
     const maxY = Math.max(startPoint.y, endPoint.y);
     const centerTriangleX = (minX + maxX) / 2;
-    
 
-    const id=this.getShapeID(this.config.type);
-    const baseData=this.createBaseData(id,startPoint, endPoint);
+    const id = this.getShapeID(this.config.type);
+    const baseData = this.createBaseData(id, startPoint, endPoint);
     switch (this.config.type) {
       case ShapeType.RECT_STROKE:
       case ShapeType.RECT_FILL:
-        
         return {
           ...baseData,
           type: this.config.type,

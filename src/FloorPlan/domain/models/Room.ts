@@ -116,8 +116,6 @@ export class Room {
     this.areaSquareMeters = 0;
   }
 
-  
-
   public getAreaSquareMeters(): number {
     return this.areaSquareMeters;
   }

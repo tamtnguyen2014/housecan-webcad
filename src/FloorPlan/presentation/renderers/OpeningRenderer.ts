@@ -327,7 +327,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       this.selectedIds.add(id);
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
-
   }
 
   public handleDragStart(
@@ -599,7 +598,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
                       (w) => w.id === doorId || (w as any).identifier === doorId
                     );
                     if (opening) {
-                      console.log('[OPENING] Found in room windows:', room.name);
+                      console.log(
+                        '[OPENING] Found in room windows:',
+                        room.name
+                      );
                       break;
                     }
                   }

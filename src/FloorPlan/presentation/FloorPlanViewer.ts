@@ -317,7 +317,7 @@ export class FloorPlanViewer {
   updateData(newData: FloorPlanData): void {
     // Add by Long
     this.data = newData;
-    
+
     Object.values(this.groups).forEach((group) => {
       group.destroyChildren();
     });
@@ -404,7 +404,6 @@ export class FloorPlanViewer {
       }
     }
 
-    
     if (!this.furnitureRenderer) {
       this.furnitureRenderer = new FurnitureRenderer(
         this.groups.furniture,
@@ -416,7 +415,7 @@ export class FloorPlanViewer {
         // End of Add 09/11/2025
       );
     }
-    
+
     const furnitureToRender: FurnitureData[] = this.data.furniture || [];
 
     if (furnitureToRender.length > 0 || this.furnitureRenderer) {
@@ -1044,12 +1043,12 @@ export class FloorPlanViewer {
       '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
       facilityItem
     );
-    
+
     // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
     if (this.furnitureRenderer) {
       this.furnitureRenderer.saveAllRotations();
     }
-    
+
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1451,7 +1450,6 @@ export class FloorPlanViewer {
 
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
-      
       this.eventBus.on('shape-drawn', (payload: any) => {
         this.handleShapeDrawn(payload.shapeData);
       });

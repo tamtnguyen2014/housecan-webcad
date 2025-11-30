@@ -292,7 +292,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         this.eventBus.emit('shape-update-property', {
           id: data.id,
           properties: { text: newText },
-          data: data
+          data: data,
         });
         // Also update local data reference
         data.text = newText;
@@ -363,7 +363,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       this.eventBus.emit('shape-update-property', {
         id: shapeId,
         properties: { points: newPoints },
-        data: shapeData
+        data: shapeData,
       });
 
       // Second: Reset the transformation data (x,y,scale) in the model to 0/1
@@ -379,7 +379,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
           height: lineNode.height(),
         },
         shape,
-        data: shapeData
+        data: shapeData,
       });
 
       return; // Stop here, do not execute the default logic below
@@ -398,7 +398,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shapeId,
       transform,
       shape,
-      data: shapeData
+      data: shapeData,
     });
   }
 
@@ -422,7 +422,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shapeData: shapeData,
       top: pointerPos.y + containerRect.top,
       left: pointerPos.x + containerRect.left,
-      data: shapeData
+      data: shapeData,
     });
   }
 
@@ -578,7 +578,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shapeId,
       newPosition,
       shape: target,
-      data: shapeData
+      data: shapeData,
     });
   }
 
