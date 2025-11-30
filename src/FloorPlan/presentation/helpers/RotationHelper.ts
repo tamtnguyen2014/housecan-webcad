@@ -216,8 +216,8 @@ export class RotationHelper {
     console.log(
       `[ROTATION] drawRoomRotationControl called for room ${roomId} - DEPRECATED (room now uses Konva.Transformer for rotation)`
     );
-      return;
-    }
+    return;
+  }
 
   /**
    * DEPRECATED: Room rotation giờ sử dụng transformer của Konva (rotateEnabled: true)
@@ -230,7 +230,7 @@ export class RotationHelper {
     console.log(
       `[ROTATION] updateRotationControlPosition called for room ${roomId} - DEPRECATED (room now uses Konva.Transformer)`
     );
-      return;
+    return;
   }
 
   private drawFurnitureRotationControl(
