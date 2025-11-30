@@ -44,6 +44,8 @@ import {
 } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
+import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
+import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
 
 // Add by Long
 import { ShapeRenderer } from './renderers/ShapeRenderer';
@@ -446,6 +448,18 @@ export class FloorPlanViewer {
           this.groups.rooms,
           this.mainLayer!
         );
+        // Clear old containers và sync entities từ FloorPlan vào RoomHandler
+        // để đảm bảo polygon mới được sử dụng khi render lại
+        roomHandler.clear();
+        // Clear và add lại entities từ FloorPlan để đảm bảo polygon mới được sử dụng
+        // RoomHandler sử dụng entities collection riêng, cần sync với FloorPlan.entities
+        const handlerEntities = (roomHandler as any).entities as EntityCollection<RoomEntity>;
+        if (handlerEntities) {
+          handlerEntities.clear();
+        }
+        roomEntities.forEach(roomEntity => {
+          roomHandler.addEntity(roomEntity);
+        });
         // Render room entities (flow mới)
         roomHandler.renderAll();
       }
@@ -1048,7 +1062,10 @@ export class FloorPlanViewer {
     // Listen for room drawn events (only once)
     if (!this.eventBus.getListenerCount('room-drawn')) {
       this.eventBus.on('room-drawn', (payload: any) => {
-        this.handleRoomDrawn(payload.element);
+        // DragDrawingHelper wraps payload in { element: ..., elementType: ... }
+        // So we need to extract the actual payload from payload.element
+        const actualPayload = payload.element || payload;
+        this.handleRoomDrawn(actualPayload);
       });
     }
 
@@ -1342,10 +1359,20 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // console.log('🏠 [FLOORPLANVIEWER: HANDLE ROOM DRAWN]')
-    // console.log('  Stage:', this.stage)
-    // console.log('  FloorPlanGroup:', this.floorPlanGroup)
-    // console.log('  Groups.rooms children:', this.groups.rooms.children.length)
+    // Log một lần duy nhất với thông tin cần thiết
+    console.log('[FLOORPLANVIEWER] handleRoomDrawn:', {
+      mode: payload.mode,
+      hasRoomEntity: !!payload.roomEntity,
+      hasRawRoomData: !!payload.rawRoomData,
+      roomEntityIdentifier: payload.roomEntity?.identifier,
+      roomEntityName: payload.roomEntity?.name,
+    });
+    
+    // Đảm bảo payload có roomEntity hoặc rawRoomData trước khi emit
+    if (!payload.roomEntity && !payload.rawRoomData) {
+      console.error('[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!');
+      return;
+    }
 
     this.eventBus.emit('room-created', payload);
   }

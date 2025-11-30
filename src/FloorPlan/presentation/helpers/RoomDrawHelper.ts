@@ -387,6 +387,22 @@ export class RoomDrawHelper {
       rawRoomData,
     };
 
+    // Log một lần duy nhất trước khi emit
+    if (payload.roomEntity) {
+      console.log('[📤 EMIT] Emitting room-drawn (FLOW MỚI):', {
+        mode: payload.mode,
+        roomEntityIdentifier: payload.roomEntity.identifier,
+        roomEntityName: payload.roomEntity.name,
+        backgroundColor: payload.roomEntity.backgroundColor,
+        wallColor: payload.roomEntity.wallColor,
+      });
+    } else {
+      console.log('[📤 EMIT] Emitting room-drawn (FLOW CŨ):', {
+        mode: payload.mode,
+        hasRawRoomData: !!payload.rawRoomData,
+      });
+    }
+    
     this.eventBus.emit('room-drawn', payload);
 
     // Clear drawing state
@@ -623,19 +639,10 @@ export function createDragRoomConfig(
         roomItemOrType.category === Category.ROOM
       ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log(
-          '[FLOW MỚI] Creating RoomEntity from roomItem:',
-          roomItem
-        );
         const roomHandler = RoomHandler.getInstance();
         const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
-        console.log('[FLOW MỚI] RoomEntity created:', {
-          identifier: roomEntity.identifier,
-          name: roomEntity.name,
-          polygon: roomEntity.polygon,
-          area: roomEntity.areaSquareMeters,
-        });
+        // Log đã được thực hiện trong RoomEntity.setEntityByItem, không cần log lại
       } else {
         console.log('[FLOW CŨ] No roomItem provided, using roomType only');
       }
@@ -656,11 +663,7 @@ export function createDragRoomConfig(
         element: roomEntity || rawRoomData, // Ưu tiên roomEntity
       };
 
-      console.log('[📦 PAYLOAD] Created payload:', {
-        hasRoomEntity: !!payload.roomEntity,
-        hasRawRoomData: !!payload.rawRoomData,
-        mode: payload.mode,
-      });
+      // Log đã được thực hiện trong completeDrawing, không cần log lại
 
       return payload;
     },

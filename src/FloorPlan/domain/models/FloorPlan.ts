@@ -17,6 +17,7 @@ import {
 } from '../../types/Data';
 import { Wall } from './RoomElements';
 import { MathUtils } from '../../utils/MathUtils';
+import { MathUtils as OptiMathUtils } from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
@@ -2391,34 +2392,29 @@ export class FloorPlan {
           attributes: { ...addedRoomEntity.attributes }, // Log toàn bộ attributes để kiểm tra
         });
         
-        // So sánh format trước và sau khi add để đảm bảo không mất dữ liệu
-        const beforeAdd = {
-          id: roomEntity.id,
-          identifier: roomEntity.identifier,
-          category: roomEntity.category,
-          name: roomEntity.name,
-          backgroundColor: roomEntity.backgroundColor,
-          wallColor: roomEntity.wallColor,
-          imagePath: roomEntity.imagePath,
-          attributes: { ...roomEntity.attributes },
-        };
+        // So sánh các trường cơ bản trước và sau khi add để đảm bảo không mất dữ liệu
+        // Không so sánh toàn bộ attributes vì có thể có circular reference
+        const basicFieldsMatch = 
+          roomEntity.id === addedRoomEntity.id &&
+          roomEntity.identifier === addedRoomEntity.identifier &&
+          roomEntity.category === addedRoomEntity.category &&
+          roomEntity.name === addedRoomEntity.name &&
+          roomEntity.backgroundColor === addedRoomEntity.backgroundColor &&
+          roomEntity.wallColor === addedRoomEntity.wallColor &&
+          roomEntity.imagePath === addedRoomEntity.imagePath;
         
-        const afterAdd = {
-          id: addedRoomEntity.id,
-          identifier: addedRoomEntity.identifier,
-          category: addedRoomEntity.category,
-          name: addedRoomEntity.name,
-          backgroundColor: addedRoomEntity.backgroundColor,
-          wallColor: addedRoomEntity.wallColor,
-          imagePath: addedRoomEntity.imagePath,
-          attributes: { ...addedRoomEntity.attributes },
-        };
+        // So sánh các trường attributes cơ bản (không stringify để tránh circular reference)
+        const attributesMatch = 
+          roomEntity.attributes?.id === addedRoomEntity.attributes?.id &&
+          roomEntity.attributes?.identifier === addedRoomEntity.attributes?.identifier &&
+          roomEntity.attributes?.key === addedRoomEntity.attributes?.key &&
+          roomEntity.attributes?.background_color === addedRoomEntity.attributes?.background_color &&
+          roomEntity.attributes?.wall_color === addedRoomEntity.attributes?.wall_color;
         
-        const formatPreserved = JSON.stringify(beforeAdd) === JSON.stringify(afterAdd);
-        if (!formatPreserved) {
+        if (!basicFieldsMatch || !attributesMatch) {
           console.warn('[FLOORPLAN] Format changed after adding to entities!', {
-            before: beforeAdd,
-            after: afterAdd,
+            basicFieldsMatch,
+            attributesMatch,
           });
         } else {
           console.log('[FLOORPLAN] Format preserved after adding to entities');
@@ -2427,12 +2423,9 @@ export class FloorPlan {
         console.warn('[FLOORPLAN] RoomEntity not found in entities after adding!');
       }
 
-      // VẪN TẠO Room (flow cũ) để backward compatibility nếu có rawRoomData
-      if (rawRoomData) {
-        const newRoom = new Room(rawRoomData, 0);
-        this.rooms.push(newRoom);
-        result.room = newRoom;
-      }
+      // KHÔNG tạo Room (flow cũ) nếu đã có RoomEntity (flow mới)
+      // RoomEntity (flow mới) đã đủ để render, không cần Room (flow cũ) nữa
+      // Chỉ tạo Room nếu KHÔNG có RoomEntity (fallback)
     }
     // FALLBACK: Flow cũ với rawRoomData
     else if (rawRoomData) {
@@ -2488,15 +2481,21 @@ export class FloorPlan {
     // Set entity by item - điều này sẽ tạo identifier mới và lưu tất cả attributes
     duplicatedRoomEntity.setEntityByItem(roomItem);
     
-    // Sau khi setEntityByItem, cập nhật lại attributes.identifier với identifier mới
-    if (duplicatedRoomEntity.attributes) {
-      duplicatedRoomEntity.attributes.identifier = duplicatedRoomEntity.identifier;
+    // Sau khi setEntityByItem, copy TẤT CẢ các trường từ attributes gốc sang attributes mới
+    // Đảm bảo không mất bất kỳ trường nào (như example_key, referenceOriginTransform, etc.)
+    if (roomEntity.attributes && duplicatedRoomEntity.attributes) {
+      // Copy tất cả các trường từ attributes gốc, nhưng override identifier với identifier mới
+      Object.assign(duplicatedRoomEntity.attributes, {
+        ...roomEntity.attributes,
+        identifier: duplicatedRoomEntity.identifier, // Override với identifier mới
+      });
     }
     
-    // Set polygon với offset (preserveTransform = false để tạo transform mới)
-    duplicatedRoomEntity.setPolygon(offsetPolygon, false);
+    // Set polygon với offset (preserveTransform = true để giữ transform gốc, sau đó sẽ offset transform)
+    // Không dùng preserveTransform = false vì nó sẽ tính lại center từ polygon, gây ra double offset
+    duplicatedRoomEntity.setPolygon(offsetPolygon, true);
     
-    // Update transform để offset
+    // Update transform để offset - chỉ offset translation, không thay đổi rotation/scale
     const currentTransform = roomEntity.transform;
     const offsetTransform = new THREE.Matrix4().copy(currentTransform);
     offsetTransform.setPosition(
@@ -2505,6 +2504,10 @@ export class FloorPlan {
       currentTransform.elements[14] + offsetValue.y
     );
     duplicatedRoomEntity.transform = offsetTransform;
+    
+    // Cập nhật center để khớp với polygon đã offset
+    // Sử dụng MathUtils từ Optiframe để tính center (Point2D[])
+    duplicatedRoomEntity.center = OptiMathUtils.calculateCenter(offsetPolygon);
     
     // Thêm vào FloorPlan entities
     this.entities.add(duplicatedRoomEntity);

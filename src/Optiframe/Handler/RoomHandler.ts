@@ -328,8 +328,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
     
     // Thêm event handler cho resize end
+    // Xóa listener cũ nếu có để tránh duplicate
+    room.group.off('transformend');
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
+      console.log('[ROOM HANDLER] transformend event fired', {
+        roomId: room.identifier,
+        target: e.target,
+      });
       this.handleRoomResizeEnd(e, room);
+    });
+    console.log('[ROOM HANDLER] transformend listener added to room group', {
+      roomId: room.identifier,
+      hasGroup: !!room.group,
     });
     
     const layer = this.konvaLayer;
@@ -414,8 +424,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
   ): void {
+    console.log('[ROOM HANDLER] handleRoomResizeEnd called', {
+      roomId: room.identifier,
+      target: e.target,
+      roomGroup: room.group,
+    });
+    
     const konvaGroup = e.target as Konva.Group;
     if (!konvaGroup || !room.group || konvaGroup !== room.group) {
+      console.warn('[ROOM HANDLER] handleRoomResizeEnd: Invalid group', {
+        hasKonvaGroup: !!konvaGroup,
+        hasRoomGroup: !!room.group,
+        groupsMatch: konvaGroup === room.group,
+      });
       return;
     }
 
@@ -469,10 +490,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     console.log('[ROOM HANDLER] Before resize - RoomEntity format:', beforeResizeFormat);
     
     // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
-    room.setPolygon(newLocalPolygon.map(p => ({
+    const newWorldPolygon = newLocalPolygon.map(p => ({
       x: p.x + newCenter.x,
       y: p.y + newCenter.y
-    })), true); // preserveTransform = true để giữ nguyên transform
+    }));
+    room.setPolygon(newWorldPolygon, true); // preserveTransform = true để giữ nguyên transform
+    
+    // Tính lại walls từ polygon mới
+    room.addExternalWalls();
     
     // Kiểm tra format của RoomEntity sau khi resize
     const afterResizeFormat = {
@@ -508,31 +533,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     konvaGroup.scaleY(1);
     konvaGroup.position({ x: 0, y: 0 });
 
-    // Cập nhật room shape với polygon mới
-    if (roomShape) {
-      const newPoints: number[] = [];
-      newLocalPolygon.forEach((p) => {
-        newPoints.push(p.x, p.y);
-      });
-      roomShape.points(newPoints);
-    }
+    // Xóa tất cả children cũ (room shape, walls, nodes, label)
+    konvaGroup.destroyChildren();
 
-    // Cập nhật walls trong group nếu có
-    // Lấy walls từ entities collection
-    const walls = room.entities.getTypes<WallEntity>(WallEntity) || [];
-    
-    walls.forEach((wall, index) => {
-      const wallLine = konvaGroup.findOne(`.${wall.identifier}_wall_line`) as Konva.Line;
-      if (wallLine && wall.startPoint && wall.endPoint) {
-        // Cập nhật points của wall line với tọa độ local mới
-        wallLine.points([
-          wall.startPoint.x - newCenter.x,
-          wall.startPoint.y - newCenter.y,
-          wall.endPoint.x - newCenter.x,
-          wall.endPoint.y - newCenter.y,
-        ]);
-      }
-    });
+    // Vẽ lại room với polygon và walls mới
+    // Gán lại group để render vào đúng group
+    room.group = konvaGroup;
+    room.render(this.scale);
+
+    // Thêm lại event handlers sau khi render lại (vì destroyChildren có thể xóa listeners)
+    this.setupRoomEventHandlers(konvaGroup, room);
 
     // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
     if (this.selectedRoomId === room.identifier) {
@@ -543,10 +553,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.konvaLayer?.batchDraw();
 
     // 7. Emit Events
+    // Serialize polygon thành plain objects để tránh circular reference
+    const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
     const payload = {
       roomId: room.identifier,
-      newPolygon: room.polygon,
-      newCenter: newCenter,
+      newPolygon: serializedPolygon,
+      newCenter: { x: newCenter.x, y: newCenter.y },
       newTransform: room.transform ? room.transform.toArray() : [],
     };
 

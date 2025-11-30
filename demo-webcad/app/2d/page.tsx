@@ -415,12 +415,6 @@ const Page2D = () => {
       }
     };
     const handleRoomCreated = (payload: CreatedRoomPayload) => {
-      console.log('[handleRoomCreated] Payload received:', {
-        hasRoomEntity: !!payload.roomEntity,
-        hasRawRoomData: !!payload.rawRoomData,
-        mode: payload.mode
-      });
-      
       const currentFloorPlan = floorPlanRef.current;
       
       if (!currentFloorPlan || !viewerRef.current) return;
@@ -430,6 +424,16 @@ const Page2D = () => {
         payload.roomEntity,
         payload.rawRoomData
       );
+      
+      // Log một lần duy nhất với kết quả
+      console.log('[handleRoomCreated] Room added:', {
+        mode: payload.mode,
+        hasRoomEntity: !!result.roomEntity,
+        hasRoom: !!result.room,
+        roomEntityIdentifier: result.roomEntity?.identifier,
+        roomEntityName: result.roomEntity?.name,
+        roomId: result.room?.id,
+      });
       
       // Render based on result
       if (result.roomEntity) {
@@ -448,6 +452,20 @@ const Page2D = () => {
             mainLayer
           );
           console.log('[FLOW MỚI] RoomHandler context initialized');
+        }
+        
+        // Sync entities từ FloorPlan vào RoomHandler để đảm bảo room mới được render
+        const roomEntities = currentFloorPlan.getRoomEntities();
+        const handlerEntities = (roomHandler as any).entities;
+        if (handlerEntities) {
+          // Chỉ add room mới nếu chưa có trong handler
+          const existingRoom = handlerEntities.items?.find(
+            (r: any) => r.identifier === result.roomEntity?.identifier
+          );
+          if (!existingRoom && result.roomEntity) {
+            roomHandler.addEntity(result.roomEntity);
+            console.log('[FLOW MỚI] Added new room to RoomHandler:', result.roomEntity.identifier);
+          }
         }
         
         // Render tất cả room entities

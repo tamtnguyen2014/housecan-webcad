@@ -254,6 +254,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.konvaGroup.destroyChildren();
   }
   drawAll(): void {
+    // destroyChildren() sẽ cleanup tất cả event listeners và children
+    // Đảm bảo không có duplicate listeners
     this.konvaGroup.destroyChildren();
     this.data.forEach((room) => {
       if (room.polygon && room.polygon.length > 0) {
@@ -297,6 +299,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const roomContainerGroup = new Konva.Group({
       id: roomIdentifier, // Sử dụng identifier thay vì id từ menu
       draggable: true,
+      x: 0, // Đảm bảo position luôn bắt đầu từ (0, 0)
+      y: 0, // Transform sẽ được áp dụng qua _applyTransform, không qua position
     });
 
     this._updateRoomArea(room);
@@ -397,7 +401,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     if (!room.walls) return;
     // console.log('room children walls: ', room.walls);
     const wallThickness = WALL_THICKNESS / this.scale;
-    const wallColor = WALL_COLOR;
+    // Sử dụng wall_color từ menu JSON nếu có, nếu không thì dùng màu mặc định
+    const wallColor = room.wall_color || WALL_COLOR;
 
     // Logic here uses _applyTransform implicitly via wall.transform usually
     // or depends on Room transform logic.

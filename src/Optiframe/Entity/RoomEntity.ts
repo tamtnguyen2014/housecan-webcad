@@ -45,48 +45,39 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   setEntityByItem(item: RoomItem) {
     super.setEntityByItem(item);
-    console.log('setEntityByItem: ', item);
     this.wallColor = item.wall_color || '';
     this.backgroundColor = item.background_color || '';
     this.entities = new EntityCollection<IEntity>();
     this.polygon = [];
     this.status = 'active';
     
-    // Lưu tất cả các trường từ item vào attributes để giữ nguyên khi resize
-    // Bao gồm: key, name_en, name_ja, background_color, wall_color, file_url
+    // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
+    // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
     if (!this.attributes) {
       this.attributes = {};
     }
     
-    // Lưu các trường từ item vào attributes (nếu chưa có)
-    if (item.key && !this.attributes.key) {
-      this.attributes.key = item.key;
-    }
-    if (item.name_en && !this.attributes.name_en) {
-      this.attributes.name_en = item.name_en;
-    }
-    if (item.name_ja && !this.attributes.name_ja) {
-      this.attributes.name_ja = item.name_ja;
-    }
-    if (item.background_color && !this.attributes.background_color) {
-      this.attributes.background_color = item.background_color;
-    }
-    if (item.wall_color && !this.attributes.wall_color) {
-      this.attributes.wall_color = item.wall_color;
-    }
-    if (item.file_url && !this.attributes.file_url) {
-      this.attributes.file_url = item.file_url;
-    }
+    // Lưu tất cả các trường từ item vào attributes (override nếu đã có để đảm bảo luôn cập nhật)
+    // Sử dụng Object.assign để copy tất cả các trường từ item
+    Object.assign(this.attributes, {
+      id: item.id,
+      identifier: this.identifier,
+      key: item.key,
+      name_en: item.name_en,
+      name_ja: item.name_ja,
+      background_color: item.background_color,
+      wall_color: item.wall_color,
+      file_url: item.file_url,
+      // Copy tất cả các trường khác từ item (nếu có)
+      ...Object.fromEntries(
+        Object.entries(item).filter(([key]) => 
+          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
+        )
+      ),
+    });
     
-    // Đảm bảo id và identifier luôn có trong attributes
-    if (!this.attributes.id) {
-      this.attributes.id = item.id;
-    }
-    if (!this.attributes.identifier) {
-      this.attributes.identifier = this.identifier;
-    }
-    
-    console.log('[ROOM] setEntityByItem - attributes saved:', {
+    // Log một lần duy nhất với tất cả thông tin
+    console.log('[ROOM] setEntityByItem - RoomEntity created:', {
       id: this.attributes.id,
       identifier: this.attributes.identifier,
       key: this.attributes.key,
@@ -95,6 +86,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       background_color: this.attributes.background_color,
       wall_color: this.attributes.wall_color,
       file_url: this.attributes.file_url,
+      // Log thêm các trường khác nếu có
+      ...(Object.keys(this.attributes).length > 8 ? { 
+        otherAttributes: Object.keys(this.attributes).filter(key => 
+          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
+        )
+      } : {}),
     });
   }
 
@@ -110,6 +107,17 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
     
+    // Đảm bảo attributes tồn tại
+    if (!this.attributes) {
+      this.attributes = {};
+    }
+    
+    // LUÔN lưu polygon, center, và areaSquareMeters vào attributes (cả khi preserveTransform = true)
+    // Điều này đảm bảo polygon được lưu lại sau khi resize
+    this.attributes.polygon = polygon.map(p => ({ x: p.x, y: p.y }));
+    this.attributes.center = { x: this.center.x, y: this.center.y };
+    this.attributes.areaSquareMeters = this.areaSquareMeters;
+    
     // Chỉ set transform mới nếu không preserve (khi tạo room mới)
     if (!preserveTransform) {
       // Set transform (identity transform tại origin)
@@ -124,9 +132,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       refTransform.toArray(referenceOriginTransform);
       
       // Lưu vào attributes
-      if (!this.attributes) {
-        this.attributes = {};
-      }
       this.attributes.referenceOriginTransform = referenceOriginTransform;
       console.log(`[ROOM] Created referenceOriginTransform from center:`, { centerX, centerY, identifier: this.identifier });
     } else {
@@ -142,14 +147,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         imagePath: this.imagePath,
         hasAttributes: !!this.attributes,
         attributesKeys: Object.keys(this.attributes || {}),
-        attributes: { ...this.attributes }, // Log toàn bộ attributes để kiểm tra
+        polygon: this.attributes.polygon,
+        center: this.attributes.center,
+        areaSquareMeters: this.attributes.areaSquareMeters,
       });
-      
-      // Đảm bảo attributes không bị reset hoặc mất các trường
-      if (!this.attributes) {
-        console.warn(`[ROOM] ⚠️ Attributes is null/undefined during resize!`);
-        this.attributes = {};
-      }
       
       // Kiểm tra các trường quan trọng trong attributes
       const requiredFields = ['id', 'identifier', 'key', 'name_en', 'name_ja'];
