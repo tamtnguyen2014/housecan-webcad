@@ -2075,10 +2075,6 @@ export class FloorPlan {
       (element as any).rotate = normalizedRotation;
     }
 
-    console.log(
-      `[${furnitureType.toUpperCase()} ROTATE] ${furnitureId}: ${beforeRotationDeg.toFixed(2)}° → ${normalizedRotation.toFixed(2)}° (by ${rotation}°)`
-    );
-
     return true;
   }
 

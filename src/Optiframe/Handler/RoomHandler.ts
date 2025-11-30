@@ -299,16 +299,17 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
-    // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh)
-    // enabledAnchors: mảng các anchor names để hiển thị
-    // Mặc định Konva hiển thị tất cả handles, nhưng có thể set rõ ràng để đảm bảo
+    // Save initial rotation to calculate rotation delta later
+    (room.group as any)._initialRotation = room.group.rotation() || 0;
+    
+    // Create transformer with rotation enabled
     this.transformer = new Konva.Transformer({
       nodes: [room.group],
       keepRatio: false,
       borderDash: [3, 3],
       borderStroke: '#00D9FF',
       borderStrokeWidth: 2,
-      rotateEnabled: false,
+      rotateEnabled: true, // Enable rotation handle
       centeredScaling: false,
       resizeEnabled: true,
       // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
@@ -421,218 +422,212 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
   }
 
+  /**
+   * Handle room transform end (resize and rotation)
+   * Applies transform to room data and redraws the room
+   */
   private handleRoomResizeEnd(
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
   ): void {
-    console.log('[ROOM HANDLER] handleRoomResizeEnd called', {
-      roomId: room.identifier,
-      target: e.target,
-      roomGroup: room.group,
-      isBeingUpdated: this.roomsBeingUpdated.has(room.identifier),
-    });
-    
-    // Ngăn chặn vòng lặp vô hạn: nếu room đang được update, bỏ qua
+    // Prevent infinite loop: skip if room is already being updated
     if (this.roomsBeingUpdated.has(room.identifier)) {
-      console.log('[ROOM HANDLER] Room is being updated, skipping resize handler to prevent loop');
       return;
     }
     
     const konvaGroup = e.target as Konva.Group;
     if (!konvaGroup || !room.group || konvaGroup !== room.group) {
-      console.warn('[ROOM HANDLER] handleRoomResizeEnd: Invalid group', {
-        hasKonvaGroup: !!konvaGroup,
-        hasRoomGroup: !!room.group,
-        groupsMatch: konvaGroup === room.group,
-      });
       return;
     }
     
-    // Đánh dấu room đang được update
     this.roomsBeingUpdated.add(room.identifier);
 
-    // 1. Capture Visual Transform Data
+    try {
+      // 1. Capture transform data (scale, rotation, position)
+      const transformData = this.captureTransformData(konvaGroup, room);
+      if (!transformData) return;
+      
+      const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
+
+      // 2. Calculate transformed polygon points (scale → rotate → translate)
+      const newWorldPoints = this.calculateTransformedPolygon(
+        roomShape,
+        scaleX,
+        scaleY,
+        rotation,
+        groupPos
+      );
+
+      // 3. Calculate new center and convert to local coordinates
+      const bbox = this.getPolygonBbox(newWorldPoints);
+      const newCenter = {
+        x: bbox.x + bbox.width / 2,
+        y: bbox.y + bbox.height / 2,
+      };
+      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => ({
+        x: p.x - newCenter.x,
+        y: p.y - newCenter.y,
+      }));
+
+      // 4. Update RoomEntity data
+      room.setPolygon(newLocalPolygon, true);
+      this.updateRoomTransform(room, newCenter, rotationDelta);
+      room.addExternalWalls();
+
+      // 5. Reset Konva transforms and redraw
+      this.resetKonvaTransforms(konvaGroup, room);
+      konvaGroup.destroyChildren();
+      
+      room.group = konvaGroup;
+      room.render(this.scale);
+      this.setupRoomEventHandlers(konvaGroup, room);
+
+      // Update transformer if room is still selected
+      if (this.selectedRoomId === room.identifier) {
+        this.updateTransformer(room);
+      }
+
+      this.konvaLayer?.batchDraw();
+
+      // 6. Emit event
+      const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
+      this.eventBus?.emit('room-resized', {
+        roomId: room.identifier,
+        newPolygon: serializedPolygon,
+        newCenter: { x: newCenter.x, y: newCenter.y },
+        newTransform: room.transform ? room.transform.toArray() : [],
+      });
+    } finally {
+      // Always remove from updating set, even if error occurs
+      this.roomsBeingUpdated.delete(room.identifier);
+    }
+  }
+
+  /**
+   * Capture transform data from Konva group (scale, rotation, position)
+   */
+  private captureTransformData(
+    konvaGroup: Konva.Group,
+    room: RoomEntity
+  ): {
+    scaleX: number;
+    scaleY: number;
+    rotation: number;
+    rotationDelta: number;
+    groupPos: { x: number; y: number };
+    roomShape: Konva.Line;
+  } | null {
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+    if (!roomShape) return null;
+
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
+    const rotation = konvaGroup.rotation();
     const groupPos = konvaGroup.position();
-    const oldPolygon = [...room.polygon];
-    const oldCenter = { ...room.center };
-    const oldTransform = room.transform ? room.transform.toArray() : [];
-    
-    console.log('[ROOM HANDLER] Before resize - Current state:', {
-      oldPolygon: oldPolygon,
-      oldCenter: oldCenter,
-      oldTransform: oldTransform,
+    const initialRotation = (konvaGroup as any)._initialRotation || 0;
+    const rotationDelta = rotation - initialRotation;
+
+    return {
       scaleX,
       scaleY,
+      rotation,
+      rotationDelta,
       groupPos,
-    });
+      roomShape,
+    };
+  }
 
-    // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
-    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
-    if (!roomShape) return;
-    
+  /**
+   * Calculate transformed polygon points with scale and rotation
+   * Applies: scale → rotate → translate
+   */
+  private calculateTransformedPolygon(
+    roomShape: Konva.Line,
+    scaleX: number,
+    scaleY: number,
+    rotation: number,
+    groupPos: { x: number; y: number }
+  ): Point2D[] {
     const shapePoints = roomShape.points();
     const newWorldPoints: Point2D[] = [];
+    
+    // Convert rotation to radians
+    const rotationRad = (rotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
 
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-      // Bake the Konva transform to get absolute World Coordinates
-      const worldX = localX * scaleX + groupPos.x;
-      const worldY = localY * scaleY + groupPos.y;
-      newWorldPoints.push({ x: worldX, y: worldY });
-    }
-
-    // 3. Calculate New Room Center
-    const bbox = this.getPolygonBbox(newWorldPoints);
-    const newCenter = {
-      x: bbox.x + bbox.width / 2,
-      y: bbox.y + bbox.height / 2,
-    };
-
-    // 4. Convert world points to local coordinates (relative to room center)
-    const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => ({
-      x: p.x - newCenter.x,
-      y: p.y - newCenter.y,
-    }));
-    
-    console.log('[ROOM HANDLER] Resize calculations:', {
-      newWorldPoints: newWorldPoints,
-      newCenter: newCenter,
-      newLocalPolygon: newLocalPolygon,
-    });
-
-    // 5. Update RoomEntity polygon và center
-    // Kiểm tra format của RoomEntity trước khi resize
-    const beforeResizeFormat = {
-      id: room.id,
-      identifier: room.identifier,
-      category: room.category,
-      name: room.name,
-      backgroundColor: room.backgroundColor,
-      wallColor: room.wallColor,
-      imagePath: room.imagePath,
-      attributes: { ...room.attributes },
-    };
-    console.log('[ROOM HANDLER] Before resize - RoomEntity format:', beforeResizeFormat);
-    
-    // Lưu polygon ở local coordinates (relative to center)
-    // Điều này đảm bảo polygon luôn ở local space, transform sẽ đưa nó về world space
-    room.setPolygon(newLocalPolygon, true); // preserveTransform = true để giữ nguyên transform
-    
-    // Cập nhật transform để đưa center về đúng vị trí trong world coordinates
-    // Giữ nguyên rotation và scale, chỉ cập nhật translation
-    if (room.transform) {
-      const currentTransform = room.transform;
-      const newTransform = new THREE.Matrix4().copy(currentTransform);
-      // Cập nhật translation để đưa center về đúng vị trí
-      newTransform.setPosition(newCenter.x, 0, newCenter.y); // X, Y (Z trong 3D = Y trong 2D)
-      room.transform = newTransform;
       
-      // Cập nhật referenceOriginTransform nếu có
-      if (room.attributes?.referenceOriginTransform) {
-        const refTransform = new THREE.Matrix4();
-        refTransform.setPosition(newCenter.x, 0, newCenter.y);
-        const referenceOriginTransform = new Array(16);
-        refTransform.toArray(referenceOriginTransform);
-        room.attributes.referenceOriginTransform = referenceOriginTransform;
-      }
+      // Apply scale
+      const scaledX = localX * scaleX;
+      const scaledY = localY * scaleY;
       
-      console.log('[ROOM HANDLER] Updated transform after resize:', {
-        oldTranslation: { x: currentTransform.elements[12], y: currentTransform.elements[14] },
-        newTranslation: { x: newCenter.x, y: newCenter.y },
-        expectedCenter: newCenter,
-        newTransformArray: room.transform.toArray(),
+      // Apply rotation around origin (0, 0)
+      const rotatedX = scaledX * cos - scaledY * sin;
+      const rotatedY = scaledX * sin + scaledY * cos;
+      
+      // Apply translation
+      newWorldPoints.push({
+        x: groupPos.x + rotatedX,
+        y: groupPos.y + rotatedY,
       });
     }
-    
-    // Center sẽ được tính lại trong createGroup() từ transformPoints (world coordinates)
-    // Không cần set center ở đây vì createGroup() sẽ tính đúng sau khi apply transform
-    
-    console.log('[ROOM HANDLER] After setPolygon and transform update:', {
-      roomPolygon: room.polygon,
-      roomCenter: room.center,
-      roomTransform: room.transform ? room.transform.toArray() : null,
-    });
-    
-    // Tính lại walls từ polygon mới
-    room.addExternalWalls();
-    
-    // Kiểm tra format của RoomEntity sau khi resize
-    const afterResizeFormat = {
-      id: room.id,
-      identifier: room.identifier,
-      category: room.category,
-      name: room.name,
-      backgroundColor: room.backgroundColor,
-      wallColor: room.wallColor,
-      imagePath: room.imagePath,
-      attributes: { ...room.attributes },
-    };
-    console.log('[ROOM HANDLER] After resize - RoomEntity format:', afterResizeFormat);
-    
-    // So sánh để đảm bảo format không thay đổi
-    const formatPreserved = 
-      JSON.stringify(beforeResizeFormat) === JSON.stringify(afterResizeFormat);
-    
-    if (!formatPreserved) {
-      console.warn('[ROOM HANDLER] ⚠️ Format changed during resize!', {
-        before: beforeResizeFormat,
-        after: afterResizeFormat,
-      });
-    } else {
-      console.log('[ROOM HANDLER] ✅ Format preserved during resize');
+
+    return newWorldPoints;
+  }
+
+  /**
+   * Update room transform matrix with rotation and new center position
+   */
+  private updateRoomTransform(
+    room: RoomEntity,
+    newCenter: { x: number; y: number },
+    rotationDelta: number
+  ): void {
+    if (!room.transform) return;
+
+    let currentTransform = room.transform;
+
+    // Apply rotation to transform matrix if there's a rotation delta
+    if (Math.abs(rotationDelta) > 0.01) {
+      const transformArray = currentTransform.toArray();
+      const rotatedTransformArray = MathUtils.rotateMatrix(transformArray, rotationDelta);
+      currentTransform = new THREE.Matrix4().fromArray(rotatedTransformArray);
     }
 
-    // 6. Reset Visuals & Update chỉ room đã resize, không vẽ lại tất cả
-    // Tạm thời remove transformend listener để tránh trigger khi reset scale/position
+    // Update transform with new center position
+    const newTransform = new THREE.Matrix4().copy(currentTransform);
+    newTransform.setPosition(newCenter.x, 0, newCenter.y); // X, Y (Z in 3D = Y in 2D)
+    room.transform = newTransform;
+
+    // Update referenceOriginTransform if exists
+    if (room.attributes?.referenceOriginTransform) {
+      const refTransform = new THREE.Matrix4();
+      refTransform.setPosition(newCenter.x, 0, newCenter.y);
+      room.attributes.referenceOriginTransform = refTransform.toArray();
+    }
+  }
+
+  /**
+   * Reset Konva group transforms to default values
+   * Rotation is reset to 0 because it's baked into transform matrix
+   */
+  private resetKonvaTransforms(konvaGroup: Konva.Group, room: RoomEntity): void {
+    // Remove transformend listener temporarily to avoid triggering during reset
     konvaGroup.off('transformend');
-    
-    // Đảm bảo id của group luôn là identifier
+
+    // Reset all transforms to default
     konvaGroup.id(room.identifier);
     konvaGroup.name(`${room.identifier}_room_group`);
     konvaGroup.scaleX(1);
     konvaGroup.scaleY(1);
+    konvaGroup.rotation(0); // Reset rotation - it's baked into transform matrix
     konvaGroup.position({ x: 0, y: 0 });
 
-    // Xóa tất cả children cũ (room shape, walls, nodes, label)
-    konvaGroup.destroyChildren();
-
-    // Vẽ lại room với polygon và walls mới
-    // Gán lại group để render vào đúng group
-    room.group = konvaGroup;
-    room.render(this.scale);
-
-    // Thêm lại event handlers sau khi render lại (vì destroyChildren có thể xóa listeners)
-    // Điều này sẽ add lại transformend listener
-    this.setupRoomEventHandlers(konvaGroup, room);
-
-    // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
-    if (this.selectedRoomId === room.identifier) {
-      this.updateTransformer(room);
-    }
-
-    // Chỉ batchDraw layer, không vẽ lại tất cả
-    this.konvaLayer?.batchDraw();
-
-    // 7. Emit Events
-    // Serialize polygon thành plain objects để tránh circular reference
-    const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
-    const payload = {
-      roomId: room.identifier,
-      newPolygon: serializedPolygon,
-      newCenter: { x: newCenter.x, y: newCenter.y },
-      newTransform: room.transform ? room.transform.toArray() : [],
-    };
-
-    // Bỏ đánh dấu room đang được update TRƯỚC KHI emit event
-    // Điều này cho phép các handler khác xử lý event mà không bị block
-    this.roomsBeingUpdated.delete(room.identifier);
-    
-    console.log('[ROOM HANDLER] Resize completed, removed from updating set');
-
-    this.eventBus?.emit('room-resized', payload);
+    // Reset initial rotation for next transform
+    (konvaGroup as any)._initialRotation = 0;
   }
 
   private getPolygonBbox(points: Point2D[]): { x: number; y: number; width: number; height: number } {

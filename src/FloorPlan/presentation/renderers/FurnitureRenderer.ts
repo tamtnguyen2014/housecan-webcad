@@ -18,6 +18,7 @@ import { findContainingRoomForPosition } from '../helpers/FurnitureContainmentHe
 import { Category } from '../../../Services';
 import { FurnitureData } from '../../types/Data';
 import { MetaData } from '../../types/Data';
+import { ArchitecturalElement } from '../../domain/models/ArchitecturalElement';
 
 export class FurnitureRenderer {
   private konvaGroup: Konva.Group;
@@ -166,6 +167,9 @@ export class FurnitureRenderer {
   drawAll(): void {
     this.destroyTransformer();
     this.containmentState.clear();
+    
+    // Xóa tất cả rotation control cũ (furniture giờ dùng transformer để rotate)
+    this.rotationHelper.clearAllRotationControls();
 
     // Clear existing furniture
     const existingBims = this.konvaGroup.find('.bim-group');
@@ -273,7 +277,6 @@ export class FurnitureRenderer {
       id: furnitureData.id,
       type: furnitureData.type,
       category: furnitureData.category,
-      rotate: furnitureData.rotate ?? 0,
       width: furnitureData.width,
       height: furnitureData.height,
       hasWidth:
@@ -294,11 +297,10 @@ export class FurnitureRenderer {
       rotate: furnitureData.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
     console.log(
-      '[DRAW FURNITURE] createGroup called with width/height/rotate:',
+      '[DRAW FURNITURE] createGroup called with width/height:',
       {
         width: furnitureData.width ?? 0,
         height: furnitureData.height ?? 0,
-        rotate: furnitureData.rotate ?? 0,
       }
     );
     console.log('group in drawFurnitureItem', group);
@@ -489,16 +491,24 @@ export class FurnitureRenderer {
           (f) => (f.identifier || f.id) === furnitureId
         );
         const furnitureType = furnitureData?.type;
+        
+        // Rotation is already applied in drawFurnitureItem via applyRotation method
+        // applyRotation applies with negative sign, so group.rotation() should already match
+        // No need to re-apply here
 
         // Configure transformer based on furniture type
         // For doors: only enable bottom-left and bottom-right anchors
         if (isDoor) {
           const rect = furnitureGroup.findOne('.opening-rect') as Konva.Rect;
+          
+          // Lưu initial rotation ban đầu
+          (rect as any)._initialRotation = rect.rotation() || 0;
+          
           const transformerConfig: any = {
             nodes: [rect],
             keepRatio: false,
             borderDash: [3, 3],
-            rotateEnabled: false,
+            rotateEnabled: true, // Bật rotation cho door
             centeredScaling: false,
             flipEnabled: false,
             enabledAnchors: ['middle-left', 'middle-right'],
@@ -508,10 +518,13 @@ export class FurnitureRenderer {
             this.handleDoorResize(rect, furnitureId);
           });
 
-          // Add transformend event to persist size changes for doors
+          // Add transformend event to persist size changes and rotation for doors
           this.transformer.on('transformend', () => {
-            this.handleDoorResizeEnd(rect, furnitureId);
+            this.handleDoorTransformEnd(rect, furnitureGroup, furnitureId);
           });
+          
+          // Clear rotation control cũ khi dùng transformer
+          this.clearFurnitureRotationControl(furnitureId);
 
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
@@ -520,7 +533,7 @@ export class FurnitureRenderer {
             nodes: [furnitureGroup],
             keepRatio: false,
             borderDash: [3, 3],
-            rotateEnabled: false,
+            rotateEnabled: true, // Bật rotation cho furniture
             centeredScaling: false,
           };
 
@@ -529,29 +542,39 @@ export class FurnitureRenderer {
             transformerConfig.enabledAnchors = ['middle-left', 'middle-right'];
           }
 
-          // Lưu scale ban đầu của group để tính transformerScale đúng
-          // Transformer sẽ thay đổi scale của group trực tiếp, nên cần lưu scale ban đầu
+          // Lưu scale ban đầu và rotation ban đầu
+          // Rotation cần lấy từ transform matrix (source of truth) thay vì từ Konva group
           const initialScaleX = furnitureGroup.scaleX();
           const initialScaleY = furnitureGroup.scaleY();
+          
+          // Get rotation from Konva group (it's already been applied by applyRotation method)
+          // applyRotation applies with negative sign, so we use group rotation as-is
+          const initialRotation = furnitureGroup.rotation();
+          
           (furnitureGroup as any)._initialScaleX = initialScaleX;
           (furnitureGroup as any)._initialScaleY = initialScaleY;
+          (furnitureGroup as any)._initialRotation = initialRotation;
 
-          console.log('[TRANSFORMER] Saved initial scale:', {
+          console.log('[TRANSFORMER] Saved initial scale and rotation:', {
             furnitureId,
             initialScaleX,
             initialScaleY,
+            initialRotation,
           });
 
           this.transformer = new Konva.Transformer(transformerConfig);
 
-          // Add transformend event to persist size changes for non-door furniture
+          // Add transformend event to persist size changes and rotation for non-door furniture
           this.transformer.on('transformend', () => {
-            this.handleFurnitureResizeEnd(
+            this.handleFurnitureTransformEnd(
               furnitureGroup,
               furnitureId,
               furnitureType
             );
           });
+          
+          // Clear rotation control cũ khi dùng transformer
+          this.clearFurnitureRotationControl(furnitureId);
 
           this.konvaGroup.getLayer()?.add(this.transformer);
           this.konvaGroup.getLayer()?.batchDraw();
@@ -687,6 +710,60 @@ export class FurnitureRenderer {
       newY: newCenter.y,
     };
   }
+  /**
+   * Xóa rotation control cũ cho furniture khi dùng transformer
+   */
+  private clearFurnitureRotationControl(furnitureId: string): void {
+    if (this.rotationHelper) {
+      // Xóa tất cả rotation controls (rotation helper chỉ có clearAllRotationControls)
+      this.rotationHelper.clearAllRotationControls();
+    }
+    
+    // Xóa rotation control cụ thể từ konvaGroup nếu có
+    const rotationControlGroup = this.konvaGroup.findOne(
+      `#rotation-control-${furnitureId}`
+    ) as Konva.Group;
+    if (rotationControlGroup) {
+      rotationControlGroup.destroy();
+    }
+    
+    // Tìm và xóa rotation control groups từ stage
+    const stage = this.konvaGroup.getStage();
+    if (stage) {
+      stage.find('.rotation-control-group').forEach((control) => {
+        const controlId = control.id();
+        if (controlId && controlId === `rotation-control-${furnitureId}`) {
+          control.destroy();
+        }
+      });
+    }
+  }
+
+  /**
+   * Handle door transform end - persist size changes and rotation
+   */
+  private handleDoorTransformEnd(
+    rect: Konva.Rect,
+    furnitureGroup: Konva.Group,
+    doorId: string
+  ): void {
+    // Xử lý resize trước (giữ nguyên logic cũ)
+    this.handleDoorResizeEnd(rect, doorId);
+    
+    // Xử lý rotation nếu có
+    // Lưu initial rotation ban đầu khi transformer được tạo
+    const initialRotation = (rect as any)._initialRotation || 0;
+    const currentRotation = rect.rotation();
+    const rotationDelta = currentRotation - initialRotation;
+    
+    if (Math.abs(rotationDelta) > 0.01) {
+      this.handleFurnitureRotation(rect, furnitureGroup, doorId, rotationDelta, 'door');
+    } else {
+      // Reset rotation về 0 nếu không có rotation
+      rect.rotation(0);
+    }
+  }
+
   private handleDoorResizeEnd(rect: Konva.Rect, doorId: string): void {
     const currentScaleX = rect.scaleX();
 
@@ -776,6 +853,171 @@ export class FurnitureRenderer {
     });
 
     this.konvaGroup.getLayer()?.batchDraw();
+  }
+
+  /**
+   * Handle furniture rotation - update transform matrix and emit events
+   */
+  private handleFurnitureRotation(
+    node: Konva.Node,
+    group: Konva.Group,
+    furnitureId: string,
+    rotationDelta: number,
+    furnitureType: string
+  ): void {
+
+    // Tìm furniture trong data
+    const furnitureItem = this.furniture.find(
+      (f) => (f.identifier || f.id) === furnitureId
+    );
+    
+    if (!furnitureItem) {
+      console.warn('[FURNITURE ROTATION] Furniture not found in data:', furnitureId);
+      return;
+    }
+
+    // Tìm furniture trong FloorPlan model để cập nhật transform
+    if (this.floorPlan) {
+      let modelElement: any = null;
+      const roomId = (furnitureItem as any).roomId || null;
+
+      if (furnitureType === 'door' || furnitureType === 'window' || furnitureType === 'opening') {
+        // Tìm trong room hoặc standalone openings
+        if (roomId) {
+          const room = this.floorPlan.getRoomById(roomId);
+          if (room) {
+            modelElement =
+              room.doors.find((d) => d.id === furnitureId || d.identifier === furnitureId) ||
+              room.windows.find((w) => w.id === furnitureId || w.identifier === furnitureId) ||
+              room.openings.find((o) => o.id === furnitureId || o.identifier === furnitureId);
+          }
+        } else {
+          modelElement = this.floorPlan.openings.find(
+            (o) => o.id === furnitureId || o.identifier === furnitureId
+          );
+        }
+      } else if (furnitureType === 'stair') {
+        modelElement = this.floorPlan.stairs.find(
+          (s) => s.id === furnitureId || s.identifier === furnitureId
+        );
+      } else if (furnitureType === 'bim') {
+        modelElement = this.floorPlan.bims.find(
+          (b) => b.id === furnitureId || b.identifier === furnitureId
+        );
+      } else if (furnitureType === 'pillar') {
+        modelElement = this.floorPlan.pillars.find(
+          (p) => p.id === furnitureId || p.identifier === furnitureId
+        );
+      } else if (furnitureType === 'wall') {
+        modelElement = this.floorPlan.walls.find(
+          (w) => w.id === furnitureId || w.identifier === furnitureId
+        );
+      }
+
+      if (modelElement && modelElement.transform) {
+        // Preserve position by decomposing and recomposing transform
+        const transformMatrix = modelElement.transform instanceof THREE.Matrix4
+          ? modelElement.transform
+          : new THREE.Matrix4().fromArray(
+              Array.isArray(modelElement.transform) || modelElement.transform instanceof Float32Array
+                ? Array.from(modelElement.transform as unknown as number[])
+                : modelElement.transform
+            );
+
+        // Decompose transform to preserve position and scale
+        const position = new THREE.Vector3();
+        const quaternion = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        transformMatrix.decompose(position, quaternion, scale);
+
+        // Get current rotation and add rotation delta
+        const currentRotationRad = Math.atan2(transformMatrix.elements[8], transformMatrix.elements[10]);
+        const newRotationRad = currentRotationRad + (rotationDelta * Math.PI) / 180;
+
+        // Compose new transform with preserved position and scale, new rotation
+        const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), // Y axis (for 2D rotation)
+          newRotationRad
+        );
+
+        const newTransform = new THREE.Matrix4();
+        newTransform.compose(position, newQuaternion, scale);
+        
+        const finalTransformArray = newTransform.toArray();
+
+        // Update transform matrix
+        if (modelElement.transform instanceof THREE.Matrix4) {
+          modelElement.transform.copy(newTransform);
+        } else {
+          modelElement.transform = finalTransformArray;
+        }
+
+        // Update furniture data
+        furnitureItem.transform = finalTransformArray;
+      }
+    }
+
+    // Reset rotation về 0 trong Konva vì đã áp dụng vào transform matrix
+    node.rotation(0);
+    
+    // Cập nhật initial rotation cho lần sau
+    (group as any)._initialRotation = 0;
+
+    // Vẽ lại furniture item để cập nhật position và transform
+    this.drawSingleFurnitureItem(furnitureItem, furnitureId);
+
+    // Emit event để update UI
+    this.eventBus.emit('furniture-rotated', {
+      id: furnitureId,
+      type: furnitureType,
+      angle: rotationDelta,
+      rotation: rotationDelta,
+      currentRotation: 0, // Rotation đã được bake vào transform
+      roomId: (furnitureItem as any).roomId || null,
+    });
+
+    this.konvaGroup.getLayer()?.batchDraw();
+  }
+  
+  /**
+   * Draw a single furniture item by identifier (used to redraw after rotation)
+   */
+  private drawSingleFurnitureItem(furnitureItem: FurnitureData, furnitureId: string): void {
+    // Find and remove existing furniture group
+    const existingGroup = this.konvaGroup.findOne(`#${furnitureId}`) as Konva.Group;
+    if (existingGroup) {
+      existingGroup.destroy();
+    }
+
+    // Draw furniture item again with updated transform
+    this.drawFurnitureItem(furnitureItem);
+    
+    // Update transformer if this furniture is selected
+    if (this.selectedId === furnitureId) {
+      this.updateTransformer(furnitureId);
+    }
+  }
+
+  /**
+   * Handle furniture transform end - persist size changes and rotation
+   * For stairs, bims, pillars, walls
+   */
+  private handleFurnitureTransformEnd(
+    group: Konva.Group,
+    furnitureId: string,
+    furnitureType?: string
+  ): void {
+    // Xử lý resize trước (giữ nguyên logic cũ)
+    this.handleFurnitureResizeEnd(group, furnitureId, furnitureType);
+    
+    // Xử lý rotation nếu có
+    const initialRotation = (group as any)._initialRotation || 0;
+    const currentRotation = group.rotation();
+    const rotationDelta = currentRotation - initialRotation;
+    
+    if (Math.abs(rotationDelta) > 0.01) {
+      this.handleFurnitureRotation(group, group, furnitureId, rotationDelta, furnitureType || '');
+    }
   }
 
   /**
@@ -1163,8 +1405,8 @@ export class FurnitureRenderer {
 
     this.selectedId = null;
     this.updateTransformer(null);
-    // Ẩn rotation control khi clear selection
-    this.rotationHelper.hideAllRotationControls();
+    // Xóa hoàn toàn rotation control khi clear selection (furniture giờ dùng transformer để rotate)
+    this.rotationHelper.clearAllRotationControls();
     // Emit event to notify that furniture selection is cleared (for page.tsx to update state)
     this.eventBus.emit('furniture-selected', {
       id: null,
@@ -1231,42 +1473,11 @@ export class FurnitureRenderer {
     const itemId = furnitureData.identifier || furnitureData.id;
     const itemType = furnitureData.type;
 
+    // Xóa tất cả rotation control cũ (chấm xanh) trước khi hiển thị transformer
+    // Furniture giờ dùng transformer để rotate, không cần rotation control riêng
     if (itemId) {
+      this.clearFurnitureRotationControl(itemId);
       this.updateTransformer(itemId);
-    }
-
-    // Hiển thị rotation control cho các category là image (KHÔNG bao gồm ROOM vì room là polygon, xử lý riêng)
-    // Áp dụng cho: NONE, STAIR, FITTING, EQUIPMENT, ELECTRICAL, VENTILATION_EQUIPMENT, WINDOW, STRUCTURE, SHAPE, OBJECT
-    const supportedCategories = [
-      Category.NONE,
-      Category.STAIR,
-      Category.FITTING,
-      Category.EQUIPMENT,
-      Category.ELECTRICAL,
-      Category.VENTILATION_EQUIPMENT,
-      Category.WINDOW,
-      Category.STRUCTURE,
-      Category.SHAPE,
-      Category.OBJECT,
-    ];
-
-    const supportedTypes = ['door', 'stair', 'opening'];
-
-    const category = furnitureData.category;
-    const type = itemType?.toLowerCase();
-
-    // Kiểm tra category hoặc type (KHÔNG bao gồm ROOM)
-    if (
-      (category && supportedCategories.includes(category as Category)) ||
-      (type && supportedTypes.includes(type))
-    ) {
-      const identifier = furnitureData.identifier || furnitureData.id;
-      if (identifier) {
-        console.log(
-          `[ROTATION] Calling drawRotationControl for ${type || category} with identifier: ${identifier}`
-        );
-        this.drawRotationControl(String(identifier));
-      }
     }
 
     if (itemType === 'door') {
@@ -1707,12 +1918,11 @@ export class FurnitureRenderer {
     this.rotationHelper.setRotateMode(enabled);
   }
 
-  // Vẽ rotation control với circular track
+  // DEPRECATED: Furniture giờ sử dụng transformer của Konva để rotate (rotateEnabled: true)
+  // Không cần rotation control riêng nữa
   public drawRotationControl(furnitureId: string): void {
-    console.log(
-      `[ROTATION] FurnitureRenderer.drawRotationControl called with furnitureId: ${furnitureId}`
-    );
-    this.rotationHelper.drawRotationControl(furnitureId);
+    // Clear tất cả rotation controls cũ để tránh hiển thị chấm xanh
+    this.clearFurnitureRotationControl(furnitureId);
   }
   // End by long
 }
