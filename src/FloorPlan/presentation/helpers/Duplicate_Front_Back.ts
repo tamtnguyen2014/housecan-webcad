@@ -27,7 +27,9 @@ export interface DuplicateOffset {
  * Updated: 2025-11-21 - Helper function để convert cloudfront URL sang local URL
  * Tránh lỗi CORS khi duplicate
  */
-function convertCloudfrontToLocalUrl(imagePath: string | undefined): string | undefined {
+function convertCloudfrontToLocalUrl(
+  imagePath: string | undefined
+): string | undefined {
   if (!imagePath || !imagePath.includes('cloudfront.net')) {
     return imagePath;
   }
@@ -375,6 +377,7 @@ export function duplicateRoomData(
         label: newName || room.name || 'Room',
       },
     ],
+    identifier: `room_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate new identifier for duplicated room
     story: room.story || '',
     key: room.key, // Copy key để giữ lại màu của room gốc khi duplicate
     menuId: room.menuId, // Copy menuId từ room gốc (ID from room_menu.json, e.g., '10017')
@@ -382,7 +385,7 @@ export function duplicateRoomData(
     wall_color: room.wall_color, // Copy wall_color từ room gốc
   };
 
-//   // Log để kiểm tra các thông tin được copy
+  //   // Log để kiểm tra các thông tin được copy
   console.log('[duplicateRoomData] Room data copied:', {
     originalMenuId: room.menuId,
     duplicatedMenuId: duplicatedData.menuId,
@@ -726,7 +729,11 @@ export function duplicateElement(
     case 'door':
       // Door từ FurnitureRenderer cần doorGroup để lấy width/height từ Konva
       if (options?.doorGroup) {
-        return duplicateFittingFromFurniture(original, options.doorGroup, offset);
+        return duplicateFittingFromFurniture(
+          original,
+          options.doorGroup,
+          offset
+        );
       }
       // Door từ OpeningRenderer
       return duplicateOpening(original, offset);
@@ -928,7 +935,9 @@ export function setupDuplicateAndZOrderHandlers(
       // Xử lý đặc biệt cho door từ FurnitureRenderer
       let doorGroup: Konva.Group | undefined = undefined;
       if (prefix === 'opening' || prefix === 'door') {
-        doorGroup = getFittingGroupWithFallback ? getFittingGroupWithFallback(id) || undefined : undefined;
+        doorGroup = getFittingGroupWithFallback
+          ? getFittingGroupWithFallback(id) || undefined
+          : undefined;
       }
 
       // Duplicate item

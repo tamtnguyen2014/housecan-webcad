@@ -87,9 +87,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       // Door từ user drawing (có x, y properties)
       if (opening.x !== undefined && opening.y !== undefined) {
         // Convert string category to Category enum
-        const category = opening.category === 'window' 
-          ? Category.WINDOW 
-          : Category.FITTING; // Default to FITTING for doors/openings
+        const category =
+          opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
         // Use createDoorGroup for user-drawn doors
         doorGroup = createGroup({
           x: opening.x,
@@ -128,7 +127,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
-        console.log('🔄 OpeningRenderer: Drawing opening from JSON file:');
+        console.log('[OPENING] Drawing opening from JSON file:');
         // Door từ JSON file (sử dụng transform) - keep existing logic for now
         const rotation = transformData.rotation;
         const finalWidth = Math.max((opening.width * 100) / this.scale, 10);
@@ -138,8 +137,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               (opening.thickness * 100) / this.scale,
               ViewerConfig.WALL.THICKNESS / this.scale
             );
-        console.log('🔄 OpeningRenderer: Final depth:', finalDepth);
-        console.log('🔄 OpeningRenderer: Final width:', finalWidth);
+        console.log('[OPENING] Final depth:', finalDepth);
+        console.log('[OPENING] Final width:', finalWidth);
         doorGroup = new Konva.Group({
           x: transformData.posX + finalDepth,
           y: transformData.posZ,
@@ -218,9 +217,8 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     if (opening.x !== undefined && opening.y !== undefined) {
       const doorId = opening.identifier;
       // Convert string category to Category enum
-      const category = opening.category === 'window' 
-        ? Category.WINDOW 
-        : Category.FITTING; // Default to FITTING for doors/openings
+      const category =
+        opening.category === 'window' ? Category.WINDOW : Category.FITTING; // Default to FITTING for doors/openings
       doorGroup = createGroup({
         x: opening.x,
         y: opening.y,
@@ -329,9 +327,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       this.selectedIds.add(id);
       this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
     }
-
-    this._updateTransformer();
-    // batchDraw() is now called inside _updateTransformer(), no need to call here
   }
 
   public handleDragStart(
@@ -463,7 +458,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   public clearSelection(): void {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
-      this._updateTransformer();
       this.eventBus.emit('door-deselected', { doorId: null });
     }
   }
@@ -547,7 +541,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
 
             const doorId = doorGroup.id();
 
-            // ✅ VALIDATION: Check if door still exists in data
+            // VALIDATION: Check if door still exists in data
             const doorInData = this.data.find((d) => d.id === doorId);
             if (!doorInData) {
               return;
@@ -567,7 +561,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               actualWidth = finalWidth;
             }
 
-            // ✅ Step 1: Update renderer's local data (this.data)
+            // Step 1: Update renderer's local data (this.data)
             const door = this.data.find((d) => d.id === doorId);
 
             if (door) {
@@ -582,7 +576,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               }
             }
 
-            // ✅ Step 2: Update FloorPlan model (source of truth)
+            // Step 2: Update FloorPlan model (source of truth)
             if (this.floorPlan) {
               // Find the opening in FloorPlan model
               let opening = this.floorPlan.openings.find(
@@ -604,7 +598,10 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
                       (w) => w.id === doorId || (w as any).identifier === doorId
                     );
                     if (opening) {
-                      console.log('🔍 Found in room windows:', room.name);
+                      console.log(
+                        '[OPENING] Found in room windows:',
+                        room.name
+                      );
                       break;
                     }
                   }
@@ -614,7 +611,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
                       (o) => o.id === doorId || (o as any).identifier === doorId
                     );
                     if (opening) {
-                      console.log('🔍 Found in room openings:', room.id);
+                      console.log('[OPENING] Found in room openings:', room.id);
                       break;
                     }
                   }
@@ -630,11 +627,11 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               }
             }
 
-            // ✅ Step 3: Normalize Konva properties to prevent accumulation
+            // Step 3: Normalize Konva properties to prevent accumulation
             rect.scaleX(1);
             rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
 
-            // ✅ Step 4: Emit event for external listeners
+            // Step 4: Emit event for external listeners
             this.eventBus.emit('opening-resized', {
               id: doorId,
               width: actualWidth,

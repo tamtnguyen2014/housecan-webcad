@@ -62,6 +62,8 @@ export interface RawRoomData {
   floors?: any[];
   sections?: RoomSection[];
   displayPolygon?: THREE.Vector2[];
+  meta: any;
+  spec_master_id: any;
   [key: string]: unknown;
 }
 
@@ -77,6 +79,7 @@ export type RoomStatus = 'active' | 'cancelled' | 'merged';
 export interface RoomDraggedPayload {
   roomId: string;
   delta: Point;
+  data: RoomData;
 }
 
 export interface RoomResizedPayload {
@@ -84,6 +87,7 @@ export interface RoomResizedPayload {
   newPolygon: Point[];
   newCenter: Point;
   newTransform: number[];
+  data: RoomData;
 }
 
 export interface RoomNodeDraggedPayload {
@@ -92,17 +96,19 @@ export interface RoomNodeDraggedPayload {
   newPosition: Point;
   newPolygon: Point[];
   newCenter: Point;
+  data: RoomData;
 }
 
 export interface WallClickedPayload {
   roomId: string;
   wallIndex: number;
   wallId: string;
-  room: RoomData;
+  data: RoomData;
 }
 
 export interface RoomContextMenuPayload {
   roomId: string;
   top: number;
   left: number;
+  data: RoomData;
 }

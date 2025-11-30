@@ -1,6 +1,7 @@
 // src/Optiframe/Handler/RoomHandler.ts
 import { EntityHandler } from './EntityHandler';
 import { RoomEntity } from '../Entity/RoomEntity';
+import { WallEntity } from '../Entity/WallEntity';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { Point2D, MathUtils } from '../Utils/MathUtils';
@@ -54,6 +55,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private currentSnapValue: string = '1';
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
   private roomContainers: Map<string, Konva.Group> = new Map();
+  private transformer: Konva.Transformer | null = null;
+  private selectedRoomId: string | null = null;
+  private roomsBeingUpdated: Set<string> = new Set(); // Track rooms đang được update để tránh vòng lặp
 
   /**
    * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
@@ -134,13 +138,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   //     oldContainer.destroy();
   //   }
 
-  //   const roomContainerGroup = room.render(this.scale);
-  //   if (roomContainerGroup) {
-  //     console.log('add room container group to konva layer', roomContainerGroup);
-  //     this.konvaGroup?.add(roomContainerGroup);
-  //     this.konvaLayer?.batchDraw();
-  //   }
-  // }
+  // render() method đã được implement trong EntityHandler base class
+  // RoomHandler sử dụng EntityHandler.render() thay vì implement riêng
 
   // renderAll(): void {
   //   if (!this.konvaGroup) {
@@ -172,6 +171,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
 
   /**
+<<<<<<< HEAD
    * Tìm room entity chứa một point
    * Tương tự FloorPlan.findRoomContainingPoint() nhưng tìm trong RoomEntity collection
    * @param pointX - X coordinate in stage/world space
@@ -276,6 +276,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   /**
+   * Add RoomEntity vào collection
+   */
+  addEntity(roomEntity: RoomEntity): void {
+    this.entities.add(roomEntity);
+  }
+
+  /**
    * Tạo RoomEntity từ polygon khi vẽ
    * CHỈ Room có method này, không phải tất cả entities
    */
@@ -339,10 +346,141 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     e.cancelBubble = true;
+    
+    console.log('[ROOM HANDLER] handleRoomClick called for RoomEntity:', {
+      identifier: room.identifier,
+      name: room.name,
+      selectedRoomId: this.selectedRoomId,
+    });
+    
+    // Toggle selection
+    if (this.selectedRoomId === room.identifier) {
+      this.selectedRoomId = null;
+      this.destroyTransformer();
+      // Xóa rotation control khi deselect room
+      this.clearRotationControl(room.identifier);
+      console.log('[ROOM HANDLER] Room deselected');
+    } else {
+      this.selectedRoomId = room.identifier;
+      // Xóa rotation control cũ trước khi hiển thị transformer
+      this.clearRotationControl(room.identifier);
+      console.log('[ROOM HANDLER] Room selected, updating transformer');
+      this.updateTransformer(room);
+    }
+    
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
       room: room
     });
+  }
+
+  private clearRotationControl(roomId: string): void {
+    // Xóa rotation control nếu có
+    if (this.konvaLayer) {
+      const rotationControls = this.konvaLayer.find('.rotation-control-group');
+      rotationControls.forEach((control) => {
+        control.destroy();
+      });
+      this.konvaLayer.batchDraw();
+    }
+  }
+
+  private updateTransformer(room: RoomEntity): void {
+    this.destroyTransformer();
+    
+    if (!room.group) {
+      console.warn('[ROOM TRANSFORMER] Room group not found');
+      return;
+    }
+    
+    // Save initial rotation to calculate rotation delta later
+    (room.group as any)._initialRotation = room.group.rotation() || 0;
+    
+    // Create transformer with rotation enabled
+    this.transformer = new Konva.Transformer({
+      nodes: [room.group],
+      keepRatio: false,
+      borderDash: [3, 3],
+      borderStroke: '#00D9FF',
+      borderStrokeWidth: 2,
+      rotateEnabled: true, // Enable rotation handle
+      centeredScaling: false,
+      resizeEnabled: true,
+      // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
+      enabledAnchors: [
+        'top-left',     // Góc trên trái
+        'top-center',   // Cạnh trên
+        'top-right',    // Góc trên phải
+        'middle-right', // Cạnh phải
+        'bottom-right', // Góc dưới phải
+        'bottom-center',// Cạnh dưới
+        'bottom-left',  // Góc dưới trái
+        'middle-left',  // Cạnh trái
+      ],
+      anchorSize: 8,
+      anchorFill: '#00D9FF',
+      anchorStroke: '#FFFFFF',
+      anchorStrokeWidth: 2,
+    });
+    
+    // Thêm event handler cho resize end
+    // Xóa listener cũ nếu có để tránh duplicate
+    room.group.off('transformend');
+    room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
+      console.log('[ROOM HANDLER] transformend event fired', {
+        roomId: room.identifier,
+        target: e.target,
+      });
+      this.handleRoomResizeEnd(e, room);
+    });
+    console.log('[ROOM HANDLER] transformend listener added to room group', {
+      roomId: room.identifier,
+      hasGroup: !!room.group,
+    });
+    
+    const layer = this.konvaLayer;
+    if (layer) {
+      layer.add(this.transformer);
+      
+      // Đảm bảo transformer được force update để hiển thị handles
+      this.transformer.forceUpdate();
+      
+      // Đảm bảo transformer ở trên cùng để hiển thị
+      this.transformer.moveToTop();
+      
+      layer.batchDraw();
+      
+      // Debug: Kiểm tra bounding box của room group và transformer
+      const box = room.group.getClientRect();
+      const transformerBox = this.transformer.getClientRect();
+      console.log('[ROOM TRANSFORMER] Transformer created and added to layer successfully', {
+        roomId: room.identifier,
+        groupBounds: {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+        },
+        transformerBounds: {
+          x: transformerBox.x,
+          y: transformerBox.y,
+          width: transformerBox.width,
+          height: transformerBox.height,
+        },
+        transformerNodes: this.transformer.nodes().length,
+        enabledAnchors: this.transformer.enabledAnchors(),
+        anchorSize: this.transformer.anchorSize(),
+      });
+    } else {
+      console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
+    }
+  }
+
+  private destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+    }
   }
 
   private handleRoomDragStart(
@@ -376,5 +514,239 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       top: e.evt.clientY,
       left: e.evt.clientX
     });
+  }
+
+  /**
+   * Handle room transform end (resize and rotation)
+   * Applies transform to room data and redraws the room
+   */
+  private handleRoomResizeEnd(
+    e: Konva.KonvaEventObject<Event>,
+    room: RoomEntity
+  ): void {
+    // Prevent infinite loop: skip if room is already being updated
+    if (this.roomsBeingUpdated.has(room.identifier)) {
+      return;
+    }
+    
+    const konvaGroup = e.target as Konva.Group;
+    if (!konvaGroup || !room.group || konvaGroup !== room.group) {
+      return;
+    }
+    
+    this.roomsBeingUpdated.add(room.identifier);
+
+    try {
+      // 1. Capture transform data (scale, rotation, position)
+      const transformData = this.captureTransformData(konvaGroup, room);
+      if (!transformData) return;
+      
+      const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
+
+      // 2. Calculate transformed polygon points (scale → rotate → translate)
+      const newWorldPoints = this.calculateTransformedPolygon(
+        roomShape,
+        scaleX,
+        scaleY,
+        rotation,
+        groupPos
+      );
+
+      // 3. Calculate new center and convert to local coordinates
+      const bbox = this.getPolygonBbox(newWorldPoints);
+      const newCenter = {
+        x: bbox.x + bbox.width / 2,
+        y: bbox.y + bbox.height / 2,
+      };
+      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => ({
+        x: p.x - newCenter.x,
+        y: p.y - newCenter.y,
+      }));
+
+      // 4. Update RoomEntity data
+      room.setPolygon(newLocalPolygon, true);
+      this.updateRoomTransform(room, newCenter, rotationDelta);
+      room.addExternalWalls();
+
+      // 5. Reset Konva transforms and redraw
+      this.resetKonvaTransforms(konvaGroup, room);
+      konvaGroup.destroyChildren();
+      
+      room.group = konvaGroup;
+      room.render(this.scale);
+      this.setupRoomEventHandlers(konvaGroup, room);
+
+      // Update transformer if room is still selected
+      if (this.selectedRoomId === room.identifier) {
+        this.updateTransformer(room);
+      }
+
+      this.konvaLayer?.batchDraw();
+
+      // 6. Emit event
+      const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
+      this.eventBus?.emit('room-resized', {
+        roomId: room.identifier,
+        newPolygon: serializedPolygon,
+        newCenter: { x: newCenter.x, y: newCenter.y },
+        newTransform: room.transform ? room.transform.toArray() : [],
+        data: room
+      });
+    } finally {
+      // Always remove from updating set, even if error occurs
+      this.roomsBeingUpdated.delete(room.identifier);
+    }
+  }
+
+  /**
+   * Capture transform data from Konva group (scale, rotation, position)
+   */
+  private captureTransformData(
+    konvaGroup: Konva.Group,
+    room: RoomEntity
+  ): {
+    scaleX: number;
+    scaleY: number;
+    rotation: number;
+    rotationDelta: number;
+    groupPos: { x: number; y: number };
+    roomShape: Konva.Line;
+  } | null {
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+    if (!roomShape) return null;
+
+    const scaleX = konvaGroup.scaleX();
+    const scaleY = konvaGroup.scaleY();
+    const rotation = konvaGroup.rotation();
+    const groupPos = konvaGroup.position();
+    const initialRotation = (konvaGroup as any)._initialRotation || 0;
+    const rotationDelta = rotation - initialRotation;
+
+    return {
+      scaleX,
+      scaleY,
+      rotation,
+      rotationDelta,
+      groupPos,
+      roomShape,
+    };
+  }
+
+  /**
+   * Calculate transformed polygon points with scale and rotation
+   * Applies: scale → rotate → translate
+   */
+  private calculateTransformedPolygon(
+    roomShape: Konva.Line,
+    scaleX: number,
+    scaleY: number,
+    rotation: number,
+    groupPos: { x: number; y: number }
+  ): Point2D[] {
+    const shapePoints = roomShape.points();
+    const newWorldPoints: Point2D[] = [];
+    
+    // Convert rotation to radians
+    const rotationRad = (rotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
+
+    for (let i = 0; i < shapePoints.length; i += 2) {
+      const localX = shapePoints[i];
+      const localY = shapePoints[i + 1];
+      
+      // Apply scale
+      const scaledX = localX * scaleX;
+      const scaledY = localY * scaleY;
+      
+      // Apply rotation around origin (0, 0)
+      const rotatedX = scaledX * cos - scaledY * sin;
+      const rotatedY = scaledX * sin + scaledY * cos;
+      
+      // Apply translation
+      newWorldPoints.push({
+        x: groupPos.x + rotatedX,
+        y: groupPos.y + rotatedY,
+      });
+    }
+
+    return newWorldPoints;
+  }
+
+  /**
+   * Update room transform matrix with rotation and new center position
+   */
+  private updateRoomTransform(
+    room: RoomEntity,
+    newCenter: { x: number; y: number },
+    rotationDelta: number
+  ): void {
+    if (!room.transform) return;
+
+    let currentTransform = room.transform;
+
+    // Apply rotation to transform matrix if there's a rotation delta
+    if (Math.abs(rotationDelta) > 0.01) {
+      const transformArray = currentTransform.toArray();
+      const rotatedTransformArray = MathUtils.rotateMatrix(transformArray, rotationDelta);
+      currentTransform = new THREE.Matrix4().fromArray(rotatedTransformArray);
+    }
+
+    // Update transform with new center position
+    const newTransform = new THREE.Matrix4().copy(currentTransform);
+    newTransform.setPosition(newCenter.x, 0, newCenter.y); // X, Y (Z in 3D = Y in 2D)
+    room.transform = newTransform;
+
+    // Update referenceOriginTransform if exists
+    if (room.attributes?.referenceOriginTransform) {
+      const refTransform = new THREE.Matrix4();
+      refTransform.setPosition(newCenter.x, 0, newCenter.y);
+      room.attributes.referenceOriginTransform = refTransform.toArray();
+    }
+  }
+
+  /**
+   * Reset Konva group transforms to default values
+   * Rotation is reset to 0 because it's baked into transform matrix
+   */
+  private resetKonvaTransforms(konvaGroup: Konva.Group, room: RoomEntity): void {
+    // Remove transformend listener temporarily to avoid triggering during reset
+    konvaGroup.off('transformend');
+
+    // Reset all transforms to default
+    konvaGroup.id(room.identifier);
+    konvaGroup.name(`${room.identifier}_room_group`);
+    konvaGroup.scaleX(1);
+    konvaGroup.scaleY(1);
+    konvaGroup.rotation(0); // Reset rotation - it's baked into transform matrix
+    konvaGroup.position({ x: 0, y: 0 });
+
+    // Reset initial rotation for next transform
+    (konvaGroup as any)._initialRotation = 0;
+  }
+
+  private getPolygonBbox(points: Point2D[]): { x: number; y: number; width: number; height: number } {
+    if (points.length === 0) {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+
+    let minX = points[0].x;
+    let minY = points[0].y;
+    let maxX = points[0].x;
+    let maxY = points[0].y;
+
+    for (const point of points) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
   }
 }
