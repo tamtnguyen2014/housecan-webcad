@@ -225,22 +225,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     });
 
     if (entityGroup && entityGroup instanceof Konva.Group) {
-      // ✅ Kiểm tra xem entity đã được add chưa để tránh duplicate
-      // Tìm group có cùng id hoặc name pattern
-      const existingGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) || 
-                           this.konvaGroup?.findOne(`.${entity.identifier}_room_group`) ||
-                           this.konvaGroup?.findOne(`.${entity.identifier}_entity_group`);
+      // ✅ Kiểm tra xem group đã được add vào parent chưa (tránh add duplicate)
+      const currentParent = entityGroup.getParent();
       
-      if (existingGroup) {
-        console.log(`[EntityHandler] Entity ${entity.identifier} already exists, removing old one`);
-        existingGroup.destroy();
+      if (currentParent !== this.konvaGroup) {
+        // Add vào konvaGroup (container cho tất cả entities)
+        console.log(`[EntityHandler] Entity group added to konvaGroup. Children count:`, this.konvaGroup?.children.length);
+        this.konvaGroup?.add(entityGroup);
+      } else {
+        // Group đã có trong konvaGroup, chỉ cần update nội dung (không cần destroy/add lại)
+        console.log(`[EntityHandler] Entity group already in konvaGroup, content updated`);
       }
-      
-      // Add vào konvaGroup (container cho tất cả entities)
-      console.log(`[EntityHandler] Entity group added to konvaGroup. Children count:`, this.konvaGroup?.children.length);
-      // Batch draw để update layer
-      //this.konvaLayer?.add(entityGroup);
-      this.konvaGroup?.add(entityGroup);
       
       // ✅ Gắn event handlers để detect room containment khi drag
       this.attachContainmentHandlers(entityGroup, entity);
@@ -304,6 +299,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       });
       
       if (this.validate(entity)) {
+        console.log('[EntityHandler] Rendering entity:', entity.identifier);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
@@ -312,7 +308,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
     // Batch draw để update layer
     this.konvaLayer?.batchDraw();
-    console.log(`[EntityHandler] renderAll completed`);
+    console.log(`[EntityHandler] renderAll completed`, this.konvaLayer);
   }
 
   clear(): void {
@@ -338,9 +334,24 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       this.detectEntityContainment(entityGroup, entity);
     });
 
-    // Gắn dragend để detect containment sau khi drag xong
+    // Gắn dragend để detect containment và update entity position sau khi drag xong
     entityGroup.on('dragend', () => {
-      console.log('[🔄 EntityHandler] Drag end detected, checking containment...');
+      console.log('[🔄 EntityHandler] Drag end detected, updating position and checking containment...');
+      
+      // ✅ Update entity.center để sync với Konva group position
+      // Lấy position từ Konva group (đã được transform theo scale)
+      const newPosition = this.getEntityStagePosition(entityGroup, entity);
+      
+      // Update center của entity (nếu entity có center property)
+      if (entity && 'center' in entity) {
+        (entity as any).center = { x: newPosition.x, y: newPosition.y };
+        console.log('[✅ EntityHandler] Updated entity center after drag:', {
+          entityId: entity.identifier,
+          newCenter: newPosition,
+        });
+      }
+      
+      // Detect containment sau khi update position
       this.detectEntityContainment(entityGroup, entity);
     });
   }

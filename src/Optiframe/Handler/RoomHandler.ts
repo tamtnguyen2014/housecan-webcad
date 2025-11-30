@@ -127,42 +127,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return true;
   }
 
-  // render(room: RoomEntity): void {
-  //   if (!this.konvaGroup || !this.validate(room)) {
-  //     return;
-  //   }
-
-  //   // Remove old container nếu có
-  //   const oldContainer = this.roomContainers.get(room.identifier);
-  //   if (oldContainer) {
-  //     oldContainer.destroy();
-  //   }
-
-  // render() method đã được implement trong EntityHandler base class
-  // RoomHandler sử dụng EntityHandler.render() thay vì implement riêng
-
-  // renderAll(): void {
-  //   if (!this.konvaGroup) {
-  //     return;
-  //   }
-  //   this.entities.forEach(room => {
-  //     if (this.validate(room)) {
-  //       this.render(room);
-  //     }
-  //   });
-
-  //   // Clear old containers
-  //   // this.roomContainers.forEach(container => container.destroy());
-  //   // this.roomContainers.clear();
-
-  //   // // Render từng room
-  //   // rooms.forEach(room => {
-  //   //   if (this.validate(room)) {
-  //   //     this.render(room);
-  //   //   }
-  //   // });
-  // }
-
   clear(): void {
     this.roomContainers.forEach(container => container.destroy());
     this.roomContainers.clear();

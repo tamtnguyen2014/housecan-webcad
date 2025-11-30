@@ -34,14 +34,28 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   }
 
   /**
-   * Render facility entity và trả về Konva.Group
-   * - Sử dụng cùng logic với createGroup + addFacilityGroup
-   * - center (x, y) được dùng làm position gốc
+   * Create Konva.Group cho facility entity
+   * - Nếu group đã tồn tại và đã được add vào parent, reuse và update position
+   * - Nếu chưa có, tạo group mới sử dụng createGroup từ DrawingHelper
    */
-  render(scale: number): Konva.Group | null {
+  createGroup(scale: number): Konva.Group {
     const width = this.width || 200;
     const height = this.height || 300;
 
+    // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse và update position
+    if (this.group && this.group.getParent()) {
+      // Update position từ center
+      this.group.x(this.center.x);
+      this.group.y(this.center.y);
+      console.log('[FACILITY] FacilityEntity createGroup: reused existing group, updated position:', {
+        identifier: this.identifier,
+        center: this.center,
+        groupPosition: { x: this.group.x(), y: this.group.y() }
+      });
+      return this.group;
+    }
+
+    // Tạo group mới nếu chưa có hoặc chưa được add vào parent
     const group = createGroup({
       id: String(this.id || this.identifier),
       category: this.category,
@@ -57,7 +71,19 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     });
 
     this.group = group;
-    console.log('[FACILITY] FacilityEntity render: group=', this.group);
+    console.log('[FACILITY] FacilityEntity createGroup: created new group:', {
+      identifier: this.identifier,
+      center: this.center,
+      groupPosition: { x: group.x(), y: group.y() }
+    });
     return this.group;
+  }
+
+  /**
+   * Render facility entity và trả về Konva.Group
+   * - Gọi createGroup() để tạo hoặc reuse group
+   */
+  render(scale: number): Konva.Group | null {
+    return this.createGroup(scale);
   }
 }

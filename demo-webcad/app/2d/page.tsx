@@ -483,21 +483,23 @@ const Page2D = () => {
           console.log('[FLOW MỚI] RoomHandler context initialized');
         }
         
-        // Sync entities từ FloorPlan vào RoomHandler để đảm bảo room mới được render
+        // ✅ Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
         const roomEntities = currentFloorPlan.getRoomEntities();
         const handlerEntities = (roomHandler as any).entities;
         if (handlerEntities) {
-          // Chỉ add room mới nếu chưa có trong handler
-          const existingRoom = handlerEntities.items?.find(
-            (r: any) => r.identifier === result.roomEntity?.identifier
-          );
-          if (!existingRoom && result.roomEntity) {
-            roomHandler.addEntity(result.roomEntity);
-            console.log('[FLOW MỚI] Added new room to RoomHandler:', result.roomEntity.identifier);
-          }
+          // Sync tất cả rooms từ floorPlan vào handler (không chỉ room mới)
+          roomEntities.forEach((roomEntity) => {
+            const existingRoom = handlerEntities.items?.find(
+              (r: any) => r.identifier === roomEntity.identifier
+            );
+            if (!existingRoom) {
+              roomHandler.addEntity(roomEntity);
+              console.log('[FLOW MỚI] Synced room to RoomHandler:', roomEntity.identifier);
+            }
+          });
         }
         
-        // Render tất cả room entities
+        // Render tất cả room entities (bao gồm cả rooms cũ và mới)
         roomHandler.renderAll();
         console.log('[FLOW MỚI] RoomHandler.renderAll() called');
         
@@ -600,10 +602,10 @@ const Page2D = () => {
             
             // Entity đã được add vào StairHandler.entities khi tạo
             // Chỉ cần add vào floorPlan.entities (không duplicate)
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
+            // currentFloorPlan.addEntityFromPayload(
+            //   entity,
+            //   rawFacilityData
+            // );
             
             // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
             const stairHandler = StairHandler.getInstance();
@@ -1373,6 +1375,45 @@ const Page2D = () => {
     eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
     eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
     eventBus.on('selection-changed', handleSelectionChanged);
+    
+    // ✅ Listen for entity container detection (khi vẽ mới hoặc move facility)
+    const handleEntityContainerDetected = (payload: {
+      id: string;
+      category: Category;
+      entityName: string;
+      position: { x: number; y: number };
+      container?: {
+        identifier: string;
+        id: string;
+        name: string;
+        category: Category;
+        wallColor?: string;
+        backgroundColor?: string;
+        status?: string;
+        story?: string;
+        areaSquareMeters?: number;
+        center?: { x: number; y: number };
+        polygon?: { x: number; y: number }[];
+        [key: string]: any;
+      };
+    }) => {
+      console.log('[📦 CONTAINER DETECTED] Entity container detected:', {
+        entityId: payload.id,
+        entityName: payload.entityName,
+        entityCategory: payload.category,
+        entityPosition: payload.position,
+        container: payload.container ? {
+          roomId: payload.container.identifier,
+          roomName: payload.container.name,
+          roomArea: payload.container.areaSquareMeters,
+        } : null,
+      });
+      
+      // TODO: Xử lý logic khi detect được container
+      // Ví dụ: Update parentIdentifier trong database, update UI, etc.
+    };
+    
+    eventBus.on('entity-container-detected', handleEntityContainerDetected);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     // Add 09/11/2025
     eventBus.on('furniture-rotated', handleFurnitureRotated);
@@ -1767,6 +1808,7 @@ const Page2D = () => {
       eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
+      eventBus.off('entity-container-detected', handleEntityContainerDetected);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('room-rotate', handleRoomRotate);
       eventBus.off('room-rotated', handleRoomRotated);
