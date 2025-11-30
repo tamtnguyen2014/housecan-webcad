@@ -99,6 +99,7 @@ interface Groups {
   windows: Konva.Group;
   openings: Konva.Group;
   furniture: Konva.Group;
+  facility: Konva.Group; // Group chung cho door (fitting) và stair
   dimension: Konva.Group;
   AIDetect: Konva.Group;
   // Add by Long
@@ -225,6 +226,7 @@ export class FloorPlanViewer {
       windows: new Konva.Group({ name: 'windowsGroup' }),
       openings: new Konva.Group({ name: 'openingsGroup' }),
       furniture: new Konva.Group({ name: 'furnitureGroup' }),
+      facility: new Konva.Group({ name: 'facilityGroup' }), // Group chung cho door (fitting) và stair
       dimension: new Konva.Group({ name: 'dimensionGroup' }),
       AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
       // Add by Long
@@ -239,6 +241,7 @@ export class FloorPlanViewer {
     this.floorPlanGroup.add(this.groups.windows);
     this.floorPlanGroup.add(this.groups.openings);
     this.floorPlanGroup.add(this.groups.furniture);
+    this.floorPlanGroup.add(this.groups.facility); // Group chung cho door (fitting) và stair
     this.aiDetectGroup.add(this.groups.AIDetect);
     // Add by Long
     this.floorPlanGroup.add(this.groups.shapes);
@@ -1686,6 +1689,27 @@ export class FloorPlanViewer {
    */
   getRoomsGroup(): Konva.Group {
     return this.groups.rooms;
+  }
+
+  /**
+   * Get furniture group (Konva.Group) - dùng cho StairHandler, EquipmentHandler
+   */
+  getFurnitureGroup(): Konva.Group {
+    return this.groups.furniture;
+  }
+
+  /**
+   * Get facility group (Konva.Group) - dùng chung cho FittingHandler (door) và StairHandler
+   */
+  getFacilityGroup(): Konva.Group {
+    return this.groups.facility;
+  }
+
+  /**
+   * Get openings group (Konva.Group) - dùng cho FittingHandler
+   */
+  getOpeningsGroup(): Konva.Group {
+    return this.groups.openings;
   }
 
   /**

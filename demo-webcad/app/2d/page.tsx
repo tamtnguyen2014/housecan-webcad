@@ -24,6 +24,7 @@ import { FurnitureData } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
 import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
+import {StairHandler} from '../../../src/Optiframe/Handler/StairHandler';
 
 import {ServiceAPI} from '../../../src/Services';
 import { Category } from '../../../src/Services/DataTypes/Category';
@@ -530,8 +531,57 @@ const Page2D = () => {
       // Add furniture to FloorPlan model based on type
       switch (category) {
         case Category.STAIR:
-          console.log('[FACILITY] Adding stair:', rawFacilityData);
-          currentFloorPlan.addStair(rawFacilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log('[✅ FLOW MỚI] Adding stair entity:', {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào StairHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
+            const stairHandler = StairHandler.getInstance();
+            if (!stairHandler.isContextReady()) {
+              // Dùng facility group cho stairs - chung với door (fitting)
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                stairHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log('[✅ FLOW MỚI] StairHandler context initialized');
+              } else {
+                console.warn('[STAIR] Cannot setup context: missing facilityGroup or mainLayer');
+              }
+            }
+            
+            // Render tất cả stair entities (chỉ render một lần)
+            stairHandler.renderAll();
+            console.log('[✅ FLOW MỚI] StairHandler.renderAll() called');
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log('[⚠️ FLOW CŨ] Adding stair (fallback):', rawFacilityData);
+            currentFloorPlan.addStair(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.FITTING:
           // ✅ ƯU TIÊN: Flow mới với entity
@@ -551,22 +601,22 @@ const Page2D = () => {
             // ✅ Setup FittingHandler context (chỉ setup một lần nếu chưa có)
             const fittingHandler = FittingHandler.getInstance();
             if (!fittingHandler.isContextReady()) {
-              // Dùng openings group cho fittings (doors, windows)
-              const openingsGroup = (viewerRef.current as any).groups?.openings;
+              // Dùng facility group cho fittings (doors, windows) - chung với stair
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
               const mainLayer = viewerRef.current.getMainLayer();
               const eventBus = EventBus.getInstance();
               const scale = viewerRef.current.getScale();
               
-              if (openingsGroup && mainLayer) {
+              if (facilityGroup && mainLayer) {
                 fittingHandler.setRenderingContext(
                   eventBus,
                   scale,
-                  openingsGroup,
+                  facilityGroup,
                   mainLayer
                 );
                 console.log('[✅ FLOW MỚI] FittingHandler context initialized');
               } else {
-                console.warn('[FITTING] Cannot setup context: missing openingsGroup or mainLayer');
+                console.warn('[FITTING] Cannot setup context: missing facilityGroup or mainLayer');
               }
             }
             
