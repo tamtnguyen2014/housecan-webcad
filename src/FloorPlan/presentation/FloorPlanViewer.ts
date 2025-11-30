@@ -406,11 +406,12 @@ export class FloorPlanViewer {
         roomHandler.clear();
         // Clear và add lại entities từ FloorPlan để đảm bảo polygon mới được sử dụng
         // RoomHandler sử dụng entities collection riêng, cần sync với FloorPlan.entities
-        const handlerEntities = (roomHandler as any).entities as EntityCollection<RoomEntity>;
+        const handlerEntities = (roomHandler as any)
+          .entities as EntityCollection<RoomEntity>;
         if (handlerEntities) {
           handlerEntities.clear();
         }
-        roomEntities.forEach(roomEntity => {
+        roomEntities.forEach((roomEntity) => {
           roomHandler.addEntity(roomEntity);
         });
         // Render room entities (flow mới)
@@ -1281,10 +1282,12 @@ export class FloorPlanViewer {
       roomEntityIdentifier: payload.roomEntity?.identifier,
       roomEntityName: payload.roomEntity?.name,
     });
-    
+
     // Đảm bảo payload có roomEntity hoặc rawRoomData trước khi emit
     if (!payload.roomEntity && !payload.rawRoomData) {
-      console.error('[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!');
+      console.error(
+        '[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!'
+      );
       return;
     }
 

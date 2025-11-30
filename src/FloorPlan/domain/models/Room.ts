@@ -34,7 +34,18 @@ export class Room {
   constructor(data: RawRoomData, rotation: number) {
     this.id = uuidv4(); // Generate unique UUID for this room instance
     // Save identifier from RawRoomData if available (used by RoomRenderer for context menu)
-    this.identifier = (data as any).identifier || data.id || undefined;
+    // Chỉ dùng identifier nếu nó là UUID (có dấu gạch ngang), không dùng số như "40"
+    const dataIdentifier = (data as any).identifier;
+    const dataId = data.id;
+    // Ưu tiên identifier nếu nó là UUID, nếu không thì kiểm tra data.id
+    if (dataIdentifier && typeof dataIdentifier === 'string' && dataIdentifier.includes('-')) {
+      this.identifier = dataIdentifier; // UUID từ annotation.identifier
+    } else if (dataId && typeof dataId === 'string' && dataId.includes('-')) {
+      this.identifier = dataId; // UUID từ data.id
+    } else {
+      // Nếu không có UUID, dùng id mới được tạo (UUID)
+      this.identifier = this.id;
+    }
     // Check if data.name exists first, then fallback to sections
     this.name = data.name || data.sections?.[0]?.label || 'Unnamed Room';
     this.key = data.key; // Save room key for color mapping

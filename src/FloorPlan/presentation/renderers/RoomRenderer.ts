@@ -54,6 +54,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private snapManager: SnapManager; // Snap Manager instance
   private snapIndicator: Konva.Group | null = null; // Visual snap indicator
   private rotationHelper: RotationHelper;
+  private roomsBeingResized: Set<string> = new Set(); // Track rooms đang được resize để tránh vòng lặp
 
   constructor(
     initialRoomsData: RoomData[],
@@ -913,9 +914,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           },
         });
 
-        konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
-          this.handleRoomResizeEnd(e)
-        );
+        // Chỉ add transformend listener nếu room không đang được resize
+        // Tránh trigger khi transformer được tạo lại sau resize
+        if (roomId && !this.roomsBeingResized.has(roomId)) {
+          konvaGroup.on('transformend', (e: Konva.KonvaEventObject<Event>) =>
+            this.handleRoomResizeEnd(e)
+          );
+        }
 
         const layer = this.konvaGroup.getLayer();
         if (layer) {
@@ -984,11 +989,21 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
   private handleRoomResizeEnd(e: Konva.KonvaEventObject<Event>): void {
     const konvaGroup = e.target as Konva.Group;
     const roomId = konvaGroup.id();
+    
+    // Ngăn chặn vòng lặp vô hạn: nếu room đang được resize, bỏ qua
+    if (this.roomsBeingResized.has(roomId)) {
+      console.log('[ROOM RENDERER] Room is being resized, skipping resize handler to prevent loop:', roomId);
+      return;
+    }
+    
     const roomData = this.data.find(
       (r) => this.getRoomIdentifier(r) === roomId
     );
 
     if (!roomData) return;
+    
+    // Đánh dấu room đang được resize
+    this.roomsBeingResized.add(roomId);
 
     // 1. Capture Visual Transform Data
     const scaleX = konvaGroup.scaleX();
@@ -1198,11 +1213,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       });
     }
 
-    // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
-    if (this.selectedIds.has(roomId)) {
-      this._updateTransformer();
-    }
-
     // Chỉ batchDraw layer, không vẽ lại tất cả
     this.konvaGroup.getLayer()?.batchDraw();
 
@@ -1224,6 +1234,19 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         roomData.center,
         roomData.transform
       );
+    }
+    
+    // Bỏ đánh dấu room đang được resize TRƯỚC KHI update transformer
+    // Điều này cho phép transformer được update mà không trigger lại resize
+    this.roomsBeingResized.delete(roomId);
+    
+    // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
+    // Làm sau khi bỏ đánh dấu để tránh vòng lặp
+    if (this.selectedIds.has(roomId)) {
+      // Tạm thời remove transformend listener để tránh trigger khi update transformer
+      konvaGroup.off('transformend');
+      this._updateTransformer();
+      // Listener sẽ được add lại trong _updateTransformer
     }
   }
 

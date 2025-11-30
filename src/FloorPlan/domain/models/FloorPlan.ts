@@ -223,8 +223,38 @@ export class FloorPlan {
       (annotation.background_color as string) || undefined;
     const wallColor = (annotation.wall_color as string) || undefined;
 
+    // Lấy identifier từ annotation hoặc từ item.id
+    // Ưu tiên identifier từ annotation nếu có và là UUID
+    // Nếu item.id là UUID (có dấu gạch ngang), dùng nó
+    // Nếu item.id là số (như 40, 49), không dùng làm identifier (sẽ để Room constructor tạo UUID mới)
+    const annotationIdentifier = annotation.identifier as string;
+    const itemIdStr = roomItem.id.toString();
+    
+    // Nếu annotation.identifier là UUID (có dấu gạch ngang), dùng nó
+    // Nếu item.id là UUID (có dấu gạch ngang), dùng nó
+    // Nếu cả hai đều không phải UUID, không set identifier (để Room constructor tạo UUID mới)
+    let identifier: string | undefined;
+    if (annotationIdentifier && annotationIdentifier.includes('-')) {
+      identifier = annotationIdentifier;
+    } else if (itemIdStr.includes('-')) {
+      identifier = itemIdStr;
+    }
+    // Nếu không có identifier (cả annotation và item.id đều không phải UUID), không set
+    // Room constructor sẽ tạo UUID mới cho id, và identifier sẽ là undefined hoặc dùng id mới
+    
+    // Log để debug
+    console.log('[FLOORPLAN] convertNewFormatToRoomData - identifier mapping:', {
+      roomItemId: roomItem.id,
+      itemIdStr: itemIdStr,
+      annotationIdentifier: annotationIdentifier,
+      finalIdentifier: identifier,
+      projectRoomId: roomItem.project_room_id,
+      willCreateNewUUID: !identifier,
+    });
+    
     return {
-      id: roomItem.id.toString(),
+      id: roomItem.id.toString(), // Giữ nguyên id từ JSON (có thể là UUID hoặc số)
+      identifier: identifier, // Lưu identifier nếu là UUID, nếu không thì undefined (Room sẽ tạo UUID mới)
       name: roomName,
       key: roomKey, // Get key from annotation
       menuId: menuId, // Get menuId from annotation (ID from room_menu.json, e.g., '10017')
@@ -2443,10 +2473,10 @@ export class FloorPlan {
           attributesKeys: Object.keys(addedRoomEntity.attributes || {}),
           attributes: { ...addedRoomEntity.attributes }, // Log toàn bộ attributes để kiểm tra
         });
-        
+
         // So sánh các trường cơ bản trước và sau khi add để đảm bảo không mất dữ liệu
         // Không so sánh toàn bộ attributes vì có thể có circular reference
-        const basicFieldsMatch = 
+        const basicFieldsMatch =
           roomEntity.id === addedRoomEntity.id &&
           roomEntity.identifier === addedRoomEntity.identifier &&
           roomEntity.category === addedRoomEntity.category &&
@@ -2454,15 +2484,18 @@ export class FloorPlan {
           roomEntity.backgroundColor === addedRoomEntity.backgroundColor &&
           roomEntity.wallColor === addedRoomEntity.wallColor &&
           roomEntity.imagePath === addedRoomEntity.imagePath;
-        
+
         // So sánh các trường attributes cơ bản (không stringify để tránh circular reference)
-        const attributesMatch = 
+        const attributesMatch =
           roomEntity.attributes?.id === addedRoomEntity.attributes?.id &&
-          roomEntity.attributes?.identifier === addedRoomEntity.attributes?.identifier &&
+          roomEntity.attributes?.identifier ===
+            addedRoomEntity.attributes?.identifier &&
           roomEntity.attributes?.key === addedRoomEntity.attributes?.key &&
-          roomEntity.attributes?.background_color === addedRoomEntity.attributes?.background_color &&
-          roomEntity.attributes?.wall_color === addedRoomEntity.attributes?.wall_color;
-        
+          roomEntity.attributes?.background_color ===
+            addedRoomEntity.attributes?.background_color &&
+          roomEntity.attributes?.wall_color ===
+            addedRoomEntity.attributes?.wall_color;
+
         if (!basicFieldsMatch || !attributesMatch) {
           console.warn('[FLOORPLAN] Format changed after adding to entities!', {
             basicFieldsMatch,
@@ -2538,7 +2571,7 @@ export class FloorPlan {
 
     // Set entity by item - điều này sẽ tạo identifier mới và lưu tất cả attributes
     duplicatedRoomEntity.setEntityByItem(roomItem);
-    
+
     // Sau khi setEntityByItem, copy TẤT CẢ các trường từ attributes gốc sang attributes mới
     // Đảm bảo không mất bất kỳ trường nào (như example_key, referenceOriginTransform, etc.)
     if (roomEntity.attributes && duplicatedRoomEntity.attributes) {
@@ -2548,11 +2581,11 @@ export class FloorPlan {
         identifier: duplicatedRoomEntity.identifier, // Override với identifier mới
       });
     }
-    
+
     // Set polygon với offset (preserveTransform = true để giữ transform gốc, sau đó sẽ offset transform)
     // Không dùng preserveTransform = false vì nó sẽ tính lại center từ polygon, gây ra double offset
     duplicatedRoomEntity.setPolygon(offsetPolygon, true);
-    
+
     // Update transform để offset - chỉ offset translation, không thay đổi rotation/scale
     const currentTransform = roomEntity.transform;
     const offsetTransform = new THREE.Matrix4().copy(currentTransform);
@@ -2562,11 +2595,11 @@ export class FloorPlan {
       currentTransform.elements[14] + offsetValue.y
     );
     duplicatedRoomEntity.transform = offsetTransform;
-    
+
     // Cập nhật center để khớp với polygon đã offset
     // Sử dụng MathUtils từ Optiframe để tính center (Point2D[])
     duplicatedRoomEntity.center = OptiMathUtils.calculateCenter(offsetPolygon);
-    
+
     // Thêm vào FloorPlan entities
     this.entities.add(duplicatedRoomEntity);
 

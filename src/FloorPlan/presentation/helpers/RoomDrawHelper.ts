@@ -403,7 +403,7 @@ export class RoomDrawHelper {
         hasRawRoomData: !!payload.rawRoomData,
       });
     }
-    
+
     this.eventBus.emit('room-drawn', payload);
 
     // Clear drawing state

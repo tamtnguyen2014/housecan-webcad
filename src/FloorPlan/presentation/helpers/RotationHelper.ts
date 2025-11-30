@@ -257,9 +257,17 @@ export class RotationHelper {
     // Nếu không tìm thấy trong RoomRenderer.data, tìm trong FloorPlan.entities (RoomEntity - flow mới)
     if (!room && floorPlan) {
       const roomEntities = floorPlan.getRoomEntities();
-      const roomEntity = roomEntities.find((re) => re.identifier === roomId);
+      // Tìm bằng cả identifier và id (vì roomId có thể là identifier hoặc id)
+      const roomEntity = roomEntities.find(
+        (re) => re.identifier === roomId || String(re.id) === roomId
+      );
 
       if (roomEntity) {
+        console.log(`[ROTATION] Found RoomEntity:`, {
+          identifier: roomEntity.identifier,
+          id: roomEntity.id,
+          roomId: roomId,
+        });
         // Tìm roomGroup trực tiếp từ Konva stage bằng identifier
         const stage = konvaGroup.getStage();
         if (stage) {
@@ -276,8 +284,21 @@ export class RotationHelper {
               identifier: roomEntity.identifier,
               center: roomCenter,
             } as any;
+            console.log(`[ROTATION] Found roomGroup for RoomEntity:`, {
+              roomIdentifier,
+              roomCenter,
+            });
+          } else {
+            console.warn(`[ROTATION] RoomEntity found but roomGroup not found in stage with identifier: ${roomEntity.identifier}`);
           }
         }
+      } else {
+        console.log(`[ROTATION] RoomEntity not found with roomId: ${roomId}`, {
+          availableIdentifiers: roomEntities.map((re) => ({
+            identifier: re.identifier,
+            id: re.id,
+          })),
+        });
       }
     }
 
@@ -291,19 +312,22 @@ export class RotationHelper {
           // Lấy center từ roomGroup position hoặc từ roomEntity
           if (floorPlan) {
             const roomEntities = floorPlan.getRoomEntities();
+            // Tìm bằng cả identifier và id
             const roomEntity = roomEntities.find(
-              (re) => re.identifier === roomId
+              (re) => re.identifier === roomId || String(re.id) === roomId
             );
             if (roomEntity) {
               roomCenter = {
                 x: roomEntity.center.x,
                 y: roomEntity.center.y,
               };
+              console.log(`[ROTATION] Found RoomEntity for roomGroup, using center:`, roomCenter);
             } else {
               roomCenter = {
                 x: roomGroup.position().x,
                 y: roomGroup.position().y,
               };
+              console.log(`[ROTATION] RoomEntity not found, using roomGroup position:`, roomCenter);
             }
           } else {
             roomCenter = {
@@ -327,12 +351,10 @@ export class RotationHelper {
       );
       console.log(
         `[ROTATION] Available room IDs in data:`,
-        this.deps
-          .getRooms()
-          .map((r) => ({
-            id: r.id,
-            identifier: this.deps.getRoomIdentifier!(r),
-          }))
+        this.deps.getRooms().map((r) => ({
+          id: r.id,
+          identifier: this.deps.getRoomIdentifier!(r),
+        }))
       );
       if (floorPlan) {
         const roomEntities = floorPlan.getRoomEntities();

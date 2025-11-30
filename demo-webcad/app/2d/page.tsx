@@ -116,6 +116,9 @@ const Page2D = () => {
   ]);
 
 // Load menu data from API
+  // Track rooms đang được resize để tránh xử lý nhiều lần
+  const resizingRooms = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     const loadMenuData = async () => {
       const apiLayer = ServiceAPI.getInstance();
@@ -253,10 +256,20 @@ const Page2D = () => {
       newTransform: number[];
       roomData: RoomData;
     }) => {
+      // Ngăn chặn xử lý nhiều lần cho cùng một room
+      if (resizingRooms.current.has(payload.roomId)) {
+        console.log('[ROOM RESIZE] Room is already being processed, skipping:', payload.roomId);
+        return;
+      }
+      
+      resizingRooms.current.add(payload.roomId);
       console.log('[ROOM RESIZE] Room resized:', payload);
       
       const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan) return;
+      if (!currentFloorPlan) {
+        resizingRooms.current.delete(payload.roomId);
+        return;
+      }
       
       // Cập nhật geometry trong FloorPlan model
       const updated = currentFloorPlan.updateRoomGeometry(
@@ -273,6 +286,11 @@ const Page2D = () => {
       } else {
         console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
       }
+      
+      // Remove khỏi set sau khi xử lý xong
+      setTimeout(() => {
+        resizingRooms.current.delete(payload.roomId);
+      }, 100);
     };
     
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
@@ -1270,15 +1288,32 @@ const Page2D = () => {
       if (viewerRef.current) {
         const roomRenderer = viewerRef.current.getRoomRenderer();
         if (roomRenderer) {
-          // Tìm room bằng id hoặc identifier
-          const room = floorPlanRef.current?.getRoomById(payload.roomId);
+          const currentFloorPlan = floorPlanRef.current;
+          
+          // Ưu tiên tìm trong RoomEntity (flow mới) trước
+          if (currentFloorPlan) {
+            const roomEntities = currentFloorPlan.getRoomEntities();
+            const roomEntity = roomEntities.find(
+              (re) => re.identifier === payload.roomId || String(re.id) === payload.roomId
+            );
+            
+            if (roomEntity) {
+              console.log(`[ROTATION] Found RoomEntity with identifier: ${roomEntity.identifier}, calling drawRotationControl`);
+              // Sử dụng identifier của RoomEntity
+              roomRenderer.drawRotationControl(roomEntity.identifier);
+              return;
+            }
+          }
+          
+          // Fallback: Tìm trong rooms cũ (flow cũ)
+          const room = currentFloorPlan?.getRoomById(payload.roomId);
           if (room) {
-            console.log(`[ROTATION] Found room with id: ${room.id}, calling drawRotationControl`);
+            console.log(`[ROTATION] Found room (flow cũ) with id: ${room.id}, calling drawRotationControl`);
             // Sử dụng room.id thay vì payload.roomId vì có thể khác nhau
             roomRenderer.drawRotationControl(room.id);
           } else {
-            console.log(`[ROTATION] Room not found with getRoomById, trying with payload.roomId directly`);
-            // Fallback: thử với payload.roomId trực tiếp
+            console.log(`[ROTATION] Room not found in both flows, trying with payload.roomId directly`);
+            // Fallback cuối cùng: thử với payload.roomId trực tiếp
             roomRenderer.drawRotationControl(payload.roomId);
           }
         } else {

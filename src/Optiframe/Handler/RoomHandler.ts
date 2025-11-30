@@ -57,6 +57,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private roomContainers: Map<string, Konva.Group> = new Map();
   private transformer: Konva.Transformer | null = null;
   private selectedRoomId: string | null = null;
+  private roomsBeingUpdated: Set<string> = new Set(); // Track rooms đang được update để tránh vòng lặp
 
   /**
    * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
@@ -428,7 +429,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       roomId: room.identifier,
       target: e.target,
       roomGroup: room.group,
+      isBeingUpdated: this.roomsBeingUpdated.has(room.identifier),
     });
+    
+    // Ngăn chặn vòng lặp vô hạn: nếu room đang được update, bỏ qua
+    if (this.roomsBeingUpdated.has(room.identifier)) {
+      console.log('[ROOM HANDLER] Room is being updated, skipping resize handler to prevent loop');
+      return;
+    }
     
     const konvaGroup = e.target as Konva.Group;
     if (!konvaGroup || !room.group || konvaGroup !== room.group) {
@@ -439,12 +447,26 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
       return;
     }
+    
+    // Đánh dấu room đang được update
+    this.roomsBeingUpdated.add(room.identifier);
 
     // 1. Capture Visual Transform Data
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
     const groupPos = konvaGroup.position();
     const oldPolygon = [...room.polygon];
+    const oldCenter = { ...room.center };
+    const oldTransform = room.transform ? room.transform.toArray() : [];
+    
+    console.log('[ROOM HANDLER] Before resize - Current state:', {
+      oldPolygon: oldPolygon,
+      oldCenter: oldCenter,
+      oldTransform: oldTransform,
+      scaleX,
+      scaleY,
+      groupPos,
+    });
 
     // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
@@ -474,6 +496,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       x: p.x - newCenter.x,
       y: p.y - newCenter.y,
     }));
+    
+    console.log('[ROOM HANDLER] Resize calculations:', {
+      newWorldPoints: newWorldPoints,
+      newCenter: newCenter,
+      newLocalPolygon: newLocalPolygon,
+    });
 
     // 5. Update RoomEntity polygon và center
     // Kiểm tra format của RoomEntity trước khi resize
@@ -489,12 +517,44 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     };
     console.log('[ROOM HANDLER] Before resize - RoomEntity format:', beforeResizeFormat);
     
-    // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
-    const newWorldPolygon = newLocalPolygon.map(p => ({
-      x: p.x + newCenter.x,
-      y: p.y + newCenter.y
-    }));
-    room.setPolygon(newWorldPolygon, true); // preserveTransform = true để giữ nguyên transform
+    // Lưu polygon ở local coordinates (relative to center)
+    // Điều này đảm bảo polygon luôn ở local space, transform sẽ đưa nó về world space
+    room.setPolygon(newLocalPolygon, true); // preserveTransform = true để giữ nguyên transform
+    
+    // Cập nhật transform để đưa center về đúng vị trí trong world coordinates
+    // Giữ nguyên rotation và scale, chỉ cập nhật translation
+    if (room.transform) {
+      const currentTransform = room.transform;
+      const newTransform = new THREE.Matrix4().copy(currentTransform);
+      // Cập nhật translation để đưa center về đúng vị trí
+      newTransform.setPosition(newCenter.x, 0, newCenter.y); // X, Y (Z trong 3D = Y trong 2D)
+      room.transform = newTransform;
+      
+      // Cập nhật referenceOriginTransform nếu có
+      if (room.attributes?.referenceOriginTransform) {
+        const refTransform = new THREE.Matrix4();
+        refTransform.setPosition(newCenter.x, 0, newCenter.y);
+        const referenceOriginTransform = new Array(16);
+        refTransform.toArray(referenceOriginTransform);
+        room.attributes.referenceOriginTransform = referenceOriginTransform;
+      }
+      
+      console.log('[ROOM HANDLER] Updated transform after resize:', {
+        oldTranslation: { x: currentTransform.elements[12], y: currentTransform.elements[14] },
+        newTranslation: { x: newCenter.x, y: newCenter.y },
+        expectedCenter: newCenter,
+        newTransformArray: room.transform.toArray(),
+      });
+    }
+    
+    // Center sẽ được tính lại trong createGroup() từ transformPoints (world coordinates)
+    // Không cần set center ở đây vì createGroup() sẽ tính đúng sau khi apply transform
+    
+    console.log('[ROOM HANDLER] After setPolygon and transform update:', {
+      roomPolygon: room.polygon,
+      roomCenter: room.center,
+      roomTransform: room.transform ? room.transform.toArray() : null,
+    });
     
     // Tính lại walls từ polygon mới
     room.addExternalWalls();
@@ -526,6 +586,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     // 6. Reset Visuals & Update chỉ room đã resize, không vẽ lại tất cả
+    // Tạm thời remove transformend listener để tránh trigger khi reset scale/position
+    konvaGroup.off('transformend');
+    
     // Đảm bảo id của group luôn là identifier
     konvaGroup.id(room.identifier);
     konvaGroup.name(`${room.identifier}_room_group`);
@@ -542,6 +605,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.render(this.scale);
 
     // Thêm lại event handlers sau khi render lại (vì destroyChildren có thể xóa listeners)
+    // Điều này sẽ add lại transformend listener
     this.setupRoomEventHandlers(konvaGroup, room);
 
     // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
@@ -561,6 +625,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       newCenter: { x: newCenter.x, y: newCenter.y },
       newTransform: room.transform ? room.transform.toArray() : [],
     };
+
+    // Bỏ đánh dấu room đang được update TRƯỚC KHI emit event
+    // Điều này cho phép các handler khác xử lý event mà không bị block
+    this.roomsBeingUpdated.delete(room.identifier);
+    
+    console.log('[ROOM HANDLER] Resize completed, removed from updating set');
 
     this.eventBus?.emit('room-resized', payload);
   }

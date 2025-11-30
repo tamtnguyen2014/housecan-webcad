@@ -231,6 +231,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.group?.add(roomShape);
     this.drawWalls();
 
+    // Luôn tính center từ transformPoints (world coordinates sau khi apply transform)
+    // Điều này đảm bảo center luôn khớp với polygon đã được transform
+    // Transform đã được cập nhật đúng trong handleRoomResizeEnd, nên center này sẽ đúng
     this.center = MathUtils.calculateCenter(transformPoints);
     const area =
       this.areaSquareMeters ||
