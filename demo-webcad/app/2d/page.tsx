@@ -14,6 +14,11 @@ import {
   ZoomOut,
   Undo,
   Redo,
+  Bold,
+  Italic,
+  Type,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import * as THREE from 'three';
@@ -306,9 +311,6 @@ const Page2D = () => {
       // Update floor plan state if needed
     };
   
-    const handleShapeSelectionChanged = (payload: any) => {
-      console.log('Shape selection changed:', payload);
-    };
     
     // Add by Long - Shape context menu handler
     const handleShapeContextMenu = (payload: { 
@@ -317,10 +319,6 @@ const Page2D = () => {
       top: number; 
       left: number 
     }) => {
-      console.log('[SHAPE] Shape context menu:', {
-        shapeId: payload.shapeId,
-        data: payload.shapeData,
-      });
 
       setSelectedElementId(payload.shapeId);
       setSelectedElementType('shape');
@@ -1491,7 +1489,6 @@ const Page2D = () => {
     eventBus.on('room-rotated', handleRoomRotated);
     // Add by Long
     eventBus.on('shape-created', handleShapeCreated);
-    eventBus.on('shape-selection-changed', handleShapeSelectionChanged);
     // End add
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
@@ -1688,7 +1685,6 @@ const Page2D = () => {
       eventBus.off('stair-rotate', handleStairRotated);
       // Add by Long
       eventBus.off('shape-created', handleShapeCreated);
-      eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
       eventBus.off('shape-context-menu', handleShapeContextMenu);
       eventBus.off('shape-update-property', handleShapeUpdateProperty);
       eventBus.off('shape-transformed', handleShapeTransformed);
@@ -2338,8 +2334,244 @@ const Page2D = () => {
               </button>
             </div>
           )}
+          {/* TextBox Context Menu: Special menu for text with font, size, bold, italic */}
+          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && shapeCtxMenu.shapeData.type === 'text' && (
+            <div
+              className='absolute z-[60] min-w-[320px] rounded-lg bg-white shadow-xl border border-gray-200 overflow-hidden'
+              style={{ top: shapeCtxMenu.y, left: shapeCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className='px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200'>
+                <div className='flex items-center gap-2'>
+                  <Type className='w-4 h-4 text-blue-600' />
+                  <h3 className='text-sm font-semibold text-gray-800'>Text Formatting</h3>
+                </div>
+                <p className='text-xs text-gray-500 mt-1'>Customize font style and appearance</p>
+              </div>
+
+              <div className='p-4 space-y-4'>
+                {/* Font Family */}
+                <div>
+                  <label className='block text-xs font-medium text-gray-700 mb-2'>
+                    Font Family
+                  </label>
+                  <select
+                    value={shapeCtxMenu.shapeData.fontFamily || 'Arial'}
+                    onChange={(e) => {
+                      const currentFloorPlan = floorPlanRef.current;
+                      if (!currentFloorPlan || !viewerRef.current) return;
+                      
+                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      if (shape && shape.type === 'text') {
+                        shape.fontFamily = e.target.value;
+                        viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                          fontFamily: shape.fontFamily
+                        });
+                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontFamily: shape.fontFamily } }));
+                      }
+                    }}
+                    className='w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white'
+                  >
+                    <option value='Arial'>Arial</option>
+                    <option value='Helvetica'>Helvetica</option>
+                    <option value='Times New Roman'>Times New Roman</option>
+                    <option value='Courier New'>Courier New</option>
+                    <option value='Verdana'>Verdana</option>
+                    <option value='Georgia'>Georgia</option>
+                    <option value='Palatino'>Palatino</option>
+                    <option value='Garamond'>Garamond</option>
+                    <option value='Comic Sans MS'>Comic Sans MS</option>
+                    <option value='Trebuchet MS'>Trebuchet MS</option>
+                    <option value='Impact'>Impact</option>
+                  </select>
+                </div>
+
+                {/* Font Size */}
+                <div>
+                  <label className='block text-xs font-medium text-gray-700 mb-2'>
+                    Font Size: <span className='text-blue-600 font-semibold'>{shapeCtxMenu.shapeData.fontSize || 16}px</span>
+                  </label>
+                  <div className='flex items-center gap-3'>
+                    <button
+                      onClick={() => {
+                        const currentFloorPlan = floorPlanRef.current;
+                        if (!currentFloorPlan || !viewerRef.current) return;
+                        
+                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                        if (shape && shape.type === 'text') {
+                          const newSize = Math.max(8, (shape.fontSize || 16) - 2);
+                          shape.fontSize = newSize;
+                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                            fontSize: newSize
+                          });
+                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
+                        }
+                      }}
+                      className='p-2 rounded-md border border-gray-300 hover:bg-gray-50 active:bg-gray-100 transition-colors'
+                      title='Decrease font size'
+                    >
+                      <Minus className='w-4 h-4 text-gray-600' />
+                    </button>
+                    <input
+                      type='range'
+                      min='8'
+                      max='72'
+                      step='1'
+                      value={shapeCtxMenu.shapeData.fontSize || 16}
+                      onChange={(e) => {
+                        const currentFloorPlan = floorPlanRef.current;
+                        if (!currentFloorPlan || !viewerRef.current) return;
+                        
+                        const newSize = parseInt(e.target.value);
+                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                        if (shape && shape.type === 'text') {
+                          shape.fontSize = newSize;
+                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                            fontSize: newSize
+                          });
+                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
+                        }
+                      }}
+                      className='flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600'
+                    />
+                    <button
+                      onClick={() => {
+                        const currentFloorPlan = floorPlanRef.current;
+                        if (!currentFloorPlan || !viewerRef.current) return;
+                        
+                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                        if (shape && shape.type === 'text') {
+                          const newSize = Math.min(72, (shape.fontSize || 16) + 2);
+                          shape.fontSize = newSize;
+                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                            fontSize: newSize
+                          });
+                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
+                        }
+                      }}
+                      className='p-2 rounded-md border border-gray-300 hover:bg-gray-50 active:bg-gray-100 transition-colors'
+                      title='Increase font size'
+                    >
+                      <Plus className='w-4 h-4 text-gray-600' />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Font Style Buttons */}
+                <div>
+                  <label className='block text-xs font-medium text-gray-700 mb-2'>
+                    Font Style
+                  </label>
+                  <div className='flex items-center gap-2'>
+                    <button
+                      onClick={() => {
+                        const currentFloorPlan = floorPlanRef.current;
+                        if (!currentFloorPlan || !viewerRef.current) return;
+                        
+                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                        if (shape && shape.type === 'text') {
+                          const currentStyle = shape.fontStyle || 'normal';
+                          const isBold = currentStyle.includes('bold');
+                          const isItalic = currentStyle.includes('italic');
+                          
+                          let newStyle = '';
+                          if (isItalic) {
+                            newStyle = isBold ? 'italic' : 'bold italic';
+                          } else {
+                            newStyle = isBold ? 'normal' : 'bold';
+                          }
+                          
+                          shape.fontStyle = newStyle;
+                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                            fontStyle: newStyle
+                          });
+                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontStyle: newStyle } }));
+                        }
+                      }}
+                      className={cn(
+                        'flex-1 px-4 py-2.5 rounded-md border-2 transition-all flex items-center justify-center gap-2',
+                        (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('bold')
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+                          : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:bg-blue-50'
+                      )}
+                    >
+                      <Bold className='w-4 h-4' />
+                      <span className='text-sm font-medium'>Bold</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const currentFloorPlan = floorPlanRef.current;
+                        if (!currentFloorPlan || !viewerRef.current) return;
+                        
+                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                        if (shape && shape.type === 'text') {
+                          const currentStyle = shape.fontStyle || 'normal';
+                          const isBold = currentStyle.includes('bold');
+                          const isItalic = currentStyle.includes('italic');
+                          
+                          let newStyle = '';
+                          if (isBold) {
+                            newStyle = isItalic ? 'bold' : 'bold italic';
+                          } else {
+                            newStyle = isItalic ? 'normal' : 'italic';
+                          }
+                          
+                          shape.fontStyle = newStyle;
+                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
+                            fontStyle: newStyle
+                          });
+                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontStyle: newStyle } }));
+                        }
+                      }}
+                      className={cn(
+                        'flex-1 px-4 py-2.5 rounded-md border-2 transition-all flex items-center justify-center gap-2',
+                        (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('italic')
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+                          : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:bg-blue-50'
+                      )}
+                    >
+                      <Italic className='w-4 h-4' />
+                      <span className='text-sm font-medium'>Italic</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preview */}
+                <div className='pt-3 border-t border-gray-200'>
+                  <label className='block text-xs font-medium text-gray-700 mb-2'>
+                    Preview
+                  </label>
+                  <div className='p-3 bg-gray-50 rounded-md border border-gray-200'>
+                    <div
+                      style={{
+                        fontFamily: shapeCtxMenu.shapeData.fontFamily || 'Arial',
+                        fontSize: `${shapeCtxMenu.shapeData.fontSize || 16}px`,
+                        fontStyle: (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('italic') ? 'italic' : 'normal',
+                        fontWeight: (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('bold') ? 'bold' : 'normal',
+                      }}
+                      className='text-gray-800'
+                    >
+                      {shapeCtxMenu.shapeData.text || 'Sample Text'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className='px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end'>
+                <button
+                  onClick={() => setShapeCtxMenu((s) => ({ ...s, visible: false }))}
+                  className='px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors'
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Shape Context Menu: Settings for fill, stroke color, fill color, stroke width */}
-          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && (
+          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && shapeCtxMenu.shapeData.type !== 'text' && (
             <div
               className='absolute z-[60] min-w-[280px] rounded-md bg-white shadow-lg border border-gray-200 p-3'
               style={{ top: shapeCtxMenu.y, left: shapeCtxMenu.x }}
