@@ -700,6 +700,22 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     return Number.isFinite(areaSquareMeters) ? areaSquareMeters : 0;
   }
 
+  private _calculatePolygonCenter(polygon: Point[]): Point {
+    if (polygon.length === 0) {
+      return { x: 0, y: 0 };
+    }
+    let sumX = 0;
+    let sumY = 0;
+    for (const point of polygon) {
+      sumX += point.x;
+      sumY += point.y;
+    }
+    return {
+      x: sumX / polygon.length,
+      y: sumY / polygon.length,
+    };
+  }
+
   private _updateRoomArea(room: RoomData): void {
     const area = this._calculateAreaSquareMetersFromPolygon(room.polygon);
     room.areaSquareMeters = area;
@@ -839,6 +855,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this._destroyTransformer();
     if (this.selectedIds.size === 1) {
       const roomId = this.selectedIds.values().next().value;
+      
+      // Ngăn chặn update transformer nếu room đang được resize
+      if (roomId && this.roomsBeingResized.has(roomId)) {
+        console.log('[ROOM TRANSFORMER] Room is being resized, skipping transformer update:', roomId);
+        return;
+      }
+      
       console.log('[ROOM TRANSFORMER] Looking for room group with id:', roomId);
 
       // Kiểm tra xem room có phải là RoomEntity (flow mới) không
@@ -892,7 +915,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           borderStroke: '#00D9FF', // Màu xanh cho border
           borderStrokeWidth: 2,
           rotateEnabled: false,
-          centeredScaling: false,
+          centeredScaling: true, // Scale từ tâm để giữ nguyên vị trí center
           resizeEnabled: true, // Đảm bảo resize được bật
           // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
           enabledAnchors: [
@@ -1012,6 +1035,8 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const oldRoomTransform = [...roomData.transform];
 
     // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
+    // Với centeredScaling: true, group position là tâm của scale
+    // Các điểm local được scale từ (0,0) - tâm của group
     const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return;
     const shapePoints = roomShape.points();
@@ -1020,42 +1045,42 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-      // Bake the Konva transform to get absolute World Coordinates
-      const worldX = localX * scaleX + groupPos.x;
-      const worldY = localY * scaleY + groupPos.y;
+      // Với centeredScaling: true, scale từ tâm (0,0) của group
+      // World position = group position + (local point * scale)
+      const worldX = groupPos.x + localX * scaleX;
+      const worldY = groupPos.y + localY * scaleY;
       newWorldPoints.push({ x: worldX, y: worldY });
     }
 
-    // 3. Calculate New Room Center & Transform (Standard Logic)
+    // 3. Calculate New Room Center & Transform
+    // Với centeredScaling: true, group position là tâm scale của Konva
+    // Nhưng center của room phải tính từ polygon world mới (centroid hoặc bbox center)
     const originalWorldPoints = this._applyTransform(
       roomData.polygon,
       oldRoomTransform
     );
-    const originalWorldBbox = this._getPolygonBbox(originalWorldPoints);
-    const originalWorldCenter = {
-      x: originalWorldBbox.x + originalWorldBbox.width / 2,
-      y: originalWorldBbox.y + originalWorldBbox.height / 2,
+    
+    // Tính center world mới từ polygon world mới (sử dụng centroid)
+    const newWorldCenter = this._calculatePolygonCenter(newWorldPoints);
+    
+    // Tính center world cũ từ transform
+    const oldWorldCenter = {
+      x: oldRoomTransform[12],
+      y: -oldRoomTransform[14], // Invert Y
     };
 
-    const newWorldBbox = this._getPolygonBbox(newWorldPoints);
-    const newWorldCenter = {
-      x: newWorldBbox.x + newWorldBbox.width / 2,
-      y: newWorldBbox.y + newWorldBbox.height / 2,
-    };
-
-    const worldCenterDelta = {
-      x: newWorldCenter.x - originalWorldCenter.x,
-      y: newWorldCenter.y - originalWorldCenter.y,
-    };
-
+    // Cập nhật transform với center mới
     const newTransform = [...oldRoomTransform];
-    newTransform[12] += worldCenterDelta.x;
-    newTransform[14] -= worldCenterDelta.y;
+    newTransform[12] = newWorldCenter.x;
+    newTransform[14] = -newWorldCenter.y; // Invert Y for Z-axis
 
     // 4. Update Polygon (Localize using new Transform)
-    const newLocalPolygon: Point[] = newWorldPoints.map((p) =>
-      this._applyInverseTransform(p, newTransform)
-    );
+    // Polygon local mới = (world points - world center)
+    // Vì scale từ tâm, cần tính lại polygon local dựa trên center mới
+    const newLocalPolygon: Point[] = newWorldPoints.map((p) => ({
+      x: p.x - newWorldCenter.x,
+      y: p.y - newWorldCenter.y,
+    }));
 
     // 5. Update Walls từ polygon mới để đảm bảo khớp với polygon
     // Tạo lại walls từ polygon mới thay vì chỉ scale/translate
@@ -1182,39 +1207,51 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomData.polygon
     );
 
-    // 7. Reset Visuals & Redraw chỉ room đã resize, không vẽ lại tất cả để tránh tạo room mới
+    // 7. Reset Visuals & Redraw room đã resize với transform mới
+    // VẤN ĐỀ: Polygon được vẽ với world coordinates (đã transform qua _applyTransform),
+    // còn walls được vẽ với local coordinates. Khi resize, cả hai đều được cập nhật với
+    // local coordinates mới, nhưng cần đảm bảo chúng được vẽ lại với transform mới và khớp nhau.
+    // GIẢI PHÁP: Vẽ lại toàn bộ room để đảm bảo polygon và walls đều được vẽ với transform mới.
     konvaGroup.scaleX(1);
     konvaGroup.scaleY(1);
     konvaGroup.position({ x: 0, y: 0 });
 
-    // Chỉ cập nhật room đã resize thay vì vẽ lại tất cả
-    // Sử dụng lại biến roomShape đã được định nghĩa ở dòng 865
-    if (roomShape) {
-      // Cập nhật points của room shape với polygon mới
-      const newPoints: number[] = [];
-      newLocalPolygon.forEach((p) => {
-        newPoints.push(p.x, p.y);
-      });
-      roomShape.points(newPoints);
-
-      // Cập nhật walls trong group nếu có
-      roomData.walls?.forEach((wall, index) => {
-        const wallLine = konvaGroup.findOne(
-          `.wall-line-${index}`
-        ) as Konva.Line;
-        if (wallLine && wall.startPoint && wall.endPoint) {
-          wallLine.points([
-            wall.startPoint.x,
-            wall.startPoint.y,
-            wall.endPoint.x,
-            wall.endPoint.y,
-          ]);
+    // Lưu lại trạng thái selection trước khi vẽ lại
+    const wasSelected = this.selectedIds.has(roomId);
+    
+    // Tạm thời remove transformend listener để tránh trigger khi vẽ lại
+    konvaGroup.off('transformend');
+    
+    // Bỏ đánh dấu room đang được resize TRƯỚC KHI destroy
+    // Điều này cho phép transformer được update mà không trigger lại resize
+    this.roomsBeingResized.delete(roomId);
+    
+    // Xóa room group cũ và vẽ lại với dữ liệu mới
+    // Việc vẽ lại đảm bảo polygon và walls đều được transform đúng và khớp nhau
+    konvaGroup.destroy();
+    this.drawSingleRoom(roomData);
+    
+    // Khôi phục selection, transformer và rotation control nếu cần
+    if (wasSelected) {
+      this.selectedIds.add(roomId);
+      this._applyHighlight(roomId);
+      
+      // Đợi room group được vẽ xong trước khi update transformer và rotation control
+      // Sử dụng requestAnimationFrame để đảm bảo DOM đã được update
+      requestAnimationFrame(() => {
+        // Update transformer với bounding box mới của room đã resize
+        this._updateTransformer();
+        
+        // Cập nhật rotation control position với kích thước và vị trí mới
+        this.updateRotationControlPosition(roomId);
+        
+        // Force update layer để đảm bảo transformer và rotation control được vẽ đúng
+        const layer = this.konvaGroup.getLayer();
+        if (layer) {
+          layer.batchDraw();
         }
       });
     }
-
-    // Chỉ batchDraw layer, không vẽ lại tất cả
-    this.konvaGroup.getLayer()?.batchDraw();
 
     // 8. Emit Events
     const payload: RoomResizedPayload = {
@@ -1234,19 +1271,6 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         roomData.center,
         roomData.transform
       );
-    }
-    
-    // Bỏ đánh dấu room đang được resize TRƯỚC KHI update transformer
-    // Điều này cho phép transformer được update mà không trigger lại resize
-    this.roomsBeingResized.delete(roomId);
-    
-    // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
-    // Làm sau khi bỏ đánh dấu để tránh vòng lặp
-    if (this.selectedIds.has(roomId)) {
-      // Tạm thời remove transformend listener để tránh trigger khi update transformer
-      konvaGroup.off('transformend');
-      this._updateTransformer();
-      // Listener sẽ được add lại trong _updateTransformer
     }
   }
 

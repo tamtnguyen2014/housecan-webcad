@@ -272,25 +272,28 @@ const Page2D = () => {
       }
       
       // Cập nhật geometry trong FloorPlan model
-      const updated = currentFloorPlan.updateRoomGeometry(
-        payload.roomId,
-        payload.newPolygon,
-        payload.newCenter,
-        payload.newTransform
-      );
-      
-      if (updated) {
-        console.log('[ROOM RESIZE] FloorPlan model updated successfully, no reload');
-        // Không reload, chỉ cập nhật model để dữ liệu được lưu đúng
-        // Room đã được cập nhật trực tiếp trong RoomRenderer/RoomHandler
-      } else {
-        console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
-      }
-      
-      // Remove khỏi set sau khi xử lý xong
-      setTimeout(() => {
+      // Chỉ update nếu room chưa được update (tránh gọi nhiều lần)
+      try {
+        const updated = currentFloorPlan.updateRoomGeometry(
+          payload.roomId,
+          payload.newPolygon,
+          payload.newCenter,
+          payload.newTransform
+        );
+        
+        if (updated) {
+          console.log('[ROOM RESIZE] FloorPlan model updated successfully, no reload');
+          // Không reload, chỉ cập nhật model để dữ liệu được lưu đúng
+          // Room đã được cập nhật trực tiếp trong RoomRenderer/RoomHandler
+        } else {
+          console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
+        }
+      } catch (error) {
+        console.error('[ROOM RESIZE] Error updating FloorPlan model:', error);
+      } finally {
+        // Remove khỏi set sau khi xử lý xong (ngay lập tức, không cần setTimeout)
         resizingRooms.current.delete(payload.roomId);
-      }, 100);
+      }
     };
     
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
