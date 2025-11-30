@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Point } from '../../types';
 import { DragConfig } from '../drawing/DragDrawingHelper';
 import { PointConfig } from '../drawing/PointDrawingHelper';
-// ✅ Flow mới: Imports cho RoomHandler và RoomEntity
+// Flow mới: Imports cho RoomHandler và RoomEntity
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 import { RoomItem, Category } from '../../../Services';
 import { Point2D } from '../../../Optiframe/Utils/MathUtils';
@@ -43,8 +43,8 @@ const DEFAULT_CONFIG: RoomDrawConfig = {
 export interface CreatedRoomPayload {
   mode: DrawMode;
   polygon: Point[];
-  rawRoomData: any; // ⚠️ Flow cũ (bắt buộc để backward compatibility)
-  roomEntity?: RoomEntity; // ✅ Flow mới (optional, ưu tiên nếu có)
+  rawRoomData: any; // Flow cũ (bắt buộc để backward compatibility)
+  roomEntity?: RoomEntity; // Flow mới (optional, ưu tiên nếu có)
 }
 
 export class RoomDrawHelper {
@@ -625,20 +625,20 @@ export function createDragRoomConfig(
       ) {
         const roomItem = roomItemOrType as RoomItem;
         console.log(
-          '[✅ FLOW MỚI] Creating RoomEntity from roomItem:',
+          '[FLOW MỚI] Creating RoomEntity from roomItem:',
           roomItem
         );
         const roomHandler = RoomHandler.getInstance();
         const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
         roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
-        console.log('[✅ FLOW MỚI] RoomEntity created:', {
+        console.log('[FLOW MỚI] RoomEntity created:', {
           identifier: roomEntity.identifier,
           name: roomEntity.name,
           polygon: roomEntity.polygon,
           area: roomEntity.areaSquareMeters,
         });
       } else {
-        console.log('[⚠️ FLOW CŨ] No roomItem provided, using roomType only');
+        console.log('[FLOW CŨ] No roomItem provided, using roomType only');
       }
 
       // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)

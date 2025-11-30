@@ -434,7 +434,6 @@ export class FloorPlanViewer {
     }
     // End add
 
-
     // Khởi tạo WallRenderer nếu chưa có và có walls trong data
     if (this.data.walls && this.data.walls.length > 0) {
       // console.log('FloorPlanViewer: Có walls trong data, khởi tạo WallRenderer');
@@ -917,7 +916,7 @@ export class FloorPlanViewer {
     if (this.furnitureRenderer) {
       (this.furnitureRenderer as any).floorPlan = floorPlan;
       console.log(
-        '🛋️ [FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
+        '[FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
         (this.furnitureRenderer as any).floorPlan
       );
     }
@@ -1045,6 +1044,12 @@ export class FloorPlanViewer {
       '[FACILITY] FloorPlanViewer: Enable Facility drawing mode',
       facilityItem
     );
+    
+    // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
+    if (this.furnitureRenderer) {
+      this.furnitureRenderer.saveAllRotations();
+    }
+    
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1370,7 +1375,7 @@ export class FloorPlanViewer {
       const flattenedData =
         currentFloorPlan.getFlattenedActiveElementsForViewer();
 
-      console.log('🔄 Flattened data after deletion:', {
+      console.log('[FLOORPLAN] Flattened data after deletion:', {
         openingsCount: flattenedData.openings?.length,
         doorsCount: flattenedData.doors?.length,
       });
@@ -1596,6 +1601,13 @@ export class FloorPlanViewer {
    */
   getRoomsGroup(): Konva.Group {
     return this.groups.rooms;
+  }
+
+  /**
+   * Get RoomRenderer instance
+   */
+  getRoomRenderer(): RoomRenderer | null {
+    return this.roomRenderer;
   }
 
   /**

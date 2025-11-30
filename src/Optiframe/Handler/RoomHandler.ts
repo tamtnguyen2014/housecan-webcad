@@ -1,6 +1,7 @@
 // src/Optiframe/Handler/RoomHandler.ts
 import { EntityHandler } from './EntityHandler';
 import { RoomEntity } from '../Entity/RoomEntity';
+import { WallEntity } from '../Entity/WallEntity';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { Point2D, MathUtils } from '../Utils/MathUtils';
@@ -54,6 +55,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private currentSnapValue: string = '1';
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
   private roomContainers: Map<string, Konva.Group> = new Map();
+  private transformer: Konva.Transformer | null = null;
+  private selectedRoomId: string | null = null;
 
   /**
    * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
@@ -136,6 +139,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomContainerGroup = room.render(this.scale);
     if (roomContainerGroup) {
       console.log('add room container group to konva layer', roomContainerGroup);
+      
+      // Setup event handlers trong RoomHandler thay vì để RoomEntity tự setup
+      // Điều này đảm bảo handleRoomClick được gọi và transformer được hiển thị
+      this.setupRoomEventHandlers(roomContainerGroup, room);
+      
+      // Lưu container vào map để quản lý
+      this.roomContainers.set(room.identifier, roomContainerGroup);
+      
       this.konvaLayer?.add(roomContainerGroup);
     }
   }
@@ -168,6 +179,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
+
+  /**
+   * Add RoomEntity vào collection
+   */
+  addEntity(roomEntity: RoomEntity): void {
+    this.entities.add(roomEntity);
+  }
 
   /**
    * Tạo RoomEntity từ polygon khi vẽ
@@ -233,10 +251,130 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     e.cancelBubble = true;
+    
+    console.log('[ROOM HANDLER] handleRoomClick called for RoomEntity:', {
+      identifier: room.identifier,
+      name: room.name,
+      selectedRoomId: this.selectedRoomId,
+    });
+    
+    // Toggle selection
+    if (this.selectedRoomId === room.identifier) {
+      this.selectedRoomId = null;
+      this.destroyTransformer();
+      // Xóa rotation control khi deselect room
+      this.clearRotationControl(room.identifier);
+      console.log('[ROOM HANDLER] Room deselected');
+    } else {
+      this.selectedRoomId = room.identifier;
+      // Xóa rotation control cũ trước khi hiển thị transformer
+      this.clearRotationControl(room.identifier);
+      console.log('[ROOM HANDLER] Room selected, updating transformer');
+      this.updateTransformer(room);
+    }
+    
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
       room: room
     });
+  }
+
+  private clearRotationControl(roomId: string): void {
+    // Xóa rotation control nếu có
+    if (this.konvaLayer) {
+      const rotationControls = this.konvaLayer.find('.rotation-control-group');
+      rotationControls.forEach((control) => {
+        control.destroy();
+      });
+      this.konvaLayer.batchDraw();
+    }
+  }
+
+  private updateTransformer(room: RoomEntity): void {
+    this.destroyTransformer();
+    
+    if (!room.group) {
+      console.warn('[ROOM TRANSFORMER] Room group not found');
+      return;
+    }
+    
+    // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh)
+    // enabledAnchors: mảng các anchor names để hiển thị
+    // Mặc định Konva hiển thị tất cả handles, nhưng có thể set rõ ràng để đảm bảo
+    this.transformer = new Konva.Transformer({
+      nodes: [room.group],
+      keepRatio: false,
+      borderDash: [3, 3],
+      borderStroke: '#00D9FF',
+      borderStrokeWidth: 2,
+      rotateEnabled: false,
+      centeredScaling: false,
+      resizeEnabled: true,
+      // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
+      enabledAnchors: [
+        'top-left',     // Góc trên trái
+        'top-center',   // Cạnh trên
+        'top-right',    // Góc trên phải
+        'middle-right', // Cạnh phải
+        'bottom-right', // Góc dưới phải
+        'bottom-center',// Cạnh dưới
+        'bottom-left',  // Góc dưới trái
+        'middle-left',  // Cạnh trái
+      ],
+      anchorSize: 8,
+      anchorFill: '#00D9FF',
+      anchorStroke: '#FFFFFF',
+      anchorStrokeWidth: 2,
+    });
+    
+    // Thêm event handler cho resize end
+    room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
+      this.handleRoomResizeEnd(e, room);
+    });
+    
+    const layer = this.konvaLayer;
+    if (layer) {
+      layer.add(this.transformer);
+      
+      // Đảm bảo transformer được force update để hiển thị handles
+      this.transformer.forceUpdate();
+      
+      // Đảm bảo transformer ở trên cùng để hiển thị
+      this.transformer.moveToTop();
+      
+      layer.batchDraw();
+      
+      // Debug: Kiểm tra bounding box của room group và transformer
+      const box = room.group.getClientRect();
+      const transformerBox = this.transformer.getClientRect();
+      console.log('[ROOM TRANSFORMER] Transformer created and added to layer successfully', {
+        roomId: room.identifier,
+        groupBounds: {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+        },
+        transformerBounds: {
+          x: transformerBox.x,
+          y: transformerBox.y,
+          width: transformerBox.width,
+          height: transformerBox.height,
+        },
+        transformerNodes: this.transformer.nodes().length,
+        enabledAnchors: this.transformer.enabledAnchors(),
+        anchorSize: this.transformer.anchorSize(),
+      });
+    } else {
+      console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
+    }
+  }
+
+  private destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+    }
   }
 
   private handleRoomDragStart(
@@ -270,5 +408,173 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       top: e.evt.clientY,
       left: e.evt.clientX
     });
+  }
+
+  private handleRoomResizeEnd(
+    e: Konva.KonvaEventObject<Event>,
+    room: RoomEntity
+  ): void {
+    const konvaGroup = e.target as Konva.Group;
+    if (!konvaGroup || !room.group || konvaGroup !== room.group) {
+      return;
+    }
+
+    // 1. Capture Visual Transform Data
+    const scaleX = konvaGroup.scaleX();
+    const scaleY = konvaGroup.scaleY();
+    const groupPos = konvaGroup.position();
+    const oldPolygon = [...room.polygon];
+
+    // 2. Calculate NEW Polygon Points (Visual Bake for Polygon)
+    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+    if (!roomShape) return;
+    
+    const shapePoints = roomShape.points();
+    const newWorldPoints: Point2D[] = [];
+
+    for (let i = 0; i < shapePoints.length; i += 2) {
+      const localX = shapePoints[i];
+      const localY = shapePoints[i + 1];
+      // Bake the Konva transform to get absolute World Coordinates
+      const worldX = localX * scaleX + groupPos.x;
+      const worldY = localY * scaleY + groupPos.y;
+      newWorldPoints.push({ x: worldX, y: worldY });
+    }
+
+    // 3. Calculate New Room Center
+    const bbox = this.getPolygonBbox(newWorldPoints);
+    const newCenter = {
+      x: bbox.x + bbox.width / 2,
+      y: bbox.y + bbox.height / 2,
+    };
+
+    // 4. Convert world points to local coordinates (relative to room center)
+    const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => ({
+      x: p.x - newCenter.x,
+      y: p.y - newCenter.y,
+    }));
+
+    // 5. Update RoomEntity polygon và center
+    // Kiểm tra format của RoomEntity trước khi resize
+    const beforeResizeFormat = {
+      id: room.id,
+      identifier: room.identifier,
+      category: room.category,
+      name: room.name,
+      backgroundColor: room.backgroundColor,
+      wallColor: room.wallColor,
+      imagePath: room.imagePath,
+      attributes: { ...room.attributes },
+    };
+    console.log('[ROOM HANDLER] Before resize - RoomEntity format:', beforeResizeFormat);
+    
+    // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
+    room.setPolygon(newLocalPolygon.map(p => ({
+      x: p.x + newCenter.x,
+      y: p.y + newCenter.y
+    })), true); // preserveTransform = true để giữ nguyên transform
+    
+    // Kiểm tra format của RoomEntity sau khi resize
+    const afterResizeFormat = {
+      id: room.id,
+      identifier: room.identifier,
+      category: room.category,
+      name: room.name,
+      backgroundColor: room.backgroundColor,
+      wallColor: room.wallColor,
+      imagePath: room.imagePath,
+      attributes: { ...room.attributes },
+    };
+    console.log('[ROOM HANDLER] After resize - RoomEntity format:', afterResizeFormat);
+    
+    // So sánh để đảm bảo format không thay đổi
+    const formatPreserved = 
+      JSON.stringify(beforeResizeFormat) === JSON.stringify(afterResizeFormat);
+    
+    if (!formatPreserved) {
+      console.warn('[ROOM HANDLER] ⚠️ Format changed during resize!', {
+        before: beforeResizeFormat,
+        after: afterResizeFormat,
+      });
+    } else {
+      console.log('[ROOM HANDLER] ✅ Format preserved during resize');
+    }
+
+    // 6. Reset Visuals & Update chỉ room đã resize, không vẽ lại tất cả
+    // Đảm bảo id của group luôn là identifier
+    konvaGroup.id(room.identifier);
+    konvaGroup.name(`${room.identifier}_room_group`);
+    konvaGroup.scaleX(1);
+    konvaGroup.scaleY(1);
+    konvaGroup.position({ x: 0, y: 0 });
+
+    // Cập nhật room shape với polygon mới
+    if (roomShape) {
+      const newPoints: number[] = [];
+      newLocalPolygon.forEach((p) => {
+        newPoints.push(p.x, p.y);
+      });
+      roomShape.points(newPoints);
+    }
+
+    // Cập nhật walls trong group nếu có
+    // Lấy walls từ entities collection
+    const walls = room.entities.getTypes<WallEntity>(WallEntity) || [];
+    
+    walls.forEach((wall, index) => {
+      const wallLine = konvaGroup.findOne(`.${wall.identifier}_wall_line`) as Konva.Line;
+      if (wallLine && wall.startPoint && wall.endPoint) {
+        // Cập nhật points của wall line với tọa độ local mới
+        wallLine.points([
+          wall.startPoint.x - newCenter.x,
+          wall.startPoint.y - newCenter.y,
+          wall.endPoint.x - newCenter.x,
+          wall.endPoint.y - newCenter.y,
+        ]);
+      }
+    });
+
+    // Cập nhật transformer để đảm bảo nó vẫn attach vào group đã resize
+    if (this.selectedRoomId === room.identifier) {
+      this.updateTransformer(room);
+    }
+
+    // Chỉ batchDraw layer, không vẽ lại tất cả
+    this.konvaLayer?.batchDraw();
+
+    // 7. Emit Events
+    const payload = {
+      roomId: room.identifier,
+      newPolygon: room.polygon,
+      newCenter: newCenter,
+      newTransform: room.transform ? room.transform.toArray() : [],
+    };
+
+    this.eventBus?.emit('room-resized', payload);
+  }
+
+  private getPolygonBbox(points: Point2D[]): { x: number; y: number; width: number; height: number } {
+    if (points.length === 0) {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+
+    let minX = points[0].x;
+    let minY = points[0].y;
+    let maxX = points[0].x;
+    let maxY = points[0].y;
+
+    for (const point of points) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
   }
 }

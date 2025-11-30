@@ -20,18 +20,21 @@ import { MathUtils } from '../../utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
+import { RoomItem, getLocalImageUrl } from '../../../Services';
 // Add by Long
 import { ShapeData } from '../../types/ShapeData';
 // End add
-// ✅ Flow mới: Entities collection
+// Flow mới: Entities collection
 import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
 import { IEntity } from '../../../Optiframe/Interfaces/IEntity';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 import { type FurnitureData } from '../../types/Data';
+import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+
 export class FloorPlan {
-  rooms: Room[]; // ⚠️ Flow cũ (giữ để backward compatibility)
-  // ✅ Flow mới: Collection chung cho TẤT CẢ entities
+  rooms: Room[]; // Flow cũ (giữ để backward compatibility)
+  // Flow mới: Collection chung cho TẤT CẢ entities
   entities: EntityCollection<IEntity>;
   openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
   stairs: StairElement[]; // Stairs
@@ -45,7 +48,7 @@ export class FloorPlan {
   eventBus: EventBus;
   constructor() {
     this.rooms = [];
-    this.entities = new EntityCollection<IEntity>(); // ✅ Initialize entities collection
+    this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
     this.openings = [];
     this.stairs = [];
     this.bims = [];
@@ -292,7 +295,14 @@ export class FloorPlan {
   }
 
   getRoomById(roomId: string): Room | undefined {
-    return this.rooms.find((r) => r.id === roomId);
+    // Tìm bằng id hoặc identifier
+    return this.rooms.find(
+      (r) =>
+        r.id === roomId ||
+        r.identifier === roomId ||
+        (r as any).identifier === roomId ||
+        (r as any).id === roomId
+    );
   }
 
   /**
@@ -641,6 +651,8 @@ export class FloorPlan {
       if (opening.name) {
         (architecturalElement as any).name = opening.name;
       }
+      // Thêm trường rotate để lưu góc quay ban đầu, mặc định = 0
+      (architecturalElement as any).rotate = opening.rotate ?? 0;
       if (opening._rawDimensions) {
         (architecturalElement as any)._rawDimensions = opening._rawDimensions;
       }
@@ -702,13 +714,14 @@ export class FloorPlan {
       spec_master_id:stair.spec_master_id
     };
     const stairElement = new StairElement(elementData);
-    // giữ lại các thuộc tính bổ sung (width/height, transform,…)
+    // giữ lại các thuộc tính bổ sung (width/height, transform, rotate,…)
     Object.assign(stairElement, {
       width: stair.width,
       height: stair.height,
       depth: stair.depth,
       transform: stairElement.transform ?? elementData.transform,
       roomId: stair.roomId ?? null,
+      rotate: stair.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
     this.stairs.push(stairElement);
     // End Add 09/11/2025
@@ -787,13 +800,14 @@ export class FloorPlan {
       spec_master_id:pillar.spec_master_id
     };
     const pillarElement = new ArchitecturalElement(elementData);
-    // Preserve additional properties (width/height/size, transform, etc.)
+    // Preserve additional properties (width/height/size, transform, rotate, etc.)
     Object.assign(pillarElement, {
       width: pillar.width || pillar.size || 100,
       height: pillar.height || pillar.size || 100,
       size: pillar.size || pillar.width || pillar.height || 100,
       transform: pillarElement.transform ?? elementData.transform,
       imagePath: pillar.imagePath,
+      rotate: pillar.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
     this.pillars.push(pillarElement);
   }
@@ -835,13 +849,14 @@ export class FloorPlan {
       spec_master_id:wall.spec_master_id
     };
     const wallElement = new ArchitecturalElement(elementData);
-    // Preserve additional properties (width/height, transform, etc.)
+    // Preserve additional properties (width/height, transform, rotate, etc.)
     Object.assign(wallElement, {
       width: wall.width,
       height: wall.height,
       thickness: wall.thickness || 10,
       transform: wallElement.transform ?? elementData.transform,
       imagePath: wall.imagePath,
+      rotate: wall.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
     });
     this.walls.push(wallElement);
   }
@@ -859,6 +874,7 @@ export class FloorPlan {
       furniture: [], // Furniture from floor plan (stairs, etc.)
       rooms: [], // To pass room polygons to the new RoomRenderer
     };
+    console.log('[FLOORPLAN] Flattened data:', flattenedData);
     this.rooms.forEach((room) => {
       if (room.status === 'active' || room.status === 'cancelled') {
         room.walls.forEach((w: ArchitecturalElement) => {
@@ -949,7 +965,7 @@ export class FloorPlan {
         }
 
         flattenedData.rooms.push({
-          identifier: room.id, // UUID identifier for the room instance
+          identifier: room.identifier || room.id, // Use original identifier if available, otherwise use UUID
           name: room.name,
           key: room.key, // Include room key for color mapping
           id: room.menuId, // ID from menu JSON (e.g., '10017' from room_menu.json)
@@ -973,24 +989,112 @@ export class FloorPlan {
     });
     // Add furniture (stairs, bims, pillars) to flattened data
     this.stairs.forEach((stair) => {
+      console.log('[FLOORPLAN] Flattening stair:', stair);
+      // Kiểm tra xem stair.width và stair.height đang ở đơn vị nào
+      // - Nếu giá trị < 10: có thể là meters → convert sang pixels (nhân với 100)
+      // - Nếu giá trị >= 100: có thể đã là pixels → giữ nguyên
+      // - Nếu giá trị từ 10-100: cần kiểm tra context (thường là pixels nếu từ renderer)
+      const widthValue = (stair as any).width;
+      const heightValue = (stair as any).height;
+      
+      // Nếu giá trị < 10, coi như meters và convert sang pixels
+      // Nếu giá trị >= 100, coi như đã là pixels và giữ nguyên
+      // Nếu giá trị từ 10-100, kiểm tra: nếu có dấu thập phân thì là meters, không thì là pixels
+      const widthInPixels = widthValue !== undefined && widthValue !== null
+        ? (widthValue < 10 ? widthValue * 100 : widthValue)
+        : undefined;
+      const heightInPixels = heightValue !== undefined && heightValue !== null
+        ? (heightValue < 10 ? heightValue * 100 : heightValue)
+        : undefined;
+      
+      console.log('[FLOORPLAN] Stair width/height conversion:', {
+        identifier: stair.identifier,
+        originalWidth: widthValue,
+        originalHeight: heightValue,
+        convertedWidth: widthInPixels,
+        convertedHeight: heightInPixels,
+      });
+      
+      // Lấy rotate từ transform matrix (source of truth) hoặc từ rotateAngle/rotate property
+      let rotateValue = 0;
+      
+      // Ưu tiên tính từ transform matrix vì nó luôn sync với rotation thực tế
+      if (stair.transform && stair.transform.elements) {
+        const e8 = stair.transform.elements[8];
+        const e10 = stair.transform.elements[10];
+        const rotationRad = Math.atan2(e8, e10);
+        rotateValue = (rotationRad * 180) / Math.PI;
+        
+        // Normalize góc về range -180 đến 180
+        rotateValue = ((rotateValue % 360) + 540) % 360 - 180;
+        
+        console.log(`[FLOORPLAN] Flattening stair ${stair.identifier}: calculated from transform = ${rotateValue}°`, {
+          e8: e8.toFixed(4),
+          e10: e10.toFixed(4),
+          rotationRad: rotationRad.toFixed(4),
+          rotateValue: rotateValue.toFixed(2),
+          transformElements: {
+            e0: stair.transform.elements[0].toFixed(4),
+            e1: stair.transform.elements[1].toFixed(4),
+            e2: stair.transform.elements[2].toFixed(4),
+            e4: stair.transform.elements[4].toFixed(4),
+            e5: stair.transform.elements[5].toFixed(4),
+            e6: stair.transform.elements[6].toFixed(4),
+            e8: e8.toFixed(4),
+            e9: stair.transform.elements[9].toFixed(4),
+            e10: e10.toFixed(4),
+            e12: stair.transform.elements[12].toFixed(4),
+            e13: stair.transform.elements[13].toFixed(4),
+            e14: stair.transform.elements[14].toFixed(4),
+          },
+        });
+        
+        // Đồng bộ rotateAngle và rotate property với transform matrix
+        (stair as any).rotateAngle = rotateValue;
+        if (typeof (stair as any).rotate !== 'function') {
+          (stair as any).rotate = rotateValue;
+        }
+      } else if ((stair as any).rotateAngle !== undefined && (stair as any).rotateAngle !== null) {
+        rotateValue = (stair as any).rotateAngle;
+        console.log(`[FLOORPLAN] Flattening stair ${stair.identifier}: using rotateAngle = ${rotateValue}°`);
+      } else if ((stair as any).rotate !== undefined && typeof (stair as any).rotate !== 'function') {
+        rotateValue = (stair as any).rotate;
+        console.log(`[FLOORPLAN] Flattening stair ${stair.identifier}: using rotate property = ${rotateValue}°`);
+      } else {
+        console.log(`[FLOORPLAN] Flattening stair ${stair.identifier}: no rotate info, using default 0°`);
+      }
+      
       flattenedData.furniture.push({
         ...stair,
         type: 'stair',
+        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
         transform: stair.transform || new THREE.Matrix4().toArray(),
         id: stair.id,
         identifier: stair.identifier,
         x: (stair as any).x,
         y: (stair as any).y,
-        width: (stair as any).width,
-        height: (stair as any).height,
+        width: widthInPixels, // Đảm bảo luôn ở pixels cho renderer
+        height: heightInPixels, // Đảm bảo luôn ở pixels cho renderer
         imagePath: (stair as any).imagePath,
       });
     });
 
     this.bims.forEach((bim) => {
+      // Lấy rotate từ rotateAngle hoặc tính từ transform
+      let rotateValue = 0;
+      if ((bim as any).rotateAngle !== undefined) {
+        rotateValue = (bim as any).rotateAngle;
+      } else if ((bim as any).rotate !== undefined && typeof (bim as any).rotate !== 'function') {
+        rotateValue = (bim as any).rotate;
+      } else if (bim.transform) {
+        const rotationRad = Math.atan2(bim.transform.elements[8], bim.transform.elements[10]);
+        rotateValue = (rotationRad * 180) / Math.PI;
+      }
+      
       flattenedData.furniture.push({
         ...bim,
         type: 'bim',
+        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
         transform: bim.transform || new THREE.Matrix4().toArray(),
         id: bim.id,
         identifier: bim.identifier,
@@ -1003,9 +1107,21 @@ export class FloorPlan {
     });
 
     this.pillars.forEach((pillar) => {
+      // Lấy rotate từ rotateAngle hoặc tính từ transform
+      let rotateValue = 0;
+      if ((pillar as any).rotateAngle !== undefined) {
+        rotateValue = (pillar as any).rotateAngle;
+      } else if ((pillar as any).rotate !== undefined && typeof (pillar as any).rotate !== 'function') {
+        rotateValue = (pillar as any).rotate;
+      } else if (pillar.transform) {
+        const rotationRad = Math.atan2(pillar.transform.elements[8], pillar.transform.elements[10]);
+        rotateValue = (rotationRad * 180) / Math.PI;
+      }
+      
       flattenedData.furniture.push({
         ...pillar,
         type: 'pillar',
+        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
         transform: pillar.transform || new THREE.Matrix4().toArray(),
         id: pillar.id,
         identifier: pillar.identifier,
@@ -1024,10 +1140,22 @@ export class FloorPlan {
         ? transform
         : transform.toArray();
 
+      // Lấy rotate từ rotateAngle hoặc tính từ transform
+      let rotateValue = 0;
+      if ((wall as any).rotateAngle !== undefined) {
+        rotateValue = (wall as any).rotateAngle;
+      } else if ((wall as any).rotate !== undefined && typeof (wall as any).rotate !== 'function') {
+        rotateValue = (wall as any).rotate;
+      } else if (transform && !Array.isArray(transform)) {
+        const rotationRad = Math.atan2(transform.elements[8], transform.elements[10]);
+        rotateValue = (rotationRad * 180) / Math.PI;
+      }
+
       flattenedData.furniture.push({
         ...wall,
         type: 'wall',
         category: (wall as any).category || Category.STRUCTURE,
+        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
         transform: transformArray,
         id: (wall as any).id,
         identifier: (wall as any).identifier?.toString(),
@@ -1054,6 +1182,15 @@ export class FloorPlan {
       });
     });
 
+    console.log(
+      '[FLOORPLAN] Standalone openings count:',
+      this.openings.length
+    );
+    console.log(
+      '[FLOORPLAN] Openings in rooms (Set):',
+      Array.from(openingsInRooms)
+    );
+
     // Filter out openings that belong to non-existent rooms
     this.openings = this.openings.filter((opening: ArchitecturalElement) => {
       if ((opening as any).parentIdentifier) {
@@ -1062,7 +1199,7 @@ export class FloorPlan {
         if (!parentRoom) {
           // Room doesn't exist, remove this orphaned opening
           console.warn(
-            `🔄 [FLOORPLAN] Removing orphaned opening ${opening.id || (opening as any).identifier} - parent room ${parentRoomId} not found`
+            `[FLOORPLAN] Removing orphaned opening ${opening.id || (opening as any).identifier} - parent room ${parentRoomId} not found`
           );
           return false; // Remove from array
         }
@@ -1077,7 +1214,7 @@ export class FloorPlan {
       // Check 1: parentIdentifier
       if ((opening as any).parentIdentifier) {
         console.log(
-          `🔄 [FLOORPLAN] Skipping opening ${openingId} - has parentIdentifier:`,
+          `[FLOORPLAN] Skipping opening ${openingId} - has parentIdentifier:`,
           (opening as any).parentIdentifier
         );
         return;
@@ -1087,45 +1224,88 @@ export class FloorPlan {
       // So check if this opening exists in any room's openings array using Set for O(1) lookup
       if (openingId && openingsInRooms.has(openingId)) {
         console.log(
-          `🔄 [FLOORPLAN] Skipping opening ${openingId} - already in room.openings`
+          `[FLOORPLAN] Skipping opening ${openingId} - already in room.openings`
         );
         return;
       }
 
       console.log(
-        `🔄 [FLOORPLAN] Adding standalone opening ${openingId} to furniture`
+        `[FLOORPLAN] Adding standalone opening ${openingId} to furniture`
       );
 
       // Only add standalone openings (doors) to furniture list
       // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
+      // Ưu tiên lấy width/height từ widthPixels/heightPixels (pixels) nếu có
+      // Nếu không có, mới lấy từ _rawDimensions hoặc dimensions
+      const widthPixels = (opening as any).widthPixels;
+      const heightPixels = (opening as any).heightPixels;
+      
       const dimensions =
         (opening as any).dimensions || (opening as any)._rawDimensions
           ? [
-              (opening as any)._rawDimensions.d1,
-              (opening as any)._rawDimensions.d2,
-              (opening as any)._rawDimensions.d3,
+              widthPixels !== undefined ? widthPixels : ((opening as any)._rawDimensions?.d1 || (opening as any).dimensions?.[0] || 0),
+              (opening as any)._rawDimensions?.d2 || (opening as any).dimensions?.[1] || 0,
+              heightPixels !== undefined ? heightPixels : ((opening as any)._rawDimensions?.d3 || (opening as any).dimensions?.[2] || 0),
             ]
-          : [0, 0, 0];
+          : [
+              widthPixels !== undefined ? widthPixels : 0,
+              0,
+              heightPixels !== undefined ? heightPixels : 0,
+            ];
 
+      // Xác định type dựa trên category
+      const openingCategory = (opening as any).category;
+      const isWindow = openingCategory === 'window' || openingCategory === Category.WINDOW;
+      const openingType = isWindow ? 'window' : 'door';
+      
+      // Lấy imagePath từ opening data, nếu không có thì lấy từ menu
+      let imagePath = (opening as any).imagePath;
+      console.log(`[FLOORPLAN] Opening ${opening.id} imagePath check:`, {
+        hasImagePath: !!imagePath,
+        imagePath: imagePath,
+        category: openingCategory,
+        isWindow: isWindow,
+      });
+      
+      if (!imagePath) {
+        const categoryForMenu = isWindow ? Category.WINDOW : Category.FITTING;
+        console.log(`[FLOORPLAN] Trying to get imagePath from menu for ${openingType} ${opening.id}, category:`, categoryForMenu);
+        const menuImagePath = getLocalImageUrl(opening.id, categoryForMenu);
+        console.log(`[FLOORPLAN] getLocalImageUrl result for ${opening.id}:`, menuImagePath);
+        if (menuImagePath) {
+          imagePath = menuImagePath;
+          console.log(`[FLOORPLAN] Using imagePath from menu for ${openingType} ${opening.id}:`, imagePath);
+        } else {
+          console.warn(`[FLOORPLAN] No imagePath found in menu for ${openingType} ${opening.id}`);
+        }
+      } else {
+        console.log(`[FLOORPLAN] Using imagePath from opening data for ${openingType} ${opening.id}:`, imagePath);
+      }
+      
       const doorData = {
         ...opening,
-        type: 'door',
+        type: openingType,
         transform:
           opening.transform?.toArray() || new THREE.Matrix4().toArray(),
         id: opening.id.toString(),
         identifier: (opening as any).identifier.toString(),
         x: (opening as any).x,
         y: (opening as any).y,
-        width: dimensions[0],
-        height: dimensions[2],
-        imagePath: (opening as any).imagePath,
+        width: dimensions[0], // Pixels - sẽ được sử dụng trong drawFurnitureItem
+        height: dimensions[2], // Pixels - sẽ được sử dụng trong drawFurnitureItem
+        imagePath: imagePath,
+        category: openingCategory, // Đảm bảo category được giữ lại
       };
 
-      console.log('🔄 [FLOORPLAN] Adding standalone door to furniture list:', {
+      console.log('[FLOORPLAN] Adding standalone opening to furniture list:', {
         id: doorData.id,
+        type: doorData.type,
+        category: doorData.category,
         x: doorData.x,
         y: doorData.y,
         width: doorData.width,
+        height: doorData.height,
+        imagePath: doorData.imagePath,
         transform: doorData.transform.slice(12, 15),
         hasXY: doorData.x !== undefined && doorData.y !== undefined,
         isJSONDoor: !doorData.x && !doorData.y,
@@ -1221,16 +1401,51 @@ export class FloorPlan {
     return true;
   }
   // Updated: 2025-11-21 - Removed currentPolygon parameter to prevent incorrect world coordinates from affecting original room
+  // Updated: 2025-01-XX - Support both Room (flow cũ) and RoomEntity (flow mới)
   public duplicateRoom(roomId: string, offset?: Delta): Room | null {
     console.log('DEBUG: duplicateRoom called with roomId =', roomId);
     console.log(
       'DEBUG: Available rooms =',
-      this.rooms.map((r) => ({ id: r.id, name: r.name }))
+      this.rooms.map((r) => ({ id: r.id, identifier: r.identifier, name: r.name }))
+    );
+    console.log(
+      'DEBUG: Available roomEntities =',
+      this.getRoomEntities().map((r) => ({ identifier: r.identifier, id: r.id, name: r.name }))
     );
 
-    const room = this.getRoomById(roomId);
+    // Tìm trong Room (flow cũ) trước
+    let room = this.getRoomById(roomId);
+    
+    // Nếu không tìm thấy trong Room, tìm trong RoomEntity (flow mới)
+    let roomEntity: RoomEntity | undefined = undefined;
+    if (!room) {
+      const roomEntities = this.getRoomEntities();
+      roomEntity = roomEntities.find((re) => re.identifier === roomId);
+      
+      if (roomEntity) {
+        console.log('DEBUG: Found RoomEntity for duplication:', {
+          identifier: roomEntity.identifier,
+          id: roomEntity.id,
+          name: roomEntity.name,
+        });
+        
+        // Duplicate RoomEntity
+        return this.duplicateRoomEntity(roomEntity, offset);
+      }
+    }
+
     if (!room) {
       console.warn(`Room ${roomId} not found for duplication.`);
+      console.warn('DEBUG: Searched in rooms:', this.rooms.map((r) => ({ 
+        id: r.id, 
+        identifier: r.identifier,
+        name: r.name 
+      })));
+      console.warn('DEBUG: Searched in roomEntities:', this.getRoomEntities().map((r) => ({ 
+        identifier: r.identifier,
+        id: r.id,
+        name: r.name 
+      })));
       return null;
     }
 
@@ -1428,23 +1643,196 @@ export class FloorPlan {
     newCenter: { x: number; y: number },
     newTransform: number[]
   ): boolean {
+    // Kiểm tra xem room có phải là RoomEntity (flow mới) không
+    // Nếu là RoomEntity, cập nhật trực tiếp trong entities collection
+    const roomEntities = this.getRoomEntities();
+    const roomEntity = roomEntities.find((re) => re.identifier === roomId);
+      if (roomEntity) {
+        console.log(`[FLOORPLAN] Updating RoomEntity geometry for room "${roomEntity.name}" (ID: ${roomId})`);
+        
+        // Kiểm tra các trường từ setEntityByItem trước khi resize
+        const beforeResize = {
+          id: roomEntity.id,
+          category: roomEntity.category,
+          name: roomEntity.name,
+          backgroundColor: roomEntity.backgroundColor,
+          wallColor: roomEntity.wallColor,
+          imagePath: roomEntity.imagePath,
+          attributes: { ...roomEntity.attributes },
+        };
+        
+        // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
+        // RoomEntity đã được cập nhật trong RoomHandler.handleRoomResizeEnd,
+        // nhưng cần đảm bảo rằng RoomEntity trong FloorPlan.entities được sync đúng
+        // Vì RoomEntity trong FloorPlan.entities là reference đến cùng object,
+        // nên khi cập nhật trong RoomHandler, nó đã được cập nhật rồi
+        // Chỉ cần đảm bảo rằng polygon và walls được cập nhật đúng cách
+        
+        // Kiểm tra xem RoomEntity đã được cập nhật chưa (từ RoomHandler)
+        const polygonChanged = roomEntity.polygon.length !== newPolygon.length || 
+          roomEntity.polygon.some((p, i) => !newPolygon[i] || p.x !== newPolygon[i].x || p.y !== newPolygon[i].y);
+        
+        if (polygonChanged) {
+          console.log(`[FLOORPLAN] RoomEntity polygon changed, updating...`);
+          // preserveTransform = true để giữ nguyên transform và referenceOriginTransform
+          roomEntity.setPolygon(newPolygon, true);
+        } else {
+          console.log(`[FLOORPLAN] RoomEntity polygon already updated in RoomHandler`);
+        }
+        
+        // Kiểm tra các trường sau khi resize để đảm bảo chúng không bị mất
+        const afterResize = {
+          id: roomEntity.id,
+          category: roomEntity.category,
+          name: roomEntity.name,
+          backgroundColor: roomEntity.backgroundColor,
+          wallColor: roomEntity.wallColor,
+          imagePath: roomEntity.imagePath,
+          attributes: { ...roomEntity.attributes },
+        };
+        
+        // So sánh trước và sau để đảm bảo các trường không bị mất
+        const fieldsPreserved = 
+          beforeResize.id === afterResize.id &&
+          beforeResize.category === afterResize.category &&
+          beforeResize.name === afterResize.name &&
+          beforeResize.backgroundColor === afterResize.backgroundColor &&
+          beforeResize.wallColor === afterResize.wallColor &&
+          beforeResize.imagePath === afterResize.imagePath &&
+          JSON.stringify(beforeResize.attributes) === JSON.stringify(afterResize.attributes);
+        
+        if (!fieldsPreserved) {
+          console.warn(`[FLOORPLAN] Some fields were lost during resize!`, {
+            before: beforeResize,
+            after: afterResize,
+          });
+        } else {
+          console.log(`[FLOORPLAN] All fields preserved during resize`);
+        }
+      
+      // Cập nhật transform nếu có và khác với transform hiện tại
+      if (newTransform && newTransform.length === 16) {
+        const currentTransform = roomEntity.transform.toArray();
+        const transformChanged = currentTransform.some((val, i) => val !== newTransform[i]);
+        if (transformChanged) {
+          console.log(`[FLOORPLAN] RoomEntity transform changed, updating...`);
+          roomEntity.transform.fromArray(newTransform);
+        }
+      }
+      
+      // Walls đã được cập nhật trong setPolygon (addExternalWalls)
+      console.log(`[FLOORPLAN] RoomEntity geometry updated successfully`, {
+        polygonLength: roomEntity.polygon.length,
+        center: roomEntity.center,
+        wallsCount: roomEntity.entities.getTypes<WallEntity>(WallEntity)?.length || 0,
+      });
+      return true;
+    }
+    
+    // Nếu không phải RoomEntity, cập nhật Room (flow cũ)
     const room = this.getRoomById(roomId);
-    if (!room || !room.floors[0]) {
+    if (!room) {
+      console.warn(`Room ${roomId} not found for geometry update.`);
+      return false;
+    }
+
+    // Đảm bảo room có floor - nếu không có thì tạo mới
+    if (!room.floors || room.floors.length === 0) {
       console.warn(
-        `Room ${roomId} or its floor not found for geometry update.`
+        `Room ${roomId} has no floors. Cannot update geometry without floor.`
       );
+      // Không tạo floor mới ở đây vì cần thông tin đầy đủ từ Room constructor
+      // Thay vào đó, chỉ log warning và return false
       return false;
     }
 
     // Update the floor's polygon corners
     // Convert from 2D {x, y} to 3D [x, y, z] format
-    //room.floors[0].polygonCorners = newPolygon.map(p => [p.x, 0, p.y]); // Y is up in 3D, so use 0
     room.floors[0].polygonCorners = newPolygon.map((p) => [p.x, p.y, 0]);
     // Update the floor's transform matrix
     room.floors[0].transform.fromArray(newTransform);
 
     // Cập nhật displayPolygon để đồng bộ với polygonCorners mới
     room.updateDisplayPolygon();
+
+    // Cập nhật walls trong FloorPlan model từ polygon mới
+    // Đảm bảo số lượng walls khớp với số cạnh của polygon
+    const expectedWallCount = newPolygon.length;
+    const currentWallCount = room.walls.length;
+
+    if (currentWallCount !== expectedWallCount || expectedWallCount >= 3) {
+      // Tạo lại walls từ polygon mới
+      const newWalls: Wall[] = [];
+      const transformMatrix = new THREE.Matrix4().fromArray(newTransform);
+
+      for (let i = 0; i < newPolygon.length; i++) {
+        const start = newPolygon[i];
+        const end = newPolygon[(i + 1) % newPolygon.length];
+
+        // Tính toán wall properties
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const length = Math.sqrt(dx * dx + dy * dy);
+        const centerX = (start.x + end.x) / 2;
+        const centerY = (start.y + end.y) / 2;
+
+        // Tạo wall mới dựa trên wall cũ (giữ nguyên các properties khác)
+        const oldWall = room.walls[i % currentWallCount];
+        const wallTransform = new THREE.Matrix4();
+        wallTransform.setPosition(centerX, 0, centerY); // X, Y (Z trong 3D = Y trong 2D)
+
+        const newWallData: any = {
+          ...oldWall,
+          startPoint: { x: start.x, y: start.y },
+          endPoint: { x: end.x, y: end.y },
+          length: length,
+          centerPoint: { x: centerX, y: centerY },
+          transform: wallTransform,
+        };
+
+        const newWall = new Wall(newWallData);
+        newWalls.push(newWall);
+      }
+
+      // Cập nhật walls trong room
+      room.walls = newWalls;
+      console.log(`Updated ${newWalls.length} walls for room "${room.name}" (ID: ${roomId})`);
+    } else {
+      // Số lượng khớp, cập nhật từng wall
+      room.walls.forEach((wall, index) => {
+        const start = newPolygon[index];
+        const end = newPolygon[(index + 1) % newPolygon.length];
+
+        if (wall.startPoint) {
+          wall.startPoint.x = start.x;
+          wall.startPoint.y = start.y;
+        }
+
+        if (wall.endPoint) {
+          wall.endPoint.x = end.x;
+          wall.endPoint.y = end.y;
+        }
+
+        // Recalculate Length
+        if (wall.startPoint && wall.endPoint) {
+          const dx = wall.endPoint.x - wall.startPoint.x;
+          const dy = wall.endPoint.y - wall.startPoint.y;
+          wall.length = Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Update Wall Transform
+        const centerX = (start.x + end.x) / 2;
+        const centerY = (start.y + end.y) / 2;
+        if (wall.transform) {
+          wall.transform.setPosition(centerX, 0, centerY);
+        }
+
+        if (wall.centerPoint) {
+          wall.centerPoint.x = centerX;
+          wall.centerPoint.y = centerY;
+        }
+      });
+    }
 
     console.log(`Updated geometry for room "${room.name}" (ID: ${roomId})`);
     return true;
@@ -1529,6 +1917,41 @@ export class FloorPlan {
     // End
   }
 
+  /**
+   * Helper function to handle rotation for ArchitecturalElement (stair, equipment, ventilation_equipment)
+   */
+  private rotateArchitecturalElement(
+    element: ArchitecturalElement,
+    furnitureId: string,
+    furnitureType: string,
+    rotation: number
+  ): boolean {
+    const beforeRotationRad = Math.atan2(element.transform.elements[8], element.transform.elements[10]);
+    const beforeRotationDeg = (beforeRotationRad * 180) / Math.PI;
+    
+    if (typeof element.rotate === 'function') {
+      element.rotate(rotation);
+    } else if (element instanceof ArchitecturalElement) {
+      ArchitecturalElement.prototype.rotate.call(element, rotation);
+    } else {
+      console.error(`[${furnitureType.toUpperCase()} ROTATE] Cannot call rotate() for ${furnitureId}`);
+      return false;
+    }
+    
+    const afterRotationRad = Math.atan2(element.transform.elements[8], element.transform.elements[10]);
+    const afterRotationDeg = (afterRotationRad * 180) / Math.PI;
+    const normalizedRotation = ((afterRotationDeg % 360) + 540) % 360 - 180;
+    
+    (element as any).rotateAngle = normalizedRotation;
+    if (typeof (element as any).rotate !== 'function') {
+      (element as any).rotate = normalizedRotation;
+    }
+    
+    console.log(`[${furnitureType.toUpperCase()} ROTATE] ${furnitureId}: ${beforeRotationDeg.toFixed(2)}° → ${normalizedRotation.toFixed(2)}° (by ${rotation}°)`);
+    
+    return true;
+  }
+
   public updateFurnitureRotation(
     roomId: string | null,
     furnitureId: string,
@@ -1538,47 +1961,163 @@ export class FloorPlan {
     // If roomId is provided, search in room's openings
     if (furnitureType === 'door') {
       console.log('[UPDATE FURNITURE ROTATION] furnitureType:', furnitureType);
-      const opening = this.openings.find((o) => o.id === furnitureId);
-      if (opening) {
-        opening.rotate(rotation);
-        console.log(`Opening ${furnitureId} rotated to ${rotation}°`);
-        return true;
+      // Tìm trong standalone openings trước
+      let opening = this.openings.find(
+        (o) => o.id === furnitureId || (o as any).identifier === furnitureId
+      );
+
+      // Nếu không tìm thấy và có roomId, tìm trong room openings
+      if (!opening && roomId) {
+        const room = this.getRoomById(roomId);
+        if (room) {
+          opening =
+            room.doors.find(
+              (d) =>
+                d.id === furnitureId || (d as any).identifier === furnitureId
+            ) ||
+            room.windows.find(
+              (w) =>
+                w.id === furnitureId || (w as any).identifier === furnitureId
+            ) ||
+            room.openings.find(
+              (o) =>
+                o.id === furnitureId || (o as any).identifier === furnitureId
+            );
+        }
+      }
+
+      // Nếu vẫn không tìm thấy, tìm trong tất cả rooms
+      if (!opening) {
+        for (const room of this.rooms) {
+          opening =
+            room.doors.find(
+              (d) =>
+                d.id === furnitureId || (d as any).identifier === furnitureId
+            ) ||
+            room.windows.find(
+              (w) =>
+                w.id === furnitureId || (w as any).identifier === furnitureId
+            ) ||
+            room.openings.find(
+              (o) =>
+                o.id === furnitureId || (o as any).identifier === furnitureId
+            );
+          if (opening) break;
+        }
+      }
+
+      if (opening && opening instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(opening, furnitureId, furnitureType, rotation);
       }
     } else if (furnitureType === 'stair') {
       const stair = this.stairs.find(
         (s) => s.id === furnitureId || s.identifier === furnitureId
       );
       if (stair) {
-        stair.rotate(rotation);
-        console.log(`Stair ${furnitureId} rotated to ${rotation}°`);
-        return true;
+        return this.rotateArchitecturalElement(stair, furnitureId, furnitureType, rotation);
       }
     } else if (furnitureType === 'bim') {
       const bim = this.bims.find(
         (b) => b.id === furnitureId || b.identifier === furnitureId
       );
-      if (bim) {
-        bim.rotate(rotation);
-        console.log(`Bim ${furnitureId} rotated to ${rotation}°`);
-        return true;
+      if (bim && bim instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(bim, furnitureId, furnitureType, rotation);
       }
     } else if (furnitureType === 'pillar') {
       const pillar = this.pillars.find(
         (p) => p.id === furnitureId || p.identifier === furnitureId
       );
-      if (pillar) {
-        pillar.rotate(rotation);
-        console.log(`Pillar ${furnitureId} rotated to ${rotation}°`);
-        return true;
+      if (pillar && pillar instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(pillar, furnitureId, furnitureType, rotation);
       }
     } else if (furnitureType === 'wall') {
       const wall = this.walls.find(
         (w) => w.id === furnitureId || w.identifier === furnitureId
       );
-      if (wall) {
-        wall.rotate(rotation);
-        console.log(`Wall ${furnitureId} rotated to ${rotation}°`);
-        return true;
+      if (wall && wall instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(wall, furnitureId, furnitureType, rotation);
+      }
+    } else if (furnitureType === 'window' || furnitureType === 'door' || furnitureType === 'opening') {
+      // Tìm trong standalone openings
+      let opening = this.openings.find(
+        (o) => o.id === furnitureId || (o as any).identifier === furnitureId
+      );
+      
+      // Nếu không tìm thấy và có roomId, tìm trong room openings
+      if (!opening && roomId) {
+        const room = this.getRoomById(roomId);
+        if (room) {
+          opening =
+            room.doors.find(
+              (d) =>
+                d.id === furnitureId || (d as any).identifier === furnitureId
+            ) ||
+            room.windows.find(
+              (w) =>
+                w.id === furnitureId || (w as any).identifier === furnitureId
+            ) ||
+            room.openings.find(
+              (o) =>
+                o.id === furnitureId || (o as any).identifier === furnitureId
+            );
+        }
+      }
+      
+      // Nếu vẫn không tìm thấy, tìm trong tất cả rooms
+      if (!opening) {
+        for (const room of this.rooms) {
+          opening =
+            room.doors.find(
+              (d) =>
+                d.id === furnitureId || (d as any).identifier === furnitureId
+            ) ||
+            room.windows.find(
+              (w) =>
+                w.id === furnitureId || (w as any).identifier === furnitureId
+            ) ||
+            room.openings.find(
+              (o) =>
+                o.id === furnitureId || (o as any).identifier === furnitureId
+            );
+          if (opening) break;
+        }
+      }
+      
+      if (opening && opening instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(opening, furnitureId, furnitureType, rotation);
+      }
+    } else if (furnitureType === 'equipment' || furnitureType === 'ventilation_equipment') {
+      // Tìm trong entities collection theo category
+      let equipment: any = null;
+      
+      // Tìm trong equipment category
+      const equipmentEntities = this.entities.getByCategory(Category.EQUIPMENT) || [];
+      equipment = equipmentEntities.find(
+        (e: any) => e.id === furnitureId || e.identifier === furnitureId
+      );
+      
+      // Nếu không tìm thấy, tìm trong ventilation_equipment category
+      if (!equipment) {
+        const ventilationEntities = this.entities.getByCategory(Category.VENTILATION_EQUIPMENT) || [];
+        equipment = ventilationEntities.find(
+          (e: any) => e.id === furnitureId || e.identifier === furnitureId
+        );
+      }
+      
+      // Nếu vẫn không tìm thấy, tìm trong furniture array của các rooms
+      if (!equipment) {
+        for (const room of this.rooms) {
+          equipment = room.furniture.find(
+            (f: any) => 
+              (f.id === furnitureId || f.identifier === furnitureId) &&
+              (f.category === 'equipment' || f.category === 'ventilation_equipment')
+          );
+          if (equipment) break;
+        }
+      }
+      
+      if (equipment && equipment instanceof ArchitecturalElement) {
+        return this.rotateArchitecturalElement(equipment, furnitureId, furnitureType, rotation);
       }
     }
     console.warn(`Furniture ${furnitureId} not found for rotation update.`);
@@ -1724,19 +2263,84 @@ export class FloorPlan {
   ): { roomEntity?: RoomEntity; room?: Room } {
     const result: { roomEntity?: RoomEntity; room?: Room } = {};
 
-    // ✅ ƯU TIÊN: Flow mới với RoomEntity
+    // ƯU TIÊN: Flow mới với RoomEntity
     if (roomEntity) {
+      console.log('[FLOORPLAN] Adding RoomEntity to entities:', {
+        identifier: roomEntity.identifier,
+        id: roomEntity.id,
+        category: roomEntity.category,
+        name: roomEntity.name,
+        backgroundColor: roomEntity.backgroundColor,
+        wallColor: roomEntity.wallColor,
+        imagePath: roomEntity.imagePath,
+        hasAttributes: !!roomEntity.attributes,
+        attributesKeys: Object.keys(roomEntity.attributes || {}),
+        attributes: { ...roomEntity.attributes }, // Log toàn bộ attributes
+      });
+      
       this.entities.add(roomEntity);
       result.roomEntity = roomEntity;
+      
+      // Kiểm tra RoomEntity sau khi add vào entities
+      const addedRoomEntity = this.entities.getByIdentifier(roomEntity.identifier) as RoomEntity;
+      if (addedRoomEntity) {
+        console.log('[FLOORPLAN] RoomEntity added successfully:', {
+          identifier: addedRoomEntity.identifier,
+          id: addedRoomEntity.id,
+          category: addedRoomEntity.category,
+          name: addedRoomEntity.name,
+          backgroundColor: addedRoomEntity.backgroundColor,
+          wallColor: addedRoomEntity.wallColor,
+          imagePath: addedRoomEntity.imagePath,
+          hasAttributes: !!addedRoomEntity.attributes,
+          attributesKeys: Object.keys(addedRoomEntity.attributes || {}),
+          attributes: { ...addedRoomEntity.attributes }, // Log toàn bộ attributes để kiểm tra
+        });
+        
+        // So sánh format trước và sau khi add để đảm bảo không mất dữ liệu
+        const beforeAdd = {
+          id: roomEntity.id,
+          identifier: roomEntity.identifier,
+          category: roomEntity.category,
+          name: roomEntity.name,
+          backgroundColor: roomEntity.backgroundColor,
+          wallColor: roomEntity.wallColor,
+          imagePath: roomEntity.imagePath,
+          attributes: { ...roomEntity.attributes },
+        };
+        
+        const afterAdd = {
+          id: addedRoomEntity.id,
+          identifier: addedRoomEntity.identifier,
+          category: addedRoomEntity.category,
+          name: addedRoomEntity.name,
+          backgroundColor: addedRoomEntity.backgroundColor,
+          wallColor: addedRoomEntity.wallColor,
+          imagePath: addedRoomEntity.imagePath,
+          attributes: { ...addedRoomEntity.attributes },
+        };
+        
+        const formatPreserved = JSON.stringify(beforeAdd) === JSON.stringify(afterAdd);
+        if (!formatPreserved) {
+          console.warn('[FLOORPLAN] Format changed after adding to entities!', {
+            before: beforeAdd,
+            after: afterAdd,
+          });
+        } else {
+          console.log('[FLOORPLAN] Format preserved after adding to entities');
+        }
+      } else {
+        console.warn('[FLOORPLAN] RoomEntity not found in entities after adding!');
+      }
 
-      // ⚠️ VẪN TẠO Room (flow cũ) để backward compatibility nếu có rawRoomData
+      // VẪN TẠO Room (flow cũ) để backward compatibility nếu có rawRoomData
       if (rawRoomData) {
         const newRoom = new Room(rawRoomData, 0);
         this.rooms.push(newRoom);
         result.room = newRoom;
       }
     }
-    // ⚠️ FALLBACK: Flow cũ với rawRoomData
+    // FALLBACK: Flow cũ với rawRoomData
     else if (rawRoomData) {
       const newRoom = new Room(rawRoomData, 0);
       this.rooms.push(newRoom);
@@ -1744,6 +2348,88 @@ export class FloorPlan {
     }
 
     return result;
+  }
+
+  /**
+   * Duplicate RoomEntity (flow mới)
+   * @param roomEntity - RoomEntity cần duplicate
+   * @param offset - Offset để di chuyển room duplicate
+   * @returns RoomEntity mới đã được duplicate (trả về null để tương thích với duplicateRoom)
+   */
+  private duplicateRoomEntity(roomEntity: RoomEntity, offset?: Delta): Room | null {
+    console.log('[FLOORPLAN] Duplicating RoomEntity:', {
+      identifier: roomEntity.identifier,
+      id: roomEntity.id,
+      name: roomEntity.name,
+      attributes: roomEntity.attributes,
+    });
+
+    // Tạo offset mặc định nếu không được cung cấp - offset 0.5 meter (50 cm)
+    const defaultOffset = { x: 0.5, y: 0.5, z: 0 };
+    const offsetValue = offset || defaultOffset;
+
+    // Tạo polygon mới với offset
+    const offsetPolygon = roomEntity.polygon.map((p) => ({
+      x: p.x + offsetValue.x,
+      y: p.y + offsetValue.y,
+    }));
+
+    // Tạo RoomEntity mới
+    const duplicatedRoomEntity = new RoomEntity();
+    
+    // Tạo RoomItem từ attributes gốc để setEntityByItem
+    const roomItem: RoomItem = {
+      id: roomEntity.attributes?.id || roomEntity.id,
+      key: roomEntity.attributes?.key || '',
+      category: Category.ROOM,
+      name_en: roomEntity.attributes?.name_en || roomEntity.name,
+      name_ja: roomEntity.attributes?.name_ja || roomEntity.name,
+      background_color: roomEntity.attributes?.background_color || roomEntity.backgroundColor,
+      wall_color: roomEntity.attributes?.wall_color || roomEntity.wallColor,
+      file_url: roomEntity.attributes?.file_url || roomEntity.imagePath,
+    };
+    
+    console.log('[FLOORPLAN] RoomItem for duplicate:', roomItem);
+    
+    // Set entity by item - điều này sẽ tạo identifier mới và lưu tất cả attributes
+    duplicatedRoomEntity.setEntityByItem(roomItem);
+    
+    // Sau khi setEntityByItem, cập nhật lại attributes.identifier với identifier mới
+    if (duplicatedRoomEntity.attributes) {
+      duplicatedRoomEntity.attributes.identifier = duplicatedRoomEntity.identifier;
+    }
+    
+    // Set polygon với offset (preserveTransform = false để tạo transform mới)
+    duplicatedRoomEntity.setPolygon(offsetPolygon, false);
+    
+    // Update transform để offset
+    const currentTransform = roomEntity.transform;
+    const offsetTransform = new THREE.Matrix4().copy(currentTransform);
+    offsetTransform.setPosition(
+      currentTransform.elements[12] + offsetValue.x,
+      currentTransform.elements[13],
+      currentTransform.elements[14] + offsetValue.y
+    );
+    duplicatedRoomEntity.transform = offsetTransform;
+    
+    // Thêm vào FloorPlan entities
+    this.entities.add(duplicatedRoomEntity);
+    
+    // Thêm vào RoomHandler và render
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.addEntity(duplicatedRoomEntity);
+    roomHandler.render(duplicatedRoomEntity);
+    
+    console.log('[FLOORPLAN] ✅ RoomEntity duplicated successfully:', {
+      originalIdentifier: roomEntity.identifier,
+      duplicatedIdentifier: duplicatedRoomEntity.identifier,
+      name: duplicatedRoomEntity.name,
+      attributes: duplicatedRoomEntity.attributes,
+    });
+    
+    // Trả về null vì method này trả về Room | null, nhưng RoomEntity không phải Room
+    // Trong trường hợp này, việc duplicate đã hoàn thành, chỉ cần return null
+    return null;
   }
 }
 
