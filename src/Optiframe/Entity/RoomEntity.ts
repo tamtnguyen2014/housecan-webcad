@@ -103,8 +103,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       id: this.identifier,
       draggable: true,
       name: `${this.identifier}_room_group`,
-      scaleX: this.scale,
-      scaleY: -this.scale,
     });
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
@@ -169,13 +167,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       });
       console.log('add wall line to room group', wallLine);
       this.group?.add(wallLine);
+      // ✅ radius và strokeWidth cần chia cho scale vì floorPlanGroup đã có scale
       let node = new Konva.Circle({
         x: wall.startPoint.x,
         y: wall.startPoint.y,
-        radius: wall.nodeRadius / wall.scale,
+        radius: wall.nodeRadius / this.scale, // Dùng this.scale thay vì wall.scale
         fill: WALL_NODE_COLOR,
         stroke: WALL_NODE_STROKE_COLOR,
-        strokeWidth: 1 / wall.scale,
+        strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
         listening: true, // Nodes có thể interactive
         name: `${wall.identifier}_wall_node`,
         id: `${wall.identifier}_wall_node`,

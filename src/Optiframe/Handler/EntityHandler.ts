@@ -10,6 +10,8 @@ import Konva from 'konva';
 import { BaseEntity } from '../Entity/BaseEntity';
 import { EntityCollection } from '../Entity/EntityCollection';
 import { Point2D } from '../Utils/MathUtils';
+// Không cần import FloorPlan và FurnitureContainmentHelper nữa
+// Sẽ dùng RoomHandler để tìm room container
 /**
  * Base Handler class cho tất cả Entity handlers
  * CHỈ chứa các abstract methods thực sự chung cho TẤT CẢ entities
@@ -21,8 +23,11 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected konvaGroup?: Konva.Group;
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
+  private containmentState: Map<string, string | null> = new Map(); // Track containment state
+  
   /**
-   * Set rendering context (EventBus, scale, konvaGroup)
+   * Set rendering context (EventBus, scale, konvaGroup, konvaLayer)
+   * Không cần floorPlan nữa, sẽ dùng RoomHandler để tìm room container
    */
   setRenderingContext(
     eventBus: EventBus,
@@ -220,10 +225,37 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     });
 
     if (entityGroup && entityGroup instanceof Konva.Group) {
-      // Add vào konvaGroup (container cho tất cả entities)      console.log(`[EntityHandler] Entity group added to konvaGroup. Children count:`, this.konvaGroup?.children.length);
+      // ✅ Kiểm tra xem entity đã được add chưa để tránh duplicate
+      // Tìm group có cùng id hoặc name pattern
+      const existingGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) || 
+                           this.konvaGroup?.findOne(`.${entity.identifier}_room_group`) ||
+                           this.konvaGroup?.findOne(`.${entity.identifier}_entity_group`);
+      
+      if (existingGroup) {
+        console.log(`[EntityHandler] Entity ${entity.identifier} already exists, removing old one`);
+        existingGroup.destroy();
+      }
+      
+      // Add vào konvaGroup (container cho tất cả entities)
+      console.log(`[EntityHandler] Entity group added to konvaGroup. Children count:`, this.konvaGroup?.children.length);
       // Batch draw để update layer
       //this.konvaLayer?.add(entityGroup);
       this.konvaGroup?.add(entityGroup);
+      
+      // ✅ Gắn event handlers để detect room containment khi drag
+      this.attachContainmentHandlers(entityGroup, entity);
+      
+      // ✅ Detect containment ngay khi tạo mới entity (click place)
+      // Sử dụng setTimeout để đảm bảo group đã được add vào layer
+      setTimeout(() => {
+        console.log('[🔄 EntityHandler] Detecting containment for newly created entity:', {
+          entityId: entity.identifier,
+          entityName: entity.name,
+          entityCategory: entity.category,
+        });
+        this.detectEntityContainment(entityGroup, entity);
+      }, 0);
+      
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier, entityGroup);
@@ -253,8 +285,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       return;
     }
 
-    // Clear old containers trước khi render
-    this.konvaGroup?.destroyChildren();
+    // ⚠️ KHÔNG clear children ở đây vì có thể có entities từ flow cũ (RoomRenderer, etc.)
+    // Chỉ clear children của entities được quản lý bởi handler này
+    // this.konvaGroup?.destroyChildren(); // ❌ Comment out để không xóa entities từ flow cũ
 
     // Dùng entities từ parameter hoặc this.entities.items
     const entitiesToRender = entities || this.entities.items;
@@ -284,6 +317,175 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
   clear(): void {
     this.entities.clear();
+    this.containmentState.clear();
+  }
+
+  /**
+   * Gắn event handlers để detect room containment khi drag entity
+   */
+  private attachContainmentHandlers(
+    entityGroup: Konva.Group,
+    entity: TEntity
+  ): void {
+    // Chỉ detect containment cho các entity có thể nằm trong room (facility entities)
+    if (!this.shouldDetectContainment(entity)) {
+      return;
+    }
+
+    // Gắn dragmove để detect containment trong khi drag
+    entityGroup.on('dragmove', () => {
+      console.log('[🔄 EntityHandler] Drag move detected, checking containment...');
+      this.detectEntityContainment(entityGroup, entity);
+    });
+
+    // Gắn dragend để detect containment sau khi drag xong
+    entityGroup.on('dragend', () => {
+      console.log('[🔄 EntityHandler] Drag end detected, checking containment...');
+      this.detectEntityContainment(entityGroup, entity);
+    });
+  }
+
+  /**
+   * Kiểm tra xem entity có cần detect containment không
+   */
+  private shouldDetectContainment(entity: TEntity): boolean {
+    // Chỉ detect cho facility entities (fitting, stair, equipment, etc.)
+    // Không detect cho room entity
+    return (
+      entity.category === Category.FITTING ||
+      entity.category === Category.STAIR ||
+      entity.category === Category.EQUIPMENT ||
+      entity.category === Category.ELECTRICAL ||
+      entity.category === Category.VENTILATION_EQUIPMENT
+    );
+  }
+
+  /**
+   * Detect room containment cho entity
+   * Sử dụng RoomHandler để tìm room container thay vì floorPlan
+   */
+  private detectEntityContainment(
+    entityGroup: Konva.Group,
+    entity: TEntity
+  ): void {
+    if (!this.shouldDetectContainment(entity)) {
+      return;
+    }
+
+    // Lấy position của entity từ Konva group
+    const position = this.getEntityStagePosition(entityGroup, entity);
+    
+    // ✅ Dùng RoomHandler để tìm room container (thay vì floorPlan)
+    const { RoomHandler } = require('./RoomHandler');
+    const roomHandler = RoomHandler.getInstance();
+    const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
+    
+    const nextContainerId = roomEntity?.identifier ?? null;
+    const previousContainerId = this.containmentState.get(entity.identifier) ?? null;
+    
+    // Nếu không thay đổi, không cần update
+    if (previousContainerId === nextContainerId) {
+      return;
+    }
+
+    // Cập nhật containment state
+    this.containmentState.set(entity.identifier, nextContainerId);
+    
+    // Cập nhật parentIdentifier của entity
+    if (entity && 'parentIdentifier' in entity) {
+      (entity as any).parentIdentifier = nextContainerId || '';
+    }
+
+    // Emit event để notify các component khác với đầy đủ metadata của roomEntity
+    if (this.eventBus && roomEntity) {
+      const roomMetadata = this.extractRoomMetadata(roomEntity);
+      this.eventBus.emit('entity-container-detected', {
+        id: entity.identifier,
+        category: entity.category,
+        entityName: entity.name,
+        position: { x: position.x, y: position.y },
+        container: roomMetadata,
+      });
+      
+      console.log('[📤 EntityHandler] Emitted entity-container-detected event with room metadata:', {
+        entityId: entity.identifier,
+        entityName: entity.name,
+        roomMetadata,
+      });
+    }
+
+    console.log('[✅ EntityHandler] Containment detected:', {
+      entityId: entity.identifier,
+      entityName: entity.name,
+      entityCategory: entity.category,
+      position: { x: position.x, y: position.y },
+      containerId: nextContainerId,
+      containerName: roomEntity?.name,
+      previousContainerId,
+    });
+  }
+
+  /**
+   * Lấy stage position của entity từ Konva group
+   */
+  private getEntityStagePosition(
+    entityGroup: Konva.Group,
+    entity: TEntity
+  ): { x: number; y: number } {
+    // Lấy position từ Konva group (đã được transform theo scale)
+    const center = {
+      x: entityGroup.x(),
+      y: entityGroup.y(),
+    };
+    
+    return {
+      x: center.x,
+      y: center.y,
+    };
+  }
+
+  /**
+   * Extract đầy đủ metadata từ RoomEntity
+   */
+  private extractRoomMetadata(roomEntity: any): any {
+    return {
+      // Basic properties
+      identifier: roomEntity.identifier,
+      id: roomEntity.id,
+      name: roomEntity.name,
+      category: roomEntity.category,
+      
+      // Room-specific properties
+      wallColor: roomEntity.wallColor,
+      backgroundColor: roomEntity.backgroundColor,
+      status: roomEntity.status,
+      story: roomEntity.story,
+      areaSquareMeters: roomEntity.areaSquareMeters,
+      
+      // Geometry properties
+      center: roomEntity.center,
+      polygon: roomEntity.polygon,
+      polygonLength: roomEntity.polygon?.length || 0,
+      
+      // Transform properties
+      transform: roomEntity.transform ? roomEntity.transform.toArray() : null,
+      rotation: roomEntity.rotation,
+      scale: roomEntity.scale,
+      
+      // Relationship properties
+      parentIdentifier: roomEntity.parentIdentifier,
+      hasParent: !!roomEntity.parent,
+      
+      // Collection properties
+      entitiesCount: roomEntity.entities?.items?.length || 0,
+      
+      // Metadata và attributes
+      metaData: roomEntity.metaData || {},
+      attributes: roomEntity.attributes || {},
+      
+      // Image path
+      imagePath: roomEntity.imagePath,
+    };
   }
 
   // ========== ABSTRACT METHODS (chỉ những methods thực sự chung) ==========

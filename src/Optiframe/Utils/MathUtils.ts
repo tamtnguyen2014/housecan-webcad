@@ -71,13 +71,15 @@ export class MathUtils {
 
   /**
    * Calculate area từ polygon và convert sang square meters
-   * Giả sử 1 unit = 1mm, nên cần chia cho 1,000,000
-   * @param polygon - Array of Point2D
+   * Polygon points đã là meters (từ getCanvasPosition với floorPlanGroup có scale 100)
+   * Nên không cần chia cho 1_000_000
+   * @param polygon - Array of Point2D (đã là meters)
    * @returns Area in square meters
    */
   static calculateAreaInSquareMeters(polygon: Point2D[]): number {
     const area = this.calculateArea(polygon);
-    return area / 1_000_000;
+    // Polygon points đã là meters, không cần chia cho 1_000_000
+    return area;
   }
 
   /**

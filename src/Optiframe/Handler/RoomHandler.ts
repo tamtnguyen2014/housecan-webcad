@@ -123,45 +123,46 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return true;
   }
 
-  render(room: RoomEntity): void {
-    if (!this.konvaGroup || !this.validate(room)) {
-      return;
-    }
+  // render(room: RoomEntity): void {
+  //   if (!this.konvaGroup || !this.validate(room)) {
+  //     return;
+  //   }
 
-    // Remove old container nếu có
-    const oldContainer = this.roomContainers.get(room.identifier);
-    if (oldContainer) {
-      oldContainer.destroy();
-    }
+  //   // Remove old container nếu có
+  //   const oldContainer = this.roomContainers.get(room.identifier);
+  //   if (oldContainer) {
+  //     oldContainer.destroy();
+  //   }
 
-    const roomContainerGroup = room.render(this.scale);
-    if (roomContainerGroup) {
-      console.log('add room container group to konva layer', roomContainerGroup);
-      this.konvaLayer?.add(roomContainerGroup);
-    }
-  }
+  //   const roomContainerGroup = room.render(this.scale);
+  //   if (roomContainerGroup) {
+  //     console.log('add room container group to konva layer', roomContainerGroup);
+  //     this.konvaGroup?.add(roomContainerGroup);
+  //     this.konvaLayer?.batchDraw();
+  //   }
+  // }
 
-  renderAll(): void {
-    if (!this.konvaGroup) {
-      return;
-    }
-    this.entities.forEach(room => {
-      if (this.validate(room)) {
-        this.render(room);
-      }
-    });
+  // renderAll(): void {
+  //   if (!this.konvaGroup) {
+  //     return;
+  //   }
+  //   this.entities.forEach(room => {
+  //     if (this.validate(room)) {
+  //       this.render(room);
+  //     }
+  //   });
 
-    // Clear old containers
-    // this.roomContainers.forEach(container => container.destroy());
-    // this.roomContainers.clear();
+  //   // Clear old containers
+  //   // this.roomContainers.forEach(container => container.destroy());
+  //   // this.roomContainers.clear();
 
-    // // Render từng room
-    // rooms.forEach(room => {
-    //   if (this.validate(room)) {
-    //     this.render(room);
-    //   }
-    // });
-  }
+  //   // // Render từng room
+  //   // rooms.forEach(room => {
+  //   //   if (this.validate(room)) {
+  //   //     this.render(room);
+  //   //   }
+  //   // });
+  // }
 
   clear(): void {
     this.roomContainers.forEach(container => container.destroy());
@@ -169,6 +170,110 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
+
+  /**
+   * Tìm room entity chứa một point
+   * Tương tự FloorPlan.findRoomContainingPoint() nhưng tìm trong RoomEntity collection
+   * @param pointX - X coordinate in stage/world space
+   * @param pointY - Y coordinate in stage/world space
+   * @returns RoomEntity chứa point hoặc null
+   */
+  findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
+    console.log('[🔍 RoomHandler] Finding room containing point:', {
+      pointX,
+      pointY,
+      totalRooms: this.entities.items.length,
+    });
+
+    // ✅ Log tất cả room entities để debug
+    console.log('[📋 RoomHandler] All room entities:', this.entities.items.map(room => ({
+      identifier: room.identifier,
+      name: room.name,
+      status: room.status,
+      polygonLength: room.polygon?.length || 0,
+      center: room.center,
+      areaSquareMeters: room.areaSquareMeters,
+    })));
+
+    for (const roomEntity of this.entities.items) {
+      console.log(`[🔎 RoomHandler] Checking room entity:`, {
+        identifier: roomEntity.identifier,
+        name: roomEntity.name,
+        status: roomEntity.status,
+        polygonLength: roomEntity.polygon?.length || 0,
+        hasPolygon: !!roomEntity.polygon,
+        center: roomEntity.center,
+        areaSquareMeters: roomEntity.areaSquareMeters,
+        transform: roomEntity.transform.toArray(),
+      });
+
+      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) {
+        console.log(`[⏭️ RoomHandler] Skipping room ${roomEntity.identifier}:`, {
+          status: roomEntity.status,
+          hasPolygon: !!roomEntity.polygon,
+          polygonLength: roomEntity.polygon?.length || 0,
+        });
+        continue;
+      }
+
+      // Transform polygon theo transform matrix của room
+      const transformData = MathUtils.extractTransformData(roomEntity.transform.toArray());
+      
+      console.log(`[🔄 RoomHandler] Transforming polygon for room ${roomEntity.identifier}:`, {
+        originalPolygon: roomEntity.polygon,
+        transformData,
+      });
+
+      const transformedPolygon = roomEntity.polygon.map((p: Point2D) => {
+        const radians = (transformData.rotation * Math.PI) / 180;
+        const cos = Math.cos(radians);
+        const sin = Math.sin(radians);
+
+        const rotatedX = p.x * cos - p.y * sin;
+        const rotatedY = p.x * sin + p.y * cos;
+
+        return {
+          x: rotatedX + transformData.posX,
+          y: rotatedY + transformData.posZ,
+        };
+      });
+
+      console.log(`[📍 RoomHandler] Transformed polygon for room ${roomEntity.identifier}:`, {
+        transformedPolygon,
+        point: { x: pointX, y: pointY },
+      });
+
+      // Check xem point có nằm trong transformed polygon không
+      const isInside = MathUtils.isPointInPolygon({ x: pointX, y: pointY }, transformedPolygon);
+      
+      console.log(`[✅ RoomHandler] Containment check result for room ${roomEntity.identifier}:`, {
+        roomName: roomEntity.name,
+        roomIdentifier: roomEntity.identifier,
+        isInside,
+        polygonPoints: roomEntity.polygon.length,
+        transformData,
+        point: { x: pointX, y: pointY },
+        transformedPolygon,
+      });
+
+      if (isInside) {
+        console.log(`[🎯 RoomHandler] ✅ FOUND containing room:`, {
+          identifier: roomEntity.identifier,
+          name: roomEntity.name,
+          status: roomEntity.status,
+          center: roomEntity.center,
+          areaSquareMeters: roomEntity.areaSquareMeters,
+          polygonLength: roomEntity.polygon.length,
+        });
+        return roomEntity;
+      } else {
+        console.log(`[❌ RoomHandler] Point NOT inside room ${roomEntity.identifier} (${roomEntity.name})`);
+      }
+    }
+
+    console.log('[❌ RoomHandler] No room found containing point');
+    return null;
+  }
 
   /**
    * Tạo RoomEntity từ polygon khi vẽ
