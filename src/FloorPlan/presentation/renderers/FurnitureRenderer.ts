@@ -171,11 +171,16 @@ export class FurnitureRenderer {
     // Xóa tất cả rotation control cũ (furniture giờ dùng transformer để rotate)
     this.rotationHelper.clearAllRotationControls();
 
-    // Clear existing furniture
+    // Clear existing furniture - xóa tất cả các group furniture để tránh nhân đôi
     const existingBims = this.konvaGroup.find('.bim-group');
     const existingPillars = this.konvaGroup.find('.pillar-group');
     const existingStairs = this.konvaGroup.find('.stair-group');
     const existingWalls = this.konvaGroup.find('.wall-group');
+    const existingVentilationEquipment = this.konvaGroup.find('.ventilation-equipment-group');
+    const existingEquipment = this.konvaGroup.find('.equipment-group');
+    const existingElectrical = this.konvaGroup.find('.electrical-group');
+    const existingObject = this.konvaGroup.find('.object-group');
+    const existingShape = this.konvaGroup.find('.shape-group');
     // Door groups have name like "door_western_single_hinged-group", so find all groups with name containing "door" and ending with "-group"
     const existingDoors = this.konvaGroup.find((node: Konva.Node) => {
       const name = node.name();
@@ -185,6 +190,11 @@ export class FurnitureRenderer {
     existingPillars.forEach((node: Konva.Node) => node.destroy());
     existingStairs.forEach((node: Konva.Node) => node.destroy());
     existingWalls.forEach((node: Konva.Node) => node.destroy());
+    existingVentilationEquipment.forEach((node: Konva.Node) => node.destroy());
+    existingEquipment.forEach((node: Konva.Node) => node.destroy());
+    existingElectrical.forEach((node: Konva.Node) => node.destroy());
+    existingObject.forEach((node: Konva.Node) => node.destroy());
+    existingShape.forEach((node: Konva.Node) => node.destroy());
     existingDoors.forEach((node: Konva.Node) => node.destroy());
 
     // Draw all furniture (stairs, bims, pillars, walls, doors)
@@ -238,6 +248,16 @@ export class FurnitureRenderer {
     const itemIdentifier = furnitureData.identifier;
     const itemId = furnitureData.id;
     const itemType = furnitureData.type;
+    
+    // Xóa group cũ nếu có để tránh nhân đôi khi vẽ lại
+    const furnitureId = itemIdentifier || itemId;
+    if (furnitureId) {
+      const existingGroup = this.konvaGroup.findOne(`#${furnitureId}`) as Konva.Group;
+      if (existingGroup) {
+        console.log('[DRAW FURNITURE] Removing existing group before redraw:', furnitureId);
+        existingGroup.destroy();
+      }
+    }
     // Add 09/11/2025
     const transform = (furnitureData.transform ?? []) as number[];
     let rotationDeg = 0;
@@ -1107,8 +1127,13 @@ export class FurnitureRenderer {
     // The transformer has applied additional scale on top of the group's initial scale
     // We need to extract just the transformer's scale contribution
     // transformerScale = currentScale / initialScale
-    const transformerScaleX = Math.abs(scaleX) / referenceScaleX;
-    const transformerScaleY = Math.abs(scaleY) / referenceScaleY;
+    // Thêm validation để tránh chia cho 0
+    const transformerScaleX = referenceScaleX > 0.0001 
+      ? Math.abs(scaleX) / referenceScaleX 
+      : 1;
+    const transformerScaleY = referenceScaleY > 0.0001 
+      ? Math.abs(scaleY) / referenceScaleY 
+      : 1;
 
     console.log('[FURNITURE RESIZE] Scale calculation:', {
       scaleX,
