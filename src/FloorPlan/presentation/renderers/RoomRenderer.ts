@@ -1155,75 +1155,69 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       roomData.walls.length > 0 &&
       newLocalPolygon.length >= 3
     ) {
-      // Đảm bảo số lượng walls khớp với số cạnh của polygon
       const expectedWallCount = newLocalPolygon.length;
       const currentWallCount = roomData.walls.length;
 
-      // Nếu số lượng không khớp, tạo lại walls từ polygon
+      // CASE A: Recreating walls (count mismatch)
       if (currentWallCount !== expectedWallCount) {
-        // Tạo lại walls từ polygon mới
         const newWalls: any[] = [];
         for (let i = 0; i < newLocalPolygon.length; i++) {
-          const start = newLocalPolygon[i];
-          const end = newLocalPolygon[(i + 1) % newLocalPolygon.length];
+          const startLocal = newLocalPolygon[i];
+          const endLocal = newLocalPolygon[(i + 1) % newLocalPolygon.length];
 
-          // Tính toán wall properties
-          const dx = end.x - start.x;
-          const dy = end.y - start.y;
+          // FIX: Convert Local -> World using the NEW transform
+          // This ensures walls are saved as World Coordinates
+          const worldPoints = this._applyTransform([startLocal, endLocal], newTransform);
+          const startWorld = worldPoints[0];
+          const endWorld = worldPoints[1];
+
+          // Calculate lengths and centers
+          const dx = endWorld.x - startWorld.x;
+          const dy = endWorld.y - startWorld.y;
           const length = Math.sqrt(dx * dx + dy * dy);
-          const centerX = (start.x + end.x) / 2;
-          const centerY = (start.y + end.y) / 2;
+          const centerWorldX = (startWorld.x + endWorld.x) / 2;
+          const centerWorldY = (startWorld.y + endWorld.y) / 2;
 
-          // Tạo wall mới dựa trên wall cũ (giữ nguyên các properties khác)
           const oldWall = roomData.walls[i % currentWallCount];
           const newWall = {
             ...oldWall,
-            startPoint: { x: start.x, y: start.y },
-            endPoint: { x: end.x, y: end.y },
+            startPoint: { x: startWorld.x, y: startWorld.y },
+            endPoint: { x: endWorld.x, y: endWorld.y },
             length: length,
-            centerPoint: { x: centerX, y: centerY },
+            centerPoint: { x: centerWorldX, y: centerWorldY },
           };
 
-          // Cập nhật transform của wall
+          // Update Wall Transform matrix (Standard logic)
           if (newWall.transform) {
-            const transformData =
-              Array.isArray(newWall.transform) ||
-              (newWall.transform as any) instanceof Float32Array
-                ? (newWall.transform as unknown as number[])
-                : (newWall.transform as any).elements;
-
-            if (transformData && transformData.length >= 16) {
-              transformData[12] = centerX;
-              transformData[14] = -centerY; // Invert Y for Z-axis
-            }
+             const transformData = Array.isArray(newWall.transform) ? newWall.transform : (newWall.transform as any).elements;
+             if (transformData && transformData.length >= 16) {
+               transformData[12] = centerWorldX;
+               transformData[14] = -centerWorldY;
+             }
           }
-
           newWalls.push(newWall);
         }
         roomData.walls = newWalls;
-      } else {
-        // Số lượng khớp, cập nhật từng wall
+      } 
+      // CASE B: Updating existing walls
+      else {
         roomData.walls.forEach((wall, index) => {
-          const start = newLocalPolygon[index];
-          const end = newLocalPolygon[(index + 1) % newLocalPolygon.length];
+          const startLocal = newLocalPolygon[index];
+          const endLocal = newLocalPolygon[(index + 1) % newLocalPolygon.length];
 
-          let newStartWorld: Point | null = null;
-          let newEndWorld: Point | null = null;
+          // FIX: Convert Local -> World using NEW transform
+          const worldPoints = this._applyTransform([startLocal, endLocal], newTransform);
+          const startWorld = worldPoints[0];
+          const endWorld = worldPoints[1];
 
+          // Update Wall Points to World Coordinates
           if (wall.startPoint) {
-            wall.startPoint.x = start.x;
-            wall.startPoint.y = start.y;
-            // Convert to world coordinates for transform update
-            const startWorld = this._applyTransform([start], newTransform)[0];
-            newStartWorld = startWorld;
+            wall.startPoint.x = startWorld.x;
+            wall.startPoint.y = startWorld.y;
           }
-
           if (wall.endPoint) {
-            wall.endPoint.x = end.x;
-            wall.endPoint.y = end.y;
-            // Convert to world coordinates for transform update
-            const endWorld = this._applyTransform([end], newTransform)[0];
-            newEndWorld = endWorld;
+            wall.endPoint.x = endWorld.x;
+            wall.endPoint.y = endWorld.y;
           }
 
           // Recalculate Length
@@ -1232,29 +1226,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             const dy = wall.endPoint.y - wall.startPoint.y;
             wall.length = Math.sqrt(dx * dx + dy * dy);
           }
-
-          // Update Wall 3D Transform (Matrix4)
-          if (wall.transform && newStartWorld && newEndWorld) {
-            const wallWorldCenterX = (newStartWorld.x + newEndWorld.x) / 2;
-            const wallWorldCenterY = (newStartWorld.y + newEndWorld.y) / 2;
-
-            const transformData =
-              Array.isArray(wall.transform) ||
-              (wall.transform as any) instanceof Float32Array
-                ? (wall.transform as unknown as number[])
-                : (wall.transform as any).elements;
-
-            if (transformData && transformData.length >= 16) {
-              transformData[12] = wallWorldCenterX;
-              // Invert Y for Z-axis (standard logic in your app)
-              transformData[14] = -wallWorldCenterY;
-            }
-
-            if (wall.centerPoint) {
-              wall.centerPoint.x = wallWorldCenterX;
-              wall.centerPoint.y = -wallWorldCenterY;
-            }
-          }
+          
+          // ... (Existing logic for updating wall.transform matrix if needed) ...
+           if (wall.transform) {
+             const centerX = (startWorld.x + endWorld.x) / 2;
+             const centerY = (startWorld.y + endWorld.y) / 2;
+             const transformData = Array.isArray(wall.transform) ? wall.transform : (wall.transform as any).elements;
+             if(transformData && transformData.length >= 16) {
+                transformData[12] = centerX;
+                transformData[14] = -centerY;
+             }
+           }
         });
       }
     }
@@ -1327,7 +1309,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       newTransform: roomData.transform,
       data: roomData,
     };
-
+    console.log("this is run before emit")
     this.eventBus.emit('room-resized', payload);
 
     if (this.floorPlan) {

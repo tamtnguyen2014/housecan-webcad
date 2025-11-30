@@ -496,6 +496,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         newPolygon: serializedPolygon,
         newCenter: { x: newCenter.x, y: newCenter.y },
         newTransform: room.transform ? room.transform.toArray() : [],
+        data: room
       });
     } finally {
       // Always remove from updating set, even if error occurs

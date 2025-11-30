@@ -266,41 +266,59 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Draw room walls
    */
   private drawWalls(): void {
-    // Logic draw walls từ this.entities hoặc this.polygon
-    // Room-specific logic
     const walls =
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
-    console.log('walls in drawWalls: ', walls);
+    
     let nodes: Konva.Circle[] = [];
+
     walls.forEach((wall) => {
-      let start = wall.startPoint;
-      let end = wall.endPoint;
+      // 1. Create a safe copy of the points to transform
+      // We do this to ensure we don't mutate the actual WallEntity data
+      const pointsToTransform = [
+        { x: wall.startPoint.x, y: wall.startPoint.y },
+        { x: wall.endPoint.x, y: wall.endPoint.y }
+      ];
+
+      // 2. Apply the ROOM'S transform matrix to convert Local -> World
+      // This matches exactly what you do for the Room Polygon
+      const transformedPoints = MathUtils.applyTransform(
+        pointsToTransform,
+        this.transform
+      );
+
+      const start = transformedPoints[0];
+      const end = transformedPoints[1];
+
+      // 3. Draw the wall line using WORLD coordinates
       let wallLine = new Konva.Line({
-        points: [start.x, start.y, end.x, end.y],
+        points: [start.x, start.y, end.x, end.y], 
         stroke: this.wallColor,
         strokeWidth: wall.thickness / wall.scale,
         lineCap: 'round',
         lineJoin: 'round',
-        listening: true, // Walls có thể interactive
+        listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
       });
-      console.log('add wall line to room group', wallLine);
+
       this.group?.add(wallLine);
+
+      // 4. Draw the node (corner) using WORLD coordinates
       let node = new Konva.Circle({
-        x: wall.startPoint.x,
-        y: wall.startPoint.y,
+        x: start.x, 
+        y: start.y, 
         radius: wall.nodeRadius / wall.scale,
         fill: WALL_NODE_COLOR,
         stroke: WALL_NODE_STROKE_COLOR,
         strokeWidth: 1 / wall.scale,
-        listening: true, // Nodes có thể interactive
+        listening: true,
         name: `${wall.identifier}_wall_node`,
         id: `${wall.identifier}_wall_node`,
         draggable: true,
       });
       nodes.push(node);
     });
+
     nodes.forEach((node) => this.group?.add(node));
   }
 
