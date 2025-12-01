@@ -9,6 +9,7 @@ import {
   LineData,
   ArrowData,
   TextData,
+  FreeDrawData,
 } from '../../types/ShapeData';
 import { EventBus } from '../../core/EventBus';
 export class ShapeRenderer extends BaseRenderer<ShapeData> {
@@ -52,6 +53,9 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       case 'text':
         shape = this.drawText(shapeData as TextData);
         break;
+      case 'free_draw':
+        shape = this.drawFreeDraw(shapeData as FreeDrawData);
+        break;
       default:
         throw new Error(`Unknown shape type: ${(shapeData as any).type}`);
     }
@@ -81,6 +85,13 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     shape.on('transformend', () =>
       this.handleTransformEnd(shapeData.id, shape)
     );
+
+    // Thêm listener cho sự kiện transform trong lúc resize (chỉ cho text)
+    if (shapeData.type === 'text') {
+      shape.on('transform', () =>
+        this.handleTextTransform(shapeData.id, shape as Konva.Text, shapeData as TextData)
+      );
+    }
 
     shape.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
       this.handleShapeContextMenu(e, shapeData)
@@ -326,23 +337,52 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     }, 10);
   }
 
+  // Thêm method mới để xử lý transform trong lúc resize cho text
+  private handleTextTransform(shapeId: string, textNode: Konva.Text, textData: TextData): void {
+    // Lấy scale hiện tại từ transformer
+    const currentScaleX = textNode.scaleX();
+    const currentScaleY = textNode.scaleY();
+    
+    // Lấy scale ban đầu từ data (scale cố định cho text)
+    const originalScaleX = textData.scaleX ?? 1;
+    const originalScaleY = textData.scaleY ?? -1; // Giữ nguyên scaleY âm
+    
+    // Nếu scale đã thay đổi (do transformer), cần chuyển đổi thành width/height
+    if (currentScaleX !== originalScaleX || Math.abs(currentScaleY) !== Math.abs(originalScaleY)) {
+      // Tính width mới dựa trên scaleX
+      const newWidth = textNode.width() * (currentScaleX / originalScaleX);
+      const newHeight = textNode.height() * (currentScaleY / originalScaleY);
+      // Cập nhật width và reset scale về giá trị ban đầu
+      textNode.width(newWidth);
+      textNode.height(newHeight);
+      textNode.scaleX(originalScaleX);
+      textNode.scaleY(originalScaleY);
+      
+      // Force update transformer để hiển thị đúng bounds
+      if (this.transformer) {
+        this.transformer.forceUpdate();
+      }
+      
+      textNode.getLayer()?.batchDraw();
+    }
+  }
+
   // --- Handlers ---
 
   private handleTransformEnd(shapeId: string, shape: Konva.Shape): void {
-    const shapeData = this.data.find((s) => s.id === shapeId);
-    if (!shapeData) return;
-    if (
-      shapeData.type === 'line' ||
-      shapeData.type === 'arrow' ||
-      shapeData.type === 'triangle_stroke' ||
-      shapeData.type === 'triangle_fill'
-    ) {
-      const lineNode = shape as Konva.Line;
-
-      // 1. Get the current transform (includes drag x/y, scale, rotation)
-      const transform = lineNode.getTransform();
-      const oldPoints = lineNode.points();
-      const newPoints: number[] = [];
+    const shapeData = this.data.find(s => s.id === shapeId);
+        if (!shapeData) return;
+    if (shapeData.type === 'line' || 
+            shapeData.type === 'arrow' || 
+            shapeData.type === 'triangle_stroke' || 
+            shapeData.type === 'triangle_fill' ||
+            shapeData.type === 'free_draw') {
+        const lineNode = shape as Konva.Line;
+        
+        // 1. Get the current transform (includes drag x/y, scale, rotation)
+        const transform = lineNode.getTransform();
+        const oldPoints = lineNode.points();
+        const newPoints: number[] = [];
 
       // 2. Apply this transform to every point in the line
       for (let i = 0; i < oldPoints.length; i += 2) {
@@ -383,6 +423,44 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       });
 
       return; // Stop here, do not execute the default logic below
+    }
+    // Xử lý đặc biệt cho text
+    if (shapeData.type === 'text') {
+      const textNode = shape as Konva.Text;
+      const textData = shapeData as TextData;
+      
+      // Lấy width mới sau khi resize
+      const newWidth = textNode.width();
+      const newHeight = textNode.height();
+      
+      // Đảm bảo scale được reset về giá trị ban đầu
+      const originalScaleX = textData.scaleX ?? 1;
+      const originalScaleY = textData.scaleY ?? -1;
+      
+      textNode.scaleX(originalScaleX);
+      textNode.scaleY(originalScaleY);
+      
+      // Cập nhật width trong data
+      textData.width = newWidth;
+      textData.height = newHeight;
+      
+      // Emit event với transform đã được normalize
+      this.eventBus.emit('shape-transformed', {
+        shapeId,
+        transform: {
+          x: shape.x(),
+          y: shape.y(),
+          rotation: shape.rotation(),
+          scaleX: originalScaleX,
+          scaleY: originalScaleY,
+          width: newWidth,
+          height: newHeight, // Giữ nguyên height
+        },
+        shape,
+        data: shapeData,
+      });
+      
+      return;
     }
     const transform = {
       x: shape.x(),
@@ -508,15 +586,28 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     });
   }
   private drawTriangle(data: TriangleData): Konva.Line {
+        return new Konva.Line({
+            x: data.x || 0, 
+            y: data.y || 0,
+            points: data.points,
+            stroke: data.stroke || '#1976d2',
+            strokeWidth: data.strokeWidth || 2,
+            fill: data.fill || 'transparent',
+            closed: true, // Make it a shape, not just a line
+            lineJoin: 'round',
+        });
+    }
+
+  private drawFreeDraw(data: FreeDrawData): Konva.Line {
     return new Konva.Line({
       x: data.x || 0,
       y: data.y || 0,
       points: data.points,
       stroke: data.stroke || '#1976d2',
       strokeWidth: data.strokeWidth || 2,
-      fill: data.fill || 'transparent',
-      closed: true, // Make it a shape, not just a line
+      lineCap: 'round',
       lineJoin: 'round',
+      tension: 0.5, // Smooth the line
     });
   }
   // Inside ShapeRenderer.ts
@@ -665,6 +756,42 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       if (properties.stroke !== undefined) shapeData.stroke = properties.stroke;
       if (properties.strokeWidth !== undefined)
         shapeData.strokeWidth = properties.strokeWidth;
+    }
+
+    this.konvaGroup.getLayer()?.batchDraw();
+  }
+
+  public updateTextProperties(
+    shapeId: string,
+    properties: {
+      fontSize?: number;
+      fontFamily?: string;
+      fontStyle?: string;
+    }
+  ): void {
+    const shape = this.konvaGroup.findOne(`#${shapeId}`) as Konva.Text;
+    if (!shape || !(shape instanceof Konva.Text)) return;
+
+    if (properties.fontSize !== undefined) {
+      shape.fontSize(properties.fontSize);
+    }
+    if (properties.fontFamily !== undefined) {
+      shape.fontFamily(properties.fontFamily);
+    }
+    if (properties.fontStyle !== undefined) {
+      shape.fontStyle(properties.fontStyle);
+    }
+
+    const shapeData = this.data.find((s) => s.id === shapeId) as TextData | undefined;
+    if (shapeData && shapeData.type === 'text') {
+      if (properties.fontSize !== undefined) shapeData.fontSize = properties.fontSize;
+      if (properties.fontFamily !== undefined) shapeData.fontFamily = properties.fontFamily;
+      if (properties.fontStyle !== undefined) shapeData.fontStyle = properties.fontStyle;
+    }
+
+    // Force transformer update if exists
+    if (this.transformer) {
+      this.transformer.forceUpdate();
     }
 
     this.konvaGroup.getLayer()?.batchDraw();
