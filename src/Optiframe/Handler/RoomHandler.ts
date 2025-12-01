@@ -102,6 +102,39 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.gridModule = module;
       this.snapManager?.setGridModule(module);
     });
+
+    // ✅ Listen for stage click to clear selection when clicking outside
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      // Remove existing listener to avoid duplicates
+      stage.off('click.clearRoomSelection');
+      // Add listener with namespace to allow easy removal
+      stage.on('click.clearRoomSelection', (e: Konva.KonvaEventObject<MouseEvent>) => {
+        // Chỉ clear nếu click vào stage/layer, không phải vào room group
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Kiểm tra xem target có phải là room group không
+        // Nếu target là Group và có id, check xem id đó có trong entities không
+        let isRoomGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isRoomGroup = this.entities.items.some(room => room.identifier === targetId);
+        }
+        
+        // Nếu click vào stage hoặc layer (không phải room group), clear selection
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isRoomGroup) {
+          if (this.selectedRoomId) {
+            console.log('[ROOM HANDLER] Click outside room, clearing selection');
+            this.selectedRoomId = null;
+            this.destroyTransformer();
+            // Clear rotation control
+            this.clearRotationControl('');
+            this.konvaLayer?.batchDraw();
+          }
+        }
+      });
+    }
   }
 
   createFromJson(rawData: any, rotation: number): RoomEntity {
@@ -110,8 +143,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return roomEntity;
   }
 
-  // ========== IMPLEMENT ABSTRACT METHODS ==========
+  // ========== OVERRIDE RENDER ==========
+  /**
+   * Override render để attach event handlers cho room
+   */
+  render(entity: RoomEntity): void {
+    // Gọi parent render để thực hiện render cơ bản
+    super.render(entity);
 
+    // Attach event handlers cho room group sau khi đã được add vào konvaGroup
+    // Sử dụng setTimeout để đảm bảo group đã được add vào konvaGroup
+    setTimeout(() => {
+      const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+      if (entityGroup) {
+        // Update room.group reference
+        entity.group = entityGroup;
+        this.setupRoomEventHandlers(entityGroup, entity);
+      }
+    }, 0);
+  }
+
+  // ========== IMPLEMENT ABSTRACT METHODS ==========
 
   validate(entity: RoomEntity): boolean {
     if (!entity.polygon || entity.polygon.length < 3) {
@@ -130,12 +182,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   clear(): void {
     this.roomContainers.forEach(container => container.destroy());
     this.roomContainers.clear();
+    
+    // ✅ Remove stage click listener when clearing
+    const stage = this.konvaLayer?.getStage();
+    if (stage) {
+      stage.off('click.clearRoomSelection');
+    }
+    
+    // ✅ Clear selection and destroy transformer
+    this.selectedRoomId = null;
+    this.destroyTransformer();
   }
 
   // ========== ROOM-SPECIFIC METHODS (không có trong EntityHandler) ==========
 
   /**
-<<<<<<< HEAD
    * Tìm room entity chứa một point
    * Tương tự FloorPlan.findRoomContainingPoint() nhưng tìm trong RoomEntity collection
    * @param pointX - X coordinate in stage/world space
