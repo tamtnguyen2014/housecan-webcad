@@ -395,10 +395,7 @@ const Page2D = () => {
         shape.y = payload.newPosition.y;
       }
     };
-    eventBus.on('shape-dragged', handleShapeDragged);
-    eventBus.on('shape-transformed', handleShapeTransformed);
-    eventBus.on('shape-context-menu', handleShapeContextMenu);
-    eventBus.on('shape-update-property', handleShapeUpdateProperty);
+    
   
     // End add
     
@@ -1262,26 +1259,7 @@ const Page2D = () => {
       setShapeCtxMenu((s) => ({ ...s, visible: false })); // Thêm dòng này
     };
     
-    eventBus.on('grid-module-changed', handleGridModuleChanged);
-    eventBus.on('room-selection-changed', handleRoomSelected);
-    eventBus.on('room-deleted', handleRoomDeleted);
-    eventBus.on('room-duplicated', handleRoomDuplicated);
-    eventBus.on('room-order-changed', handleRoomOrderChanged);
-    eventBus.on('rooms-dragged', handleRoomsDragged);
-    eventBus.on('room-resized', handleRoomResized);
-    eventBus.on('zoom-changed', handleZoomChanged);
-    eventBus.on('wall-clicked', handleWallClicked);
-    eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('structure-created', handleStructureCreated);
-    eventBus.on('facility-created', handleFacilityCreated);
-    // eventBus.on('furniture-created', handleFurnitureCreated);
-    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
-    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
-    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
-    eventBus.on('selection-changed', handleSelectionChanged);
-    eventBus.on('room-context-menu', handleRoomContextMenu);
-    // Add 09/11/2025
-    eventBus.on('furniture-rotated', handleFurnitureRotated);
+    
     // End of Add 09/11/2025
     // Add room rotate handler
     const handleRoomRotate = (payload: { roomId: string }) => {
@@ -1324,7 +1302,7 @@ const Page2D = () => {
         console.error(`[ROTATION] viewerRef.current is null`);
       }
     };
-    eventBus.on('room-rotate', handleRoomRotate);
+    
     
     // Add room rotated handler
     const handleRoomRotated = (payload: { roomId: string; angle: number; center: { x: number; y: number; z: number } }) => {
@@ -1486,9 +1464,7 @@ const Page2D = () => {
         console.warn(`[ROTATE] RoomRenderer not found, skipping update`);
       }
     };
-    eventBus.on('room-rotated', handleRoomRotated);
-    // Add by Long
-    eventBus.on('shape-created', handleShapeCreated);
+    
     // End add
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
@@ -1502,7 +1478,7 @@ const Page2D = () => {
       setSelectedElementType('door');
       setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
     };
-    eventBus.on('opening-context-menu', handleDoorContextMenu);
+    
     
     // [ADD] Show stair context menu on right-click
     const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
@@ -1515,7 +1491,7 @@ const Page2D = () => {
       setSelectedElementType('stair');
       setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
     };
-    eventBus.on('stair-context-menu', handleStairContextMenu);
+    
     
     // [ADD] (lý do thay đổi: thêm context menu handler cho equipment - BIM/Pillar/Wall)
     // Chức năng: hiển thị context menu khi right-click vào equipment (bim, pillar, wall)
@@ -1542,7 +1518,7 @@ const Page2D = () => {
         equipmentType: payload.type,
       });
     };
-    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);
+    
     
     // [ADD] (lý do thay đổi: xử lý duplicate equipment - BIM/Pillar/Wall)
     // Chức năng: thêm equipment đã duplicate vào FloorPlan model
@@ -1569,7 +1545,6 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
     
     // [ADD] (lý do thay đổi: xử lý duplicate stair)
     // Chức năng: thêm stair đã duplicate vào FloorPlan model
@@ -1590,7 +1565,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('stair-duplicated', handleStairDuplicated);
+    
     
     // [ADD] (lý do thay đổi: xử lý duplicate opening/door)
     // Chức năng: thêm opening/door đã duplicate vào FloorPlan model
@@ -1613,7 +1588,7 @@ const Page2D = () => {
         console.error(`[ROTATION] viewerRef.current is null`);
       }
     };
-    eventBus.on('stair-rotate', handleStairRotated);
+    
     // End by Long
     const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
       const currentFloorPlan = floorPlanRef.current;
@@ -1643,13 +1618,46 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('opening-duplicated', handleOpeningDuplicated);
+    
     // Add 09/11/2025
     const handleOpeningRotate = (payload: { openingId: string }) => {
       if (viewerRef.current) {
         viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.openingId);
       }
     };
+    eventBus.on('shape-dragged', handleShapeDragged);
+    eventBus.on('shape-transformed', handleShapeTransformed);
+    eventBus.on('shape-context-menu', handleShapeContextMenu);
+    eventBus.on('shape-update-property', handleShapeUpdateProperty);
+    eventBus.on('grid-module-changed', handleGridModuleChanged);
+    eventBus.on('room-selection-changed', handleRoomSelected);
+    eventBus.on('room-deleted', handleRoomDeleted);
+    eventBus.on('room-duplicated', handleRoomDuplicated);
+    eventBus.on('room-order-changed', handleRoomOrderChanged);
+    eventBus.on('rooms-dragged', handleRoomsDragged);
+    eventBus.on('room-resized', handleRoomResized);
+    eventBus.on('zoom-changed', handleZoomChanged);
+    eventBus.on('wall-clicked', handleWallClicked);
+    eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('structure-created', handleStructureCreated);
+    eventBus.on('facility-created', handleFacilityCreated);
+    // eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
+    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
+    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
+    eventBus.on('selection-changed', handleSelectionChanged);
+    eventBus.on('room-context-menu', handleRoomContextMenu);
+    eventBus.on('furniture-rotated', handleFurnitureRotated);
+    eventBus.on('room-rotate', handleRoomRotate);
+    eventBus.on('room-rotated', handleRoomRotated);
+    eventBus.on('shape-created', handleShapeCreated);
+    eventBus.on('opening-context-menu', handleDoorContextMenu);
+    eventBus.on('stair-context-menu', handleStairContextMenu);
+    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);
+    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
+    eventBus.on('stair-duplicated', handleStairDuplicated);
+    eventBus.on('stair-rotate', handleStairRotated);
+    eventBus.on('opening-duplicated', handleOpeningDuplicated);
     eventBus.on('opening-rotate', handleOpeningRotate);
     // End of Add 09/11/2025
     window.addEventListener('click', handleGlobalClick);
