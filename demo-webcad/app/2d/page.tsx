@@ -1883,12 +1883,12 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomItem: RoomItem | null) => {
-    console.log('Draw room:', roomItem);
+  const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
+    console.log('Draw room:', roomItem, 'drawMode:', drawMode);
     if (viewerRef.current) {
       if (roomItem) {
-        // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem);
+        // Enable drawing mode with room type object và drawMode đã chọn
+        viewerRef.current.enableRoomDrawing(drawMode, roomItem);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
