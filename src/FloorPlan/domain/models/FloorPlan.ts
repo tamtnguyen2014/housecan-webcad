@@ -98,11 +98,13 @@ export class FloorPlan {
 
     items.forEach((item) => {
       if (item.annotation && item.annotation.item_type === 'room') {
-        const roomId = item.id.toString();
-        if (!roomItems[roomId]) {
-          roomItems[roomId] = [];
+        const roomId = item.project_room_id?.toString();
+        if(roomId!=undefined){
+          if (!roomItems[roomId]) {
+            roomItems[roomId] = [];
+          }
+          roomItems[roomId].push(item);
         }
-        roomItems[roomId].push(item);
       } else if (item.project_room_id) {
         const roomId = item.project_room_id.toString();
         if (!roomItems[roomId]) {
