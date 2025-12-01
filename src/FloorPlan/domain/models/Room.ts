@@ -38,7 +38,11 @@ export class Room {
     const dataIdentifier = (data as any).identifier;
     const dataId = data.id;
     // Ưu tiên identifier nếu nó là UUID, nếu không thì kiểm tra data.id
-    if (dataIdentifier && typeof dataIdentifier === 'string' && dataIdentifier.includes('-')) {
+    if (
+      dataIdentifier &&
+      typeof dataIdentifier === 'string' &&
+      dataIdentifier.includes('-')
+    ) {
       this.identifier = dataIdentifier; // UUID từ annotation.identifier
     } else if (dataId && typeof dataId === 'string' && dataId.includes('-')) {
       this.identifier = dataId; // UUID từ data.id

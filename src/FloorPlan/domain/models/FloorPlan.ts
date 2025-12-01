@@ -98,11 +98,13 @@ export class FloorPlan {
 
     items.forEach((item) => {
       if (item.annotation && item.annotation.item_type === 'room') {
-        const roomId = item.id.toString();
-        if (!roomItems[roomId]) {
-          roomItems[roomId] = [];
+        const roomId = item.project_room_id?.toString();
+        if(roomId!=undefined){
+          if (!roomItems[roomId]) {
+            roomItems[roomId] = [];
+          }
+          roomItems[roomId].push(item);
         }
-        roomItems[roomId].push(item);
       } else if (item.project_room_id) {
         const roomId = item.project_room_id.toString();
         if (!roomItems[roomId]) {
@@ -229,7 +231,7 @@ export class FloorPlan {
     // Nếu item.id là số (như 40, 49), không dùng làm identifier (sẽ để Room constructor tạo UUID mới)
     const annotationIdentifier = annotation.identifier as string;
     const itemIdStr = roomItem.id.toString();
-    
+
     // Nếu annotation.identifier là UUID (có dấu gạch ngang), dùng nó
     // Nếu item.id là UUID (có dấu gạch ngang), dùng nó
     // Nếu cả hai đều không phải UUID, không set identifier (để Room constructor tạo UUID mới)
@@ -241,17 +243,20 @@ export class FloorPlan {
     }
     // Nếu không có identifier (cả annotation và item.id đều không phải UUID), không set
     // Room constructor sẽ tạo UUID mới cho id, và identifier sẽ là undefined hoặc dùng id mới
-    
+
     // Log để debug
-    console.log('[FLOORPLAN] convertNewFormatToRoomData - identifier mapping:', {
-      roomItemId: roomItem.id,
-      itemIdStr: itemIdStr,
-      annotationIdentifier: annotationIdentifier,
-      finalIdentifier: identifier,
-      projectRoomId: roomItem.project_room_id,
-      willCreateNewUUID: !identifier,
-    });
-    
+    console.log(
+      '[FLOORPLAN] convertNewFormatToRoomData - identifier mapping:',
+      {
+        roomItemId: roomItem.id,
+        itemIdStr: itemIdStr,
+        annotationIdentifier: annotationIdentifier,
+        finalIdentifier: identifier,
+        projectRoomId: roomItem.project_room_id,
+        willCreateNewUUID: !identifier,
+      }
+    );
+
     return {
       id: roomItem.id.toString(), // Giữ nguyên id từ JSON (có thể là UUID hoặc số)
       identifier: identifier, // Lưu identifier nếu là UUID, nếu không thì undefined (Room sẽ tạo UUID mới)

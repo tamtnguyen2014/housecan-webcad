@@ -12,6 +12,7 @@ export enum ShapeType {
   LINE = 'line',
   ARROW = 'arrow',
   TEXT = 'text',
+  FREE_DRAW = 'free_draw',
 }
 export const SHAPE_ID_MAP: Record<ShapeType, string> = {
   [ShapeType.LINE]: '20000',
@@ -25,6 +26,7 @@ export const SHAPE_ID_MAP: Record<ShapeType, string> = {
   [ShapeType.OVAL_STROKE]: '20008',
   [ShapeType.OVAL_FILL]: '20009',
   [ShapeType.TEXT]: '200010', // Note: Kept as requested, though '20010' might fit the sequence better
+  [ShapeType.FREE_DRAW]: '200011',
 };
 export interface BaseShapeData {
   id: string;
@@ -87,7 +89,19 @@ export interface TextData extends BaseShapeData {
   fontStyle: string;
   align: string;
   text: string;
+  scaleX: number;
+  scaleY: number;
+  stroke: string;
+  strokeWidth: number;
+  draggable: boolean;
 }
+
+export interface FreeDrawData extends BaseShapeData {
+  type: ShapeType.FREE_DRAW;
+  points: number[]; // [x1, y1, x2, y2, ...]
+  strokeWidth: number;
+}
+
 
 export type ShapeData =
   | RectangleData
@@ -96,4 +110,5 @@ export type ShapeData =
   | LineData
   | ArrowData
   | TextData
-  | TriangleData;
+  | TriangleData
+  | FreeDrawData;
