@@ -102,7 +102,6 @@ export interface FreeDrawData extends BaseShapeData {
   strokeWidth: number;
 }
 
-
 export type ShapeData =
   | RectangleData
   | CircleData

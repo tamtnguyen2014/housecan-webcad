@@ -176,7 +176,9 @@ export class FurnitureRenderer {
     const existingPillars = this.konvaGroup.find('.pillar-group');
     const existingStairs = this.konvaGroup.find('.stair-group');
     const existingWalls = this.konvaGroup.find('.wall-group');
-    const existingVentilationEquipment = this.konvaGroup.find('.ventilation-equipment-group');
+    const existingVentilationEquipment = this.konvaGroup.find(
+      '.ventilation-equipment-group'
+    );
     const existingEquipment = this.konvaGroup.find('.equipment-group');
     const existingElectrical = this.konvaGroup.find('.electrical-group');
     const existingObject = this.konvaGroup.find('.object-group');
@@ -248,13 +250,18 @@ export class FurnitureRenderer {
     const itemIdentifier = furnitureData.identifier;
     const itemId = furnitureData.id;
     const itemType = furnitureData.type;
-    
+
     // Xóa group cũ nếu có để tránh nhân đôi khi vẽ lại
     const furnitureId = itemIdentifier || itemId;
     if (furnitureId) {
-      const existingGroup = this.konvaGroup.findOne(`#${furnitureId}`) as Konva.Group;
+      const existingGroup = this.konvaGroup.findOne(
+        `#${furnitureId}`
+      ) as Konva.Group;
       if (existingGroup) {
-        console.log('[DRAW FURNITURE] Removing existing group before redraw:', furnitureId);
+        console.log(
+          '[DRAW FURNITURE] Removing existing group before redraw:',
+          furnitureId
+        );
         existingGroup.destroy();
       }
     }
@@ -1128,12 +1135,10 @@ export class FurnitureRenderer {
     // We need to extract just the transformer's scale contribution
     // transformerScale = currentScale / initialScale
     // Thêm validation để tránh chia cho 0
-    const transformerScaleX = referenceScaleX > 0.0001 
-      ? Math.abs(scaleX) / referenceScaleX 
-      : 1;
-    const transformerScaleY = referenceScaleY > 0.0001 
-      ? Math.abs(scaleY) / referenceScaleY 
-      : 1;
+    const transformerScaleX =
+      referenceScaleX > 0.0001 ? Math.abs(scaleX) / referenceScaleX : 1;
+    const transformerScaleY =
+      referenceScaleY > 0.0001 ? Math.abs(scaleY) / referenceScaleY : 1;
 
     console.log('[FURNITURE RESIZE] Scale calculation:', {
       scaleX,

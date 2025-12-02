@@ -99,7 +99,7 @@ export class FloorPlan {
     items.forEach((item) => {
       if (item.annotation && item.annotation.item_type === 'room') {
         const roomId = item.project_room_id?.toString();
-        if(roomId!=undefined){
+        if (roomId != undefined) {
           if (!roomItems[roomId]) {
             roomItems[roomId] = [];
           }
