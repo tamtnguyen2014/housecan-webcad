@@ -78,6 +78,9 @@ export class FloorPlan {
           }
           roomItems[roomId].push(item);
         }
+        const roomEntity = new RoomEntity();
+        roomEntity.setEntityByItem(item);
+        plan.entities.add(roomEntity);
       } else if (item.project_room_id) {
         const roomId = item.project_room_id.toString();
         if (!roomItems[roomId]) {
@@ -89,18 +92,6 @@ export class FloorPlan {
       }
     });
 
-    Object.entries(roomItems).map(([roomId, roomItemsList]) => {
-      const roomItem = roomItemsList.find(
-        (item) => item.annotation?.item_type === 'room'
-      );
-      if (!roomItem) {
-        console.warn(`No room item found for room ${roomId}`);
-        return null;
-      }
-      const roomEntity = new RoomEntity();
-      roomEntity.setEntityByItem(roomItem);
-      plan.entities.add(roomEntity);
-    });
     plan.openings = standaloneItems
       .filter(
         (item) =>
