@@ -11,6 +11,7 @@ export * from './EquipmentData';
 export * from './Config';
 export * from './Opening';
 export * from './FacilityType';
+export * from './FloorPlanData';
 // You can add other type files here as the project grows
 // export * from './WallData'
 // export * from './FloorData'
