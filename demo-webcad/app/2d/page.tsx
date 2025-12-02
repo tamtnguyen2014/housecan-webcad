@@ -2432,7 +2432,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.checked ? '#e3f2fd' : 'transparent';
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2458,7 +2458,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2476,7 +2476,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2504,7 +2504,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2525,7 +2525,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2557,7 +2557,7 @@ const Page2D = () => {
                     if (!currentFloorPlan || !viewerRef.current) return;
                     
                     const newWidth = parseFloat(e.target.value);
-                    const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                    const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                     if (shape) {
                       shape.strokeWidth = newWidth;
                       viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
