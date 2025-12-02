@@ -7,7 +7,12 @@ import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
 import { MetaData } from './Data';
-export interface RoomType extends EntityType {}
+export interface RoomType extends EntityType {
+  id: string; // ID from menu JSON (e.g., '10017' from room_menu.json)
+  key?: string; // Room type key (e.g., '10011_room')
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
+}
 
 export interface Point {
   x: number;
@@ -24,12 +29,15 @@ export interface BoundingBox {
 export interface RoomData extends IBaseData {
   name: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
+  menuId?: string; // ID from menu JSON (e.g., '10017' from room_menu.json) - different from id (UUID)
   polygon: Point[];
   center: Point;
   status?: 'cancelled' | 'active';
   transform: number[];
   walls: Wall[];
   zIndex?: number;
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
 
   areaSquareMeters?: number;
   meta: MetaData;
@@ -40,8 +48,11 @@ export interface RawRoomData {
   id?: string;
   name?: string;
   key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
+  menuId?: string; // ID from menu JSON (e.g., '10017' from room_menu.json) - different from id (UUID)
   status?: string;
   story?: string;
+  background_color?: string; // Background color from menu JSON
+  wall_color?: string; // Wall color from menu JSON
   walls?: any[];
   doors?: any[];
   windows?: any[];
@@ -51,6 +62,8 @@ export interface RawRoomData {
   floors?: any[];
   sections?: RoomSection[];
   displayPolygon?: THREE.Vector2[];
+  meta: any;
+  spec_master_id: any;
   [key: string]: unknown;
 }
 
@@ -66,6 +79,7 @@ export type RoomStatus = 'active' | 'cancelled' | 'merged';
 export interface RoomDraggedPayload {
   roomId: string;
   delta: Point;
+  data: RoomData;
 }
 
 export interface RoomResizedPayload {
@@ -73,6 +87,7 @@ export interface RoomResizedPayload {
   newPolygon: Point[];
   newCenter: Point;
   newTransform: number[];
+  data: RoomData;
 }
 
 export interface RoomNodeDraggedPayload {
@@ -81,17 +96,19 @@ export interface RoomNodeDraggedPayload {
   newPosition: Point;
   newPolygon: Point[];
   newCenter: Point;
+  data: RoomData;
 }
 
 export interface WallClickedPayload {
   roomId: string;
   wallIndex: number;
   wallId: string;
-  room: RoomData;
+  data: RoomData;
 }
 
 export interface RoomContextMenuPayload {
   roomId: string;
   top: number;
   left: number;
+  data: RoomData;
 }

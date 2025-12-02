@@ -25,7 +25,7 @@ export interface Element<T extends BaseItem> {
   export interface RoomItem extends BaseItem {
     category: Category.ROOM;
     wall_color?: string;
-    background_color?: string;
+    background_color?: string;        
   };
   
   export interface StairItem extends FacilityItem {

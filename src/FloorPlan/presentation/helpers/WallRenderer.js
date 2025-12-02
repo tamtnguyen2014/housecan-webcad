@@ -143,24 +143,24 @@ export class WallRenderer {
     startPoint = null,
     endPoint = null
   ) {
-    console.log(
-      `[WallRenderer] drawWallsToTransformWall được gọi cho ${roomName} (${roomId})`,
-      {
-        hasTransform: !!transformMatrix,
-        transformLength: transformMatrix?.length,
-        length,
-        thickness,
-        height,
-      }
-    );
+    // console.log(
+    //   `[WallRenderer] drawWallsToTransformWall được gọi cho ${roomName} (${roomId})`,
+    //   {
+    //     hasTransform: !!transformMatrix,
+    //     transformLength: transformMatrix?.length,
+    //     length,
+    //     thickness,
+    //     height,
+    //   }
+    // );
 
-    if (!transformMatrix || transformMatrix.length < 16) {
-      console.warn('[WallRenderer] Transform matrix không hợp lệ', {
-        hasTransform: !!transformMatrix,
-        length: transformMatrix?.length,
-      });
-      return null;
-    }
+    // if (!transformMatrix || transformMatrix.length < 16) {
+    //   console.warn('[WallRenderer] Transform matrix không hợp lệ', {
+    //     hasTransform: !!transformMatrix,
+    //     length: transformMatrix?.length,
+    //   });
+    //   return null;
+    // }
 
     // Lấy tâm wall từ transform matrix (index 12 = x, index 14 = z)
     // Lưu ý: posZ cần đảo chiều như trong extractTransformData
@@ -239,16 +239,16 @@ export class WallRenderer {
     this.centerWallsByRoom.get(roomId).walls.push(centerWallData);
 
     // Debug log để xác nhận dữ liệu đã được lưu
-    console.log(
-      `[WallRenderer] Đã lưu centerWallData cho ${roomName} (${roomId}):`,
-      {
-        totalCenterWalls: this.centerWalls.length,
-        roomWallsCount: this.centerWallsByRoom.get(roomId)?.walls.length || 0,
-        centerPoint: [centerX, centerZ],
-        startPoint: [startPointX, startPointY],
-        endPoint: [endPointX, endPointY],
-      }
-    );
+    // console.log(
+    //   `[WallRenderer] Đã lưu centerWallData cho ${roomName} (${roomId}):`,
+    //   {
+    //     totalCenterWalls: this.centerWalls.length,
+    //     roomWallsCount: this.centerWallsByRoom.get(roomId)?.walls.length || 0,
+    //     centerPoint: [centerX, centerZ],
+    //     startPoint: [startPointX, startPointY],
+    //     endPoint: [endPointX, endPointY],
+    //   }
+    // );
 
     // TẠM THỜI TẮT: Không vẽ tường, chỉ lưu dữ liệu để tạo polygon cho phòng
     // Dữ liệu đã được lưu trong centerWallsByRoom, có thể dùng getRoomsFromWalls() để lấy
@@ -342,48 +342,48 @@ export class WallRenderer {
     console.log('Tổng số centerWalls:', this.centerWalls.length);
 
     // In ra centerWalls được nhóm theo từng phòng
-    console.log('=== CENTER WALLS THEO TỪNG PHÒNG ===');
-    if (this.centerWallsByRoom.size === 0) {
-      console.log('Không có walls nào được load!');
-      console.log('=====================================\n');
-      return;
-    }
+    // console.log('=== CENTER WALLS THEO TỪNG PHÒNG ===');
+    // if (this.centerWallsByRoom.size === 0) {
+    //   console.log('Không có walls nào được load!');
+    //   console.log('=====================================\n');
+    //   return;
+    // }
 
-    this.centerWallsByRoom.forEach((roomData, roomId) => {
-      console.log(`\n Phòng: ${roomData.roomName} (ID: ${roomId})`);
-      console.log(`   Số lượng walls: ${roomData.walls.length}`);
-      roomData.walls.forEach((wall, index) => {
-        console.log(`   Wall ${index + 1}:`);
-        console.log(`      length: ${wall.length}`);
-        console.log(`      thickness: ${wall.thickness}`);
-        console.log(
-          `      center: [${wall.point[0].toFixed(3)}, ${wall.point[1].toFixed(3)}]`
-        );
-        console.log(
-          `      startPoint: [${wall.startPoint[0].toFixed(3)}, ${wall.startPoint[1].toFixed(3)}]`
-        );
-        console.log(
-          `      endPoint: [${wall.endPoint[0].toFixed(3)}, ${wall.endPoint[1].toFixed(3)}]`
-        );
-      });
-    });
-    console.log('=====================================\n');
+    // this.centerWallsByRoom.forEach((roomData, roomId) => {
+    //   console.log(`\n Phòng: ${roomData.roomName} (ID: ${roomId})`);
+    //   console.log(`   Số lượng walls: ${roomData.walls.length}`);
+    //   roomData.walls.forEach((wall, index) => {
+    //     console.log(`   Wall ${index + 1}:`);
+    //     console.log(`      length: ${wall.length}`);
+    //     console.log(`      thickness: ${wall.thickness}`);
+    //     console.log(
+    //       `      center: [${wall.point[0].toFixed(3)}, ${wall.point[1].toFixed(3)}]`
+    //     );
+    //     console.log(
+    //       `      startPoint: [${wall.startPoint[0].toFixed(3)}, ${wall.startPoint[1].toFixed(3)}]`
+    //     );
+    //     console.log(
+    //       `      endPoint: [${wall.endPoint[0].toFixed(3)}, ${wall.endPoint[1].toFixed(3)}]`
+    //     );
+    //   });
+    // });
+    // console.log('=====================================\n');
 
     // Lấy dữ liệu để vẽ phòng thay vì vẽ tường
     const rooms = this.getRoomsFromWalls();
-    console.log('=== DỮ LIỆU PHÒNG TỪ WALLS ===');
-    console.log(`Tổng số phòng: ${rooms.length}`);
-    rooms.forEach((room) => {
-      console.log(`\n Phòng: ${room.roomName} (ID: ${room.roomId})`);
-      console.log(`   Số điểm polygon: ${room.polygon.length}`);
-      console.log(`   Polygon points:`);
-      room.polygon.forEach((point, index) => {
-        console.log(
-          `      Point ${index + 1}: [${point[0].toFixed(3)}, ${point[1].toFixed(3)}]`
-        );
-      });
-    });
-    console.log('=====================================\n');
+    // console.log('=== DỮ LIỆU PHÒNG TỪ WALLS ===');
+    // console.log(`Tổng số phòng: ${rooms.length}`);
+    // rooms.forEach((room) => {
+    //   console.log(`\n Phòng: ${room.roomName} (ID: ${room.roomId})`);
+    //   console.log(`   Số điểm polygon: ${room.polygon.length}`);
+    //   console.log(`   Polygon points:`);
+    //   room.polygon.forEach((point, index) => {
+    //     console.log(
+    //       `      Point ${index + 1}: [${point[0].toFixed(3)}, ${point[1].toFixed(3)}]`
+    //     );
+    //   });
+    // });
+    // console.log('=====================================\n');
 
     return rooms; // Trả về dữ liệu để sử dụng
   }
@@ -396,21 +396,21 @@ export class WallRenderer {
   getRoomsFromWalls() {
     const rooms = [];
 
-    console.log(
-      `[WallRenderer] getRoomsFromWalls: bắt đầu với ${this.centerWallsByRoom.size} phòng`
-    );
+    // console.log(
+    //   `[WallRenderer] getRoomsFromWalls: bắt đầu với ${this.centerWallsByRoom.size} phòng`
+    // );
 
     this.centerWallsByRoom.forEach((roomData, roomId) => {
-      console.log(
-        `[WallRenderer] getRoomsFromWalls: xử lý phòng ${roomData.roomName} (${roomId}) với ${roomData.walls.length} walls`
-      );
+      // console.log(
+      //   `[WallRenderer] getRoomsFromWalls: xử lý phòng ${roomData.roomName} (${roomId}) với ${roomData.walls.length} walls`
+      // );
 
       // Tạo polygon từ các điểm
       const sortedPoints = this._buildPolygonFromWalls(roomData.walls);
 
-      console.log(
-        `[WallRenderer] getRoomsFromWalls: phòng ${roomData.roomName} có ${sortedPoints.length} điểm polygon`
-      );
+      // console.log(
+      //   `[WallRenderer] getRoomsFromWalls: phòng ${roomData.roomName} có ${sortedPoints.length} điểm polygon`
+      // );
 
       if (sortedPoints.length >= 2) {
         rooms.push({
@@ -419,9 +419,9 @@ export class WallRenderer {
           polygon: sortedPoints,
           walls: roomData.walls,
         });
-        console.log(
-          `[WallRenderer] getRoomsFromWalls: đã thêm phòng ${roomData.roomName} với ${sortedPoints.length} điểm`
-        );
+        // console.log(
+        //   `[WallRenderer] getRoomsFromWalls: đã thêm phòng ${roomData.roomName} với ${sortedPoints.length} điểm`
+        // );
       } else {
         console.warn(
           `[WallRenderer] getRoomsFromWalls: phòng ${roomData.roomName} không đủ điểm (${sortedPoints.length} < 2)`
@@ -475,9 +475,9 @@ export class WallRenderer {
     });
 
     if (uniquePoints.length < 2) {
-      console.log(
-        `[WallRenderer] _buildPolygonFromWalls: chỉ có ${uniquePoints.length} điểm từ ${walls.length} walls`
-      );
+      // console.log(
+      //   `[WallRenderer] _buildPolygonFromWalls: chỉ có ${uniquePoints.length} điểm từ ${walls.length} walls`
+      // );
       return uniquePoints;
     }
 
@@ -509,9 +509,9 @@ export class WallRenderer {
       }
     }
 
-    console.log(
-      `[WallRenderer] _buildPolygonFromWalls: tạo polygon với ${cleanedPoints.length} điểm từ ${walls.length} walls (unique: ${uniquePoints.length})`
-    );
+    // console.log(
+    //   `[WallRenderer] _buildPolygonFromWalls: tạo polygon với ${cleanedPoints.length} điểm từ ${walls.length} walls (unique: ${uniquePoints.length})`
+    // );
 
     return cleanedPoints;
   }

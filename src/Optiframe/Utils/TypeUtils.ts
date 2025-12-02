@@ -12,9 +12,12 @@ export function convertItemToType(item: BaseItem): EntityType {
             const roomItem = item as RoomItem;
             return {
                 id: roomItem.id.toString(),
+                key: roomItem.key, // Include key from menu JSON
                 category: Category.ROOM,
                 name: roomItem.name_ja || roomItem.name_en,
                 imagePath: roomItem.file_url || '',
+                background_color: roomItem.background_color, // Include background_color from menu JSON
+                wall_color: roomItem.wall_color, // Include wall_color from menu JSON
             } as RoomType;
         case Category.STRUCTURE:
             const structureItem = item as StructureItem;
@@ -56,6 +59,7 @@ export function convertItemToType(item: BaseItem): EntityType {
             const facilityItem = item as FacilityItem;
             return {
                 id: facilityItem.id.toString(),
+                key: facilityItem.key, // Thêm key từ menu JSON
                 category: facilityItem.category as Category,
                 name: facilityItem.name_ja || facilityItem.name_en,
                 width: facilityItem.width,
