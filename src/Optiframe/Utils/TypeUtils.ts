@@ -24,7 +24,7 @@ export function convertItemToType(item: BaseItem): EntityType {
             return {
                 id: structureItem.id.toString(),
                 category: Category.STRUCTURE,
-                type: structureItem.id.toString() as StructureKey,
+                type: structureItem.id as StructureKey,
                 name: structureItem.name_ja || structureItem.name_en,
                 imagePath: structureItem.file_url || '',
             } as StructureType;

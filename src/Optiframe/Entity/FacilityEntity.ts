@@ -1,7 +1,7 @@
 import { IFacility } from "../Interfaces/IFacility";
 import { BaseEntity } from "./BaseEntity";
 import { IEntity } from "../Interfaces/IEntity";
-import { FacilityItem } from "@/src/Services";
+import { FacilityItem } from "../../Services";
 import { IGroupEntity } from "../Properties/IGroupEntity";
 import { Point2D } from "../Utils/MathUtils";
 import Konva from "konva";
@@ -57,7 +57,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
 
     // Tạo group mới nếu chưa có hoặc chưa được add vào parent
     const group = createGroup({
-      id: String(this.id || this.identifier),
+      id: this.id,
       category: this.category,
       x: this.center.x,
       y: this.center.y,

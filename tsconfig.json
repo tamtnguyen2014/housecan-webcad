@@ -22,9 +22,12 @@
     "noFallthroughCasesInSwitch": true,
     "outDir": "./dist",
     "rootDir": "./src",
+    "declaration": true,              
+    "declarationDir": "./dist/types",
     "paths": {
       "@/*": ["./*"]
-    }
+    },
+    
   },
   "include": [
     "src/**/*"

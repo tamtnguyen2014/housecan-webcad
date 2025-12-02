@@ -1,4 +1,4 @@
-import { Category } from "@/src/Services";
+import { Category } from "../../Services";
 import { BaseEntity } from "../Entity/BaseEntity";
 export interface IEntityCollection<T> {
     items: T[];

@@ -169,7 +169,7 @@ export class SnapManager {
     const snapResult = this.findBestSnap(
       pos,
       allRooms,
-      room.id,
+      room.identifier,
       nodeIndex,
       stageScale
     );
@@ -359,7 +359,7 @@ export class SnapManager {
 
       transformedPoints.forEach((p, index) => {
         // Skip current node being dragged
-        if (room.id === currentRoomId && index === currentNodeIndex) {
+        if (room.identifier === currentRoomId && index === currentNodeIndex) {
           return;
         }
 
@@ -372,7 +372,7 @@ export class SnapManager {
             type: SnapType.ENDPOINT,
             distance: endpointDistance,
             metadata: {
-              targetRoomId: room.id,
+              targetRoomId: room.identifier,
               targetNodeIndex: index,
             },
           };
@@ -394,7 +394,7 @@ export class SnapManager {
             type: SnapType.MIDPOINT,
             distance: midpointDistance,
             metadata: {
-              targetRoomId: room.id,
+              targetRoomId: room.identifier,
               targetNodeIndex: index,
             },
           };
@@ -415,7 +415,7 @@ export class SnapManager {
             type: SnapType.CENTER,
             distance: centerDistance,
             metadata: {
-              targetRoomId: room.id,
+              targetRoomId: room.identifier,
             },
           };
         }

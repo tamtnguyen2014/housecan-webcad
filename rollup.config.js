@@ -23,10 +23,8 @@ module.exports = [
     plugins: [
       typescript({
         tsconfig: './tsconfig.json',
-        rootDir: './src',
-        include: ['src/**/*.ts'],
-        exclude: ['**/*.test.ts', '**/*.spec.ts', 'node_modules'],
-        filterRoot: process.cwd(),
+        declaration: true,
+        declarationDir: 'dist',
       }),
       resolve({
         browser: true,

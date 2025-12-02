@@ -8,7 +8,7 @@ export interface ElementData {
   // End Add 09/11/2025
   identifier: string;
   category: Record<string, unknown>;
-  story: string;
+  story: number;
   parentIdentifier?: string;
   transform: number[] | Float32Array;
   dimensions?: number[];
@@ -30,7 +30,7 @@ export class ArchitecturalElement {
   identifier: string;
   id: string;
   category: string;
-  story: string;
+  story: number;
   parentIdentifier: string | null;
   transform: THREE.Matrix4;
   type: string;

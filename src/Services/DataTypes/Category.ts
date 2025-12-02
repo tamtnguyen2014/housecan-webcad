@@ -164,8 +164,8 @@ export enum WindowKey {
 export enum StructureKey {
     "10022_structure" = 10022,
     "10023_structure" = 10023,
-    PILLAR = "10022",
-    WALL = "10023",
+    PILLAR = 10022,
+    WALL = 10023,
 }
 
 export enum ShapeType {

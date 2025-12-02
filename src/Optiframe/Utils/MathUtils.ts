@@ -415,12 +415,16 @@ export class MathUtils {
   /**
    * Trích xuất góc xoay từ ma trận biến đổi (From File 1)
    */
-  static getRotationFromMatrix(matrix: number[]): number {
-    const m00 = matrix[0];
-    const m10 = matrix[4];
+  static getRotationFromMatrix(matrix:number[]): number;
+  static getRotationFromMatrix(matrix: THREE.Matrix4): number;
+  static getRotationFromMatrix(matrix: number[] | THREE.Matrix4): number {
+    const elements = (matrix instanceof THREE.Matrix4) ? matrix.elements : matrix;
+    const m00 = elements[0];
+    const m10 = elements[1]; 
     const rad = Math.atan2(m10, m00);
     return rad * (180 / Math.PI);
   }
+  
 
   static multiplyMatrixAndVectors(matrix: number[][], vectors: number[][]) {
     return vectors.map((vector) => {

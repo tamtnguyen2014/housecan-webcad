@@ -75,7 +75,7 @@ export function getDoorDimensions(doorType: FittingType): {
   };
 }
 export interface FittingGroupOptions {
-  id: string;
+  id: number;
   category: Category;
   x: number;
   y: number;
@@ -102,7 +102,7 @@ export interface BimGroupOptions {
   scale?: number;
 }
 export interface StairGroupOptions {
-  id: string;
+  id: number;
   category: Category;
   x: number;
   y: number;
@@ -115,7 +115,7 @@ export interface StairGroupOptions {
   draggable?: boolean;
 }
 export interface FacilityGroupOptions {
-  id: string;
+  id: number;
   category: Category;
   x: number;
   y: number;
@@ -123,7 +123,7 @@ export interface FacilityGroupOptions {
   height: number;
   scale?: number;
   imagePath?: string;
-  identifier?: string;
+  identifier: string;
   listening?: boolean;
   draggable?: boolean;
   attachNodeHandlers?: boolean;
@@ -463,7 +463,7 @@ export function addFittingGroup(
   group: Konva.Group,
   options: FittingGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, id } = options;
+  const { category, width, height, imagePath, identifier } = options;
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
@@ -544,7 +544,7 @@ export function addFittingGroup(
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
       loadAndParseSVG(imagePath, group, imageNodeDimensions, {
-        id: id || '',
+        id: identifier || '',
         category,
       });
     };
@@ -556,7 +556,7 @@ export function addFittingGroup(
       );
 
       // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(id || '', category);
+      const localUrl = getLocalImageUrl(identifier || '', category);
       if (localUrl && localUrl !== imagePath) {
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
@@ -597,7 +597,7 @@ export function addFittingGroup(
 
           // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
           loadAndParseSVG(localUrl, group, imageNodeDimensions, {
-            id: id || '',
+            id: identifier || '',
             category,
           });
         };
@@ -968,7 +968,7 @@ export function addFacilityGroup(
   group: Konva.Group,
   options: FacilityGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, id } = options;
+  const { category, width, height, imagePath, identifier } = options;
   console.log(
     '[FACILITY] addFacilityGroup:',
     category,
@@ -978,7 +978,7 @@ export function addFacilityGroup(
   );
   if (imagePath) {
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
-    const localUrl = getLocalImageUrl(id, category);
+    const localUrl = getLocalImageUrl(identifier, category);
 
     // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
     const isDefaultPath =
@@ -993,7 +993,7 @@ export function addFacilityGroup(
 
     if (isDefaultPath && localUrl) {
       console.log(
-        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`,
+        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${identifier}:`,
         {
           oldPath: imagePath,
           newPath: localUrl,
@@ -1496,7 +1496,7 @@ function getCurrentTimestampWithOffset(): string {
   return `${year}${month}${day}${hours}${minutes}${seconds}${ms}`;
 }
 
-export function initMetaData(id: string): MetaData {
+export function initMetaData(id: number): MetaData {
   const currentTime = getCurrentTimestampWithOffset();
 
   return {
@@ -1538,7 +1538,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
       // Tạo entity từ position (tự động add vào collection)
       const position2D: Point2D = { x: pos.x, y: pos.y };
       const entity = EntityHandler.createFromPosition(position2D, facilityItem);
-      
+
       console.log('[✅ FLOW MỚI] Entity created and added to handler:', {
         identifier: entity.identifier,
         name: entity.name,
@@ -1564,7 +1564,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
 
       // Return payload với cả hai
       return {
-        entity,   // ✅ Flow mới (có position từ click)
+        entity, // ✅ Flow mới (có position từ click)
         rawFacilityData, // ⚠️ Flow cũ
         element: entity || rawFacilityData,
       };
@@ -1931,7 +1931,7 @@ export function isObjectType(id: string | number): boolean {
 // ========= UNIFIED GROUP CREATOR =========
 
 export function createGroup(options: {
-  id: string;
+  id: number;
   category: Category;
   x: number;
   y: number;
@@ -1939,7 +1939,7 @@ export function createGroup(options: {
   height: number;
   scale?: number;
   imagePath?: string;
-  identifier?: string;
+  identifier: string;
   listening?: boolean;
   draggable?: boolean;
   attachNodeHandlers?: boolean;

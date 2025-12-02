@@ -117,18 +117,18 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     // Nếu đã có previewGroup (từ enable), chỉ cần set vị trí và add vào layer
     if (this.previewGroup) {
-      console.log(
-        '[PlaceableDrawingHelper] Using existing previewGroup',
-        {
-          hasParent: !!this.previewGroup.getParent(),
-          position: this.previewGroup.position(),
-          scale: { x: this.previewGroup.scaleX(), y: this.previewGroup.scaleY() }
-        }
-      );
+      console.log('[PlaceableDrawingHelper] Using existing previewGroup', {
+        hasParent: !!this.previewGroup.getParent(),
+        position: this.previewGroup.position(),
+        scale: { x: this.previewGroup.scaleX(), y: this.previewGroup.scaleY() },
+      });
 
       const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
       this.previewGroup.position(currentPos);
-      console.log('[PlaceableDrawingHelper] Set preview position to:', currentPos);
+      console.log(
+        '[PlaceableDrawingHelper] Set preview position to:',
+        currentPos
+      );
 
       // Kiểm tra xem previewGroup đã có parent chưa
       const parent = this.previewGroup.getParent();
@@ -143,7 +143,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       }
 
       this.layer.batchDraw();
-      console.log('[PlaceableDrawingHelper] Preview created, layer children:', this.layer.children.length);
+      console.log(
+        '[PlaceableDrawingHelper] Preview created, layer children:',
+        this.layer.children.length
+      );
       return;
     }
 

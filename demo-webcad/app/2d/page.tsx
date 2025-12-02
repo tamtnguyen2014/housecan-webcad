@@ -56,6 +56,7 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
+import { RoomEntity } from '../../../src/Optiframe/Entity/RoomEntity';
 
 
 const Page2D = () => {
@@ -239,9 +240,9 @@ const Page2D = () => {
     const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: RoomData }>) => {
       
       payload.forEach(({ roomId, delta, roomData }) => {
-        const room = floorPlanRef.current.getRoomById(roomId);
-        if (room && room.floors.length > 0) {
-          const transform = room.floors[0].transform;
+        const room = floorPlanRef.current.getEntityByIdentifier(roomId) as RoomEntity;
+        if (room) {
+          const transform = room.transform;
           const currentTransform = transform.toArray();
           currentTransform[12] += delta.x;
           currentTransform[14] -= delta.y;
@@ -422,7 +423,7 @@ const Page2D = () => {
       if (currentMode === 'add') {
         // Add/restore the wall
         console.log("add walled")
-        const success = currentFloorPlan.addWall(payload.roomId, payload.wallId);
+        const success = currentFloorPlan.addWall( payload.wallId);
         if (success) {
           const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
           viewerRef.current?.loadData(
@@ -433,7 +434,7 @@ const Page2D = () => {
       } else if (currentMode === 'remove') {
         // Remove/delete the wall
         console.log("remove walled")
-        const success = currentFloorPlan.removeWall(payload.roomId, payload.wallId);
+        const success = currentFloorPlan.removeWall(payload.wallId);
         if (success) {
           const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
           viewerRef.current?.loadData(
@@ -750,77 +751,77 @@ const Page2D = () => {
       viewerRef.current.disableFacilityDrawing();
     };
 
-    const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      let currentFurniture = null;
+    // const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
+    //   const currentFloorPlan = floorPlanRef.current;
+    //   if (!currentFloorPlan || !viewerRef.current) return;
+    //   let currentFurniture = null;
 
-      // Tìm opening để lấy rotation hiện tại
-      if (payload.roomId) {
-        // Tìm trong room
-        const room = currentFloorPlan.getRoomById(payload.roomId);
-        if (room) {
-          if (payload.type === 'door') {
-            currentFurniture = room.doors.find(d => d.id === payload.id) ||
-                          room.windows.find(w => w.id === payload.id) ||
-                          room.openings.find(o => o.id === payload.id);
-          }
-        }
-      } else {
-        // Tìm trong standalone openings
-        if (payload.type === 'door') {
-          currentFurniture = currentFloorPlan.openings.find(o => o.id === payload.id);
-        }else if (payload.type === 'stair') {
-          currentFurniture = currentFloorPlan.stairs.find(s => s.id === payload.id || s.identifier === payload.id);
-        }else if (payload.type === 'bim') {
-          currentFurniture = currentFloorPlan.bims.find(b => b.id === payload.id || b.identifier === payload.id);
-        }else if (payload.type === 'pillar') {
-          currentFurniture = currentFloorPlan.pillars.find(p => p.id === payload.id || p.identifier === payload.id);
-        }else if (payload.type === 'wall') {
-          currentFurniture = currentFloorPlan.walls.find(w => w.id === payload.id || w.identifier === payload.id);
-        }
-        // currentOpening = currentFloorPlan.openings.find(o => o.id === payload.id);
-      }
+    //   // Tìm opening để lấy rotation hiện tại
+    //   if (payload.roomId) {
+    //     // Tìm trong room
+    //     const room = currentFloorPlan.getRoomById(payload.roomId);
+    //     if (room) {
+    //       if (payload.type === 'door') {
+    //         currentFurniture = room.doors.find(d => d.id === payload.id) ||
+    //                       room.windows.find(w => w.id === payload.id) ||
+    //                       room.openings.find(o => o.id === payload.id);
+    //       }
+    //     }
+    //   } else {
+    //     // Tìm trong standalone openings
+    //     if (payload.type === 'door') {
+    //       currentFurniture = currentFloorPlan.openings.find(o => o.id === payload.id);
+    //     }else if (payload.type === 'stair') {
+    //       currentFurniture = currentFloorPlan.stairs.find(s => s.id === payload.id || s.identifier === payload.id);
+    //     }else if (payload.type === 'bim') {
+    //       currentFurniture = currentFloorPlan.bims.find(b => b.id === payload.id || b.identifier === payload.id);
+    //     }else if (payload.type === 'pillar') {
+    //       currentFurniture = currentFloorPlan.pillars.find(p => p.id === payload.id || p.identifier === payload.id);
+    //     }else if (payload.type === 'wall') {
+    //       currentFurniture = currentFloorPlan.walls.find(w => w.id === payload.id || w.identifier === payload.id);
+    //     }
+    //     // currentOpening = currentFloorPlan.openings.find(o => o.id === payload.id);
+    //   }
       
-      if (!currentFurniture) {
-        console.warn(`Furniture ${payload.id} not found`);
-        return;
-      }
+    //   if (!currentFurniture) {
+    //     console.warn(`Furniture ${payload.id} not found`);
+    //     return;
+    //   }
       
-      // Tính rotation hiện tại từ transform matrix
+    //   // Tính rotation hiện tại từ transform matrix
    
-        const currentRotation = Math.atan2(
-          currentFurniture.transform.elements[8], 
-          currentFurniture.transform.elements[10]
-        ) * 180 / Math.PI;
+    //     const currentRotation = Math.atan2(
+    //       currentFurniture.transform.elements[8], 
+    //       currentFurniture.transform.elements[10]
+    //     ) * 180 / Math.PI;
 
 
       
-      // Tính incremental rotation (góc thay đổi)
-      const incrementalRotation = payload.currentRotation - currentRotation;
-      // Cập nhật rotation cho opening với incremental rotation
-      const success = currentFloorPlan.updateFurnitureRotation(
-        payload.roomId,
-        payload.id,
-        payload.type,
-        incrementalRotation
-      );
+    //   // Tính incremental rotation (góc thay đổi)
+    //   const incrementalRotation = payload.currentRotation - currentRotation;
+    //   // Cập nhật rotation cho opening với incremental rotation
+    //   const success = currentFloorPlan.updateFurnitureRotation(
+    //     payload.roomId,
+    //     payload.id,
+    //     payload.type,
+    //     incrementalRotation
+    //   );
       
-      // Cập nhật rotate field trong furniture data (lưu vào rotateAngle để không ghi đè method rotate)
-      // Note: updateFurnitureRotation đã cập nhật rotateAngle, nhưng cần đảm bảo rotate property cũng được cập nhật
-      if (currentFurniture && payload.rotation !== undefined) {
-        // Lưu vào rotateAngle (đã được cập nhật bởi updateFurnitureRotation)
-        (currentFurniture as any).rotateAngle = payload.rotation;
-        // Cũng cập nhật rotate property (nếu không phải function) để tương thích
-        if (typeof (currentFurniture as any).rotate !== 'function') {
-          (currentFurniture as any).rotate = payload.rotation;
-        }
-        console.log(`[ROTATION] Updated rotate field for ${payload.type} ${payload.id}: rotateAngle=${payload.rotation}°, rotate=${(currentFurniture as any).rotate}`);
-      }
+    //   // Cập nhật rotate field trong furniture data (lưu vào rotateAngle để không ghi đè method rotate)
+    //   // Note: updateFurnitureRotation đã cập nhật rotateAngle, nhưng cần đảm bảo rotate property cũng được cập nhật
+    //   if (currentFurniture && payload.rotation !== undefined) {
+    //     // Lưu vào rotateAngle (đã được cập nhật bởi updateFurnitureRotation)
+    //     (currentFurniture as any).rotateAngle = payload.rotation;
+    //     // Cũng cập nhật rotate property (nếu không phải function) để tương thích
+    //     if (typeof (currentFurniture as any).rotate !== 'function') {
+    //       (currentFurniture as any).rotate = payload.rotation;
+    //     }
+    //     console.log(`[ROTATION] Updated rotate field for ${payload.type} ${payload.id}: rotateAngle=${payload.rotation}°, rotate=${(currentFurniture as any).rotate}`);
+    //   }
       
 
     
-    };
+    // };
 
     // Handle furniture drag events - update position in FloorPlan model
     // Unified handler for all furniture types (stair, door, bim, pillar, wall)
@@ -831,20 +832,7 @@ const Page2D = () => {
       // First, find the furniture item in furniture list to get its type
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
-      if (payload.roomId) {
-        const room = currentFloorPlan.getRoomById(payload.roomId)
-        if (room) {
-          if (payload.type === "door") {
-            furnitureItem = room.openings.find(
-              (item: any) => item.identifier === payload.id || item.id === payload.id
-            );
-          } else {
-            furnitureItem = room.furniture.find(
-              (item: any) => item.identifier === payload.id || item.id === payload.id
-            );
-          }
-        }
-      }else{
+      if (!payload.roomId) {
         furnitureItem = flattenedData.furniture.find(
           (item: any) => item.identifier === payload.id || item.id === payload.id
         );
@@ -872,16 +860,7 @@ const Page2D = () => {
           const doorId = payload.id
           const roomId = payload.roomId
           let opening = null
-          if (door?.roomId) {
-            const room = currentFloorPlan.getRoomById(door.roomId)
-           
-            if (room) {
-              // Tìm opening trong room
-              opening = room.openings.find(o => o.id === doorId)
-              
-            }
-          } else {
-            // Standalone opening - update trong state.floorPlan.openings
+          if (!door?.roomId) {
             opening = currentFloorPlan.openings.find(o => o.id === doorId)
           }
           if (opening) {
@@ -893,17 +872,9 @@ const Page2D = () => {
             // Tìm opening để lấy rotation hiện tại
             let currentOpening = null
             
-            if (roomId) {
-              // Tìm trong room
-              const room = currentFloorPlan.getRoomById(roomId)
-              if (room) {
-                currentOpening = room.openings.find(o => o.id === doorId)
-              }
-            } else {
-              // Tìm trong standalone openings
-              currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
-            }
-            
+            if (!roomId) {
+               currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
+            } 
             if (currentOpening) {
               // Tính rotation hiện tại từ transform matrix
               const currentRotation = Math.atan2(
@@ -1083,20 +1054,7 @@ const Page2D = () => {
         );
         
         // // If not found in standalone openings, search in room openings
-        if (!opening) {
-          for (const room of currentFloorPlan.rooms) {
-            opening = room.openings.find(
-              (o: any) => o.id === payload.id || o.identifier === payload.id
-            );
-            if (opening) {
-              console.log('[PAGE RESIZE] Found door in room openings:', room.id);
-              break;
-            }
-          }
-        } else {
-          console.log('[PAGE RESIZE] Found door in standalone openings');
-        }
-        console.log(opening)
+        
         if (opening) {
           console.log('[PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
             id: payload.id,
@@ -1303,13 +1261,7 @@ const Page2D = () => {
     
     // [ADD] Show room context menu on right-click
     const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
-      // Log room info to console for debugging/requested output
-      // Tìm room trong flow cũ (this.rooms)
-      const room = floorPlanRef.current?.getRoomById(payload.roomId);
-      
-      // Nếu không tìm thấy, tìm trong flow mới (RoomEntity)
-      if (!room && floorPlanRef.current) {
-        const roomEntities = floorPlanRef.current.getRoomEntities();
+      const roomEntities = floorPlanRef.current.getRoomEntities();
         const roomEntity = roomEntities.find((re) => re.identifier === payload.roomId);
         if (roomEntity) {
           // Tạo object giả để log thông tin
@@ -1329,16 +1281,6 @@ const Page2D = () => {
             floors: undefined,
           });
         }
-      } else {
-        console.log('[ROOM] Room context menu:', {
-          roomId: payload.roomId,
-          roomName: room?.name,
-          center: room?.getCenter?.(),
-          // Display polygon points length to avoid dumping huge arrays
-          displayPolygonPoints: room?.displayPolygon?.length,
-          floors: room?.floors?.length,
-        });
-      }
 
       setSelectedRoomId(payload.roomId);
       setRoomCtxMenu({
@@ -1416,7 +1358,7 @@ const Page2D = () => {
     eventBus.on('entity-container-detected', handleEntityContainerDetected);
     eventBus.on('room-context-menu', handleRoomContextMenu);
     // Add 09/11/2025
-    eventBus.on('furniture-rotated', handleFurnitureRotated);
+    //eventBus.on('furniture-rotated', handleFurnitureRotated);
     // End of Add 09/11/2025
     // Add room rotate handler
     const handleRoomRotate = (payload: { roomId: string }) => {
@@ -1442,16 +1384,16 @@ const Page2D = () => {
           }
           
           // Fallback: Tìm trong rooms cũ (flow cũ)
-          const room = currentFloorPlan?.getRoomById(payload.roomId);
-          if (room) {
-            console.log(`[ROTATION] Found room (flow cũ) with id: ${room.id}, calling drawRotationControl`);
-            // Sử dụng room.id thay vì payload.roomId vì có thể khác nhau
-            roomRenderer.drawRotationControl(room.id);
-          } else {
-            console.log(`[ROTATION] Room not found in both flows, trying with payload.roomId directly`);
-            // Fallback cuối cùng: thử với payload.roomId trực tiếp
-            roomRenderer.drawRotationControl(payload.roomId);
-          }
+          // const room = currentFloorPlan?.getRoomById(payload.roomId);
+          // if (room) {
+          //   console.log(`[ROTATION] Found room (flow cũ) with id: ${room.id}, calling drawRotationControl`);
+          //   // Sử dụng room.id thay vì payload.roomId vì có thể khác nhau
+          //   roomRenderer.drawRotationControl(room.id);
+          // } else {
+          //   console.log(`[ROTATION] Room not found in both flows, trying with payload.roomId directly`);
+          //   // Fallback cuối cùng: thử với payload.roomId trực tiếp
+          //   roomRenderer.drawRotationControl(payload.roomId);
+          // }
         } else {
           console.error(`[ROTATION] RoomRenderer not found`);
         }
@@ -1467,10 +1409,10 @@ const Page2D = () => {
       if (!currentFloorPlan || !viewerRef.current) return;
       
       // Tìm room trong flow cũ (this.rooms)
-      const room = currentFloorPlan.getRoomById(payload.roomId);
+      // const room = currentFloorPlan.getRoomById(payload.roomId);
       
       // Nếu không tìm thấy, tìm trong flow mới (RoomEntity)
-      if (!room) {
+      
         const roomEntities = currentFloorPlan.getRoomEntities();
         console.log(`[ROTATE] Searching for RoomEntity with id: ${payload.roomId}, found ${roomEntities.length} entities`);
         if (roomEntities.length > 0) {
@@ -1570,56 +1512,56 @@ const Page2D = () => {
           console.warn(`Room ${payload.roomId} not found in both this.rooms and this.entities for rotation update`);
           return;
         }
-      }
+      
       
       // Cập nhật rotation trong model (flow cũ)
-      const angleDegrees = payload.angle * (180 / Math.PI);
-      const centerVector = new THREE.Vector3(payload.center.x, payload.center.y, payload.center.z);
-      room.rotate(angleDegrees, centerVector);
+      // const angleDegrees = payload.angle * (180 / Math.PI);
+      // const centerVector = new THREE.Vector3(payload.center.x, payload.center.y, payload.center.z);
+      // room.rotate(angleDegrees, centerVector);
       
-      console.log(`Room ${payload.roomId} rotated by ${angleDegrees.toFixed(2)}°`);
+      // console.log(`Room ${payload.roomId} rotated by ${angleDegrees.toFixed(2)}°`);
       
-      // Chỉ cập nhật room đã rotate thay vì reload/render lại toàn bộ
-      // Điều này tránh tạo room mới
-      const roomRenderer = viewerRef.current.getRoomRenderer();
-      if (roomRenderer) {
-        // Tìm room data trong renderer
-        const roomData = roomRenderer.data.find(
-          (r) => (r.id === payload.roomId || (r as any).identifier === payload.roomId)
-        );
-        if (roomData) {
-          // Cập nhật polygon và transform từ model
-          roomData.polygon = room.displayPolygon.map(v => ({ x: v.x, y: v.y }));
-          if (room.floors[0]?.transform) {
-            roomData.transform = room.floors[0].transform.toArray();
-          }
-          // Chỉ cập nhật rotation trực tiếp trên Konva group để tránh tạo room mới
-          // Tìm room group và cập nhật trực tiếp
-          const roomIdentifier = (roomData as any).identifier || roomData.id;
-          // Sử dụng getRoomRenderer để truy cập konvaGroup
-          const konvaGroup = (roomRenderer as any).konvaGroup;
-          if (konvaGroup) {
-            const roomGroup = konvaGroup.findOne(`#${roomIdentifier}`);
-            if (roomGroup) {
-              // Cập nhật rotation từ transform
-              const transform = room.floors[0]?.transform;
-              if (transform) {
-                const euler = new THREE.Euler();
-                euler.setFromRotationMatrix(transform);
-                const rotationDegrees = euler.z * (180 / Math.PI);
-                (roomGroup as any).rotation(rotationDegrees);
-                (roomGroup as any).getLayer()?.batchDraw();
-              }
-            }
-          }
-        } else {
-          // Nếu không tìm thấy trong renderer, không làm gì để tránh tạo room mới
-          console.warn(`[ROTATE] Room ${payload.roomId} not found in renderer, skipping update`);
-        }
-      } else {
-        // Nếu không có roomRenderer, không làm gì để tránh tạo room mới
-        console.warn(`[ROTATE] RoomRenderer not found, skipping update`);
-      }
+      // // Chỉ cập nhật room đã rotate thay vì reload/render lại toàn bộ
+      // // Điều này tránh tạo room mới
+      // const roomRenderer = viewerRef.current.getRoomRenderer();
+      // if (roomRenderer) {
+      //   // Tìm room data trong renderer
+      //   const roomData = roomRenderer.data.find(
+      //     (r) => (r.id === payload.roomId || (r as any).identifier === payload.roomId)
+      //   );
+      //   if (roomData) {
+      //     // Cập nhật polygon và transform từ model
+      //     roomData.polygon = room.displayPolygon.map(v => ({ x: v.x, y: v.y }));
+      //     if (room.floors[0]?.transform) {
+      //       roomData.transform = room.floors[0].transform.toArray();
+      //     }
+      //     // Chỉ cập nhật rotation trực tiếp trên Konva group để tránh tạo room mới
+      //     // Tìm room group và cập nhật trực tiếp
+      //     const roomIdentifier = (roomData as any).identifier || roomData.id;
+      //     // Sử dụng getRoomRenderer để truy cập konvaGroup
+      //     const konvaGroup = (roomRenderer as any).konvaGroup;
+      //     if (konvaGroup) {
+      //       const roomGroup = konvaGroup.findOne(`#${roomIdentifier}`);
+      //       if (roomGroup) {
+      //         // Cập nhật rotation từ transform
+      //         const transform = room.floors[0]?.transform;
+      //         if (transform) {
+      //           const euler = new THREE.Euler();
+      //           euler.setFromRotationMatrix(transform);
+      //           const rotationDegrees = euler.z * (180 / Math.PI);
+      //           (roomGroup as any).rotation(rotationDegrees);
+      //           (roomGroup as any).getLayer()?.batchDraw();
+      //         }
+      //       }
+      //     }
+      //   } else {
+      //     // Nếu không tìm thấy trong renderer, không làm gì để tránh tạo room mới
+      //     console.warn(`[ROTATE] Room ${payload.roomId} not found in renderer, skipping update`);
+      //   }
+      // } else {
+      //   // Nếu không có roomRenderer, không làm gì để tránh tạo room mới
+      //   console.warn(`[ROTATE] RoomRenderer not found, skipping update`);
+      // }
     };
     eventBus.on('room-rotated', handleRoomRotated);
     // Add by Long
@@ -1937,14 +1879,11 @@ const Page2D = () => {
     console.log('Duplicating room:', targetRoomId);
     
     // Check if room exists before duplication (to determine if it's Room or RoomEntity)
-    const roomBefore = currentFloorPlan.getRoomById(targetRoomId);
+    // const roomBefore = currentFloorPlan.getRoomById(targetRoomId);
     const roomEntityBefore = currentFloorPlan.getRoomEntities().find(re => re.identifier === targetRoomId);
     const roomEntitiesCountBefore = currentFloorPlan.getRoomEntities().length;
     
-    if (!roomBefore && !roomEntityBefore) {
-      console.error('Room not found for duplication:', targetRoomId);
-      return;
-    }
+    
     
     // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
     const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {

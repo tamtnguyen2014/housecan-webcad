@@ -14,22 +14,22 @@ export enum ShapeType {
   TEXT = 'text',
   FREE_DRAW = 'free_draw',
 }
-export const SHAPE_ID_MAP: Record<ShapeType, string> = {
-  [ShapeType.LINE]: '20000',
-  [ShapeType.ARROW]: '20001',
-  [ShapeType.RECT_STROKE]: '20002',
-  [ShapeType.RECT_FILL]: '20003',
-  [ShapeType.CIRCLE_STROKE]: '20004',
-  [ShapeType.CIRCLE_FILL]: '20005',
-  [ShapeType.TRIANGLE_STROKE]: '20006',
-  [ShapeType.TRIANGLE_FILL]: '20007',
-  [ShapeType.OVAL_STROKE]: '20008',
-  [ShapeType.OVAL_FILL]: '20009',
-  [ShapeType.TEXT]: '200010', // Note: Kept as requested, though '20010' might fit the sequence better
-  [ShapeType.FREE_DRAW]: '200011',
+export const SHAPE_ID_MAP: Record<ShapeType, number> = {
+  [ShapeType.LINE]: 20000,
+  [ShapeType.ARROW]: 20001,
+  [ShapeType.RECT_STROKE]: 20002,
+  [ShapeType.RECT_FILL]: 20003,
+  [ShapeType.CIRCLE_STROKE]: 20004,
+  [ShapeType.CIRCLE_FILL]: 20005,
+  [ShapeType.TRIANGLE_STROKE]: 20006,
+  [ShapeType.TRIANGLE_FILL]: 20007,
+  [ShapeType.OVAL_STROKE]: 20008,
+  [ShapeType.OVAL_FILL]: 20009,
+  [ShapeType.TEXT]: 200010, // Note: Kept as requested, though 20010' might fit the sequence better
+  [ShapeType.FREE_DRAW]: 200011,
 };
 export interface BaseShapeData {
-  id: string;
+  id: number;
   identifier: string;
   type?: ShapeType | undefined;
   x: number;
@@ -101,7 +101,6 @@ export interface FreeDrawData extends BaseShapeData {
   points: number[]; // [x1, y1, x2, y2, ...]
   strokeWidth: number;
 }
-
 
 export type ShapeData =
   | RectangleData

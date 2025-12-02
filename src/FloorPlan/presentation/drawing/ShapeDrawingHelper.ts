@@ -27,7 +27,7 @@ export interface ShapeDrawConfig {
 const VIRTUAL_FONT_SIZE = 50;
 // Default dimensions for text box (in world units)
 const DEFAULT_TEXT_WIDTH = 2.0; // 2 meters default width
-const DEFAULT_TEXT_HEIGHT = 0.5; // 0.5 meters default height 
+const DEFAULT_TEXT_HEIGHT = 0.5; // 0.5 meters default height
 
 export class ShapeDrawingHelper extends BaseDrawingHelper {
   private config: ShapeDrawConfig | null = null;
@@ -77,18 +77,17 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
 
     this.stopEvent(e);
     const pos = this.getCurrentMousePosition() || { x: 0, y: 0 };
-    
+
     // For text type, create immediately with default dimensions
     if (this.config.type === ShapeType.TEXT) {
-      
       this.clearPreview(); // Clear preview before creating
       this.createTextWithDefaults(pos);
       return;
     }
-    
+
     this.startPoint = pos;
     this.isDrawing = true;
-    
+
     // For free draw, start accumulating points
     if (this.config.type === ShapeType.FREE_DRAW) {
       this.freeDrawPoints = [pos];
@@ -106,7 +105,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       this.updateTextPreview(currentPoint);
       return;
     }
-    
+
     // For other shapes, need to be in drawing mode
     if (!this.isDrawing || !this.startPoint) return;
 
@@ -115,15 +114,15 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       // Calculate distance from last point to avoid too many points
       const lastPoint = this.freeDrawPoints[this.freeDrawPoints.length - 1];
       const distance = Math.sqrt(
-        Math.pow(currentPoint.x - lastPoint.x, 2) + 
-        Math.pow(currentPoint.y - lastPoint.y, 2)
+        Math.pow(currentPoint.x - lastPoint.x, 2) +
+          Math.pow(currentPoint.y - lastPoint.y, 2)
       );
-      
+
       // Only add point if it's far enough from the last point (smoothing)
       if (distance > 0.05) {
         this.freeDrawPoints.push(currentPoint);
       }
-      
+
       this.updateFreeDrawPreview();
     } else {
       // For other shapes, use start and end point
@@ -133,40 +132,42 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
 
   handleMouseUp = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
-    
+
     // Skip mouse up for text type (already created on mouse down)
     if (this.config.type === ShapeType.TEXT) {
       return;
     }
-    
+
     if (!this.isDrawing || !this.startPoint) return;
 
     this.stopEvent(e);
-    
+
     // For free draw, use accumulated points
     if (this.config.type === ShapeType.FREE_DRAW) {
       const currentPoint = this.getCurrentMousePosition();
       if (currentPoint && this.freeDrawPoints.length > 0) {
         // Add final point if different from last
         const lastPoint = this.freeDrawPoints[this.freeDrawPoints.length - 1];
-        if (Math.abs(currentPoint.x - lastPoint.x) > 0.01 || 
-            Math.abs(currentPoint.y - lastPoint.y) > 0.01) {
+        if (
+          Math.abs(currentPoint.x - lastPoint.x) > 0.01 ||
+          Math.abs(currentPoint.y - lastPoint.y) > 0.01
+        ) {
           this.freeDrawPoints.push(currentPoint);
         }
       }
-      
+
       // Need at least 2 points for a valid free draw
       if (this.freeDrawPoints.length >= 2) {
         this.finishFreeDrawing();
       }
-      
+
       this.freeDrawPoints = [];
     } else {
       const endPoint = this.getCurrentMousePosition();
       if (!endPoint) return;
       this.finishDrawing(this.startPoint, endPoint);
     }
-    
+
     this.isDrawing = false;
     this.startPoint = null;
   };
@@ -189,7 +190,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
 
     // Convert points array to flat array format [x1, y1, x2, y2, ...]
     const points: number[] = [];
-    this.freeDrawPoints.forEach(point => {
+    this.freeDrawPoints.forEach((point) => {
       points.push(point.x, point.y);
     });
 
@@ -253,19 +254,16 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     });
   }
 
-
-
-
   private finishFreeDrawing(): void {
     this.clearPreview();
 
     if (!this.config || this.freeDrawPoints.length < 2) return;
 
     const shapeData = this.createFreeDrawShapeData();
-    
+
     this.eventBus.emit('shape-drawn', {
       shapeData,
-      config: this.config
+      config: this.config,
     });
   }
 
@@ -277,7 +275,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const identifier = `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     // Use identifier as id to ensure each textbox has unique ID
     const uniqueId = identifier;
-    
+
     const shapeData: TextData = {
       identifier: identifier,
       type: ShapeType.TEXT,
@@ -295,11 +293,11 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       stroke: this.config.stroke || '#1976d2',
       strokeWidth: this.config.strokeWidth || 2,
       draggable: true,
-      id: uniqueId, // Use unique identifier as id
-      meta: initMetaData(uniqueId),
+      id: 200010, // Use unique identifier as id
+      meta: initMetaData(200010),
       fill: 'transparent',
     };
-    
+
     this.eventBus.emit('shape-drawn', {
       shapeData,
       config: this.config,
@@ -435,12 +433,12 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
           lineJoin: 'round',
           tension: 0.5,
         });
-        
+
       default:
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
   }
-  private createBaseData(id: string, startPoint: Point, endPoint: Point) {
+  private createBaseData(id: number, startPoint: Point, endPoint: Point) {
     const defaultFill = '#42a5f5';
     // Generate unique identifier for this instance
     const identifier = `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -460,12 +458,12 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       stroke: this.config?.stroke || '#1976d2',
       strokeWidth: this.config?.strokeWidth || 2,
       draggable: true,
-      id: uniqueId, // Use unique identifier as id
-      meta: initMetaData(uniqueId),
+      id: id, // Use unique identifier as id
+      meta: initMetaData(id),
     };
     return baseData;
   }
-  private getShapeID(type: ShapeType): string {
+  private getShapeID(type: ShapeType): number {
     const id = SHAPE_ID_MAP[type];
     if (!id) {
       throw new Error(`Unknown shape type: ${type}`);
@@ -585,20 +583,20 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
 
     // Convert points array to flat array format [x1, y1, x2, y2, ...]
     const points: number[] = [];
-    this.freeDrawPoints.forEach(point => {
+    this.freeDrawPoints.forEach((point) => {
       points.push(point.x, point.y);
     });
 
     // Calculate bounding box for x, y position
     let minX = Infinity;
     let minY = Infinity;
-    this.freeDrawPoints.forEach(point => {
+    this.freeDrawPoints.forEach((point) => {
       minX = Math.min(minX, point.x);
       minY = Math.min(minY, point.y);
     });
 
     return {
-      id: `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: 200011,
       type: ShapeType.FREE_DRAW,
       x: 0, // Lines use x:0, y:0 and store all coordinates in points
       y: 0,

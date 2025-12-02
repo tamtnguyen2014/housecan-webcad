@@ -15,7 +15,10 @@ import { IGroupEntity } from '../Properties/IGroupEntity';
 import * as THREE from 'three';
 import { WallType } from '../Types/WallTypes';
 import { WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
+import { RawRoomData } from '../../FloorPlan/types';
 import { IDraw } from '../Properties/IDraw';
+import { NewFormatItem } from '../../FloorPlan/types/Data';
+import { ROOM_ID_MAP } from '../../Services/Interfaces/Item';
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -42,39 +45,87 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   constructor() {
     super();
   }
+  setEntityByItem(item: RoomItem):void;
+  setEntityByItem(item: NewFormatItem):void;
+  setEntityByItem(item: RoomItem | NewFormatItem) {
+    if('file_url' in item){
+      super.setEntityByItem(item as RoomItem);
+      this.wallColor = item.wall_color || '';
+      this.backgroundColor = item.background_color || '';
+      this.entities = new EntityCollection<IEntity>();
+      this.polygon = [];
+      this.status = 'active';
+      
+      // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
+      // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
+      if (!this.attributes) {
+        this.attributes = {};
+      }
+      
+      // Lưu tất cả các trường từ item vào attributes (override nếu đã có để đảm bảo luôn cập nhật)
+      // Sử dụng Object.assign để copy tất cả các trường từ item
+      Object.assign(this.attributes, {
+        id: item.id,
+        identifier: this.identifier,
+        key: item.key,
+        name_en: item.name_en,
+        name_ja: item.name_ja,
+        background_color: item.background_color,
+        wall_color: item.wall_color,
+        file_url: item.file_url,
+        // Copy tất cả các trường khác từ item (nếu có)
+        ...Object.fromEntries(
+          Object.entries(item).filter(([key]) => 
+            !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
+          )
+        ),
+      });
+    }else{
+      this.id = item.id;
 
-  setEntityByItem(item: RoomItem) {
-    super.setEntityByItem(item);
-    this.wallColor = item.wall_color || '';
-    this.backgroundColor = item.background_color || '';
-    this.entities = new EntityCollection<IEntity>();
-    this.polygon = [];
-    this.status = 'active';
-    
-    // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
-    // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
-    if (!this.attributes) {
-      this.attributes = {};
+      if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
+        const roomInfo = ROOM_ID_MAP[item.element_master_id];
+        this.name = roomInfo.name_en || roomInfo.name_ja;
+      } else {
+        const defaultRoom = ROOM_ID_MAP[10002];
+        this.name = defaultRoom ? (defaultRoom.name_en || defaultRoom.name_ja) : 'Room';
+      }
+
+      this.category = Category.ROOM; 
+      this.imagePath = ''; 
+
+      this.wallColor = ''; 
+      this.backgroundColor = ''; 
+      this.entities = new EntityCollection<IEntity>();
+      this.status = 'active';
+
+      if (item.annotation && Array.isArray(item.annotation.polygonCorners)) {
+        this.polygon = item.annotation.polygonCorners.map(corner => ({
+          x: corner[0],
+          y: corner[1]
+        }));
+      } else {
+        this.polygon = [];
+      }
+
+      if (!this.attributes) {
+        this.attributes = {};
+      }
+
+      Object.assign(this.attributes, {
+        id: item.id,
+        identifier: this.identifier,
+        type: item.type,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        project_id: item.project,
+        element_master_id: item.element_master_id,
+        name: this.name, 
+        ...item.annotation
+      });
+      this.rotation = MathUtils.getRotationFromMatrix(this.transform); 
     }
     
-    // Lưu tất cả các trường từ item vào attributes (override nếu đã có để đảm bảo luôn cập nhật)
-    // Sử dụng Object.assign để copy tất cả các trường từ item
-    Object.assign(this.attributes, {
-      id: item.id,
-      identifier: this.identifier,
-      key: item.key,
-      name_en: item.name_en,
-      name_ja: item.name_ja,
-      background_color: item.background_color,
-      wall_color: item.wall_color,
-      file_url: item.file_url,
-      // Copy tất cả các trường khác từ item (nếu có)
-      ...Object.fromEntries(
-        Object.entries(item).filter(([key]) => 
-          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
-        )
-      ),
-    });
     
     // Log một lần duy nhất với tất cả thông tin
     console.log('[ROOM] setEntityByItem - RoomEntity created:', {
@@ -94,7 +145,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       } : {}),
     });
   }
-
   /**
    * Set polygon và tính toán các properties liên quan
    * @param polygon - Array of Point2D
@@ -170,7 +220,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Tạo external walls từ polygon
     this.addExternalWalls();
   }
-
+  getAreaSquareMeters():number{
+    return this.areaSquareMeters;
+  }
   /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events

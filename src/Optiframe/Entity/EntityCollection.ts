@@ -7,6 +7,9 @@ export class EntityCollection<T extends IEntity> implements IEntityCollection<T>
     add(item: T): void {
         this.items.push(item);
     }
+    unshift(item: T): void{
+        this.items.unshift(item)
+    }
     remove(item: T): void {
         this.items = this.items.filter(i => i !== item);
     }
@@ -27,6 +30,12 @@ export class EntityCollection<T extends IEntity> implements IEntityCollection<T>
     }
     forEach(callback: (item: T, index: number) => void): void {
         this.items.forEach((item, index) => callback(item, index));
+    }
+    getIndexByIdentifier(identifier: string): number | undefined {
+        return this.items.findIndex(i => i.identifier === identifier);
+    }
+    getLength():number{
+        return this.items.length;
     }
     clear(): void {
         this.items = [];

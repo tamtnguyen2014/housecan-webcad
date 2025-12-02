@@ -20,6 +20,7 @@ import {
   flashHighlight,
 } from '../helpers/Duplicate_Front_Back';
 import { RotationHelper } from '../helpers/RotationHelper';
+import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
@@ -723,7 +724,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     const area = this._calculateAreaSquareMetersFromPolygon(room.polygon);
     room.areaSquareMeters = area;
     if (this.floorPlan) {
-      const modelRoom = this.floorPlan.getRoomById(room.id);
+      const modelRoom = this.floorPlan.getEntityByIdentifier(
+        room.identifier
+      ) as RoomEntity;
       if (modelRoom) {
         modelRoom.areaSquareMeters = area;
       }
@@ -882,7 +885,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             const roomIdentifier = this.getRoomIdentifier(r);
             return (
               roomIdentifier === roomId ||
-              r.id === roomId ||
+              r.identifier === roomId ||
               (r as any).identifier === roomId
             );
           });
@@ -1357,7 +1360,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     wallId: string
   ): void {
     const payload: WallClickedPayload = {
-      roomId: room.id,
+      roomId: room.identifier,
       wallIndex: wallIndex,
       wallId: wallId,
       data: room,
@@ -1424,7 +1427,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         const snapResult = this.snapManager.findBestSnap(
           currentPosition,
           this.data,
-          room.id,
+          room.identifier,
           nodeIndex,
           stageScaleForSnap
         );
@@ -1591,7 +1594,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Emit event for room shape change
     const payload: RoomNodeDraggedPayload = {
-      roomId: room.id,
+      roomId: room.identifier,
       nodeIndex: nodeIndex,
       newPosition: newPosition,
       newPolygon: room.polygon,
@@ -1602,7 +1605,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Emit room-resized event để đồng bộ với FloorPlan model
     const resizePayload: RoomResizedPayload = {
-      roomId: room.id,
+      roomId: room.identifier,
       newPolygon: room.polygon,
       newCenter: room.center,
       newTransform: room.transform,
@@ -1798,7 +1801,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             const roomIdentifier = this.getRoomIdentifier(r);
             return (
               roomIdentifier === roomId ||
-              r.id === roomId ||
+              r.identifier === roomId ||
               (r as any).identifier === roomId
             );
           });
@@ -1817,7 +1820,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
             const roomIdentifier = this.getRoomIdentifier(r);
             return (
               roomIdentifier === roomId ||
-              r.id === roomId ||
+              r.identifier === roomId ||
               (r as any).identifier === roomId
             );
           });

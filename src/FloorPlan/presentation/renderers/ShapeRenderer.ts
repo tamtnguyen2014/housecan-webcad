@@ -61,7 +61,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     }
 
     // Apply common properties
-    shape.id(shapeData.id);
+    shape.id(shapeData.identifier);
     shape.draggable(shapeData.draggable ?? true);
     shape.rotation(shapeData.rotation ?? 0);
     shape.scaleX(shapeData.scaleX ?? 1);
@@ -73,23 +73,27 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     shape.on('click', (e) => {
       // Stop propagation so we don't click the stage immediately
       e.cancelBubble = true;
-      this.handleShapeClick(shapeData.id, e);
+      this.handleShapeClick(shapeData.identifier, e);
     });
 
-    shape.on('dragstart', () => this.onShapeDragStart(shapeData.id));
+    shape.on('dragstart', () => this.onShapeDragStart(shapeData.identifier));
     shape.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
-      this.onShapeDragEnd(shapeData.id, e.target as Konva.Shape)
+      this.onShapeDragEnd(shapeData.identifier, e.target as Konva.Shape)
     );
 
     // Updated transform handler to sync data
     shape.on('transformend', () =>
-      this.handleTransformEnd(shapeData.id, shape)
+      this.handleTransformEnd(shapeData.identifier, shape)
     );
 
     // Thêm listener cho sự kiện transform trong lúc resize (chỉ cho text)
     if (shapeData.type === 'text') {
       shape.on('transform', () =>
-        this.handleTextTransform(shapeData.id, shape as Konva.Text, shapeData as TextData)
+        this.handleTextTransform(
+          shapeData.identifier,
+          shape as Konva.Text,
+          shapeData as TextData
+        )
       );
     }
 
@@ -338,17 +342,24 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   }
 
   // Thêm method mới để xử lý transform trong lúc resize cho text
-  private handleTextTransform(shapeId: string, textNode: Konva.Text, textData: TextData): void {
+  private handleTextTransform(
+    shapeId: string,
+    textNode: Konva.Text,
+    textData: TextData
+  ): void {
     // Lấy scale hiện tại từ transformer
     const currentScaleX = textNode.scaleX();
     const currentScaleY = textNode.scaleY();
-    
+
     // Lấy scale ban đầu từ data (scale cố định cho text)
     const originalScaleX = textData.scaleX ?? 1;
     const originalScaleY = textData.scaleY ?? -1; // Giữ nguyên scaleY âm
-    
+
     // Nếu scale đã thay đổi (do transformer), cần chuyển đổi thành width/height
-    if (currentScaleX !== originalScaleX || Math.abs(currentScaleY) !== Math.abs(originalScaleY)) {
+    if (
+      currentScaleX !== originalScaleX ||
+      Math.abs(currentScaleY) !== Math.abs(originalScaleY)
+    ) {
       // Tính width mới dựa trên scaleX
       const newWidth = textNode.width() * (currentScaleX / originalScaleX);
       const newHeight = textNode.height() * (currentScaleY / originalScaleY);
@@ -357,12 +368,12 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       textNode.height(newHeight);
       textNode.scaleX(originalScaleX);
       textNode.scaleY(originalScaleY);
-      
+
       // Force update transformer để hiển thị đúng bounds
       if (this.transformer) {
         this.transformer.forceUpdate();
       }
-      
+
       textNode.getLayer()?.batchDraw();
     }
   }
@@ -370,19 +381,21 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   // --- Handlers ---
 
   private handleTransformEnd(shapeId: string, shape: Konva.Shape): void {
-    const shapeData = this.data.find(s => s.id === shapeId);
-        if (!shapeData) return;
-    if (shapeData.type === 'line' || 
-            shapeData.type === 'arrow' || 
-            shapeData.type === 'triangle_stroke' || 
-            shapeData.type === 'triangle_fill' ||
-            shapeData.type === 'free_draw') {
-        const lineNode = shape as Konva.Line;
-        
-        // 1. Get the current transform (includes drag x/y, scale, rotation)
-        const transform = lineNode.getTransform();
-        const oldPoints = lineNode.points();
-        const newPoints: number[] = [];
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
+    if (!shapeData) return;
+    if (
+      shapeData.type === 'line' ||
+      shapeData.type === 'arrow' ||
+      shapeData.type === 'triangle_stroke' ||
+      shapeData.type === 'triangle_fill' ||
+      shapeData.type === 'free_draw'
+    ) {
+      const lineNode = shape as Konva.Line;
+
+      // 1. Get the current transform (includes drag x/y, scale, rotation)
+      const transform = lineNode.getTransform();
+      const oldPoints = lineNode.points();
+      const newPoints: number[] = [];
 
       // 2. Apply this transform to every point in the line
       for (let i = 0; i < oldPoints.length; i += 2) {
@@ -428,22 +441,22 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     if (shapeData.type === 'text') {
       const textNode = shape as Konva.Text;
       const textData = shapeData as TextData;
-      
+
       // Lấy width mới sau khi resize
       const newWidth = textNode.width();
       const newHeight = textNode.height();
-      
+
       // Đảm bảo scale được reset về giá trị ban đầu
       const originalScaleX = textData.scaleX ?? 1;
       const originalScaleY = textData.scaleY ?? -1;
-      
+
       textNode.scaleX(originalScaleX);
       textNode.scaleY(originalScaleY);
-      
+
       // Cập nhật width trong data
       textData.width = newWidth;
       textData.height = newHeight;
-      
+
       // Emit event với transform đã được normalize
       this.eventBus.emit('shape-transformed', {
         shapeId,
@@ -459,7 +472,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         shape,
         data: shapeData,
       });
-      
+
       return;
     }
     const transform = {
@@ -586,17 +599,17 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     });
   }
   private drawTriangle(data: TriangleData): Konva.Line {
-        return new Konva.Line({
-            x: data.x || 0, 
-            y: data.y || 0,
-            points: data.points,
-            stroke: data.stroke || '#1976d2',
-            strokeWidth: data.strokeWidth || 2,
-            fill: data.fill || 'transparent',
-            closed: true, // Make it a shape, not just a line
-            lineJoin: 'round',
-        });
-    }
+    return new Konva.Line({
+      x: data.x || 0,
+      y: data.y || 0,
+      points: data.points,
+      stroke: data.stroke || '#1976d2',
+      strokeWidth: data.strokeWidth || 2,
+      fill: data.fill || 'transparent',
+      closed: true, // Make it a shape, not just a line
+      lineJoin: 'round',
+    });
+  }
 
   private drawFreeDraw(data: FreeDrawData): Konva.Line {
     return new Konva.Line({
@@ -659,7 +672,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     const newPosition = { x: target.x(), y: target.y() };
 
     // [FIX] Update local data source so drawAll uses the new position
-    const shapeData = this.data.find((s) => s.id === shapeId);
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
     if (shapeData) {
       shapeData.x = newPosition.x;
       shapeData.y = newPosition.y;
@@ -750,7 +763,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     if (properties.strokeWidth !== undefined)
       shape.strokeWidth(properties.strokeWidth);
 
-    const shapeData = this.data.find((s) => s.id === shapeId);
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
     if (shapeData) {
       if (properties.fill !== undefined) shapeData.fill = properties.fill;
       if (properties.stroke !== undefined) shapeData.stroke = properties.stroke;
@@ -782,11 +795,16 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shape.fontStyle(properties.fontStyle);
     }
 
-    const shapeData = this.data.find((s) => s.id === shapeId) as TextData | undefined;
+    const shapeData = this.data.find((s) => s.identifier === shapeId) as
+      | TextData
+      | undefined;
     if (shapeData && shapeData.type === 'text') {
-      if (properties.fontSize !== undefined) shapeData.fontSize = properties.fontSize;
-      if (properties.fontFamily !== undefined) shapeData.fontFamily = properties.fontFamily;
-      if (properties.fontStyle !== undefined) shapeData.fontStyle = properties.fontStyle;
+      if (properties.fontSize !== undefined)
+        shapeData.fontSize = properties.fontSize;
+      if (properties.fontFamily !== undefined)
+        shapeData.fontFamily = properties.fontFamily;
+      if (properties.fontStyle !== undefined)
+        shapeData.fontStyle = properties.fontStyle;
     }
 
     // Force transformer update if exists
