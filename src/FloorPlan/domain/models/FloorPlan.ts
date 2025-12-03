@@ -22,8 +22,10 @@ import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
 import { RoomItem, getLocalImageUrl } from '../../../Services';
+
 // Add by Long
 import { ShapeData } from '../../types/ShapeData';
+import { WallData } from './RoomElements';
 // End add
 // Flow mới: Entities collection
 import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
@@ -104,7 +106,6 @@ export class FloorPlan {
         const roomIdNumber=+roomId;
         const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
         const listWalls=items.filter(item => item.annotation?.item_type === 'wall' );
-        plan.walls = listWalls.map((item) => FloorPlan.convertAnnotationToOldFormat(item));
         roomEntity.addInternalWalls(listWalls);
     });
 

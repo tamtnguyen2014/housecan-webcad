@@ -509,4 +509,25 @@ export class MathUtils {
   static degreesToRadians(degrees: number): number {
     return degrees * (Math.PI / 180);
   }
+  static calculateWallPoint(transform: number[]):{center:Point2D; startPoint:Point2D, endPoint: Point2D}{
+    const centerX = transform[12];
+    const centerZ = -transform[14]; 
+
+    const rotation =
+      (Math.atan2(transform[8], transform[10]) * 180) / Math.PI;
+
+    const halfLength = this.length / 2;
+    const radians = (rotation * Math.PI) / 180;
+
+    const startPointX = centerX - halfLength * Math.cos(radians);
+    const startPointY = centerZ - halfLength * Math.sin(radians);
+
+    const endPointX = centerX + halfLength * Math.cos(radians);
+    const endPointY = centerZ + halfLength * Math.sin(radians);
+    return {
+      center: {x:centerX, y: centerZ},
+      startPoint: {x:startPointX, y: startPointY},
+      endPoint: {x:endPointX, y: endPointY},
+    }
+  }
 }

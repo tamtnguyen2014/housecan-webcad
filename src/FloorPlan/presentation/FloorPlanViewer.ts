@@ -431,47 +431,21 @@ export class FloorPlanViewer {
         // Điều này đảm bảo RoomEntity giữ nguyên attributes, transform, và referenceOriginTransform
         roomHandler.clear();
 
-        // SỬA: Không clear entities collection để giữ nguyên attributes và transform
-        // Chỉ add entities mới (chưa có trong handler), không add lại entities đã có
-        // Điều này đảm bảo RoomEntity giữ nguyên attributes khi render lại sau khi add furniture
         const handlerEntities = (roomHandler as any)
           .entities as EntityCollection<RoomEntity>;
 
-        // Đảm bảo RoomEntity giữ nguyên attributes, transform, và referenceOriginTransform
-        // Log để debug
+
         roomEntities.forEach((roomEntity) => {
           const existingEntity = handlerEntities?.getByIdentifier(
             roomEntity.identifier
           );
           if (!existingEntity) {
-            // Chỉ add entities mới
-            console.log('[FLOORPLAN VIEWER] Adding new RoomEntity:', {
-              identifier: roomEntity.identifier,
-              hasAttributes: !!roomEntity.attributes,
-              hasTransform: !!roomEntity.transform,
-              hasReferenceOriginTransform:
-                !!roomEntity.attributes?.referenceOriginTransform,
-            });
+           
             roomHandler.addEntity(roomEntity);
           } else {
-            // Entity đã tồn tại, đảm bảo attributes được giữ nguyên
-            console.log(
-              '[FLOORPLAN VIEWER] RoomEntity already exists, preserving attributes:',
-              {
-                identifier: roomEntity.identifier,
-                hasAttributes: !!roomEntity.attributes,
-                hasTransform: !!roomEntity.transform,
-                hasReferenceOriginTransform:
-                  !!roomEntity.attributes?.referenceOriginTransform,
-                attributesKeys: Object.keys(roomEntity.attributes || {}),
-              }
-            );
-            // Đảm bảo existingEntity và roomEntity là cùng một object
-            // Nếu không, copy attributes từ roomEntity sang existingEntity
+            
             if (existingEntity !== roomEntity) {
-              console.warn(
-                '[FLOORPLAN VIEWER] RoomEntity reference mismatch! Copying attributes...'
-              );
+              
               if (roomEntity.attributes) {
                 existingEntity.attributes = { ...roomEntity.attributes };
               }
@@ -482,8 +456,7 @@ export class FloorPlanViewer {
           }
         });
 
-        // Render room entities (flow mới)
-        // RoomEntity.render() không gọi setPolygon() lại, nên attributes được giữ nguyên
+
         roomHandler.renderAll();
       }
     }
