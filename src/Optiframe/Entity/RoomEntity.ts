@@ -19,6 +19,7 @@ import { RawRoomData } from '../../FloorPlan/types';
 import { IDraw } from '../Properties/IDraw';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { ROOM_ID_MAP } from '../../Services/Interfaces/Item';
+import { Threshold } from 'konva/lib/filters/Threshold';
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -441,7 +442,66 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       });
     }
   }
+  public addInternalWalls(item: NewFormatItem[]): void{
 
+    // ...annotation,
+    // identifier: annotation.identifier || item.id.toString(),
+    // id: item.id,
+    // created_at: item.created_at,
+    // updated_at: item.updated_at,
+    // created_by: item.created_by,
+    // updated_by: item.updated_by,
+    // deleted_at: item.deleted_at,
+    // client_id: item.client_id,
+    // project_room_id: item.project_room_id,
+    // project_drawing2ds_id: item.project_drawing2ds_id,
+    // type: item.type,
+    // category_spec_master_id: item.category_spec_master_id,
+    // element_master_id: item.element_master_id,
+    // specs_id: item.specs_id,
+    // room_specs_id: item.room_specs_id,
+    // object_type: item.object_type,
+    // project: item.project,
+    // location: item.location,
+    // spec_master_id: item.spec_master_id,
+
+    // type: 'wall',
+    // category: (wall as any).category || Category.STRUCTURE,
+    // rotate: rotateValue, 
+    // transform: transformArray,
+    // id: (wall as any).id,
+    // identifier: (wall as any).identifier?.toString(),
+    // x: (wall as any).x,
+    // y: (wall as any).y,
+    // width: (wall as any).width,
+    // height: (wall as any).height,
+    // imagePath: (wall as any).imagePath,
+    for(let i =0;i<item.length ;i++){
+      // const wallEntity = new WallEntity();
+      
+      // wallEntity.wallType = WallType.INTERNAL;
+      // wallEntity.startPoint = { x: start.x, y: start.y };
+      // wallEntity.endPoint = { x: end.x, y: end.y };
+      // wallEntity.center = { x: centerX, y: centerY };
+      // wallEntity.length = length;
+      // wallEntity.thickness = WALL_THICKNESS;
+      // wallEntity.color = item.wallColor || WALL_COLOR;
+      // wallEntity.scale = item.scale;
+      // wallEntity.transform = new THREE.Matrix4().fromArray(item.annotation.transform);
+
+      // // Set parent relationship
+      // wallEntity.parentIdentifier = this.identifier;
+      // wallEntity.parent = this;
+
+      // // Set name và identifier
+      // wallEntity.name = `${this.name}_wall_${i}`;
+      // wallEntity.identifier = `${this.identifier}_wall_${i}`;
+
+      // // Add vào entities collection
+      // this.entities.add(wallEntity);
+      
+    }
+  }
   /**
    * Create label text
    */

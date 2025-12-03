@@ -68,19 +68,28 @@ export class FloorPlan {
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
-
+    const roomHandler = RoomHandler.getInstance();
     items.forEach((item) => {
-      if (item.annotation && item.annotation.item_type === 'room') {
-        const roomId = item.project_room_id?.toString();
-        if (roomId != undefined) {
-          if (!roomItems[roomId]) {
-            roomItems[roomId] = [];
-          }
-          roomItems[roomId].push(item);
+      if (item.annotation ) {
+        switch (item.annotation.item_type ) {
+          case Category.ROOM:
+            const roomEntity = new RoomEntity();
+            roomEntity.setEntityByItem(item);
+            plan.entities.add(roomEntity);
+            roomHandler.addEntity(roomEntity);
+            break;
+          case Category.WALL:
+            const roomId = item.project_room_id?.toString();
+            if (roomId != undefined) {
+              if (!roomItems[roomId]) {
+                roomItems[roomId] = [];
+              }
+              roomItems[roomId].push(item); 
+            }
+            break;
+          default:
+            break;
         }
-        const roomEntity = new RoomEntity();
-        roomEntity.setEntityByItem(item);
-        plan.entities.add(roomEntity);
       } else if (item.project_room_id) {
         const roomId = item.project_room_id.toString();
         if (!roomItems[roomId]) {
@@ -90,6 +99,13 @@ export class FloorPlan {
       } else {
         standaloneItems.push(item);
       }
+    });
+    Object.entries(roomItems).forEach(([roomId, items]) => {
+        const roomIdNumber=+roomId;
+        const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
+        const listWalls=items.filter(item => item.annotation?.item_type === 'wall' );
+        plan.walls = listWalls.map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+        roomEntity.addInternalWalls(listWalls);
     });
 
     plan.openings = standaloneItems
@@ -107,9 +123,9 @@ export class FloorPlan {
       .filter((item) => item.annotation?.item_type === 'stair')
       .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
 
-    plan.walls = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'wall')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+    // plan.walls = standaloneItems
+    //   .filter((item) => item.annotation?.item_type === 'wall')
+    //   .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
 
     plan.bims = standaloneItems
       .filter((item) => item.annotation?.item_type === 'bim')

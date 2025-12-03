@@ -19,8 +19,8 @@ export class EntityCollection<T extends IEntity> implements IEntityCollection<T>
     getByIdentifier(identifier: string): T | undefined {
         return this.items.find(i => i.identifier === identifier);
     }
-    getById(id: number): T[] | undefined {
-        return this.items.filter(i => i.id === id);
+    getById(id: number): T | undefined {
+        return this.items.find(i => i.id === id);
     }
     getByCategory(category: Category): T[] | undefined {
         return this.items.filter(i => i.category === category);
