@@ -21,5 +21,13 @@ export type {
   EmitOptions,
 } from './FloorPlan/core/EventBus';
 export type { StairType } from './FloorPlan/types/StairType';
-export type { EquipmentType } from './FloorPlan/types/EquipmentData';
+export type { EquipmentType, FittingType } from './FloorPlan/types';
 // export type { DoorType } from './FloorPlan/types/DoorType';
+export { ServiceAPI } from './Services/API/ServiceAPI';
+export { Category } from './Services/DataTypes/Category';
+export { RoomHandler } from './Optiframe/Handler/RoomHandler';
+export type { FurnitureData } from './FloorPlan/types/Data';
+export type { ShapeType as FloorPlanShapeType } from './FloorPlan/types/ShapeData';
+export type { RoomType } from './FloorPlan/types';
+export { StructureKey } from './Services/DataTypes/Category';
+export type { RoomData } from './FloorPlan/types';
