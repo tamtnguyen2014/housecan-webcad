@@ -1,4 +1,5 @@
 export enum Category {
+    NONE = "none",
     ROOM = "room",
     STAIR = "stair",
     FITTING = "fitting",

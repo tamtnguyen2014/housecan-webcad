@@ -75,7 +75,7 @@ export class Wall extends ArchitecturalElement {
     // Nếu các điểm chưa có trong data, tính toán từ transform matrix
     if (!this.centerPoint || !this.startPoint || !this.endPoint) {
       if (this.transform) {
-        console.log('Calculate wall from transform: ', this.transform);
+        // console.log('Calculate wall from transform: ', this.transform);
         // Chuyển transform về dạng array nếu là Matrix4
         const transformArray = Array.isArray(this.transform)
           ? this.transform
@@ -117,15 +117,15 @@ export class Wall extends ArchitecturalElement {
             this.endPoint = new THREE.Vector2(endPointX, endPointY);
           }
 
-          console.log('[Wall] Đã tính toán các điểm từ transform matrix:', {
-            id: this.id,
-            roomId: this.parentIdentifier || 'unknown', // ID của phòng mà wall thuộc về
-            centerPoint: { x: this.centerPoint.x, y: this.centerPoint.y },
-            startPoint: { x: this.startPoint.x, y: this.startPoint.y },
-            endPoint: { x: this.endPoint.x, y: this.endPoint.y },
-            length: this.length,
-            rotation: rotation,
-          });
+          // console.log('[Wall] Đã tính toán các điểm từ transform matrix:', {
+          //   id: this.id,
+          //   roomId: this.parentIdentifier || 'unknown', // ID của phòng mà wall thuộc về
+          //   centerPoint: { x: this.centerPoint.x, y: this.centerPoint.y },
+          //   startPoint: { x: this.startPoint.x, y: this.startPoint.y },
+          //   endPoint: { x: this.endPoint.x, y: this.endPoint.y },
+          //   length: this.length,
+          //   rotation: rotation,
+          // });
         }
       }
     }

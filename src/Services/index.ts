@@ -5,9 +5,9 @@
 
 // DataTypes
 export { Category } from './DataTypes/Category';
+export { StructureKey } from './DataTypes/Category';
 
 // Interfaces
-export type { RawEntity } from './Interfaces/RawEntity';
 export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem} from './Interfaces/Item';
 
 // API

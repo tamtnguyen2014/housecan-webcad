@@ -1,5 +1,4 @@
-import { StructureKey } from "../../../../src/Services/DataTypes/Category";
-import { Category } from "./DataEnum";
+import { StructureKey, Category } from "../../../../src/Services/DataTypes/Category";
 
 export interface Element<T extends BaseItem> {
   id: number;

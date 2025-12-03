@@ -85,10 +85,14 @@ const IMAGE_URL_MAP: Record<string, Record<number, string>> = {
     10098: '/Icon/master_icon/equipments/japanese_style_toilet.svg',
     10101: '/Icon/master_icon/equipments/gas_water_heater.svg',
     10102: '/Icon/master_icon/equipments/kerosene_boiler.svg',
-    10103: '/Icon/master_icon/equipments/electric_water_heater.svg',
-    10104: '/Icon/master_icon/equipments/eco_cute_heat_pump.svg',
-    10106: '/Icon/master_icon/equipments/wall_mounted_air_conditioner.svg',
-    10107: '/Icon/master_icon/equipments/ceiling_mounted_air_conditioner.svg',
+    // Note: 10103, 10104, 10106, 10107 files not found in local directory
+    // They will fallback to remote URL from menu JSON
+  },
+  [Category.VENTILATION_EQUIPMENT]: {
+    10134: '/Icon/master_icon/ventilation/default.svg',
+    10135: '/Icon/master_icon/ventilation/default.svg',
+    10136: '/Icon/master_icon/ventilation/default.svg',
+    10137: '/Icon/master_icon/ventilation/default.svg',
   },
 };
 
