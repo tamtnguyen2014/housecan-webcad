@@ -124,8 +124,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         name: this.name, 
         ...item.annotation
       });
-      this.transform=new THREE.Matrix4().fromArray(this.attributes.transform);
-      this.rotation = MathUtils.getRotationFromMatrix(this.transform); 
+      
+      this.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
+      this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, this.rotation));
     }
     
     

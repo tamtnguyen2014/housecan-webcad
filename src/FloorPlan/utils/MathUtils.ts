@@ -112,12 +112,7 @@ export class MathUtils {
    * @param matrix - Ma trận biến đổi 4x4
    * @returns Góc xoay theo độ
    */
-  static getRotationFromMatrix(matrix: number[]): number {
-    const m00 = matrix[0];
-    const m10 = matrix[4];
-    const rad = Math.atan2(m10, m00);
-    return rad * (180 / Math.PI);
-  }
+  
 
   /**
    * Trích xuất dữ liệu biến đổi từ ma trận transform

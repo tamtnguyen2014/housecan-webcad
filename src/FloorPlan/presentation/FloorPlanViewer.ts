@@ -34,7 +34,7 @@ import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
 import { createGroup, createFacilityConfig } from './drawing/DrawingHelper';
 import { FloorPlan } from '../domain/models/FloorPlan';
-import { MathUtils } from '../utils/MathUtils';
+import { MathUtils } from '../../Optiframe/Utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
 import {
