@@ -10,6 +10,7 @@ export enum Category {
     STRUCTURE = "structure",
     SHAPE = "shape",
     OBJECT = "object",
+    WALL = "wall"
 }
 
 export enum RoomKey {

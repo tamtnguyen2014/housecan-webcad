@@ -19,6 +19,7 @@ import { RawRoomData } from '../../FloorPlan/types';
 import { IDraw } from '../Properties/IDraw';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { ROOM_ID_MAP } from '../../Services/Interfaces/Item';
+import { Threshold } from 'konva/lib/filters/Threshold';
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -80,6 +81,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           )
         ),
       });
+      
     }else{
       this.id = item.id;
 
@@ -94,7 +96,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.category = Category.ROOM; 
       this.imagePath = ''; 
 
-      this.wallColor = ''; 
+      this.wallColor = this.wallColor || ViewerConfig.COLORS.WALL; 
       this.backgroundColor = ''; 
       this.entities = new EntityCollection<IEntity>();
       this.status = 'active';
@@ -123,7 +125,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         name: this.name, 
         ...item.annotation
       });
-      this.rotation = MathUtils.getRotationFromMatrix(this.transform); 
+      
+      this.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
+      this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, this.rotation));
+      this.transform.elements[2]=-this.transform.elements[2];
+      this.transform.elements[6]=-this.transform.elements[6];
+      this.transform.elements[14]=-this.transform.elements[14];
     }
     
     
@@ -318,28 +325,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
     
     let nodes: Konva.Circle[] = [];
-
+    let wallLines: Konva.Line[]=[];
     walls.forEach((wall) => {
-      // 1. Create a safe copy of the points to transform
-      // We do this to ensure we don't mutate the actual WallEntity data
-      const pointsToTransform = [
-        { x: wall.startPoint.x, y: wall.startPoint.y },
-        { x: wall.endPoint.x, y: wall.endPoint.y }
-      ];
+      const startPoint = wall.startPoint;
+      const endPoint = wall.endPoint;
 
-      // 2. Apply the ROOM'S transform matrix to convert Local -> World
-      // This matches exactly what you do for the Room Polygon
-      const transformedPoints = MathUtils.applyTransform(
-        pointsToTransform,
-        this.transform
-      );
-
-      const start = transformedPoints[0];
-      const end = transformedPoints[1];
-
-      // 3. Draw the wall line using WORLD coordinates
       let wallLine = new Konva.Line({
-        points: [start.x, start.y, end.x, end.y], 
+        points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
         strokeWidth: wall.thickness / wall.scale,
         lineCap: 'round',
@@ -349,8 +341,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         id: wall.identifier,
       });
 
-      this.group?.add(wallLine);
-      // ✅ radius và strokeWidth cần chia cho scale vì floorPlanGroup đã có scale
+      wallLines.push(wallLine);
       let node = new Konva.Circle({
         x: wall.startPoint.x,
         y: wall.startPoint.y,
@@ -366,6 +357,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       nodes.push(node);
     });
 
+    
+    wallLines.forEach((wallLine => this.group?.add(wallLine)));
     nodes.forEach((node) => this.group?.add(node));
   }
 
@@ -431,17 +424,38 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // Add vào entities collection
       this.entities.add(wallEntity);
-
-      console.log(`[RoomEntity] Created wall ${i}:`, {
-        identifier: wallEntity.identifier,
-        start: wallEntity.startPoint,
-        end: wallEntity.endPoint,
-        length: wallEntity.length,
-        wallType: wallEntity.wallType,
-      });
     }
   }
+  public addWallsFromJson(items: NewFormatItem[]): void{
 
+    for(let i =0;i<items.length ;i++){
+      const wall: NewFormatItem = items[i];
+      const rotation = MathUtils.getRotationFromMatrix(this.attributes.transform)
+      const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform,rotation));
+      
+      const wallEntity = new WallEntity();
+      wallEntity.wallType = WallType.EXTERNAL;
+      wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
+      wallEntity.thickness = wall.annotation.dimensions ? wall.annotation.dimensions[1] : 0;
+      wallEntity.height= wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
+      wallEntity.color = WALL_COLOR;
+      wallEntity.scale = this.scale;
+      
+      wallEntity.parentIdentifier = wall.annotation.parentIdentifier || '';
+      wallEntity.parent = this;
+
+      wallEntity.name = `${this.name}_wall_${i}`;
+      wallEntity.identifier = `${this.identifier}_wall_${i}`;
+
+      wallEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      wallEntity.transform= transform;
+      const {center, startPoint, endPoint}= wallEntity.calculateWallPoint();
+      wallEntity.startPoint=startPoint
+      wallEntity.endPoint = endPoint
+      wallEntity.center = center;
+      this.entities.add(wallEntity);
+    }
+  }
   /**
    * Create label text
    */

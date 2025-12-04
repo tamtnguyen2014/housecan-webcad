@@ -10,7 +10,7 @@ export interface ElementData {
   category: Record<string, unknown>;
   story: number;
   parentIdentifier?: string;
-  transform: number[] | Float32Array;
+  transform: number[];
   dimensions?: number[];
   x?: number;
   y?: number;

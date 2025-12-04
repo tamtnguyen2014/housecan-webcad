@@ -26,6 +26,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     length: number = 100;
     nodeRadius: number = 5;
     scale: number = 100;
+    height: number = 0;
     constructor() {
         super();
     }
@@ -116,5 +117,25 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     this.endPoint.x = transformData.posX + halfLength * Math.cos(radians);
     this.endPoint.y = transformData.posZ + halfLength * Math.sin(radians);
     return true;
+  }
+  calculateWallPoint():{center:Point2D; startPoint:Point2D, endPoint: Point2D}{
+    const centerX = this.transform.elements[12];
+    const centerZ = -this.transform.elements[14]; 
+
+    const rotation =(Math.atan2(this.transform.elements[8], this.transform.elements[10]) * 180) / Math.PI;
+
+    const halfLength = this.length / 2;
+    const radians = (rotation * Math.PI) / 180;
+
+    const startPointX = centerX - halfLength * Math.cos(radians);
+    const startPointY = centerZ - halfLength * Math.sin(radians);
+
+    const endPointX = centerX + halfLength * Math.cos(radians);
+    const endPointY = centerZ + halfLength * Math.sin(radians);
+    return {
+      center: {x:centerX, y: centerZ},
+      startPoint: {x:startPointX, y: startPointY},
+      endPoint: {x:endPointX, y: endPointY},
+    }
   }
 }

@@ -6,7 +6,7 @@ export interface IEntityCollection<T> {
     remove(item: T): void;
     getByIndex(index: number): T | undefined;
     getByIdentifier(identifier: string): T | undefined;
-    getById(id: number): T[] | undefined;
+    getById(id: number): T | undefined;
     getByCategory(category: Category): T[] | undefined;
     getTypes<E extends BaseEntity & T>(type: new () => E): E[] | undefined;
     forEach(callback: (item: T, index: number) => void): void;

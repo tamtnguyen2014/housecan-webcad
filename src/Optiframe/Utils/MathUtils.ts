@@ -300,9 +300,9 @@ export class MathUtils {
    * Create identity transform matrix tại origin
    */
   static createIdentityTransform(): THREE.Matrix4 {
+    const arr = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const transform = new THREE.Matrix4();
-    transform.setPosition(0, 0, 0);
-    return transform;
+    return  transform.fromArray(arr);
   }
 
   /**
@@ -370,10 +370,10 @@ export class MathUtils {
         point.y * transformArray[4] +
         transformArray[12];
       const y =
-        point.x * transformArray[1] +
-        point.y * transformArray[5] +
-        transformArray[13];
-
+        (point.x * transformArray[2] +
+        point.y * transformArray[6] +
+        transformArray[14]);
+      
       return { x, y };
     });
   }
@@ -420,7 +420,7 @@ export class MathUtils {
   static getRotationFromMatrix(matrix: number[] | THREE.Matrix4): number {
     const elements = (matrix instanceof THREE.Matrix4) ? matrix.elements : matrix;
     const m00 = elements[0];
-    const m10 = elements[1]; 
+    const m10 = elements[4]; 
     const rad = Math.atan2(m10, m00);
     return rad * (180 / Math.PI);
   }
@@ -509,4 +509,5 @@ export class MathUtils {
   static degreesToRadians(degrees: number): number {
     return degrees * (Math.PI / 180);
   }
+  
 }
