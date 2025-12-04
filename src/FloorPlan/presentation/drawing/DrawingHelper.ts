@@ -968,7 +968,7 @@ export function addFacilityGroup(
   group: Konva.Group,
   options: FacilityGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, identifier } = options;
+  const { category, width, height, imagePath, id } = options;
   console.log(
     '[FACILITY] addFacilityGroup:',
     category,
@@ -978,7 +978,7 @@ export function addFacilityGroup(
   );
   if (imagePath) {
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
-    const localUrl = getLocalImageUrl(identifier, category);
+    const localUrl = getLocalImageUrl(id, category);
 
     // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
     const isDefaultPath =
@@ -993,7 +993,7 @@ export function addFacilityGroup(
 
     if (isDefaultPath && localUrl) {
       console.log(
-        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${identifier}:`,
+        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`,
         {
           oldPath: imagePath,
           newPath: localUrl,
