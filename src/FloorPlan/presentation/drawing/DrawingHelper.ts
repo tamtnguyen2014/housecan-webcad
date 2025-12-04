@@ -463,7 +463,7 @@ export function addFittingGroup(
   group: Konva.Group,
   options: FittingGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, identifier } = options;
+  const { category, width, height, imagePath, id } = options;
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
@@ -544,7 +544,7 @@ export function addFittingGroup(
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
       loadAndParseSVG(imagePath, group, imageNodeDimensions, {
-        id: identifier || '',
+        id: id.toString() || '',
         category,
       });
     };
@@ -556,7 +556,7 @@ export function addFittingGroup(
       );
 
       // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(identifier || '', category);
+      const localUrl = getLocalImageUrl(id || '', category);
       if (localUrl && localUrl !== imagePath) {
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
@@ -597,7 +597,7 @@ export function addFittingGroup(
 
           // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
           loadAndParseSVG(localUrl, group, imageNodeDimensions, {
-            id: identifier || '',
+            id: id.toString() || '',
             category,
           });
         };
