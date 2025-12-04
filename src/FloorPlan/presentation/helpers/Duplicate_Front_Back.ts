@@ -92,6 +92,13 @@ export function flashHighlight(
   target: Konva.Group,
   color: string = '#3b82f6'
 ): void {
+  // Đảm bảo target đã có layer
+  const layer = target.getLayer();
+  if (!layer) {
+    console.warn('[flashHighlight] Target group is not in a layer, cannot flash highlight');
+    return;
+  }
+
   const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
   const overlay = new Konva.Rect({
     x: bbox.x - 6,
@@ -106,17 +113,27 @@ export function flashHighlight(
     name: 'duplicate-flash-overlay',
   });
 
-  target.getLayer()?.add(overlay);
-  target.getLayer()?.batchDraw();
+  // Add overlay vào layer trước khi tạo Tween
+  layer.add(overlay);
+  layer.batchDraw();
 
-  // Tạo fade-out animation rồi tự xóa
-  const tween = new Konva.Tween({
-    node: overlay,
-    duration: 0.6,
-    opacity: 0,
-    onFinish: () => overlay.destroy(),
-  });
-  tween.play();
+  // Đảm bảo overlay đã được add vào layer trước khi tạo Tween
+  // Sử dụng setTimeout để đảm bảo overlay đã được add
+  setTimeout(() => {
+    if (overlay.getLayer()) {
+      // Tạo fade-out animation rồi tự xóa
+      const tween = new Konva.Tween({
+        node: overlay,
+        duration: 0.6,
+        opacity: 0,
+        onFinish: () => overlay.destroy(),
+      });
+      tween.play();
+    } else {
+      console.warn('[flashHighlight] Overlay not in layer, destroying it');
+      overlay.destroy();
+    }
+  }, 0);
 }
 
 // ============= DUPLICATE ROOM =============

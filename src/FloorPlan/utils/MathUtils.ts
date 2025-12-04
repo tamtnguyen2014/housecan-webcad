@@ -112,7 +112,6 @@ export class MathUtils {
    * @param matrix - Ma trận biến đổi 4x4
    * @returns Góc xoay theo độ
    */
-  
 
   /**
    * Trích xuất dữ liệu biến đổi từ ma trận transform

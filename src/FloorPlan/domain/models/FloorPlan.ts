@@ -71,8 +71,8 @@ export class FloorPlan {
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
     items.forEach((item) => {
-      if (item.annotation ) {
-        switch (item.annotation.item_type ) {
+      if (item.annotation) {
+        switch (item.annotation.item_type) {
           case Category.ROOM:
             const roomEntity = new RoomEntity();
             roomEntity.setEntityByItem(item);
@@ -85,7 +85,7 @@ export class FloorPlan {
               if (!roomItems[roomId]) {
                 roomItems[roomId] = [];
               }
-              roomItems[roomId].push(item); 
+              roomItems[roomId].push(item);
             }
             break;
           default:
@@ -102,10 +102,12 @@ export class FloorPlan {
       }
     });
     Object.entries(roomItems).forEach(([roomId, items]) => {
-        const roomIdNumber=+roomId;
-        const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
-        const listWalls=items.filter(item => item.annotation?.item_type === 'wall' );
-        roomEntity.addWallsFromJson(listWalls);
+      const roomIdNumber = +roomId;
+      const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
+      const listWalls = items.filter(
+        (item) => item.annotation?.item_type === 'wall'
+      );
+      roomEntity.addWallsFromJson(listWalls);
     });
 
     plan.openings = standaloneItems
@@ -1803,16 +1805,6 @@ export class FloorPlan {
     roomEntity: RoomEntity,
     offset?: Delta
   ): RoomEntity {
-    // Tạo offset mặc định nếu không được cung cấp - offset 0.5 meter (50 cm)
-    const defaultOffset = { x: 0.5, y: 0.5, z: 0 };
-    const offsetValue = offset || defaultOffset;
-
-    // Tạo polygon mới với offset
-    const offsetPolygon = roomEntity.polygon.map((p) => ({
-      x: p.x + offsetValue.x,
-      y: p.y + offsetValue.y,
-    }));
-
     // Tạo RoomEntity mới
     const duplicatedRoomEntity = new RoomEntity();
 
@@ -1832,42 +1824,70 @@ export class FloorPlan {
     // Set entity by item - điều này sẽ tạo identifier mới và lưu tất cả attributes
     duplicatedRoomEntity.setEntityByItem(roomItem);
 
+    // Copy tất cả thông tin từ room gốc (chỉ thay đổi identifier để phân biệt)
     if (roomEntity.attributes && duplicatedRoomEntity.attributes) {
       // Copy tất cả các trường từ attributes gốc, nhưng override identifier với identifier mới
       Object.assign(duplicatedRoomEntity.attributes, {
         ...roomEntity.attributes,
-        identifier: duplicatedRoomEntity.identifier, // Override với identifier mới
+        identifier: duplicatedRoomEntity.identifier, // Override với identifier mới để phân biệt
       });
     }
 
-    duplicatedRoomEntity.setPolygon(offsetPolygon, true);
-
-    // Update transform để offset - chỉ offset translation, không thay đổi rotation/scale
-    const currentTransform = roomEntity.transform;
-    const offsetTransform = new THREE.Matrix4().copy(currentTransform);
-    offsetTransform.setPosition(
-      currentTransform.elements[12] + offsetValue.x,
-      currentTransform.elements[13],
-      currentTransform.elements[14] + offsetValue.y
-    );
-    duplicatedRoomEntity.transform = offsetTransform;
-
-    duplicatedRoomEntity.center = OptiMathUtils.calculateCenter(offsetPolygon);
+    // Copy polygon (giữ nguyên vị trí, không offset)
+    duplicatedRoomEntity.polygon = [...roomEntity.polygon];
+    
+    // Copy transform (giữ nguyên vị trí)
+    duplicatedRoomEntity.transform = new THREE.Matrix4().copy(roomEntity.transform);
+    
+    // Copy center (giữ nguyên vị trí)
+    duplicatedRoomEntity.center = { ...roomEntity.center };
+    
+    // Copy các properties khác
+    duplicatedRoomEntity.areaSquareMeters = roomEntity.areaSquareMeters;
+    duplicatedRoomEntity.status = roomEntity.status;
+    duplicatedRoomEntity.story = roomEntity.story;
+    duplicatedRoomEntity.scale = roomEntity.scale;
+    duplicatedRoomEntity.rotation = roomEntity.rotation;
+    duplicatedRoomEntity.backgroundColor = roomEntity.backgroundColor;
+    duplicatedRoomEntity.wallColor = roomEntity.wallColor;
+    duplicatedRoomEntity.imagePath = roomEntity.imagePath;
 
     // Thêm vào FloorPlan entities
     this.entities.add(duplicatedRoomEntity);
 
-    // Thêm vào RoomHandler và render
+    // Thêm vào RoomHandler và render (không re-render tất cả để tối ưu)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.addEntity(duplicatedRoomEntity);
     roomHandler.render(duplicatedRoomEntity);
 
+    // In thông tin chi tiết ra console
+    console.log('[FloorPlan] ========== DUPLICATE ROOM INFORMATION ==========');
+    console.log('[FloorPlan] Original Room:', {
+      identifier: roomEntity.identifier,
+      name: roomEntity.name,
+      id: roomEntity.id,
+      center: roomEntity.center,
+      areaSquareMeters: roomEntity.areaSquareMeters,
+    });
+    console.log('[FloorPlan] Duplicated Room:', {
+      identifier: duplicatedRoomEntity.identifier,
+      name: duplicatedRoomEntity.name,
+      id: duplicatedRoomEntity.id,
+      center: duplicatedRoomEntity.center,
+      areaSquareMeters: duplicatedRoomEntity.areaSquareMeters,
+      polygon: duplicatedRoomEntity.polygon,
+      transform: duplicatedRoomEntity.transform.toArray(),
+      backgroundColor: duplicatedRoomEntity.backgroundColor,
+      wallColor: duplicatedRoomEntity.wallColor,
+    });
+    console.log('[FloorPlan] ================================================');
+
     this.eventBus.emit('room-duplicated', {
       originalRoomId: roomEntity.identifier,
       originalRoomName: roomEntity.name,
-      newRoomId: duplicatedRoomEntity.id,
+      newRoomId: duplicatedRoomEntity.identifier,
       newRoomName: duplicatedRoomEntity.name,
-      offset: { x: offsetValue.x, y: offsetValue.y, z: offsetValue.z },
+      offset: { x: 0, y: 0, z: 0 }, // Không offset, giữ nguyên vị trí
       timestamp: Date.now(),
       data: duplicatedRoomEntity,
     });

@@ -166,40 +166,47 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }) => {
         console.log('[RoomRenderer] Received room-duplicated event:', payload);
 
-        // Re-render tất cả rooms để hiển thị room mới
-        if (this.floorPlan) {
-          const flattenedData =
-            this.floorPlan.getFlattenedActiveElementsForViewer();
+        // Không re-render tất cả rooms để tối ưu performance
+        // Room đã được render bởi RoomHandler (flow mới)
+        // Chỉ in thông tin, không cần re-render
 
-          console.log(
-            '[RoomRenderer] Flattened data rooms count:',
-            flattenedData.rooms?.length || 0
-          );
-
-          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
-          this.drawAll();
-
-          // Flash highlight cho room mới sau khi render
-          setTimeout(() => {
-            const newRoomGroup = this.konvaGroup.findOne(
-              `#${payload.newRoomId}`
-            ) as Konva.Group;
-            if (newRoomGroup) {
-              console.log(
-                '[RoomRenderer] Found duplicated room group:',
-                payload.newRoomId
-              );
-              flashHighlight(newRoomGroup, '#3b82f6');
-            } else {
-              console.warn(
-                '[RoomRenderer] Duplicated room group not found:',
-                payload.newRoomId
-              );
+        // Chỉ in thông tin về duplicate room, không flash highlight
+        console.log('[RoomRenderer] ========== DUPLICATE ROOM INFORMATION ==========');
+        console.log('[RoomRenderer] Original Room:', {
+          id: payload.originalRoomId,
+          name: payload.originalRoomName,
+        });
+        console.log('[RoomRenderer] Duplicated Room:', {
+          id: payload.newRoomId,
+          name: payload.newRoomName,
+          identifier: payload.newRoomId,
+          offset: payload.offset,
+        });
+        
+        // Tìm entity để in thêm thông tin chi tiết
+        try {
+          const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
+          const roomHandler = RoomHandler.getInstance();
+          if (roomHandler && (roomHandler as any).entities) {
+            const entity = (roomHandler as any).entities.getByIdentifier(payload.newRoomId);
+            if (entity) {
+              console.log('[RoomRenderer] Duplicated Room Entity Details:', {
+                identifier: entity.identifier,
+                name: entity.name,
+                polygon: entity.polygon,
+                center: entity.center,
+                areaSquareMeters: entity.areaSquareMeters,
+                transform: entity.transform?.toArray(),
+                backgroundColor: entity.backgroundColor,
+                wallColor: entity.wallColor,
+              });
             }
-          }, 100);
-        } else {
-          console.warn('[RoomRenderer] floorPlan is null, cannot re-render');
+          }
+        } catch (e) {
+          console.warn('[RoomRenderer] Cannot access RoomHandler:', e);
         }
+        
+        console.log('[RoomRenderer] ================================================');
       }
     );
 
@@ -393,20 +400,26 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.handleRoomClick(e, room)
     );
     // Tắt drag khi ở cluster mode
-    roomContainerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      if (this.roomClusterMode) {
-        e.cancelBubble = true;
-        return;
+    roomContainerGroup.on(
+      'dragstart',
+      (e: Konva.KonvaEventObject<DragEvent>) => {
+        if (this.roomClusterMode) {
+          e.cancelBubble = true;
+          return;
+        }
+        this.handleRoomDragStart(e, room);
       }
-      this.handleRoomDragStart(e, room);
-    });
-    roomContainerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      if (this.roomClusterMode) {
-        e.cancelBubble = true;
-        return;
+    );
+    roomContainerGroup.on(
+      'dragmove',
+      (e: Konva.KonvaEventObject<DragEvent>) => {
+        if (this.roomClusterMode) {
+          e.cancelBubble = true;
+          return;
+        }
+        this.handleRoomDragMove(e);
       }
-      this.handleRoomDragMove(e);
-    });
+    );
     roomContainerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
       if (this.roomClusterMode) {
         e.cancelBubble = true;
@@ -760,40 +773,42 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    * Dựa trên việc kiểm tra xem có cạnh chung giữa hai polygon không
    */
   private areRoomsAdjacent(room1Id: string, room2Id: string): boolean {
-    const room1 = this.data.find(r => this.getRoomIdentifier(r) === room1Id);
-    const room2 = this.data.find(r => this.getRoomIdentifier(r) === room2Id);
-    
+    const room1 = this.data.find((r) => this.getRoomIdentifier(r) === room1Id);
+    const room2 = this.data.find((r) => this.getRoomIdentifier(r) === room2Id);
+
     if (!room1 || !room2) return false;
-    
+
     // Lấy polygon đã transform của cả hai phòng
     const poly1 = this._applyTransform(room1.polygon, room1.transform);
     const poly2 = this._applyTransform(room2.polygon, room2.transform);
-    
+
     // Kiểm tra xem có cạnh chung không
     const THRESHOLD = 10 / this.scale; // 10 pixels tolerance
-    
+
     for (let i = 0; i < poly1.length; i++) {
       const p1Start = poly1[i];
       const p1End = poly1[(i + 1) % poly1.length];
-      
+
       for (let j = 0; j < poly2.length; j++) {
         const p2Start = poly2[j];
         const p2End = poly2[(j + 1) % poly2.length];
-        
+
         // Kiểm tra xem cạnh của room1 có trùng với cạnh của room2 không
         const dist1 = this._pointDistance(p1Start, p2Start);
         const dist2 = this._pointDistance(p1End, p2End);
         const dist3 = this._pointDistance(p1Start, p2End);
         const dist4 = this._pointDistance(p1End, p2Start);
-        
+
         // Nếu có 2 điểm gần nhau, có thể là cạnh chung
-        if ((dist1 < THRESHOLD && dist2 < THRESHOLD) || 
-            (dist3 < THRESHOLD && dist4 < THRESHOLD)) {
+        if (
+          (dist1 < THRESHOLD && dist2 < THRESHOLD) ||
+          (dist3 < THRESHOLD && dist4 < THRESHOLD)
+        ) {
           return true;
         }
       }
     }
-    
+
     return false;
   }
 
@@ -802,20 +817,23 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private calculateClusterOutline(roomIds: string[]): Point[] {
     if (roomIds.length === 0) return [];
-    
+
     // Thu thập tất cả các điểm từ các phòng đã chọn
     const allPoints: Point[] = [];
-    
-    roomIds.forEach(roomId => {
-      const room = this.data.find(r => this.getRoomIdentifier(r) === roomId);
+
+    roomIds.forEach((roomId) => {
+      const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
       if (room) {
-        const transformedPolygon = this._applyTransform(room.polygon, room.transform);
+        const transformedPolygon = this._applyTransform(
+          room.polygon,
+          room.transform
+        );
         allPoints.push(...transformedPolygon);
       }
     });
-    
+
     if (allPoints.length === 0) return [];
-    
+
     // Tính convex hull
     return this._calculateConvexHull(allPoints);
   }
@@ -825,21 +843,23 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private _calculateConvexHull(points: Point[]): Point[] {
     if (points.length < 3) return points;
-    
+
     // Tìm điểm dưới cùng (y nhỏ nhất, nếu bằng thì x nhỏ nhất)
     let bottomPoint = points[0];
     let bottomIndex = 0;
     for (let i = 1; i < points.length; i++) {
-      if (points[i].y < bottomPoint.y || 
-          (points[i].y === bottomPoint.y && points[i].x < bottomPoint.x)) {
+      if (
+        points[i].y < bottomPoint.y ||
+        (points[i].y === bottomPoint.y && points[i].x < bottomPoint.x)
+      ) {
         bottomPoint = points[i];
         bottomIndex = i;
       }
     }
-    
+
     // Swap điểm đầu với điểm bottom
     [points[0], points[bottomIndex]] = [points[bottomIndex], points[0]];
-    
+
     // Sắp xếp các điểm còn lại theo góc polar
     const sortedPoints = points.slice(1).sort((a, b) => {
       const angleA = Math.atan2(a.y - bottomPoint.y, a.x - bottomPoint.x);
@@ -850,15 +870,16 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       const distB = this._pointDistance(b, bottomPoint);
       return distA - distB;
     });
-    
+
     // Graham scan
     const hull: Point[] = [bottomPoint];
-    
+
     for (const point of sortedPoints) {
       while (hull.length > 1) {
         const p1 = hull[hull.length - 2];
         const p2 = hull[hull.length - 1];
-        const cross = (p2.x - p1.x) * (point.y - p1.y) - (p2.y - p1.y) * (point.x - p1.x);
+        const cross =
+          (p2.x - p1.x) * (point.y - p1.y) - (p2.y - p1.y) * (point.x - p1.x);
         if (cross <= 0) {
           hull.pop();
         } else {
@@ -867,7 +888,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       }
       hull.push(point);
     }
-    
+
     return hull;
   }
 
@@ -876,35 +897,43 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private _drawClusterOutline(outlinePoints: Point[]): void {
     // KHÔNG xóa outline cũ - để chúng chồng lên nhau
-    
+
     if (outlinePoints.length < 3) {
       console.warn('[RoomCluster] Outline points < 3, cannot draw outline');
       return;
     }
-    
+
     // Tạo group cho cluster outlines nếu chưa có
     if (!this.clusterOutlineGroup) {
       this.clusterOutlineGroup = new Konva.Group({
         name: 'room-cluster-outline-group',
         listening: false,
       });
-      
+
       // Thêm group vào layer (không phải vào konvaGroup để tránh bị destroy khi drawAll)
       const layer = this.konvaGroup.getLayer();
       if (layer) {
         layer.add(this.clusterOutlineGroup);
         this.clusterOutlineGroup.moveToTop();
-        console.log('[RoomCluster] Created cluster outline group and added to layer');
+        console.log(
+          '[RoomCluster] Created cluster outline group and added to layer'
+        );
       } else {
         console.error('[RoomCluster] Cannot get layer, cannot draw outline');
         return;
       }
     }
-    
+
     // Tạo Konva.Line mới cho outline
-    const flatPoints = outlinePoints.flatMap(p => [p.x, p.y]);
-    console.log('[RoomCluster] Drawing outline with', outlinePoints.length, 'points:', flatPoints.slice(0, 10), '...');
-    
+    const flatPoints = outlinePoints.flatMap((p) => [p.x, p.y]);
+    console.log(
+      '[RoomCluster] Drawing outline with',
+      outlinePoints.length,
+      'points:',
+      flatPoints.slice(0, 10),
+      '...'
+    );
+
     const newOutline = new Konva.Line({
       points: flatPoints,
       stroke: ROOM_CLUSTER_OUTLINE_COLOR,
@@ -915,20 +944,23 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       dash: [5, 5],
       name: 'room-cluster-outline',
     });
-    
+
     // Thêm vào mảng outlines
     this.clusterOutlines.push(newOutline);
-    
+
     // Thêm vào group
     if (this.clusterOutlineGroup) {
       this.clusterOutlineGroup.add(newOutline);
       this.clusterOutlineGroup.moveToTop();
-      
+
       // Vẽ lại layer
       const layer = this.konvaGroup.getLayer();
       if (layer) {
         layer.batchDraw();
-        console.log('[RoomCluster] Outline added to group, total outlines:', this.clusterOutlines.length);
+        console.log(
+          '[RoomCluster] Outline added to group, total outlines:',
+          this.clusterOutlines.length
+        );
       } else {
         console.error('[RoomCluster] Cannot get layer for batchDraw');
       }
@@ -940,11 +972,11 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private _removeClusterOutline(): void {
     // Xóa tất cả outline trong mảng
-    this.clusterOutlines.forEach(outline => {
+    this.clusterOutlines.forEach((outline) => {
       outline.destroy();
     });
     this.clusterOutlines = [];
-    
+
     // Xóa group nếu có
     if (this.clusterOutlineGroup) {
       this.clusterOutlineGroup.destroy();
@@ -1060,7 +1092,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this.clearSelection();
       // Tắt drag cho tất cả rooms
       this._updateRoomsDraggable(false);
-      console.log('[RoomCluster] Cluster mode enabled, transformer and drag disabled');
+      console.log(
+        '[RoomCluster] Cluster mode enabled, transformer and drag disabled'
+      );
     } else {
       // Khi tắt cluster mode: clear cluster selection và bật lại drag
       this.clearRoomClusterSelection();
@@ -1096,28 +1130,39 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
    */
   private _handleRoomClusterClick(roomId: string): void {
     console.log('[RoomCluster] Room clicked in cluster mode:', roomId);
-    
+
     // Nếu đây là phòng đầu tiên được chọn
     if (this.selectedRoomCluster.size === 0) {
       this.selectedRoomCluster.add(roomId);
-      const room = this.data.find(r => this.getRoomIdentifier(r) === roomId);
+      const room = this.data.find((r) => this.getRoomIdentifier(r) === roomId);
       if (room) {
-        console.log('[RoomCluster] First room selected:', room.name, 'polygon points:', room.polygon.length);
-        const outlinePoints = this._applyTransform(room.polygon, room.transform);
-        console.log('[RoomCluster] Transformed outline points:', outlinePoints.length);
+        console.log(
+          '[RoomCluster] First room selected:',
+          room.name,
+          'polygon points:',
+          room.polygon.length
+        );
+        const outlinePoints = this._applyTransform(
+          room.polygon,
+          room.transform
+        );
+        console.log(
+          '[RoomCluster] Transformed outline points:',
+          outlinePoints.length
+        );
         this._drawClusterOutline(outlinePoints);
       } else {
         console.warn('[RoomCluster] Room not found:', roomId);
       }
       return;
     }
-    
+
     // Kiểm tra xem phòng này đã được chọn chưa
     if (this.selectedRoomCluster.has(roomId)) {
       // Nếu đã chọn, không làm gì
       return;
     }
-    
+
     // Kiểm tra xem phòng này có liền kề với bất kỳ phòng nào trong cụm không
     let isAdjacent = false;
     for (const selectedId of this.selectedRoomCluster) {
@@ -1126,11 +1171,13 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         break;
       }
     }
-    
+
     if (isAdjacent) {
       // Thêm phòng vào cụm và vẽ lại outline
       this.selectedRoomCluster.add(roomId);
-      const outlinePoints = this.calculateClusterOutline(Array.from(this.selectedRoomCluster));
+      const outlinePoints = this.calculateClusterOutline(
+        Array.from(this.selectedRoomCluster)
+      );
       this._drawClusterOutline(outlinePoints);
     }
     // Nếu không liền kề, không làm gì (theo yêu cầu)
@@ -1182,7 +1229,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       this._destroyTransformer();
       return;
     }
-    
+
     this._destroyTransformer();
 
     // Xóa tất cả rotation control cũ từ mọi nơi (room giờ dùng transformer)
