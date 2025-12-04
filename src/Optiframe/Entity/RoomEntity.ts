@@ -302,6 +302,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       closed: true,
       listening: true,
       name: `${this.identifier}_room_shape`,
+      className: ROOM_NAME, // Thêm className để có thể tìm bằng .room-shape
     });
     this.group?.add(roomShape);
     // Chỉ vẽ tường nếu drawWalls = true
