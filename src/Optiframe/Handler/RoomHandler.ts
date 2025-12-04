@@ -62,7 +62,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private roomClusterMode: boolean = false;
   private selectedRoomCluster: Set<string> = new Set();
   private floorPlan: any = null; // Reference to FloorPlan
-  private duplicateRoomGroups: Map<string, Konva.Group> = new Map(); // Track duplicate rooms
+  private duplicateRoomGroups: Map<string, Konva.Group> = new Map(); // Track duplicate rooms (original room id -> duplicate group)
+  private duplicateRoomEntities: Map<string, RoomEntity> = new Map(); // Track duplicate room entities (original room id -> duplicate entity)
+  private firstDuplicateRoomId: string | null = null; // Track phòng duplicate đầu tiên được tạo
   private readonly CLUSTER_MODE_BACKGROUND_COLOR = '#00A5CF'; // Màu cho duplicate room khi cluster mode enabled
 
   /**
@@ -978,6 +980,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
     this.duplicateRoomGroups.clear();
     
+    // Xóa duplicate entities khỏi FloorPlan và RoomHandler
+    this.duplicateRoomEntities.forEach((duplicateEntity) => {
+      if (this.floorPlan) {
+        this.floorPlan.entities.remove(duplicateEntity);
+      }
+      this.entities.remove(duplicateEntity);
+    });
+    this.duplicateRoomEntities.clear();
+    
+    // Reset first duplicate room
+    this.firstDuplicateRoomId = null;
+    
     const layer = this.konvaGroup?.getLayer();
     if (layer) {
       layer.batchDraw();
@@ -1086,12 +1100,40 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
     console.log('[RoomCluster] ================================================');
     
-    // Lưu phòng được chọn (để có thể dùng sau này nếu cần)
-    this.selectedRoomCluster.clear();
-    this.selectedRoomCluster.add(room.identifier);
+    // Kiểm tra xem đã có duplicate room chưa
+    const existingDuplicate = this.duplicateRoomEntities.get(room.identifier);
     
-    // Tạo duplicate của phòng (không vẽ tường) và đặt ở trên cùng
-    this._createRoomDuplicate(room);
+    if (existingDuplicate) {
+      // Lần click thứ 2 vào cùng phòng: xóa duplicate và log thông tin
+      console.log('[RoomCluster] Second click on same room, removing duplicate and logging...');
+      this._removeDuplicateAndLog(room, existingDuplicate);
+    } else if (this.firstDuplicateRoomId) {
+      // Đã có duplicate đầu tiên, click vào phòng khác
+      const firstDuplicateEntity = this.duplicateRoomEntities.get(this.firstDuplicateRoomId);
+      
+      if (firstDuplicateEntity) {
+        // Kiểm tra phòng hiện tại có liền kề với duplicate đầu tiên không
+        const isAdjacent = this.areRoomsAdjacent(room, firstDuplicateEntity);
+        
+        if (isAdjacent) {
+          // Nếu liền kề: gộp phòng lại
+          console.log('[RoomCluster] Room is adjacent to first duplicate, merging rooms...');
+          this._mergeRooms(firstDuplicateEntity, room);
+        } else {
+          // Nếu không liền kề: giữ nguyên (không làm gì)
+          console.log('[RoomCluster] Room is NOT adjacent to first duplicate, keeping as is...');
+        }
+      }
+    } else {
+      // Lần click đầu tiên: luôn tạo duplicate (bỏ điều kiện kiểm tra adjacent rooms)
+      console.log('[RoomCluster] First click, creating duplicate...');
+      
+      // Tạo duplicate của phòng (không vẽ tường) và đặt ở trên cùng
+      this._createRoomDuplicate(room);
+      
+      // Lưu phòng duplicate đầu tiên
+      this.firstDuplicateRoomId = room.identifier;
+    }
     
     console.log('[RoomCluster] ================================================');
   }
@@ -1157,6 +1199,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       
       // Lưu reference để có thể xóa sau
       this.duplicateRoomGroups.set(room.identifier, duplicatedGroup);
+      this.duplicateRoomEntities.set(room.identifier, duplicatedRoomEntity);
       
       // Batch draw để update
       this.konvaLayer?.batchDraw();
@@ -1165,6 +1208,146 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     } else {
       console.warn('[RoomCluster] Duplicated room group not found:', duplicatedRoomEntity.identifier);
     }
+  }
+
+  /**
+   * Xóa duplicate và log thông tin phòng
+   */
+  private _removeDuplicateAndLog(originalRoom: RoomEntity, duplicateRoom: RoomEntity): void {
+    // Log thông tin phòng duplicate trước khi xóa
+    console.log('[RoomCluster] ========== REMOVING DUPLICATE ROOM ==========');
+    console.log('[RoomCluster] Original Room:', {
+      identifier: originalRoom.identifier,
+      name: originalRoom.name,
+      center: originalRoom.center,
+      areaSquareMeters: originalRoom.areaSquareMeters,
+      polygon: originalRoom.polygon,
+      transform: originalRoom.transform.toArray(),
+    });
+    console.log('[RoomCluster] Duplicate Room (to be removed):', {
+      identifier: duplicateRoom.identifier,
+      name: duplicateRoom.name,
+      center: duplicateRoom.center,
+      areaSquareMeters: duplicateRoom.areaSquareMeters,
+      polygon: duplicateRoom.polygon,
+      transform: duplicateRoom.transform.toArray(),
+    });
+    console.log('[RoomCluster] ============================================');
+    
+    // Xóa duplicate group
+    const duplicateGroup = this.duplicateRoomGroups.get(originalRoom.identifier);
+    if (duplicateGroup) {
+      duplicateGroup.destroy();
+      this.duplicateRoomGroups.delete(originalRoom.identifier);
+    }
+    
+    // Xóa duplicate entity khỏi FloorPlan và RoomHandler
+    if (this.floorPlan) {
+      this.floorPlan.entities.remove(duplicateRoom);
+    }
+    this.entities.remove(duplicateRoom);
+    this.duplicateRoomEntities.delete(originalRoom.identifier);
+    
+    // Nếu đây là phòng duplicate đầu tiên, reset firstDuplicateRoomId
+    if (this.firstDuplicateRoomId === originalRoom.identifier) {
+      this.firstDuplicateRoomId = null;
+    }
+    
+    // Batch draw để update
+    this.konvaLayer?.batchDraw();
+  }
+
+  /**
+   * Tìm các phòng liền kề với phòng được chỉ định
+   */
+  private _findAdjacentRooms(room: RoomEntity): RoomEntity[] {
+    const adjacentRooms: RoomEntity[] = [];
+    
+    this.entities.items.forEach((otherRoom: RoomEntity) => {
+      if (otherRoom.identifier !== room.identifier && this.areRoomsAdjacent(room, otherRoom)) {
+        adjacentRooms.push(otherRoom);
+      }
+    });
+    
+    return adjacentRooms;
+  }
+
+  /**
+   * Gộp phòng lại
+   */
+  private _mergeRooms(firstDuplicateRoom: RoomEntity, newRoom: RoomEntity): void {
+    console.log('[RoomCluster] ========== MERGING ROOMS ==========');
+    console.log('[RoomCluster] First Duplicate Room:', {
+      identifier: firstDuplicateRoom.identifier,
+      name: firstDuplicateRoom.name,
+      center: firstDuplicateRoom.center,
+      areaSquareMeters: firstDuplicateRoom.areaSquareMeters,
+      polygon: firstDuplicateRoom.polygon,
+    });
+    console.log('[RoomCluster] New Room to merge:', {
+      identifier: newRoom.identifier,
+      name: newRoom.name,
+      center: newRoom.center,
+      areaSquareMeters: newRoom.areaSquareMeters,
+      polygon: newRoom.polygon,
+    });
+    
+    // Tính toán convex hull của 2 phòng để tạo polygon mới
+    const poly1 = this._getRoomPolygonPoints(firstDuplicateRoom);
+    const poly2 = this._getRoomPolygonPoints(newRoom);
+    
+    if (poly1.length === 0 || poly2.length === 0) {
+      console.warn('[RoomCluster] Cannot merge: one or both rooms have no polygon');
+      return;
+    }
+    
+    // Gộp tất cả points từ 2 phòng
+    const allPoints = [...poly1, ...poly2];
+    
+    // Tính convex hull
+    const mergedPolygon = this._calculateConvexHull(allPoints);
+    
+    // Tính center mới
+    const mergedCenter = MathUtils.calculateCenter(mergedPolygon);
+    
+    // Convert về local coordinates (relative to center)
+    const localPolygon: Point2D[] = mergedPolygon.map((p) => ({
+      x: p.x - mergedCenter.x,
+      y: p.y - mergedCenter.y,
+    }));
+    
+    // Cập nhật firstDuplicateRoom với polygon mới
+    firstDuplicateRoom.setPolygon(localPolygon, true);
+    firstDuplicateRoom.center = mergedCenter;
+    firstDuplicateRoom.areaSquareMeters = MathUtils.calculateArea(localPolygon);
+    
+    // Cập nhật transform với center mới
+    if (firstDuplicateRoom.transform) {
+      const newTransform = new THREE.Matrix4().copy(firstDuplicateRoom.transform);
+      newTransform.setPosition(mergedCenter.x, 0, mergedCenter.y);
+      firstDuplicateRoom.transform = newTransform;
+    }
+    
+    // Re-render firstDuplicateRoom
+    if (firstDuplicateRoom.group) {
+      firstDuplicateRoom.group.destroyChildren();
+      firstDuplicateRoom.render(this.scale, false); // drawWalls = false vì cluster mode
+      if (firstDuplicateRoom.group) {
+        firstDuplicateRoom.group.moveToTop();
+      }
+    }
+    
+    console.log('[RoomCluster] Merged Room:', {
+      identifier: firstDuplicateRoom.identifier,
+      name: firstDuplicateRoom.name,
+      center: mergedCenter,
+      areaSquareMeters: firstDuplicateRoom.areaSquareMeters,
+      polygon: localPolygon,
+    });
+    console.log('[RoomCluster] ====================================');
+    
+    // Batch draw để update
+    this.konvaLayer?.batchDraw();
   }
 
   /**
