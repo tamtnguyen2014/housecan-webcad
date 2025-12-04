@@ -81,6 +81,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           )
         ),
       });
+      
     }else{
       this.id = item.id;
 
@@ -127,6 +128,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       this.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
       this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, this.rotation));
+      this.transform.elements[2]=-this.transform.elements[2];
+      this.transform.elements[6]=-this.transform.elements[6];
+      this.transform.elements[14]=-this.transform.elements[14];
     }
     
     
@@ -329,7 +333,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: 4*wall.thickness / wall.scale,
+        strokeWidth: wall.thickness / wall.scale,
         lineCap: 'round',
         lineJoin: 'round',
         listening: true,

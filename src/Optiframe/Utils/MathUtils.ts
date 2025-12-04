@@ -300,9 +300,9 @@ export class MathUtils {
    * Create identity transform matrix tại origin
    */
   static createIdentityTransform(): THREE.Matrix4 {
+    const arr = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const transform = new THREE.Matrix4();
-    transform.setPosition(0, 0, 0);
-    return transform;
+    return  transform.fromArray(arr);
   }
 
   /**
@@ -370,7 +370,7 @@ export class MathUtils {
         point.y * transformArray[4] +
         transformArray[12];
       const y =
-        -(point.x * transformArray[2] +
+        (point.x * transformArray[2] +
         point.y * transformArray[6] +
         transformArray[14]);
       

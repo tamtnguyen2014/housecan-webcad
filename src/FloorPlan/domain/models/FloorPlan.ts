@@ -1,7 +1,6 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import { Room } from './Room';
 import * as THREE from 'three';
-import { RoomRenderer } from '../../presentation/renderers/RoomRenderer';
 import {
   ArchitecturalElement,
   StairElement,
