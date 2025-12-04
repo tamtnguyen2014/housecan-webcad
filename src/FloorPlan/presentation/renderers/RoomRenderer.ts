@@ -171,7 +171,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         // Chỉ in thông tin, không cần re-render
 
         // Chỉ in thông tin về duplicate room, không flash highlight
-        console.log('[RoomRenderer] ========== DUPLICATE ROOM INFORMATION ==========');
+        console.log(
+          '[RoomRenderer] ========== DUPLICATE ROOM INFORMATION =========='
+        );
         console.log('[RoomRenderer] Original Room:', {
           id: payload.originalRoomId,
           name: payload.originalRoomName,
@@ -182,13 +184,17 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           identifier: payload.newRoomId,
           offset: payload.offset,
         });
-        
+
         // Tìm entity để in thêm thông tin chi tiết
         try {
-          const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
+          const {
+            RoomHandler,
+          } = require('../../../Optiframe/Handler/RoomHandler');
           const roomHandler = RoomHandler.getInstance();
           if (roomHandler && (roomHandler as any).entities) {
-            const entity = (roomHandler as any).entities.getByIdentifier(payload.newRoomId);
+            const entity = (roomHandler as any).entities.getByIdentifier(
+              payload.newRoomId
+            );
             if (entity) {
               console.log('[RoomRenderer] Duplicated Room Entity Details:', {
                 identifier: entity.identifier,
@@ -205,8 +211,10 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
         } catch (e) {
           console.warn('[RoomRenderer] Cannot access RoomHandler:', e);
         }
-        
-        console.log('[RoomRenderer] ================================================');
+
+        console.log(
+          '[RoomRenderer] ================================================'
+        );
       }
     );
 
@@ -219,7 +227,9 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
       const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
       const roomHandler = RoomHandler.getInstance();
       if (roomHandler.isRoomClusterModeEnabled()) {
-        console.warn('[RoomRenderer] Cannot duplicate room: cluster mode is enabled');
+        console.warn(
+          '[RoomRenderer] Cannot duplicate room: cluster mode is enabled'
+        );
         return;
       }
 

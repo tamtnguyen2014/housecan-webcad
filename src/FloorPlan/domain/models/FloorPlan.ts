@@ -1835,13 +1835,15 @@ export class FloorPlan {
 
     // Copy polygon (giữ nguyên vị trí, không offset)
     duplicatedRoomEntity.polygon = [...roomEntity.polygon];
-    
+
     // Copy transform (giữ nguyên vị trí)
-    duplicatedRoomEntity.transform = new THREE.Matrix4().copy(roomEntity.transform);
-    
+    duplicatedRoomEntity.transform = new THREE.Matrix4().copy(
+      roomEntity.transform
+    );
+
     // Copy center (giữ nguyên vị trí)
     duplicatedRoomEntity.center = { ...roomEntity.center };
-    
+
     // Copy các properties khác
     duplicatedRoomEntity.areaSquareMeters = roomEntity.areaSquareMeters;
     duplicatedRoomEntity.status = roomEntity.status;

@@ -95,7 +95,9 @@ export function flashHighlight(
   // Đảm bảo target đã có layer
   const layer = target.getLayer();
   if (!layer) {
-    console.warn('[flashHighlight] Target group is not in a layer, cannot flash highlight');
+    console.warn(
+      '[flashHighlight] Target group is not in a layer, cannot flash highlight'
+    );
     return;
   }
 
