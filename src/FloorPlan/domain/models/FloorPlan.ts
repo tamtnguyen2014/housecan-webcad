@@ -71,8 +71,8 @@ export class FloorPlan {
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
     items.forEach((item) => {
-      if (item.annotation ) {
-        switch (item.annotation.item_type ) {
+      if (item.annotation) {
+        switch (item.annotation.item_type) {
           case Category.ROOM:
             const roomEntity = new RoomEntity();
             roomEntity.setEntityByItem(item);
@@ -85,7 +85,7 @@ export class FloorPlan {
               if (!roomItems[roomId]) {
                 roomItems[roomId] = [];
               }
-              roomItems[roomId].push(item); 
+              roomItems[roomId].push(item);
             }
             break;
           default:
@@ -102,10 +102,12 @@ export class FloorPlan {
       }
     });
     Object.entries(roomItems).forEach(([roomId, items]) => {
-        const roomIdNumber=+roomId;
-        const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
-        const listWalls=items.filter(item => item.annotation?.item_type === 'wall' );
-        roomEntity.addWallsFromJson(listWalls);
+      const roomIdNumber = +roomId;
+      const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
+      const listWalls = items.filter(
+        (item) => item.annotation?.item_type === 'wall'
+      );
+      roomEntity.addWallsFromJson(listWalls);
     });
 
     plan.openings = standaloneItems

@@ -434,18 +434,14 @@ export class FloorPlanViewer {
         const handlerEntities = (roomHandler as any)
           .entities as EntityCollection<RoomEntity>;
 
-
         roomEntities.forEach((roomEntity) => {
           const existingEntity = handlerEntities?.getByIdentifier(
             roomEntity.identifier
           );
           if (!existingEntity) {
-           
             roomHandler.addEntity(roomEntity);
           } else {
-            
             if (existingEntity !== roomEntity) {
-              
               if (roomEntity.attributes) {
                 existingEntity.attributes = { ...roomEntity.attributes };
               }
@@ -455,7 +451,6 @@ export class FloorPlanViewer {
             }
           }
         });
-
 
         roomHandler.renderAll();
       }
