@@ -215,31 +215,31 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
     // Gọi entity.render() để lấy Konva.Group
     // Đối với RoomEntity, kiểm tra cluster mode để quyết định có vẽ tường hay không
-    let drawWalls = true;
-    if (entity.category === Category.ROOM) {
-      const { RoomHandler } = require('./RoomHandler');
-      const roomHandler = RoomHandler.getInstance();
-      drawWalls = !roomHandler.isRoomClusterModeEnabled();
-    }
+    // let drawWalls = true;
+    // if (entity.category === Category.ROOM) {
+    //   const { RoomHandler } = require('./RoomHandler');
+    //   const roomHandler = RoomHandler.getInstance();
+    //   drawWalls = !roomHandler.isRoomClusterModeEnabled();
+    // }
     
-    console.log(`[EntityHandler] Calling entity.render(${this.scale}, drawWalls=${drawWalls}) for:`, entity.identifier);
-    const entityGroup = (entity as any).render(this.scale, drawWalls);
+    // console.log(`[EntityHandler] Calling entity.render(${this.scale}, drawWalls=${drawWalls}) for:`, entity.identifier);
+    const entityGroup = (entity as any).render(this.scale);
     
-    console.log(`[EntityHandler] entity.render() returned:`, {
-      hasGroup: !!entityGroup,
-      isKonvaGroup: entityGroup instanceof Konva.Group,
-      groupId: entityGroup?.id(),
-      groupName: entityGroup?.name()
-    });
+    // console.log(`[EntityHandler] entity.render() returned:`, {
+    //   hasGroup: !!entityGroup,
+    //   isKonvaGroup: entityGroup instanceof Konva.Group,
+    //   groupId: entityGroup?.id(),
+    //   groupName: entityGroup?.name()
+    // });
 
     if (entityGroup && entityGroup instanceof Konva.Group) {
       // ✅ Kiểm tra xem group đã được add vào parent chưa (tránh add duplicate)
       const currentParent = entityGroup.getParent();
       
       if (currentParent !== this.konvaGroup) {
-        // Add vào konvaGroup (container cho tất cả entities)
-        console.log(`[EntityHandler] Entity group added to konvaGroup. Children count:`, this.konvaGroup?.children.length);
+        // Add vào konvaGroup (container cho tất cả entities)        
         this.konvaGroup?.add(entityGroup);
+        console.log(`[EntityHandler] Entity group added to konvaGroup:`, this.konvaGroup);
       } else {
         // Group đã có trong konvaGroup, chỉ cần update nội dung (không cần destroy/add lại)
         console.log(`[EntityHandler] Entity group already in konvaGroup, content updated`);
@@ -260,6 +260,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       }, 0);
       
       this.konvaLayer?.batchDraw();
+      console.log('Konva layer: ', this.konvaLayer);
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier, entityGroup);
     }
@@ -294,20 +295,23 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
     // Dùng entities từ parameter hoặc this.entities.items
     const entitiesToRender = entities || this.entities.items;
+    console.log('Entities to render: ', entitiesToRender);
 
     console.log(`[EntityHandler] Rendering ${entitiesToRender.length} entities`);
 
     // Render từng entity
     entitiesToRender.forEach((entity: TEntity) => {
+      const entityCenter = (entity as any).center;
       console.log(`[EntityHandler] Rendering entity:`, {
         identifier: entity.identifier,
         name: entity.name,
         category: entity.category,
+        center: entityCenter,
         isValid: this.validate(entity)
       });
       
       if (this.validate(entity)) {
-        console.log('[EntityHandler] Rendering entity:', entity.identifier);
+        console.log('[EntityHandler] Rendering entity:', entity.identifier, 'at position:', entityCenter);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
