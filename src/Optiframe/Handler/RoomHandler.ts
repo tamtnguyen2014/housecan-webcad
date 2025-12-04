@@ -431,6 +431,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       rotateEnabled: true, // Enable rotation handle
       centeredScaling: false,
       resizeEnabled: true,
+      padding: 0,
+      ignoreStroke: true,
       // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh
       enabledAnchors: [
         'top-left',     // Góc trên trái
@@ -450,7 +452,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     // Thêm event handler cho resize end
     // Xóa listener cũ nếu có để tránh duplicate
+    room.group.on('transform', () => {
+      if (!room.group) return;
+      const scaleX = room.group.scaleX();
+      const scaleY = room.group.scaleY();
+      const nodes = room.group.find('.room-node');
+
+      nodes.forEach((node) => {
+        node.scale({
+          x: 1 / scaleX,
+          y: 1 / scaleY
+        });
+      });
+    });
     room.group.off('transformend');
+
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
       console.log('[ROOM HANDLER] transformend event fired', {
         roomId: room.identifier,

@@ -333,12 +333,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: wall.thickness / wall.scale,
+        strokeWidth: wall.thickness,
         lineCap: 'round',
         lineJoin: 'round',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
+        strokeScaleEnabled: false,
       });
 
       wallLines.push(wallLine);
@@ -350,9 +351,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         stroke: WALL_NODE_STROKE_COLOR,
         strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
         listening: true, // Nodes có thể interactive
-        name: `${wall.identifier}_wall_node`,
+        name: `${wall.identifier}_wall_node room-node`,
         id: `${wall.identifier}_wall_node`,
         draggable: true,
+        strokeScaleEnabled: false,
       });
       nodes.push(node);
     });
