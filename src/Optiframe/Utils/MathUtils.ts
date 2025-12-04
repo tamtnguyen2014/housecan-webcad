@@ -513,8 +513,7 @@ export class MathUtils {
     const centerX = transform[12];
     const centerZ = -transform[14]; 
 
-    const rotation =
-      (Math.atan2(transform[8], transform[10]) * 180) / Math.PI;
+    const rotation =(Math.atan2(transform[8], transform[10]) * 180) / Math.PI;
 
     const halfLength = this.length / 2;
     const radians = (rotation * Math.PI) / 180;

@@ -440,7 +440,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
     for(let i =0;i<items.length ;i++){
       const item: NewFormatItem = items[i];
-      const {center, startPoint, endPoint}= MathUtils.calculateWallPoint(item.annotation.transform);
+      const rotation = MathUtils.getRotationFromMatrix(this.attributes.transform)
+      const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(item.annotation.transform,rotation));
+      
+      const {center, startPoint, endPoint}= MathUtils.calculateWallPoint(transform.toArray());
       const wallEntity = new WallEntity();
       
       wallEntity.wallType = WallType.EXTERNAL;
@@ -451,8 +454,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.thickness = WALL_THICKNESS;
       wallEntity.color = WALL_COLOR;
       wallEntity.scale = this.scale;
-      wallEntity.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
-      wallEntity.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, wallEntity.rotation));
+      wallEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      wallEntity.transform= transform;
 
       wallEntity.parentIdentifier = item.annotation.parentIdentifier || '';
       wallEntity.parent = this;
