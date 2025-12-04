@@ -106,7 +106,7 @@ export class FloorPlan {
         const roomIdNumber=+roomId;
         const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
         const listWalls=items.filter(item => item.annotation?.item_type === 'wall' );
-        roomEntity.addInternalWalls(listWalls);
+        roomEntity.addWallsFromJson(listWalls);
     });
 
     plan.openings = standaloneItems

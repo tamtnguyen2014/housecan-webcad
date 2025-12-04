@@ -434,24 +434,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // Add vào entities collection
       this.entities.add(wallEntity);
-
-      console.log(`[RoomEntity] Created wall ${i}:`, {
-        identifier: wallEntity.identifier,
-        start: wallEntity.startPoint,
-        end: wallEntity.endPoint,
-        length: wallEntity.length,
-        wallType: wallEntity.wallType,
-      });
     }
   }
-  public addInternalWalls(items: NewFormatItem[]): void{
+  public addWallsFromJson(items: NewFormatItem[]): void{
 
     for(let i =0;i<items.length ;i++){
       const item: NewFormatItem = items[i];
       const {center, startPoint, endPoint}= MathUtils.calculateWallPoint(item.annotation.transform);
       const wallEntity = new WallEntity();
       
-      wallEntity.wallType = WallType.INTERNAL;
+      wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.startPoint = startPoint
       wallEntity.endPoint = endPoint
       wallEntity.center = center;
@@ -459,7 +451,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.thickness = WALL_THICKNESS;
       wallEntity.color = WALL_COLOR;
       wallEntity.scale = this.scale;
-      wallEntity.transform = new THREE.Matrix4().fromArray(item.annotation.transform);
+      wallEntity.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
+      wallEntity.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, wallEntity.rotation));
 
       wallEntity.parentIdentifier = item.annotation.parentIdentifier || '';
       wallEntity.parent = this;
