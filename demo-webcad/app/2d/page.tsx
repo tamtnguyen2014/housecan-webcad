@@ -14,6 +14,7 @@ import {
   ZoomOut,
   Undo,
   Redo,
+  Layers,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import * as THREE from 'three';
@@ -69,6 +70,8 @@ const Page2D = () => {
   // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
+  const [roomClusterMode, setRoomClusterMode] = useState<boolean>(false);
+  const roomClusterModeRef = useRef<boolean>(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
 
@@ -1775,6 +1778,13 @@ const Page2D = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleToggleRoomClusterMode = () => {
+    const newMode = !roomClusterMode;
+    setRoomClusterMode(newMode);
+    roomClusterModeRef.current = newMode;
+    viewerRef.current?.enableRoomClusterMode(newMode);
+  };
+
   const renderFloorPlan = () => {
     const container = document.getElementById('2d-container');
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
@@ -2604,6 +2614,27 @@ const Page2D = () => {
               </button>
             </div>
           )}
+          {/* Room Cluster Mode Indicator */}
+          {roomClusterMode && (
+            <div className={cn(
+              'absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-3',
+              'bg-cyan-500 text-white'
+            )}>
+              <div className='font-semibold'>
+                Chế độ chọn cụm phòng đang bật
+              </div>
+              <button 
+                onClick={() => {
+                  setRoomClusterMode(false);
+                  roomClusterModeRef.current = false;
+                  viewerRef.current?.clearRoomClusterSelection();
+                }}
+                className='ml-2 px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-sm font-medium'
+              >
+                Thoát
+              </button>
+            </div>
+          )}
           <div
             id='2d-container'
             className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
@@ -2715,6 +2746,27 @@ const Page2D = () => {
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
                     {wallEditMode === 'remove' ? 'Exit Remove Wall Mode' : 'Remove Wall Mode (Click to activate)'}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div 
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        roomClusterMode
+                          ? 'bg-cyan-500 text-white hover:bg-cyan-600' 
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleRoomClusterMode();
+                      }}
+                    >
+                      <Layers className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {roomClusterMode ? 'Exit Room Cluster Mode' : 'Room Cluster Mode (Click to activate)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

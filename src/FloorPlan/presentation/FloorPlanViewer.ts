@@ -1703,7 +1703,6 @@ export class FloorPlanViewer {
   }
 
   /**
-<<<<<<< HEAD
    * Get furniture group (Konva.Group) - dùng cho StairHandler, EquipmentHandler
    */
   getFurnitureGroup(): Konva.Group {
@@ -1746,6 +1745,26 @@ export class FloorPlanViewer {
    */
   getScale(): number {
     return this.scale;
+  }
+
+  /**
+   * Enable/disable chế độ chọn cụm phòng
+   */
+  public enableRoomClusterMode(enabled: boolean): void {
+    this.roomRenderer?.enableRoomClusterMode(enabled);
+    // Cũng enable cho RoomHandler (flow mới)
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.enableRoomClusterMode(enabled);
+  }
+
+  /**
+   * Clear selection của cụm phòng
+   */
+  public clearRoomClusterSelection(): void {
+    this.roomRenderer?.clearRoomClusterSelection();
+    // Cũng clear cho RoomHandler (flow mới)
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.clearRoomClusterSelection();
   }
 }
 
