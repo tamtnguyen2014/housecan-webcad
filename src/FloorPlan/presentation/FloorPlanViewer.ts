@@ -434,18 +434,14 @@ export class FloorPlanViewer {
         const handlerEntities = (roomHandler as any)
           .entities as EntityCollection<RoomEntity>;
 
-
         roomEntities.forEach((roomEntity) => {
           const existingEntity = handlerEntities?.getByIdentifier(
             roomEntity.identifier
           );
           if (!existingEntity) {
-           
             roomHandler.addEntity(roomEntity);
           } else {
-            
             if (existingEntity !== roomEntity) {
-              
               if (roomEntity.attributes) {
                 existingEntity.attributes = { ...roomEntity.attributes };
               }
@@ -455,7 +451,6 @@ export class FloorPlanViewer {
             }
           }
         });
-
 
         roomHandler.renderAll();
       }
@@ -977,6 +972,9 @@ export class FloorPlanViewer {
       );
     }
     // End of Add 09/11/2025
+    // Cập nhật FloorPlan cho RoomHandler (flow mới)
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.setFloorPlan(floorPlan);
   }
 
   /**

@@ -214,8 +214,16 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     // Gọi entity.render() để lấy Konva.Group
-    console.log(`[EntityHandler] Calling entity.render(${this.scale}) for:`, entity.identifier);
-    const entityGroup = (entity as any).render(this.scale);
+    // Đối với RoomEntity, kiểm tra cluster mode để quyết định có vẽ tường hay không
+    let drawWalls = true;
+    if (entity.category === Category.ROOM) {
+      const { RoomHandler } = require('./RoomHandler');
+      const roomHandler = RoomHandler.getInstance();
+      drawWalls = !roomHandler.isRoomClusterModeEnabled();
+    }
+    
+    console.log(`[EntityHandler] Calling entity.render(${this.scale}, drawWalls=${drawWalls}) for:`, entity.identifier);
+    const entityGroup = (entity as any).render(this.scale, drawWalls);
     
     console.log(`[EntityHandler] entity.render() returned:`, {
       hasGroup: !!entityGroup,

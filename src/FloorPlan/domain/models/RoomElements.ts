@@ -79,9 +79,8 @@ export class Wall extends ArchitecturalElement {
             : [];
 
         if (transformArray.length >= 16) {
-
           const centerX = transformArray[12];
-          const centerZ = -transformArray[14]; 
+          const centerZ = -transformArray[14];
 
           const rotation =
             (Math.atan2(transformArray[8], transformArray[10]) * 180) / Math.PI;
@@ -180,9 +179,7 @@ export class Floor extends ArchitecturalElement {
     super(data);
     this.polygonCorners = data.polygonCorners || [];
     if (data.transform) {
-      if (
-        Array.isArray(data.transform)
-      ) {
+      if (Array.isArray(data.transform)) {
         this.transform = new THREE.Matrix4().fromArray(data.transform);
       } else {
         this.transform = data.transform;

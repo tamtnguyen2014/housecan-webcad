@@ -234,18 +234,20 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
    * @param scale - Scale factor
+   * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    * @returns Konva.Group chứa room shapes
    */
-  render(scale: number): Konva.Group | null {
+  render(scale: number, drawWalls: boolean = true): Konva.Group | null {
     this.scale = scale;
-    this.createGroup();      
+    this.createGroup(drawWalls);      
     return this.group;
   }
 
   /**
    * Create room group
+   * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    */
-  createGroup(): void {
+  createGroup(drawWalls: boolean = true): void {
     // Trích xuất dữ liệu transform
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
@@ -254,8 +256,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     console.log('Transform points in createGroup: ', transformPoints);
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     
+    // Preserve position và transform của group nếu đã tồn tại
+    let preservedPosition = { x: 0, y: 0 };
+    let preservedRotation = 0;
+    let preservedScale = { x: 1, y: 1 };
+    
     // Nếu group đã tồn tại, chỉ cập nhật id và các thuộc tính, không tạo mới
     if (this.group) {
+      // Preserve position, rotation, scale trước khi update
+      preservedPosition = this.group.position();
+      preservedRotation = this.group.rotation();
+      preservedScale = { x: this.group.scaleX(), y: this.group.scaleY() };
+      
       // Đảm bảo id của group luôn là identifier
       this.group.id(this.identifier);
       this.group.name(`${this.identifier}_room_group`);
@@ -274,6 +286,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.group.destroyChildren();
     }
     
+    // Restore position, rotation, scale sau khi update children
+    if (this.group && preservedPosition.x !== 0 || preservedPosition.y !== 0) {
+      this.group.position(preservedPosition);
+      this.group.rotation(preservedRotation);
+      this.group.scaleX(preservedScale.x);
+      this.group.scaleY(preservedScale.y);
+    }
+    
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: roomFillColor,
@@ -282,9 +302,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       closed: true,
       listening: true,
       name: `${this.identifier}_room_shape`,
+      className: ROOM_NAME, // Thêm className để có thể tìm bằng .room-shape
     });
     this.group?.add(roomShape);
-    this.drawWalls();
+    // Chỉ vẽ tường nếu drawWalls = true
+    if (drawWalls) {
+      this.drawWalls();
+    }
 
     // Luôn tính center từ transformPoints (world coordinates sau khi apply transform)
     // Điều này đảm bảo center luôn khớp với polygon đã được transform
@@ -333,12 +357,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: wall.thickness / wall.scale,
+        strokeWidth: wall.thickness,
         lineCap: 'round',
         lineJoin: 'round',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
+        strokeScaleEnabled: false,
       });
 
       wallLines.push(wallLine);
@@ -350,9 +375,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         stroke: WALL_NODE_STROKE_COLOR,
         strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
         listening: true, // Nodes có thể interactive
-        name: `${wall.identifier}_wall_node`,
+        name: `${wall.identifier}_wall_node room-node`,
         id: `${wall.identifier}_wall_node`,
         draggable: true,
+        strokeScaleEnabled: false,
       });
       nodes.push(node);
     });

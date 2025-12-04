@@ -463,7 +463,7 @@ export function addFittingGroup(
   group: Konva.Group,
   options: FittingGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, identifier } = options;
+  const { category, width, height, imagePath, id } = options;
   // Kiểm tra imagePath trước khi vào switch
   if (imagePath) {
     // Kích thước imageNode trong Konva (có thể thay đổi)
@@ -544,7 +544,7 @@ export function addFittingGroup(
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
       loadAndParseSVG(imagePath, group, imageNodeDimensions, {
-        id: options.id.toString(),
+        id: id.toString() || '',
         category,
       });
     };
@@ -556,7 +556,7 @@ export function addFittingGroup(
       );
 
       // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(options.id.toString(), options.category);
+      const localUrl = getLocalImageUrl(id || '', category);
       if (localUrl && localUrl !== imagePath) {
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
@@ -597,7 +597,7 @@ export function addFittingGroup(
 
           // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
           loadAndParseSVG(localUrl, group, imageNodeDimensions, {
-            id: identifier || '',
+            id: id.toString() || '',
             category,
           });
         };
@@ -968,7 +968,7 @@ export function addFacilityGroup(
   group: Konva.Group,
   options: FacilityGroupOptions
 ): Konva.Group {
-  const { category, width, height, imagePath, identifier } = options;
+  const { category, width, height, imagePath, id } = options;
   console.log(
     '[FACILITY] addFacilityGroup:',
     category,
@@ -978,7 +978,7 @@ export function addFacilityGroup(
   );
   if (imagePath) {
     // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
-    const localUrl = getLocalImageUrl(identifier, category);
+    const localUrl = getLocalImageUrl(id, category);
 
     // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
     const isDefaultPath =
@@ -993,7 +993,7 @@ export function addFacilityGroup(
 
     if (isDefaultPath && localUrl) {
       console.log(
-        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${identifier}:`,
+        `[FACILITY] Replacing default imagePath with menu imagePath for ${category} ${id}:`,
         {
           oldPath: imagePath,
           newPath: localUrl,
