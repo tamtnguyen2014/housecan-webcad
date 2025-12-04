@@ -215,6 +215,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     this.eventBus.on('room-duplicate', (payload: { roomId: string }) => {
       if (!this.floorPlan || !payload.roomId) return;
 
+      // Ngăn duplicate khi cluster mode enabled
+      const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
+      const roomHandler = RoomHandler.getInstance();
+      if (roomHandler.isRoomClusterModeEnabled()) {
+        console.warn('[RoomRenderer] Cannot duplicate room: cluster mode is enabled');
+        return;
+      }
+
       // Updated: 2025-11-21 - KHONG lay current polygon tu Konva vi:
       // - currentPolygon tu Konva la world coordinates (da transform)
       // - room.displayPolygon can la local coordinates (chua transform)

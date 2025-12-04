@@ -1848,7 +1848,13 @@ export class FloorPlan {
     duplicatedRoomEntity.story = roomEntity.story;
     duplicatedRoomEntity.scale = roomEntity.scale;
     duplicatedRoomEntity.rotation = roomEntity.rotation;
-    duplicatedRoomEntity.backgroundColor = roomEntity.backgroundColor;
+    // Kiểm tra cluster mode để set màu phù hợp
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler.isRoomClusterModeEnabled()) {
+      duplicatedRoomEntity.backgroundColor = '#00A5CF'; // Màu cluster mode
+    } else {
+      duplicatedRoomEntity.backgroundColor = roomEntity.backgroundColor;
+    }
     duplicatedRoomEntity.wallColor = roomEntity.wallColor;
     duplicatedRoomEntity.imagePath = roomEntity.imagePath;
 
@@ -1856,7 +1862,6 @@ export class FloorPlan {
     this.entities.add(duplicatedRoomEntity);
 
     // Thêm vào RoomHandler và render (không re-render tất cả để tối ưu)
-    const roomHandler = RoomHandler.getInstance();
     roomHandler.addEntity(duplicatedRoomEntity);
     roomHandler.render(duplicatedRoomEntity);
 

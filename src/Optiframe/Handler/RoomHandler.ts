@@ -63,6 +63,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private selectedRoomCluster: Set<string> = new Set();
   private floorPlan: any = null; // Reference to FloorPlan
   private duplicateRoomGroups: Map<string, Konva.Group> = new Map(); // Track duplicate rooms
+  private readonly CLUSTER_MODE_BACKGROUND_COLOR = '#00A5CF'; // Màu cho duplicate room khi cluster mode enabled
 
   /**
    * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
@@ -529,10 +530,32 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomEntity
   ): void {
+    // Ngăn drag khi cluster mode enabled
+    if (this.roomClusterMode) {
+      e.evt.preventDefault();
+      e.cancelBubble = true;
+      // Reset position về vị trí ban đầu
+      const group = e.target as Konva.Group;
+      if (group) {
+        group.position({ x: 0, y: 0 });
+      }
+      return;
+    }
     // Room-specific logic
   }
 
   private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
+    // Ngăn drag khi cluster mode enabled
+    if (this.roomClusterMode) {
+      e.evt.preventDefault();
+      e.cancelBubble = true;
+      // Reset position về vị trí ban đầu
+      const group = e.target as Konva.Group;
+      if (group) {
+        group.position({ x: 0, y: 0 });
+      }
+      return;
+    }
     // Room-specific logic
   }
 
@@ -540,6 +563,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomEntity
   ): void {
+    // Ngăn drag khi cluster mode enabled
+    if (this.roomClusterMode) {
+      e.evt.preventDefault();
+      e.cancelBubble = true;
+      // Reset position về vị trí ban đầu
+      const group = e.target as Konva.Group;
+      if (group) {
+        group.position({ x: 0, y: 0 });
+        group.getLayer()?.batchDraw();
+      }
+      return;
+    }
     this.eventBus?.emit('room-dragged', {
       roomId: room.identifier,
       delta: { x: e.target.x(), y: e.target.y() }
@@ -810,15 +845,15 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Khi bật cluster mode: tắt transformer và clear selection thông thường
       this.destroyTransformer();
       this.selectedRoomId = null;
-      // Disable rotate và scale trên tất cả room groups
+      // Disable rotate, scale và drag trên tất cả room groups
       this._updateRoomsTransformEnabled(false);
-      console.log('[RoomCluster] Cluster mode enabled, transformer disabled, rotate and scale disabled');
+      console.log('[RoomCluster] Cluster mode enabled, transformer disabled, rotate, scale and drag disabled');
     } else {
       // Khi tắt cluster mode: clear cluster selection
       this.clearRoomClusterSelection();
-      // Enable lại rotate và scale trên tất cả room groups
+      // Enable lại rotate, scale và drag trên tất cả room groups
       this._updateRoomsTransformEnabled(true);
-      console.log('[RoomCluster] Cluster mode disabled, rotate and scale enabled');
+      console.log('[RoomCluster] Cluster mode disabled, rotate, scale and drag enabled');
     }
     
     // Re-render tất cả rooms để cập nhật trạng thái vẽ tường
@@ -864,20 +899,22 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   /**
-   * Cập nhật trạng thái enable/disable rotate và scale cho tất cả room groups
+   * Cập nhật trạng thái enable/disable rotate, scale và drag cho tất cả room groups
    */
   private _updateRoomsTransformEnabled(enabled: boolean): void {
     this.entities.items.forEach((room: RoomEntity) => {
       if (room.group) {
         if (enabled) {
-          // Enable: remove prevent transform flag và listeners
+          // Enable: remove prevent transform flag và listeners, enable drag
           (room.group as any)._preventTransform = false;
           room.group.off('transformstart.clusterMode');
           room.group.off('transform.clusterMode');
           room.group.off('transformend.clusterMode');
+          room.group.draggable(true); // Enable drag
         } else {
-          // Disable: set prevent transform flag và lưu giá trị ban đầu
+          // Disable: set prevent transform flag, disable drag và lưu giá trị ban đầu
           (room.group as any)._preventTransform = true;
+          room.group.draggable(false); // Disable drag khi cluster mode enabled
           
           // Lưu rotation và scale ban đầu nếu chưa có
           if ((room.group as any)._initialRotation === undefined) {
@@ -946,6 +983,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       layer.batchDraw();
     }
   }
+
 
   /**
    * Xử lý click phòng trong chế độ cluster mode
@@ -1092,15 +1130,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
+    // Set màu cluster mode cho duplicate room
+    duplicatedRoomEntity.backgroundColor = this.CLUSTER_MODE_BACKGROUND_COLOR;
+    
     // Room đã được render bởi FloorPlan.duplicateRoomEntity
     // Nhưng cần tìm group và xóa walls, sau đó move to top
     // Tìm group của duplicated room
     const duplicatedGroup = this.konvaGroup?.findOne(`#${duplicatedRoomEntity.identifier}`);
     
     if (duplicatedGroup && duplicatedGroup instanceof Konva.Group) {
-      // Xóa tất cả walls (các node có name chứa "wall")
-      const walls = duplicatedGroup.find('.wall');
-      walls.forEach((wall) => wall.destroy());
+      // KHÔNG xóa walls - giữ nguyên tường đã vẽ
+      // Chỉ cập nhật màu background của room shape
+      const roomShape = duplicatedGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+      if (roomShape) {
+        roomShape.fill(this.CLUSTER_MODE_BACKGROUND_COLOR);
+      }
+      
+      // Disable drag cho duplicate room
+      duplicatedGroup.draggable(false);
+      
+      // Disable transform cho duplicate room
+      (duplicatedGroup as any)._preventTransform = true;
       
       // Đặt ở trên cùng (z-index cao nhất)
       duplicatedGroup.moveToTop();
