@@ -544,7 +544,7 @@ export function addFittingGroup(
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
       loadAndParseSVG(imagePath, group, imageNodeDimensions, {
-        id: identifier || '',
+        id: options.id.toString(),
         category,
       });
     };
@@ -556,7 +556,7 @@ export function addFittingGroup(
       );
 
       // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(identifier || '', category);
+      const localUrl = getLocalImageUrl(options.id.toString(), options.category);
       if (localUrl && localUrl !== imagePath) {
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
