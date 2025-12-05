@@ -24,7 +24,7 @@ import { Threshold } from 'konva/lib/filters/Threshold';
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
-const ROOM_NAME = 'room-shape';
+const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 
@@ -230,6 +230,60 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   getAreaSquareMeters():number{
     return this.areaSquareMeters;
   }
+
+  /**
+   * Lấy polygon points từ room.group (world coordinates)
+   * Points trong Konva.Line đã được transform sang world coordinates trong createGroup()
+   * @returns Point2D[] | null - Polygon points trong world coordinates, hoặc null nếu không tìm thấy
+   */
+  getPolygonPoints(): Point2D[] | null {
+    if (!this.group) {
+      return null;
+    }
+    
+    // Tìm Konva.Line bằng name (name là `${this.identifier}_room_shape`)
+    const roomShape = this.group.findOne(`#${this.identifier}_room_shape`) as Konva.Line | undefined;
+    
+    // Nếu không tìm thấy bằng name, tìm bằng cách duyệt children để tìm Konva.Line đầu tiên
+    if (!roomShape) {
+      const children = this.group.children;
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i];
+        if (child instanceof Konva.Line && child.name().includes('room_shape')) {
+          const line = child as Konva.Line;
+          // Lấy points từ Konva.Line
+          const points = line.points();
+          
+          // Convert flat array sang Point2D[]
+          const polygonPoints: Point2D[] = [];
+          for (let j = 0; j < points.length; j += 2) {
+            polygonPoints.push({
+              x: points[j],
+              y: points[j + 1]
+            });
+          }
+          
+          return polygonPoints;
+        }
+      }
+      return null;
+    }
+    
+    // Lấy points từ Konva.Line (flat array [x1, y1, x2, y2, ...])
+    // Points đã là world coordinates (đã được transform trong createGroup)
+    const points = roomShape.points();
+    
+    // Convert flat array sang Point2D[]
+    const polygonPoints: Point2D[] = [];
+    for (let i = 0; i < points.length; i += 2) {
+      polygonPoints.push({
+        x: points[i],
+        y: points[i + 1]
+      });
+    }
+    
+    return polygonPoints;
+  }
   /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
@@ -301,6 +355,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       strokeWidth: 2 / this.scale,
       closed: true,
       listening: true,
+      id: `${this.identifier}_room_shape`, // Set id để có thể tìm bằng findOne(`#id`)
       name: `${this.identifier}_room_shape`,
       className: ROOM_NAME, // Thêm className để có thể tìm bằng .room-shape
     });

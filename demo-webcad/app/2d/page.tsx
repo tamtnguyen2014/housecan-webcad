@@ -2625,6 +2625,22 @@ const Page2D = () => {
               </div>
               <button 
                 onClick={() => {
+                  const mergedRoom = viewerRef.current?.createMergedRoom();
+                  if (mergedRoom) {
+                    console.log('[RoomCluster] Merged room created successfully');
+                    // Có thể tắt cluster mode sau khi merge thành công
+                    // setRoomClusterMode(false);
+                    // roomClusterModeRef.current = false;
+                  } else {
+                    console.warn('[RoomCluster] Failed to create merged room');
+                  }
+                }}
+                className='ml-2 px-3 py-1 bg-green-500 hover:bg-green-600 rounded text-sm font-medium'
+              >
+                Merge Room
+              </button>
+              <button 
+                onClick={() => {
                   setRoomClusterMode(false);
                   roomClusterModeRef.current = false;
                   viewerRef.current?.clearRoomClusterSelection();

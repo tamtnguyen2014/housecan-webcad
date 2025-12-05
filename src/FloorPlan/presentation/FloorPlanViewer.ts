@@ -1737,6 +1737,14 @@ export class FloorPlanViewer {
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
   }
+
+  /**
+   * Tạo merged room từ các room đã chọn trong cluster mode
+   */
+  public createMergedRoom(): RoomEntity | null {
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.createMergedRoom();
+  }
 }
 
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components
