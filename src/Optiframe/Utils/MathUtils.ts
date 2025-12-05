@@ -635,12 +635,28 @@ export class MathUtils {
         Y: Math.round(p.y * CLIPPER_SCALE)
       }));
 
-      // Nếu threshold > 0, tạo buffer để merge các polygon gần nhau
+      // Kiểm tra xem 2 polygon có overlap trực tiếp không
+      const clipperCheck = new ClipperLib.Clipper();
+      clipperCheck.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
+      clipperCheck.AddPath(clipperPoly2, ClipperLib.PolyType.ptClip, true);
+      
+      const intersectionCheck: { X: number; Y: number }[][] = [];
+      const hasDirectIntersection = clipperCheck.Execute(
+        ClipperLib.ClipType.ctIntersection,
+        intersectionCheck,
+        ClipperLib.PolyFillType.pftNonZero,
+        ClipperLib.PolyFillType.pftNonZero
+      );
+
       let pathsToUnion: { X: number; Y: number }[][] = [];
       
-      if (threshold > 0) {
-        // Tạo buffer cho cả 2 polygon với threshold/2 để chúng có thể overlap
-        const bufferAmount = Math.round(thresholdScaled / 2);
+      if (hasDirectIntersection && intersectionCheck.length > 0) {
+        // Nếu 2 polygon đã overlap: union trực tiếp (không cần buffer)
+        pathsToUnion = [clipperPoly1, clipperPoly2];
+      } else if (threshold > 0) {
+        // Nếu không overlap nhưng trong threshold: tạo buffer nhỏ để merge
+        // Dùng buffer nhỏ hơn (threshold/4) để giảm độ phình to
+        const bufferAmount = Math.round(thresholdScaled / 4);
         
         const offset1: { X: number; Y: number }[][] = [];
         const clipperOffset1 = new ClipperLib.ClipperOffset();
@@ -654,7 +670,7 @@ export class MathUtils {
         
         pathsToUnion = [...offset1, ...offset2];
       } else {
-        // Không có buffer, union trực tiếp
+        // Không có threshold và không overlap: union trực tiếp
         pathsToUnion = [clipperPoly1, clipperPoly2];
       }
 
