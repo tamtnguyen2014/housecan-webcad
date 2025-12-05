@@ -12,6 +12,7 @@ import {
   FreeDrawData,
 } from '../../types/ShapeData';
 import { EventBus } from '../../core/EventBus';
+import { convertShapeDataToJson } from '../../../Optiframe/Utils/TypeUtils';
 export class ShapeRenderer extends BaseRenderer<ShapeData> {
   private isDrawingMode: boolean = false;
 
@@ -307,7 +308,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         this.eventBus.emit('shape-update-property', {
           id: data.id,
           properties: { text: newText },
-          data: data,
+          shapeData: convertShapeDataToJson(data),
         });
         // Also update local data reference
         data.text = newText;
@@ -416,7 +417,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       this.eventBus.emit('shape-update-property', {
         id: shapeId,
         properties: { points: newPoints },
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       // Second: Reset the transformation data (x,y,scale) in the model to 0/1
@@ -432,7 +433,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
           height: lineNode.height(),
         },
         shape,
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       return; // Stop here, do not execute the default logic below
@@ -470,7 +471,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
           height: newHeight, // Giữ nguyên height
         },
         shape,
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       return;
@@ -489,7 +490,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shapeId,
       transform,
       shape,
-      data: shapeData,
+      shapeData: convertShapeDataToJson(shapeData),
     });
   }
 
@@ -510,10 +511,9 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
 
     this.eventBus.emit('shape-context-menu', {
       shapeId: shapeData.id,
-      shapeData: shapeData,
+      shapeData: convertShapeDataToJson(shapeData),
       top: pointerPos.y + containerRect.top,
       left: pointerPos.x + containerRect.left,
-      data: shapeData,
     });
   }
 
@@ -676,14 +676,22 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     if (shapeData) {
       shapeData.x = newPosition.x;
       shapeData.y = newPosition.y;
+      this.eventBus.emit('shape-dragged', {
+        shapeId,
+        newPosition,
+        shape: target,
+        shapeData: convertShapeDataToJson(shapeData),
+      });
+    }else{
+      this.eventBus.emit('shape-dragged', {
+        shapeId,
+        newPosition,
+        shape: target,
+        shapeData: shapeData,
+      });
     }
 
-    this.eventBus.emit('shape-dragged', {
-      shapeId,
-      newPosition,
-      shape: target,
-      data: shapeData,
-    });
+    
   }
 
   // --- Base Class Implementation overrides ---

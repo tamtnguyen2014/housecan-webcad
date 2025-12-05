@@ -462,7 +462,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const wallEntity = new WallEntity();
       wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
-      wallEntity.thickness = wall.annotation.dimensions ? wall.annotation.dimensions[1] : 0;
+      wallEntity.thickness = wall.annotation.dimensions ? 2*wall.annotation.dimensions[1] : 0;
       wallEntity.height= wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
       wallEntity.color = WALL_COLOR;
       wallEntity.scale = this.scale;

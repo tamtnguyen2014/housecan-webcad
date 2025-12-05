@@ -16,6 +16,7 @@ import {
 import { Point } from '../../types';
 import { initMetaData } from './DrawingHelper';
 import { SHAPE_ID_MAP } from '../../types/ShapeData';
+
 export interface ShapeDrawConfig {
   type: ShapeType;
   stroke?: string;
@@ -249,7 +250,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const shapeData = this.createShapeData(startPoint, endPoint);
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }
@@ -262,7 +263,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const shapeData = this.createFreeDrawShapeData();
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }
@@ -299,7 +300,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     };
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }

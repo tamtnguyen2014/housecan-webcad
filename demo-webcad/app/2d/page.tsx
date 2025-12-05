@@ -23,7 +23,7 @@ import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/types/Data';
+import { FurnitureData, NewFormatItem } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
 import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
@@ -390,7 +390,7 @@ const Page2D = () => {
         console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
       }
     };
-    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number } }) => {
+    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number }, data: NewFormatItem }) => {
       console.log('[SHAPE] Shape dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan) return;
