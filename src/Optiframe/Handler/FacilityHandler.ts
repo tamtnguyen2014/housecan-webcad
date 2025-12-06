@@ -14,6 +14,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   protected selectedIds: Set<string> = new Set();
   protected snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
   private containmentState: Map<string, string | null> = new Map();
+  private _cachedRoomHandler: any = null;
 
   // ============================================================================
   // Entity Management
@@ -213,8 +214,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
     // Detect containment sẽ được gọi từ dragend event handler
     const position = { x: newX, y: newY };
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
+    // Lazy load RoomHandler một cách an toàn
+    const roomHandler = this.getRoomHandlerInstance();
+    if (!roomHandler) {
+      return;
+    }
+    
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;
 
@@ -479,8 +484,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     pointY: number,
     roomId: string | null
   ): { x: number; y: number; rotation: number } | null {
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
+    // Lazy load RoomHandler một cách an toàn
+    const roomHandler = this.getRoomHandlerInstance();
+    if (!roomHandler || !roomHandler.entities) {
+      return null;
+    }
+    
     const rooms = roomHandler.entities.items;
 
     if (!rooms || rooms.length === 0) return null;
@@ -555,6 +564,44 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   // ============================================================================
 
   /**
+   * Helper function để lazy load RoomHandler một cách an toàn
+   * Tránh circular dependency và HMR issues
+   */
+  /**
+   * Helper function để lazy load RoomHandler một cách an toàn
+   * Tránh circular dependency và HMR issues
+   * Sử dụng cache để tránh require nhiều lần
+   */
+  private getRoomHandlerInstance(): any {
+    // Kiểm tra cache trước
+    if (this._cachedRoomHandler && typeof this._cachedRoomHandler.findRoomContainingPoint === 'function') {
+      return this._cachedRoomHandler;
+    }
+    
+    try {
+      // Lazy import với try-catch để tránh lỗi HMR
+      // Dynamic require để tránh circular dependency tại compile time
+      const RoomHandlerModule = require('./RoomHandler');
+      if (!RoomHandlerModule || !RoomHandlerModule.RoomHandler) {
+        return null;
+      }
+      
+      const roomHandler = RoomHandlerModule.RoomHandler.getInstance();
+      
+      if (roomHandler && typeof roomHandler.findRoomContainingPoint === 'function') {
+        // Cache instance để tránh require lại
+        this._cachedRoomHandler = roomHandler;
+        return roomHandler;
+      }
+    } catch (error) {
+      // Clear cache nếu có lỗi (HMR update)
+      this._cachedRoomHandler = null;
+      // Silently fail để tránh spam console khi HMR update
+    }
+    return null;
+  }
+
+  /**
    * Gắn event handlers để detect room containment khi drag entity
    */
   private attachContainmentHandlers(
@@ -574,8 +621,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   ): void {
     const position = this.getEntityStagePosition(entityGroup, entity);
     
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
+    // Lazy load RoomHandler một cách an toàn
+    const roomHandler = this.getRoomHandlerInstance();
+    if (!roomHandler) {
+      return;
+    }
+    
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     
     const nextContainerId = roomEntity?.identifier ?? null;
