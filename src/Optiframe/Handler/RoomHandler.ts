@@ -15,7 +15,7 @@ const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
 const ROOM_HIGHLIGHT_COLOR = '#ffeb3b';
-const ROOM_NAME = 'room-shape';
+const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 
@@ -108,7 +108,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         
         if ((targetType === 'Stage' || targetType === 'Layer') && !isRoomGroup) {
           if (this.selectedRoomId) {
-            console.log('[ROOM HANDLER] Click outside room, clearing selection');
             this.selectedRoomId = null;
             this.destroyTransformer();
             this.clearRotationControl('');
@@ -165,48 +164,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
    * Tìm room entity chứa một point
    */
   findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
-    console.log('[🔍 RoomHandler] Finding room containing point:', {
-      pointX,
-      pointY,
-      totalRooms: this.entities.items.length,
-    });
-
-    console.log('[📋 RoomHandler] All room entities:', this.entities.items.map(room => ({
-      identifier: room.identifier,
-      name: room.name,
-      status: room.status,
-      polygonLength: room.polygon?.length || 0,
-      center: room.center,
-      areaSquareMeters: room.areaSquareMeters,
-    })));
-
     for (const roomEntity of this.entities.items) {
-      console.log(`[🔎 RoomHandler] Checking room entity:`, {
-        identifier: roomEntity.identifier,
-        name: roomEntity.name,
-        status: roomEntity.status,
-        polygonLength: roomEntity.polygon?.length || 0,
-        hasPolygon: !!roomEntity.polygon,
-        center: roomEntity.center,
-        areaSquareMeters: roomEntity.areaSquareMeters,
-        transform: roomEntity.transform.toArray(),
-      });
-
       if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) {
-        console.log(`[⏭️ RoomHandler] Skipping room ${roomEntity.identifier}:`, {
-          status: roomEntity.status,
-          hasPolygon: !!roomEntity.polygon,
-          polygonLength: roomEntity.polygon?.length || 0,
-        });
         continue;
       }
 
       const transformData = MathUtils.extractTransformData(roomEntity.transform.toArray());
-      
-      console.log(`[🔄 RoomHandler] Transforming polygon for room ${roomEntity.identifier}:`, {
-        originalPolygon: roomEntity.polygon,
-        transformData,
-      });
 
       const transformedPolygon = roomEntity.polygon.map((p: Point2D) => {
         const radians = (transformData.rotation * Math.PI) / 180;
@@ -222,39 +185,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         };
       });
 
-      console.log(`[📍 RoomHandler] Transformed polygon for room ${roomEntity.identifier}:`, {
-        transformedPolygon,
-        point: { x: pointX, y: pointY },
-      });
-
       const isInside = MathUtils.isPointInPolygon({ x: pointX, y: pointY }, transformedPolygon);
-      
-      console.log(`[✅ RoomHandler] Containment check result for room ${roomEntity.identifier}:`, {
-        roomName: roomEntity.name,
-        roomIdentifier: roomEntity.identifier,
-        isInside,
-        polygonPoints: roomEntity.polygon.length,
-        transformData,
-        point: { x: pointX, y: pointY },
-        transformedPolygon,
-      });
 
       if (isInside) {
-        console.log(`[🎯 RoomHandler] ✅ FOUND containing room:`, {
-          identifier: roomEntity.identifier,
-          name: roomEntity.name,
-          status: roomEntity.status,
-          center: roomEntity.center,
-          areaSquareMeters: roomEntity.areaSquareMeters,
-          polygonLength: roomEntity.polygon.length,
-        });
         return roomEntity;
-      } else {
-        console.log(`[❌ RoomHandler] Point NOT inside room ${roomEntity.identifier} (${roomEntity.name})`);
       }
     }
 
-    console.log('[❌ RoomHandler] No room found containing point');
     return null;
   }
 
@@ -281,14 +218,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   private getRoomColor(room: RoomEntity): string {
     return room.backgroundColor || ROOM_COLOR_ACTIVE;
-  }
-
-  private createLabelText(name: string, area: number): string {
-    const lines = [name || 'Room'];
-    if (area > 0) {
-      lines.push(`${area.toFixed(2)} m²`);
-    }
-    return lines.join('\n');
   }
 
   private setupRoomEventHandlers(
@@ -329,31 +258,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     if (this.roomClusterMode) {
       this._handleRoomClusterClick(room);
-      console.log('[ROOM HANDLER] handleRoomClick called for RoomEntity:', {
-        identifier: room.identifier,
-        name: room.name,
-        selectedRoomId: this.selectedRoomId,
-        selectedRooms: this.selectedRooms,
-      });
       return;
     }
-    
-    console.log('[ROOM HANDLER] handleRoomClick called for RoomEntity:', {
-      identifier: room.identifier,
-      name: room.name,
-      selectedRoomId: this.selectedRoomId,
-      selectedRooms: this.selectedRooms,
-    });
     
     if (this.selectedRoomId === room.identifier) {
       this.selectedRoomId = null;
       this.destroyTransformer();
       this.clearRotationControl(room.identifier);
-      console.log('[ROOM HANDLER] Room deselected');
     } else {
       this.selectedRoomId = room.identifier;
       this.clearRotationControl(room.identifier);
-      console.log('[ROOM HANDLER] Room selected, updating transformer');
       this.updateTransformer(room);
     }
     
@@ -431,15 +345,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.group.off('transformend');
 
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
-      console.log('[ROOM HANDLER] transformend event fired', {
-        roomId: room.identifier,
-        target: e.target,
-      });
       this.handleRoomResizeEnd(e, room);
-    });
-    console.log('[ROOM HANDLER] transformend listener added to room group', {
-      roomId: room.identifier,
-      hasGroup: !!room.group,
     });
     
     const layer = this.konvaLayer;
@@ -448,27 +354,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.transformer.forceUpdate();
       this.transformer.moveToTop();
       layer.batchDraw();
-      
-      const box = room.group.getClientRect();
-      const transformerBox = this.transformer.getClientRect();
-      console.log('[ROOM TRANSFORMER] Transformer created and added to layer successfully', {
-        roomId: room.identifier,
-        groupBounds: {
-          x: box.x,
-          y: box.y,
-          width: box.width,
-          height: box.height,
-        },
-        transformerBounds: {
-          x: transformerBox.x,
-          y: transformerBox.y,
-          width: transformerBox.width,
-          height: transformerBox.height,
-        },
-        transformerNodes: this.transformer.nodes().length,
-        enabledAnchors: this.transformer.enabledAnchors(),
-        anchorSize: this.transformer.anchorSize(),
-      });
     } else {
       console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
     }
@@ -765,11 +650,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.destroyTransformer();
       this.selectedRoomId = null;
       this._updateRoomsTransformEnabled(false);
-      console.log('[RoomCluster] Cluster mode enabled, transformer disabled, rotate, scale and drag disabled');
     } else {
       this.clearRoomClusterSelection();
       this._updateRoomsTransformEnabled(true);
-      console.log('[RoomCluster] Cluster mode disabled, rotate, scale and drag enabled');
     }
     
     this._reRenderAllRooms();
@@ -781,7 +664,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   private _reRenderAllRooms(): void {
     const drawWalls = true;
-    console.log(`[RoomCluster] Re-rendering all rooms with drawWalls=${drawWalls}`);
     
     this.entities.items.forEach((room) => {
       if (room.group) {
@@ -815,13 +697,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           room.group.draggable(true);
           
           const isMergedRoom = room.attributes?.isMergedRoom === true;
-          if (isMergedRoom) {
-            console.log('[RoomCluster] Enabling drag for merged room when cluster mode disabled:', {
-              roomId: room.identifier,
-              roomName: room.name,
-              draggable: room.group.draggable()
-            });
-          }
         } else {
           (room.group as any)._preventTransform = true;
           room.group.draggable(false);
@@ -888,11 +763,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
 
   private _handleRoomClusterClick(room: RoomEntity): void {
-    console.log('[RoomCluster] Handling room cluster click for room:', room.identifier);
-    
     const existingSelected = this.selectedRooms.get(room.identifier);
     if (existingSelected) {
-      console.log('[RoomCluster] Room already selected, deselecting');
       this._deselectRoomFromCluster(room);
       return;
     }
@@ -900,10 +772,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const hasCachedPolygon = this.cachedPolygonCorners && this.cachedPolygonCorners.length > 0;
     
     if (!hasCachedPolygon) {
-      console.log('[RoomCluster] First room selected - no cache yet');
-      
       const roomPolygon = room.getPolygonPoints();
-      console.log('[RoomCluster] Room polygon:', room);
       if (!roomPolygon || roomPolygon.length === 0) {
         console.warn('[RoomCluster] Cannot get polygon points from room group, cannot cache', {
           roomId: room.identifier,
@@ -912,19 +781,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         return;
       }
       
-      console.log('[RoomCluster] First room selected, caching polygon', {
-        roomId: room.identifier,
-        polygonPointCount: roomPolygon.length,
-        firstPoint: roomPolygon[0]
-      });
-      
       this.cachedPolygonCorners = [...roomPolygon];
       this._selectRoomForCluster(room);
       this.firstSelectedRoomId = room.identifier;
       this._updatePreviewShape();
     } else {
-      console.log('[RoomCluster] Second+ room selected - checking adjacency with cache');
-      
       const newRoomPolygon = room.getPolygonPoints();
       if (!newRoomPolygon || newRoomPolygon.length === 0) {
         console.warn('[RoomCluster] Cannot get polygon points from new room group, cannot check adjacency');
@@ -938,21 +799,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       );
       
       if (isAdjacent) {
-        console.log('[RoomCluster] Room is adjacent, merging into cache');
         this._mergeRoomIntoCache(newRoomPolygon);
         this._selectRoomForCluster(room);
-      } else {
-        console.log('[RoomCluster] Room is not adjacent, resetting cache with new room');
-
-        
-        this._updatePreviewShape();
       }
     }
-    console.log("[RoomCluster] Selected rooms", this.selectedRooms);
   }
 
   private _selectRoomForCluster(room: RoomEntity): void {
-    console.log('[RoomCluster] Selecting room for cluster:', room.identifier);
     if (this.selectedRooms.has(room.identifier)) {
       return;
     }
@@ -1014,13 +867,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
     
     const flatPoints = this.cachedPolygonCorners.flatMap((p) => [p.x, p.y]);
-    console.log('[RoomCluster] Creating preview shape with points:', {
-      pointCount: this.cachedPolygonCorners.length,
-      flatPointsLength: flatPoints.length,
-      firstPoint: this.cachedPolygonCorners[0],
-      color: this.CLUSTER_MODE_BACKGROUND_COLOR,
-      scale: this.scale
-    });
     
     this.previewShape = new Konva.Line({
       points: flatPoints,
@@ -1043,21 +889,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.previewShape.moveToTop();
       this.konvaLayer.batchDraw();
     }
-    
-    const shapeBounds = this.previewShape.getClientRect();
-    console.log('[RoomCluster] Preview shape created and added to layer', {
-      shapeId: this.previewShape.id(),
-      layerChildren: this.konvaLayer.children.length,
-      shapeVisible: this.previewShape.visible(),
-      shapeOpacity: this.previewShape.opacity(),
-      shapeBounds: {
-        x: shapeBounds.x,
-        y: shapeBounds.y,
-        width: shapeBounds.width,
-        height: shapeBounds.height
-      },
-      shapePoints: flatPoints.slice(0, 6)
-    });
   }
 
   private _destroyPreviewShape(): void {
@@ -1084,8 +915,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       console.warn('[RoomCluster] Cannot create merged room: first selected room not found');
       return null;
     }
-
-    console.log('[RoomCluster] Creating merged room from', this.selectedRooms.size, 'rooms');
 
     const REDUCED_OPACITY = 0.3;
     this.selectedRooms.forEach((room, roomId) => {
@@ -1135,11 +964,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         }
         
         room.group = null;
-        
-        console.log('[RoomCluster] Deleted user-created room:', {
-          roomId: roomId,
-          roomName: room.name
-        });
       }
     });
 
@@ -1186,13 +1010,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       mergedRoomGroup.off('transform.clusterMode');
       mergedRoomGroup.off('transformend.clusterMode');
       (mergedRoomGroup as any)._preventTransform = false;
-      
-      console.log('[RoomCluster] Enabled drag for merged room:', {
-        roomId: mergedRoom.identifier,
-        roomName: mergedRoom.name,
-        draggable: mergedRoomGroup.draggable(),
-        clusterModeActive: this.roomClusterMode
-      });
     }
 
     this.konvaLayer?.batchDraw();
@@ -1204,13 +1021,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.cachedPolygonCorners = null;
     
     this._destroyPreviewShape();
-
-    console.log('[RoomCluster] Merged room created:', {
-      identifier: mergedRoom.identifier,
-      name: mergedRoom.name,
-      polygonPoints: mergedRoom.polygon.length,
-      area: mergedRoom.areaSquareMeters
-    });
 
     return mergedRoom;
   }

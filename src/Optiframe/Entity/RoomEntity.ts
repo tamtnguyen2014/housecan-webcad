@@ -136,24 +136,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.transform.elements[14]=-this.transform.elements[14];
     }
     
-    
-    // Log một lần duy nhất với tất cả thông tin
-    console.log('[ROOM] setEntityByItem - RoomEntity created:', {
-      id: this.attributes.id,
-      identifier: this.attributes.identifier,
-      key: this.attributes.key,
-      name_en: this.attributes.name_en,
-      name_ja: this.attributes.name_ja,
-      background_color: this.attributes.background_color,
-      wall_color: this.attributes.wall_color,
-      file_url: this.attributes.file_url,
-      // Log thêm các trường khác nếu có
-      ...(Object.keys(this.attributes).length > 8 ? { 
-        otherAttributes: Object.keys(this.attributes).filter(key => 
-          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
-        )
-      } : {}),
-    });
   }
   /**
    * Set polygon và tính toán các properties liên quan
@@ -193,30 +175,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       // Lưu vào attributes
       this.attributes.referenceOriginTransform = referenceOriginTransform;
-      console.log(`[ROOM] Created referenceOriginTransform from center:`, { centerX, centerY, identifier: this.identifier });
     } else {
       // Khi resize, giữ nguyên transform và referenceOriginTransform
       // Đảm bảo attributes không bị reset, giữ nguyên tất cả các trường từ setEntityByItem
-      console.log(`[ROOM] Preserving transform and referenceOriginTransform during resize`, {
-        identifier: this.identifier,
-        id: this.id,
-        category: this.category,
-        name: this.name,
-        backgroundColor: this.backgroundColor,
-        wallColor: this.wallColor,
-        imagePath: this.imagePath,
-        hasAttributes: !!this.attributes,
-        attributesKeys: Object.keys(this.attributes || {}),
-        polygon: this.attributes.polygon,
-        center: this.attributes.center,
-        areaSquareMeters: this.attributes.areaSquareMeters,
-      });
       
       // Kiểm tra các trường quan trọng trong attributes
       const requiredFields = ['id', 'identifier', 'key', 'name_en', 'name_ja'];
       const missingFields = requiredFields.filter(field => !this.attributes[field]);
       if (missingFields.length > 0) {
-        console.warn(`[ROOM] ⚠️ Missing required fields in attributes during resize:`, missingFields);
+        console.warn(`[ROOM] Missing required fields in attributes during resize:`, missingFields);
       }
     }
     
@@ -335,7 +302,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.polygon,
       this.transform || []
     );
-    console.log('Transform points in createGroup: ', transformPoints);
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     
     // Preserve position và transform của group nếu đã tồn tại
@@ -576,47 +542,4 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     return lines.join('\n');
   }
 
-  /**
-   * Setup event handlers cho room container
-   */
-  private setupEventHandlers(
-    containerGroup: Konva.Group,
-    eventBus: EventBus
-  ): void {
-    containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      e.cancelBubble = true;
-      eventBus.emit('room-clicked', {
-        roomId: this.identifier,
-        room: this,
-      });
-    });
-
-    containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      // Drag start logic
-    });
-
-    containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      // Drag move logic
-    });
-
-    containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      eventBus.emit('room-dragged', {
-        roomId: this.identifier,
-        delta: { x: e.target.x(), y: e.target.y() },
-      });
-    });
-
-    containerGroup.on(
-      'contextmenu',
-      (e: Konva.KonvaEventObject<PointerEvent>) => {
-        e.evt.preventDefault();
-        eventBus.emit('room-context-menu', {
-          roomId: this.identifier,
-          top: e.evt.clientY,
-          left: e.evt.clientX,
-        });
-      }
-    );
-  }
-  
 }
