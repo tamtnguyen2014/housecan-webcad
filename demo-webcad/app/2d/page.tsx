@@ -2691,6 +2691,7 @@ const handleSendToBack = () => {
                   setRoomClusterMode(false);
                   roomClusterModeRef.current = false;
                   viewerRef.current?.clearRoomClusterSelection();
+                  viewerRef.current?.enableRoomClusterMode(false);
                 }}
                 className='ml-2 px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-sm font-medium'
               >
