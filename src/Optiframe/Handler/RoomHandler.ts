@@ -11,6 +11,7 @@ import { EventBus } from '../../FloorPlan/core/EventBus';
 import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { SnapManager } from '../../FloorPlan/utils/SnapManager';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -412,7 +413,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
-      room: room
+      roomData: convertEntityToJson(room)
     });
   }
 
@@ -598,7 +599,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
     this.eventBus?.emit('room-dragged', {
       roomId: room.identifier,
-      delta: { x: e.target.x(), y: e.target.y() }
+      delta: { x: e.target.x(), y: e.target.y() },
+      roomData: convertEntityToJson(room)
     });
   }
 
@@ -610,7 +612,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.eventBus?.emit('room-context-menu', {
       roomId: room.identifier,
       top: e.evt.clientY,
-      left: e.evt.clientX
+      left: e.evt.clientX,
+      roomData:convertEntityToJson(room),
     });
   }
 
@@ -690,7 +693,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         newPolygon: serializedPolygon,
         newCenter: { x: newCenter.x, y: newCenter.y },
         newTransform: room.transform ? room.transform.toArray() : [],
-        data: room
+        data: convertEntityToJson(room)
       });
     } finally {
       // Always remove from updating set, even if error occurs
