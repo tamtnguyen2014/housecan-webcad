@@ -152,7 +152,7 @@ export class ViewerConfig {
       COLOR: '#dc2626', // Màu node
       STROKE_COLOR: '#ffffff', // Màu viền node
       STROKE_WIDTH: 1, // Độ dày viền node
-      SNAP_DISTANCE:0.3, // Khoảng cách để snap node
+      SNAP_DISTANCE: 0.3, // Khoảng cách để snap node
     };
   }
 
