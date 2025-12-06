@@ -682,7 +682,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         shape: target,
         shapeData: convertShapeDataToJson(shapeData),
       });
-    }else{
+    } else {
       this.eventBus.emit('shape-dragged', {
         shapeId,
         newPosition,
@@ -690,8 +690,6 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         shapeData: shapeData,
       });
     }
-
-    
   }
 
   // --- Base Class Implementation overrides ---

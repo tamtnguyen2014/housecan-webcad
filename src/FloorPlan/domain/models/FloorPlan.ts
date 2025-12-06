@@ -238,7 +238,7 @@ export class FloorPlan {
       identifier: roomId,
       name: roomEntity.name,
       timestamp: Date.now(),
-      data: convertEntityToJson(roomEntity),
+      roomData: convertEntityToJson(roomEntity),
     });
     return false;
   }
@@ -1896,7 +1896,7 @@ export class FloorPlan {
       newRoomName: duplicatedRoomEntity.name,
       offset: { x: 0, y: 0, z: 0 }, // Không offset, giữ nguyên vị trí
       timestamp: Date.now(),
-      data: convertEntityToJson(duplicatedRoomEntity),
+      roomData: convertEntityToJson(duplicatedRoomEntity),
     });
     return duplicatedRoomEntity;
   }

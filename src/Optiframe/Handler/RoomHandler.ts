@@ -413,7 +413,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
-      room: convertEntityToJson(room)
+      roomData: convertEntityToJson(room)
     });
   }
 
@@ -599,7 +599,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
     this.eventBus?.emit('room-dragged', {
       roomId: room.identifier,
-      delta: { x: e.target.x(), y: e.target.y() }
+      delta: { x: e.target.x(), y: e.target.y() },
+      roomData: convertEntityToJson(room)
     });
   }
 
@@ -611,7 +612,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.eventBus?.emit('room-context-menu', {
       roomId: room.identifier,
       top: e.evt.clientY,
-      left: e.evt.clientX
+      left: e.evt.clientX,
+      roomData:convertEntityToJson(room),
     });
   }
 
