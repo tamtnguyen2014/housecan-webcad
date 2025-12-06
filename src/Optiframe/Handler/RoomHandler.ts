@@ -49,7 +49,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private selectedRoomCluster: Set<string> = new Set();
   private floorPlan: any = null;
   private selectedRoomGroups: Map<string, Konva.Group> = new Map();
-  private selectedRooms: Map<string, RoomEntity> = new Map();
+  public selectedRooms: Map<string, RoomEntity> = new Map();
   private firstSelectedRoomId: string | null = null;
   private cachedPolygonCorners: Point2D[] | null = null;
   private previewShape: Konva.Line | null = null;
@@ -295,22 +295,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     containerGroup: Konva.Group,
     room: RoomEntity
   ): void {
+    containerGroup.off('click');
     containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleRoomClick(e, room);
     });
 
+    containerGroup.off('dragstart');
     containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleRoomDragStart(e, room);
     });
 
+    containerGroup.off('dragmove');
     containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleRoomDragMove(e);
     });
 
+    containerGroup.off('dragend');
     containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleRoomDragEnd(e, room);
     });
 
+    containerGroup.off('contextmenu');
     containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
       this.handleRoomContextMenu(e, room);
     });
@@ -324,6 +329,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     if (this.roomClusterMode) {
       this._handleRoomClusterClick(room);
+      console.log('[ROOM HANDLER] handleRoomClick called for RoomEntity:', {
+        identifier: room.identifier,
+        name: room.name,
+        selectedRoomId: this.selectedRoomId,
+        selectedRooms: this.selectedRooms,
+      });
       return;
     }
     
@@ -331,6 +342,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       identifier: room.identifier,
       name: room.name,
       selectedRoomId: this.selectedRoomId,
+      selectedRooms: this.selectedRooms,
     });
     
     if (this.selectedRoomId === room.identifier) {
@@ -931,17 +943,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         this._selectRoomForCluster(room);
       } else {
         console.log('[RoomCluster] Room is not adjacent, resetting cache with new room');
-        this._selectRoomForCluster(room);
-        
-        this.cachedPolygonCorners = [...newRoomPolygon];
-        this.firstSelectedRoomId = room.identifier;
+
         
         this._updatePreviewShape();
       }
     }
+    console.log("[RoomCluster] Selected rooms", this.selectedRooms);
   }
 
   private _selectRoomForCluster(room: RoomEntity): void {
+    console.log('[RoomCluster] Selecting room for cluster:', room.identifier);
     if (this.selectedRooms.has(room.identifier)) {
       return;
     }
@@ -1076,15 +1087,59 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     console.log('[RoomCluster] Creating merged room from', this.selectedRooms.size, 'rooms');
 
-    const oldRooms = new Map(this.selectedRooms);
-    const oldRoomGroups = new Map(this.selectedRoomGroups);
-
     const REDUCED_OPACITY = 0.3;
-    oldRooms.forEach((room, roomId) => {
-      const roomGroup = oldRoomGroups.get(roomId);
-      if (roomGroup) {
-        roomGroup.opacity(REDUCED_OPACITY);
-        roomGroup.listening(false);
+    this.selectedRooms.forEach((room, roomId) => {
+      const roomGroup = this.selectedRoomGroups.get(roomId);
+      
+      if (room.isScanData) {
+        if (roomGroup) {
+          roomGroup.opacity(REDUCED_OPACITY);
+          roomGroup.listening(false);
+        }
+      } else {
+        if (roomGroup && roomGroup.getParent()) {
+          try {
+            roomGroup.remove();
+            roomGroup.destroy();
+          } catch (error) {
+            console.error('[RoomCluster] Error destroying Konva group:', error);
+          }
+        }
+        
+        if (this.konvaGroup) {
+          const allChildren = this.konvaGroup.getChildren();
+          for (let i = allChildren.length - 1; i >= 0; i--) {
+            const child = allChildren[i];
+            if (child instanceof Konva.Group) {
+              const childId = child.id();
+              const childName = child.name();
+              
+              if (childId === roomId || 
+                  childName === `${roomId}_room_group` ||
+                  (childName && childName.includes(roomId))) {
+                try {
+                  child.remove();
+                  child.destroy();
+                } catch (error) {
+                  console.error('[RoomCluster] Error destroying Konva group:', error);
+                }
+              }
+            }
+          }
+        }
+        
+        this.entities.remove(room);
+        
+        if (this.floorPlan) {
+          this.floorPlan.removeEntity(room);
+        }
+        
+        room.group = null;
+        
+        console.log('[RoomCluster] Deleted user-created room:', {
+          roomId: roomId,
+          roomName: room.name
+        });
       }
     });
 
@@ -1116,6 +1171,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     mergedRoom.setPolygon(this.cachedPolygonCorners, false);
     this.entities.add(mergedRoom);
+    
+    if (this.floorPlan) {
+      this.floorPlan.entities.add(mergedRoom);
+    }
+    
     this.render(mergedRoom);
 
     const mergedRoomGroup = mergedRoom.group;
@@ -1149,8 +1209,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       identifier: mergedRoom.identifier,
       name: mergedRoom.name,
       polygonPoints: mergedRoom.polygon.length,
-      area: mergedRoom.areaSquareMeters,
-      oldRoomsCount: oldRooms.size
+      area: mergedRoom.areaSquareMeters
     });
 
     return mergedRoom;

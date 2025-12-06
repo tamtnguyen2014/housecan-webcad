@@ -696,7 +696,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
 
     // Xử lý chế độ chọn cụm phòng
     if (this.roomClusterMode) {
-      this._handleRoomClusterClick(id);
+      // this._handleRoomClusterClick(id);
       return;
     }
 
