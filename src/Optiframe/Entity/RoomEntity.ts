@@ -309,15 +309,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    */
   render(scale: number, drawWalls: boolean = true): Konva.Group | null {
     this.scale = scale;
-    this.createGroup(drawWalls);      
+    this.createGroup(scale, drawWalls);      
     return this.group;
   }
 
   /**
    * Create room group
+   * @param scale - Scale factor
    * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    */
-  createGroup(drawWalls: boolean = true): void {
+  createGroup(scale: number, drawWalls?: boolean): void {
     // Trích xuất dữ liệu transform
     const transformPoints = MathUtils.applyTransform(
       this.polygon,

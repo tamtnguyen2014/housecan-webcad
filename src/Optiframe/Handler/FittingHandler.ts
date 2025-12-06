@@ -1,11 +1,8 @@
 // src/Optiframe/Handler/FittingHandler.ts
-import { EntityHandler } from './EntityHandler';
+import { FacilityHandler } from './FacilityHandler';
 import { FittingEntity } from '../Entity/FittingEntity';
-import { FittingItem, BaseItem, Category } from '../../Services';
-import { Point2D, MathUtils } from '../Utils/MathUtils';
+import { FacilityEntity } from '../Entity/FacilityEntity';
 import Konva from 'konva';
-import { EventBus } from '../../FloorPlan/core/EventBus';
-import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import * as THREE from 'three';
 
 /**
@@ -13,11 +10,8 @@ import * as THREE from 'three';
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
  * Singleton pattern - chỉ có 1 instance duy nhất
  */
-export class FittingHandler extends EntityHandler<FittingEntity> {
+export class FittingHandler extends FacilityHandler {
   private static instance: FittingHandler | null = null;
-  protected transformer: Konva.Transformer | null = null;
-  protected selectedIds: Set<string> = new Set();
-  private snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
 
   private constructor() {
     super();
@@ -58,109 +52,64 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     return fittingEntity;
   }
 
-  /**
-   * Override render để attach event handlers cho fitting
-   */
-  render(entity: FittingEntity): void {
-    // Gọi parent render để thực hiện render cơ bản
-    super.render(entity);
-
-    // Attach event handlers cho fitting group sau khi đã được add vào konvaGroup
-    // Sử dụng setTimeout để đảm bảo group đã được add vào konvaGroup
-    setTimeout(() => {
-      const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
-      if (entityGroup) {
-        this.setupFittingEventHandlers(entityGroup, entity);
-      }
-    }, 0);
-  }
-
   // ============================================================================
-  // Room Interaction Events
+  // Override Setup Event Handlers to Pass Specific Entity Type
   // ============================================================================
 
   /**
-   * Setup event handlers cho fitting group
-   * Note: EntityHandler đã attach dragmove và dragend cho containment detection
-   * Ta sẽ override dragmove và dragend để thêm logic riêng cho fitting (snap to wall)
+   * Override setupFacilityEventHandlers để truyền FittingEntity cụ thể
    */
-  private setupFittingEventHandlers(
-    fittingGroup: Konva.Group,
-    fitting: FittingEntity
+  protected setupFacilityEventHandlers(
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity
   ): void {
+    const fittingEntity = facility as FittingEntity;
+    
     // Remove existing handlers to avoid duplicates
-    fittingGroup.off('click');
-    fittingGroup.off('dragstart');
-    fittingGroup.off('dragmove');
-    fittingGroup.off('dragend');
-    fittingGroup.off('contextmenu');
+    facilityGroup.off('click');
+    facilityGroup.off('dragstart');
+    facilityGroup.off('dragmove');
+    facilityGroup.off('dragend');
+    facilityGroup.off('contextmenu');
 
-    fittingGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, fitting);
+    // Attach click handler to group
+    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleClick(e, fittingEntity);
     });
 
-    fittingGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, fitting);
+    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragStart(e, fittingEntity);
     });
 
     // Override dragmove để thêm snap to wall logic
-    fittingGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, fitting);
+    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleFittingDragMove(e, fittingEntity);
+      this.detectEntityContainment(facilityGroup, fittingEntity);
     });
 
     // Override dragend để thêm logic riêng cho fitting
-    fittingGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, fitting);
+    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleFittingDragEnd(e, fittingEntity);
+      this.detectEntityContainment(facilityGroup, fittingEntity);
     });
 
-    fittingGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleFittingContextMenu(e, fitting);
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+      this.handleContextMenu(e, fittingEntity);
     });
   }
 
-  private handleClick(
-    e: Konva.KonvaEventObject<MouseEvent>,
-    fitting: FittingEntity
-  ): void {
-    e.cancelBubble = true;
+  // ============================================================================
+  // Fitting-Specific Drag Handlers (nhận FittingEntity trực tiếp)
+  // ============================================================================
 
-    const { identifier } = fitting;
-    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
-
-    if (!isCtrlPressed) {
-      if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
-        this.clearSelection();
-      }
-    }
-    if (this.selectedIds.has(identifier)) {
-      this.selectedIds.delete(identifier);
-      this.eventBus?.emit('fitting-deselected', { fittingId: identifier });
-    } else {
-      this.selectedIds.add(identifier);
-      // Convert FittingEntity to RawOpening-like format for compatibility
-      const fittingData = this.convertEntityToRawData(fitting);
-      this.eventBus?.emit('fitting-selected', { fittingId: identifier, fittingData: fittingData });
-    }
-    
-    // Update transformer
-    this._updateTransformer();
-  }
-
-  private handleDragStart(
+  /**
+   * Handle drag move with snap to wall - nhận FittingEntity trực tiếp
+   */
+  private handleFittingDragMove(
     e: Konva.KonvaEventObject<DragEvent>,
-    fitting: FittingEntity
+    fittingEntity: FittingEntity
   ): void {
     const fittingGroup = e.target as Konva.Group;
-    fittingGroup.setAttr('startPos', { x: fittingGroup.x(), y: fittingGroup.y() });
-  }
-
-  private handleDragMove(
-    e: Konva.KonvaEventObject<DragEvent>,
-    fitting: FittingEntity
-  ): void {
-    const fittingGroup = e.target as Konva.Group;
-    const fittingId = fittingGroup.id() || fitting.identifier;
-    const fittingEntity = this.entities.items.find((f) => f.identifier === fittingId);
     
     if (!fittingEntity) return;
 
@@ -183,13 +132,15 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     }
   }
 
-  private handleDragEnd(
+  /**
+   * Handle drag end with snap to wall - nhận FittingEntity trực tiếp
+   */
+  private handleFittingDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
-    fitting: FittingEntity
+    fittingEntity: FittingEntity
   ): void {
     const fittingGroup = e.target as Konva.Group;
-    const fittingId = fittingGroup.id() || fitting.identifier;
-    const fittingEntity = this.entities.items.find((f) => f.identifier === fittingId);
+    const fittingId = fittingGroup.id() || fittingEntity.identifier;
     
     if (!fittingEntity) return;
 
@@ -238,298 +189,192 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
       (fittingEntity as any).rotation = newRotation;
     }
 
-    // Detect containment và update parentIdentifier
+    // Detect containment sẽ được gọi từ parent class
     const position = { x: newX, y: newY };
     const { RoomHandler } = require('./RoomHandler');
     const roomHandler = RoomHandler.getInstance();
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;
-    
-    if (fittingEntity && 'parentIdentifier' in fittingEntity) {
-      (fittingEntity as any).parentIdentifier = nextContainerId || '';
-    }
-
-    // Emit containment event nếu có room container
-    if (this.eventBus && roomEntity) {
-      const roomMetadata = (this as any).extractRoomMetadata(roomEntity);
-      this.eventBus.emit('entity-container-detected', {
-        id: fittingEntity.identifier,
-        category: fittingEntity.category,
-        entityName: fittingEntity.name,
-        position: position,
-        container: roomMetadata,
-      });
-    }
 
     // Emit event để notify outside
-    this.eventBus?.emit('fitting-moved', {
-      id: fittingId,
-      x: newX,
-      y: newY,
-      rotation: newRotation,
-      fitting: this.convertEntityToRawData(fittingEntity),
-      roomId: nextContainerId || null,
+    this.emitMovedEvent(fittingId, newX, newY, newRotation, fittingEntity, nextContainerId);
+  }
+
+  // ============================================================================
+  // Override Transformer Methods for Custom Fitting Logic
+  // ============================================================================
+
+  /**
+   * Find target node for transformer - tìm .opening-rect hoặc .fitting-rect
+   */
+  protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
+    let rect = facilityGroup.findOne('.opening-rect') as Konva.Rect;
+    if (!rect) {
+      rect = facilityGroup.findOne('.fitting-rect') as Konva.Rect;
+    }
+    return rect;
+  }
+
+  /**
+   * Create transformer with custom config for fitting
+   */
+  protected createTransformer(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity
+  ): void {
+    const fittingEntity = facility as FittingEntity;
+    const rect = targetNode as Konva.Rect;
+    if (!rect) return;
+
+    this.transformer = new Konva.Transformer({
+      nodes: [rect],
+      keepRatio: false,
+      borderDash: [3, 3],
+      rotateEnabled: false,
+      centeredScaling: false,
+      flipEnabled: false,
+      enabledAnchors: ['middle-left', 'middle-right'],
     });
-  }
 
-  // ============================================================================
-  // Selection & Transformer
-  // ============================================================================
-
-  /**
-   * Clear all selections
-   */
-  public clearSelection(): void {
-    if (this.selectedIds.size > 0) {
-      this.selectedIds.clear();
-      this.eventBus?.emit('fitting-deselected', { fittingId: null });
-      this._destroyTransformer();
-    }
-  }
-
-  /**
-   * Update transformer for selected fitting
-   */
-  private _updateTransformer(): void {
-    this._destroyTransformer();
-    if (this.selectedIds.size === 1) {
-      const fittingId = this.selectedIds.values().next().value;
-      if (!fittingId) {
-        return;
-      }
-      const fittingExists = this.entities.items.find((f) => f.identifier === fittingId);
-      if (!fittingExists) {
-        this.selectedIds.delete(fittingId);
+    // Handle transform event for arc updates
+    this.transformer.on('transform', () => {
+      const currentScaleX = rect.scaleX();
+      if (currentScaleX < 0) {
+        rect.scaleX(0.01);
         return;
       }
 
-      const fittingGroup = this.konvaGroup?.findOne(`#${fittingId}`) as Konva.Group;
+      const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
+      const baseWidth = rect.width();
+      const newWidth = baseWidth * currentScaleX;
 
-      if (fittingGroup) {
-        // Tìm rect với tên .opening-rect hoặc .fitting-rect để tương thích
-        let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
-        if (!rect) {
-          rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
-        }
-
-        if (rect) {
-          this.transformer = new Konva.Transformer({
-            nodes: [rect],
-            keepRatio: false,
-            borderDash: [3, 3],
-            rotateEnabled: false,
-            centeredScaling: false,
-            flipEnabled: false,
-            enabledAnchors: ['middle-left', 'middle-right'],
-          });
-
-          this.transformer.on('transform', () => {
-            const currentScaleX = rect.scaleX();
-            if (currentScaleX < 0) {
-              rect.scaleX(0.01);
-              return;
-            }
-
-            const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
-            const baseWidth = rect.width();
-            const newWidth = baseWidth * currentScaleX;
-
-            const arc = rect.getAttr('arcRef') as Konva.Arc;
-            if (arc) {
-              if (isSmallCoordSystem) {
-                arc.outerRadius(newWidth - 0.02);
-                arc.x(0.02);
-              } else {
-                arc.outerRadius(newWidth);
-                arc.x(newWidth);
-              }
-            }
-
-            const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
-            if (arc2) {
-              const halfWidth = newWidth / 2;
-              if (isSmallCoordSystem) {
-                arc.outerRadius(halfWidth - 0.01);
-                arc.x(halfWidth + 0.01);
-                arc2.outerRadius(halfWidth - 0.01);
-                arc2.x(0.01);
-              } else {
-                // UI door coordinate system
-                arc.outerRadius(halfWidth);
-                arc.x(newWidth);
-                arc2.outerRadius(halfWidth);
-                arc2.x(0);
-              }
-            }
-
-            rect.getLayer()?.batchDraw();
-          });
-
-          // Add transformend event to persist size changes
-          this.transformer.on('transformend', () => {
-            const currentScaleX = rect.scaleX();
-
-            if (currentScaleX <= 0) return;
-
-            const fittingId = fittingGroup.id() || fittingExists.identifier;
-
-            // VALIDATION: Check if fitting still exists in data
-            const fittingInData = this.entities.items.find((f) => f.identifier === fittingId);
-            if (!fittingInData) {
-              return;
-            }
-
-            const isSmallCoordSystem = rect.width() < 10;
-            const baseWidth = rect.width();
-            const finalWidth = baseWidth * currentScaleX;
-
-            // Calculate actual dimensions based on coordinate system
-            let actualWidth: number;
-            if (isSmallCoordSystem) {
-              // JSON door coordinate system - convert back to original units
-              actualWidth = finalWidth * 20; // Reverse the /20 division
-            } else {
-              // UI door coordinate system - use as-is
-              actualWidth = finalWidth;
-            }
-
-            // Update entity width
-            if (fittingInData && 'width' in fittingInData) {
-              (fittingInData as any).width = actualWidth;
-            }
-
-            // Step 3: Normalize Konva properties to prevent accumulation
-            rect.scaleX(1);
-            rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
-
-            // Step 4: Emit event for external listeners
-            this.eventBus?.emit('fitting-resized', {
-              id: fittingId,
-              width: actualWidth,
-              fitting: this.convertEntityToRawData(fittingInData),
-            });
-
-            rect.getLayer()?.batchDraw();
-          });
-          this.konvaGroup?.getLayer()?.add(this.transformer);
+      const arc = rect.getAttr('arcRef') as Konva.Arc;
+      if (arc) {
+        if (isSmallCoordSystem) {
+          arc.outerRadius(newWidth - 0.02);
+          arc.x(0.02);
+        } else {
+          arc.outerRadius(newWidth);
+          arc.x(newWidth);
         }
       }
-    }
 
-    // Trigger redraw after transformer update
-    this.konvaGroup?.getLayer()?.batchDraw();
+      const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
+      if (arc2) {
+        const halfWidth = newWidth / 2;
+        if (isSmallCoordSystem) {
+          arc.outerRadius(halfWidth - 0.01);
+          arc.x(halfWidth + 0.01);
+          arc2.outerRadius(halfWidth - 0.01);
+          arc2.x(0.01);
+        } else {
+          // UI door coordinate system
+          arc.outerRadius(halfWidth);
+          arc.x(newWidth);
+          arc2.outerRadius(halfWidth);
+          arc2.x(0);
+        }
+      }
+
+      rect.getLayer()?.batchDraw();
+    });
+
+    // Handle transformend event
+    this.transformer.on('transformend', () => {
+      this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
+    });
+    
+    const layer = this.konvaLayer || this.konvaGroup?.getLayer();
+    if (layer) {
+      layer.add(this.transformer);
+      this.transformer.forceUpdate();
+      this.transformer.moveToTop();
+      layer.batchDraw();
+    } else {
+      console.warn('[FITTING TRANSFORMER] Layer not found, cannot add transformer');
+    }
   }
 
   /**
-   * Destroy current transformer
+   * Handle transform end with custom logic for fitting - nhận FittingEntity trực tiếp
    */
-  private _destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
+  private handleFittingTransformEnd(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    fittingEntity: FittingEntity
+  ): void {
+    const rect = targetNode as Konva.Rect;
+    if (!rect) return;
+
+    const currentScaleX = rect.scaleX();
+    if (currentScaleX <= 0) return;
+
+    const fittingId = facilityGroup.id() || fittingEntity.identifier;
+    const fittingInData = this.entities.items.find((f) => f.identifier === fittingId) as FittingEntity;
+    if (!fittingInData) {
+      return;
     }
+
+    const isSmallCoordSystem = rect.width() < 10;
+    const baseWidth = rect.width();
+    const finalWidth = baseWidth * currentScaleX;
+
+    // Calculate actual dimensions based on coordinate system
+    let actualWidth: number;
+    if (isSmallCoordSystem) {
+      // JSON door coordinate system - convert back to original units
+      actualWidth = finalWidth * 20; // Reverse the /20 division
+    } else {
+      // UI door coordinate system - use as-is
+      actualWidth = finalWidth;
+    }
+
+    // Update entity width
+    if (fittingInData && 'width' in fittingInData) {
+      (fittingInData as any).width = actualWidth;
+    }
+
+    // Normalize Konva properties to prevent accumulation
+    rect.scaleX(1);
+    rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
+
+    // Emit resized event
+    this.emitResizedEvent(fittingId, fittingInData);
+
+    rect.getLayer()?.batchDraw();
   }
 
   // ============================================================================
-  // Snap to Wall
+  // Override Transformer Settings
   // ============================================================================
 
   /**
-   * Tìm điểm snap gần nhất trên wall
-   * @param pointX - X coordinate của fitting
-   * @param pointY - Y coordinate của fitting
-   * @param roomId - ID của room chứa fitting (optional)
-   * @returns Snap point với position và rotation hoặc null
+   * Fitting không giữ tỷ lệ khi transform
    */
-  private findNearestWallSnapPoint(
-    pointX: number,
-    pointY: number,
-    roomId: string | null
-  ): { x: number; y: number; rotation: number } | null {
-    // Lấy RoomHandler để access rooms
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
-    const rooms = roomHandler.entities.items;
+  protected shouldKeepRatio(): boolean {
+    return false;
+  }
 
-    if (!rooms || rooms.length === 0) return null;
-
-    let minDistance = this.snapThreshold;
-    let snapPoint: { x: number; y: number; rotation: number } | null = null;
-
-    // Duyệt qua tất cả các rooms
-    for (const roomEntity of rooms) {
-      // Nếu có roomId, chỉ tìm trong room đó
-      if (roomId && roomEntity.identifier !== roomId) continue;
-      
-      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
-
-      // Lấy polygon của phòng và transform
-      const roomPolygon = roomEntity.polygon;
-      const roomTransform = roomEntity.transform;
-      const transformData = MathUtils.extractTransformData(
-        roomTransform.toArray ? roomTransform.toArray() : roomTransform
-      );
-
-      // Áp dụng transform để chuyển polygon sang world coordinates
-      const transformedPolygon = roomPolygon.map((p: Point2D) => {
-        const radians = (transformData.rotation * Math.PI) / 180;
-        const cos = Math.cos(radians);
-        const sin = Math.sin(radians);
-
-        const rotatedX = p.x * cos - p.y * sin;
-        const rotatedY = p.x * sin + p.y * cos;
-
-        return {
-          x: rotatedX + transformData.posX,
-          y: rotatedY + transformData.posZ,
-        };
-      });
-
-      // Tìm wall gần nhất trong room này
-      for (let i = 0; i < transformedPolygon.length; i++) {
-        const startPoint = transformedPolygon[i];
-        const endPoint = transformedPolygon[(i + 1) % transformedPolygon.length];
-
-        // Tính khoảng cách từ point đến wall line
-        const result = MathUtils.pointToLineSegmentDistance(
-          pointX,
-          pointY,
-          startPoint.x,
-          startPoint.y,
-          endPoint.x,
-          endPoint.y
-        );
-
-        if (result.distance < minDistance) {
-          minDistance = result.distance;
-          // Tính góc của wall (từ startPoint đến endPoint)
-          const dx = endPoint.x - startPoint.x;
-          const dy = endPoint.y - startPoint.y;
-          // Tính góc theo độ (0° = hướng phải, tăng ngược chiều kim đồng hồ)
-          const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
-          snapPoint = {
-            x: result.point.x,
-            y: result.point.y,
-            rotation: wallAngle,
-          };
-        }
-      }
-    }
-
-    return snapPoint;
+  /**
+   * Fitting không cho phép xoay khi transform
+   */
+  protected shouldEnableRotation(): boolean {
+    return false;
   }
 
   // ============================================================================
-  // Helper Methods
+  // Abstract Methods Implementation
   // ============================================================================
 
   /**
    * Handle context menu
    */
-  private handleFittingContextMenu(
+  protected handleContextMenu(
     e: Konva.KonvaEventObject<PointerEvent>,
-    fitting: FittingEntity
+    facility: FacilityEntity
   ): void {
+    const fittingEntity = facility as FittingEntity;
     e.evt.preventDefault();
     e.cancelBubble = true;
 
@@ -543,31 +388,66 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     };
 
     this.eventBus?.emit('fitting-context-menu', {
-      fittingId: fitting.identifier || fitting.id,
-      fittingData: this.convertEntityToRawData(fitting),
+      fittingId: fittingEntity.identifier || fittingEntity.id,
+      fittingData: this.convertEntityToRawData(fittingEntity),
       top: mousePos.y,
       left: mousePos.x,
     });
   }
 
   /**
-   * Convert FittingEntity to RawOpening-like format for compatibility
+   * Emit selected event
    */
-  private convertEntityToRawData(fitting: FittingEntity): any {
-    return {
-      id: fitting.id,
-      identifier: fitting.identifier,
-      name: fitting.name,
-      category: fitting.category,
-      x: fitting.center?.x,
-      y: fitting.center?.y,
-      width: (fitting as any).width || 200,
-      height: (fitting as any).height || 300,
-      imagePath: fitting.imagePath,
-      transform: fitting.transform,
-      parentIdentifier: fitting.parentIdentifier,
-    };
+  protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    this.eventBus?.emit('fitting-selected', {
+      fittingId: identifier,
+      fittingData: facilityData,
+    });
   }
-  
-}
 
+  /**
+   * Emit deselected event
+   */
+  protected emitDeselectedEvent(identifier: string | null): void {
+    this.eventBus?.emit('fitting-deselected', {
+      fittingId: identifier,
+    });
+  }
+
+  /**
+   * Emit moved event
+   */
+  protected emitMovedEvent(
+    facilityId: string,
+    x: number,
+    y: number,
+    rotation: number,
+    facility: FacilityEntity,
+    roomId: string | null
+  ): void {
+    const fittingEntity = facility as FittingEntity;
+    this.eventBus?.emit('fitting-moved', {
+      id: facilityId,
+      x,
+      y,
+      rotation,
+      fitting: this.convertEntityToRawData(fittingEntity),
+      roomId: roomId || null,
+    });
+  }
+
+  /**
+   * Emit resized event
+   */
+  protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
+    const fittingEntity = facility as FittingEntity;
+    const fittingData = this.convertEntityToRawData(fittingEntity);
+    const width = (fittingEntity as any).width || 200;
+    
+    this.eventBus?.emit('fitting-resized', {
+      id: facilityId,
+      width,
+      fitting: fittingData,
+    });
+  }
+}

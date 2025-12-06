@@ -55,12 +55,12 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
 
     render(scale: number): Konva.Group | null {        
         if (this.wallType === WallType.INTERNAL) {
-            this.createGroup();
+            this.createGroup(scale);
         }        
         return this.group;
     }
 
-    createGroup(): void {
+    createGroup(scale: number): void {
         this.group = new Konva.Group({
           x: this.center.x,
           y: this.center.y,        

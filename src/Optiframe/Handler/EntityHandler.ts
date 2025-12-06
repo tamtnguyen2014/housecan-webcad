@@ -20,7 +20,6 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected konvaGroup?: Konva.Group;
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
-  private containmentState: Map<string, string | null> = new Map();
 
   // ============================================================================
   // Rendering Context Setup
@@ -189,12 +188,6 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         this.konvaGroup?.add(entityGroup);
       }
       
-      this.attachContainmentHandlers(entityGroup, entity);
-      
-      setTimeout(() => {
-        this.detectEntityContainment(entityGroup, entity);
-      }, 0);
-      
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
@@ -224,115 +217,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
   clear(): void {
     this.entities.clear();
-    this.containmentState.clear();
   }
 
   // ============================================================================
-  // Room Containment Detection
+  // Helper Methods
   // ============================================================================
-
-  /**
-   * Gắn event handlers để detect room containment khi drag entity
-   */
-  private attachContainmentHandlers(
-    entityGroup: Konva.Group,
-    entity: TEntity
-  ): void {
-    if (!this.shouldDetectContainment(entity)) {
-      return;
-    }
-
-    entityGroup.on('dragmove', () => {
-      this.detectEntityContainment(entityGroup, entity);
-    });
-
-    entityGroup.on('dragend', () => {
-      const newPosition = this.getEntityStagePosition(entityGroup, entity);
-      
-      if (entity && 'center' in entity) {
-        (entity as any).center = { x: newPosition.x, y: newPosition.y };
-      }
-      
-      this.detectEntityContainment(entityGroup, entity);
-    });
-  }
-
-  /**
-   * Kiểm tra xem entity có cần detect containment không
-   */
-  private shouldDetectContainment(entity: TEntity): boolean {
-    return (
-      entity.category === Category.FITTING ||
-      entity.category === Category.STAIR ||
-      entity.category === Category.EQUIPMENT ||
-      entity.category === Category.ELECTRICAL ||
-      entity.category === Category.VENTILATION_EQUIPMENT
-    );
-  }
-
-  /**
-   * Detect room containment cho entity
-   */
-  private detectEntityContainment(
-    entityGroup: Konva.Group,
-    entity: TEntity
-  ): void {
-    if (!this.shouldDetectContainment(entity)) {
-      return;
-    }
-
-    const position = this.getEntityStagePosition(entityGroup, entity);
-    
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
-    const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
-    
-    const nextContainerId = roomEntity?.identifier ?? null;
-    const previousContainerId = this.containmentState.get(entity.identifier) ?? null;
-    
-    if (previousContainerId === nextContainerId) {
-      return;
-    }
-
-    this.containmentState.set(entity.identifier, nextContainerId);
-    
-    if (entity && 'parentIdentifier' in entity) {
-      (entity as any).parentIdentifier = nextContainerId || '';
-    }
-    if (this.eventBus && roomEntity) {
-      const roomMetadata = this.extractRoomMetadata(roomEntity);
-      this.eventBus.emit('entity-container-detected', {
-        id: entity.identifier,
-        category: entity.category,
-        entityName: entity.name,
-        position: { x: position.x, y: position.y },
-        container: roomMetadata,
-      });
-    }
-  }
-
-  /**
-   * Lấy stage position của entity từ Konva group
-   */
-  private getEntityStagePosition(
-    entityGroup: Konva.Group,
-    entity: TEntity
-  ): { x: number; y: number } {
-    const center = {
-      x: entityGroup.x(),
-      y: entityGroup.y(),
-    };
-    
-    return {
-      x: center.x,
-      y: center.y,
-    };
-  }
 
   /**
    * Extract metadata từ RoomEntity
+   * Helper method chung có thể được sử dụng bởi các handlers khác nhau
    */
-  private extractRoomMetadata(roomEntity: any): any {
+  protected extractRoomMetadata(roomEntity: any): any {
     return {
       identifier: roomEntity.identifier,
       id: roomEntity.id,

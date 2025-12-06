@@ -1,22 +1,16 @@
 // src/Optiframe/Handler/StairHandler.ts
-import { EntityHandler } from './EntityHandler';
+import { FacilityHandler } from './FacilityHandler';
 import { StairEntity } from '../Entity/StairEntity';
-import { StairItem, BaseItem, Category } from '../../Services';
-import { Point2D, MathUtils } from '../Utils/MathUtils';
+import { FacilityEntity } from '../Entity/FacilityEntity';
 import Konva from 'konva';
-import { EventBus } from '../../FloorPlan/core/EventBus';
-import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
-import * as THREE from 'three';
 
 /**
  * Handler cho StairEntity
  * Xử lý tạo StairEntity từ các nguồn khác nhau VÀ render lên Konva
  * Singleton pattern - chỉ có 1 instance duy nhất
  */
-export class StairHandler extends EntityHandler<StairEntity> {
+export class StairHandler extends FacilityHandler {
   private static instance: StairHandler | null = null;
-  protected transformer: Konva.Transformer | null = null;
-  protected selectedIds: Set<string> = new Set();
 
   private constructor() {
     super();
@@ -57,381 +51,87 @@ export class StairHandler extends EntityHandler<StairEntity> {
     return stairEntity;
   }
 
-  /**
-   * Override render để attach event handlers cho stair
-   */
-  render(entity: StairEntity): void {
-    // Gọi parent render để thực hiện render cơ bản
-    super.render(entity);
-
-    // Attach event handlers cho stair group sau khi đã được add vào konvaGroup
-    // Sử dụng setTimeout để đảm bảo group đã được add vào konvaGroup
-    setTimeout(() => {
-      // Tìm group bằng id hoặc identifier
-      let entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
-      if (!entityGroup && entity.id) {
-        entityGroup = this.konvaGroup?.findOne(`#${entity.id}`) as Konva.Group;
-      }
-      // Fallback: tìm bằng cách duyệt qua children
-      if (!entityGroup && this.konvaGroup) {
-        const children = this.konvaGroup.getChildren();
-        entityGroup = children.find((child) => {
-          if (child instanceof Konva.Group) {
-            return child.id() === entity.identifier || child.id() === String(entity.id);
-          }
-          return false;
-        }) as Konva.Group;
-      }
-      
-      if (entityGroup) {
-        // Update entity.group reference
-        entity.group = entityGroup;
-        // Đảm bảo group có id đúng
-        if (entityGroup.id() !== entity.identifier) {
-          entityGroup.id(entity.identifier);
-        }
-        this.setupStairEventHandlers(entityGroup, entity);
-      } else {
-        console.warn('[STAIR HANDLER] Cannot find stair group after render:', {
-          identifier: entity.identifier,
-          id: entity.id,
-          konvaGroupChildren: this.konvaGroup?.getChildren().length || 0
-        });
-      }
-    }, 0);
-  }
-
   // ============================================================================
-  // Room Interaction Events
+  // Override Setup Event Handlers to Pass Specific Entity Type
   // ============================================================================
 
   /**
-   * Setup event handlers cho stair group
-   * Note: EntityHandler đã attach dragmove và dragend cho containment detection
-   * Ta sẽ override dragmove và dragend để thêm logic riêng cho stair
+   * Override setupFacilityEventHandlers để truyền StairEntity cụ thể
    */
-  private setupStairEventHandlers(
-    stairGroup: Konva.Group,
-    stair: StairEntity
+  protected setupFacilityEventHandlers(
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity
   ): void {
+    const stairEntity = facility as StairEntity;
+    
     // Remove existing handlers to avoid duplicates
-    stairGroup.off('click');
-    stairGroup.off('dragstart');
-    stairGroup.off('dragmove');
-    stairGroup.off('dragend');
-    stairGroup.off('contextmenu');
+    facilityGroup.off('click');
+    facilityGroup.off('dragstart');
+    facilityGroup.off('dragmove');
+    facilityGroup.off('dragend');
+    facilityGroup.off('contextmenu');
 
     // Attach click handler to group
-    stairGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, stair);
+    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleClick(e, stairEntity);
     });
 
-    // ✅ Đảm bảo image trong group có thể trigger click event lên group
-    // addFacilityGroup đã có click handler trên image, nó sẽ fire event lên group
-    // Ta chỉ cần đảm bảo group handler được gọi đúng
-    // Không cần attach thêm handler vào image vì addFacilityGroup đã làm việc đó
-
-    stairGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, stair);
+    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragStart(e, stairEntity);
     });
 
-    // Override dragmove để thêm snap to wall logic
-    stairGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, stair);
+    // Override dragmove
+    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragMove(e, stairEntity);
+      this.detectEntityContainment(facilityGroup, stairEntity);
     });
 
-    // Override dragend để thêm logic riêng cho stair
-    stairGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, stair);
+    // Override dragend
+    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragEnd(e, stairEntity);
+      this.detectEntityContainment(facilityGroup, stairEntity);
     });
 
-    stairGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleStairContextMenu(e, stair);
-    });
-  }
-
-  private handleClick(
-    e: Konva.KonvaEventObject<MouseEvent>,
-    stair: StairEntity
-  ): void {
-    e.cancelBubble = true;
-
-    const { identifier } = stair;
-    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
-
-    if (!isCtrlPressed) {
-      if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
-        this.clearSelection();
-      }
-    }
-    if (this.selectedIds.has(identifier)) {
-      this.selectedIds.delete(identifier);
-      this.eventBus?.emit('stair-deselected', { stairId: identifier });
-    } else {
-      this.selectedIds.add(identifier);
-      // Convert StairEntity to RawOpening-like format for compatibility
-      const stairData = this.convertEntityToRawData(stair);
-      this.eventBus?.emit('stair-selected', { stairId: identifier, stairData: stairData });
-    }
-    
-    // Update transformer
-    this._updateTransformer();
-  }
-
-  private handleDragStart(
-    e: Konva.KonvaEventObject<DragEvent>,
-    stair: StairEntity
-  ): void {
-    const stairGroup = e.target as Konva.Group;
-    stairGroup.setAttr('startPos', { x: stairGroup.x(), y: stairGroup.y() });
-  }
-
-  private handleDragMove(
-    e: Konva.KonvaEventObject<DragEvent>,
-    stair: StairEntity
-  ): void {
-    // Stair không cần snap to wall, chỉ drag tự do
-    // EntityHandler đã xử lý containment detection
-  }
-
-  private handleDragEnd(
-    e: Konva.KonvaEventObject<DragEvent>,
-    stair: StairEntity
-  ): void {
-    const stairGroup = e.target as Konva.Group;
-    const stairId = stairGroup.id() || stair.identifier;
-    const stairEntity = this.entities.items.find((s) => s.identifier === stairId);
-    
-    if (!stairEntity) return;
-
-    // Lấy vị trí mới sau khi drag (không snap)
-    const newX = stairGroup.x();
-    const newY = stairGroup.y();
-    const newRotation = stairGroup.rotation();
-
-    // Update entity position
-    stairEntity.center = { x: newX, y: newY };
-
-    // Update transform if exists
-    if (stairEntity.transform) {
-      const position = new THREE.Vector3(newX, 0, -newY);
-      if (typeof stairEntity.transform.setPosition === 'function') {
-        stairEntity.transform.setPosition(position);
-      } else if (Array.isArray(stairEntity.transform)) {
-        stairEntity.transform[12] = newX;
-        stairEntity.transform[14] = -newY;
-      } else if (stairEntity.transform.elements) {
-        stairEntity.transform.elements[12] = newX;
-        stairEntity.transform.elements[14] = -newY;
-      }
-    }
-
-    // Update rotation if entity has rotation property
-    if (stairEntity && 'rotation' in stairEntity) {
-      (stairEntity as any).rotation = newRotation;
-    }
-
-    // Detect containment và update parentIdentifier
-    const position = { x: newX, y: newY };
-    const { RoomHandler } = require('./RoomHandler');
-    const roomHandler = RoomHandler.getInstance();
-    const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
-    const nextContainerId = roomEntity?.identifier ?? null;
-    
-    if (stairEntity && 'parentIdentifier' in stairEntity) {
-      (stairEntity as any).parentIdentifier = nextContainerId || '';
-    }
-
-    // Emit containment event nếu có room container
-    if (this.eventBus && roomEntity) {
-      const roomMetadata = (this as any).extractRoomMetadata(roomEntity);
-      this.eventBus.emit('entity-container-detected', {
-        id: stairEntity.identifier,
-        category: stairEntity.category,
-        entityName: stairEntity.name,
-        position: position,
-        container: roomMetadata,
-      });
-    }
-
-    // Emit event để notify outside
-    this.eventBus?.emit('stair-moved', {
-      id: stairId,
-      x: newX,
-      y: newY,
-      rotation: newRotation,
-      stair: this.convertEntityToRawData(stairEntity),
-      roomId: nextContainerId || null,
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+      this.handleContextMenu(e, stairEntity);
     });
   }
 
   // ============================================================================
-  // Selection & Transformer
+  // Override Transformer Methods
   // ============================================================================
 
   /**
-   * Clear all selections
+   * Create transformer for stair
+   * Override để đảm bảo transformer được tạo đúng cách cho stair
    */
-  public clearSelection(): void {
-    if (this.selectedIds.size > 0) {
-      this.selectedIds.clear();
-      this.eventBus?.emit('stair-deselected', { stairId: null });
-      this._destroyTransformer();
-    }
-  }
-
-  /**
-   * Update transformer for selected stair
-   */
-  private _updateTransformer(): void {
-    this._destroyTransformer();
-    if (this.selectedIds.size === 1) {
-      const stairId = this.selectedIds.values().next().value;
-      if (!stairId) {
-        return;
-      }
-      const stairExists = this.entities.items.find((s) => s.identifier === stairId);
-      if (!stairExists) {
-        this.selectedIds.delete(stairId);
-        return;
-      }
-
-      // Tìm group bằng nhiều cách
-      let stairGroup = this.konvaGroup?.findOne(`#${stairId}`) as Konva.Group;
-      if (!stairGroup && stairExists.group) {
-        stairGroup = stairExists.group;
-      }
-      if (!stairGroup && stairExists.id) {
-        stairGroup = this.konvaGroup?.findOne(`#${stairExists.id}`) as Konva.Group;
-      }
-      // Fallback: tìm bằng cách duyệt qua children
-      if (!stairGroup && this.konvaGroup) {
-        const children = this.konvaGroup.getChildren();
-        stairGroup = children.find((child) => {
-          if (child instanceof Konva.Group) {
-            return child.id() === stairId || child.id() === String(stairExists.id);
-          }
-          return false;
-        }) as Konva.Group;
-      }
-
-      if (stairGroup) {
-        // Tìm rect hoặc image trong stair group
-        // addFacilityGroup tạo image với name: 'facility-image'
-        let targetNode: Konva.Rect | Konva.Image | null = null;
-        targetNode = stairGroup.findOne('.facility-image') as Konva.Image | null;
-        if (!targetNode) {
-          targetNode = stairGroup.findOne('Image') as Konva.Image | null;
-        }
-        if (!targetNode) {
-          // Fallback: tìm bất kỳ node nào có thể transform
-          const children = stairGroup.getChildren();
-          const found = children.find((child) => 
-            child instanceof Konva.Rect || child instanceof Konva.Image
-          );
-          if (found) {
-            targetNode = found as Konva.Rect | Konva.Image;
-          }
-        }
-
-        if (targetNode) {
-          this.transformer = new Konva.Transformer({
-            nodes: [targetNode],
-            keepRatio: true, // Stair thường giữ tỷ lệ
-            borderDash: [3, 3],
-            rotateEnabled: true,
-            centeredScaling: false,
-            flipEnabled: false,
-          });
-
-          this.transformer.on('transformend', () => {
-            const stairId = stairGroup.id() || stairExists.identifier;
-            const stairInData = this.entities.items.find((s) => s.identifier === stairId);
-            if (!stairInData) {
-              return;
-            }
-
-            // Update entity dimensions
-            if (targetNode instanceof Konva.Rect) {
-              const newWidth = targetNode.width() * targetNode.scaleX();
-              const newHeight = targetNode.height() * targetNode.scaleY();
-              if (stairInData && 'width' in stairInData) {
-                (stairInData as any).width = newWidth;
-              }
-              if (stairInData && 'height' in stairInData) {
-                (stairInData as any).height = newHeight;
-              }
-              targetNode.scaleX(1);
-              targetNode.scaleY(1);
-              targetNode.width(newWidth);
-              targetNode.height(newHeight);
-            } else if (targetNode instanceof Konva.Image) {
-              const newWidth = targetNode.width() * targetNode.scaleX();
-              const newHeight = targetNode.height() * targetNode.scaleY();
-              if (stairInData && 'width' in stairInData) {
-                (stairInData as any).width = newWidth;
-              }
-              if (stairInData && 'height' in stairInData) {
-                (stairInData as any).height = newHeight;
-              }
-              targetNode.scaleX(1);
-              targetNode.scaleY(1);
-              targetNode.width(newWidth);
-              targetNode.height(newHeight);
-            }
-
-            // Emit event for external listeners
-            this.eventBus?.emit('stair-resized', {
-              id: stairId,
-              stair: this.convertEntityToRawData(stairInData),
-            });
-
-            targetNode.getLayer()?.batchDraw();
-          });
-          
-          // Dùng konvaLayer thay vì konvaGroup?.getLayer() để đảm bảo transformer được add đúng
-          const layer = this.konvaLayer || this.konvaGroup?.getLayer();
-          if (layer) {
-            layer.add(this.transformer);
-            this.transformer.forceUpdate();
-            this.transformer.moveToTop();
-            layer.batchDraw();
-          } else {
-            console.warn('[STAIR TRANSFORMER] Layer not found, cannot add transformer');
-          }
-        } else {
-          console.warn('[STAIR TRANSFORMER] Target node not found in stair group');
-        }
-      } else {
-        console.warn('[STAIR TRANSFORMER] Stair group not found');
-      }
-    }
-
-    // Trigger redraw after transformer update
-    this.konvaGroup?.getLayer()?.batchDraw();
-  }
-
-  /**
-   * Destroy current transformer
-   */
-  private _destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
-    }
+  protected createTransformer(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity
+  ): void {
+    console.log('[STAIR TRANSFORMER] Creating transformer for stair', {
+      facilityId: facility.identifier,
+      targetNodeType: targetNode.className,
+      targetNodeName: targetNode.name(),
+    });
+    
+    // Gọi parent để tạo transformer với config mặc định
+    super.createTransformer(targetNode, facilityGroup, facility);
   }
 
   // ============================================================================
-  // Helper Methods
+  // Abstract Methods Implementation
   // ============================================================================
 
   /**
    * Handle context menu
    */
-  private handleStairContextMenu(
+  protected handleContextMenu(
     e: Konva.KonvaEventObject<PointerEvent>,
-    stair: StairEntity
+    facility: FacilityEntity
   ): void {
+    const stairEntity = facility as StairEntity;
     e.evt.preventDefault();
     e.cancelBubble = true;
 
@@ -445,29 +145,62 @@ export class StairHandler extends EntityHandler<StairEntity> {
     };
 
     this.eventBus?.emit('stair-context-menu', {
-      stairId: stair.identifier || stair.id,
-      stairData: this.convertEntityToRawData(stair),
+      stairId: stairEntity.identifier || stairEntity.id,
+      stairData: this.convertEntityToRawData(stairEntity),
       top: mousePos.y,
       left: mousePos.x,
     });
   }
 
   /**
-   * Convert StairEntity to RawOpening-like format for compatibility
+   * Emit selected event
    */
-  private convertEntityToRawData(stair: StairEntity): any {
-    return {
-      id: stair.id,
-      identifier: stair.identifier,
-      name: stair.name,
-      category: stair.category,
-      x: stair.center?.x,
-      y: stair.center?.y,
-      width: (stair as any).width || 200,
-      height: (stair as any).height || 300,
-      imagePath: stair.imagePath,
-      transform: stair.transform,
-      parentIdentifier: stair.parentIdentifier,
-    };
+  protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    this.eventBus?.emit('stair-selected', {
+      stairId: identifier,
+      stairData: facilityData,
+    });
+  }
+
+  /**
+   * Emit deselected event
+   */
+  protected emitDeselectedEvent(identifier: string | null): void {
+    this.eventBus?.emit('stair-deselected', {
+      stairId: identifier,
+    });
+  }
+
+  /**
+   * Emit moved event
+   */
+  protected emitMovedEvent(
+    facilityId: string,
+    x: number,
+    y: number,
+    rotation: number,
+    facility: FacilityEntity,
+    roomId: string | null
+  ): void {
+    const stairEntity = facility as StairEntity;
+    this.eventBus?.emit('stair-moved', {
+      id: facilityId,
+      x,
+      y,
+      rotation,
+      stair: this.convertEntityToRawData(stairEntity),
+      roomId: roomId || null,
+    });
+  }
+
+  /**
+   * Emit resized event
+   */
+  protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
+    const stairEntity = facility as StairEntity;
+    this.eventBus?.emit('stair-resized', {
+      id: facilityId,
+      stair: this.convertEntityToRawData(stairEntity),
+    });
   }
 }

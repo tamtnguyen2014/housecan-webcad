@@ -17,9 +17,8 @@ export abstract class BaseEntity implements IEntity, IMetaData {
     constructor() {
         this.identifier = uuidv4();
     }
-    render(scale: number): Konva.Group | null {
-        return null;
-    }
+    abstract render(scale: number): Konva.Group | null;   
+    abstract createGroup(scale: number): void;
     setEntityByItem(item: BaseItem) {
         this.id = item.id;
         this.name = item.name_ja || item.name_en;
