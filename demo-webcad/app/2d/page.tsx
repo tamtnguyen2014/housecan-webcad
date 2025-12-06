@@ -606,10 +606,10 @@ const Page2D = () => {
             
             // Entity đã được add vào StairHandler.entities khi tạo
             // Chỉ cần add vào floorPlan.entities (không duplicate)
-            // currentFloorPlan.addEntityFromPayload(
-            //   entity,
-            //   rawFacilityData
-            // );
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
             
             // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
             const stairHandler = StairHandler.getInstance();
