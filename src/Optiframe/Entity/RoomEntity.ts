@@ -43,6 +43,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   status: 'active' | 'cancelled' | 'merged' = 'active';
   story: string = '';
   scale: number = 100;
+  isScanData: boolean = false;
   constructor() {
     super();
   }
@@ -56,6 +57,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.entities = new EntityCollection<IEntity>();
       this.polygon = [];
       this.status = 'active';
+      this.isScanData = false;
       
       // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
       // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
@@ -84,6 +86,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
     }else{
       this.id = item.id;
+      this.isScanData = true;
 
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
