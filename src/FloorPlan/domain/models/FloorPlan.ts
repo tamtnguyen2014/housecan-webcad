@@ -34,7 +34,7 @@ import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 import { BaseEntity } from '../../../Optiframe/Entity/BaseEntity';
 import { type FurnitureData } from '../../types/Data';
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
-
+import { convertEntityToJson } from '../../../Optiframe/Utils/TypeUtils';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
   // Flow mới: Collection chung cho TẤT CẢ entities
@@ -238,7 +238,7 @@ export class FloorPlan {
       identifier: roomId,
       name: roomEntity.name,
       timestamp: Date.now(),
-      data: roomEntity,
+      data: convertEntityToJson(roomEntity),
     });
     return false;
   }
@@ -264,7 +264,7 @@ export class FloorPlan {
       identifier: wallId,
       name: wallEntity.name,
       timestamp: Date.now(),
-      data: wallEntity,
+      data: convertEntityToJson(wallEntity),
     });
     return true;
   }
@@ -276,7 +276,7 @@ export class FloorPlan {
       identifier: wallId,
       name: wallEntity.name,
       timestamp: Date.now(),
-      data: wallEntity,
+      data: convertEntityToJson(wallEntity),
     });
     return true;
   }
@@ -1082,7 +1082,7 @@ export class FloorPlan {
       action: 'bring-to-front',
       newIndex: this.entities.getLength() - 1,
       timestamp: Date.now(),
-      roomData: room,
+      roomData: convertEntityToJson(room),
     });
 
     return true;
@@ -1112,7 +1112,7 @@ export class FloorPlan {
       action: 'bring-to-front',
       newIndex: this.entities.getLength() - 1,
       timestamp: Date.now(),
-      roomData: room,
+      roomData: convertEntityToJson(room),
     });
 
     return true;
@@ -1896,7 +1896,7 @@ export class FloorPlan {
       newRoomName: duplicatedRoomEntity.name,
       offset: { x: 0, y: 0, z: 0 }, // Không offset, giữ nguyên vị trí
       timestamp: Date.now(),
-      data: duplicatedRoomEntity,
+      data: convertEntityToJson(duplicatedRoomEntity),
     });
     return duplicatedRoomEntity;
   }

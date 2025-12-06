@@ -881,7 +881,7 @@ export class FurnitureRenderer {
       arc2.outerRadius(halfWidth);
       // Don't update arc positions - transform event already positioned them correctly
     }
-
+    
     this.eventBus.emit('furniture-resized', {
       id: doorId,
       type: 'door',

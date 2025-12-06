@@ -42,12 +42,11 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     const width = this.width || 200;
     const height = this.height || 300;
 
-    // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse và update position
+    // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse group
+    // Không cần update position vì position đã được update khi drag (trong dragend handler)
+    // Nếu position thay đổi từ bên ngoài, sẽ tạo group mới
     if (this.group && this.group.getParent()) {
-      // Update position từ center
-      this.group.x(this.center.x);
-      this.group.y(this.center.y);
-      console.log('[FACILITY] FacilityEntity createGroup: reused existing group, updated position:', {
+      console.log('[FACILITY] FacilityEntity createGroup: reused existing group:', {
         identifier: this.identifier,
         center: this.center,
         groupPosition: { x: this.group.x(), y: this.group.y() }
