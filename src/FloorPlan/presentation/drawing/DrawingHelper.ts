@@ -1020,7 +1020,7 @@ export function addFacilityGroup(
         if (e.evt.button !== 0 && e.evt.button !== undefined) {
           return;
         }
-
+        e.cancelBubble = true;
         console.log('[FACILITY] Image clicked, finding parent group...');
 
         // Tìm group cha (furniture group) có id (identifier)
@@ -1126,7 +1126,7 @@ export function addFacilityGroup(
             if (e.evt.button !== 0 && e.evt.button !== undefined) {
               return;
             }
-
+            e.cancelBubble = true;
             console.log(
               '[FACILITY] Image clicked (fallback), finding parent group...'
             );
