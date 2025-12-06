@@ -233,7 +233,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   /**
    * Lấy polygon points từ room.group (world coordinates)
-   * Points trong Konva.Line đã được transform sang world coordinates trong createGroup()
+   * Points trong Konva.Line là local coordinates (đối với group)
+   * Cần áp dụng transform của group (position, rotation, scale) để có world coordinates
    * @returns Point2D[] | null - Polygon points trong world coordinates, hoặc null nếu không tìm thấy
    */
   getPolygonPoints(): Point2D[] | null {
@@ -251,38 +252,62 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         const child = children[i];
         if (child instanceof Konva.Line && child.name().includes('room_shape')) {
           const line = child as Konva.Line;
-          // Lấy points từ Konva.Line
-          const points = line.points();
-          
-          // Convert flat array sang Point2D[]
-          const polygonPoints: Point2D[] = [];
-          for (let j = 0; j < points.length; j += 2) {
-            polygonPoints.push({
-              x: points[j],
-              y: points[j + 1]
-            });
-          }
-          
-          return polygonPoints;
+          return this._applyGroupTransformToPoints(line.points());
         }
       }
       return null;
     }
     
     // Lấy points từ Konva.Line (flat array [x1, y1, x2, y2, ...])
-    // Points đã là world coordinates (đã được transform trong createGroup)
-    const points = roomShape.points();
+    // Points là local coordinates (đối với group)
+    const localPoints = roomShape.points();
     
-    // Convert flat array sang Point2D[]
-    const polygonPoints: Point2D[] = [];
-    for (let i = 0; i < points.length; i += 2) {
-      polygonPoints.push({
-        x: points[i],
-        y: points[i + 1]
+    // Áp dụng transform của group để có world coordinates
+    return this._applyGroupTransformToPoints(localPoints);
+  }
+  
+  /**
+   * Áp dụng transform của group (position, rotation, scale) lên points để có world coordinates
+   * Transform order: scale → rotate → translate
+   */
+  private _applyGroupTransformToPoints(localPoints: number[]): Point2D[] {
+    if (!this.group) {
+      return [];
+    }
+    
+    // Lấy transform từ group
+    const groupPosition = this.group.position();
+    const groupRotation = this.group.rotation(); // degrees
+    const groupScaleX = this.group.scaleX();
+    const groupScaleY = this.group.scaleY();
+    
+    // Convert rotation to radians
+    const rotationRad = (groupRotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
+    
+    // Apply transform: scale → rotate → translate
+    const worldPoints: Point2D[] = [];
+    for (let i = 0; i < localPoints.length; i += 2) {
+      const localX = localPoints[i];
+      const localY = localPoints[i + 1];
+      
+      // 1. Apply scale
+      const scaledX = localX * groupScaleX;
+      const scaledY = localY * groupScaleY;
+      
+      // 2. Apply rotation around origin (0, 0)
+      const rotatedX = scaledX * cos - scaledY * sin;
+      const rotatedY = scaledX * sin + scaledY * cos;
+      
+      // 3. Apply translation (group position)
+      worldPoints.push({
+        x: groupPosition.x + rotatedX,
+        y: groupPosition.y + rotatedY
       });
     }
     
-    return polygonPoints;
+    return worldPoints;
   }
   /**
    * Render room entity và trả về Konva.Group

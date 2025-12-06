@@ -68,7 +68,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private cachedPolygonCorners: Point2D[] | null = null; // Cache polygon corners của cluster (world coordinates)
   private previewShape: Konva.Line | null = null; // Preview shape từ cachedPolygonCorners
   private readonly CLUSTER_MODE_BACKGROUND_COLOR = '#00A5CF'; // Màu cho preview shape
-  private readonly ADJACENCY_THRESHOLD = 0.5; // Threshold để kiểm tra liền kề (meters)
+  private readonly ADJACENCY_THRESHOLD = 0.2; // Threshold để kiểm tra liền kề (meters)
 
   /**
    * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
@@ -551,8 +551,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomEntity
   ): void {
-    // Ngăn drag khi cluster mode enabled
-    if (this.roomClusterMode) {
+    // Cho phép drag merged room ngay cả khi cluster mode enabled
+    const isMergedRoom = room.attributes?.isMergedRoom === true;
+    
+    // Ngăn drag khi cluster mode enabled (trừ merged room)
+    if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
       // Reset position về vị trí ban đầu
@@ -566,12 +569,17 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
-    // Ngăn drag khi cluster mode enabled
-    if (this.roomClusterMode) {
+    // Tìm room entity từ event target
+    const group = e.target as Konva.Group;
+    const roomId = group.id();
+    const room = this.entities.items.find(r => r.identifier === roomId);
+    const isMergedRoom = room?.attributes?.isMergedRoom === true;
+    
+    // Ngăn drag khi cluster mode enabled (trừ merged room)
+    if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
       // Reset position về vị trí ban đầu
-      const group = e.target as Konva.Group;
       if (group) {
         group.position({ x: 0, y: 0 });
       }
@@ -584,8 +592,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomEntity
   ): void {
-    // Ngăn drag khi cluster mode enabled
-    if (this.roomClusterMode) {
+    // Cho phép drag merged room ngay cả khi cluster mode enabled
+    const isMergedRoom = room.attributes?.isMergedRoom === true;
+    
+    // Ngăn drag khi cluster mode enabled (trừ merged room)
+    if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
       // Reset position về vị trí ban đầu
@@ -671,8 +682,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       konvaGroup.destroyChildren();
       
       room.group = konvaGroup;
-      // Kiểm tra cluster mode để quyết định có vẽ tường hay không
-      const drawWalls = !this.roomClusterMode;
+      // Luôn vẽ tường để người dùng có thể nhìn thấy ranh giới các phòng
+      const drawWalls = true;
       room.render(this.scale, drawWalls);
       this.setupRoomEventHandlers(konvaGroup, room);
 
@@ -890,9 +901,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   /**
    * Re-render tất cả rooms để cập nhật trạng thái vẽ tường
+   * Luôn giữ tường hiển thị ngay cả khi ở cluster mode
    */
   private _reRenderAllRooms(): void {
-    const drawWalls = !this.roomClusterMode;
+    // Luôn vẽ tường để người dùng có thể nhìn thấy ranh giới các phòng
+    const drawWalls = true;
     console.log(`[RoomCluster] Re-rendering all rooms with drawWalls=${drawWalls}`);
     
     this.entities.items.forEach((room) => {
@@ -932,6 +945,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           room.group.off('transform.clusterMode');
           room.group.off('transformend.clusterMode');
           room.group.draggable(true); // Enable drag
+          
+          // Đảm bảo merged room cũng được enable drag
+          const isMergedRoom = room.attributes?.isMergedRoom === true;
+          if (isMergedRoom) {
+            console.log('[RoomCluster] Enabling drag for merged room when cluster mode disabled:', {
+              roomId: room.identifier,
+              roomName: room.name,
+              draggable: room.group.draggable()
+            });
+          }
         } else {
           // Disable: set prevent transform flag, disable drag và lưu giá trị ban đầu
           (room.group as any)._preventTransform = true;
@@ -1307,6 +1330,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       
       // Cập nhật identifier mới (UUID mới)
       mergedRoom.attributes.identifier = mergedRoom.identifier;
+      
+      // Đánh dấu đây là merged room để cho phép drag ngay cả khi cluster mode đang bật
+      mergedRoom.attributes.isMergedRoom = true;
     } else {
       // Fallback nếu không có attributes
       mergedRoom.id = firstRoom.id;
@@ -1315,16 +1341,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       mergedRoom.attributes = {
         id: firstRoom.id,
         identifier: mergedRoom.identifier,
-        name: 'Merged Room'
+        name: 'Merged Room',
+        isMergedRoom: true // Đánh dấu đây là merged room
       };
     }
 
     // Set polygon từ cachedPolygonCorners (world coordinates)
     // setPolygon sẽ tự tính center và tạo transform tại center đó
     mergedRoom.setPolygon(this.cachedPolygonCorners, false);
-
-    // Clear selection và preview
-    this.clearRoomClusterSelection();
 
     // Thêm room mới vào handler
     this.entities.add(mergedRoom);
@@ -1336,10 +1360,39 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const mergedRoomGroup = mergedRoom.group;
     if (mergedRoomGroup && this.konvaGroup) {
       mergedRoomGroup.moveToTop();
+      
+      // Enable drag cho merged room ngay cả khi cluster mode đang bật
+      // Vì merged room là room mới, cần có thể move được
+      mergedRoomGroup.draggable(true);
+      
+      // Xóa các event listeners của cluster mode nếu có (để đảm bảo drag hoạt động)
+      mergedRoomGroup.off('transformstart.clusterMode');
+      mergedRoomGroup.off('transform.clusterMode');
+      mergedRoomGroup.off('transformend.clusterMode');
+      
+      // Xóa prevent transform flag
+      (mergedRoomGroup as any)._preventTransform = false;
+      
+      console.log('[RoomCluster] Enabled drag for merged room:', {
+        roomId: mergedRoom.identifier,
+        roomName: mergedRoom.name,
+        draggable: mergedRoomGroup.draggable(),
+        clusterModeActive: this.roomClusterMode
+      });
     }
 
     // Batch draw để cập nhật opacity
     this.konvaLayer?.batchDraw();
+
+    // Xóa các room đã chọn sau khi tạo mergedRoom xong
+    this.selectedRooms.clear();
+    this.selectedRoomGroups.clear();
+    this.firstSelectedRoomId = null;
+    this.selectedRoomCluster.clear();
+    this.cachedPolygonCorners = null;
+    
+    // Xóa preview shape
+    this._destroyPreviewShape();
 
     console.log('[RoomCluster] Merged room created:', {
       identifier: mergedRoom.identifier,
