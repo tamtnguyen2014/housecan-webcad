@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
+import Konva from 'konva';
 import {
   Copy,
   BringToFront,
@@ -1971,43 +1972,85 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
-  // Handle bring to front
   const handleBringToFront = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
-      console.warn('No room selected for bringing to front');
-      return;
+  const currentFloorPlan = floorPlanRef.current;
+  if (!selectedRoomId || !currentFloorPlan) {
+    console.warn('No room selected for bringing forward');
+    return;
+  }
+
+  // 1. Update logical order (swap in FloorPlan entities array)
+  const success = currentFloorPlan.bringForward(selectedRoomId);
+
+  if (success) {
+    // 2. Update visual order directly (don't wait for event)
+    const viewer = viewerRef.current;
+    const stage = viewer?.getStage();
+    const roomGroup = stage?.findOne(`#${selectedRoomId}`) as Konva.Group;
+    
+    if (roomGroup) {
+      roomGroup.moveUp();
+      roomGroup.getLayer()?.batchDraw();
+      console.log('[UI] Room visually moved up one layer');
+      
+      // Optional: Flash highlight
+      const roomShape = roomGroup.findOne('.room_shape') as Konva.Line;
+      if (roomShape) {
+        const originalStroke = roomShape.stroke();
+        const originalWidth = roomShape.strokeWidth();
+        
+        roomShape.stroke('#22c55e');
+        roomShape.strokeWidth(4);
+        
+        setTimeout(() => {
+          roomShape.stroke(originalStroke);
+          roomShape.strokeWidth(originalWidth);
+          roomGroup.getLayer()?.batchDraw();
+        }, 300);
+      }
     }
+  }
+};
 
-    const success = currentFloorPlan.bringtofont(selectedRoomId);
+const handleSendToBack = () => {
+  const currentFloorPlan = floorPlanRef.current;
+  if (!selectedRoomId || !currentFloorPlan) {
+    console.warn('No room selected for sending backward');
+    return;
+  }
 
-    if (success) {
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
+  // 1. Update logical order (swap in FloorPlan entities array)
+  const success = currentFloorPlan.sendBackward(selectedRoomId);
+
+  if (success) {
+    // 2. Update visual order directly
+    const viewer = viewerRef.current;
+    const stage = viewer?.getStage();
+    const roomGroup = stage?.findOne(`#${selectedRoomId}`) as Konva.Group;
+    
+    if (roomGroup) {
+      roomGroup.moveDown();
+      roomGroup.getLayer()?.batchDraw();
+      console.log('[UI] Room visually moved down one layer');
+      
+      // Optional: Flash highlight
+      const roomShape = roomGroup.findOne('.room_shape') as Konva.Line;
+      if (roomShape) {
+        const originalStroke = roomShape.stroke();
+        const originalWidth = roomShape.strokeWidth();
+        
+        roomShape.stroke('#f59e0b');
+        roomShape.strokeWidth(4);
+        
+        setTimeout(() => {
+          roomShape.stroke(originalStroke);
+          roomShape.strokeWidth(originalWidth);
+          roomGroup.getLayer()?.batchDraw();
+        }, 300);
+      }
     }
-  };
-
-  // Handle send to back
-  const handleSendToBack = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
-      console.warn('No room selected for sending to back');
-      return;
-    }
-
-    const success = currentFloorPlan.sendtoback(selectedRoomId);
-
-    if (success) {
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
-    }
-  };
+  }
+};
 
   // Handle delete room
   const handleDeleteRoom = () => {

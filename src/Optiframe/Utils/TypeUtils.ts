@@ -14,6 +14,7 @@ import { WallEntity } from "../Entity/WallEntity";
 import { BaseShapeData } from "../../FloorPlan/types/ShapeData";
 import { ShapeData } from "../../FloorPlan/types/ShapeData";
 import { ShapeType } from "../../FloorPlan/types/ShapeData";
+import { IEntity } from "../Interfaces/IEntity";
 
 // Import your types
 
@@ -83,7 +84,7 @@ export function convertItemToType(item: BaseItem): EntityType {
 
 // Re-export getLocalImageUrl from ImageUrlMapper for convenience
 
-export function convertEntityToJson(entity: BaseEntity): NewFormatItem | undefined {
+export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined {
     switch (entity.category) {
         case Category.ROOM: {
             const object = entity as RoomEntity;
