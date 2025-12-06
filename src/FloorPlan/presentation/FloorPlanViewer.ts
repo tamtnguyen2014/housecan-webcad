@@ -13,6 +13,7 @@ import { EventBus } from '../core/EventBus';
 import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
+import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
 import { FloorPlanData } from '../types';
 import {
   DrawMode,
@@ -1557,7 +1558,7 @@ export class FloorPlanViewer {
 
     // Emit event for React component
     this.eventBus.emit('shape-created', {
-      shape: shapeData,
+      shapeData: convertShapeDataToJson(shapeData),
       floorPlan: this.floorPlan,
     });
 

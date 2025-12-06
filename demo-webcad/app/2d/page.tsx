@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
-import { RoomData } from '../../../src/FloorPlan/types';
 import {
   Copy,
   BringToFront,
@@ -23,7 +22,7 @@ import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/types/Data';
+import { FurnitureData, NewFormatItem } from '../../../src/FloorPlan/types/Data';
 // End of Add 09/11/2025
 import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
 import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
@@ -58,6 +57,7 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
 import { RoomEntity } from '../../../src/Optiframe/Entity/RoomEntity';
+import { convertEntityToJson } from '../../../src/Optiframe/Utils/TypeUtils';
 
 
 const Page2D = () => {
@@ -216,7 +216,7 @@ const Page2D = () => {
       roomId: string; 
       roomName: string;
       roomsRemaining: number;
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       console.log("this is room deleted:",event)
       setSelectedRoomId(null);
@@ -226,7 +226,7 @@ const Page2D = () => {
       originalRoomId: string;
       newRoomId: string;
       newRoomName: string;
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       setSelectedRoomId(event.newRoomId);
     };
@@ -235,12 +235,12 @@ const Page2D = () => {
       roomId: string;
       roomName: string;
       action: string;
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       console.log('Room order changed:', event);
     };
     
-    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: RoomData }>) => {
+    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: NewFormatItem }>) => {
       
       payload.forEach(({ roomId, delta, roomData }) => {
         const room = floorPlanRef.current.getEntityByIdentifier(roomId) as RoomEntity;
@@ -259,7 +259,7 @@ const Page2D = () => {
       newPolygon: { x: number; y: number }[];
       newCenter: { x: number; y: number };
       newTransform: number[];
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       // Ngăn chặn xử lý nhiều lần cho cùng một room
       if (resizingRooms.current.has(payload.roomId)) {
@@ -318,9 +318,10 @@ const Page2D = () => {
     // Add by Long - Shape context menu handler
     const handleShapeContextMenu = (payload: { 
       shapeId: string; 
-      shapeData: any; 
+      shapeData: NewFormatItem; 
       top: number; 
-      left: number 
+      left: number;
+
     }) => {
       console.log('[SHAPE] Shape context menu:', {
         shapeId: payload.shapeId,
@@ -337,7 +338,7 @@ const Page2D = () => {
         shapeData: payload.shapeData,
       });
     };
-    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> }) => {
+    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> ;shapeData:NewFormatItem}) => {
       console.log('[SHAPE] Updating property:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan) return;
@@ -368,6 +369,7 @@ const Page2D = () => {
         width: number;
         height: number;
       };
+      shapeData:NewFormatItem
     }) => {
       console.log('[SHAPE] Shape transformed:', payload);
       const currentFloorPlan = floorPlanRef.current;
@@ -390,7 +392,7 @@ const Page2D = () => {
         console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
       }
     };
-    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number } }) => {
+    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number }, shapeData: NewFormatItem }) => {
       console.log('[SHAPE] Shape dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan) return;
@@ -470,6 +472,7 @@ const Page2D = () => {
       
       // Render based on result
       if (result.roomEntity) {
+        const jsonFormatData=convertEntityToJson(result.roomEntity);
         // Setup RoomHandler context (chỉ setup một lần nếu chưa có)
         const roomHandler = RoomHandler.getInstance();
         if (!roomHandler.isContextReady()) {
@@ -510,6 +513,7 @@ const Page2D = () => {
         // Select room
         setSelectedRoomId(result.roomEntity.identifier);
         console.log('[FLOW MỚI] Room selected:', result.roomEntity.identifier);
+        
       } 
       // FALLBACK: Flow cũ với rawRoomData
       else if (result.room) {
@@ -606,10 +610,10 @@ const Page2D = () => {
             
             // Entity đã được add vào StairHandler.entities khi tạo
             // Chỉ cần add vào floorPlan.entities (không duplicate)
-            // currentFloorPlan.addEntityFromPayload(
-            //   entity,
-            //   rawFacilityData
-            // );
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
             
             // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
             const stairHandler = StairHandler.getInstance();
@@ -831,7 +835,7 @@ const Page2D = () => {
     const handleFurnitureDragged = (payload: { id: string; x: number; y: number; door?: FurnitureData; roomId?: string | null ; rotation?: number; type?: string }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
-      
+      console.log("Furniture drag:", payload.door)
       // First, find the furniture item in furniture list to get its type
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
@@ -1263,7 +1267,7 @@ const Page2D = () => {
     };
     
     // [ADD] Show room context menu on right-click
-    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
+    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number ,roomData: NewFormatItem}) => {
       const roomEntities = floorPlanRef.current.getRoomEntities();
         const roomEntity = roomEntities.find((re) => re.identifier === payload.roomId);
         if (roomEntity) {
@@ -1313,12 +1317,12 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('structure-created', handleStructureCreated);
-    eventBus.on('facility-created', handleFacilityCreated);
+    eventBus.on('structure-created', handleStructureCreated);//TODO
+    eventBus.on('facility-created', handleFacilityCreated);//TODO
     // eventBus.on('furniture-created', handleFurnitureCreated);
-    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
-    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
-    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
+    eventBus.on('furniture-dragged', handleFurnitureDragged); //TODO
+    eventBus.on('furniture-resized', handleFurnitureResized); //TODO
+    eventBus.on('furniture-selected', handleFurnitureSelected); //TODO
     eventBus.on('selection-changed', handleSelectionChanged);
     
     // ✅ Listen for entity container detection (khi vẽ mới hoặc move facility)
@@ -1583,7 +1587,7 @@ const Page2D = () => {
       setSelectedElementType('door');
       setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
     };
-    eventBus.on('opening-context-menu', handleDoorContextMenu);
+    eventBus.on('opening-context-menu', handleDoorContextMenu);//TODO
     
     // [ADD] Show stair context menu on right-click
     const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
@@ -1596,7 +1600,7 @@ const Page2D = () => {
       setSelectedElementType('stair');
       setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
     };
-    eventBus.on('stair-context-menu', handleStairContextMenu);
+    eventBus.on('stair-context-menu', handleStairContextMenu);//TODO
     
     // [ADD] (lý do thay đổi: thêm context menu handler cho equipment - BIM/Pillar/Wall)
     // Chức năng: hiển thị context menu khi right-click vào equipment (bim, pillar, wall)
@@ -1623,7 +1627,7 @@ const Page2D = () => {
         equipmentType: payload.type,
       });
     };
-    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);
+    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate equipment - BIM/Pillar/Wall)
     // Chức năng: thêm equipment đã duplicate vào FloorPlan model
@@ -1650,7 +1654,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
+    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate stair)
     // Chức năng: thêm stair đã duplicate vào FloorPlan model
@@ -1671,7 +1675,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('stair-duplicated', handleStairDuplicated);
+    eventBus.on('stair-duplicated', handleStairDuplicated);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate opening/door)
     // Chức năng: thêm opening/door đã duplicate vào FloorPlan model
@@ -1724,7 +1728,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('opening-duplicated', handleOpeningDuplicated);
+    eventBus.on('opening-duplicated', handleOpeningDuplicated);//TODO
     // Add 09/11/2025
     const handleOpeningRotate = (payload: { openingId: string }) => {
       if (viewerRef.current) {
