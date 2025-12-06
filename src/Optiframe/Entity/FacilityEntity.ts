@@ -23,15 +23,27 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   width: number = 0;
   height: number = 0;
 
+  // ============================================================================
+  // Constructor & Initialization
+  // ============================================================================
+
   constructor() {
     super();
   }
+
+  // ============================================================================
+  // Entity Setup
+  // ============================================================================
 
   setEntityByItem(item: FacilityItem) {
     super.setEntityByItem(item);
     this.width = item.width;
     this.height = item.height;
   }
+
+  // ============================================================================
+  // Rendering
+  // ============================================================================
 
   /**
    * Create Konva.Group cho facility entity
@@ -46,11 +58,6 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     // Không cần update position vì position đã được update khi drag (trong dragend handler)
     // Nếu position thay đổi từ bên ngoài, sẽ tạo group mới
     if (this.group && this.group.getParent()) {
-      console.log('[FACILITY] FacilityEntity createGroup: reused existing group:', {
-        identifier: this.identifier,
-        center: this.center,
-        groupPosition: { x: this.group.x(), y: this.group.y() }
-      });
       return this.group;
     }
 
@@ -70,11 +77,6 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     });
 
     this.group = group;
-    console.log('[FACILITY] FacilityEntity createGroup: created new group:', {
-      identifier: this.identifier,
-      center: this.center,
-      groupPosition: { x: group.x(), y: group.y() }
-    });
     return this.group;
   }
 

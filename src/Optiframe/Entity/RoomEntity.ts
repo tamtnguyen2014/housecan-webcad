@@ -44,9 +44,19 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   story: string = '';
   scale: number = 100;
   isScanData: boolean = false;
+
+  // ============================================================================
+  // Constructor & Initialization
+  // ============================================================================
+
   constructor() {
     super();
   }
+
+  // ============================================================================
+  // Entity Setup
+  // ============================================================================
+
   setEntityByItem(item: RoomItem):void;
   setEntityByItem(item: NewFormatItem):void;
   setEntityByItem(item: RoomItem | NewFormatItem) {
@@ -137,6 +147,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
     
   }
+
   /**
    * Set polygon và tính toán các properties liên quan
    * @param polygon - Array of Point2D
@@ -197,6 +208,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Tạo external walls từ polygon
     this.addExternalWalls();
   }
+
+  // ============================================================================
+  // Polygon & Geometry
+  // ============================================================================
+
   getAreaSquareMeters():number{
     return this.areaSquareMeters;
   }
@@ -279,6 +295,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     
     return worldPoints;
   }
+
+  // ============================================================================
+  // Rendering
+  // ============================================================================
+
   /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
@@ -389,6 +410,21 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // RoomHandler sẽ setup handlers khi render để đảm bảo transformer được hiển thị
     // this.setupEventHandlers(this.group, EventBus.getInstance());
   }
+
+  /**
+   * Create label text
+   */
+  private createLabelText(area: number): string {
+    const lines = [this.name || 'Room'];
+    if (area > 0) {
+      lines.push(`${area.toFixed(2)} m²`);
+    }
+    return lines.join('\n');
+  }
+
+  // ============================================================================
+  // Walls
+  // ============================================================================
 
   /**
    * Draw room walls
@@ -530,16 +566,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.center = center;
       this.entities.add(wallEntity);
     }
-  }
-  /**
-   * Create label text
-   */
-  private createLabelText(area: number): string {
-    const lines = [this.name || 'Room'];
-    if (area > 0) {
-      lines.push(`${area.toFixed(2)} m²`);
-    }
-    return lines.join('\n');
   }
 
 }

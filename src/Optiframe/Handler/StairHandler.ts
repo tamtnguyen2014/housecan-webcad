@@ -14,12 +14,17 @@ import * as THREE from 'three';
  * Singleton pattern - chỉ có 1 instance duy nhất
  */
 export class StairHandler extends EntityHandler<StairEntity> {
-  // ========== SINGLETON PATTERN ==========
   private static instance: StairHandler | null = null;
-
-  // ========== SELECTION & TRANSFORMER ==========
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
+
+  private constructor() {
+    super();
+  }
+
+  // ============================================================================
+  // Singleton & Instance Management
+  // ============================================================================
 
   /**
    * Get singleton instance của StairHandler
@@ -42,14 +47,9 @@ export class StairHandler extends EntityHandler<StairEntity> {
     }
   }
 
-  /**
-   * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
-   */
-  private constructor() {
-    super();
-  }
-
-  // ========== STAIR-SPECIFIC METHODS ==========
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
 
   createFromJson(rawData: any, rotation: number): StairEntity {
     const stairEntity = new StairEntity();
@@ -101,6 +101,10 @@ export class StairHandler extends EntityHandler<StairEntity> {
     }, 0);
   }
 
+  // ============================================================================
+  // Room Interaction Events
+  // ============================================================================
+
   /**
    * Setup event handlers cho stair group
    * Note: EntityHandler đã attach dragmove và dragend cho containment detection
@@ -146,10 +150,7 @@ export class StairHandler extends EntityHandler<StairEntity> {
     });
   }
 
-  /**
-   * Handle click event
-   */
-  public handleClick(
+  private handleClick(
     e: Konva.KonvaEventObject<MouseEvent>,
     stair: StairEntity
   ): void {
@@ -157,13 +158,6 @@ export class StairHandler extends EntityHandler<StairEntity> {
 
     const { identifier } = stair;
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
-
-    console.log('[STAIR HANDLER] handleClick called:', {
-      identifier,
-      isCtrlPressed,
-      currentSelectedIds: Array.from(this.selectedIds),
-      hasGroup: !!stair.group
-    });
 
     if (!isCtrlPressed) {
       if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
@@ -173,23 +167,18 @@ export class StairHandler extends EntityHandler<StairEntity> {
     if (this.selectedIds.has(identifier)) {
       this.selectedIds.delete(identifier);
       this.eventBus?.emit('stair-deselected', { stairId: identifier });
-      console.log('[STAIR HANDLER] Stair deselected');
     } else {
       this.selectedIds.add(identifier);
       // Convert StairEntity to RawOpening-like format for compatibility
       const stairData = this.convertEntityToRawData(stair);
       this.eventBus?.emit('stair-selected', { stairId: identifier, stairData: stairData });
-      console.log('[STAIR HANDLER] Stair selected, updating transformer');
     }
     
     // Update transformer
     this._updateTransformer();
   }
 
-  /**
-   * Handle drag start
-   */
-  public handleDragStart(
+  private handleDragStart(
     e: Konva.KonvaEventObject<DragEvent>,
     stair: StairEntity
   ): void {
@@ -197,10 +186,7 @@ export class StairHandler extends EntityHandler<StairEntity> {
     stairGroup.setAttr('startPos', { x: stairGroup.x(), y: stairGroup.y() });
   }
 
-  /**
-   * Handle drag move - stair không snap to wall, chỉ drag tự do
-   */
-  public handleDragMove(
+  private handleDragMove(
     e: Konva.KonvaEventObject<DragEvent>,
     stair: StairEntity
   ): void {
@@ -208,10 +194,7 @@ export class StairHandler extends EntityHandler<StairEntity> {
     // EntityHandler đã xử lý containment detection
   }
 
-  /**
-   * Handle drag end - update position (không snap to wall)
-   */
-  public handleDragEnd(
+  private handleDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
     stair: StairEntity
   ): void {
@@ -225,8 +208,6 @@ export class StairHandler extends EntityHandler<StairEntity> {
     const newX = stairGroup.x();
     const newY = stairGroup.y();
     const newRotation = stairGroup.rotation();
-
-    console.log('[STAIR] Stair dragged to new position:', { x: newX, y: newY });
 
     // Update entity position
     stairEntity.center = { x: newX, y: newY };
@@ -284,6 +265,10 @@ export class StairHandler extends EntityHandler<StairEntity> {
     });
   }
 
+  // ============================================================================
+  // Selection & Transformer
+  // ============================================================================
+
   /**
    * Clear all selections
    */
@@ -331,12 +316,6 @@ export class StairHandler extends EntityHandler<StairEntity> {
       }
 
       if (stairGroup) {
-        console.log('[STAIR TRANSFORMER] Found stair group:', {
-          id: stairGroup.id(),
-          name: stairGroup.name(),
-          children: stairGroup.getChildren().map(c => ({ type: c.className, name: c.name(), id: c.id() }))
-        });
-
         // Tìm rect hoặc image trong stair group
         // addFacilityGroup tạo image với name: 'facility-image'
         let targetNode: Konva.Rect | Konva.Image | null = null;
@@ -354,12 +333,6 @@ export class StairHandler extends EntityHandler<StairEntity> {
             targetNode = found as Konva.Rect | Konva.Image;
           }
         }
-
-        console.log('[STAIR TRANSFORMER] Target node found:', {
-          hasTargetNode: !!targetNode,
-          targetNodeType: targetNode?.className,
-          targetNodeName: targetNode?.name()
-        });
 
         if (targetNode) {
           this.transformer = new Konva.Transformer({
@@ -423,27 +396,14 @@ export class StairHandler extends EntityHandler<StairEntity> {
             this.transformer.forceUpdate();
             this.transformer.moveToTop();
             layer.batchDraw();
-            console.log('[STAIR TRANSFORMER] Transformer added to layer successfully', {
-              layerName: layer.name(),
-              transformerNodes: this.transformer.nodes().length
-            });
           } else {
-            console.warn('[STAIR TRANSFORMER] Layer not found, cannot add transformer', {
-              hasKonvaLayer: !!this.konvaLayer,
-              hasKonvaGroup: !!this.konvaGroup,
-              konvaGroupLayer: !!this.konvaGroup?.getLayer()
-            });
+            console.warn('[STAIR TRANSFORMER] Layer not found, cannot add transformer');
           }
         } else {
           console.warn('[STAIR TRANSFORMER] Target node not found in stair group');
         }
       } else {
-        console.warn('[STAIR TRANSFORMER] Stair group not found:', {
-          stairId,
-          identifier: stairExists.identifier,
-          id: stairExists.id,
-          konvaGroupChildren: this.konvaGroup?.getChildren().length || 0
-        });
+        console.warn('[STAIR TRANSFORMER] Stair group not found');
       }
     }
 
@@ -460,6 +420,10 @@ export class StairHandler extends EntityHandler<StairEntity> {
       this.transformer = null;
     }
   }
+
+  // ============================================================================
+  // Helper Methods
+  // ============================================================================
 
   /**
    * Handle context menu
@@ -487,7 +451,6 @@ export class StairHandler extends EntityHandler<StairEntity> {
       left: mousePos.x,
     });
   }
-
 
   /**
    * Convert StairEntity to RawOpening-like format for compatibility

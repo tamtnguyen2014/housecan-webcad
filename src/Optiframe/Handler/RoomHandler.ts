@@ -49,7 +49,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private selectedRoomCluster: Set<string> = new Set();
   private floorPlan: any = null;
   private selectedRoomGroups: Map<string, Konva.Group> = new Map();
-  public selectedRooms: Map<string, RoomEntity> = new Map();
+  private selectedRooms: Map<string, RoomEntity> = new Map();
   private firstSelectedRoomId: string | null = null;
   private cachedPolygonCorners: Point2D[] | null = null;
   private previewShape: Konva.Line | null = null;
@@ -59,6 +59,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private constructor() {
     super();
   }
+
+  // ============================================================================
+  // Singleton & Instance Management
+  // ============================================================================
+
+  // (getInstance, resetInstance, constructor đã được định nghĩa ở trên)
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
 
   setRenderingContext(
     eventBus: EventBus,
@@ -118,6 +128,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
+
   createFromJson(rawData: any, rotation: number): RoomEntity {
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(rawData);
@@ -160,6 +174,31 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.destroyTransformer();
   }
 
+  addEntity(roomEntity: RoomEntity): void {
+    this.entities.add(roomEntity);
+  }
+
+  /**
+   * Tạo RoomEntity từ polygon khi vẽ
+   */
+  createFromPolygon(polygon: Point2D[], item: BaseItem): RoomEntity {
+    if (item.category !== Category.ROOM) {
+      throw new Error('Item must be a RoomItem');
+    }
+
+    const roomItem = item as RoomItem;
+    const roomEntity = new RoomEntity();
+    roomEntity.setEntityByItem(roomItem);
+    roomEntity.setPolygon(polygon);
+
+    this.entities.add(roomEntity);
+    return roomEntity;
+  }
+
+  // ============================================================================
+  // Room Containment
+  // ============================================================================
+
   /**
    * Tìm room entity chứa một point
    */
@@ -195,87 +234,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return null;
   }
 
-  addEntity(roomEntity: RoomEntity): void {
-    this.entities.add(roomEntity);
-  }
-
-  /**
-   * Tạo RoomEntity từ polygon khi vẽ
-   */
-  createFromPolygon(polygon: Point2D[], item: BaseItem): RoomEntity {
-    if (item.category !== Category.ROOM) {
-      throw new Error('Item must be a RoomItem');
-    }
-
-    const roomItem = item as RoomItem;
-    const roomEntity = new RoomEntity();
-    roomEntity.setEntityByItem(roomItem);
-    roomEntity.setPolygon(polygon);
-
-    this.entities.add(roomEntity);
-    return roomEntity;
-  }
-
-  private getRoomColor(room: RoomEntity): string {
-    return room.backgroundColor || ROOM_COLOR_ACTIVE;
-  }
-
-  private setupRoomEventHandlers(
-    containerGroup: Konva.Group,
-    room: RoomEntity
-  ): void {
-    containerGroup.off('click');
-    containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleRoomClick(e, room);
-    });
-
-    containerGroup.off('dragstart');
-    containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleRoomDragStart(e, room);
-    });
-
-    containerGroup.off('dragmove');
-    containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleRoomDragMove(e);
-    });
-
-    containerGroup.off('dragend');
-    containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleRoomDragEnd(e, room);
-    });
-
-    containerGroup.off('contextmenu');
-    containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleRoomContextMenu(e, room);
-    });
-  }
-
-  private handleRoomClick(
-    e: Konva.KonvaEventObject<MouseEvent>,
-    room: RoomEntity
-  ): void {
-    e.cancelBubble = true;
-    
-    if (this.roomClusterMode) {
-      this._handleRoomClusterClick(room);
-      return;
-    }
-    
-    if (this.selectedRoomId === room.identifier) {
-      this.selectedRoomId = null;
-      this.destroyTransformer();
-      this.clearRotationControl(room.identifier);
-    } else {
-      this.selectedRoomId = room.identifier;
-      this.clearRotationControl(room.identifier);
-      this.updateTransformer(room);
-    }
-    
-    this.eventBus?.emit('room-clicked', {
-      roomId: room.identifier,
-      room: room
-    });
-  }
+  // ============================================================================
+  // Room Selection & Transformer
+  // ============================================================================
 
   private clearRotationControl(roomId: string): void {
     if (this.konvaLayer) {
@@ -366,6 +327,67 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
+  // ============================================================================
+  // Room Interaction Events
+  // ============================================================================
+
+  private setupRoomEventHandlers(
+    containerGroup: Konva.Group,
+    room: RoomEntity
+  ): void {
+    containerGroup.off('click');
+    containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleRoomClick(e, room);
+    });
+
+    containerGroup.off('dragstart');
+    containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragStart(e, room);
+    });
+
+    containerGroup.off('dragmove');
+    containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragMove(e);
+    });
+
+    containerGroup.off('dragend');
+    containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleRoomDragEnd(e, room);
+    });
+
+    containerGroup.off('contextmenu');
+    containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+      this.handleRoomContextMenu(e, room);
+    });
+  }
+
+  private handleRoomClick(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    room: RoomEntity
+  ): void {
+    e.cancelBubble = true;
+    
+    if (this.roomClusterMode) {
+      this._handleRoomClusterClick(room);
+      return;
+    }
+    
+    if (this.selectedRoomId === room.identifier) {
+      this.selectedRoomId = null;
+      this.destroyTransformer();
+      this.clearRotationControl(room.identifier);
+    } else {
+      this.selectedRoomId = room.identifier;
+      this.clearRotationControl(room.identifier);
+      this.updateTransformer(room);
+    }
+    
+    this.eventBus?.emit('room-clicked', {
+      roomId: room.identifier,
+      room: room
+    });
+  }
+
   private handleRoomDragStart(
     e: Konva.KonvaEventObject<DragEvent>,
     room: RoomEntity
@@ -432,6 +454,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       left: e.evt.clientX
     });
   }
+
+  // ============================================================================
+  // Room Transform & Resize
+  // ============================================================================
 
   /**
    * Handle room transform end (resize and rotation)
@@ -634,12 +660,20 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     };
   }
 
+  // ============================================================================
+  // Floor Plan Integration
+  // ============================================================================
+
   /**
    * Set FloorPlan reference
    */
   public setFloorPlan(floorPlan: FloorPlan | null): void {
     this.floorPlan = floorPlan;
   }
+
+  // ============================================================================
+  // Room Cluster Mode
+  // ============================================================================
 
   /**
    * Enable/disable chế độ chọn cụm phòng
@@ -1024,5 +1058,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     return mergedRoom;
   }
+
+  // ============================================================================
+  // Helper Methods
+  // ============================================================================
 
 }

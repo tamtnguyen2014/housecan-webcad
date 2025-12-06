@@ -10,13 +10,25 @@ import { Point2D } from "../Utils/MathUtils";
  * - Preview group được tạo trực tiếp từ createGroup (không qua entity)
  */
 export class FittingEntity extends FacilityEntity implements IFitting {
+  // ============================================================================
+  // Constructor & Initialization
+  // ============================================================================
+
   constructor() {
     super();
   }
 
+  // ============================================================================
+  // Entity Setup
+  // ============================================================================
+
   setEntityByItem(item: FittingItem) {
     super.setEntityByItem(item);
   }
+
+  // ============================================================================
+  // Position Management
+  // ============================================================================
 
   /**
    * Set vị trí cho entity (chỉ dùng khi tạo entity thật từ click)

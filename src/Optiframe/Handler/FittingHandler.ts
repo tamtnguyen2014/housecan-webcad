@@ -14,15 +14,18 @@ import * as THREE from 'three';
  * Singleton pattern - chỉ có 1 instance duy nhất
  */
 export class FittingHandler extends EntityHandler<FittingEntity> {
-  // ========== SINGLETON PATTERN ==========
   private static instance: FittingHandler | null = null;
-
-  // ========== SELECTION & TRANSFORMER ==========
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
-  
-  // ========== SNAP CONFIG ==========
   private snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
+
+  private constructor() {
+    super();
+  }
+
+  // ============================================================================
+  // Singleton & Instance Management
+  // ============================================================================
 
   /**
    * Get singleton instance của FittingHandler
@@ -45,14 +48,9 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     }
   }
 
-  /**
-   * Private constructor để đảm bảo chỉ có thể tạo instance qua getInstance()
-   */
-  private constructor() {
-    super();
-  }
-
-  // ========== FITTING-SPECIFIC METHODS ==========
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
 
   createFromJson(rawData: any, rotation: number): FittingEntity {
     const fittingEntity = new FittingEntity();
@@ -76,6 +74,10 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
       }
     }, 0);
   }
+
+  // ============================================================================
+  // Room Interaction Events
+  // ============================================================================
 
   /**
    * Setup event handlers cho fitting group
@@ -116,10 +118,7 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     });
   }
 
-  /**
-   * Handle click event
-   */
-  public handleClick(
+  private handleClick(
     e: Konva.KonvaEventObject<MouseEvent>,
     fitting: FittingEntity
   ): void {
@@ -147,10 +146,7 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     this._updateTransformer();
   }
 
-  /**
-   * Handle drag start
-   */
-  public handleDragStart(
+  private handleDragStart(
     e: Konva.KonvaEventObject<DragEvent>,
     fitting: FittingEntity
   ): void {
@@ -158,10 +154,7 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     fittingGroup.setAttr('startPos', { x: fittingGroup.x(), y: fittingGroup.y() });
   }
 
-  /**
-   * Handle drag move - snap to wall
-   */
-  public handleDragMove(
+  private handleDragMove(
     e: Konva.KonvaEventObject<DragEvent>,
     fitting: FittingEntity
   ): void {
@@ -190,10 +183,7 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     }
   }
 
-  /**
-   * Handle drag end - snap to wall và update position
-   */
-  public handleDragEnd(
+  private handleDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
     fitting: FittingEntity
   ): void {
@@ -207,8 +197,6 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     let newX = fittingGroup.x();
     let newY = fittingGroup.y();
     let newRotation = fittingGroup.rotation();
-
-    console.log('[FITTING] Fitting dragged to new position:', { x: newX, y: newY });
 
     // Snap về wall gần nhất nếu có parentIdentifier (room)
     if (fittingEntity.parentIdentifier) {
@@ -283,6 +271,10 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
       roomId: nextContainerId || null,
     });
   }
+
+  // ============================================================================
+  // Selection & Transformer
+  // ============================================================================
 
   /**
    * Clear all selections
@@ -438,32 +430,9 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     }
   }
 
-  /**
-   * Handle context menu
-   */
-  private handleFittingContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
-    fitting: FittingEntity
-  ): void {
-    e.evt.preventDefault();
-    e.cancelBubble = true;
-
-    const stage = this.konvaGroup?.getStage();
-    if (!stage) return;
-
-    const containerRect = stage.container().getBoundingClientRect();
-    const mousePos = {
-      x: e.evt.clientX - containerRect.left,
-      y: e.evt.clientY - containerRect.top,
-    };
-
-    this.eventBus?.emit('fitting-context-menu', {
-      fittingId: fitting.identifier || fitting.id,
-      fittingData: this.convertEntityToRawData(fitting),
-      top: mousePos.y,
-      left: mousePos.x,
-    });
-  }
+  // ============================================================================
+  // Snap to Wall
+  // ============================================================================
 
   /**
    * Tìm điểm snap gần nhất trên wall
@@ -548,6 +517,37 @@ export class FittingHandler extends EntityHandler<FittingEntity> {
     }
 
     return snapPoint;
+  }
+
+  // ============================================================================
+  // Helper Methods
+  // ============================================================================
+
+  /**
+   * Handle context menu
+   */
+  private handleFittingContextMenu(
+    e: Konva.KonvaEventObject<PointerEvent>,
+    fitting: FittingEntity
+  ): void {
+    e.evt.preventDefault();
+    e.cancelBubble = true;
+
+    const stage = this.konvaGroup?.getStage();
+    if (!stage) return;
+
+    const containerRect = stage.container().getBoundingClientRect();
+    const mousePos = {
+      x: e.evt.clientX - containerRect.left,
+      y: e.evt.clientY - containerRect.top,
+    };
+
+    this.eventBus?.emit('fitting-context-menu', {
+      fittingId: fitting.identifier || fitting.id,
+      fittingData: this.convertEntityToRawData(fitting),
+      top: mousePos.y,
+      left: mousePos.x,
+    });
   }
 
   /**

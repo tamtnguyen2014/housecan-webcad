@@ -21,7 +21,11 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
   private containmentState: Map<string, string | null> = new Map();
-  
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
   /**
    * Set rendering context
    */
@@ -48,6 +52,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       this.scale > 0
     );
   }
+
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
 
   addEntity(entity: TEntity): void {
     this.entities.add(entity);
@@ -159,24 +167,16 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     return true;
   }
 
+  // ============================================================================
+  // Rendering
+  // ============================================================================
+
   /**
    * Render entity lên Konva
    */
   render(entity: TEntity): void {
-    console.log(`[EntityHandler] render() called for entity:`, {
-      identifier: entity.identifier,
-      name: entity.name,
-      category: entity.category,
-      isContextReady: this.isContextReady(),
-      isValid: this.validate(entity),
-      scale: this.scale
-    });
-
     if (!this.isContextReady() || !this.validate(entity)) {
-      console.warn(`[EntityHandler] Cannot render entity: context not ready or invalid entity`, {
-        isContextReady: this.isContextReady(),
-        isValid: this.validate(entity)
-      });
+      console.warn(`[EntityHandler] Cannot render entity: context not ready or invalid entity`);
       return;
     }
 
@@ -187,26 +187,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
-        console.log(`[EntityHandler] Entity group added to konvaGroup:`, this.konvaGroup);
-      } else {
-        console.log(`[EntityHandler] Entity group already in konvaGroup, content updated`);
       }
       
       this.attachContainmentHandlers(entityGroup, entity);
       
       setTimeout(() => {
-        console.log('[🔄 EntityHandler] Detecting containment for newly created entity:', {
-          entityId: entity.identifier,
-          entityName: entity.name,
-          entityCategory: entity.category,
-        });
         this.detectEntityContainment(entityGroup, entity);
       }, 0);
       
       this.konvaLayer?.batchDraw();
-      console.log('Konva layer: ', this.konvaLayer);
     } else {
-      console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier, entityGroup);
+      console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
     }
   }
 
@@ -214,38 +205,14 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Render tất cả entities
    */
   renderAll(entities?: TEntity[]): void {
-    console.log(`[EntityHandler] renderAll called`, {
-      isContextReady: this.isContextReady(),
-      entitiesCount: this.entities.items.length,
-      hasEntitiesParam: !!entities,
-      entitiesParamCount: entities?.length || 0
-    });
-
     if (!this.isContextReady()) {
-      console.warn(`[EntityHandler] Cannot render: context not ready`, {
-        hasEventBus: !!this.eventBus,
-        hasKonvaGroup: !!this.konvaGroup,
-        hasKonvaLayer: !!this.konvaLayer,
-        scale: this.scale
-      });
+      console.warn(`[EntityHandler] Cannot render: context not ready`);
       return;
     }
 
     const entitiesToRender = entities || this.entities.items;
-    console.log('Entities to render: ', entitiesToRender);
-    console.log(`[EntityHandler] Rendering ${entitiesToRender.length} entities`);
     entitiesToRender.forEach((entity: TEntity) => {
-      const entityCenter = (entity as any).center;
-      console.log(`[EntityHandler] Rendering entity:`, {
-        identifier: entity.identifier,
-        name: entity.name,
-        category: entity.category,
-        center: entityCenter,
-        isValid: this.validate(entity)
-      });
-      
       if (this.validate(entity)) {
-        console.log('[EntityHandler] Rendering entity:', entity.identifier, 'at position:', entityCenter);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
@@ -253,13 +220,16 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     });
 
     this.konvaLayer?.batchDraw();
-    console.log(`[EntityHandler] renderAll completed`, this.konvaLayer);
   }
 
   clear(): void {
     this.entities.clear();
     this.containmentState.clear();
   }
+
+  // ============================================================================
+  // Room Containment Detection
+  // ============================================================================
 
   /**
    * Gắn event handlers để detect room containment khi drag entity
@@ -273,21 +243,14 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     entityGroup.on('dragmove', () => {
-      console.log('[🔄 EntityHandler] Drag move detected, checking containment...');
       this.detectEntityContainment(entityGroup, entity);
     });
 
     entityGroup.on('dragend', () => {
-      console.log('[🔄 EntityHandler] Drag end detected, updating position and checking containment...');
-      
       const newPosition = this.getEntityStagePosition(entityGroup, entity);
       
       if (entity && 'center' in entity) {
         (entity as any).center = { x: newPosition.x, y: newPosition.y };
-        console.log('[✅ EntityHandler] Updated entity center after drag:', {
-          entityId: entity.identifier,
-          newCenter: newPosition,
-        });
       }
       
       this.detectEntityContainment(entityGroup, entity);
@@ -345,23 +308,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         position: { x: position.x, y: position.y },
         container: roomMetadata,
       });
-      
-      console.log('[📤 EntityHandler] Emitted entity-container-detected event with room metadata:', {
-        entityId: entity.identifier,
-        entityName: entity.name,
-        roomMetadata,
-      });
     }
-
-    console.log('[✅ EntityHandler] Containment detected:', {
-      entityId: entity.identifier,
-      entityName: entity.name,
-      entityCategory: entity.category,
-      position: { x: position.x, y: position.y },
-      containerId: nextContainerId,
-      containerName: roomEntity?.name,
-      previousContainerId,
-    });
   }
 
   /**
@@ -410,6 +357,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       imagePath: roomEntity.imagePath,
     };
   }
+
+  // ============================================================================
+  // Abstract Methods
+  // ============================================================================
 
   /**
    * Tạo entity từ JSON data (khi load từ file)

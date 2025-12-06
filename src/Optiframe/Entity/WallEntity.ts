@@ -27,11 +27,19 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     nodeRadius: number = 5;
     scale: number = 100;
     height: number = 0;
+
+    // ============================================================================
+    // Constructor & Initialization
+    // ============================================================================
+
     constructor() {
         super();
     }
 
-    
+    // ============================================================================
+    // Wall Setup
+    // ============================================================================
+
     setWall(wallType: WallType, color: string, length?: number, thickness?: number, nodeRadius?: number) {
         this.wallType = wallType;
         this.color = color;
@@ -40,6 +48,10 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         this.nodeRadius = nodeRadius || this.nodeRadius;
         this.calculateTwoWallEnds();
     }
+
+    // ============================================================================
+    // Rendering
+    // ============================================================================
 
     render(scale: number): Konva.Group | null {        
         if (this.wallType === WallType.INTERNAL) {
@@ -59,8 +71,6 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
           scaleY: -this.scale,
         });
         // Create wall line (horizontal by default)
-        console.log('Wall points: ', [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y]);
-
         const wallLine = new Konva.Line({
           points: [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y],
           stroke: WALL_COLOR,
@@ -99,8 +109,12 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         this.group.add(endNode)
     }
 
-      /**
-   * Tính toán tọa độ hai đầu mút của tường
+    // ============================================================================
+    // Geometry Calculation
+    // ============================================================================
+
+    /**
+     * Tính toán tọa độ hai đầu mút của tường
    * @param {number} posX - Vị trí X trung tâm
    * @param {number} posY - Vị trí Y trung tâm
    * @param {number} width - Chiều dài tường
