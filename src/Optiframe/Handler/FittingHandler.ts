@@ -153,11 +153,11 @@ export class FittingHandler extends FacilityHandler {
       rectCenterWorldY = currentGroupY + rotatedY * groupScaleY;
     }
     
-    console.log('[FITTING] handleDragMove:', {
-      groupPos: { x: currentGroupX, y: currentGroupY },
-      rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY },
-      hasRect: !!rect
-    });
+    // console.log('[FITTING] handleDragMove:', {
+    //   groupPos: { x: currentGroupX, y: currentGroupY },
+    //   rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY },
+    //   hasRect: !!rect
+    // });
     
     // Tìm wall gần nhất để snap - sử dụng rect center thay vì group center
     const snapPoint = this.findNearestWallSnapPoint(
@@ -247,10 +247,10 @@ export class FittingHandler extends FacilityHandler {
       rectCenterWorldY = newGroupY + rotatedY * groupScaleY;
     }
 
-    console.log('[FITTING] Fitting dragged to new position:', { 
-      groupPos: { x: newGroupX, y: newGroupY },
-      rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY }
-    });
+    // console.log('[FITTING] Fitting dragged to new position:', { 
+    //   groupPos: { x: newGroupX, y: newGroupY },
+    //   rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY }
+    // });
 
     // Snap về wall gần nhất nếu có parentIdentifier (room)
     if (fittingEntity.parentIdentifier && rect) {

@@ -502,19 +502,44 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
 
       const roomPolygon = roomEntity.polygon;
-      const roomTransform = roomEntity.transform;
+      
+      // Ưu tiên lấy transform từ Konva group (transform mới nhất từ drag event)
+      // Nếu không có group, fallback về roomEntity.transform
+      let roomTransform = roomEntity.transform;
+      
+      if (roomEntity.group) {
+        // Lấy transform từ Konva group - đây là transform mới nhất khi room move
+        const roomGroup = roomEntity.group as Konva.Group;
+        const groupPos = roomGroup.position();
+        const groupRotation = roomGroup.rotation();
+        
+        // Tạo transform matrix từ Konva group transform
+        // Sử dụng cùng cách tạo transform như trong RoomHandler để đảm bảo nhất quán
+        const newTransform = new THREE.Matrix4();
+        newTransform.makeRotationY((groupRotation * Math.PI) / 180);
+        newTransform.setPosition(groupPos.x, 0, -groupPos.y);
+        roomTransform = newTransform;
+      }
+      
+      // Extract transform data từ transform matrix
       const transformData = MathUtils.extractTransformData(
         roomTransform.toArray ? roomTransform.toArray() : roomTransform
       );
 
+      // Transform polygon từ local coordinate sang world coordinate
+      // Polygon là local coordinate (không đổi), transform là world coordinate transform (thay đổi khi room move)
       const transformedPolygon = roomPolygon.map((p: Point2D) => {
         const radians = (transformData.rotation * Math.PI) / 180;
         const cos = Math.cos(radians);
         const sin = Math.sin(radians);
 
+        // Rotate point trong local coordinate
         const rotatedX = p.x * cos - p.y * sin;
         const rotatedY = p.x * sin + p.y * cos;
 
+        // Translate sang world coordinate
+        // Lưu ý: world coordinate có trục ngang là y, trục dọc là x
+        // transformData.posX là x (trục dọc), transformData.posZ là y (trục ngang) nhưng đã được negate trong transform
         return {
           x: rotatedX + transformData.posX,
           y: rotatedY + transformData.posZ,
