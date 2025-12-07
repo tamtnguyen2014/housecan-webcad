@@ -598,13 +598,23 @@ export class MathUtils {
   }
 
   /**
-   * Merge 2 polygon bằng Polygon Union (sử dụng clipper-lib)
-   * Logic: Sử dụng clipper-lib để thực hiện union của 2 polygon, giữ nguyên hình dạng (kể cả concave)
-   * Nếu 2 polygon có khoảng cách trong threshold, sẽ tạo buffer để merge chúng
+   * Merge 2 polygon bằng Clipper Union với xử lý đặc biệt để đảm bảo merge đúng
+   * 
+   * VẤN ĐỀ: Clipper Union có thể không merge được khi:
+   * - Polygons có orientation sai (clockwise vs counterclockwise)
+   * - Polygons chỉ chạm nhau (adjacent) mà không overlap
+   * - Polygons có duplicate points hoặc self-intersections
+   * 
+   * GIẢI PHÁP:
+   * 1. Đảm bảo orientation đúng (outer polygon phải cùng hướng)
+   * 2. Normalize polygon (loại bỏ duplicate points)
+   * 3. Tạo buffer nhỏ để đảm bảo overlap
+   * 4. Kiểm tra kết quả và fallback nếu cần
+   * 
    * @param poly1 Polygon thứ nhất (list Point2D)
    * @param poly2 Polygon thứ hai (list Point2D)
-   * @param threshold Khoảng cách tối đa để merge 2 polygon (meters) - dùng để tạo buffer nếu cần
-   * @returns Polygon đã merge (Point2D[]) - outer boundary của union polygon
+   * @param threshold Khoảng cách tối đa để merge 2 polygon (meters) - dùng để tạo buffer
+   * @returns Polygon đã merge (Point2D[]) - union result hoặc fallback
    */
   static mergePolygons(poly1: Point2D[], poly2: Point2D[], threshold: number): Point2D[] {
     // Kiểm tra input hợp lệ
@@ -615,114 +625,204 @@ export class MathUtils {
     if (threshold < 0) {
       return [];
     }
-    console.log('mergePolygons', poly1, poly2, threshold);
-    // Import clipper-lib
-    const ClipperLib = require('clipper-lib');
 
-    // Clipper sử dụng integer coordinates, scale lên để có độ chính xác cao
+    const ClipperLib = require('clipper-lib');
     const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
     const thresholdScaled = Math.round(threshold * CLIPPER_SCALE);
 
     try {
-      // Convert Point2D[] sang format clipper (IntPoint[])
-      const clipperPoly1 = poly1.map(p => ({
+      // Helper: Tính diện tích polygon (dùng để xác định orientation)
+      const calculateArea = (points: Point2D[]): number => {
+        if (points.length < 3) return 0;
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+          const j = (i + 1) % points.length;
+          area += points[i].x * points[j].y;
+          area -= points[j].x * points[i].y;
+        }
+        return area / 2; // Không abs để biết direction
+      };
+
+      // Helper: Đảo ngược polygon nếu cần (đảm bảo cùng orientation)
+      const normalizeOrientation = (points: Point2D[], targetClockwise: boolean): Point2D[] => {
+        const area = calculateArea(points);
+        const isClockwise = area < 0;
+        if (isClockwise !== targetClockwise) {
+          return [...points].reverse();
+        }
+        return [...points];
+      };
+
+      // Helper: Loại bỏ duplicate points
+      const removeDuplicates = (points: Point2D[], tolerance: number = 0.01): Point2D[] => {
+        const result: Point2D[] = [];
+        for (let i = 0; i < points.length; i++) {
+          const current = points[i];
+          const next = points[(i + 1) % points.length];
+          const dx = Math.abs(current.x - next.x);
+          const dy = Math.abs(current.y - next.y);
+          
+          // Chỉ thêm điểm nếu không trùng với điểm tiếp theo
+          if (dx > tolerance || dy > tolerance || i === points.length - 1) {
+            result.push({ x: current.x, y: current.y });
+          }
+        }
+        return result.length >= 3 ? result : points;
+      };
+
+      // Normalize polygons: đảm bảo cùng orientation (counterclockwise cho outer)
+      const normalizedPoly1 = removeDuplicates(normalizeOrientation(poly1, false));
+      const normalizedPoly2 = removeDuplicates(normalizeOrientation(poly2, false));
+
+      // Convert sang Clipper format
+      const clipperPoly1 = normalizedPoly1.map(p => ({
         X: Math.round(p.x * CLIPPER_SCALE),
         Y: Math.round(p.y * CLIPPER_SCALE)
       }));
 
-      const clipperPoly2 = poly2.map(p => ({
+      const clipperPoly2 = normalizedPoly2.map(p => ({
         X: Math.round(p.x * CLIPPER_SCALE),
         Y: Math.round(p.y * CLIPPER_SCALE)
       }));
 
-      // Kiểm tra xem 2 polygon có overlap trực tiếp không
-      const clipperCheck = new ClipperLib.Clipper();
-      clipperCheck.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
-      clipperCheck.AddPath(clipperPoly2, ClipperLib.PolyType.ptClip, true);
+      // Tạo buffer nhỏ để đảm bảo overlap (ngay cả khi chỉ chạm nhau)
+      // Dùng buffer rất nhỏ (threshold/10) để không làm thay đổi hình dạng nhiều
+      const bufferAmount = Math.max(1, Math.round(thresholdScaled / 4)); // Tối thiểu 1 unit
       
-      const intersectionCheck: { X: number; Y: number }[][] = [];
-      const hasDirectIntersection = clipperCheck.Execute(
-        ClipperLib.ClipType.ctIntersection,
-        intersectionCheck,
-        ClipperLib.PolyFillType.pftNonZero,
-        ClipperLib.PolyFillType.pftNonZero
-      );
+      const offset1: { X: number; Y: number }[][] = [];
+      const clipperOffset1 = new ClipperLib.ClipperOffset();
+      clipperOffset1.AddPath(clipperPoly1, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
+      clipperOffset1.Execute(offset1, bufferAmount);
+      
+      const offset2: { X: number; Y: number }[][] = [];
+      const clipperOffset2 = new ClipperLib.ClipperOffset();
+      clipperOffset2.AddPath(clipperPoly2, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
+      clipperOffset2.Execute(offset2, bufferAmount);
 
-      let pathsToUnion: { X: number; Y: number }[][] = [];
-      
-      if (hasDirectIntersection && intersectionCheck.length > 0) {
-        // Nếu 2 polygon đã overlap: union trực tiếp (không cần buffer)
-        pathsToUnion = [clipperPoly1, clipperPoly2];
-      } else if (threshold > 0) {
-        // Nếu không overlap nhưng trong threshold: tạo buffer nhỏ để merge
-        // Dùng buffer nhỏ hơn (threshold/4) để giảm độ phình to
-        const bufferAmount = Math.round(thresholdScaled / 4);
+      if (offset1.length === 0 || offset2.length === 0) {
+        console.warn('[MathUtils] mergePolygons: Buffer failed, using original polygons');
+        // Fallback: dùng original polygons
+        const clipper = new ClipperLib.Clipper();
+        clipper.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
+        clipper.AddPath(clipperPoly2, ClipperLib.PolyType.ptSubject, true);
         
-        const offset1: { X: number; Y: number }[][] = [];
-        const clipperOffset1 = new ClipperLib.ClipperOffset();
-        clipperOffset1.AddPath(clipperPoly1, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
-        clipperOffset1.Execute(offset1, bufferAmount);
-        
-        const offset2: { X: number; Y: number }[][] = [];
-        const clipperOffset2 = new ClipperLib.ClipperOffset();
-        clipperOffset2.AddPath(clipperPoly2, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
-        clipperOffset2.Execute(offset2, bufferAmount);
-        
-        pathsToUnion = [...offset1, ...offset2];
+        const unionResult: { X: number; Y: number }[][] = [];
+        const hasUnion = clipper.Execute(
+          ClipperLib.ClipType.ctUnion,
+          unionResult,
+          ClipperLib.PolyFillType.pftNonZero,
+          ClipperLib.PolyFillType.pftNonZero
+        );
+
+        if (hasUnion && unionResult.length === 1) {
+          return this._convertClipperResult(unionResult[0], CLIPPER_SCALE);
+        }
       } else {
-        // Không có threshold và không overlap: union trực tiếp
-        pathsToUnion = [clipperPoly1, clipperPoly2];
-      }
+        // Union các buffered polygons
+        const clipper = new ClipperLib.Clipper();
+        offset1.forEach(path => {
+          clipper.AddPath(path, ClipperLib.PolyType.ptSubject, true);
+        });
+        offset2.forEach(path => {
+          clipper.AddPath(path, ClipperLib.PolyType.ptSubject, true);
+        });
 
-      // Thực hiện union của tất cả paths
-      const clipper = new ClipperLib.Clipper();
-      pathsToUnion.forEach(path => {
-        clipper.AddPath(path, ClipperLib.PolyType.ptSubject, true);
-      });
+        const unionResult: { X: number; Y: number }[][] = [];
+        const hasUnion = clipper.Execute(
+          ClipperLib.ClipType.ctUnion,
+          unionResult,
+          ClipperLib.PolyFillType.pftNonZero,
+          ClipperLib.PolyFillType.pftNonZero
+        );
 
-      const unionResult: { X: number; Y: number }[][] = [];
-      const hasUnion = clipper.Execute(
-        ClipperLib.ClipType.ctUnion,
-        unionResult,
-        ClipperLib.PolyFillType.pftNonZero,
-        ClipperLib.PolyFillType.pftNonZero
-      );
+        if (hasUnion && unionResult.length > 0) {
+          // Tìm polygon lớn nhất (outer boundary)
+          const calculateClipperArea = (poly: { X: number; Y: number }[]): number => {
+            if (poly.length < 3) return 0;
+            let area = 0;
+            for (let i = 0; i < poly.length; i++) {
+              const j = (i + 1) % poly.length;
+              area += poly[i].X * poly[j].Y;
+              area -= poly[j].X * poly[i].Y;
+            }
+            return Math.abs(area) / 2;
+          };
 
-      if (!hasUnion || unionResult.length === 0) {
-        console.warn('[MathUtils] mergePolygons: Union failed or empty result');
-        return [];
-      }
-      console.log('unionResult', unionResult);
-      // Lấy polygon lớn nhất (outer boundary) - thường là phần tử đầu tiên
-      // Nếu có nhiều polygon (holes), chỉ lấy outer boundary
-      const outerPolygon = unionResult[0]; // Lấy polygon đầu tiên (thường là outer boundary)
+          let largestPolygon = unionResult[0];
+          let maxArea = calculateClipperArea(largestPolygon);
+          
+          for (let i = 1; i < unionResult.length; i++) {
+            const area = calculateClipperArea(unionResult[i]);
+            if (area > maxArea) {
+              maxArea = area;
+              largestPolygon = unionResult[i];
+            }
+          }
 
-      // Convert về Point2D[] và scale về meters
-      let result: Point2D[] = outerPolygon.map(p => ({
-        x: p.X / CLIPPER_SCALE,
-        y: p.Y / CLIPPER_SCALE
-      }));
-      console.log('result', result);
-      // Loại bỏ điểm cuối nếu trùng với điểm đầu (polygon đóng)
-      // Clipper-lib có thể trả về polygon với điểm cuối trùng điểm đầu
-      if (result.length > 0) {
-        const first = result[0];
-        const last = result[result.length - 1];
-        const tolerance = 0.01; // 1cm tolerance
-        const dx = Math.abs(last.x - first.x);
-        const dy = Math.abs(last.y - first.y);
-        
-        // Nếu điểm cuối trùng với điểm đầu (trong tolerance), loại bỏ điểm cuối
-        if (dx < tolerance && dy < tolerance && result.length > 1) {
-          result = result.slice(0, -1); // Loại bỏ điểm cuối duplicate
+          const result = this._convertClipperResult(largestPolygon, CLIPPER_SCALE);
+          
+          // Kiểm tra xem kết quả có hợp lý không (diện tích không nhỏ hơn quá nhiều)
+          const originalArea1 = Math.abs(calculateArea(normalizedPoly1));
+          const originalArea2 = Math.abs(calculateArea(normalizedPoly2));
+          const mergedArea = Math.abs(calculateArea(result));
+          const expectedMinArea = Math.max(originalArea1, originalArea2) * 0.9; // Cho phép sai lệch 10%
+
+          if (mergedArea >= expectedMinArea) {
+            console.log('[MathUtils] mergePolygons: Successfully merged using Union with buffer', {
+              poly1Area: originalArea1,
+              poly2Area: originalArea2,
+              mergedArea: mergedArea
+            });
+            return result;
+          } else {
+            console.warn('[MathUtils] mergePolygons: Merged area too small, might not be merged correctly', {
+              mergedArea,
+              expectedMinArea
+            });
+          }
         }
       }
 
-      return result.length >= 3 ? result : [];
+      // Fallback cuối cùng: Nếu Union không thành công, dùng Convex Hull
+      // (mặc dù làm mất hình dạng nhưng đảm bảo có kết quả)
+      console.warn('[MathUtils] mergePolygons: Union failed, using Convex Hull fallback (will lose concave shape)');
+      const allPoints: Point2D[] = [...normalizedPoly1, ...normalizedPoly2];
+      const mergedPolygon = this.calculateConvexHull(allPoints);
+      return mergedPolygon.length >= 3 ? mergedPolygon : [];
     } catch (error) {
-      console.error('[MathUtils] Error merging polygons with clipper-lib:', error);
-      return [];
+      console.error('[MathUtils] Error merging polygons:', error);
+      // Fallback: Convex Hull
+      const allPoints: Point2D[] = [...poly1, ...poly2];
+      const mergedPolygon = this.calculateConvexHull(allPoints);
+      return mergedPolygon.length >= 3 ? mergedPolygon : [];
     }
+  }
+
+  /**
+   * Helper: Convert Clipper result về Point2D[]
+   */
+  private static _convertClipperResult(
+    clipperPoly: { X: number; Y: number }[],
+    scale: number
+  ): Point2D[] {
+    let result: Point2D[] = clipperPoly.map(p => ({
+      x: p.X / scale,
+      y: p.Y / scale
+    }));
+
+    // Loại bỏ điểm cuối duplicate
+    if (result.length > 0) {
+      const first = result[0];
+      const last = result[result.length - 1];
+      const tolerance = 0.01;
+      const dx = Math.abs(last.x - first.x);
+      const dy = Math.abs(last.y - first.y);
+      if (dx < tolerance && dy < tolerance && result.length > 1) {
+        result = result.slice(0, -1);
+      }
+    }
+
+    return result.length >= 3 ? result : [];
   }
 
   /**
