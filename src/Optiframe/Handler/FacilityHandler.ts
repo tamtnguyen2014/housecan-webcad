@@ -489,6 +489,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (!roomHandler || !roomHandler.entities) {
       return null;
     }
+    console.log("PointX:", pointX, "PointY:", pointY);
     
     const rooms = roomHandler.entities.items;
 
@@ -502,17 +503,22 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
 
       const roomPolygon = roomEntity.polygon;
-      
-      // Ưu tiên lấy transform từ Konva group (transform mới nhất từ drag event)
-      // Nếu không có group, fallback về roomEntity.transform
+
+      // Nếu room là scan data (load từ JSON), sử dụng transform từ roomEntity.transform
+      // Nếu room là vẽ mới (isScanData = false), sử dụng transform từ Konva group (transform mới nhất từ drag event)
       let roomTransform = roomEntity.transform;
       
-      if (roomEntity.group) {
-        // Lấy transform từ Konva group - đây là transform mới nhất khi room move
+      if (roomEntity.isScanData) {
+        // Room load từ JSON: sử dụng transform từ roomEntity.transform trực tiếp
+        // Không cần lấy từ Konva group vì transform đã được set đúng từ JSON
+        roomTransform = roomEntity.transform;
+      } else if (roomEntity.group) {
+        // Room vẽ mới: lấy transform từ Konva group - đây là transform mới nhất khi room move
+        console.log('[FACILITY] roomEntity.group:', roomEntity.group);
         const roomGroup = roomEntity.group as Konva.Group;
         const groupPos = roomGroup.position();
+        console.log('[FACILITY] groupPos:', groupPos);
         const groupRotation = roomGroup.rotation();
-        
         // Tạo transform matrix từ Konva group transform
         // Sử dụng cùng cách tạo transform như trong RoomHandler để đảm bảo nhất quán
         const newTransform = new THREE.Matrix4();
@@ -522,13 +528,16 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       }
       
       // Extract transform data từ transform matrix
-      const transformData = MathUtils.extractTransformData(
+      let transformData = MathUtils.extractTransformData(
         roomTransform.toArray ? roomTransform.toArray() : roomTransform
       );
+      if (roomEntity.isScanData) {
+        transformData = roomEntity.transform;
+      }
 
       // Transform polygon từ local coordinate sang world coordinate
       // Polygon là local coordinate (không đổi), transform là world coordinate transform (thay đổi khi room move)
-      const transformedPolygon = roomPolygon.map((p: Point2D) => {
+      let transformedPolygon = roomPolygon.map((p: Point2D) => {
         const radians = (transformData.rotation * Math.PI) / 180;
         const cos = Math.cos(radians);
         const sin = Math.sin(radians);
@@ -545,6 +554,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           y: rotatedY + transformData.posZ,
         };
       });
+      if (roomEntity.isScanData) {
+        transformedPolygon = MathUtils.applyTransform(
+          roomPolygon,
+          roomEntity.transform || []
+        );
+      }
 
       for (let i = 0; i < transformedPolygon.length; i++) {
         const startPoint = transformedPolygon[i];
