@@ -193,6 +193,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     roomEntity.setPolygon(polygon);
 
     this.entities.add(roomEntity);
+    console.log('roomEntity', roomEntity);
     return roomEntity;
   }
 
@@ -1004,31 +1005,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
     });
 
-    const mergedRoom = new RoomEntity();
-    
-    if (firstRoom.attributes) {
-      mergedRoom.attributes = { ...firstRoom.attributes };
-      mergedRoom.id = firstRoom.id;
-      mergedRoom.name = firstRoom.name || 'Merged Room';
-      mergedRoom.category = Category.ROOM;
-      mergedRoom.imagePath = firstRoom.imagePath || '';
-      mergedRoom.backgroundColor = firstRoom.backgroundColor || '';
-      mergedRoom.wallColor = firstRoom.wallColor || '';
-      mergedRoom.status = 'active';
-      
-      mergedRoom.attributes.identifier = mergedRoom.identifier;
-      mergedRoom.attributes.isMergedRoom = true;
-    } else {
-      mergedRoom.id = firstRoom.id;
-      mergedRoom.name = 'Merged Room';
-      mergedRoom.category = Category.ROOM;
-      mergedRoom.attributes = {
-        id: firstRoom.id,
-        identifier: mergedRoom.identifier,
-        name: 'Merged Room',
-        isMergedRoom: true
-      };
-    }
+    // Tạo mergedRoom mới từ firstRoom (copy constructor)
+    const mergedRoom = new RoomEntity(firstRoom);
 
     mergedRoom.setPolygon(this.cachedPolygonCorners, false);
     this.entities.add(mergedRoom);

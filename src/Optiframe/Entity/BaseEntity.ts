@@ -24,15 +24,8 @@ export abstract class BaseEntity implements IEntity, IMetaData {
         this.name = item.name_ja || item.name_en;
         this.category = item.category;
         this.imagePath = item.file_url;
-        // Đảm bảo attributes là object
+        // Nếu item có attributes thì dùng, nếu không thì để {}
         this.attributes = item.attributes || {};
-        // Thêm id vào attributes nếu chưa có (id từ menu JSON, không đổi)
-        if (!this.attributes.id) {
-            this.attributes.id = item.id;
-        }
-        // Thêm identifier vào attributes (UUID mới, không đổi sau khi tạo)
-        // identifier được tạo trong constructor, nên chỉ cần lưu vào attributes
-        this.attributes.identifier = this.identifier;
     }
     setPosition(position: Point2D): void {
         this.center = position;

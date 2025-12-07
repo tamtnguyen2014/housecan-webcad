@@ -49,8 +49,25 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // Constructor & Initialization
   // ============================================================================
 
-  constructor() {
+  constructor(other?: RoomEntity) {
     super();
+    
+    if (other) {
+      // Copy attributes
+      this.attributes = { ...other.attributes };
+      this.attributes.isMergedRoom = true; // Đánh dấu là merged room
+      
+      // Copy các properties cơ bản
+      this.id = other.id;
+      this.name = other.name || 'Merged Room';
+      this.category = Category.ROOM;
+      this.imagePath = other.imagePath || '';
+      this.backgroundColor = other.backgroundColor || '';
+      this.wallColor = other.wallColor || '';
+      this.status = 'active';
+      this.story = other.story || 'default';
+      this.isScanData = other.isScanData;
+    }
   }
 
   // ============================================================================
@@ -68,31 +85,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.polygon = [];
       this.status = 'active';
       this.isScanData = false;
-      
-      // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
-      // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
-      if (!this.attributes) {
-        this.attributes = {};
-      }
-      
-      // Lưu tất cả các trường từ item vào attributes (override nếu đã có để đảm bảo luôn cập nhật)
-      // Sử dụng Object.assign để copy tất cả các trường từ item
-      Object.assign(this.attributes, {
-        id: item.id,
-        identifier: this.identifier,
-        key: item.key,
-        name_en: item.name_en,
-        name_ja: item.name_ja,
-        background_color: item.background_color,
-        wall_color: item.wall_color,
-        file_url: item.file_url,
-        // Copy tất cả các trường khác từ item (nếu có)
-        ...Object.fromEntries(
-          Object.entries(item).filter(([key]) => 
-            !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
-          )
-        ),
-      });
       
     }else{
       this.id = item.id;
@@ -123,29 +115,19 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         this.polygon = [];
       }
 
-      if (!this.attributes) {
-        this.attributes = {};
-      }
-
-      Object.assign(this.attributes, {
-        id: item.id,
-        identifier: this.identifier,
-        type: item.type,
-        created_at: item.created_at,
-        updated_at: item.updated_at,
-        project_id: item.project,
-        element_master_id: item.element_master_id,
-        name: this.name, 
-        ...item.annotation
-      });
+      // NewFormatItem không có attributes, nên để {}
+      this.attributes = (item as any).attributes || {};
       
-      this.rotation = MathUtils.getRotationFromMatrix(this.attributes.transform); 
-      this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(this.attributes.transform, this.rotation));
-      this.transform.elements[2]=-this.transform.elements[2];
-      this.transform.elements[6]=-this.transform.elements[6];
-      this.transform.elements[14]=-this.transform.elements[14];
+      // Đọc transform từ item.annotation trực tiếp
+      const transform = item.annotation?.transform;
+      if (transform) {
+        this.rotation = MathUtils.getRotationFromMatrix(transform); 
+        this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(transform, this.rotation));
+        this.transform.elements[2]=-this.transform.elements[2];
+        this.transform.elements[6]=-this.transform.elements[6];
+        this.transform.elements[14]=-this.transform.elements[14];
+      }
     }
-    
   }
 
   /**
@@ -160,42 +142,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
     
-    // Đảm bảo attributes tồn tại
-    if (!this.attributes) {
-      this.attributes = {};
-    }
-    
-    // LUÔN lưu polygon, center, và areaSquareMeters vào attributes (cả khi preserveTransform = true)
-    // Điều này đảm bảo polygon được lưu lại sau khi resize
-    this.attributes.polygon = polygon.map(p => ({ x: p.x, y: p.y }));
-    this.attributes.center = { x: this.center.x, y: this.center.y };
-    this.attributes.areaSquareMeters = this.areaSquareMeters;
-    
     // Chỉ set transform mới nếu không preserve (khi tạo room mới)
     if (!preserveTransform) {
       // Set transform (identity transform tại origin)
       this.transform = MathUtils.createIdentityTransform();
-      
-      // Tạo referenceOriginTransform từ center để giữ vị trí gốc khi rotate
-      const centerX = this.center.x;
-      const centerY = this.center.y;
-      const refTransform = new THREE.Matrix4();
-      refTransform.setPosition(centerX, 0, centerY); // X, Y (Z trong 3D = Y trong 2D)
-      const referenceOriginTransform = new Array(16);
-      refTransform.toArray(referenceOriginTransform);
-      
-      // Lưu vào attributes
-      this.attributes.referenceOriginTransform = referenceOriginTransform;
-    } else {
-      // Khi resize, giữ nguyên transform và referenceOriginTransform
-      // Đảm bảo attributes không bị reset, giữ nguyên tất cả các trường từ setEntityByItem
-      
-      // Kiểm tra các trường quan trọng trong attributes
-      const requiredFields = ['id', 'identifier', 'key', 'name_en', 'name_ja'];
-      const missingFields = requiredFields.filter(field => !this.attributes[field]);
-      if (missingFields.length > 0) {
-        console.warn(`[ROOM] Missing required fields in attributes during resize:`, missingFields);
-      }
     }
     
     // Set status và story (giữ nguyên khi resize)
@@ -542,7 +492,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
     for(let i =0;i<items.length ;i++){
       const wall: NewFormatItem = items[i];
-      const rotation = MathUtils.getRotationFromMatrix(this.attributes.transform)
+      // Đọc rotation từ this.transform thay vì từ this.attributes.transform
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
       const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform,rotation));
       
       const wallEntity = new WallEntity();
