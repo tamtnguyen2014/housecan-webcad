@@ -615,7 +615,7 @@ export class MathUtils {
     if (threshold < 0) {
       return [];
     }
-
+    console.log('mergePolygons', poly1, poly2, threshold);
     // Import clipper-lib
     const ClipperLib = require('clipper-lib');
 
@@ -692,23 +692,29 @@ export class MathUtils {
         console.warn('[MathUtils] mergePolygons: Union failed or empty result');
         return [];
       }
-
+      console.log('unionResult', unionResult);
       // Lấy polygon lớn nhất (outer boundary) - thường là phần tử đầu tiên
       // Nếu có nhiều polygon (holes), chỉ lấy outer boundary
       const outerPolygon = unionResult[0]; // Lấy polygon đầu tiên (thường là outer boundary)
 
       // Convert về Point2D[] và scale về meters
-      const result: Point2D[] = outerPolygon.map(p => ({
+      let result: Point2D[] = outerPolygon.map(p => ({
         x: p.X / CLIPPER_SCALE,
         y: p.Y / CLIPPER_SCALE
       }));
-
-      // Đảm bảo polygon đóng (điểm đầu = điểm cuối)
+      console.log('result', result);
+      // Loại bỏ điểm cuối nếu trùng với điểm đầu (polygon đóng)
+      // Clipper-lib có thể trả về polygon với điểm cuối trùng điểm đầu
       if (result.length > 0) {
         const first = result[0];
         const last = result[result.length - 1];
-        if (first.x !== last.x || first.y !== last.y) {
-          result.push({ x: first.x, y: first.y });
+        const tolerance = 0.01; // 1cm tolerance
+        const dx = Math.abs(last.x - first.x);
+        const dy = Math.abs(last.y - first.y);
+        
+        // Nếu điểm cuối trùng với điểm đầu (trong tolerance), loại bỏ điểm cuối
+        if (dx < tolerance && dy < tolerance && result.length > 1) {
+          result = result.slice(0, -1); // Loại bỏ điểm cuối duplicate
         }
       }
 

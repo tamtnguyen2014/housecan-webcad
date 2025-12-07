@@ -872,19 +872,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       console.warn('[RoomCluster] No cached polygon corners, cannot merge');
       return;
     }
-    
+    console.log('cachedPolygonCorners before merge', this.cachedPolygonCorners);
+    console.log('newRoomPolygon before merge', newRoomPolygon);
     const mergedPolygon = MathUtils.mergePolygons(
       this.cachedPolygonCorners,
       newRoomPolygon,
       this.ADJACENCY_THRESHOLD
-    );
-    
+    );       
     if (mergedPolygon.length < 3) {
       console.warn('[RoomCluster] Merged polygon has less than 3 points, cannot create valid polygon');
       return;
     }
     
     this.cachedPolygonCorners = [...mergedPolygon];
+    console.log('cachedPolygonCorners after merge', this.cachedPolygonCorners);
+    console.log('newRoomPolygon after merge', newRoomPolygon); 
     this._updatePreviewShape();
   }
 
