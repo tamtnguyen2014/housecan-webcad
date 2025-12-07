@@ -1117,6 +1117,73 @@ export class FloorPlan {
 
     return true;
   }
+  public bringForward(identifier: string): boolean {
+    const index = this.getEntityIndexByIdentifier(identifier);
+
+    // If not found or already at the top (end of array), do nothing
+    if (index === -1 || index === undefined || index === this.entities.getLength() - 1) {
+      return false;
+    }
+
+    // Access the underlying items array to swap
+    // Casting to 'any' to access 'items' since EntityCollection definition isn't fully visible,
+    // but usually wraps an array named 'items' or similar.
+    const items = (this.entities as any).items;
+    
+    if (items && Array.isArray(items)) {
+      // Swap with the next item (index + 1)
+      [items[index], items[index + 1]] = [items[index + 1], items[index]];
+      
+      const entity = this.getEntityByIdentifier(identifier);
+      if (entity) {
+        this.eventBus.emit('room-order-changed', {
+          roomId: identifier,
+          roomName: entity.name,
+          action: 'bring-forward',
+          newIndex: index + 1,
+          timestamp: Date.now(),
+          roomData: convertEntityToJson(entity),
+        });
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Move entity down one layer (swap with the previous entity)
+   */
+  public sendBackward(identifier: string): boolean {
+    const index = this.getEntityIndexByIdentifier(identifier);
+
+    // If not found or already at the bottom (start of array), do nothing
+    if (index === -1 || index === undefined || index === 0) {
+      return false;
+    }
+
+    const items = (this.entities as any).items;
+    
+    if (items && Array.isArray(items)) {
+      // Swap with the previous item (index - 1)
+      [items[index], items[index - 1]] = [items[index - 1], items[index]];
+
+      const entity = this.getEntityByIdentifier(identifier);
+      if (entity) {
+        this.eventBus.emit('room-order-changed', {
+          roomId: identifier,
+          roomName: entity.name,
+          action: 'send-backward',
+          newIndex: index - 1,
+          timestamp: Date.now(),
+          roomData: convertEntityToJson(entity),
+        });
+      }
+      return true;
+    }
+
+    return false;
+  }
   // Updated: 2025-11-21 - Removed currentPolygon parameter to prevent incorrect world coordinates from affecting original room
   // Updated: 2025-01-XX - Support both Room (flow cũ) and RoomEntity (flow mới)
   public duplicateRoom(roomId: string, offset?: Delta): RoomEntity | undefined {

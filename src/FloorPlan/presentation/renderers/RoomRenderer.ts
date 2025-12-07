@@ -119,139 +119,139 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     // Listen cho events từ FloorPlan và update Konva accordingly
 
     // Listen for room order changes (bring to front / send to back)
-    this.eventBus.on(
-      'room-order-changed',
-      (payload: {
-        roomId: string;
-        roomName: string;
-        action: 'bring-to-front' | 'send-to-back';
-        newIndex: number;
-        timestamp: number;
-      }) => {
-        const { roomId, action } = payload;
+    // this.eventBus.on(
+    //   'room-order-changed',
+    //   (payload: {
+    //     roomId: string;
+    //     roomName: string;
+    //     action: 'bring-to-front' | 'send-to-back';
+    //     newIndex: number;
+    //     timestamp: number;
+    //   }) => {
+    //     const { roomId, action } = payload;
 
-        // Với room, z-order được quản lý bằng thứ tự trong mảng rooms
-        // Cần re-render tất cả rooms theo đúng thứ tự mới từ FloorPlan
-        if (this.floorPlan) {
-          const flattenedData =
-            this.floorPlan.getFlattenedActiveElementsForViewer();
-          this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
-          this.drawAll();
+    //     // Với room, z-order được quản lý bằng thứ tự trong mảng rooms
+    //     // Cần re-render tất cả rooms theo đúng thứ tự mới từ FloorPlan
+    //     if (this.floorPlan) {
+    //       const flattenedData =
+    //         this.floorPlan.getFlattenedActiveElementsForViewer();
+    //       this.updateRoomsData(flattenedData.rooms as unknown as RoomData[]);
+    //       this.drawAll();
 
-          // Flash highlight cho room sau khi re-render
-          setTimeout(() => {
-            const roomGroup = this.konvaGroup.findOne(
-              `#${roomId}`
-            ) as Konva.Group;
-            if (roomGroup) {
-              const highlightColor =
-                action === 'bring-to-front' ? '#22c55e' : '#f59e0b';
-              flashHighlight(roomGroup, highlightColor);
-            }
-          }, 50);
-        }
-      }
-    );
+    //       // Flash highlight cho room sau khi re-render
+    //       setTimeout(() => {
+    //         const roomGroup = this.konvaGroup.findOne(
+    //           `#${roomId}`
+    //         ) as Konva.Group;
+    //         if (roomGroup) {
+    //           const highlightColor =
+    //             action === 'bring-to-front' ? '#22c55e' : '#f59e0b';
+    //           flashHighlight(roomGroup, highlightColor);
+    //         }
+    //       }, 50);
+    //     }
+    //   }
+    // );
 
     // Updated: 2025-11-21 - Listen for room duplicated event
-    this.eventBus.on(
-      'room-duplicated',
-      (payload: {
-        originalRoomId: string;
-        originalRoomName: string;
-        newRoomId: string;
-        newRoomName: string;
-        offset: { x: number; y: number; z: number };
-        timestamp: number;
-      }) => {
-        console.log('[RoomRenderer] Received room-duplicated event:', payload);
+    // this.eventBus.on(
+    //   'room-duplicated',
+    //   (payload: {
+    //     originalRoomId: string;
+    //     originalRoomName: string;
+    //     newRoomId: string;
+    //     newRoomName: string;
+    //     offset: { x: number; y: number; z: number };
+    //     timestamp: number;
+    //   }) => {
+    //     console.log('[RoomRenderer] Received room-duplicated event:', payload);
 
-        // Không re-render tất cả rooms để tối ưu performance
-        // Room đã được render bởi RoomHandler (flow mới)
-        // Chỉ in thông tin, không cần re-render
+    //     // Không re-render tất cả rooms để tối ưu performance
+    //     // Room đã được render bởi RoomHandler (flow mới)
+    //     // Chỉ in thông tin, không cần re-render
 
-        // Chỉ in thông tin về duplicate room, không flash highlight
-        console.log(
-          '[RoomRenderer] ========== DUPLICATE ROOM INFORMATION =========='
-        );
-        console.log('[RoomRenderer] Original Room:', {
-          id: payload.originalRoomId,
-          name: payload.originalRoomName,
-        });
-        console.log('[RoomRenderer] Duplicated Room:', {
-          id: payload.newRoomId,
-          name: payload.newRoomName,
-          identifier: payload.newRoomId,
-          offset: payload.offset,
-        });
+    //     // Chỉ in thông tin về duplicate room, không flash highlight
+    //     console.log(
+    //       '[RoomRenderer] ========== DUPLICATE ROOM INFORMATION =========='
+    //     );
+    //     console.log('[RoomRenderer] Original Room:', {
+    //       id: payload.originalRoomId,
+    //       name: payload.originalRoomName,
+    //     });
+    //     console.log('[RoomRenderer] Duplicated Room:', {
+    //       id: payload.newRoomId,
+    //       name: payload.newRoomName,
+    //       identifier: payload.newRoomId,
+    //       offset: payload.offset,
+    //     });
 
-        // Tìm entity để in thêm thông tin chi tiết
-        try {
-          const {
-            RoomHandler,
-          } = require('../../../Optiframe/Handler/RoomHandler');
-          const roomHandler = RoomHandler.getInstance();
-          if (roomHandler && (roomHandler as any).entities) {
-            const entity = (roomHandler as any).entities.getByIdentifier(
-              payload.newRoomId
-            );
-            if (entity) {
-              console.log('[RoomRenderer] Duplicated Room Entity Details:', {
-                identifier: entity.identifier,
-                name: entity.name,
-                polygon: entity.polygon,
-                center: entity.center,
-                areaSquareMeters: entity.areaSquareMeters,
-                transform: entity.transform?.toArray(),
-                backgroundColor: entity.backgroundColor,
-                wallColor: entity.wallColor,
-              });
-            }
-          }
-        } catch (e) {
-          console.warn('[RoomRenderer] Cannot access RoomHandler:', e);
-        }
+    //     // Tìm entity để in thêm thông tin chi tiết
+    //     try {
+    //       const {
+    //         RoomHandler,
+    //       } = require('../../../Optiframe/Handler/RoomHandler');
+    //       const roomHandler = RoomHandler.getInstance();
+    //       if (roomHandler && (roomHandler as any).entities) {
+    //         const entity = (roomHandler as any).entities.getByIdentifier(
+    //           payload.newRoomId
+    //         );
+    //         if (entity) {
+    //           console.log('[RoomRenderer] Duplicated Room Entity Details:', {
+    //             identifier: entity.identifier,
+    //             name: entity.name,
+    //             polygon: entity.polygon,
+    //             center: entity.center,
+    //             areaSquareMeters: entity.areaSquareMeters,
+    //             transform: entity.transform?.toArray(),
+    //             backgroundColor: entity.backgroundColor,
+    //             wallColor: entity.wallColor,
+    //           });
+    //         }
+    //       }
+    //     } catch (e) {
+    //       console.warn('[RoomRenderer] Cannot access RoomHandler:', e);
+    //     }
 
-        console.log(
-          '[RoomRenderer] ================================================'
-        );
-      }
-    );
+    //     console.log(
+    //       '[RoomRenderer] ================================================'
+    //     );
+    //   }
+    // );
 
     // Listen for room-duplicate, room-bring-to-front, room-send-to-back events (từ UI)
     // Các event này sẽ được xử lý bởi FloorPlan model, nhưng cần forward từ UI
-    this.eventBus.on('room-duplicate', (payload: { roomId: string }) => {
-      if (!this.floorPlan || !payload.roomId) return;
+    // this.eventBus.on('room-duplicate', (payload: { roomId: string }) => {
+    //   if (!this.floorPlan || !payload.roomId) return;
 
-      // Ngăn duplicate khi cluster mode enabled
-      const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
-      const roomHandler = RoomHandler.getInstance();
-      if (roomHandler.isRoomClusterModeEnabled()) {
-        console.warn(
-          '[RoomRenderer] Cannot duplicate room: cluster mode is enabled'
-        );
-        return;
-      }
+    //   // Ngăn duplicate khi cluster mode enabled
+    //   const { RoomHandler } = require('../../../Optiframe/Handler/RoomHandler');
+    //   const roomHandler = RoomHandler.getInstance();
+    //   if (roomHandler.isRoomClusterModeEnabled()) {
+    //     console.warn(
+    //       '[RoomRenderer] Cannot duplicate room: cluster mode is enabled'
+    //     );
+    //     return;
+    //   }
 
-      // Updated: 2025-11-21 - KHONG lay current polygon tu Konva vi:
-      // - currentPolygon tu Konva la world coordinates (da transform)
-      // - room.displayPolygon can la local coordinates (chua transform)
-      // - room.duplicate() se tu dong tinh displayPolygon tu floor.get2DPolygon()
-      // Neu truyen currentPolygon, co the lam thay doi transform cua phong goc
+    //   // Updated: 2025-11-21 - KHONG lay current polygon tu Konva vi:
+    //   // - currentPolygon tu Konva la world coordinates (da transform)
+    //   // - room.displayPolygon can la local coordinates (chua transform)
+    //   // - room.duplicate() se tu dong tinh displayPolygon tu floor.get2DPolygon()
+    //   // Neu truyen currentPolygon, co the lam thay doi transform cua phong goc
 
-      // Goi FloorPlan.duplicateRoom KHONG truyen currentPolygon
-      this.floorPlan.duplicateRoom(payload.roomId, undefined);
-    });
+    //   // Goi FloorPlan.duplicateRoom KHONG truyen currentPolygon
+    //   this.floorPlan.duplicateRoom(payload.roomId, undefined);
+    // });
 
-    this.eventBus.on('room-bring-to-front', (payload: { roomId: string }) => {
-      if (!this.floorPlan || !payload.roomId) return;
-      this.floorPlan.bringtofont(payload.roomId);
-    });
+    // this.eventBus.on('room-bring-to-front', (payload: { roomId: string }) => {
+    //   if (!this.floorPlan || !payload.roomId) return;
+    //   this.floorPlan.bringtofont(payload.roomId);
+    // });
 
-    this.eventBus.on('room-send-to-back', (payload: { roomId: string }) => {
-      if (!this.floorPlan || !payload.roomId) return;
-      this.floorPlan.sendtoback(payload.roomId);
-    });
+    // this.eventBus.on('room-send-to-back', (payload: { roomId: string }) => {
+    //   if (!this.floorPlan || !payload.roomId) return;
+    //   this.floorPlan.sendtoback(payload.roomId);
+    // });
   }
   public setGridModule(module: number): void {
     this.gridModule = module;

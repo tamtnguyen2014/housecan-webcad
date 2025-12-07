@@ -401,14 +401,14 @@ export class FloorPlanViewer {
       this.roomRenderer.destroy();
     }
     this.handleAlignmentFromFloors(this.data);
-    this.roomRenderer = new RoomRenderer(
-      this.data.rooms,
-      this.groups.rooms,
-      this.eventBus,
-      this.scale,
-      this.floorPlan || undefined
-    );
-    this.roomRenderer.drawAll();
+    // this.roomRenderer = new RoomRenderer(
+    //   this.data.rooms,
+    //   this.groups.rooms,
+    //   this.eventBus,
+    //   this.scale,
+    //   this.floorPlan || undefined
+    // );
+    // this.roomRenderer.drawAll();
 
     // Sync snap state sau khi tạo RoomRenderer mới
     // Emit event để Header component emit lại current snap state
@@ -602,9 +602,9 @@ export class FloorPlanViewer {
     }
 
     // Enable room dragging if not currently drawing
-    if (this.currentRoomDrawMode === DrawMode.NONE) {
-      this.roomRenderer.enableRoomDragging();
-    }
+    // if (this.currentRoomDrawMode === DrawMode.NONE) {
+    //   this.roomRenderer.enableRoomDragging();
+    // }
 
     if (!isUpdate) {
       this.fitToScreen();
@@ -1745,6 +1745,9 @@ export class FloorPlanViewer {
   public createMergedRoom(): RoomEntity | null {
     const roomHandler = RoomHandler.getInstance();
     return roomHandler.createMergedRoom();
+  }
+  public getStage(){
+    return this.stage
   }
 }
 
