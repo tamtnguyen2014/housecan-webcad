@@ -87,7 +87,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.isScanData = false;
       
     }else{
-      this.id = item.id;
+      this.id = item.project_room_id || item.id || 0;
       this.isScanData = true;
 
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
