@@ -82,7 +82,7 @@ export class FurnitureRenderer {
     // Setup handlers cho stair
     setupDuplicateAndZOrderHandlers(this.eventBus, 'stair', {
       findItem: (id) =>
-        this.furniture.find((s) => s.id === id || s.identifier === id),
+        this.furniture.find((s) => s.identifier === id || s.identifier === id),
       addItem: (item) => this.furniture.push(item),
       drawAll: () => this.drawAll(),
       getKonvaGroup: () => this.konvaGroup,
@@ -94,12 +94,17 @@ export class FurnitureRenderer {
 
     // Setup handlers cho equipment (BIM/Pillar/Wall)
     setupDuplicateAndZOrderHandlers(this.eventBus, 'equipment', {
-      findItem: (id) =>
-        this.furniture.find((item) => item.id === id || item.identifier === id),
-      findItemByType: (id, type) =>
+      findItem: (identifier) =>
         this.furniture.find(
           (item) =>
-            (item.id === id || item.identifier === id) && item.type === type
+            item.identifier === identifier || item.identifier === identifier
+        ),
+      findItemByType: (identifier, type) =>
+        this.furniture.find(
+          (item) =>
+            (item.identifier === identifier ||
+              item.identifier === identifier) &&
+            item.type === type
         ),
       addItem: (item) => this.furniture.push(item),
       drawAll: () => this.drawAll(),
@@ -111,9 +116,11 @@ export class FurnitureRenderer {
 
     // Setup handlers cho door (render qua FurnitureRenderer)
     setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
-      findItem: (id) => {
+      findItem: (identifier) => {
         const item = this.furniture.find(
-          (d) => (d.id === id || d.identifier === id) && d.type === 'door'
+          (d) =>
+            (d.identifier === identifier || d.identifier === identifier) &&
+            d.type === 'door'
         );
         return item;
       },
@@ -176,7 +183,9 @@ export class FurnitureRenderer {
     const existingPillars = this.konvaGroup.find('.pillar-group');
     const existingStairs = this.konvaGroup.find('.stair-group');
     const existingWalls = this.konvaGroup.find('.wall-group');
-    const existingVentilationEquipment = this.konvaGroup.find('.ventilation-equipment-group');
+    const existingVentilationEquipment = this.konvaGroup.find(
+      '.ventilation-equipment-group'
+    );
     const existingEquipment = this.konvaGroup.find('.equipment-group');
     const existingElectrical = this.konvaGroup.find('.electrical-group');
     const existingObject = this.konvaGroup.find('.object-group');
@@ -248,13 +257,18 @@ export class FurnitureRenderer {
     const itemIdentifier = furnitureData.identifier;
     const itemId = furnitureData.id;
     const itemType = furnitureData.type;
-    
+
     // Xóa group cũ nếu có để tránh nhân đôi khi vẽ lại
     const furnitureId = itemIdentifier || itemId;
     if (furnitureId) {
-      const existingGroup = this.konvaGroup.findOne(`#${furnitureId}`) as Konva.Group;
+      const existingGroup = this.konvaGroup.findOne(
+        `#${furnitureId}`
+      ) as Konva.Group;
       if (existingGroup) {
-        console.log('[DRAW FURNITURE] Removing existing group before redraw:', furnitureId);
+        console.log(
+          '[DRAW FURNITURE] Removing existing group before redraw:',
+          furnitureId
+        );
         existingGroup.destroy();
       }
     }
@@ -305,7 +319,7 @@ export class FurnitureRenderer {
         furnitureData.height !== undefined && furnitureData.height !== null,
     });
     group = createGroup({
-      id: furnitureData.id || '',
+      id: furnitureData.id || 0,
       category: category,
       x: furnitureData.x || 0,
       y: furnitureData.y || 0,
@@ -912,25 +926,9 @@ export class FurnitureRenderer {
         furnitureType === 'opening'
       ) {
         // Tìm trong room hoặc standalone openings
-        if (roomId) {
-          const room = this.floorPlan.getRoomById(roomId);
-          if (room) {
-            modelElement =
-              room.doors.find(
-                (d) => d.id === furnitureId || d.identifier === furnitureId
-              ) ||
-              room.windows.find(
-                (w) => w.id === furnitureId || w.identifier === furnitureId
-              ) ||
-              room.openings.find(
-                (o) => o.id === furnitureId || o.identifier === furnitureId
-              );
-          }
-        } else {
-          modelElement = this.floorPlan.openings.find(
-            (o) => o.id === furnitureId || o.identifier === furnitureId
-          );
-        }
+        modelElement = this.floorPlan.openings.find(
+          (o) => o.id === furnitureId || o.identifier === furnitureId
+        );
       } else if (furnitureType === 'stair') {
         modelElement = this.floorPlan.stairs.find(
           (s) => s.id === furnitureId || s.identifier === furnitureId
@@ -1128,12 +1126,10 @@ export class FurnitureRenderer {
     // We need to extract just the transformer's scale contribution
     // transformerScale = currentScale / initialScale
     // Thêm validation để tránh chia cho 0
-    const transformerScaleX = referenceScaleX > 0.0001 
-      ? Math.abs(scaleX) / referenceScaleX 
-      : 1;
-    const transformerScaleY = referenceScaleY > 0.0001 
-      ? Math.abs(scaleY) / referenceScaleY 
-      : 1;
+    const transformerScaleX =
+      referenceScaleX > 0.0001 ? Math.abs(scaleX) / referenceScaleX : 1;
+    const transformerScaleY =
+      referenceScaleY > 0.0001 ? Math.abs(scaleY) / referenceScaleY : 1;
 
     console.log('[FURNITURE RESIZE] Scale calculation:', {
       scaleX,
@@ -1527,7 +1523,7 @@ export class FurnitureRenderer {
   ): void {
     e.cancelBubble = true;
 
-    const itemId = furnitureData.identifier || furnitureData.id;
+    const itemId = furnitureData.identifier;
     const itemType = furnitureData.type;
 
     // Xóa tất cả rotation control cũ (chấm xanh) trước khi hiển thị transformer
@@ -1769,12 +1765,12 @@ export class FurnitureRenderer {
 
     const position = this.getFurnitureStagePosition(group, furnitureData);
     const container = findContainingRoomForPosition(this.floorPlan, position);
-    const itemId = furnitureData.identifier || furnitureData.id;
+    const itemId = furnitureData.identifier;
     if (!itemId) {
       return;
     }
 
-    const nextContainerId = container?.id ?? null;
+    const nextContainerId = container?.identifier ?? null;
     const previousContainerId = this.containmentState.get(itemId) ?? null;
     if (previousContainerId === nextContainerId) {
       return;

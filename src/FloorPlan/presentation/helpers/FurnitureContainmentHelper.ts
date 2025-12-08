@@ -1,7 +1,7 @@
 import { FloorPlan } from '../../domain/models/FloorPlan';
 
 export interface ContainingRoomData {
-  id: string;
+  identifier: string;
   name: string;
   key?: string;
   story: string;
@@ -22,9 +22,8 @@ export function findContainingRoomForPosition(
   if (!room) return null;
 
   return {
-    id: room.id,
+    identifier: room.identifier,
     name: room.name,
-    key: room.key,
     story: room.story,
     areaSquareMeters: room.getAreaSquareMeters(),
   };

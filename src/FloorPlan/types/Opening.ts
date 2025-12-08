@@ -3,10 +3,10 @@
  */
 export interface RawOpening {
   /** Unique identifier for the door */
-  id: string;
+  id: number;
 
   /** Alternative identifier (used in some contexts) */
-  identifier?: string;
+  identifier: string;
 
   /** Category of the element (typically 'opening') */
   category: string;
