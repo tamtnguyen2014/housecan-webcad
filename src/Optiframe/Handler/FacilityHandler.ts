@@ -1,9 +1,10 @@
 import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { EntityHandler } from './EntityHandler';
-import { FacilityEntity } from '../Entity/FacilityEntity';
-import { Point2D, MathUtils } from '../Utils/MathUtils';
+import { FacilityEntity } from '../Entity';
+import { Point2D, MathUtils } from '../Utils';
 import Konva from 'konva';
 import * as THREE from 'three';
+import { BaseItem, FacilityItem } from '../../Services';
 
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
@@ -68,6 +69,14 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       }
     }, 0);
   }
+
+  /**
+   * Create FacilityEntity from position and FacilityItem
+   * @param position - position of the entity
+   * @param item - FacilityItem
+   * @returns FacilityEntity
+   */
+  abstract createFromPosition(position: Point2D, item: FacilityItem): FacilityEntity;
 
   // ============================================================================
   // Room Interaction Events

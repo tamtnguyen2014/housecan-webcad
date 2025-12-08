@@ -1,14 +1,9 @@
-import { IEntity } from '../Interfaces/IEntity';
-import { BaseItem, FittingItem, RoomItem, StairItem } from '../../Services';
+import { IEntity } from '../Interfaces';
+import { BaseItem, FittingItem, RoomItem, StairItem, Category } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
-import { Category } from '../../Services';
-import { RoomEntity } from '../Entity/RoomEntity';
-import { FittingEntity } from '../Entity/FittingEntity';
-import { StairEntity } from '../Entity/StairEntity';
+import { RoomEntity, FittingEntity, StairEntity, BaseEntity, EntityCollection } from '../Entity';
 import Konva from 'konva';
-import { BaseEntity } from '../Entity/BaseEntity';
-import { EntityCollection } from '../Entity/EntityCollection';
-import { Point2D } from '../Utils/MathUtils';
+import { Point2D } from '../Utils';
 
 /**
  * Base Handler class cho tất cả Entity handlers
@@ -59,91 +54,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   addEntity(entity: TEntity): void {
     this.entities.add(entity);
   }
-
-  /**
-   * Add entity vào đúng handler collection dựa trên category
-   */
-  static addEntityToHandler(entity: BaseEntity): void {
-    switch (entity.category) {
-      case Category.ROOM:
-        const { RoomHandler } = require('./RoomHandler');
-        RoomHandler.getInstance().addEntity(entity as any);
-        break;
-
-      case Category.FITTING:
-        const { FittingHandler } = require('./FittingHandler');
-        FittingHandler.getInstance().addEntity(entity as any);
-        break;
-
-      case Category.STAIR:
-        const { StairHandler } = require('./StairHandler');
-        StairHandler.getInstance().addEntity(entity as any);
-        break;
-
-      default:
-        console.warn(`[EntityHandler] No handler found for category: ${entity.category}`);
-    }
-  }
-
   /**
    * Tạo entity từ BaseItem (menu item)
    */
-  static createFromItem(item: BaseItem): BaseEntity {
-    switch (item.category) {
-      case Category.ROOM:
-        const roomEntity = new RoomEntity();
-        roomEntity.setEntityByItem(item as RoomItem);
-        return roomEntity;
-
-      case Category.FITTING:
-        const fittingEntity = new FittingEntity();
-        fittingEntity.setEntityByItem(item as FittingItem);
-        return fittingEntity;
-
-      case Category.STAIR:
-        const stairEntity = new StairEntity();
-        stairEntity.setEntityByItem(item as StairItem);
-        return stairEntity;
-
-      default:
-        throw new Error(`Unsupported category: ${item.category}`);
-    }
-  }
-
-  static createFromPosition(position: Point2D, item: BaseItem): BaseEntity {
-    let entity: BaseEntity;
-
-    switch (item.category) {
-      case Category.ROOM:
-        const roomEntity = new RoomEntity();
-        roomEntity.setEntityByItem(item as RoomItem);
-        roomEntity.setPosition(position);
-        entity = roomEntity;
-        break;
-
-      case Category.FITTING:
-        const fittingEntity = new FittingEntity();
-        fittingEntity.setEntityByItem(item as FittingItem);
-        fittingEntity.setPosition(position);
-        entity = fittingEntity;
-        break;
-
-      case Category.STAIR:
-        const stairEntity = new StairEntity();
-        stairEntity.setEntityByItem(item as StairItem);
-        stairEntity.setPosition(position);
-        entity = stairEntity;
-        break;
-
-      default:
-        throw new Error(`Unsupported category: ${item.category}`);
-    }
-
-    EntityHandler.addEntityToHandler(entity);
-    
-    return entity;
-  }
-
+  abstract createFromItem(item: BaseItem): BaseEntity;
   /**
    * Validate entity data
    */

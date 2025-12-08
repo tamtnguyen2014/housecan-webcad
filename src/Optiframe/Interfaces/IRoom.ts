@@ -1,8 +1,7 @@
-import { IContainerEntity } from "../Properties/IContainerEntity";
-import { IChildEntity } from "../Properties/IChildEntity";
+import { IContainerEntity, IChildEntity } from "../Properties";
 import { IEntity } from "./IEntity";
 import { Category } from "../../Services";
-import { Point2D } from "../Utils/MathUtils";
+import { Point2D } from "../Utils";
 export interface IRoom extends IEntity, IContainerEntity, IChildEntity {
     wallColor: string;
     backgroundColor: string;

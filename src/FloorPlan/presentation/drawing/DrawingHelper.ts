@@ -7,28 +7,17 @@ import Konva from 'konva';
 import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
 import { WallData } from '../../domain/models/RoomElements';
-import { Category } from '../../../Services';
+import { Category, getLocalImageUrl, StructureKey, FittingKey, ShapeType, WindowKey, VentilationEquipmentKey, StairKey, EquipmentKey, ElectricalKey, RoomKey, ObjectType, FacilityItem, FittingItem, StairItem } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
-import { getLocalImageUrl } from '../../../Services/ImageUrlMapper';
-import {
-  StructureKey,
-  FittingKey,
-  ShapeType,
-  WindowKey,
-  VentilationEquipmentKey,
-  StairKey,
-  EquipmentKey,
-  ElectricalKey,
-  RoomKey,
-  ObjectType,
-} from '../../../Services/DataTypes/Category';
-import { Point2D } from '../../utils/MathUtils';
+import { Point2D } from '../../../Optiframe/Utils';
 import { DragConfig } from './DragDrawingHelper';
 import { PointConfig } from './PointDrawingHelper';
 import { DrawMode } from '../helpers/RoomDrawHelper';
-import { EntityHandler } from '../../../Optiframe/Handler/EntityHandler';
-import { FacilityItem } from '../../../Services';
 import { MetaData } from '../../types/Data';
+import { FittingHandler } from '../../../Optiframe/Handler';
+import { StairHandler } from '../../../Optiframe/Handler';
+import { BaseEntity } from '../../../Optiframe/Entity';
+
 // SVG parsing types
 export interface SVGViewBoxData {
   x: number;
@@ -1537,36 +1526,31 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
       // Preview shape chỉ di chuyển theo mouse, chưa tạo entity
       // Tạo entity từ position (tự động add vào collection)
       const position2D: Point2D = { x: pos.x, y: pos.y };
-      const entity = EntityHandler.createFromPosition(position2D, facilityItem);
-
-      console.log('[✅ FLOW MỚI] Entity created and added to handler:', {
-        identifier: entity.identifier,
-        name: entity.name,
-        position: entity.center,
-        category: entity.category,
-      });
-      // ⚠️ Flow cũ: Tạo rawFacilityData (backward compatibility)
-      const rawFacilityData = {
-        identifier: `${facilityItem.id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        name: facilityItem.name_en || facilityItem.name_ja || '', // Dùng name_en hoặc name_ja
-        id: facilityItem.id,
-        key: facilityItem.key, // Thêm key từ menu JSON
-        category: facilityItem.category,
-        x: pos.x,
-        y: pos.y,
-        width: facilityItem.width || defaultWidth,
-        height: facilityItem.height || defaultHeight,
-        imagePath: facilityItem.file_url, // Dùng file_url thay vì imagePath
-        transform: new (THREE as any).Matrix4()
-          .setPosition(pos.x, 0, pos.y)
-          .toArray(),
-      };
-
+      let entity: BaseEntity | null = null;
+      switch (facilityItem.category) {
+        case Category.FITTING:
+          let fittingHandler = FittingHandler.getInstance();
+          entity = fittingHandler.createFromPosition(position2D, facilityItem as FittingItem);
+          break;
+        case Category.STAIR:
+          let stairHandler = StairHandler.getInstance();
+          entity = stairHandler.createFromPosition(position2D, facilityItem as StairItem);
+          break;
+        default:
+          throw new Error(`Unsupported category: ${facilityItem.category}`);
+      }
+      if (entity) {
+        console.log('[✅ FLOW MỚI] Entity created and added to handler:', {
+          identifier: entity.identifier,
+          name: entity.name,
+          position: entity.center,
+          category: entity.category,
+        });
+      }
       // Return payload với cả hai
       return {
         entity, // ✅ Flow mới (có position từ click)
-        rawFacilityData, // ⚠️ Flow cũ
-        element: entity || rawFacilityData,
+        element: entity
       };
     },
   };

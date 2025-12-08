@@ -1,6 +1,6 @@
 import { RoomHandler } from './RoomHandler';
-import { RoomEntity } from '../Entity/RoomEntity';
-import { Point2D } from '../Utils/MathUtils';
+import { RoomEntity } from '../Entity';
+import { Point2D } from '../Utils';
 import { Category } from '../../Services';
 
 // Mock Konva

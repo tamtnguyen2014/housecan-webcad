@@ -1,9 +1,8 @@
-import { IFacility } from "../Interfaces/IFacility";
+import { IFacility, IEntity } from "../Interfaces";
 import { BaseEntity } from "./BaseEntity";
-import { IEntity } from "../Interfaces/IEntity";
 import { FacilityItem } from "../../Services";
-import { IGroupEntity } from "../Properties/IGroupEntity";
-import { Point2D } from "../Utils/MathUtils";
+import { IGroupEntity } from "../Properties";
+import { Point2D } from "../Utils";
 import Konva from "konva";
 import * as THREE from 'three';
 import { createGroup } from "../../FloorPlan/presentation/drawing/DrawingHelper";

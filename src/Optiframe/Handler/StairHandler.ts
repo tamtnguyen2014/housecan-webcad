@@ -1,8 +1,9 @@
 // src/Optiframe/Handler/StairHandler.ts
 import { FacilityHandler } from './FacilityHandler';
-import { StairEntity } from '../Entity/StairEntity';
-import { FacilityEntity } from '../Entity/FacilityEntity';
+import { StairEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
+import { Point2D } from '../Utils';
+import { StairItem } from '../../Services';
 
 /**
  * Handler cho StairEntity
@@ -48,6 +49,20 @@ export class StairHandler extends FacilityHandler {
   createFromJson(rawData: any, rotation: number): StairEntity {
     const stairEntity = new StairEntity();
     stairEntity.setEntityByItem(rawData);
+    return stairEntity;
+  }
+
+  createFromPosition(position: Point2D, item: StairItem): StairEntity {
+    const stairEntity = new StairEntity();
+    stairEntity.setEntityByItem(item as StairItem);
+    stairEntity.setPosition(position);
+    this.addEntity(stairEntity);
+    return stairEntity;
+  }
+
+  createFromItem(item: StairItem): StairEntity {
+    const stairEntity = new StairEntity();
+    stairEntity.setEntityByItem(item as StairItem);
     return stairEntity;
   }
 

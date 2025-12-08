@@ -1,10 +1,10 @@
 // src/Optiframe/Handler/FittingHandler.ts
 import { FacilityHandler } from './FacilityHandler';
-import { FittingEntity } from '../Entity/FittingEntity';
-import { FacilityEntity } from '../Entity/FacilityEntity';
+import { FittingEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
-
+import { FittingItem } from '../../Services';
+import { Point2D } from '../Utils';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -49,6 +49,20 @@ export class FittingHandler extends FacilityHandler {
   createFromJson(rawData: any, rotation: number): FittingEntity {
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(rawData);
+    return fittingEntity;
+  }
+
+  createFromPosition(position: Point2D, item: FittingItem): FittingEntity {
+    const fittingEntity = new FittingEntity();
+    fittingEntity.setEntityByItem(item as FittingItem);
+    fittingEntity.setPosition(position);
+    this.addEntity(fittingEntity);
+    return fittingEntity;
+  }
+  
+  createFromItem(item: FittingItem): FittingEntity {
+    const fittingEntity = new FittingEntity();
+    fittingEntity.setEntityByItem(item as FittingItem);
     return fittingEntity;
   }
 

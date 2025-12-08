@@ -1,5 +1,5 @@
 import { Category } from "../../Services";
-import { BaseEntity } from "../Entity/BaseEntity";
+import { BaseEntity } from "../Entity";
 export interface IEntityCollection<T> {
     items: T[];
     add(item: T): void;
