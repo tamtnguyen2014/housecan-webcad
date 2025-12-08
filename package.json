@@ -34,6 +34,7 @@
     "clipper-lib": "^6.4.2",
     "convex-hull": "^1.0.3",
     "konva": "9.3.22",
+    "minimatch": "^10.1.1",
     "three": "^0.158.0",
     "uuid": "^13.0.0"
   },
