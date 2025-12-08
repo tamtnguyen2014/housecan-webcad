@@ -1746,8 +1746,8 @@ export class FloorPlanViewer {
     const roomHandler = RoomHandler.getInstance();
     return roomHandler.createMergedRoom();
   }
-  public getStage(){
-    return this.stage
+  public getStage() {
+    return this.stage;
   }
 }
 
