@@ -62,21 +62,22 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
   /**
    * Add entity vào đúng handler collection dựa trên category
+   * Uses dynamic imports to avoid circular dependencies
    */
-  static addEntityToHandler(entity: BaseEntity): void {
+  static async addEntityToHandler(entity: BaseEntity): Promise<void> {
     switch (entity.category) {
       case Category.ROOM:
-        const { RoomHandler } = require('./RoomHandler');
+        const { RoomHandler } = await import('./RoomHandler');
         RoomHandler.getInstance().addEntity(entity as any);
         break;
 
       case Category.FITTING:
-        const { FittingHandler } = require('./FittingHandler');
+        const { FittingHandler } = await import('./FittingHandler');
         FittingHandler.getInstance().addEntity(entity as any);
         break;
 
       case Category.STAIR:
-        const { StairHandler } = require('./StairHandler');
+        const { StairHandler } = await import('./StairHandler');
         StairHandler.getInstance().addEntity(entity as any);
         break;
 
@@ -110,7 +111,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
   }
 
-  static createFromPosition(position: Point2D, item: BaseItem): BaseEntity {
+  static async createFromPosition(position: Point2D, item: BaseItem): Promise<BaseEntity> {
     let entity: BaseEntity;
 
     switch (item.category) {
@@ -139,8 +140,8 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         throw new Error(`Unsupported category: ${item.category}`);
     }
 
-    EntityHandler.addEntityToHandler(entity);
-    
+    await EntityHandler.addEntityToHandler(entity);
+
     return entity;
   }
 

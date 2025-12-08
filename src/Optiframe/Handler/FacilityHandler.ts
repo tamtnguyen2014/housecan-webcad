@@ -175,10 +175,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Handle drag end
    * Các class con có thể override để thêm logic riêng
    */
-  protected handleDragEnd(
+  protected async handleDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
     facility: FacilityEntity
-  ): void {
+  ): Promise<void> {
     const facilityGroup = e.target as Konva.Group;
     const facilityId = facilityGroup.id() || facility.identifier;
     const facilityEntity = this.entities.items.find((f) => f.identifier === facilityId);
@@ -215,7 +215,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     // Detect containment sẽ được gọi từ dragend event handler
     const position = { x: newX, y: newY };
     // Lazy load RoomHandler một cách an toàn
-    const roomHandler = this.getRoomHandlerInstance();
+    const roomHandler = await this.getRoomHandlerInstance();
     if (!roomHandler) {
       return;
     }
@@ -479,13 +479,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Tìm điểm snap gần nhất trên wall
    * Các class con có thể sử dụng method này nếu cần snap to wall
    */
-  protected findNearestWallSnapPoint(
+  protected async findNearestWallSnapPoint(
     pointX: number,
     pointY: number,
     roomId: string | null
-  ): { x: number; y: number; rotation: number } | null {
+  ): Promise<{ x: number; y: number; rotation: number } | null> {
     // Lazy load RoomHandler một cách an toàn
-    const roomHandler = this.getRoomHandlerInstance();
+    const roomHandler = await this.getRoomHandlerInstance();
     if (!roomHandler || !roomHandler.entities) {
       return null;
     }
@@ -612,7 +612,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Tránh circular dependency và HMR issues
    * Sử dụng cache để tránh require nhiều lần
    */
-  private getRoomHandlerInstance(): any {
+  private async getRoomHandlerInstance(): Promise<any> {
     // Kiểm tra cache trước
     if (this._cachedRoomHandler && typeof this._cachedRoomHandler.findRoomContainingPoint === 'function') {
       return this._cachedRoomHandler;
@@ -621,7 +621,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     try {
       // Lazy import với try-catch để tránh lỗi HMR
       // Dynamic require để tránh circular dependency tại compile time
-      const RoomHandlerModule = require('./RoomHandler');
+      const RoomHandlerModule = await import('./RoomHandler');
       if (!RoomHandlerModule || !RoomHandlerModule.RoomHandler) {
         return null;
       }
@@ -655,14 +655,14 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   /**
    * Detect room containment cho facility entity
    */
-  protected detectEntityContainment(
+  protected async detectEntityContainment(
     entityGroup: Konva.Group,
     entity: FacilityEntity
-  ): void {
+  ): Promise<void> {
     const position = this.getEntityStagePosition(entityGroup, entity);
     
     // Lazy load RoomHandler một cách an toàn
-    const roomHandler = this.getRoomHandlerInstance();
+    const roomHandler = await this.getRoomHandlerInstance();
     if (!roomHandler) {
       return;
     }

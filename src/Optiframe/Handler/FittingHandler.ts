@@ -105,10 +105,10 @@ export class FittingHandler extends FacilityHandler {
   /**
    * Handle drag move with snap to wall - nhận FittingEntity trực tiếp
    */
-  private handleFittingDragMove(
+  private async handleFittingDragMove(
     e: Konva.KonvaEventObject<DragEvent>,
     fittingEntity: FittingEntity
-  ): void {
+  ): Promise<void> {
     const fittingGroup = e.target as Konva.Group;
     
     if (!fittingEntity) return;
@@ -160,7 +160,7 @@ export class FittingHandler extends FacilityHandler {
     // });
     
     // Tìm wall gần nhất để snap - sử dụng rect center thay vì group center
-    const snapPoint = this.findNearestWallSnapPoint(
+    const snapPoint = await this.findNearestWallSnapPoint(
       rectCenterWorldX,
       rectCenterWorldY,
       fittingEntity.parentIdentifier || null
@@ -201,10 +201,10 @@ export class FittingHandler extends FacilityHandler {
   /**
    * Handle drag end with snap to wall - nhận FittingEntity trực tiếp
    */
-  private handleFittingDragEnd(
+  private async handleFittingDragEnd(
     e: Konva.KonvaEventObject<DragEvent>,
     fittingEntity: FittingEntity
-  ): void {
+  ): Promise<void> {
     const fittingGroup = e.target as Konva.Group;
     const fittingId =  fittingEntity.identifier;
     
@@ -254,7 +254,7 @@ export class FittingHandler extends FacilityHandler {
 
     // Snap về wall gần nhất nếu có parentIdentifier (room)
     if (fittingEntity.parentIdentifier && rect) {
-      const snapPoint = this.findNearestWallSnapPoint(
+      const snapPoint = await this.findNearestWallSnapPoint(
         rectCenterWorldX,
         rectCenterWorldY,
         fittingEntity.parentIdentifier
@@ -287,7 +287,7 @@ export class FittingHandler extends FacilityHandler {
       }
     } else if (fittingEntity.parentIdentifier) {
       // Fallback: nếu không có rect, snap group center
-      const snapPoint = this.findNearestWallSnapPoint(
+      const snapPoint = await this.findNearestWallSnapPoint(
         newGroupX,
         newGroupY,
         fittingEntity.parentIdentifier
@@ -327,7 +327,7 @@ export class FittingHandler extends FacilityHandler {
 
     // Detect containment và update parentIdentifier
     const position = { x: newGroupX, y: newGroupY };
-    const { RoomHandler } = require('./RoomHandler');
+    const { RoomHandler } = await import('./RoomHandler');
     const roomHandler = RoomHandler.getInstance();
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;
