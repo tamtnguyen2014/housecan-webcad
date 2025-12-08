@@ -5,9 +5,28 @@ export interface JsonData {
   [key: string]: unknown;
 }
 
-// New format interface for the array-based data structure
+export interface AnnotationSection {
+  center: number[];
+  label: string;
+  story: number;
+}
+export interface AnnotationData {
+  item_type: string;
+  polygonCorners: number[][];
+  transform: number[];
+  referenceOriginTransform?: number[] | null;
+  sections?: AnnotationSection[];
+  category?: Record<string, Record<string, never>>;
+  completedEdges?: any[];
+  confidence?: Record<string, Record<string, never>>;
+  curve?: any | null;
+  dimensions?: [number, number, number];
+  identifier?: string;
+  parentIdentifier?: string | null;
+  story?: number;
+}
 export interface NewFormatItem {
-  id: string;
+  id: number;
   created_at: string;
   updated_at: string;
   created_by: number | null;
@@ -25,10 +44,7 @@ export interface NewFormatItem {
   project: number;
   location: number;
   spec_master_id: number | null;
-  annotation: {
-    item_type: string;
-    [key: string]: unknown;
-  };
+  annotation: AnnotationData;
 }
 
 export interface FlattenedData {
@@ -42,7 +58,7 @@ export interface FlattenedData {
     identifier: string; // UUID identifier for the room instance
     name: string;
     key?: string; // Room type key (e.g., 'bedroom', 'kitchen', etc.)
-    id?: string; // ID from menu JSON (e.g., '10017' from room_menu.json)
+    id: number; // ID from menu JSON (e.g., '10017' from room_menu.json)
     background_color?: string; // Background color from menu JSON
     wall_color?: string; // Wall color from menu JSON
     status: string;
@@ -65,7 +81,7 @@ export interface Delta {
 }
 
 export interface MetaData {
-  id: string;
+  id: number;
   created_at: string;
   updated_at: string;
   created_by: number | null;
@@ -84,7 +100,7 @@ export interface MetaData {
   location: number;
 }
 export interface FurnitureData {
-  id?: string;
+  id?: number;
   identifier: string;
   name: string;
   type: string;
@@ -99,5 +115,6 @@ export interface FurnitureData {
   [key: string]: any;
 }
 export interface IBaseData {
-  id: string;
+  id: number;
+  identifier: string;
 }

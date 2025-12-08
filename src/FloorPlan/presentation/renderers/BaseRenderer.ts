@@ -32,13 +32,13 @@ export abstract class BaseRenderer<TData extends IBaseData>
   abstract drawAll(): void;
   handleClick(e: Konva.KonvaEventObject<MouseEvent>, itemData: TData): void {
     // Shared selection toggle logic
-    const id = itemData.id;
-    if (this.selectedIds.has(id)) {
-      this.selectedIds.delete(id);
-      this.removeHighlight(id);
+    const identifier = itemData.identifier;
+    if (this.selectedIds.has(identifier)) {
+      this.selectedIds.delete(identifier);
+      this.removeHighlight(identifier);
     } else {
-      this.selectedIds.add(id);
-      this.applyHighlight(id);
+      this.selectedIds.add(identifier);
+      this.applyHighlight(identifier);
     }
     this.updateTransformer();
     this.eventBus.emit(

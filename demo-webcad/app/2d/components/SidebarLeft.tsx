@@ -13,10 +13,11 @@ import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, Stru
 import { Category } from '../constants/DataEnum';
 
 import { ShapeType as FloorPlanShapeType } from '../../../../src/FloorPlan/types/ShapeData';
+import { DrawMode } from '../../../../src/FloorPlan/presentation/helpers/RoomDrawHelper';
 
 interface SidebarLeftProps {
   sidebarData: Element<BaseItem>[];
-  onDrawRoom?: (roomItem: RoomItem | null) => void;
+  onDrawRoom?: (roomItem: RoomItem | null, drawMode?: DrawMode) => void;
   onDrawStructure?: (structureItem: StructureItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
    // Add by Long
@@ -28,6 +29,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
+  const [roomDrawMode, setRoomDrawMode] = useState<DrawMode>(DrawMode.DRAG); // ✅ State để track draw mode
   const sidebarLeftData = sidebarData;
    // Add by Long
    const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
@@ -54,8 +56,18 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
     setSelectedFacilityItem(null); // Clear furniture selection
     setSelectedStructureItem(null); // Clear structure selection
     // Always call callback to notify parent of state change (including deselection)
+    // ✅ Pass drawMode khi gọi callback
     if (onDrawRoom) {
-      onDrawRoom(newRoomItem);
+      onDrawRoom(newRoomItem, roomDrawMode);
+    }
+  };
+
+  // ✅ Handler để thay đổi draw mode
+  const handleDrawModeChange = (mode: DrawMode) => {
+    setRoomDrawMode(mode);
+    // Nếu đã có room được chọn, update lại với mode mới
+    if (selectedRoomItem && onDrawRoom) {
+      onDrawRoom(selectedRoomItem, mode);
     }
   };
   
@@ -115,6 +127,37 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className='flex flex-col gap-2 pt-1 pb-0 text-balance'>
+                  {/* ✅ Thêm 2 button Drag/Point cho room menu */}
+                  {menu.category === Category.ROOM && (
+                    <div className='flex gap-1 mb-1'>
+                      <Button
+                        size='sm'
+                        variant={roomDrawMode === DrawMode.DRAG ? 'default' : 'outline'}
+                        className={cn(
+                          'flex-1 text-xs',
+                          roomDrawMode === DrawMode.DRAG 
+                            ? 'bg-primary text-white' 
+                            : 'bg-white text-gray-700'
+                        )}
+                        onClick={() => handleDrawModeChange(DrawMode.DRAG)}
+                      >
+                        Drag
+                      </Button>
+                      <Button
+                        size='sm'
+                        variant={roomDrawMode === DrawMode.POINT ? 'default' : 'outline'}
+                        className={cn(
+                          'flex-1 text-xs',
+                          roomDrawMode === DrawMode.POINT 
+                            ? 'bg-primary text-white' 
+                            : 'bg-white text-gray-700'
+                        )}
+                        onClick={() => handleDrawModeChange(DrawMode.POINT)}
+                      >
+                        Point
+                      </Button>
+                    </div>
+                  )}
                   <div className='grid grid-cols-2 gap-0.5'>
                     {menu.items.map((item) => {
                       // Type-safe item handling based on category

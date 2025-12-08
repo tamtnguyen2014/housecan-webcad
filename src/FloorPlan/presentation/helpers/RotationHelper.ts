@@ -5,7 +5,7 @@ import { FloorPlan } from '../../domain/models/FloorPlan';
 import { RoomData } from '../../types';
 
 type RotationFurniture = {
-  id?: string;
+  id?: number;
   identifier: string;
   type?: string;
   category?: Category;
@@ -427,15 +427,15 @@ export class RotationHelper {
         }
       }
 
-      this.handleRotationDragEnd(e, {
-        rotationButton,
-        angleText,
-        furnitureGroup,
-        rotationControlGroup,
-        trackRadius,
-        rect,
-        arc,
-      });
+      // this.handleRotationDragEnd(e, {
+      //   rotationButton,
+      //   angleText,
+      //   furnitureGroup,
+      //   rotationControlGroup,
+      //   trackRadius,
+      //   rect,
+      //   arc,
+      // });
     });
 
     rotationControlGroup.add(rotationButton);
@@ -466,7 +466,7 @@ export class RotationHelper {
         .getFurniture()
         .find(
           (f) =>
-            f.id === furnitureId ||
+            f.identifier === furnitureId ||
             f.identifier === furnitureId ||
             String(f.id) === furnitureId ||
             String(f.identifier) === furnitureId

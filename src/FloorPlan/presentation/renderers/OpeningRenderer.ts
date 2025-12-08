@@ -35,8 +35,11 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     const zOrderHandler = createZOrderHandler(() => this.konvaGroup);
 
     setupDuplicateAndZOrderHandlers(this.eventBus, 'opening', {
-      findItem: (id) =>
-        this.data.find((o) => o.id === id || (o as any).identifier === id),
+      findItem: (identifier) =>
+        this.data.find(
+          (o) =>
+            o.identifier === identifier || (o as any).identifier === identifier
+        ),
       addItem: (item) => this.data.push(item),
       drawAll: () => this.drawAll(),
       getKonvaGroup: () => this.konvaGroup,
@@ -106,7 +109,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         });
 
         doorGroup.name(`opening-${opening.id}`);
-        doorGroup.id(opening.id);
+        doorGroup.id(opening.identifier);
         doorGroup.listening(true);
         doorGroup.draggable(true);
 
@@ -148,7 +151,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
           listening: true,
           draggable: true,
           name: `opening-${opening.id}`,
-          id: opening.id,
+          id: opening.identifier,
         });
 
         // Create manual rect and arc for JSON doors
@@ -254,7 +257,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         listening: true,
         draggable: true,
         name: `opening-${opening.id}`,
-        id: opening.id,
+        id: opening.identifier,
       });
 
       const rect = new Konva.Rect({
@@ -312,20 +315,23 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   ): void {
     e.cancelBubble = true;
 
-    const { id } = opening;
+    const { identifier } = opening;
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
 
     if (!isCtrlPressed) {
-      if (this.selectedIds.size !== 1 || !this.selectedIds.has(id)) {
+      if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
         this.clearSelection();
       }
     }
-    if (this.selectedIds.has(id)) {
-      this.selectedIds.delete(id);
-      this.eventBus.emit('door-deselected', { doorId: id });
+    if (this.selectedIds.has(identifier)) {
+      this.selectedIds.delete(identifier);
+      this.eventBus.emit('door-deselected', { doorId: identifier });
     } else {
-      this.selectedIds.add(id);
-      this.eventBus.emit('door-selected', { doorId: id, doorData: opening });
+      this.selectedIds.add(identifier);
+      this.eventBus.emit('door-selected', {
+        doorId: identifier,
+        doorData: opening,
+      });
     }
   }
 
@@ -345,7 +351,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   public handleDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
     const doorGroup = e.target as Konva.Group;
     const doorId = doorGroup.id();
-    const door = this.data.find((d) => d.id === doorId);
+    const door = this.data.find((d) => d.identifier === doorId);
     if (!door) return;
 
     // Lấy vị trí mới sau khi drag
@@ -384,31 +390,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       );
 
       // If not found in standalone openings, search in rooms
-      if (!opening) {
-        for (const room of this.floorPlan.rooms) {
-          // Check in room doors
-          opening = room.doors.find(
-            (d) => d.id === doorId || (d as any).identifier === doorId
-          );
-          if (opening) break;
-
-          // Check in room windows
-          if (!opening) {
-            opening = room.windows.find(
-              (w) => w.id === doorId || (w as any).identifier === doorId
-            );
-          }
-          if (opening) break;
-
-          // Check in room openings
-          if (!opening) {
-            opening = room.openings.find(
-              (o) => o.id === doorId || (o as any).identifier === doorId
-            );
-          }
-          if (opening) break;
-        }
-      }
 
       // Update the opening's transform in FloorPlan model
       if (opening) {
@@ -469,7 +450,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       if (!doorId) {
         return;
       }
-      const doorExists = this.data.find((d) => d.id === doorId);
+      const doorExists = this.data.find((d) => d.identifier === doorId);
       if (!doorExists) {
         this.selectedIds.delete(doorId);
         return;
@@ -542,7 +523,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
             const doorId = doorGroup.id();
 
             // VALIDATION: Check if door still exists in data
-            const doorInData = this.data.find((d) => d.id === doorId);
+            const doorInData = this.data.find((d) => d.identifier === doorId);
             if (!doorInData) {
               return;
             }
@@ -562,7 +543,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
             }
 
             // Step 1: Update renderer's local data (this.data)
-            const door = this.data.find((d) => d.id === doorId);
+            const door = this.data.find((d) => d.identifier === doorId);
 
             if (door) {
               door.width = actualWidth;
@@ -584,39 +565,6 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
               );
 
               // If not found in standalone openings, search in rooms
-              if (!opening) {
-                for (const room of this.floorPlan.rooms) {
-                  opening = room.doors.find(
-                    (d) => d.id === doorId || (d as any).identifier === doorId
-                  );
-                  if (opening) {
-                    break;
-                  }
-
-                  if (!opening) {
-                    opening = room.windows.find(
-                      (w) => w.id === doorId || (w as any).identifier === doorId
-                    );
-                    if (opening) {
-                      console.log(
-                        '[OPENING] Found in room windows:',
-                        room.name
-                      );
-                      break;
-                    }
-                  }
-
-                  if (!opening) {
-                    opening = room.openings.find(
-                      (o) => o.id === doorId || (o as any).identifier === doorId
-                    );
-                    if (opening) {
-                      console.log('[OPENING] Found in room openings:', room.id);
-                      break;
-                    }
-                  }
-                }
-              }
 
               // Update the opening's dimensions in FloorPlan model
               if (opening) {

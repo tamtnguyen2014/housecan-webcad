@@ -5,6 +5,19 @@ import { StairType } from "../../FloorPlan/types/StairType";
 import { RoomType } from "../../FloorPlan/types/RoomData";
 import { StructureType, FacilityType } from "../../FloorPlan/types/FacilityType";
 import { StructureKey } from "../../Services/DataTypes/Category";
+import { BaseEntity } from "../Entity/BaseEntity";
+import { NewFormatItem } from "../../FloorPlan/types/Data";
+import { RoomEntity } from "../Entity/RoomEntity";
+import { AnnotationData } from "../../FloorPlan/types/Data";
+import * as THREE from 'three';
+import { WallEntity } from "../Entity/WallEntity";
+import { BaseShapeData } from "../../FloorPlan/types/ShapeData";
+import { ShapeData } from "../../FloorPlan/types/ShapeData";
+import { ShapeType } from "../../FloorPlan/types/ShapeData";
+import { IEntity } from "../Interfaces/IEntity";
+
+// Import your types
+
 export function convertItemToType(item: BaseItem): EntityType {
     
     switch (item.category) {
@@ -24,7 +37,7 @@ export function convertItemToType(item: BaseItem): EntityType {
             return {
                 id: structureItem.id.toString(),
                 category: Category.STRUCTURE,
-                type: structureItem.id.toString() as StructureKey,
+                type: structureItem.id as StructureKey,
                 name: structureItem.name_ja || structureItem.name_en,
                 imagePath: structureItem.file_url || '',
             } as StructureType;
@@ -70,4 +83,229 @@ export function convertItemToType(item: BaseItem): EntityType {
 }
 
 // Re-export getLocalImageUrl from ImageUrlMapper for convenience
+
+export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined {
+    switch (entity.category) {
+        case Category.ROOM: {
+            const object = entity as RoomEntity;
+            const transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+    
+            // Build annotation data
+            const annotationData: AnnotationData = {
+                item_type: 'room',
+                polygonCorners: object.polygon.map(p => [p.x, p.y]),
+                transform: transformArray,
+                referenceOriginTransform: object.attributes.referenceOriginTransform || null,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                story: object.story ? parseInt(object.story) : 0,
+                // Add other fields from attributes if they exist
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.dimensions && { dimensions: object.attributes.dimensions }),
+            };
+
+            const newFormatItem: NewFormatItem = {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+            return newFormatItem;
+        }
+        
+        case Category.WALL: {
+            const object = entity as WallEntity;
+            const transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+    
+            const annotationData: AnnotationData = {
+                item_type: 'wall',
+                polygonCorners: [[object.startPoint.x, object.startPoint.y], [object.endPoint.x, object.endPoint.y]],
+                transform: transformArray,
+                identifier: object.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: [object.length, object.thickness, object.height],
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+        
+        default:
+            return undefined;
+    }
+}
+
+
+export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
+    // 1. Create transform matrix
+    const transformMatrix = new THREE.Matrix4();
+    
+    // Apply translation
+    transformMatrix.makeTranslation(shapeData.x, shapeData.y, 0);
+    
+    // Apply rotation
+    if (shapeData.rotation) {
+        const rotationMatrix = new THREE.Matrix4();
+        // Convert degrees to radians
+        rotationMatrix.makeRotationZ((shapeData.rotation * Math.PI) / 180); 
+        transformMatrix.multiply(rotationMatrix);
+    }
+    
+    // Apply scale
+    // Check if scale exists (default to 1)
+    const sX = shapeData.scaleX ?? 1;
+    const sY = shapeData.scaleY ?? 1;
+
+    if (sX !== 1 || sY !== 1) {
+        const scaleMatrix = new THREE.Matrix4();
+        scaleMatrix.makeScale(sX, sY, 1);
+        transformMatrix.multiply(scaleMatrix);
+    }
+    
+    const transformArray = transformMatrix.toArray();
+    
+    // 2. Build polygonCorners and dimensions based on specific Shape Type
+    let polygonCorners: number[][] = [];
+    let dimensions: [number, number, number] | undefined;
+
+    switch (shapeData.type) {
+        // --- Geometry: Points Based ---
+        case ShapeType.LINE:
+        case ShapeType.ARROW:
+        case ShapeType.TRIANGLE_STROKE:
+        case ShapeType.TRIANGLE_FILL:
+        case ShapeType.FREE_DRAW:
+            // TypeScript knows these shapes have 'points'
+            if (shapeData.points) {
+                for (let i = 0; i < shapeData.points.length; i += 2) {
+                    if (i + 1 < shapeData.points.length) {
+                        polygonCorners.push([shapeData.points[i], shapeData.points[i + 1]]);
+                    }
+                }
+            }
+            break;
+
+        // --- Geometry: Rectangle / Text ---
+        case ShapeType.RECT_STROKE:
+        case ShapeType.RECT_FILL:
+        case ShapeType.TEXT:
+            // TypeScript knows these shapes have width/height
+            const w = shapeData.width;
+            const h = shapeData.height;
+            
+            polygonCorners = [
+                [0, 0],
+                [w, 0],
+                [w, h],
+                [0, h]
+            ];
+            dimensions = [w, h, 0];
+            break;
+
+        // --- Geometry: Circle ---
+        case ShapeType.CIRCLE_STROKE:
+        case ShapeType.CIRCLE_FILL:
+            // TypeScript knows this has radius
+            polygonCorners = [[0, 0]]; // Center point
+            dimensions = [shapeData.radius * 2, shapeData.radius * 2, 0];
+            break;
+
+        // --- Geometry: Oval ---
+        case ShapeType.OVAL_STROKE:
+        case ShapeType.OVAL_FILL:
+            // TypeScript knows this has radiusX/Y
+            polygonCorners = [[0, 0]]; // Center point
+            dimensions = [shapeData.radiusX * 2, shapeData.radiusY * 2, 0];
+            break;
+    }
+    
+    // 3. Prepare Attributes for Category
+    // We explicitly pull common optional properties that exist on BaseShapeData 
+    // or specific shapes to avoid TS errors.
+    const shapeAttributes = {
+        type: shapeData.type,
+        fill: shapeData.fill,
+        stroke: shapeData.stroke,
+        strokeWidth: shapeData.strokeWidth,
+    };
+
+    // 4. Build annotation data
+    const annotationData: AnnotationData = {
+        item_type: shapeData.type || 'shape',
+        polygonCorners: polygonCorners,
+        transform: transformArray,
+        identifier: shapeData.identifier,
+        parentIdentifier: null,
+        story: 0,
+        ...(dimensions && { dimensions }),
+        // Cast as any because AnnotationData definition of category 
+        // is Record<string, Record<string, never>> which forbids content
+        category: {
+            shape: shapeAttributes
+        } as any, 
+    };
+    
+    // 5. Build NewFormatItem
+    const newFormatItem: NewFormatItem = {
+        id: shapeData.id,
+        created_at: shapeData.meta?.created_at || new Date().toISOString(),
+        updated_at: shapeData.meta?.updated_at || new Date().toISOString(),
+        created_by: shapeData.meta?.created_by || null,
+        updated_by: shapeData.meta?.updated_by || null,
+        deleted_at: shapeData.meta?.deleted_at || null,
+        client_id: shapeData.meta?.client_id || 0,
+        project_room_id: shapeData.meta?.project_room_id || null,
+        project_drawing2ds_id: shapeData.meta?.project_drawing2ds_id || null,
+        type: shapeData.meta?.type || 'existing',
+        category_spec_master_id: shapeData.meta?.category_spec_master_id || null,
+        element_master_id: shapeData.meta?.element_master_id || null,
+        specs_id: shapeData.meta?.specs_id || null,
+        room_specs_id: shapeData.meta?.room_specs_id || null,
+        object_type: shapeData.meta?.object_type || 'shape',
+        project: shapeData.meta?.project || 0,
+        location: shapeData.meta?.location || 0,
+        spec_master_id: null,
+        annotation: annotationData,
+    };
+    
+    return newFormatItem;
+}
 export { getLocalImageUrl } from '../../Services/ImageUrlMapper';

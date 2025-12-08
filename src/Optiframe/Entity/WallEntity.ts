@@ -26,11 +26,20 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     length: number = 100;
     nodeRadius: number = 5;
     scale: number = 100;
+    height: number = 0;
+
+    // ============================================================================
+    // Constructor & Initialization
+    // ============================================================================
+
     constructor() {
         super();
     }
 
-    
+    // ============================================================================
+    // Wall Setup
+    // ============================================================================
+
     setWall(wallType: WallType, color: string, length?: number, thickness?: number, nodeRadius?: number) {
         this.wallType = wallType;
         this.color = color;
@@ -40,14 +49,18 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         this.calculateTwoWallEnds();
     }
 
+    // ============================================================================
+    // Rendering
+    // ============================================================================
+
     render(scale: number): Konva.Group | null {        
         if (this.wallType === WallType.INTERNAL) {
-            this.createGroup();
+            this.createGroup(scale);
         }        
         return this.group;
     }
 
-    createGroup(): void {
+    createGroup(scale: number): void {
         this.group = new Konva.Group({
           x: this.center.x,
           y: this.center.y,        
@@ -58,8 +71,6 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
           scaleY: -this.scale,
         });
         // Create wall line (horizontal by default)
-        console.log('Wall points: ', [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y]);
-
         const wallLine = new Konva.Line({
           points: [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y],
           stroke: WALL_COLOR,
@@ -98,8 +109,12 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         this.group.add(endNode)
     }
 
-      /**
-   * Tính toán tọa độ hai đầu mút của tường
+    // ============================================================================
+    // Geometry Calculation
+    // ============================================================================
+
+    /**
+     * Tính toán tọa độ hai đầu mút của tường
    * @param {number} posX - Vị trí X trung tâm
    * @param {number} posY - Vị trí Y trung tâm
    * @param {number} width - Chiều dài tường
@@ -116,5 +131,25 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     this.endPoint.x = transformData.posX + halfLength * Math.cos(radians);
     this.endPoint.y = transformData.posZ + halfLength * Math.sin(radians);
     return true;
+  }
+  calculateWallPoint():{center:Point2D; startPoint:Point2D, endPoint: Point2D}{
+    const centerX = this.transform.elements[12];
+    const centerZ = -this.transform.elements[14]; 
+
+    const rotation =(Math.atan2(this.transform.elements[8], this.transform.elements[10]) * 180) / Math.PI;
+
+    const halfLength = this.length / 2;
+    const radians = (rotation * Math.PI) / 180;
+
+    const startPointX = centerX - halfLength * Math.cos(radians);
+    const startPointY = centerZ - halfLength * Math.sin(radians);
+
+    const endPointX = centerX + halfLength * Math.cos(radians);
+    const endPointY = centerZ + halfLength * Math.sin(radians);
+    return {
+      center: {x:centerX, y: centerZ},
+      startPoint: {x:startPointX, y: startPointY},
+      endPoint: {x:endPointX, y: endPointY},
+    }
   }
 }

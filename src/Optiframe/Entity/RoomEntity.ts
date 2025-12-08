@@ -15,12 +15,16 @@ import { IGroupEntity } from '../Properties/IGroupEntity';
 import * as THREE from 'three';
 import { WallType } from '../Types/WallTypes';
 import { WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
+import { RawRoomData } from '../../FloorPlan/types';
 import { IDraw } from '../Properties/IDraw';
+import { NewFormatItem } from '../../FloorPlan/types/Data';
+import { ROOM_ID_MAP } from '../../Services/Interfaces/Item';
+import { Threshold } from 'konva/lib/filters/Threshold';
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
 const ROOM_BORDER_COLOR = '#00bcd4';
-const ROOM_NAME = 'room-shape';
+const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 
@@ -39,60 +43,91 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   status: 'active' | 'cancelled' | 'merged' = 'active';
   story: string = '';
   scale: number = 100;
-  constructor() {
+  isScanData: boolean = false;
+
+  // ============================================================================
+  // Constructor & Initialization
+  // ============================================================================
+
+  constructor(other?: RoomEntity) {
     super();
+    
+    if (other) {
+      // Copy attributes
+      this.attributes = { ...other.attributes };
+      this.attributes.isMergedRoom = true; // Đánh dấu là merged room
+      
+      // Copy các properties cơ bản
+      this.id = other.id;
+      this.name = other.name || 'Merged Room';
+      this.category = Category.ROOM;
+      this.imagePath = other.imagePath || '';
+      this.backgroundColor = other.backgroundColor || '';
+      this.wallColor = other.wallColor || '';
+      this.status = 'active';
+      this.story = other.story || 'default';
+      this.isScanData = other.isScanData;
+    }
   }
 
-  setEntityByItem(item: RoomItem) {
-    super.setEntityByItem(item);
-    this.wallColor = item.wall_color || '';
-    this.backgroundColor = item.background_color || '';
-    this.entities = new EntityCollection<IEntity>();
-    this.polygon = [];
-    this.status = 'active';
-    
-    // Lưu TẤT CẢ các trường từ item vào attributes để giữ nguyên khi resize
-    // Bao gồm: id, identifier, key, name_en, name_ja, background_color, wall_color, file_url, và các trường khác
-    if (!this.attributes) {
-      this.attributes = {};
+  // ============================================================================
+  // Entity Setup
+  // ============================================================================
+
+  setEntityByItem(item: RoomItem):void;
+  setEntityByItem(item: NewFormatItem):void;
+  setEntityByItem(item: RoomItem | NewFormatItem) {
+    if('file_url' in item){
+      super.setEntityByItem(item as RoomItem);
+      this.wallColor = item.wall_color || '';
+      this.backgroundColor = item.background_color || '';
+      this.entities = new EntityCollection<IEntity>();
+      this.polygon = [];
+      this.status = 'active';
+      this.isScanData = false;
+      
+    }else{
+      this.id = item.id;
+      this.isScanData = true;
+
+      if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
+        const roomInfo = ROOM_ID_MAP[item.element_master_id];
+        this.name = roomInfo.name_en || roomInfo.name_ja;
+      } else {
+        const defaultRoom = ROOM_ID_MAP[10002];
+        this.name = defaultRoom ? (defaultRoom.name_en || defaultRoom.name_ja) : 'Room';
+      }
+
+      this.category = Category.ROOM; 
+      this.imagePath = ''; 
+
+      this.wallColor = this.wallColor || ViewerConfig.COLORS.WALL; 
+      this.backgroundColor = ''; 
+      this.entities = new EntityCollection<IEntity>();
+      this.status = 'active';
+
+      if (item.annotation && Array.isArray(item.annotation.polygonCorners)) {
+        this.polygon = item.annotation.polygonCorners.map(corner => ({
+          x: corner[0],
+          y: corner[1]
+        }));
+      } else {
+        this.polygon = [];
+      }
+
+      // NewFormatItem không có attributes, nên để {}
+      this.attributes = (item as any).attributes || {};
+      
+      // Đọc transform từ item.annotation trực tiếp
+      const transform = item.annotation?.transform;
+      if (transform) {
+        this.rotation = MathUtils.getRotationFromMatrix(transform); 
+        this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(transform, this.rotation));
+        this.transform.elements[2]=-this.transform.elements[2];
+        this.transform.elements[6]=-this.transform.elements[6];
+        this.transform.elements[14]=-this.transform.elements[14];
+      }
     }
-    
-    // Lưu tất cả các trường từ item vào attributes (override nếu đã có để đảm bảo luôn cập nhật)
-    // Sử dụng Object.assign để copy tất cả các trường từ item
-    Object.assign(this.attributes, {
-      id: item.id,
-      identifier: this.identifier,
-      key: item.key,
-      name_en: item.name_en,
-      name_ja: item.name_ja,
-      background_color: item.background_color,
-      wall_color: item.wall_color,
-      file_url: item.file_url,
-      // Copy tất cả các trường khác từ item (nếu có)
-      ...Object.fromEntries(
-        Object.entries(item).filter(([key]) => 
-          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
-        )
-      ),
-    });
-    
-    // Log một lần duy nhất với tất cả thông tin
-    console.log('[ROOM] setEntityByItem - RoomEntity created:', {
-      id: this.attributes.id,
-      identifier: this.attributes.identifier,
-      key: this.attributes.key,
-      name_en: this.attributes.name_en,
-      name_ja: this.attributes.name_ja,
-      background_color: this.attributes.background_color,
-      wall_color: this.attributes.wall_color,
-      file_url: this.attributes.file_url,
-      // Log thêm các trường khác nếu có
-      ...(Object.keys(this.attributes).length > 8 ? { 
-        otherAttributes: Object.keys(this.attributes).filter(key => 
-          !['id', 'identifier', 'key', 'name_en', 'name_ja', 'background_color', 'wall_color', 'file_url'].includes(key)
-        )
-      } : {}),
-    });
   }
 
   /**
@@ -107,57 +142,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
     
-    // Đảm bảo attributes tồn tại
-    if (!this.attributes) {
-      this.attributes = {};
-    }
-    
-    // LUÔN lưu polygon, center, và areaSquareMeters vào attributes (cả khi preserveTransform = true)
-    // Điều này đảm bảo polygon được lưu lại sau khi resize
-    this.attributes.polygon = polygon.map(p => ({ x: p.x, y: p.y }));
-    this.attributes.center = { x: this.center.x, y: this.center.y };
-    this.attributes.areaSquareMeters = this.areaSquareMeters;
-    
     // Chỉ set transform mới nếu không preserve (khi tạo room mới)
     if (!preserveTransform) {
       // Set transform (identity transform tại origin)
       this.transform = MathUtils.createIdentityTransform();
-      
-      // Tạo referenceOriginTransform từ center để giữ vị trí gốc khi rotate
-      const centerX = this.center.x;
-      const centerY = this.center.y;
-      const refTransform = new THREE.Matrix4();
-      refTransform.setPosition(centerX, 0, centerY); // X, Y (Z trong 3D = Y trong 2D)
-      const referenceOriginTransform = new Array(16);
-      refTransform.toArray(referenceOriginTransform);
-      
-      // Lưu vào attributes
-      this.attributes.referenceOriginTransform = referenceOriginTransform;
-      console.log(`[ROOM] Created referenceOriginTransform from center:`, { centerX, centerY, identifier: this.identifier });
-    } else {
-      // Khi resize, giữ nguyên transform và referenceOriginTransform
-      // Đảm bảo attributes không bị reset, giữ nguyên tất cả các trường từ setEntityByItem
-      console.log(`[ROOM] Preserving transform and referenceOriginTransform during resize`, {
-        identifier: this.identifier,
-        id: this.id,
-        category: this.category,
-        name: this.name,
-        backgroundColor: this.backgroundColor,
-        wallColor: this.wallColor,
-        imagePath: this.imagePath,
-        hasAttributes: !!this.attributes,
-        attributesKeys: Object.keys(this.attributes || {}),
-        polygon: this.attributes.polygon,
-        center: this.attributes.center,
-        areaSquareMeters: this.attributes.areaSquareMeters,
-      });
-      
-      // Kiểm tra các trường quan trọng trong attributes
-      const requiredFields = ['id', 'identifier', 'key', 'name_en', 'name_ja'];
-      const missingFields = requiredFields.filter(field => !this.attributes[field]);
-      if (missingFields.length > 0) {
-        console.warn(`[ROOM] ⚠️ Missing required fields in attributes during resize:`, missingFields);
-      }
     }
     
     // Set status và story (giữ nguyên khi resize)
@@ -171,52 +159,159 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.addExternalWalls();
   }
 
+  // ============================================================================
+  // Polygon & Geometry
+  // ============================================================================
+
+  getAreaSquareMeters():number{
+    return this.areaSquareMeters;
+  }
+
+  /**
+   * Lấy polygon points từ room.group (world coordinates)
+   * Points trong Konva.Line là local coordinates (đối với group)
+   * Cần áp dụng transform của group (position, rotation, scale) để có world coordinates
+   * @returns Point2D[] | null - Polygon points trong world coordinates, hoặc null nếu không tìm thấy
+   */
+  getPolygonPoints(): Point2D[] | null {
+    if (!this.group) {
+      return null;
+    }
+    
+    // Tìm Konva.Line bằng name (name là `${this.identifier}_room_shape`)
+    const roomShape = this.group.findOne(`#${this.identifier}_room_shape`) as Konva.Line | undefined;
+    
+    // Nếu không tìm thấy bằng name, tìm bằng cách duyệt children để tìm Konva.Line đầu tiên
+    if (!roomShape) {
+      const children = this.group.children;
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i];
+        if (child instanceof Konva.Line && child.name().includes('room_shape')) {
+          const line = child as Konva.Line;
+          return this._applyGroupTransformToPoints(line.points());
+        }
+      }
+      return null;
+    }
+    
+    // Lấy points từ Konva.Line (flat array [x1, y1, x2, y2, ...])
+    // Points là local coordinates (đối với group)
+    const localPoints = roomShape.points();
+    
+    // Áp dụng transform của group để có world coordinates
+    return this._applyGroupTransformToPoints(localPoints);
+  }
+  
+  /**
+   * Áp dụng transform của group (position, rotation, scale) lên points để có world coordinates
+   * Transform order: scale → rotate → translate
+   */
+  private _applyGroupTransformToPoints(localPoints: number[]): Point2D[] {
+    if (!this.group) {
+      return [];
+    }
+    
+    // Lấy transform từ group
+    const groupPosition = this.group.position();
+    const groupRotation = this.group.rotation(); // degrees
+    const groupScaleX = this.group.scaleX();
+    const groupScaleY = this.group.scaleY();
+    
+    // Convert rotation to radians
+    const rotationRad = (groupRotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
+    
+    // Apply transform: scale → rotate → translate
+    const worldPoints: Point2D[] = [];
+    for (let i = 0; i < localPoints.length; i += 2) {
+      const localX = localPoints[i];
+      const localY = localPoints[i + 1];
+      
+      // 1. Apply scale
+      const scaledX = localX * groupScaleX;
+      const scaledY = localY * groupScaleY;
+      
+      // 2. Apply rotation around origin (0, 0)
+      const rotatedX = scaledX * cos - scaledY * sin;
+      const rotatedY = scaledX * sin + scaledY * cos;
+      
+      // 3. Apply translation (group position)
+      worldPoints.push({
+        x: groupPosition.x + rotatedX,
+        y: groupPosition.y + rotatedY
+      });
+    }
+    
+    return worldPoints;
+  }
+
+  // ============================================================================
+  // Rendering
+  // ============================================================================
+
   /**
    * Render room entity và trả về Konva.Group
    * @param eventBus - EventBus để emit events
    * @param scale - Scale factor
+   * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    * @returns Konva.Group chứa room shapes
    */
-  render(scale: number): Konva.Group | null {
+  render(scale: number, drawWalls: boolean = true): Konva.Group | null {
     this.scale = scale;
-    this.createGroup();      
+    this.createGroup(scale, drawWalls);      
     return this.group;
   }
 
   /**
    * Create room group
+   * @param scale - Scale factor
+   * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    */
-  createGroup(): void {
+  createGroup(scale: number, drawWalls?: boolean): void {
     // Trích xuất dữ liệu transform
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
       this.transform || []
     );
-    console.log('Transform points in createGroup: ', transformPoints);
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
+    
+    // Preserve position và transform của group nếu đã tồn tại
+    let preservedPosition = { x: 0, y: 0 };
+    let preservedRotation = 0;
+    let preservedScale = { x: 1, y: 1 };
     
     // Nếu group đã tồn tại, chỉ cập nhật id và các thuộc tính, không tạo mới
     if (this.group) {
+      // Preserve position, rotation, scale trước khi update
+      preservedPosition = this.group.position();
+      preservedRotation = this.group.rotation();
+      preservedScale = { x: this.group.scaleX(), y: this.group.scaleY() };
+      
       // Đảm bảo id của group luôn là identifier
       this.group.id(this.identifier);
       this.group.name(`${this.identifier}_room_group`);
-      this.group.scaleX(this.scale);
-      this.group.scaleY(-this.scale);
       this.group.draggable(true);
     } else {
-      // Tạo group mới với id là identifier
+      // Tạo group mới với id là identifier (không có scale vì đã được apply ở floorPlanGroup)
       this.group = new Konva.Group({
         id: this.identifier,
         draggable: true,
         name: `${this.identifier}_room_group`,
-        scaleX: this.scale,
-        scaleY: -this.scale,
       });
     }
     // Nếu group đã tồn tại, xóa các children cũ trước khi thêm mới
     if (this.group && this.group.children.length > 0) {
       // Xóa tất cả children cũ (room shape và walls)
       this.group.destroyChildren();
+    }
+    
+    // Restore position, rotation, scale sau khi update children
+    if (this.group && preservedPosition.x !== 0 || preservedPosition.y !== 0) {
+      this.group.position(preservedPosition);
+      this.group.rotation(preservedRotation);
+      this.group.scaleX(preservedScale.x);
+      this.group.scaleY(preservedScale.y);
     }
     
     const roomShape = new Konva.Line({
@@ -226,10 +321,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       strokeWidth: 2 / this.scale,
       closed: true,
       listening: true,
+      id: `${this.identifier}_room_shape`, // Set id để có thể tìm bằng findOne(`#id`)
       name: `${this.identifier}_room_shape`,
+      className: ROOM_NAME, // Thêm className để có thể tìm bằng .room-shape
     });
     this.group?.add(roomShape);
-    this.drawWalls();
+    // Chỉ vẽ tường nếu drawWalls = true
+    if (drawWalls) {
+      this.drawWalls();
+    }
 
     // Luôn tính center từ transformPoints (world coordinates sau khi apply transform)
     // Điều này đảm bảo center luôn khớp với polygon đã được transform
@@ -263,6 +363,21 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   /**
+   * Create label text
+   */
+  private createLabelText(area: number): string {
+    const lines = [this.name || 'Room'];
+    if (area > 0) {
+      lines.push(`${area.toFixed(2)} m²`);
+    }
+    return lines.join('\n');
+  }
+
+  // ============================================================================
+  // Walls
+  // ============================================================================
+
+  /**
    * Draw room walls
    */
   private drawWalls(): void {
@@ -270,55 +385,42 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
     
     let nodes: Konva.Circle[] = [];
-
+    let wallLines: Konva.Line[]=[];
     walls.forEach((wall) => {
-      // 1. Create a safe copy of the points to transform
-      // We do this to ensure we don't mutate the actual WallEntity data
-      const pointsToTransform = [
-        { x: wall.startPoint.x, y: wall.startPoint.y },
-        { x: wall.endPoint.x, y: wall.endPoint.y }
-      ];
+      const startPoint = wall.startPoint;
+      const endPoint = wall.endPoint;
 
-      // 2. Apply the ROOM'S transform matrix to convert Local -> World
-      // This matches exactly what you do for the Room Polygon
-      const transformedPoints = MathUtils.applyTransform(
-        pointsToTransform,
-        this.transform
-      );
-
-      const start = transformedPoints[0];
-      const end = transformedPoints[1];
-
-      // 3. Draw the wall line using WORLD coordinates
       let wallLine = new Konva.Line({
-        points: [start.x, start.y, end.x, end.y], 
+        points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: wall.thickness / wall.scale,
+        strokeWidth: wall.thickness,
         lineCap: 'round',
         lineJoin: 'round',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
+        strokeScaleEnabled: false,
       });
 
-      this.group?.add(wallLine);
-
-      // 4. Draw the node (corner) using WORLD coordinates
+      wallLines.push(wallLine);
       let node = new Konva.Circle({
-        x: start.x, 
-        y: start.y, 
-        radius: wall.nodeRadius / wall.scale,
+        x: wall.startPoint.x,
+        y: wall.startPoint.y,
+        radius: wall.nodeRadius / this.scale, // Dùng this.scale thay vì wall.scale
         fill: WALL_NODE_COLOR,
         stroke: WALL_NODE_STROKE_COLOR,
-        strokeWidth: 1 / wall.scale,
-        listening: true,
-        name: `${wall.identifier}_wall_node`,
+        strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
+        listening: true, // Nodes có thể interactive
+        name: `${wall.identifier}_wall_node room-node`,
         id: `${wall.identifier}_wall_node`,
         draggable: true,
+        strokeScaleEnabled: false,
       });
       nodes.push(node);
     });
 
+    
+    wallLines.forEach((wallLine => this.group?.add(wallLine)));
     nodes.forEach((node) => this.group?.add(node));
   }
 
@@ -384,69 +486,38 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // Add vào entities collection
       this.entities.add(wallEntity);
+    }
+  }
+  public addWallsFromJson(items: NewFormatItem[]): void{
 
-      console.log(`[RoomEntity] Created wall ${i}:`, {
-        identifier: wallEntity.identifier,
-        start: wallEntity.startPoint,
-        end: wallEntity.endPoint,
-        length: wallEntity.length,
-        wallType: wallEntity.wallType,
-      });
+    for(let i =0;i<items.length ;i++){
+      const wall: NewFormatItem = items[i];
+      // Đọc rotation từ this.transform thay vì từ this.attributes.transform
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform,rotation));
+      
+      const wallEntity = new WallEntity();
+      wallEntity.wallType = WallType.EXTERNAL;
+      wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
+      wallEntity.thickness = wall.annotation.dimensions ? 2*wall.annotation.dimensions[1] : 0;
+      wallEntity.height= wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
+      wallEntity.color = WALL_COLOR;
+      wallEntity.scale = this.scale;
+      
+      wallEntity.parentIdentifier = wall.annotation.parentIdentifier || '';
+      wallEntity.parent = this;
+
+      wallEntity.name = `${this.name}_wall_${i}`;
+      wallEntity.identifier = `${this.identifier}_wall_${i}`;
+
+      wallEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      wallEntity.transform= transform;
+      const {center, startPoint, endPoint}= wallEntity.calculateWallPoint();
+      wallEntity.startPoint=startPoint
+      wallEntity.endPoint = endPoint
+      wallEntity.center = center;
+      this.entities.add(wallEntity);
     }
   }
 
-  /**
-   * Create label text
-   */
-  private createLabelText(area: number): string {
-    const lines = [this.name || 'Room'];
-    if (area > 0) {
-      lines.push(`${area.toFixed(2)} m²`);
-    }
-    return lines.join('\n');
-  }
-
-  /**
-   * Setup event handlers cho room container
-   */
-  private setupEventHandlers(
-    containerGroup: Konva.Group,
-    eventBus: EventBus
-  ): void {
-    containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      e.cancelBubble = true;
-      eventBus.emit('room-clicked', {
-        roomId: this.identifier,
-        room: this,
-      });
-    });
-
-    containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      // Drag start logic
-    });
-
-    containerGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      // Drag move logic
-    });
-
-    containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      eventBus.emit('room-dragged', {
-        roomId: this.identifier,
-        delta: { x: e.target.x(), y: e.target.y() },
-      });
-    });
-
-    containerGroup.on(
-      'contextmenu',
-      (e: Konva.KonvaEventObject<PointerEvent>) => {
-        e.evt.preventDefault();
-        eventBus.emit('room-context-menu', {
-          roomId: this.identifier,
-          top: e.evt.clientY,
-          left: e.evt.clientX,
-        });
-      }
-    );
-  }
-  
 }
