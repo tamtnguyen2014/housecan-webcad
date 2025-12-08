@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RawRoomData, RoomStatus } from '../../types';
 import { MathUtils } from '../../utils/MathUtils';
 import { duplicateRoomData } from '../../presentation/helpers/Duplicate_Front_Back';
+import { WallData } from './RoomElements';
 
 export class Room {
   id: string; // UUID identifier for the room instance
@@ -65,15 +66,13 @@ export class Room {
     this.spec_master_id = data.spec_master_id;
 
     this.walls = data.walls
-      ? data.walls.map((w: any) => {
-          // Updated: 2025-11-21 - Chỉ apply rotation nếu rotation != 0
+      ? data.walls.map((w: WallData) => {
+          // const rotation =
+          // room.transform
+          //   ? MathUtils.getRotationFromMatrix(floor.transform)
+          //   : 0;
           if (rotation !== 0) {
             w.transform = MathUtils.rotateMatrix(w.transform, rotation);
-          }
-
-          // =====  Set parentIdentifier để Wall biết nó thuộc phòng nào =====
-          if (!w.parentIdentifier) {
-            // Nếu wall data không có parentIdentifier, sẽ được set sau khi room được tạo
           }
           const wall = new Wall(w);
           return wall;

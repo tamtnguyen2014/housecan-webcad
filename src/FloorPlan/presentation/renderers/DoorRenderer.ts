@@ -5,6 +5,8 @@ import { FurnitureData } from '../../types/Data';
 import { FloorPlan } from '../../domain/models/FloorPlan';
 import { EventBus } from '../../core/EventBus';
 import * as THREE from 'three';
+import { Category } from '../../../Services';
+import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 
 export class DoorRenderer {
   static handleDragStart(e: Konva.KonvaEventObject<DragEvent>): void {
@@ -21,7 +23,9 @@ export class DoorRenderer {
     // Add 09/11/2025
     const doorGroup = e.target as Konva.Group;
     const doorId = doorGroup.id();
-    const door = furnitureData.find((d: FurnitureData) => d.id === doorId);
+    const door = furnitureData.find(
+      (d: FurnitureData) => d.identifier === doorId
+    );
     if (!door) return;
 
     const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
@@ -66,16 +70,19 @@ export class DoorRenderer {
     let snapPoint: { x: number; y: number; rotation: number } | null = null;
 
     // Duyệt qua tất cả các rooms
-    for (const room of floorPlan.rooms) {
-      if (room.status !== 'active' || !room.floors[0]) continue;
+    const rooms = floorPlan.getEntitiesByCategory(
+      Category.ROOM
+    ) as RoomEntity[];
+    for (const room of rooms) {
+      if (room.status !== 'active') continue;
 
       // Lấy polygon của phòng và transform
-      const roomPolygon = room.displayPolygon;
-      const roomTransform = room.floors[0].transform.toArray();
+      const roomPolygon = room.polygon;
+      const roomTransform = room.transform.toArray();
       const transformData = MathUtils.extractTransformData(roomTransform);
 
       // Áp dụng transform để chuyển polygon sang world coordinates
-      const transformedPolygon = roomPolygon.map((p: THREE.Vector2) => {
+      const transformedPolygon = roomPolygon.map((p) => {
         const radians = (transformData.rotation * Math.PI) / 180;
         const cos = Math.cos(radians);
         const sin = Math.sin(radians);
@@ -90,14 +97,15 @@ export class DoorRenderer {
       });
 
       // Tìm wall gần nhất trong room này
+
       for (let i = 0; i < transformedPolygon.length; i++) {
         const startPoint = transformedPolygon[i];
         const endPoint =
           transformedPolygon[(i + 1) % transformedPolygon.length];
 
         // Kiểm tra wall có tồn tại và visible không
-        const wall = room.walls[i];
-        if (!wall || wall.isDeleted || !wall.isVisible) continue;
+        // const wall = room.walls[i];
+        // if (!wall || wall.isDeleted || !wall.isVisible) continue;
 
         // Tính khoảng cách từ point đến wall line
         const result = MathUtils.pointToLineSegmentDistance(
@@ -142,7 +150,7 @@ export class DoorRenderer {
   ): string | null {
     if (!floorPlan) return null;
     const room = floorPlan.findRoomContainingPoint(pointX, pointY);
-    return room ? room.id : null;
+    return room ? room.identifier : null;
   }
 
   static handleDragEnd(
@@ -155,7 +163,9 @@ export class DoorRenderer {
     // Có thể thêm logic khi kết thúc drag
     const doorGroup = e.target as Konva.Group;
     const doorId = doorGroup.id();
-    const door = furnitureData.find((d: FurnitureData) => d.id === doorId);
+    const door = furnitureData.find(
+      (d: FurnitureData) => d.identifier === doorId
+    );
     if (!door) return;
 
     // Lấy vị trí mới sau khi drag

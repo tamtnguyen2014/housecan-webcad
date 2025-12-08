@@ -396,8 +396,8 @@ export const DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA: Element<StructureItem> = {
   name_ja: '構造',
   category: Category.STRUCTURE,
   items: [
-    { id: 10022, key: '10022_structure', category: Category.STRUCTURE, name_en: 'Pillar', name_ja: '柱', file_url: '', width: 100, height: 100 },
-    { id: 10023, key: '10023_structure', category: Category.STRUCTURE, name_en: 'Beam', name_ja: '梁', file_url: '', width: 100, height: 100 },
+    { id: 10022, key: '10022_structure', category: Category.STRUCTURE, name_en: 'Pillar', name_ja: '柱', file_url: ''},
+    { id: 10023, key: '10023_structure', category: Category.STRUCTURE, name_en: 'Beam', name_ja: '梁', file_url: ''},
   ] as StructureItem[],
 };
 

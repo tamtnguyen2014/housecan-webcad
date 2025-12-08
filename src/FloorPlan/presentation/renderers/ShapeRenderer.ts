@@ -12,6 +12,7 @@ import {
   FreeDrawData,
 } from '../../types/ShapeData';
 import { EventBus } from '../../core/EventBus';
+import { convertShapeDataToJson } from '../../../Optiframe/Utils/TypeUtils';
 export class ShapeRenderer extends BaseRenderer<ShapeData> {
   private isDrawingMode: boolean = false;
 
@@ -61,7 +62,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     }
 
     // Apply common properties
-    shape.id(shapeData.id);
+    shape.id(shapeData.identifier);
     shape.draggable(shapeData.draggable ?? true);
     shape.rotation(shapeData.rotation ?? 0);
     shape.scaleX(shapeData.scaleX ?? 1);
@@ -73,24 +74,24 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     shape.on('click', (e) => {
       // Stop propagation so we don't click the stage immediately
       e.cancelBubble = true;
-      this.handleShapeClick(shapeData.id, e);
+      this.handleShapeClick(shapeData.identifier, e);
     });
 
-    shape.on('dragstart', () => this.onShapeDragStart(shapeData.id));
+    shape.on('dragstart', () => this.onShapeDragStart(shapeData.identifier));
     shape.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
-      this.onShapeDragEnd(shapeData.id, e.target as Konva.Shape)
+      this.onShapeDragEnd(shapeData.identifier, e.target as Konva.Shape)
     );
 
     // Updated transform handler to sync data
     shape.on('transformend', () =>
-      this.handleTransformEnd(shapeData.id, shape)
+      this.handleTransformEnd(shapeData.identifier, shape)
     );
 
     // Thêm listener cho sự kiện transform trong lúc resize (chỉ cho text)
     if (shapeData.type === 'text') {
       shape.on('transform', () =>
         this.handleTextTransform(
-          shapeData.id,
+          shapeData.identifier,
           shape as Konva.Text,
           shapeData as TextData
         )
@@ -307,7 +308,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
         this.eventBus.emit('shape-update-property', {
           id: data.id,
           properties: { text: newText },
-          data: data,
+          shapeData: convertShapeDataToJson(data),
         });
         // Also update local data reference
         data.text = newText;
@@ -381,7 +382,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   // --- Handlers ---
 
   private handleTransformEnd(shapeId: string, shape: Konva.Shape): void {
-    const shapeData = this.data.find((s) => s.id === shapeId);
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
     if (!shapeData) return;
     if (
       shapeData.type === 'line' ||
@@ -416,7 +417,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       this.eventBus.emit('shape-update-property', {
         id: shapeId,
         properties: { points: newPoints },
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       // Second: Reset the transformation data (x,y,scale) in the model to 0/1
@@ -432,7 +433,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
           height: lineNode.height(),
         },
         shape,
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       return; // Stop here, do not execute the default logic below
@@ -470,7 +471,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
           height: newHeight, // Giữ nguyên height
         },
         shape,
-        data: shapeData,
+        shapeData: convertShapeDataToJson(shapeData),
       });
 
       return;
@@ -489,7 +490,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shapeId,
       transform,
       shape,
-      data: shapeData,
+      shapeData: convertShapeDataToJson(shapeData),
     });
   }
 
@@ -510,10 +511,9 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
 
     this.eventBus.emit('shape-context-menu', {
       shapeId: shapeData.id,
-      shapeData: shapeData,
+      shapeData: convertShapeDataToJson(shapeData),
       top: pointerPos.y + containerRect.top,
       left: pointerPos.x + containerRect.left,
-      data: shapeData,
     });
   }
 
@@ -672,18 +672,24 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     const newPosition = { x: target.x(), y: target.y() };
 
     // [FIX] Update local data source so drawAll uses the new position
-    const shapeData = this.data.find((s) => s.id === shapeId);
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
     if (shapeData) {
       shapeData.x = newPosition.x;
       shapeData.y = newPosition.y;
+      this.eventBus.emit('shape-dragged', {
+        shapeId,
+        newPosition,
+        shape: target,
+        shapeData: convertShapeDataToJson(shapeData),
+      });
+    } else {
+      this.eventBus.emit('shape-dragged', {
+        shapeId,
+        newPosition,
+        shape: target,
+        shapeData: shapeData,
+      });
     }
-
-    this.eventBus.emit('shape-dragged', {
-      shapeId,
-      newPosition,
-      shape: target,
-      data: shapeData,
-    });
   }
 
   // --- Base Class Implementation overrides ---
@@ -763,7 +769,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
     if (properties.strokeWidth !== undefined)
       shape.strokeWidth(properties.strokeWidth);
 
-    const shapeData = this.data.find((s) => s.id === shapeId);
+    const shapeData = this.data.find((s) => s.identifier === shapeId);
     if (shapeData) {
       if (properties.fill !== undefined) shapeData.fill = properties.fill;
       if (properties.stroke !== undefined) shapeData.stroke = properties.stroke;
@@ -795,7 +801,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       shape.fontStyle(properties.fontStyle);
     }
 
-    const shapeData = this.data.find((s) => s.id === shapeId) as
+    const shapeData = this.data.find((s) => s.identifier === shapeId) as
       | TextData
       | undefined;
     if (shapeData && shapeData.type === 'text') {

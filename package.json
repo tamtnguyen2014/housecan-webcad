@@ -9,12 +9,14 @@
     "dist"
   ],
   "scripts": {
-    "build": "npm run format && rollup -c",
+    "build": "npm run format && npm run build:types && rollup -c",
+    "build:types": "tsc --declaration --emitDeclarationOnly --outDir dist/types",
     "build:watch": "rollup -c -w",
     "clean": "rimraf dist",
     "prebuild": "npm run clean",
     "dev": "npm run build:watch",
-    "format": "prettier --write src/FloorPlan/"
+    "format": "prettier --write src/FloorPlan/",
+    "test": "jest"
   },
   "keywords": [
     "floor-plan",
@@ -29,20 +31,26 @@
   "license": "MIT",
   "dependencies": {
     "canvas": "^3.2.0",
+    "clipper-lib": "^6.4.2",
+    "convex-hull": "^1.0.3",
     "konva": "9.3.22",
     "three": "^0.158.0",
-    "tslib": "2.8.1",
     "uuid": "^13.0.0"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
-    "@rollup/plugin-typescript": "^11.1.5",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.9.1",
     "@types/three": "^0.158.0",
+    "jest": "^30.2.0",
     "prettier": "^3.1.0",
     "rimraf": "^5.0.5",
     "rollup": "^4.9.1",
     "rollup-plugin-dts": "^6.1.0",
+    "ts-jest": "^29.4.5",
+    "tslib": "^2.8.1",
     "typescript": "^5.3.3"
   },
   "peerDependencies": {
