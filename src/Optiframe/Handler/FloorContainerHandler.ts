@@ -11,9 +11,8 @@ import Konva from 'konva';
  * - Quản lý việc tính toán và render floor container (bounding box của tất cả rooms)
  * - Singleton pattern - chỉ có 1 instance duy nhất
  */
-export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEntity> {
-  private static instance: FloorContainerEntityHandler | null = null;
-  private floorContainer: FloorContainerEntity | null = null;
+export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
+  private static instance: FloorContainerHandler | null = null;
 
   private constructor() {
     super();
@@ -26,20 +25,20 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
   /**
    * Get singleton instance của FloorContainerEntityHandler
    */
-  static getInstance(): FloorContainerEntityHandler {
-    if (!FloorContainerEntityHandler.instance) {
-      FloorContainerEntityHandler.instance = new FloorContainerEntityHandler();
+  static getInstance(): FloorContainerHandler {
+    if (!FloorContainerHandler.instance) {
+      FloorContainerHandler.instance = new FloorContainerHandler();
     }
-    return FloorContainerEntityHandler.instance;
+    return FloorContainerHandler.instance;
   }
 
   /**
    * Reset singleton instance (chủ yếu dùng cho testing)
    */
   static resetInstance(): void {
-    if (FloorContainerEntityHandler.instance) {
-      FloorContainerEntityHandler.instance.clear();
-      FloorContainerEntityHandler.instance = null;
+    if (FloorContainerHandler.instance) {
+      FloorContainerHandler.instance.clear();
+      FloorContainerHandler.instance = null;
     }
   }
 
@@ -66,9 +65,10 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
   /**
    * Get hoặc tạo floor container entity
    */
-  createEntity(): void {
+  createEntity(): FloorContainerEntity {
     const floorContainerEntity = new FloorContainerEntity();
     this.addEntity(floorContainerEntity);
+    return floorContainerEntity;
   }
 
   /**
@@ -78,79 +78,10 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
     return this.entities.getByIdentifier(identifier) as FloorContainerEntity | null;
   }
 
-  /**
-   * Get hoặc tạo floor container entity
-   */
-  getOrCreateFloorContainer(): FloorContainerEntity {
-    if (!this.floorContainer) {
-      this.floorContainer = new FloorContainerEntity();
-      this.addEntity(this.floorContainer);
-    }
-    return this.floorContainer;
-  }
-
-  /**
-   * Get floor container entity hiện tại
-   */
-  getFloorContainer(): FloorContainerEntity | null {
-    return this.floorContainer;
-  }
-
   // ============================================================================
   // Update Methods
   // ============================================================================
 
-  /**
-   * Update floor container từ danh sách rooms
-   * Logic tính bounding box đã được di chuyển vào FloorContainerEntity
-   * @param rooms - Array of RoomEntity
-   * @param isScanData - Nếu true: chỉ tính từ rooms có isScanData = true, nếu false: tính từ toàn bộ rooms
-   * @returns true nếu update thành công
-   */
-  updateFromRooms(rooms: RoomEntity[], isScanData: boolean = true): boolean {
-    const container = this.getOrCreateFloorContainer();
-    
-    // Clear entities cũ và add rooms mới vào entities của container
-    container.entities.clear();
-    rooms.forEach((room) => {
-      container.entities.add(room);
-    });
-    
-    // Tính bounding box từ rooms (logic đã được di chuyển vào entity)
-    const success = container.calculateBoundingBox(isScanData);
-
-    if (!success) {
-      console.warn(
-        `[FloorContainerHandler] Cannot update: no valid ${isScanData ? 'scan data' : ''} rooms found`
-      );
-      return false;
-    }
-
-    // Render nếu context đã sẵn sàng
-    if (this.isContextReady()) {
-      this.render(container);
-    }
-
-    return true;
-  }
-
-  /**
-   * Update floor container từ bounding box trực tiếp
-   */
-  updateFromBoundingBox(boundingBox: {
-    minX: number;
-    minY: number;
-    maxX: number;
-    maxY: number;
-  }): void {
-    const container = this.getOrCreateFloorContainer();
-    container.setBoundingBoxFromObject(boundingBox);
-
-    // Render nếu context đã sẵn sàng
-    if (this.isContextReady()) {
-      this.render(container);
-    }
-  }
 
   // ============================================================================
   // Rendering
@@ -172,7 +103,7 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
 
-      if (currentParent !== this.konvaGroup) {
+      if (currentParent === null) {
         this.konvaGroup?.add(entityGroup);
       }
 
@@ -190,6 +121,7 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
 
   /**
    * Render tất cả entities (chỉ có floor container)
+   * Tự động tính bounding box trước khi render nếu chưa có
    */
   renderAll(): void {
     if (!this.isContextReady()) {
@@ -197,8 +129,17 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
       return;
     }
 
-    if (this.floorContainer && this.validate(this.floorContainer)) {
-      this.render(this.floorContainer);
+    if (this.entities.items.length > 0 && this.validate(this.entities.items[0])) {
+      const floorContainer = this.entities.items[0] as FloorContainerEntity;
+      
+      // Đảm bảo bounding box đã được tính
+      const roomEntities = floorContainer.entities.getByCategory(Category.ROOM);
+      if (roomEntities && roomEntities.length > 0) {
+        // Tính bounding box nếu chưa có hoặc cần update
+        floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
+      }
+      
+      this.render(floorContainer);
     }
   }
 
@@ -210,8 +151,7 @@ export class FloorContainerEntityHandler extends EntityHandler<FloorContainerEnt
    * Clear floor container
    */
   clear(): void {
-    super.clear();
-    this.floorContainer = null;
+    super.clear();    
   }
 }
 

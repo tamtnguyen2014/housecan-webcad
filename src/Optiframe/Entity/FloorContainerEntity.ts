@@ -33,9 +33,9 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   polygon: Point2D[] = [];
 
   // Visual properties
-  fillColor: string = 'rgba(255, 235, 59, 0.15)'; // Màu vàng nhạt với alpha thấp (transparent nhưng vẫn có màu)
-  strokeColor: string = '#FFC107'; // Màu viền vàng
-  strokeWidth: number = 2;
+  fillColor: string = 'rgba(255, 235, 59, 0.2)'; // Màu vàng nhạt với alpha 0.2 (transparent)
+  strokeColor: string = '#FFC107'; // Màu viền vàng (không dùng)
+  strokeWidth: number = 0; // Bỏ stroke
 
   // ============================================================================
   // Constructor & Initialization
@@ -230,9 +230,9 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
       y: -this.height / 2, // Offset từ center về góc dưới-trái
       width: this.width,
       height: this.height,
-      fill: this.fillColor, // Dùng màu với alpha để có transparent effect
-      stroke: this.strokeColor,
-      strokeWidth: this.strokeWidth,
+      fill: this.fillColor, // Màu vàng nhạt với alpha 0.2
+      stroke: undefined, // Bỏ stroke
+      strokeWidth: 0, // Bỏ stroke
       listening: false,
     });
 
@@ -276,8 +276,10 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
         rect.y(-this.height / 2);
         rect.width(this.width);
         rect.height(this.height);
-        // Đảm bảo fill vẫn có màu với alpha
+        // Cập nhật fill với màu background
         rect.fill(this.fillColor);
+        rect.stroke(undefined);
+        rect.strokeWidth(0);
       }
     }
   }
