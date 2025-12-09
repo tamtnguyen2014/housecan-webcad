@@ -412,14 +412,20 @@ export class FittingHandler extends FacilityHandler {
     if(image){
       imageY=image.y();
     }
-    
+    let initialYOffset = 0;
+
+    this.transformer.on('transformstart', () => {
+      if (image) {
+        // Capture the gap before any resizing happens
+        initialYOffset = image.y() - rect.y();
+      }
+    });
     this.transformer.on('transform', () => {
       const scaleX = rect.scaleX();
       
       if (image) {
-        console.log(imageY, rect.y())
         image.x(rect.x());
-        image.y(rect.y()-scaleX*image.height())
+        image.y(rect.y()+(initialYOffset * scaleX))
         
         image.scaleX(scaleX); 
         image.scaleY(scaleX); 
@@ -430,7 +436,7 @@ export class FittingHandler extends FacilityHandler {
 
     // Handle transformend event
     this.transformer.on('transformend', () => {
-      this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
+      this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity, initialYOffset);
     });
     
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
@@ -450,53 +456,58 @@ export class FittingHandler extends FacilityHandler {
   private handleFittingTransformEnd(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
-    fittingEntity: FittingEntity
+    fittingEntity: FittingEntity,
+    startYOffset: number // Receive the initial offset
   ): void {
     const rect = targetNode as Konva.Rect;
-    const image = facilityGroup.findOne('Image') as Konva.Image; 
+    const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
-    const currentScaleX = rect.scaleX();
-    if (currentScaleX <= 0) return;
+    const scaleX = rect.scaleX();
+    if (scaleX <= 0.001) return;
 
     const fittingId = facilityGroup.id() || fittingEntity.identifier;
     const fittingInData = this.entities.items.find((f) => f.identifier === fittingId) as FittingEntity;
-    if (!fittingInData) {
-      return;
-    }
-
+    
+    // --- 1. Dimensions ---
     const isSmallCoordSystem = rect.width() < 10;
     const baseWidth = rect.width();
-    const finalWidth = baseWidth * currentScaleX;
+    const finalRectWidth = baseWidth * scaleX;
 
-    // Calculate actual dimensions based on coordinate system
-    let actualWidth: number;
-    if (isSmallCoordSystem) {
-      // JSON door coordinate system - convert back to original units
-      actualWidth = finalWidth * 20; // Reverse the /20 division
-    } else {
-      // UI door coordinate system - use as-is
-      actualWidth = finalWidth;
+    // --- 2. Update Entity ---
+    if (fittingInData) {
+      let actualWidth: number;
+      if (isSmallCoordSystem) {
+        actualWidth = finalRectWidth * 20; 
+      } else {
+        actualWidth = finalRectWidth;
+      }
+      if ('width' in fittingInData) {
+        (fittingInData as any).width = actualWidth;
+      }
     }
 
-    // Update entity width
-    if (fittingInData && 'width' in fittingInData) {
-      (fittingInData as any).width = actualWidth;
-    }
-
-    // Normalize Konva properties to prevent accumulation
+    // --- 3. Commit Rect ---
+    rect.width(finalRectWidth);
     rect.scaleX(1);
-    const newWidth = isSmallCoordSystem ? finalWidth : actualWidth;
-    rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
 
+    // --- 4. Commit Image ---
     if (image) {
-      image.scaleX(1);
-      image.width(newWidth);
-      image.x(rect.x()); 
-    }
-    // Emit resized event
-    this.emitResizedEvent(fittingId, fittingInData);
+      const newImageWidth = image.width() * scaleX;
+      const newImageHeight = image.height() * scaleX;
 
+      image.width(newImageWidth);
+      image.height(newImageHeight);
+      
+      image.x(rect.x());
+      // Apply the Scaled Offset Logic permanently
+      image.y(rect.y() + (startYOffset * scaleX));
+      
+      image.scaleX(1);
+      image.scaleY(1);
+    }
+
+    this.emitResizedEvent(fittingId, fittingInData);
     rect.getLayer()?.batchDraw();
   }
 
