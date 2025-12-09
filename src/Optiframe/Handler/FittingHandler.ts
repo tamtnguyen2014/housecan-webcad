@@ -46,6 +46,15 @@ export class FittingHandler extends FacilityHandler {
   // Entity Management
   // ============================================================================
 
+  createEntity(): void {
+    const fittingEntity = new FittingEntity();
+    this.addEntity(fittingEntity);
+  }
+
+  getEntity(identifier: string): FittingEntity | null {
+    return this.entities.getByIdentifier(identifier) as FittingEntity | null;
+  }
+
   createFromJson(rawData: any, rotation: number): FittingEntity {
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(rawData);

@@ -24,7 +24,7 @@ export class ServiceAPI {
     }
     return this.loadMenuData.LoadDataCategoryFromJson(url, category);
   }
-
+  
   drawEntity(drawMode: DrawMode, entity: BaseItem): void {
     
   }

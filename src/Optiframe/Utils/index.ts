@@ -6,4 +6,31 @@
 export { MathUtils } from './MathUtils';
 export type { Point2D, Point, Point3D, TransformData, IPoint } from './MathUtils';
 export { convertItemToType, convertEntityToJson } from './TypeUtils';
+export {
+  parseSVGText,
+  updateRectFromSVGData,
+  loadAndParseSVG,
+  handleNodeDrag,
+  handleNodeDragEnd,
+  updateWallGeometry,
+  convertToWallData,
+  convertToPillarData,
+  convertToPillarDataFromPoint,
+  isFittingKey,
+  isShapeType,
+  isWindowKey,
+  isVentilationEquipmentKey,
+  isStairKey,
+  isEquipmentKey,
+  isElectricalKey,
+  isRoomKey,
+  isObjectType,
+  initMetaData,
+} from './DrawingUtils';
+export type {
+  SVGViewBoxData,
+  SVGRectData,
+  SVGData,
+  ImageNodeDimensions,
+} from './DrawingUtils';
 

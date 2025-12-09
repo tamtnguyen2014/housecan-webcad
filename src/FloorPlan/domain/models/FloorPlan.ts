@@ -62,8 +62,7 @@ export class FloorPlan {
     // End add
     this.version = null;
     this.eventBus = EventBus.getInstance();
-  }
-
+  }  
   static fromJson(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
 

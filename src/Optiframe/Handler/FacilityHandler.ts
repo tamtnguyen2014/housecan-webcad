@@ -54,6 +54,8 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         if (entityGroup.id() !== entity.identifier) {
           entityGroup.id(entity.identifier);
         }
+        // Đặt facility luôn ở phía trước room (z-order)
+        entityGroup.moveToTop();
         this.setupFacilityEventHandlers(entityGroup, entity);
         this.attachContainmentHandlers(entityGroup, entity);
         

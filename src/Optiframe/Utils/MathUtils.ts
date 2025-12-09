@@ -210,6 +210,97 @@ export class MathUtils {
   }
 
   /**
+   * Tính bounding box (hình chữ nhật bao phủ) từ một list points
+   * Tìm min/max của tất cả các điểm
+   * 
+   * @param points - Array of Point2D
+   * @returns Bounding box với minX, minY, maxX, maxY, width, height
+   */
+  static calculateBoundingBoxFromPoints(points: Point2D[]): {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+    width: number;
+    height: number;
+  } {
+    if (points.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    // Tìm min/max từ các điểm
+    let minX = points[0].x;
+    let minY = points[0].y;
+    let maxX = points[0].x;
+    let maxY = points[0].y;
+
+    for (const p of points) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+
+    return {
+      minX: Number(minX.toFixed(2)),
+      minY: Number(minY.toFixed(2)),
+      maxX: Number(maxX.toFixed(2)),
+      maxY: Number(maxY.toFixed(2)),
+      width: Number((maxX - minX).toFixed(2)),
+      height: Number((maxY - minY).toFixed(2)),
+    };
+  }
+
+  /**
+   * Tính bounding box (hình chữ nhật bao phủ) từ polygon đã được transform
+   * Transform tất cả các điểm của polygon sang world coordinates, sau đó tìm min/max
+   * 
+   * @param polygon - Array of Point2D (local coordinates)
+   * @param transform - Transform matrix (THREE.Matrix4, number[] hoặc null)
+   * @returns Bounding box với minX, minY, maxX, maxY, width, height
+   */
+  static calculateBoundingBoxFromTransformedPolygon(
+    polygon: Point2D[],
+    transform: THREE.Matrix4 | number[] | null = null
+  ): {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+    width: number;
+    height: number;
+  } {
+    if (polygon.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+
+    let transformedPoints: Point2D[];
+
+    if (transform) {
+      // Convert transform về THREE.Matrix4 nếu cần
+      const matrix = Array.isArray(transform)
+        ? new THREE.Matrix4().fromArray(transform)
+        : transform;
+
+      // Transform tất cả các điểm sang world coordinates
+      transformedPoints = polygon.map((point) => {
+        // Tạo vector 3D từ point 2D (y -> z trong 3D space)
+        const vector = new THREE.Vector3(point.x, 0, point.y);
+        // Áp dụng transform matrix
+        vector.applyMatrix4(matrix);
+        // Convert về 2D và invert Y để match với coordinate system
+        return { x: vector.x, y: -vector.z };
+      });
+    } else {
+      // Không có transform, dùng polygon gốc
+      transformedPoints = polygon;
+    }
+
+    // Sử dụng hàm calculateBoundingBoxFromPoints để tính
+    return this.calculateBoundingBoxFromPoints(transformedPoints);
+  }
+
+  /**
    * Check if point is inside polygon (Point2D version)
    * @param point - Point to check
    * @param polygon - Polygon points

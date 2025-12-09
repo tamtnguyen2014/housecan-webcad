@@ -57,6 +57,8 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   /**
    * Tạo entity từ BaseItem (menu item)
    */
+  abstract createEntity(): void;
+  abstract getEntity(identifier: string): BaseEntity | null;
   abstract createFromItem(item: BaseItem): BaseEntity;
   /**
    * Validate entity data
