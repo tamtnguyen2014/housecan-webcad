@@ -36,6 +36,9 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   fillColor: string = 'rgba(255, 235, 59, 0.2)'; // Màu vàng nhạt với alpha 0.2 (transparent)
   strokeColor: string = '#FFC107'; // Màu viền vàng (không dùng)
   strokeWidth: number = 0; // Bỏ stroke
+  
+  // Zoom percentage (1.0 = 100%, 1.1 = 110%, 0.9 = 90%)
+  zoomPercentage: number = 1.2; // Mặc định phóng to 10%
 
   // ============================================================================
   // Constructor & Initialization
@@ -131,6 +134,34 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   }
 
   /**
+   * Zoom bounding box theo phần trăm từ center
+   * @param percentage - Tỷ lệ zoom (1.0 = 100%, 1.1 = 110%, 0.9 = 90%)
+   */
+  zoomBoundingBox(percentage: number): void {
+    if (this.width === 0 || this.height === 0) {
+      console.warn('[FloorContainerEntity] Cannot zoom: bounding box is empty');
+      return;
+    }
+
+    // Lưu center hiện tại
+    const centerX = this.center.x;
+    const centerY = this.center.y;
+
+    // Tính width và height mới
+    const newWidth = this.width * percentage;
+    const newHeight = this.height * percentage;
+
+    // Tính lại min/max từ center và width/height mới
+    const newMinX = centerX - newWidth / 2;
+    const newMinY = centerY - newHeight / 2;
+    const newMaxX = centerX + newWidth / 2;
+    const newMaxY = centerY + newHeight / 2;
+
+    // Cập nhật bounding box
+    this.setBoundingBox(newMinX, newMinY, newMaxX, newMaxY);
+  }
+
+  /**
    * Tính bounding box từ room entities trong this.entities
    * Gom tất cả points đã transform vào một list, sau đó dùng MathUtils.calculateBoundingBoxFromPoints()
    * @param isScanData - Nếu true: chỉ lấy rooms có isScanData = true, nếu false: lấy toàn bộ rooms
@@ -158,20 +189,24 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
     }
 
     // Gom tất cả points đã transform vào một list
+    // Sử dụng getPolygonPoints() giống như khi merge phòng để đảm bảo tính nhất quán
+    // getPolygonPoints() đã trả về world coordinates (đã transform rồi)
     const allTransformedPoints: Point2D[] = [];
 
     for (const room of roomsToCalculate) {
-      if (!room.polygon || room.polygon.length === 0) {
-        continue;
+      // Chỉ lấy polygon từ room đã được render (có group)
+      // getPolygonPoints() đã transform sẵn rồi, không cần transform lại
+      if (!room.group) {
+        continue; // Bỏ qua room chưa được render
       }
-
-      // Transform từng point của room sang world coordinates
-      const matrix = room.transform;
-      for (const point of room.polygon) {
-        const vector = new THREE.Vector3(point.x, 0, point.y);
-        vector.applyMatrix4(matrix);
-        allTransformedPoints.push({ x: vector.x, y: -vector.z });
+      
+      const roomWorldPoints = room.getPolygonPoints();
+      if (!roomWorldPoints || roomWorldPoints.length === 0) {
+        continue; // Bỏ qua room không có polygon
       }
+      
+      // Thêm tất cả points vào danh sách chung (đã là world coordinates rồi)
+      allTransformedPoints.push(...roomWorldPoints);
     }
 
     // Kiểm tra xem có points nào không
@@ -185,6 +220,11 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
 
     // Set bounding box
     this.setBoundingBox(boundingBox.minX, boundingBox.minY, boundingBox.maxX, boundingBox.maxY);
+
+    // Áp dụng zoom nếu có
+    if (this.zoomPercentage !== 1.0) {
+      this.zoomBoundingBox(this.zoomPercentage);
+    }
 
     return true;
   }

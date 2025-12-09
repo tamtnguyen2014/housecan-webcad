@@ -131,9 +131,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // Entity Management
   // ============================================================================
 
-  createEntity(): void {
+  createEntity(): RoomEntity {
     const roomEntity = new RoomEntity();
     this.addEntity(roomEntity);
+    return roomEntity;
   }
 
   getEntity(identifier: string): RoomEntity | null {

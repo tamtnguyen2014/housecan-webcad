@@ -46,9 +46,10 @@ export class StairHandler extends FacilityHandler {
   // Entity Management
   // ============================================================================
 
-  createEntity(): void {
+  createEntity(): StairEntity {
     const stairEntity = new StairEntity();
     this.addEntity(stairEntity);
+    return stairEntity;
   }
   getEntity(identifier: string): StairEntity | null {
     return this.entities.getByIdentifier(identifier) as StairEntity | null;
