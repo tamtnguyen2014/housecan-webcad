@@ -387,58 +387,44 @@ export class FittingHandler extends FacilityHandler {
   ): void {
     const fittingEntity = facility as FittingEntity;
     const rect = targetNode as Konva.Rect;
+    const image = facilityGroup.findOne('Image');
     if (!rect) return;
 
     this.transformer = new Konva.Transformer({
       nodes: [rect],
       keepRatio: false,
       borderDash: [3, 3],
-      rotateEnabled: false,
+      rotateEnabled: true,
       centeredScaling: false,
       flipEnabled: false,
       enabledAnchors: ['middle-left', 'middle-right'],
+      boundBoxFunc: (oldBox, newBox) => {
+        const MIN_WIDTH = 20;
+        if (Math.abs(newBox.width) < MIN_WIDTH) {
+          return oldBox;
+        }
+        return newBox;
+      },
     });
-
+    
     // Handle transform event for arc updates
+    let imageY=0;
+    if(image){
+      imageY=image.y();
+    }
+    
     this.transformer.on('transform', () => {
-      const currentScaleX = rect.scaleX();
-      if (currentScaleX < 0) {
-        rect.scaleX(0.01);
-        return;
+      const scaleX = rect.scaleX();
+      
+      if (image) {
+        console.log(imageY, rect.y())
+        image.x(rect.x());
+        image.y(rect.y()-scaleX*image.height())
+        
+        image.scaleX(scaleX); 
+        image.scaleY(scaleX); 
       }
-
-      const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
-      const baseWidth = rect.width();
-      const newWidth = baseWidth * currentScaleX;
-
-      const arc = rect.getAttr('arcRef') as Konva.Arc;
-      if (arc) {
-        if (isSmallCoordSystem) {
-          arc.outerRadius(newWidth - 0.02);
-          arc.x(0.02);
-        } else {
-          arc.outerRadius(newWidth);
-          arc.x(newWidth);
-        }
-      }
-
-      const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
-      if (arc2) {
-        const halfWidth = newWidth / 2;
-        if (isSmallCoordSystem) {
-          arc.outerRadius(halfWidth - 0.01);
-          arc.x(halfWidth + 0.01);
-          arc2.outerRadius(halfWidth - 0.01);
-          arc2.x(0.01);
-        } else {
-          // UI door coordinate system
-          arc.outerRadius(halfWidth);
-          arc.x(newWidth);
-          arc2.outerRadius(halfWidth);
-          arc2.x(0);
-        }
-      }
-
+      
       rect.getLayer()?.batchDraw();
     });
 
@@ -467,6 +453,7 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity: FittingEntity
   ): void {
     const rect = targetNode as Konva.Rect;
+    const image = facilityGroup.findOne('Image') as Konva.Image; 
     if (!rect) return;
 
     const currentScaleX = rect.scaleX();
@@ -499,8 +486,14 @@ export class FittingHandler extends FacilityHandler {
 
     // Normalize Konva properties to prevent accumulation
     rect.scaleX(1);
+    const newWidth = isSmallCoordSystem ? finalWidth : actualWidth;
     rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
 
+    if (image) {
+      image.scaleX(1);
+      image.width(newWidth);
+      image.x(rect.x()); 
+    }
     // Emit resized event
     this.emitResizedEvent(fittingId, fittingInData);
 

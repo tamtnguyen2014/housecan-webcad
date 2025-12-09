@@ -306,8 +306,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
     });
     room.group.off('transformend');
-
+    
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
+      
       this.handleRoomResizeEnd(e, room);
     });
     
@@ -470,6 +471,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
   ): void {
+    
     if (this.roomsBeingUpdated.has(room.identifier)) {
       return;
     }
@@ -483,6 +485,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     try {
       const transformData = this.captureTransformData(konvaGroup, room);
+      console.log("this is the room resize, transform data: ", transformData)
       if (!transformData) return;
       
       const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
@@ -524,6 +527,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.konvaLayer?.batchDraw();
 
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
+      
       this.eventBus?.emit('room-resized', {
         roomId: room.identifier,
         newPolygon: serializedPolygon,

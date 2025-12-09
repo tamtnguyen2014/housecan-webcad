@@ -87,7 +87,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.isScanData = false;
       
     }else{
-      this.id = item.id;
+      this.id = item.project_room_id || 0;
       this.isScanData = true;
 
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
@@ -129,6 +129,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
     }
   }
+
 
   /**
    * Set polygon và tính toán các properties liên quan
@@ -270,6 +271,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    */
   createGroup(scale: number, drawWalls?: boolean): void {
     // Trích xuất dữ liệu transform
+    const REDUCED_OPACITY = 0.3;
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
       this.transform || []
@@ -357,6 +359,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     label.offsetX(label.width() / 2);
     label.offsetY(label.height() / 2);
     this.group?.add(label);
+
+    if(this.isScanData){
+      this.group.opacity(REDUCED_OPACITY)
+      this.group.draggable(false)
+    }
     // KHÔNG setup event handlers ở đây nữa
     // RoomHandler sẽ setup handlers khi render để đảm bảo transformer được hiển thị
     // this.setupEventHandlers(this.group, EventBus.getInstance());
