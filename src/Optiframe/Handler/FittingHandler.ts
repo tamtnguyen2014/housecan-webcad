@@ -429,6 +429,7 @@ export class FittingHandler extends FacilityHandler {
         
         image.scaleX(scaleX); 
         image.scaleY(scaleX); 
+        image.rotate(rect.rotation())
       }
       
       rect.getLayer()?.batchDraw();
@@ -458,6 +459,17 @@ export class FittingHandler extends FacilityHandler {
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity,
     startYOffset: number // Receive the initial offset
+  ): void {
+    this.handleResizeEnd(targetNode,facilityGroup,fittingEntity,startYOffset);
+    this.handleRotate(targetNode,facilityGroup,fittingEntity)
+    const layer = this.konvaLayer || this.konvaGroup?.getLayer();
+    layer?.batchDraw();
+  }
+  private handleResizeEnd(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    fittingEntity: FittingEntity,
+    startYOffset: number 
   ): void {
     const rect = targetNode as Konva.Rect;
     const image = facilityGroup.findOne('Image') as Konva.Image;
@@ -506,11 +518,57 @@ export class FittingHandler extends FacilityHandler {
       image.scaleX(1);
       image.scaleY(1);
     }
-
+    
     this.emitResizedEvent(fittingId, fittingInData);
-    rect.getLayer()?.batchDraw();
   }
 
+  private handleRotate(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    fittingEntity: FittingEntity,
+  ){
+    const rect = targetNode as Konva.Rect;
+    const image= facilityGroup.findOne('Image');
+    const initialRotation = (rect as any)._initialRotation || 0;
+    const currentRotation = rect.rotation();
+    const rotationDelta = currentRotation - initialRotation;
+    image?.rotate(currentRotation);
+    if (Math.abs(rotationDelta) > 0.01) {
+      const transformMatrix = fittingEntity.transform
+      
+      // Decompose transform to preserve position and scale
+      const position = new THREE.Vector3();
+      const quaternion = new THREE.Quaternion();
+      const scale = new THREE.Vector3();
+      transformMatrix.decompose(position, quaternion, scale);
+
+      // Get current rotation and add rotation delta
+      const currentRotationRad = Math.atan2(
+        transformMatrix.elements[8],
+        transformMatrix.elements[10]
+      );
+      const newRotationRad =
+        currentRotationRad + (rotationDelta * Math.PI) / 180;
+
+      // Compose new transform with preserved position and scale, new rotation
+      const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0), // Y axis (for 2D rotation)
+        newRotationRad
+      );
+
+      const newTransform = new THREE.Matrix4();
+      newTransform.compose(position, newQuaternion, scale);
+
+      fittingEntity.transform.copy(newTransform);
+      targetNode.rotation(0);
+
+    // Cập nhật initial rotation cho lần sau
+      (facilityGroup as any)._initialRotation = 0;
+    } else {
+      // Reset rotation về 0 nếu không có rotation
+      rect.rotation(0);
+    }
+  }
   // ============================================================================
   // Override Transformer Settings
   // ============================================================================
