@@ -387,7 +387,7 @@ export class FittingHandler extends FacilityHandler {
   ): void {
     const fittingEntity = facility as FittingEntity;
     const rect = targetNode as Konva.Rect;
-    const image = facilityGroup.findOne('Image');
+    const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
     this.transformer = new Konva.Transformer({
@@ -395,6 +395,7 @@ export class FittingHandler extends FacilityHandler {
       keepRatio: false,
       borderDash: [3, 3],
       rotateEnabled: true,
+      
       centeredScaling: false,
       flipEnabled: false,
       enabledAnchors: ['middle-left', 'middle-right'],
@@ -407,37 +408,75 @@ export class FittingHandler extends FacilityHandler {
       },
     });
     
-    // Handle transform event for arc updates
-    let imageY=0;
-    if(image){
-      imageY=image.y();
-    }
-    let initialYOffset = 0;
+    // Variables to store initial geometric relationship
+    let initialLocalOffset = { x: 0, y: 0 };
 
     this.transformer.on('transformstart', () => {
       if (image) {
-        // Capture the gap before any resizing happens
-        initialYOffset = image.y() - rect.y();
+        // 1. Get vector from Rect to Image (World Space difference)
+        const dx = image.x() - rect.x();
+        const dy = image.y() - rect.y();
+
+        // 2. Un-rotate this vector to Rect's Local Space
+        const currentRotDeg = rect.rotation();
+        const rad = (currentRotDeg * Math.PI) / 180;
+        const cos = Math.cos(-rad); // Inverse rotation
+        const sin = Math.sin(-rad);
+
+        // Standard 2D rotation: x' = x*cos - y*sin, y' = x*sin + y*cos
+        const localX = dx * cos - dy * sin;
+        const localY = dx * sin + dy * cos;
+
+        // 3. Normalize by scale (so we have the "base unit" offset)
+        // If scale is 1, this is just local distance.
+        // If scale is 2, the actual pixel distance is double, so we divide to get base.
+        // NOTE: Use absolute scaleX to avoid negative issues if flipped (though flip disabled)
+        const scaleX = rect.scaleX();
+        // Avoid divide by zero
+        const safeScaleX = Math.abs(scaleX) < 0.001 ? 1 : scaleX;
+
+        initialLocalOffset = {
+          x: localX / safeScaleX,
+          y: localY / safeScaleX 
+        };
       }
     });
+
     this.transformer.on('transform', () => {
-      const scaleX = rect.scaleX();
-      
+      const currentScaleX = rect.scaleX();
+      const currentRotDeg = rect.rotation();
+      const rad = (currentRotDeg * Math.PI) / 180;
+
+      // Update Image geometry
       if (image) {
-        image.x(rect.x());
-        image.y(rect.y()+(initialYOffset * scaleX))
-        
-        image.scaleX(scaleX); 
-        image.scaleY(scaleX); 
-        image.rotate(rect.rotation())
+        // 1. Re-calculate Local Vector based on new Scale
+        const scaledLocalX = initialLocalOffset.x * currentScaleX;
+        const scaledLocalY = initialLocalOffset.y * currentScaleX;
+
+        // 2. Rotate this vector to World Space using new Rotation
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+
+        const worldOffsetX = scaledLocalX * cos - scaledLocalY * sin;
+        const worldOffsetY = scaledLocalX * sin + scaledLocalY * cos;
+
+        // 3. Apply position
+        image.x(rect.x() + worldOffsetX);
+        image.y(rect.y() + worldOffsetY);
+
+        // 4. Sync Rotation and Scale
+        image.rotation(currentRotDeg);
+        image.scaleX(currentScaleX);
+        image.scaleY(currentScaleX); // Assuming uniform scaling for image visual
       }
       
       rect.getLayer()?.batchDraw();
     });
 
-    // Handle transformend event
     this.transformer.on('transformend', () => {
-      this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity, initialYOffset);
+      // Pass the initialYOffset if needed for resize logic inside handleResizeEnd
+      // But since we handled position fully in 'transform', we just need to commit
+      this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
     });
     
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
@@ -451,123 +490,128 @@ export class FittingHandler extends FacilityHandler {
     }
   }
 
-  /**
-   * Handle transform end with custom logic for fitting - nhận FittingEntity trực tiếp
-   */
   private handleFittingTransformEnd(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
-    fittingEntity: FittingEntity,
-    startYOffset: number // Receive the initial offset
+    fittingEntity: FittingEntity
   ): void {
-    this.handleResizeEnd(targetNode,facilityGroup,fittingEntity,startYOffset);
-    this.handleRotate(targetNode,facilityGroup,fittingEntity)
+    // 1. Handle Resize Logic (Updates Width in Entity)
+    this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
+
+    // 2. Handle Rotation Logic (Updates Transform in Entity)
+    this.handleRotate(targetNode, facilityGroup, fittingEntity);
+
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
     layer?.batchDraw();
   }
+
   private handleResizeEnd(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
-    fittingEntity: FittingEntity,
-    startYOffset: number 
+    fittingEntity: FittingEntity
   ): void {
     const rect = targetNode as Konva.Rect;
     const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
     const scaleX = rect.scaleX();
-    if (scaleX <= 0.001) return;
+    if (Math.abs(scaleX) <= 0.001) return;
 
     const fittingId = facilityGroup.id() || fittingEntity.identifier;
-    const fittingInData = this.entities.items.find((f) => f.identifier === fittingId) as FittingEntity;
     
     // --- 1. Dimensions ---
     const isSmallCoordSystem = rect.width() < 10;
     const baseWidth = rect.width();
     const finalRectWidth = baseWidth * scaleX;
 
-    // --- 2. Update Entity ---
-    if (fittingInData) {
+    // --- 2. Update Entity Data ---
+    if (fittingEntity) {
       let actualWidth: number;
       if (isSmallCoordSystem) {
         actualWidth = finalRectWidth * 20; 
       } else {
         actualWidth = finalRectWidth;
       }
-      if ('width' in fittingInData) {
-        (fittingInData as any).width = actualWidth;
+      if ('width' in fittingEntity) {
+        (fittingEntity as any).width = actualWidth;
       }
     }
 
-    // --- 3. Commit Rect ---
+    // --- 3. Commit Rect Geometry ---
+    // Apply scale to width and reset scale to 1
     rect.width(finalRectWidth);
     rect.scaleX(1);
 
-    // --- 4. Commit Image ---
+    // --- 4. Commit Image Geometry ---
+    // Since we updated Image position/scale in real-time during 'transform',
+    // we just need to "bake" the scale here if we want to reset scaleX to 1.
     if (image) {
       const newImageWidth = image.width() * scaleX;
       const newImageHeight = image.height() * scaleX;
 
       image.width(newImageWidth);
       image.height(newImageHeight);
-      
-      image.x(rect.x());
-      // Apply the Scaled Offset Logic permanently
-      image.y(rect.y() + (startYOffset * scaleX));
+      image.offsetX(newImageWidth / 2);
+      image.offsetY(newImageHeight / 2);
+      // Position and Rotation are already set correctly in 'transform' loop
+      // relative to the Rect's FINAL position/rotation.
       
       image.scaleX(1);
       image.scaleY(1);
     }
     
-    this.emitResizedEvent(fittingId, fittingInData);
+    this.emitResizedEvent(fittingId, fittingEntity);
   }
 
   private handleRotate(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity,
-  ){
+  ) {
     const rect = targetNode as Konva.Rect;
-    const image= facilityGroup.findOne('Image');
-    const initialRotation = (rect as any)._initialRotation || 0;
+    
+    // Current rotation from the Rect (which was driven by Transformer)
     const currentRotation = rect.rotation();
-    const rotationDelta = currentRotation - initialRotation;
-    image?.rotate(currentRotation);
-    if (Math.abs(rotationDelta) > 0.01) {
-      const transformMatrix = fittingEntity.transform
-      
-      // Decompose transform to preserve position and scale
-      const position = new THREE.Vector3();
-      const quaternion = new THREE.Quaternion();
-      const scale = new THREE.Vector3();
-      transformMatrix.decompose(position, quaternion, scale);
-
-      // Get current rotation and add rotation delta
-      const currentRotationRad = Math.atan2(
-        transformMatrix.elements[8],
-        transformMatrix.elements[10]
-      );
-      const newRotationRad =
-        currentRotationRad + (rotationDelta * Math.PI) / 180;
-
-      // Compose new transform with preserved position and scale, new rotation
-      const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(0, 1, 0), // Y axis (for 2D rotation)
-        newRotationRad
-      );
-
-      const newTransform = new THREE.Matrix4();
-      newTransform.compose(position, newQuaternion, scale);
-
-      fittingEntity.transform.copy(newTransform);
-      targetNode.rotation(0);
-
-    // Cập nhật initial rotation cho lần sau
-      (facilityGroup as any)._initialRotation = 0;
+    
+    // We update the Entity's transform matrix to reflect this new rotation
+    // Note: rect.rotation() returns degrees
+    
+    const transformMatrix = fittingEntity.transform;
+    
+    // Decompose current matrix
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    
+    if (transformMatrix) {
+        transformMatrix.decompose(position, quaternion, scale);
     } else {
-      // Reset rotation về 0 nếu không có rotation
-      rect.rotation(0);
+        // Fallback if no transform exists
+        position.set(rect.x(), 0, -rect.y());
+        scale.set(1, 1, 1);
     }
+
+    // Create new quaternion from the current Konva rotation
+    // Konva Rotation is Z-axis (2D), ThreeJS Y-axis is usually Up.
+    // Assuming standard top-down view mapping: 
+    // Konva Rotation (+Clockwise) -> ThreeJS Rotation Y (-Clockwise or similar depending on setup)
+    // Using standard conversion: radians = deg * PI / 180
+    const newRotationRad = (currentRotation * Math.PI) / 180;
+    
+    const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0), // Rotate around Y axis
+      newRotationRad // Use the exact angle from Konva
+    );
+
+    const newTransform = new THREE.Matrix4();
+    newTransform.compose(position, newQuaternion, scale);
+    
+    fittingEntity.transform.copy(newTransform);
+    
+    // Note: We DO NOT reset rect.rotation(0) here because the Transformer 
+    // and visual state rely on the node actually being rotated.
+    // If you need to reset rotation to 0 and bake it into points, that's a different logic.
+    // For now, we keep the rotation on the node.
   }
   // ============================================================================
   // Override Transformer Settings
