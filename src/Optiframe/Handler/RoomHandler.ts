@@ -250,85 +250,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
-  private updateTransformer(room: RoomEntity): void {
-    if (this.roomClusterMode) {
-      this.destroyTransformer();
-      return;
-    }
-    
-    this.destroyTransformer();
-    
-    if (!room.group) {
-      console.warn('[ROOM TRANSFORMER] Room group not found');
-      return;
-    }
-    
-    (room.group as any)._initialRotation = room.group.rotation() || 0;
-    
-    this.transformer = new Konva.Transformer({
-      nodes: [room.group],
-      keepRatio: false,
-      borderDash: [3, 3],
-      borderStroke: '#00D9FF',
-      borderStrokeWidth: 2,
-      rotateEnabled: true,
-      centeredScaling: false,
-      resizeEnabled: true,
-      padding: 0,
-      ignoreStroke: true,
-      enabledAnchors: [
-        'top-left',
-        'top-center',
-        'top-right',
-        'middle-right',
-        'bottom-right',
-        'bottom-center',
-        'bottom-left',
-        'middle-left',
-      ],
-      anchorSize: 8,
-      anchorFill: '#00D9FF',
-      anchorStroke: '#FFFFFF',
-      anchorStrokeWidth: 2,
-    });
-    
-    room.group.on('transform', () => {
-      if (!room.group) return;
-      const scaleX = room.group.scaleX();
-      const scaleY = room.group.scaleY();
-      const nodes = room.group.find('.room-node');
-
-      nodes.forEach((node) => {
-        node.scale({
-          x: 1 / scaleX,
-          y: 1 / scaleY
-        });
-      });
-    });
-    room.group.off('transformend');
-    
-    room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
-      
-      this.handleRoomResizeEnd(e, room);
-    });
-    
-    const layer = this.konvaLayer;
-    if (layer) {
-      layer.add(this.transformer);
-      this.transformer.forceUpdate();
-      this.transformer.moveToTop();
-      layer.batchDraw();
-    } else {
-      console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
-    }
-  }
-
-  private destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
-    }
-  }
+  
 
   // ============================================================================
   // Room Interaction Events
@@ -459,14 +381,85 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       roomData:convertEntityToJson(room),
     });
   }
+  private updateTransformer(room: RoomEntity): void {
+    if (this.roomClusterMode) {
+      this.destroyTransformer();
+      return;
+    }
+    
+    this.destroyTransformer();
+    
+    if (!room.group) {
+      console.warn('[ROOM TRANSFORMER] Room group not found');
+      return;
+    }
+    
+    (room.group as any)._initialRotation = room.group.rotation() || 0;
+    
+    this.transformer = new Konva.Transformer({
+      nodes: [room.group],
+      keepRatio: false,
+      borderDash: [3, 3],
+      borderStroke: '#00D9FF',
+      borderStrokeWidth: 2,
+      rotateEnabled: true,
+      centeredScaling: false,
+      resizeEnabled: true,
+      padding: 0,
+      ignoreStroke: true,
+      enabledAnchors: [
+        'top-left',
+        'top-center',
+        'top-right',
+        'middle-right',
+        'bottom-right',
+        'bottom-center',
+        'bottom-left',
+        'middle-left',
+      ],
+      anchorSize: 8,
+      anchorFill: '#00D9FF',
+      anchorStroke: '#FFFFFF',
+      anchorStrokeWidth: 2,
+    });
+    
+    room.group.on('transform', () => {
+      if (!room.group) return;
+      const scaleX = room.group.scaleX();
+      const scaleY = room.group.scaleY();
+      const nodes = room.group.find('.room-node');
 
-  // ============================================================================
-  // Room Transform & Resize
-  // ============================================================================
+      nodes.forEach((node) => {
+        node.scale({
+          x: 1 / scaleX,
+          y: 1 / scaleY
+        });
+      });
+    });
+    room.group.off('transformend');
+    
+    room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
+      
+      this.handleRoomResizeEnd(e, room);
+    });
+    
+    const layer = this.konvaLayer;
+    if (layer) {
+      layer.add(this.transformer);
+      this.transformer.forceUpdate();
+      this.transformer.moveToTop();
+      layer.batchDraw();
+    } else {
+      console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
+    }
+  }
 
-  /**
-   * Handle room transform end (resize and rotation)
-   */
+  private destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+    }
+  }
   private handleRoomResizeEnd(
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
@@ -503,16 +496,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       const rad = (newTotalRotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-
-      // 4. Calculate new LOCAL polygon points (Translated relative to center AND Inverse Rotated)
       const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
-        // Translate to origin
         const dx = p.x - newCenter.x;
         const dy = p.y - newCenter.y;
-        
-        // Apply Inverse Rotation (rotate by -angle)
-        // Matrix for -angle: [cos  sin]
-        //                    [-sin cos]
         return {
           x: dx * cos + dy * sin,
           y: -dx * sin + dy * cos,
@@ -521,9 +507,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       room.setPolygon(newLocalPolygon, true);
       this.updateRoomTransform(room, newCenter, rotationDelta);
-      room.addExternalWalls();
+      
 
       this.resetKonvaTransforms(konvaGroup, room);
+      
       konvaGroup.destroyChildren();
       
       room.group = konvaGroup;
@@ -564,6 +551,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   } | null {
     
     const roomShape = konvaGroup.findOne(`#${room.identifier}_${ROOM_NAME}`) as Konva.Line;
+    console.log("konvaGroup when resize:", konvaGroup)
     if (!roomShape) return null;
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
