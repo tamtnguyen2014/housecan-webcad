@@ -2,7 +2,9 @@ import { RoomHandler } from './RoomHandler';
 import { RoomEntity } from '../Entity/RoomEntity';
 import { Point2D } from '../Utils/MathUtils';
 import { Category } from '../../Services';
-
+import { MathUtils } from '../Utils/MathUtils';
+import {EventBus} from '../../FloorPlan/core/EventBus';
+import * as THREE from 'three' 
 // Mock Konva
 jest.mock('konva', () => ({
   Group: jest.fn().mockImplementation(() => ({
@@ -11,15 +13,20 @@ jest.mock('konva', () => ({
     scaleX: () => 1,
     scaleY: () => 1,
     findOne: jest.fn(),
-    children: [],
+    children: [], // Ensure this is here from the previous fix
+    getChildren: jest.fn().mockReturnValue([]),
     remove: jest.fn(),
     destroy: jest.fn(),
+    destroyChildren: jest.fn(),
     getParent: jest.fn(() => ({})),
     moveToTop: jest.fn(),
     draggable: jest.fn(),
     off: jest.fn(),
+    on: jest.fn(),
+    add: jest.fn(),
     opacity: jest.fn(),
     listening: jest.fn(),
+    getLayer: jest.fn().mockReturnValue({ batchDraw: jest.fn() }),
   })),
   Line: jest.fn().mockImplementation(() => ({
     points: () => [],
@@ -27,6 +34,23 @@ jest.mock('konva', () => ({
   })),
   Layer: jest.fn().mockImplementation(() => ({
     batchDraw: jest.fn(),
+    add: jest.fn(),
+    find: jest.fn().mockReturnValue([]),
+  })),
+  Transformer: jest.fn().mockImplementation(() => ({
+    destroy: jest.fn(),
+    forceUpdate: jest.fn(),
+    moveToTop: jest.fn(),
+  })),
+  // --- ADDED THESE MOCKS ---
+  Text: jest.fn().mockImplementation(() => ({
+    width: () => 0,
+    height: () => 0,
+    offsetX: jest.fn(),
+    offsetY: jest.fn(),
+  })),
+  Circle: jest.fn().mockImplementation(() => ({
+    // Mock for wall nodes
   })),
 }));
 
@@ -593,3 +617,147 @@ describe('RoomHandler - Merge Room', () => {
   });
 });
 
+describe('handleRoomResizeEnd', () => {
+    // --- FIX 1: Declare roomHandler here ---
+    let roomHandler: RoomHandler; 
+    let mockRoomShape: any;
+    let mockKonvaGroup: any;
+    let roomEntity: RoomEntity;
+
+    beforeEach(() => {
+      roomHandler = RoomHandler.getInstance();
+      
+      roomEntity = new RoomEntity();
+      roomEntity.identifier = 'room_resize_test';
+      roomEntity.setPolygon([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
+      roomEntity.transform = new (require('three').Matrix4)();
+      
+      mockRoomShape = {
+        points: jest.fn().mockReturnValue([0, 0, 10, 0, 10, 10, 0, 10]), 
+        id: jest.fn().mockReturnValue('room_resize_test_room_shape'),
+        name: jest.fn().mockReturnValue('room_resize_test_room_shape'),
+        destroy: jest.fn(),
+      };
+
+      // --- THE FIX IS HERE ---
+      mockKonvaGroup = {
+        id: jest.fn().mockReturnValue('room_resize_test'),
+        name: jest.fn().mockReturnValue('room_resize_test_room_group'),
+        findOne: jest.fn().mockReturnValue(mockRoomShape),
+        getChildren: jest.fn().mockReturnValue([]),
+        
+        // CRITICAL: Add the 'children' property so 'this.group.children.length' works
+        children: [], 
+        
+        destroyChildren: jest.fn(),
+        add: jest.fn(),
+        
+        scaleX: jest.fn().mockReturnValue(1),
+        scaleY: jest.fn().mockReturnValue(1),
+        rotation: jest.fn().mockReturnValue(0),
+        position: jest.fn().mockReturnValue({ x: 0, y: 0 }),
+        
+        off: jest.fn(),
+        on: jest.fn(),
+        draggable: jest.fn(),
+        getLayer: jest.fn().mockReturnValue({ batchDraw: jest.fn() }),
+        
+        _initialRotation: 0
+      };
+
+      roomEntity.group = mockKonvaGroup;
+      jest.spyOn(roomEntity, 'render');
+    });
+
+    it('should bake SCALE (2x) into polygon and reset group scale to 1', () => {
+      // --- ARRANGE ---
+      // Simulate User Action: User stretched width by 2x
+      // We update the mock to return '2' when the handler asks "what is the current scale?"
+      mockKonvaGroup.scaleX.mockReturnValue(2); 
+      mockKonvaGroup.scaleY.mockReturnValue(1);
+
+      const mockEvent = { target: mockKonvaGroup, cancelBubble: false };
+
+      // --- ACT ---
+      (roomHandler as any).handleRoomResizeEnd(mockEvent, roomEntity);
+
+      // --- ASSERT ---
+      
+      // 1. Verify Data Update (Baking)
+      // Original width: 10. Scale: 2. New width should be 20.
+      const newPolygon = roomEntity.polygon;
+      const width = Math.abs(newPolygon[1].x - newPolygon[0].x);
+      
+      console.log('Original Width: 10, ScaleX: 2, New Width:', width);
+      expect(width).toBeCloseTo(20); 
+
+      // 2. Verify Visual Reset
+      // The handler must call scaleX(1) to reset the visual group
+      expect(mockKonvaGroup.scaleX).toHaveBeenCalledWith(1);
+      expect(mockKonvaGroup.scaleY).toHaveBeenCalledWith(1);
+      
+      // 3. Verify Re-render
+      expect(roomEntity.render).toHaveBeenCalled();
+    });
+
+    it('should update TRANSFORM matrix when ROTATED and reset group rotation', () => {
+      // --- ARRANGE ---
+      // Simulate User Action: Rotated by 90 degrees
+      mockKonvaGroup.rotation.mockReturnValue(90);
+      mockKonvaGroup._initialRotation = 0;
+
+      const mockEvent = { target: mockKonvaGroup, cancelBubble: false };
+
+      // --- ACT ---
+      (roomHandler as any).handleRoomResizeEnd(mockEvent, roomEntity);
+
+      // --- ASSERT ---
+      
+      // 1. Verify Entity Transform
+      const MathUtils = require('../Utils/MathUtils').MathUtils;
+      const transformData = MathUtils.extractTransformData(roomEntity.transform);
+      
+      console.log('User Rotation: 90, Entity Transform Rotation:', transformData.rotation);
+      expect(transformData.rotation).toBeCloseTo(90);
+
+      // 2. Verify Visual Reset
+      // Handler must call rotation(0)
+      expect(mockKonvaGroup.rotation).toHaveBeenCalledWith(0);
+    });
+
+    it('should handle complex transformation (Scale + Rotate + Move)', () => {
+      // --- ARRANGE ---
+      // Scale 2x, Rotate 45deg, Move to (100, 100)
+      mockKonvaGroup.scaleX.mockReturnValue(2);
+      mockKonvaGroup.rotation.mockReturnValue(45);
+      mockKonvaGroup.position.mockReturnValue({ x: 100, y: 100 });
+      mockKonvaGroup._initialRotation = 0;
+
+      const mockEvent = { target: mockKonvaGroup, cancelBubble: false };
+
+      // --- ACT ---
+      (roomHandler as any).handleRoomResizeEnd(mockEvent, roomEntity);
+
+      // --- ASSERT ---
+      const MathUtils = require('../Utils/MathUtils').MathUtils;
+      
+      // 1. Check Polygon Size (Scale baked)
+      const p0 = roomEntity.polygon[0];
+      const p1 = roomEntity.polygon[1];
+      const dist = Math.sqrt(Math.pow(p1.x - p0.x, 2) + Math.pow(p1.y - p0.y, 2));
+      expect(dist).toBeCloseTo(20); // 10 * 2 = 20
+
+      // 2. Check Transform (Rotation baked)
+      const transformData = MathUtils.extractTransformData(roomEntity.transform);
+      expect(transformData.rotation).toBeCloseTo(45);
+      
+      // 3. Check Position (Center moved)
+      expect(transformData.posX).not.toBe(0);
+      expect(transformData.posZ).not.toBe(0);
+
+      // 4. Verify Reset calls
+      expect(mockKonvaGroup.position).toHaveBeenCalledWith({ x: 0, y: 0 });
+      expect(mockKonvaGroup.rotation).toHaveBeenCalledWith(0);
+      expect(mockKonvaGroup.scaleX).toHaveBeenCalledWith(1);
+    });
+  });

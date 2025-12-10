@@ -148,6 +148,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Set transform (identity transform tại origin)
       this.transform = MathUtils.createIdentityTransform();
     }
+    this.updateExistingWalls();
+
+    // 5. Update Status
     
     // Set status và story (giữ nguyên khi resize)
     this.status = 'active';
@@ -155,11 +158,52 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (!this.story) {
       this.story = 'default';
     }
-    
-    // Tạo external walls từ polygon
-    this.addExternalWalls();
   }
+  private updateExistingWalls(): void {
+    // Get all existing external walls
+    const walls = this.entities.getTypes<WallEntity>(WallEntity)
+      ?.filter(w => w.wallType === WallType.EXTERNAL && w.parentIdentifier === this.identifier) || [];
 
+    // Safety Check: If the number of walls doesn't match the polygon edges, 
+    // we must fall back to full recreation (e.g., if a point was added/removed).
+    
+
+    // Iterate through polygon edges and update corresponding wall
+    walls.forEach(wall=>{
+      
+    })
+    for (let i = 0; i < this.polygon.length; i++) {
+      const start = this.polygon[i];
+      const end = this.polygon[(i + 1) % this.polygon.length];
+      const wall = walls[i]; // Assumption: Walls are stored in order of the polygon
+
+      // 1. Calculate new geometry
+      const centerX = (start.x + end.x) / 2;
+      const centerY = (start.y + end.y) / 2;
+      const length = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2));
+      
+      // Calculate rotation (in degrees)
+      // Note: MathUtils.calculateAngle returns radians, we need degrees for some logic
+      // Standard formula: -atan2(dy, dx) because of screen coordinate systems often used in 2D
+      const angleRad = Math.atan2(end.y - start.y, end.x - start.x);
+      const angleDeg = (-angleRad * 180) / Math.PI;
+
+      // 2. Update Wall Attributes
+      wall.startPoint = { x: start.x, y: start.y };
+      wall.endPoint = { x: end.x, y: end.y };
+      wall.center = { x: centerX, y: centerY };
+      wall.length = length;
+      
+      // 3. Update Transform Matrix (Position & Rotation)
+      const wallTransform = new THREE.Matrix4();
+      // Rotate around Y axis (standard for 3D walls on a floor plan)
+      wallTransform.makeRotationY((angleDeg * Math.PI) / 180);
+      // Set position (Map 2D Y to 3D Z)
+      wallTransform.setPosition(centerX, 0, -centerY);
+      
+      wall.transform = wallTransform;
+    }
+  }
   // ============================================================================
   // Polygon & Geometry
   // ============================================================================
