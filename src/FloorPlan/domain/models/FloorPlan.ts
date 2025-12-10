@@ -1961,7 +1961,7 @@ export class FloorPlan {
       originalRoomName: roomEntity.name,
       newRoomId: duplicatedRoomEntity.identifier,
       newRoomName: duplicatedRoomEntity.name,
-      offset: { x: 0, y: 0, z: 0 }, // Không offset, giữ nguyên vị trí
+      offset: { x: 0, y: 0, z: 0 }, 
       timestamp: Date.now(),
       roomData: convertEntityToJson(duplicatedRoomEntity),
     });

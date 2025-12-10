@@ -360,15 +360,6 @@ export class FittingHandler extends FacilityHandler {
     this.emitMovedEvent(fittingId, newGroupX, newGroupY, newRotation, fittingEntity, nextContainerId);
   }
 
-  // this.emitMovedEvent(fittingId, newX, newY, newRotation, fittingEntity, nextContainerId);
-
-  // ============================================================================
-  // Override Transformer Methods for Custom Fitting Logic
-  // ============================================================================
-
-  /**
-   * Find target node for transformer - tìm .opening-rect hoặc .fitting-rect
-   */
   protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
     let rect = facilityGroup.findOne('.opening-rect') as Konva.Rect;
     if (!rect) {
@@ -377,9 +368,6 @@ export class FittingHandler extends FacilityHandler {
     return rect;
   }
 
-  /**
-   * Create transformer with custom config for fitting
-   */
   protected createTransformer(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
@@ -408,31 +396,21 @@ export class FittingHandler extends FacilityHandler {
       },
     });
     
-    // Variables to store initial geometric relationship
     let initialLocalOffset = { x: 0, y: 0 };
 
     this.transformer.on('transformstart', () => {
       if (image) {
-        // 1. Get vector from Rect to Image (World Space difference)
         const dx = image.x() - rect.x();
         const dy = image.y() - rect.y();
 
-        // 2. Un-rotate this vector to Rect's Local Space
         const currentRotDeg = rect.rotation();
         const rad = (currentRotDeg * Math.PI) / 180;
-        const cos = Math.cos(-rad); // Inverse rotation
+        const cos = Math.cos(-rad); 
         const sin = Math.sin(-rad);
 
-        // Standard 2D rotation: x' = x*cos - y*sin, y' = x*sin + y*cos
         const localX = dx * cos - dy * sin;
         const localY = dx * sin + dy * cos;
-
-        // 3. Normalize by scale (so we have the "base unit" offset)
-        // If scale is 1, this is just local distance.
-        // If scale is 2, the actual pixel distance is double, so we divide to get base.
-        // NOTE: Use absolute scaleX to avoid negative issues if flipped (though flip disabled)
         const scaleX = rect.scaleX();
-        // Avoid divide by zero
         const safeScaleX = Math.abs(scaleX) < 0.001 ? 1 : scaleX;
 
         initialLocalOffset = {
@@ -447,35 +425,28 @@ export class FittingHandler extends FacilityHandler {
       const currentRotDeg = rect.rotation();
       const rad = (currentRotDeg * Math.PI) / 180;
 
-      // Update Image geometry
       if (image) {
-        // 1. Re-calculate Local Vector based on new Scale
         const scaledLocalX = initialLocalOffset.x * currentScaleX;
         const scaledLocalY = initialLocalOffset.y * currentScaleX;
 
-        // 2. Rotate this vector to World Space using new Rotation
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
 
         const worldOffsetX = scaledLocalX * cos - scaledLocalY * sin;
         const worldOffsetY = scaledLocalX * sin + scaledLocalY * cos;
 
-        // 3. Apply position
         image.x(rect.x() + worldOffsetX);
         image.y(rect.y() + worldOffsetY);
 
-        // 4. Sync Rotation and Scale
         image.rotation(currentRotDeg);
         image.scaleX(currentScaleX);
-        image.scaleY(currentScaleX); // Assuming uniform scaling for image visual
+        image.scaleY(currentScaleX); 
       }
       
       rect.getLayer()?.batchDraw();
     });
 
     this.transformer.on('transformend', () => {
-      // Pass the initialYOffset if needed for resize logic inside handleResizeEnd
-      // But since we handled position fully in 'transform', we just need to commit
       this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
     });
     
@@ -495,10 +466,8 @@ export class FittingHandler extends FacilityHandler {
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity
   ): void {
-    // 1. Handle Resize Logic (Updates Width in Entity)
     this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
 
-    // 2. Handle Rotation Logic (Updates Transform in Entity)
     this.handleRotate(targetNode, facilityGroup, fittingEntity);
 
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
@@ -519,12 +488,10 @@ export class FittingHandler extends FacilityHandler {
 
     const fittingId = facilityGroup.id() || fittingEntity.identifier;
     
-    // --- 1. Dimensions ---
     const isSmallCoordSystem = rect.width() < 10;
     const baseWidth = rect.width();
     const finalRectWidth = baseWidth * scaleX;
 
-    // --- 2. Update Entity Data ---
     if (fittingEntity) {
       let actualWidth: number;
       if (isSmallCoordSystem) {
@@ -537,14 +504,9 @@ export class FittingHandler extends FacilityHandler {
       }
     }
 
-    // --- 3. Commit Rect Geometry ---
-    // Apply scale to width and reset scale to 1
     rect.width(finalRectWidth);
     rect.scaleX(1);
 
-    // --- 4. Commit Image Geometry ---
-    // Since we updated Image position/scale in real-time during 'transform',
-    // we just need to "bake" the scale here if we want to reset scaleX to 1.
     if (image) {
       const newImageWidth = image.width() * scaleX;
       const newImageHeight = image.height() * scaleX;
@@ -553,8 +515,6 @@ export class FittingHandler extends FacilityHandler {
       image.height(newImageHeight);
       image.offsetX(newImageWidth / 2);
       image.offsetY(newImageHeight / 2);
-      // Position and Rotation are already set correctly in 'transform' loop
-      // relative to the Rect's FINAL position/rotation.
       
       image.scaleX(1);
       image.scaleY(1);
@@ -570,15 +530,10 @@ export class FittingHandler extends FacilityHandler {
   ) {
     const rect = targetNode as Konva.Rect;
     
-    // Current rotation from the Rect (which was driven by Transformer)
     const currentRotation = rect.rotation();
-    
-    // We update the Entity's transform matrix to reflect this new rotation
-    // Note: rect.rotation() returns degrees
     
     const transformMatrix = fittingEntity.transform;
     
-    // Decompose current matrix
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
@@ -586,21 +541,15 @@ export class FittingHandler extends FacilityHandler {
     if (transformMatrix) {
         transformMatrix.decompose(position, quaternion, scale);
     } else {
-        // Fallback if no transform exists
         position.set(rect.x(), 0, -rect.y());
         scale.set(1, 1, 1);
     }
 
-    // Create new quaternion from the current Konva rotation
-    // Konva Rotation is Z-axis (2D), ThreeJS Y-axis is usually Up.
-    // Assuming standard top-down view mapping: 
-    // Konva Rotation (+Clockwise) -> ThreeJS Rotation Y (-Clockwise or similar depending on setup)
-    // Using standard conversion: radians = deg * PI / 180
     const newRotationRad = (currentRotation * Math.PI) / 180;
     
     const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0), // Rotate around Y axis
-      newRotationRad // Use the exact angle from Konva
+      new THREE.Vector3(0, 1, 0), 
+      newRotationRad 
     );
 
     const newTransform = new THREE.Matrix4();
@@ -608,36 +557,16 @@ export class FittingHandler extends FacilityHandler {
     
     fittingEntity.transform.copy(newTransform);
     
-    // Note: We DO NOT reset rect.rotation(0) here because the Transformer 
-    // and visual state rely on the node actually being rotated.
-    // If you need to reset rotation to 0 and bake it into points, that's a different logic.
-    // For now, we keep the rotation on the node.
   }
-  // ============================================================================
-  // Override Transformer Settings
-  // ============================================================================
 
-  /**
-   * Fitting không giữ tỷ lệ khi transform
-   */
   protected shouldKeepRatio(): boolean {
     return false;
   }
 
-  /**
-   * Fitting không cho phép xoay khi transform
-   */
   protected shouldEnableRotation(): boolean {
     return false;
   }
 
-  // ============================================================================
-  // Abstract Methods Implementation
-  // ============================================================================
-
-  /**
-   * Handle context menu
-   */
   protected handleContextMenu(
     e: Konva.KonvaEventObject<PointerEvent>,
     facility: FacilityEntity

@@ -360,10 +360,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     label.offsetY(label.height() / 2);
     this.group?.add(label);
 
-    if(this.isScanData){
-      this.group.opacity(REDUCED_OPACITY)
-      this.group.draggable(false)
-    }
+    // if(this.isScanData){
+    //   this.group.opacity(REDUCED_OPACITY)
+    //   this.group.draggable(false)
+    // }
     // KHÔNG setup event handlers ở đây nữa
     // RoomHandler sẽ setup handlers khi render để đảm bảo transformer được hiển thị
     // this.setupEventHandlers(this.group, EventBus.getInstance());

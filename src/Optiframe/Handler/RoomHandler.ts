@@ -472,22 +472,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     
-    if (this.roomsBeingUpdated.has(room.identifier)) {
-      return;
-    }
     
     const konvaGroup = e.target as Konva.Group;
     if (!konvaGroup || !room.group || konvaGroup !== room.group) {
       return;
     }
     
-    this.roomsBeingUpdated.add(room.identifier);
-
     try {
       const transformData = this.captureTransformData(konvaGroup, room);
-      console.log("this is the room resize, transform data: ", transformData)
       if (!transformData) return;
-      
+
       const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
 
       const newWorldPoints = this.calculateTransformedPolygon(
@@ -503,10 +497,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         x: bbox.x + bbox.width / 2,
         y: bbox.y + bbox.height / 2,
       };
-      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => ({
-        x: p.x - newCenter.x,
-        y: p.y - newCenter.y,
-      }));
+      const currentTransformData = MathUtils.extractTransformData(room.transform.toArray());
+      const newTotalRotation = currentTransformData.rotation + rotationDelta;
+      
+      const rad = (newTotalRotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+
+      // 4. Calculate new LOCAL polygon points (Translated relative to center AND Inverse Rotated)
+      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
+        // Translate to origin
+        const dx = p.x - newCenter.x;
+        const dy = p.y - newCenter.y;
+        
+        // Apply Inverse Rotation (rotate by -angle)
+        // Matrix for -angle: [cos  sin]
+        //                    [-sin cos]
+        return {
+          x: dx * cos + dy * sin,
+          y: -dx * sin + dy * cos,
+        };
+      });
 
       room.setPolygon(newLocalPolygon, true);
       this.updateRoomTransform(room, newCenter, rotationDelta);
@@ -551,9 +562,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     groupPos: { x: number; y: number };
     roomShape: Konva.Line;
   } | null {
-    const roomShape = konvaGroup.findOne(`.${ROOM_NAME}`) as Konva.Line;
+    
+    const roomShape = konvaGroup.findOne(`#${room.identifier}_${ROOM_NAME}`) as Konva.Line;
     if (!roomShape) return null;
-
     const scaleX = konvaGroup.scaleX();
     const scaleY = konvaGroup.scaleY();
     const rotation = konvaGroup.rotation();
