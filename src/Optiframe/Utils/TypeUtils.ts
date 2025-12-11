@@ -138,7 +138,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
     
             const annotationData: AnnotationData = {
                 item_type: 'wall',
-                polygonCorners: [[object.startPoint.x, object.startPoint.y], [object.endPoint.x, object.endPoint.y]],
+                polygonCorners: [],
                 transform: transformArray,
                 identifier: object.identifier,
                 parentIdentifier: object.parentIdentifier || null,

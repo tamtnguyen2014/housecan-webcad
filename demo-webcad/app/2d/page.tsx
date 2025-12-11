@@ -264,7 +264,7 @@ const Page2D = () => {
         }
       });
     };
-    const handleRoomDragged = (payload: {roomData: NewFormatItem }) => {
+    const handleRoomDragged = (payload: {roomData: NewFormatItem,wallsData: NewFormatItem[] }) => {
 
       console.log("room dragged")
     };
@@ -274,19 +274,9 @@ const Page2D = () => {
       newCenter: { x: number; y: number };
       newTransform: number[];
       roomData: NewFormatItem;
+      wallsData: NewFormatItem[];
     }) => {
-      const currentFloorPlan = floorPlanRef.current;
-      try {
-        // currentFloorPlan.updateRoomGeometry(
-        //   payload.roomId,
-        //   payload.newPolygon,
-        //   payload.newCenter,
-        //   payload.newTransform
-        // );
-        
-      } catch (error) {
-        console.error('[ROOM RESIZE] Error updating FloorPlan model:', error);
-      } 
+      console.log("room resized onChange");
     };
     
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {

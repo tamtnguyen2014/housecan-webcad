@@ -363,14 +363,41 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
-    const currentTransform = room.transform.toArray();
-    currentTransform[12] += e.target.x();
-    currentTransform[14] -= e.target.y();
-    room.transform.fromArray(currentTransform);
-    
+    const deltaX = e.target.x();
+    const deltaY = e.target.y();
 
+    
+    const currentTransform = room.transform.toArray();
+    currentTransform[12] += deltaX;
+    currentTransform[14] -= deltaY; 
+    room.transform.fromArray(currentTransform);
+
+    const walls = room.entities.getTypes<WallEntity>(WallEntity);
+    if (walls) {
+      walls.forEach(wall => {
+        
+        const wallTransformArr = wall.transform.toArray();
+        wallTransformArr[12] += deltaX;
+        wallTransformArr[14] -= deltaY;
+        wall.transform.fromArray(wallTransformArr);
+
+        wall.center.x += deltaX;
+        wall.center.y -= deltaY;
+
+        wall.startPoint.x += deltaX;
+        wall.startPoint.y -= deltaY;
+
+        wall.endPoint.x += deltaX;
+        wall.endPoint.y -= deltaY;
+      });
+    }
+
+    // const group = e.target as Konva.Group;
+    // group.position({ x: 0, y:  0 });
+    
     this.eventBus?.emit('room-dragged', {
-      roomData: convertEntityToJson(room)
+      roomData: convertEntityToJson(room),
+      wallsData: walls?.map(wall=>{return convertEntityToJson(wall)}),
     });
   }
 
@@ -530,13 +557,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.konvaLayer?.batchDraw();
 
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
-      
+      const walls = room.entities.getTypes<WallEntity>(WallEntity);
       this.eventBus?.emit('room-resized', {
         roomId: room.identifier,
         newPolygon: serializedPolygon,
         newCenter: { x: newCenter.x, y: newCenter.y },
         newTransform: room.transform ? room.transform.toArray() : [],
-        data: convertEntityToJson(room)
+        roomData: convertEntityToJson(room),
+        wallsData: walls?.map((wall)=>{return convertEntityToJson(wall)}),
       });
     } finally {
       this.roomsBeingUpdated.delete(room.identifier);
