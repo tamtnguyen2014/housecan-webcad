@@ -1,6 +1,6 @@
 import { IStructureEntity } from "./IStructureEntity";
-import { WallType } from "../Types/WallTypes";
-import { Point2D } from "../Utils/MathUtils";
+import { WallType } from "../Types";
+import { Point2D } from "../Utils";
 
 export interface IWall extends IStructureEntity {
     wallType: WallType;

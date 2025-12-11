@@ -46,9 +46,11 @@ import {
 } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
+import { FloorContainerHandler } from '../../Optiframe/Handler/FloorContainerHandler';
 import { FittingEntity } from '../../Optiframe/Entity/FittingEntity';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
+import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntity';
 
 // Add by Long
 import { ShapeRenderer } from './renderers/ShapeRenderer';
@@ -122,6 +124,7 @@ export class FloorPlanViewer {
   private shapeHelper: ShapeDrawingHelper | null = null;
   private shapesGroup: Konva.Group;
   // end add
+  private floorContainerHandler: FloorContainerHandler;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -159,6 +162,18 @@ export class FloorPlanViewer {
     // });
 
     this.init();
+    
+    // Setup FloorContainerHandler context sau khi init() đã tạo groups và mainLayer
+    this.floorContainerHandler = FloorContainerHandler.getInstance();
+    if (this.mainLayer && this.floorPlanGroup) {
+      this.floorContainerHandler.setRenderingContext(
+        this.eventBus,
+        this.scale,
+        this.floorPlanGroup,
+        this.mainLayer
+      );
+    }
+    
     this.addStageClickListener();
     this.setupResizeObserver();
   }
@@ -455,6 +470,11 @@ export class FloorPlanViewer {
 
         roomHandler.renderAll();
       }
+
+      // Render FloorContainer (context đã được setup trong constructor)
+      // Entities đã được add vào floorContainerHandler trong FloorPlan.fromJson()
+      // Dùng renderAll() để render tất cả entities trong handler
+      this.floorContainerHandler.renderAll();
     }
 
     if (!this.furnitureRenderer) {
@@ -1738,7 +1758,12 @@ export class FloorPlanViewer {
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
   }
-
+  public setRoomOpacity(group: Konva.Group,opacity: number): void{
+    group.opacity(opacity)
+  }
+  public setRoomDraggable(group: Konva.Group,isDraggable: boolean): void{
+    group.draggable(isDraggable)
+  }
   /**
    * Tạo merged room từ các room đã chọn trong cluster mode
    */

@@ -222,13 +222,23 @@ const Page2D = () => {
       console.log("this is room deleted:",event)
       setSelectedRoomId(null);
     };
-    
+    //  originalRoomId: roomEntity.identifier,
+    //   originalRoomName: roomEntity.name,
+    //   newRoomId: duplicatedRoomEntity.identifier,
+    //   newRoomName: duplicatedRoomEntity.name,
+    //   offset: { x: 0, y: 0, z: 0 }, 
+    //   timestamp: Date.now(),
+    //   roomData: convertEntityToJson(duplicatedRoomEntity),
     const handleRoomDuplicated = (event: { 
       originalRoomId: string;
+      originalRoomName: string;
       newRoomId: string;
       newRoomName: string;
+      offset: { x: number, y: number, z: number }, 
+      timestamp: number,
       roomData: NewFormatItem;
     }) => {
+      
       setSelectedRoomId(event.newRoomId);
     };
     
@@ -242,7 +252,7 @@ const Page2D = () => {
     };
     
     const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: NewFormatItem }>) => {
-      
+      console.log("rooms drag payload:",payload)
       payload.forEach(({ roomId, delta, roomData }) => {
         const room = floorPlanRef.current.getEntityByIdentifier(roomId) as RoomEntity;
         if (room) {
@@ -254,52 +264,19 @@ const Page2D = () => {
         }
       });
     };
-    
+    const handleRoomDragged = (payload: {roomData: NewFormatItem,wallsData: NewFormatItem[] }) => {
+
+      console.log("room dragged")
+    };
     const handleRoomResized = (payload: { 
       roomId: string; 
       newPolygon: { x: number; y: number }[];
       newCenter: { x: number; y: number };
       newTransform: number[];
       roomData: NewFormatItem;
+      wallsData: NewFormatItem[];
     }) => {
-      // Ngăn chặn xử lý nhiều lần cho cùng một room
-      if (resizingRooms.current.has(payload.roomId)) {
-        console.log('[ROOM RESIZE] Room is already being processed, skipping:', payload.roomId);
-        return;
-      }
-      
-      resizingRooms.current.add(payload.roomId);
-      console.log('[ROOM RESIZE] Room resized:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan) {
-        resizingRooms.current.delete(payload.roomId);
-        return;
-      }
-      
-      // Cập nhật geometry trong FloorPlan model
-      // Chỉ update nếu room chưa được update (tránh gọi nhiều lần)
-      try {
-        const updated = currentFloorPlan.updateRoomGeometry(
-          payload.roomId,
-          payload.newPolygon,
-          payload.newCenter,
-          payload.newTransform
-        );
-        
-        if (updated) {
-          console.log('[ROOM RESIZE] FloorPlan model updated successfully, no reload');
-          // Không reload, chỉ cập nhật model để dữ liệu được lưu đúng
-          // Room đã được cập nhật trực tiếp trong RoomRenderer/RoomHandler
-        } else {
-          console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
-        }
-      } catch (error) {
-        console.error('[ROOM RESIZE] Error updating FloorPlan model:', error);
-      } finally {
-        // Remove khỏi set sau khi xử lý xong (ngay lập tức, không cần setTimeout)
-        resizingRooms.current.delete(payload.roomId);
-      }
+      console.log("room resized onChange");
     };
     
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
@@ -1314,6 +1291,7 @@ const Page2D = () => {
     eventBus.on('room-duplicated', handleRoomDuplicated);
     eventBus.on('room-order-changed', handleRoomOrderChanged);
     eventBus.on('rooms-dragged', handleRoomsDragged);
+    eventBus.on('room-dragged', handleRoomDragged);
     eventBus.on('room-resized', handleRoomResized);
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);

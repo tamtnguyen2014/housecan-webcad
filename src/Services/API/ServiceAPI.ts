@@ -1,7 +1,6 @@
-import { Category } from "../DataTypes/Category";
-import { DrawMode } from "../DataTypes/DrawMode";
+import { Category, DrawMode } from "../DataTypes";
 import { LoadMenuData } from "../../Manager/LoadMenuData";
-import { Element, BaseItem } from "../Interfaces/Item";
+import { Element, BaseItem } from "../Interfaces";
 export class ServiceAPI {
   private static instance: ServiceAPI;
   private loadMenuData: LoadMenuData;
@@ -25,7 +24,7 @@ export class ServiceAPI {
     }
     return this.loadMenuData.LoadDataCategoryFromJson(url, category);
   }
-
+  
   drawEntity(drawMode: DrawMode, entity: BaseItem): void {
     
   }

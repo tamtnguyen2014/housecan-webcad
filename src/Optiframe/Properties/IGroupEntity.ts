@@ -1,4 +1,4 @@
-import { Point2D } from "../Utils/MathUtils";
+import { Point2D } from "../Utils";
 import Konva from "konva";
 export interface IGroupEntity {
     center: Point2D;

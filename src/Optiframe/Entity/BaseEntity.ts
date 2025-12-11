@@ -1,10 +1,10 @@
 import { BaseItem, Category } from "../../Services";
-import { IEntity } from "../Interfaces/IEntity";
+import { IEntity } from "../Interfaces";
 import { v4 as uuidv4 } from 'uuid';
 import * as THREE from 'three';
-import { IMetaData } from "../Properties/IMetaData";
+import { IMetaData } from "../Properties";
 import Konva from 'konva';
-import { Point2D } from "../Utils/MathUtils";
+import { Point2D } from "../Utils";
 export abstract class BaseEntity implements IEntity, IMetaData {
     identifier: string;
     id: number = 0;
