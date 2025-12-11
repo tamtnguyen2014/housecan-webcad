@@ -1,7 +1,7 @@
-import { IFitting } from "../Interfaces/IFitting";
+import { IFitting } from "../Interfaces";
 import { FittingItem } from "../../Services";
 import { FacilityEntity } from "./FacilityEntity";
-import { Point2D } from "../Utils/MathUtils";
+import { Point2D } from "../Utils";
 
 /**
  * FittingEntity

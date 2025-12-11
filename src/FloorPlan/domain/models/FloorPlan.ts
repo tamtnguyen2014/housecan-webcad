@@ -34,6 +34,8 @@ import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 import { BaseEntity } from '../../../Optiframe/Entity/BaseEntity';
 import { type FurnitureData } from '../../types/Data';
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+import { FloorContainerHandler } from '../../../Optiframe/Handler/FloorContainerHandler';
+import { FloorContainerEntity } from '../../../Optiframe/Entity/FloorContainerEntity';
 import { convertEntityToJson } from '../../../Optiframe/Utils/TypeUtils';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
@@ -62,14 +64,22 @@ export class FloorPlan {
     // End add
     this.version = null;
     this.eventBus = EventBus.getInstance();
-  }
-
+  }  
   static fromJson(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
+
+    // [BƯỚC 1] Tạo FloorContainerEntity trước khi load rooms
+    const floorContainerHandler = FloorContainerHandler.getInstance();
+    const floorContainer = floorContainerHandler.createEntity();
+    
+    // Add floorContainer vào plan.entities
+    plan.entities.add(floorContainer);
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
+    
+    // [BƯỚC 2] Loop qua items và tạo RoomEntity
     items.forEach((item) => {
       if (item.annotation) {
         switch (item.annotation.item_type) {
@@ -78,6 +88,11 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
+            
+            // [QUAN TRỌNG] Add room vào floorContainer.entities
+            floorContainer.entities.add(roomEntity);
+            console.log(`[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`);
+            
             break;
           case Category.WALL:
             const roomId = item.project_room_id?.toString();
@@ -101,13 +116,17 @@ export class FloorPlan {
         standaloneItems.push(item);
       }
     });
+    
+    // Xử lý walls cho từng room
     Object.entries(roomItems).forEach(([roomId, items]) => {
       const roomIdNumber = +roomId;
       const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
-      const listWalls = items.filter(
-        (item) => item.annotation?.item_type === 'wall'
-      );
-      roomEntity.addWallsFromJson(listWalls);
+      if (roomEntity) {
+        const listWalls = items.filter(
+          (item) => item.annotation?.item_type === 'wall'
+        );
+        roomEntity.addWallsFromJson(listWalls);
+      }
     });
 
     plan.openings = standaloneItems
@@ -136,6 +155,21 @@ export class FloorPlan {
     plan.pillars = standaloneItems
       .filter((item) => item.annotation?.item_type === 'pillar')
       .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    // [BƯỚC 3] Sau khi load xong tất cả rooms
+    // Tính bounding box từ floorContainer.entities
+    const roomEntities = floorContainer.entities.getByCategory(Category.ROOM) as RoomEntity[];
+    const hasRooms = roomEntities && roomEntities.length > 0;
+    
+    if (hasRooms) {
+      const success = floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
+      if (success) {
+        // Render nếu context đã sẵn sàng
+        if (floorContainerHandler.isContextReady()) {
+          floorContainerHandler.render(floorContainer);
+        }
+      }
+    }
 
     return plan;
   }
@@ -1229,101 +1263,21 @@ export class FloorPlan {
     newCenter: { x: number; y: number },
     newTransform: number[]
   ): boolean {
-    // Kiểm tra xem room có phải là RoomEntity (flow mới) không
-    // Nếu là RoomEntity, cập nhật trực tiếp trong entities collection
     const roomEntities = this.getRoomEntities();
     const roomEntity = roomEntities.find((re) => re.identifier === roomId);
     if (roomEntity) {
-      console.log(
-        `[FLOORPLAN] Updating RoomEntity geometry for room "${roomEntity.name}" (ID: ${roomId})`
-      );
+      const newTransformMatrix=new THREE.Matrix4().fromArray(newTransform)
+      roomEntity.setPolygon(newPolygon, true, roomEntity.transform,newTransformMatrix);
 
-      // Kiểm tra các trường từ setEntityByItem trước khi resize
-      const beforeResize = {
-        id: roomEntity.id,
-        category: roomEntity.category,
-        name: roomEntity.name,
-        backgroundColor: roomEntity.backgroundColor,
-        wallColor: roomEntity.wallColor,
-        imagePath: roomEntity.imagePath,
-        attributes: { ...roomEntity.attributes },
-      };
-
-      // preserveTransform = true để giữ nguyên transform và referenceOriginTransform khi resize
-      // RoomEntity đã được cập nhật trong RoomHandler.handleRoomResizeEnd,
-      // nhưng cần đảm bảo rằng RoomEntity trong FloorPlan.entities được sync đúng
-      // Vì RoomEntity trong FloorPlan.entities là reference đến cùng object,
-      // nên khi cập nhật trong RoomHandler, nó đã được cập nhật rồi
-      // Chỉ cần đảm bảo rằng polygon và walls được cập nhật đúng cách
-
-      // Kiểm tra xem RoomEntity đã được cập nhật chưa (từ RoomHandler)
-      const polygonChanged =
-        roomEntity.polygon.length !== newPolygon.length ||
-        roomEntity.polygon.some(
-          (p, i) =>
-            !newPolygon[i] || p.x !== newPolygon[i].x || p.y !== newPolygon[i].y
-        );
-
-      if (polygonChanged) {
-        console.log(`[FLOORPLAN] RoomEntity polygon changed, updating...`);
-        // preserveTransform = true để giữ nguyên transform và referenceOriginTransform
-        roomEntity.setPolygon(newPolygon, true);
-      } else {
-        console.log(
-          `[FLOORPLAN] RoomEntity polygon already updated in RoomHandler`
-        );
-      }
-
-      // Kiểm tra các trường sau khi resize để đảm bảo chúng không bị mất
-      const afterResize = {
-        id: roomEntity.id,
-        category: roomEntity.category,
-        name: roomEntity.name,
-        backgroundColor: roomEntity.backgroundColor,
-        wallColor: roomEntity.wallColor,
-        imagePath: roomEntity.imagePath,
-        attributes: { ...roomEntity.attributes },
-      };
-
-      // So sánh trước và sau để đảm bảo các trường không bị mất
-      const fieldsPreserved =
-        beforeResize.id === afterResize.id &&
-        beforeResize.category === afterResize.category &&
-        beforeResize.name === afterResize.name &&
-        beforeResize.backgroundColor === afterResize.backgroundColor &&
-        beforeResize.wallColor === afterResize.wallColor &&
-        beforeResize.imagePath === afterResize.imagePath &&
-        JSON.stringify(beforeResize.attributes) ===
-          JSON.stringify(afterResize.attributes);
-
-      if (!fieldsPreserved) {
-        console.warn(`[FLOORPLAN] Some fields were lost during resize!`, {
-          before: beforeResize,
-          after: afterResize,
-        });
-      } else {
-        console.log(`[FLOORPLAN] All fields preserved during resize`);
-      }
-
-      // Cập nhật transform nếu có và khác với transform hiện tại
       if (newTransform && newTransform.length === 16) {
         const currentTransform = roomEntity.transform.toArray();
         const transformChanged = currentTransform.some(
           (val, i) => val !== newTransform[i]
         );
         if (transformChanged) {
-          console.log(`[FLOORPLAN] RoomEntity transform changed, updating...`);
           roomEntity.transform.fromArray(newTransform);
         }
       }
-
-      // Walls đã được cập nhật trong setPolygon (addExternalWalls)
-      console.log(`[FLOORPLAN] RoomEntity geometry updated successfully`, {
-        polygonLength: roomEntity.polygon.length,
-        center: roomEntity.center,
-        wallsCount:
-          roomEntity.entities.getTypes<WallEntity>(WallEntity)?.length || 0,
-      });
       return true;
     }
 
@@ -1965,7 +1919,7 @@ export class FloorPlan {
       originalRoomName: roomEntity.name,
       newRoomId: duplicatedRoomEntity.identifier,
       newRoomName: duplicatedRoomEntity.name,
-      offset: { x: 0, y: 0, z: 0 }, // Không offset, giữ nguyên vị trí
+      offset: { x: 0, y: 0, z: 0 }, 
       timestamp: Date.now(),
       roomData: convertEntityToJson(duplicatedRoomEntity),
     });
