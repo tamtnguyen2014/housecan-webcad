@@ -1121,7 +1121,11 @@ export class FloorPlan {
     const index = this.getEntityIndexByIdentifier(identifier);
 
     // If not found or already at the top (end of array), do nothing
-    if (index === -1 || index === undefined || index === this.entities.getLength() - 1) {
+    if (
+      index === -1 ||
+      index === undefined ||
+      index === this.entities.getLength() - 1
+    ) {
       return false;
     }
 
@@ -1129,11 +1133,11 @@ export class FloorPlan {
     // Casting to 'any' to access 'items' since EntityCollection definition isn't fully visible,
     // but usually wraps an array named 'items' or similar.
     const items = (this.entities as any).items;
-    
+
     if (items && Array.isArray(items)) {
       // Swap with the next item (index + 1)
       [items[index], items[index + 1]] = [items[index + 1], items[index]];
-      
+
       const entity = this.getEntityByIdentifier(identifier);
       if (entity) {
         this.eventBus.emit('room-order-changed', {
@@ -1163,7 +1167,7 @@ export class FloorPlan {
     }
 
     const items = (this.entities as any).items;
-    
+
     if (items && Array.isArray(items)) {
       // Swap with the previous item (index - 1)
       [items[index], items[index - 1]] = [items[index - 1], items[index]];
