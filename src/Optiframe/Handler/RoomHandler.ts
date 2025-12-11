@@ -494,6 +494,15 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           y: 1 / scaleY
         });
       });
+      
+      // Counter-scale text labels to maintain their size during resize
+      const textNodes = room.group.find('Text');
+      textNodes.forEach((textNode) => {
+        textNode.scale({
+          x: 1 / scaleX,
+          y: -1 / scaleY
+        });
+      });
     });
     room.group.off('transformend');
     
