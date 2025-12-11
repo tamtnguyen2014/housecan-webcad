@@ -366,10 +366,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const deltaX = e.target.x();
     const deltaY = e.target.y();
 
+    // Only update if there was actual movement
+    if (Math.abs(deltaX) < 0.01 && Math.abs(deltaY) < 0.01) {
+      return;
+    }
     
     const currentTransform = room.transform.toArray();
     currentTransform[12] += deltaX;
-    currentTransform[14] -= deltaY; 
+    currentTransform[14] += deltaY;  // Negate because transform matrix uses negated Y
     room.transform.fromArray(currentTransform);
 
     const walls = room.entities.getTypes<WallEntity>(WallEntity);
@@ -378,23 +382,31 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         
         const wallTransformArr = wall.transform.toArray();
         wallTransformArr[12] += deltaX;
-        wallTransformArr[14] -= deltaY;
+        wallTransformArr[14] -= deltaY;  // Negate because transform matrix uses negated Y
         wall.transform.fromArray(wallTransformArr);
 
         wall.center.x += deltaX;
-        wall.center.y -= deltaY;
+        wall.center.y += deltaY;  // Wall positions are in Konva coordinate space (not negated)
 
         wall.startPoint.x += deltaX;
-        wall.startPoint.y -= deltaY;
+        wall.startPoint.y += deltaY;  // Wall positions are in Konva coordinate space (not negated)
 
         wall.endPoint.x += deltaX;
-        wall.endPoint.y -= deltaY;
+        wall.endPoint.y += deltaY;  // Wall positions are in Konva coordinate space (not negated)
       });
     }
 
-    // const group = e.target as Konva.Group;
-    // group.position({ x: 0, y:  0 });
+    // Reset group position and re-render to bake transform into shape
+    const konvaGroup = e.target as Konva.Group;
+    konvaGroup.position({ x: 0, y: 0 });
+    konvaGroup.destroyChildren();
     
+    room.group = konvaGroup;
+    room.render(this.scale, true);
+    this.setupRoomEventHandlers(konvaGroup, room);
+    
+    this.konvaLayer?.batchDraw();
+    this.transformer?.forceUpdate()
     this.eventBus?.emit('room-dragged', {
       roomData: convertEntityToJson(room),
       wallsData: walls?.map(wall=>{return convertEntityToJson(wall)}),
@@ -496,14 +508,42 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
   ): void {
-    
-    
     const konvaGroup = e.target as Konva.Group;
     if (!konvaGroup || !room.group || konvaGroup !== room.group) {
       return;
     }
-    
+
     try {
+      
+      const transform = konvaGroup.getTransform();
+
+      const walls = room.entities.getTypes<WallEntity>(WallEntity) || [];
+      
+      walls.forEach(wall => {
+        const newStart = transform.point(wall.startPoint);
+        const newEnd = transform.point(wall.endPoint);
+
+        wall.startPoint = newStart;
+        wall.endPoint = newEnd;
+        
+        wall.center = {
+          x: (newStart.x + newEnd.x) / 2,
+          y: (newStart.y + newEnd.y) / 2
+        };
+        
+        wall.length = Math.sqrt(
+          Math.pow(newEnd.x - newStart.x, 2) + Math.pow(newEnd.y - newStart.y, 2)
+        );
+
+        const angleDeg = (-Math.atan2(newEnd.y - newStart.y, newEnd.x - newStart.x) * 180) / Math.PI;
+        
+        const wallTransform = new THREE.Matrix4();
+        wallTransform.makeRotationY((angleDeg * Math.PI) / 180);
+        wallTransform.setPosition(wall.center.x, 0, -wall.center.y);
+        
+        wall.transform = wallTransform;
+      });
+
       const transformData = this.captureTransformData(konvaGroup, room);
       if (!transformData) return;
 
@@ -522,12 +562,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         x: bbox.x + bbox.width / 2,
         y: bbox.y + bbox.height / 2,
       };
+
       const currentTransformData = MathUtils.extractTransformData(room.transform.toArray());
       const newTotalRotation = currentTransformData.rotation + rotationDelta;
       
       const rad = (newTotalRotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
+
       const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
         const dx = p.x - newCenter.x;
         const dy = p.y - newCenter.y;
@@ -536,13 +578,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           y: -dx * sin + dy * cos,
         };
       });
-      const oldTransform=room.transform;
-      const newTransform=this.updateRoomTransform(room, newCenter, rotationDelta);
-      room.setPolygon(newLocalPolygon, true,oldTransform,newTransform);
-      
+
+      const oldTransform = room.transform;
+      const newTransform = this.updateRoomTransform(room, newCenter, rotationDelta);
+
+      room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
 
       this.resetKonvaTransforms(konvaGroup, room);
-      
       konvaGroup.destroyChildren();
       
       room.group = konvaGroup;
@@ -556,21 +598,20 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       this.konvaLayer?.batchDraw();
 
+      // Emit event
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
-      const walls = room.entities.getTypes<WallEntity>(WallEntity);
       this.eventBus?.emit('room-resized', {
         roomId: room.identifier,
         newPolygon: serializedPolygon,
         newCenter: { x: newCenter.x, y: newCenter.y },
         newTransform: room.transform ? room.transform.toArray() : [],
-        roomData: convertEntityToJson(room),
-        wallsData: walls?.map((wall)=>{return convertEntityToJson(wall)}),
+        data: convertEntityToJson(room)
       });
     } finally {
       this.roomsBeingUpdated.delete(room.identifier);
     }
   }
-
+  
   private captureTransformData(
     konvaGroup: Konva.Group,
     room: RoomEntity
