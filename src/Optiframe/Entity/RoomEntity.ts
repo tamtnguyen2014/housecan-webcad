@@ -495,12 +495,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
     });
 
-    // Duyệt qua các cạnh của polygon
-    for (let i = 0; i < this.polygon.length; i++) {
-      const start = this.polygon[i];
-      const end = this.polygon[(i + 1) % this.polygon.length];
+    // Apply transform to get world coordinates (same as updateExistingWalls does)
+    const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
 
-      // Tính toán thông tin wall
+    // Duyệt qua các cạnh của polygon
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const start = worldPolygon[i];
+      const end = worldPolygon[(i + 1) % worldPolygon.length];
+
+      // Tính toán thông tin wall (using world coordinates)
       const centerX = (start.x + end.x) / 2;
       const centerY = (start.y + end.y) / 2;
       const length = Math.sqrt(
@@ -510,7 +513,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Tính rotation angle (degrees)
       const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
 
-      // Tạo transform matrix từ center và rotation
+      // Tạo transform matrix từ center và rotation (using world coordinates)
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY((angle * Math.PI) / 180);
       wallTransform.setPosition(centerX, 0, -centerY);
@@ -518,7 +521,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Tạo WallEntity
       const wallEntity = new WallEntity();
       
-      // Set basic properties
+      // Set basic properties (using world coordinates)
       wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.startPoint = { x: start.x, y: start.y };
       wallEntity.endPoint = { x: end.x, y: end.y };
