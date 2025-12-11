@@ -85,11 +85,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
         this.name = roomInfo.name_en || roomInfo.name_ja;
       } else {
-        const defaultRoom = ROOM_ID_MAP[10002];
-        this.name = defaultRoom ? (defaultRoom.name_en || defaultRoom.name_ja) : 'Room';
+        this.name = item.annotation.sections?.[0]?.label || 'Room';
       }
 
-      this.category = Category.ROOM; 
+      this.category = Category.ROOM;
       this.imagePath = ''; 
 
       this.wallColor = this.wallColor || ViewerConfig.COLORS.WALL; 
@@ -325,6 +324,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.polygon,
       this.transform || []
     );
+
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     
     // Preserve position và transform của group nếu đã tồn tại
