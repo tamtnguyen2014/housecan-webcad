@@ -190,7 +190,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomItem = item as RoomItem;
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(roomItem);
-    roomEntity.setPolygon(polygon);
+    roomEntity.setPolygon(polygon,false, roomEntity.transform, roomEntity.transform);
 
     this.entities.add(roomEntity);
     console.log('roomEntity', roomEntity);
@@ -362,9 +362,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
       return;
     }
+    
+    const currentTransform = room.transform.toArray();
+    currentTransform[12] += e.target.x();
+    currentTransform[14] -= e.target.y();
+    room.transform.fromArray(currentTransform);
+    
+
     this.eventBus?.emit('room-dragged', {
-      roomId: room.identifier,
-      delta: { x: e.target.x(), y: e.target.y() },
       roomData: convertEntityToJson(room)
     });
   }
@@ -504,9 +509,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           y: -dx * sin + dy * cos,
         };
       });
-
-      room.setPolygon(newLocalPolygon, true);
-      this.updateRoomTransform(room, newCenter, rotationDelta);
+      const oldTransform=room.transform;
+      const newTransform=this.updateRoomTransform(room, newCenter, rotationDelta);
+      room.setPolygon(newLocalPolygon, true,oldTransform,newTransform);
       
 
       this.resetKonvaTransforms(konvaGroup, room);
@@ -607,9 +612,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity,
     newCenter: { x: number; y: number },
     rotationDelta: number
-  ): void {
-    if (!room.transform) return;
-
+  ): THREE.Matrix4 {
     let currentTransform = room.transform;
 
     if (Math.abs(rotationDelta) > 0.01) {
@@ -627,6 +630,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       refTransform.setPosition(newCenter.x, 0, newCenter.y);
       room.attributes.referenceOriginTransform = refTransform.toArray();
     }
+    return newTransform
   }
 
   private resetKonvaTransforms(konvaGroup: Konva.Group, room: RoomEntity): void {
@@ -1013,7 +1017,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Tạo mergedRoom mới từ firstRoom (copy constructor)
     const mergedRoom = new RoomEntity(firstRoom);
 
-    mergedRoom.setPolygon(this.cachedPolygonCorners, false);
+    mergedRoom.setPolygon(this.cachedPolygonCorners, false, mergedRoom.transform, mergedRoom.transform);
     this.entities.add(mergedRoom);
     
     if (this.floorPlan) {

@@ -264,16 +264,9 @@ const Page2D = () => {
         }
       });
     };
-    const handleRoomDragged = (payload: { roomId: string; delta: { x: number; y: number };roomData: NewFormatItem }) => {
+    const handleRoomDragged = (payload: {roomData: NewFormatItem }) => {
 
-      const room = floorPlanRef.current.getEntityByIdentifier(payload.roomId) as RoomEntity;
-      if (room) {
-        const transform = room.transform;
-        const currentTransform = transform.toArray();
-        currentTransform[12] += payload.delta.x;
-        currentTransform[14] -= payload.delta.y;
-        transform.fromArray(currentTransform);
-      }
+      console.log("room dragged")
     };
     const handleRoomResized = (payload: { 
       roomId: string; 
@@ -282,26 +275,15 @@ const Page2D = () => {
       newTransform: number[];
       roomData: NewFormatItem;
     }) => {
-      
       const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan) {
-        resizingRooms.current.delete(payload.roomId);
-        return;
-      }
-      
       try {
-        const updated = currentFloorPlan.updateRoomGeometry(
-          payload.roomId,
-          payload.newPolygon,
-          payload.newCenter,
-          payload.newTransform
-        );
+        // currentFloorPlan.updateRoomGeometry(
+        //   payload.roomId,
+        //   payload.newPolygon,
+        //   payload.newCenter,
+        //   payload.newTransform
+        // );
         
-        if (updated) {
-          console.log('[ROOM RESIZE] FloorPlan model updated successfully, no reload');
-        } else {
-          console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
-        }
       } catch (error) {
         console.error('[ROOM RESIZE] Error updating FloorPlan model:', error);
       } 

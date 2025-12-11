@@ -135,10 +135,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Set polygon và tính toán các properties liên quan
    * @param polygon - Array of Point2D
    */
-  setPolygon(polygon: Point2D[], preserveTransform: boolean = false): void {
+  setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform:THREE.Matrix4, newTransform:THREE.Matrix4 ): void {
     const oldPolygon = MathUtils.applyTransform(
       this.polygon,
-      this.transform || []
+      oldTransform
     );
     this.polygon = polygon;
     this.center = MathUtils.calculateCenter(polygon);
@@ -164,7 +164,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const edgeMap = new Map<number, WallEntity>();
     const tolerance = 0.1; // Tolerance for point comparison (meters/units)
 
-    // Helper to check distance
     const isSamePoint = (p1: Point2D, p2: Point2D) => {
       const dx = p1.x - p2.x;
       const dy = p1.y - p2.y;
@@ -176,14 +175,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         const start = polygonPoints[i];
         const end = polygonPoints[(i + 1) % polygonPoints.length];
 
-        // Check if wall matches this edge (direction sensitive or insensitive)
-        // Usually, wall order follows polygon winding, but we check endpoints to be safe.
         const matchForward = isSamePoint(wall.startPoint, start) && isSamePoint(wall.endPoint, end);
         const matchBackward = isSamePoint(wall.startPoint, end) && isSamePoint(wall.endPoint, start);
 
         if (matchForward || matchBackward) {
           edgeMap.set(i, wall);
-          break; // Wall found its edge, move to next wall
+          break; 
         }
       }
     });
@@ -202,13 +199,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (walls.length === 0) return;
     const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
 
-    //const newPolygonTransform=MathUtils.applyTransform(newPolygon,this.transform);
-    for (let i = 0; i < newPolygon.length; i++) {
+    const newPolygonTransform=MathUtils.applyTransform(newPolygon,this.transform);
+    for (let i = 0; i < newPolygonTransform.length; i++) {
       const wall = wallMap.get(i);
       if (!wall) continue;
 
-      const start = newPolygon[i];
-      const end = newPolygon[(i + 1) % newPolygon.length];
+      const start = newPolygonTransform[i];
+      const end = newPolygonTransform[(i + 1) % newPolygonTransform.length];
 
       const centerX = (start.x + end.x) / 2;
       const centerY = (start.y + end.y) / 2;

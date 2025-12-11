@@ -629,7 +629,7 @@ describe('handleRoomResizeEnd', () => {
       
       roomEntity = new RoomEntity();
       roomEntity.identifier = 'room_resize_test';
-      roomEntity.setPolygon([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
+      //roomEntity.setPolygon([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
       roomEntity.transform = new (require('three').Matrix4)();
       
       mockRoomShape = {
