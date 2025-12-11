@@ -1,5 +1,4 @@
-import { IEntity } from "../Interfaces/IEntity";
-import { IEntityCollection } from "../Interfaces/IEntityCollection";
+import { IEntity, IEntityCollection } from "../Interfaces";
 export interface IContainerEntity extends IEntity {
     entities: IEntityCollection<IEntity>;
 }

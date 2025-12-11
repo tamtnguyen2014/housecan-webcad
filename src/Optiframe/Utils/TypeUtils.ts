@@ -1,20 +1,14 @@
-import { FittingItem, BaseItem, RoomItem, StairItem, Category, ShapeItem, EquipmentItem, StructureItem, FacilityItem } from "../../Services";
+import { FittingItem, BaseItem, RoomItem, StairItem, Category, ShapeItem, EquipmentItem, StructureItem, FacilityItem, StructureKey } from "../../Services";
 import { EntityType } from "../../FloorPlan/types/EntityType";
 import { FittingType } from "../../FloorPlan/types/FittingType";
 import { StairType } from "../../FloorPlan/types/StairType";
 import { RoomType } from "../../FloorPlan/types/RoomData";
 import { StructureType, FacilityType } from "../../FloorPlan/types/FacilityType";
-import { StructureKey } from "../../Services/DataTypes/Category";
-import { BaseEntity } from "../Entity/BaseEntity";
-import { NewFormatItem } from "../../FloorPlan/types/Data";
-import { RoomEntity } from "../Entity/RoomEntity";
-import { AnnotationData } from "../../FloorPlan/types/Data";
+import { BaseEntity, RoomEntity, WallEntity } from "../Entity";
+import { NewFormatItem, AnnotationData } from "../../FloorPlan/types/Data";
 import * as THREE from 'three';
-import { WallEntity } from "../Entity/WallEntity";
-import { BaseShapeData } from "../../FloorPlan/types/ShapeData";
-import { ShapeData } from "../../FloorPlan/types/ShapeData";
-import { ShapeType } from "../../FloorPlan/types/ShapeData";
-import { IEntity } from "../Interfaces/IEntity";
+import { BaseShapeData, ShapeData, ShapeType } from "../../FloorPlan/types/ShapeData";
+import { IEntity } from "../Interfaces";
 
 // Import your types
 

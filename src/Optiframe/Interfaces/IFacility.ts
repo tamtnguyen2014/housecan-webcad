@@ -1,5 +1,5 @@
 import { IEntity } from "./IEntity";
-import { IChildEntity } from "../Properties/IChildEntity";
+import { IChildEntity } from "../Properties";
 
 export interface IFacility extends IEntity, IChildEntity {
     width: number;

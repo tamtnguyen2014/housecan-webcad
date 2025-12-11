@@ -1,16 +1,14 @@
 import { EntityHandler } from './EntityHandler';
-import { RoomEntity } from '../Entity/RoomEntity';
-import { WallEntity } from '../Entity/WallEntity';
+import { RoomEntity, WallEntity } from '../Entity';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
-import { Point2D, MathUtils } from '../Utils/MathUtils';
+import { Point2D, MathUtils, convertEntityToJson } from '../Utils';
 import * as THREE from 'three';
 import Konva from 'konva';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { SnapManager } from '../../FloorPlan/utils/SnapManager';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
-import { convertEntityToJson } from '../Utils/TypeUtils';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -133,9 +131,25 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // Entity Management
   // ============================================================================
 
+  createEntity(): RoomEntity {
+    const roomEntity = new RoomEntity();
+    this.addEntity(roomEntity);
+    return roomEntity;
+  }
+
+  getEntity(identifier: string): RoomEntity | null {
+    return this.entities.getByIdentifier(identifier) as RoomEntity | null;
+  }
+
   createFromJson(rawData: any, rotation: number): RoomEntity {
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(rawData);
+    return roomEntity;
+  }
+
+  createFromItem(item: RoomItem): RoomEntity {
+    const roomEntity = new RoomEntity();
+    roomEntity.setEntityByItem(item);
     return roomEntity;
   }
 
@@ -196,6 +210,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     console.log('roomEntity', roomEntity);
     return roomEntity;
   }
+
 
   // ============================================================================
   // Room Containment

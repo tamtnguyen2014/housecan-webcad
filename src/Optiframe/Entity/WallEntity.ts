@@ -1,10 +1,9 @@
 import { BaseEntity } from "./BaseEntity";
 import { StructureItem, StructureKey } from "../../Services";
-import { IWall } from "../Interfaces/IWall";
-import { IEntity } from "../Interfaces/IEntity";
-import { WallType } from "../Types/WallTypes";
-import { MathUtils, Point2D } from "../Utils/MathUtils";
-import { IGroupEntity } from "../Properties/IGroupEntity";
+import { IWall, IEntity } from "../Interfaces";
+import { WallType } from "../Types";
+import { MathUtils, Point2D } from "../Utils";
+import { IGroupEntity } from "../Properties";
 import Konva from "konva";
 import * as THREE from 'three';
 

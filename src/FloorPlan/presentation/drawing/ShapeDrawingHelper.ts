@@ -14,7 +14,7 @@ import {
   FreeDrawData,
 } from '../../types/ShapeData';
 import { Point } from '../../types';
-import { initMetaData } from './DrawingHelper';
+import { initMetaData } from '../../../Optiframe/Utils';
 import { SHAPE_ID_MAP } from '../../types/ShapeData';
 
 export interface ShapeDrawConfig {

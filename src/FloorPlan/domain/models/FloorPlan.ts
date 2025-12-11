@@ -34,6 +34,8 @@ import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 import { BaseEntity } from '../../../Optiframe/Entity/BaseEntity';
 import { type FurnitureData } from '../../types/Data';
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+import { FloorContainerHandler } from '../../../Optiframe/Handler/FloorContainerHandler';
+import { FloorContainerEntity } from '../../../Optiframe/Entity/FloorContainerEntity';
 import { convertEntityToJson } from '../../../Optiframe/Utils/TypeUtils';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
@@ -62,14 +64,22 @@ export class FloorPlan {
     // End add
     this.version = null;
     this.eventBus = EventBus.getInstance();
-  }
-
+  }  
   static fromJson(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
+
+    // [BƯỚC 1] Tạo FloorContainerEntity trước khi load rooms
+    const floorContainerHandler = FloorContainerHandler.getInstance();
+    const floorContainer = floorContainerHandler.createEntity();
+    
+    // Add floorContainer vào plan.entities
+    plan.entities.add(floorContainer);
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
+    
+    // [BƯỚC 2] Loop qua items và tạo RoomEntity
     items.forEach((item) => {
       if (item.annotation) {
         switch (item.annotation.item_type) {
@@ -78,6 +88,11 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
+            
+            // [QUAN TRỌNG] Add room vào floorContainer.entities
+            floorContainer.entities.add(roomEntity);
+            console.log(`[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`);
+            
             break;
           case Category.WALL:
             const roomId = item.project_room_id?.toString();
@@ -101,13 +116,17 @@ export class FloorPlan {
         standaloneItems.push(item);
       }
     });
+    
+    // Xử lý walls cho từng room
     Object.entries(roomItems).forEach(([roomId, items]) => {
       const roomIdNumber = +roomId;
       const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
-      const listWalls = items.filter(
-        (item) => item.annotation?.item_type === 'wall'
-      );
-      roomEntity.addWallsFromJson(listWalls);
+      if (roomEntity) {
+        const listWalls = items.filter(
+          (item) => item.annotation?.item_type === 'wall'
+        );
+        roomEntity.addWallsFromJson(listWalls);
+      }
     });
 
     plan.openings = standaloneItems
@@ -136,6 +155,21 @@ export class FloorPlan {
     plan.pillars = standaloneItems
       .filter((item) => item.annotation?.item_type === 'pillar')
       .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
+
+    // [BƯỚC 3] Sau khi load xong tất cả rooms
+    // Tính bounding box từ floorContainer.entities
+    const roomEntities = floorContainer.entities.getByCategory(Category.ROOM) as RoomEntity[];
+    const hasRooms = roomEntities && roomEntities.length > 0;
+    
+    if (hasRooms) {
+      const success = floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
+      if (success) {
+        // Render nếu context đã sẵn sàng
+        if (floorContainerHandler.isContextReady()) {
+          floorContainerHandler.render(floorContainer);
+        }
+      }
+    }
 
     return plan;
   }
