@@ -1253,6 +1253,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Tạo mergedRoom mới từ firstRoom (copy constructor)
     const mergedRoom = new RoomEntity(firstRoom);
 
+    // Đảm bảo merged room luôn tạo walls từ polygon (không phải scan data)
+    mergedRoom.isScanData = false;
+    
     mergedRoom.setPolygon(this.cachedPolygonCorners, false, mergedRoom.transform, mergedRoom.transform);
     
     // Luôn lưu thông tin các phòng đã merge vào attributes (cho cả JSON và non-JSON rooms)
