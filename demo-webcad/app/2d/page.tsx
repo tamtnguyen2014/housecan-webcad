@@ -1293,6 +1293,7 @@ const Page2D = () => {
             roomId: payload.roomId,
             roomName: roomEntity.name,
             center: roomEntity.center,
+            backgroundColor: roomEntity.backgroundColor,
             displayPolygonPoints: roomEntity.polygon?.length,
             floors: 1, // RoomEntity có polygon, coi như có 1 floor
           });
@@ -1914,55 +1915,74 @@ const Page2D = () => {
     
     console.log('Duplicating room:', targetRoomId);
     
-    // Check if room exists before duplication (to determine if it's Room or RoomEntity)
-    // const roomBefore = currentFloorPlan.getRoomById(targetRoomId);
-    const roomEntityBefore = currentFloorPlan.getRoomEntities().find(re => re.identifier === targetRoomId);
-    const roomEntitiesCountBefore = currentFloorPlan.getRoomEntities().length;
-    
-    
-    
-    // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
-    const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {
-      x: 0.5,  // 0.5 meters (50 cm) to the right
-      y: 0.5,  // 0.5 meters (50 cm) up
-      z: 0,
-    });
-
-    // Updated: 2025-01-XX - Support both Room (flow cũ) and RoomEntity (flow mới)
-    // RoomEntity duplicate returns null, but still succeeds
-    if (duplicatedRoom) {
-      // Room (flow cũ) duplicated successfully
-      console.log('Room duplicated successfully:', {
-        originalId: targetRoomId,
-        newId: duplicatedRoom.id,
-        newName: duplicatedRoom.name,
-      });
-    } else if (roomEntityBefore) {
-      // RoomEntity (flow mới) duplicated successfully (returns null but succeeds)
-      // Check if new RoomEntity was created by counting entities
-      const roomEntitiesCountAfter = currentFloorPlan.getRoomEntities().length;
-      if (roomEntitiesCountAfter > roomEntitiesCountBefore) {
-        console.log('RoomEntity duplicated successfully:', {
-          originalId: targetRoomId,
-          newCount: roomEntitiesCountAfter,
-          oldCount: roomEntitiesCountBefore,
-        });
-      } else {
-        console.error('Failed to duplicate RoomEntity:', targetRoomId);
-        return;
-      }
-    } else {
-      console.error('Failed to duplicate room:', targetRoomId);
+    // Gọi RoomHandler để duplicate phòng
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler.isContextReady()) {
+      console.warn('[handleDuplicate] RoomHandler context not ready');
       return;
     }
     
+    // Kiểm tra xem phòng có phải JSON room không để quyết định dùng method nào
+    const room = currentFloorPlan.getRoomEntities().find(r => r.identifier === targetRoomId);
+    if (!room) {
+      console.warn('[handleDuplicate] Original room not found for duplication:', targetRoomId);
+      return;
+    }
+    
+    const isJsonRoom = room.isScanData === true;
+    console.log('[handleDuplicate] Room info:', {
+      roomId: targetRoomId,
+      isScanData: room.isScanData,
+      isJsonRoom: isJsonRoom,
+      backgroundColor: room.backgroundColor,
+    });
+    
+    let duplicatedRoom: RoomEntity | null = null;
+    
+    if (isJsonRoom) {
+      // Case1: Duplicate JSON room với output item
+      const duplicateResult = roomHandler.duplicateJsonRoom(targetRoomId);
+      if (duplicateResult) {
+        duplicatedRoom = duplicateResult.newRoom;
+        console.log('[handleDuplicate] JSON room duplicated successfully (Case1):', {
+          oldRoomId: duplicateResult.oldRoom.identifier,
+          newRoomId: duplicateResult.newRoom.identifier,
+        });
+      } else {
+        console.warn('[handleDuplicate] Failed to duplicate JSON room:', targetRoomId);
+      }
+    } else {
+      // Duplicate phòng không phải JSON room
+      duplicatedRoom = roomHandler.duplicateRoom(targetRoomId);
+      if (duplicatedRoom) {
+        console.log('[handleDuplicate] Room duplicated successfully:', {
+          oldRoomId: targetRoomId,
+          newRoomId: duplicatedRoom.identifier,
+        });
+      } else {
+        console.warn('[handleDuplicate] Failed to duplicate room:', targetRoomId);
+      }
+    }
+    
+    if (!duplicatedRoom) {
+      console.warn('[handleDuplicate] Failed to duplicate room:', targetRoomId);
+      return;
+    }
+    
+    // Add duplicated room vào FloorPlan model (nếu chưa có)
+    const existingRoom = currentFloorPlan.getRoomEntities().find(r => r.identifier === duplicatedRoom!.identifier);
+    if (!existingRoom) {
+      currentFloorPlan.addEntityFromPayload(duplicatedRoom);
+    }
+    
     // Always update viewer after successful duplication (both Room and RoomEntity)
+    // Sử dụng render(false) để đảm bảo rooms được render lại với walls đầy đủ
     const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
     
     viewerRef.current?.loadData(
       flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
     );
-    viewerRef.current?.render(true);
+    viewerRef.current?.render(false); // render(false) để render lại rooms với walls
   };
 
   // Updated: 2025-11-21 - Context menu action handlers using specific roomId
@@ -1970,6 +1990,7 @@ const Page2D = () => {
     // Truyền roomId trực tiếp vào handleDuplicate để tránh vấn đề với async state update
     setSelectedRoomId(roomId);
     handleDuplicate(roomId);
+    
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 

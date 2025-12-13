@@ -1108,12 +1108,22 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return null;
     }
 
-    // Kiểm tra nếu chỉ có 1 phòng thì không cần merge
+    // Kiểm tra số lượng phòng: chỉ cho phép merge đúng 2 phòng
     if (this.selectedRooms.size < 2) {
       console.warn('[RoomCluster] Cannot create merged room: need at least 2 rooms');
       this.eventBus?.emit('room-merge-failed', {
         reason: 'not_enough_rooms',
         message: 'Cần chọn ít nhất 2 phòng để merge',
+        timestamp: Date.now(),
+      });
+      return null;
+    }
+    
+    if (this.selectedRooms.size > 2) {
+      console.warn('[RoomCluster] Cannot create merged room: only 2 rooms allowed for merge');
+      this.eventBus?.emit('room-merge-failed', {
+        reason: 'too_many_rooms',
+        message: 'Chỉ được chọn 2 phòng để merge',
         timestamp: Date.now(),
       });
       return null;
@@ -1271,10 +1281,34 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
     
     // Đảm bảo các properties của RoomEntity cũng được cập nhật từ firstRoom
+    // Ưu tiên lấy từ attributes (room_menu.json), nếu không có thì lấy từ property
     mergedRoom.id = firstRoom.id;
     mergedRoom.name = firstRoom.attributes?.name_ja || firstRoom.attributes?.name_en || firstRoom.name;
-    mergedRoom.backgroundColor = firstRoom.attributes?.background_color || firstRoom.backgroundColor;
-    mergedRoom.wallColor = firstRoom.attributes?.wall_color || firstRoom.wallColor;
+    
+    // Lấy màu background từ firstRoom - ưu tiên từ attributes (room_menu.json)
+    // Nếu firstRoom đang có màu selection (cyan #b3e5fc), cần lấy màu gốc từ attributes hoặc từ original colors
+    let firstRoomBgColor = firstRoom.attributes?.background_color || firstRoom.backgroundColor;
+    
+    // Nếu màu hiện tại là màu selection, không dùng nó
+    if (firstRoomBgColor === '#b3e5fc') {
+      // Lấy màu từ attributes nếu có, nếu không thì dùng màu mặc định
+      firstRoomBgColor = firstRoom.attributes?.background_color || '#E8E8E8';
+    }
+    
+    mergedRoom.backgroundColor = firstRoomBgColor || '#E8E8E8'; // Fallback màu mặc định
+    mergedRoom.attributes.background_color = mergedRoom.backgroundColor; // Đảm bảo sync với attributes
+    
+    console.log('[RoomHandler] Setting merged room background color:', {
+      fromFirstRoomAttributes: firstRoom.attributes?.background_color,
+      fromFirstRoomProperty: firstRoom.backgroundColor,
+      finalColor: mergedRoom.backgroundColor,
+    });
+    
+    // Lấy màu wall từ firstRoom
+    const firstRoomWallColor = firstRoom.attributes?.wall_color || firstRoom.wallColor;
+    mergedRoom.wallColor = firstRoomWallColor || '#B4B4B4'; // Fallback màu mặc định
+    mergedRoom.attributes.wall_color = mergedRoom.wallColor; // Đảm bảo sync với attributes
+    
     mergedRoom.imagePath = firstRoom.attributes?.file_url || firstRoom.imagePath;
     
     // Lưu danh sách các phòng đã merge
@@ -1428,15 +1462,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Set isScanData = false cho phòng mới (phòng duplicate)
     duplicatedRoom.isScanData = false;
 
-    // Set màu xanh cho phòng duplicate để phân biệt với phòng gốc
-    duplicatedRoom.backgroundColor = '#00A5CF'; // Màu xanh cyan
-
-    // Lưu quan hệ: phòng mới thuộc về phòng cũ
     if (!duplicatedRoom.attributes) {
       duplicatedRoom.attributes = {};
     }
     duplicatedRoom.attributes.parentRoomId = room.identifier;
     duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
+    duplicatedRoom.attributes.sourceRoomId = room.identifier;
+    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
+    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
     duplicatedRoom.attributes.duplicateCase = 'case1';
     
     // Đảm bảo walls được tạo từ polygon trước khi render
@@ -1453,6 +1486,17 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (duplicatedRoom.group) {
       // Destroy children cũ và render lại để đảm bảo walls được vẽ
       duplicatedRoom.group.destroyChildren();
+      
+      // Giữ nguyên màu từ phòng gốc
+      if (duplicatedRoom.attributes?.background_color) {
+        duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
+      } else if (room.backgroundColor) {
+        duplicatedRoom.backgroundColor = room.backgroundColor;
+        if (duplicatedRoom.attributes) {
+          duplicatedRoom.attributes.background_color = room.backgroundColor;
+        }
+      }
+      
       duplicatedRoom.render(this.scale, true);
       this.setupRoomEventHandlers(duplicatedRoom.group, duplicatedRoom);
       this.konvaLayer?.batchDraw();
@@ -1488,17 +1532,121 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       timestamp: Date.now(),
     });
 
-    console.log('[RoomHandler] Case1 - Duplicated JSON room:', {
-      oldRoomId: room.identifier,
-      newRoomId: duplicatedRoom.identifier,
-      outputItem,
-    });
+        console.log('[RoomHandler] Case1 - Duplicated JSON room:', {
+          oldRoom: {
+            roomId: room.identifier,
+            roomName: room.name,
+            center: room.center,
+            backgroundColor: room.backgroundColor,
+            displayPolygonPoints: room.polygon?.length || 0,
+            floors: room.story ? parseInt(room.story) : 1,
+            isScanData: room.isScanData,
+          },
+          newRoom: {
+            roomId: duplicatedRoom.identifier,
+            roomName: duplicatedRoom.name,
+            center: duplicatedRoom.center,
+            backgroundColor: duplicatedRoom.backgroundColor,
+            displayPolygonPoints: duplicatedRoom.polygon?.length || 0,
+            floors: duplicatedRoom.story ? parseInt(duplicatedRoom.story) : 1,
+            isScanData: duplicatedRoom.isScanData,
+          },
+          outputItem,
+        });
 
     return {
       oldRoom: room,
       newRoom: duplicatedRoom,
       outputItem,
     };
+  }
+
+  /**
+   * Duplicate bất kỳ phòng nào (không chỉ JSON rooms)
+   * Method này có thể duplicate cả JSON rooms và non-JSON rooms
+   * @param roomId - ID của phòng cần duplicate
+   * @returns RoomEntity mới đã được duplicate hoặc null nếu thất bại
+   */
+  public duplicateRoom(roomId: string): RoomEntity | null {
+    const room = this.entities.getByIdentifier(roomId) as RoomEntity;
+    if (!room) {
+      console.warn('[RoomHandler] Cannot duplicate: room not found', roomId);
+      return null;
+    }
+
+    // Duplicate room (không kiểm tra isScanData)
+    const duplicatedRoom = this._duplicateRoomEntity(room);
+    if (!duplicatedRoom) {
+      return null;
+    }
+
+    // Giữ nguyên isScanData của phòng gốc cho phòng duplicate
+    duplicatedRoom.isScanData = room.isScanData;
+    
+    // Lưu quan hệ: phòng mới thuộc về phòng cũ
+    if (!duplicatedRoom.attributes) {
+      duplicatedRoom.attributes = {};
+    }
+    duplicatedRoom.attributes.parentRoomId = room.identifier;
+    duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
+    duplicatedRoom.attributes.sourceRoomId = room.identifier;
+    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
+    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
+    
+    // Giữ nguyên màu backgroundColor từ phòng gốc (không set màu cyan)
+    // Màu đã được copy trong _duplicateRoomEntity từ room gốc
+    // Đảm bảo attributes.background_color được sync với backgroundColor từ phòng gốc
+    if (duplicatedRoom.attributes.background_color) {
+      // Nếu đã có background_color trong attributes (từ deep copy), dùng nó
+      duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
+    } else if (room.backgroundColor) {
+      // Nếu không có trong attributes, dùng từ phòng gốc
+      duplicatedRoom.backgroundColor = room.backgroundColor;
+      duplicatedRoom.attributes.background_color = room.backgroundColor;
+    } else if (room.attributes?.background_color) {
+      // Fallback: dùng từ attributes của phòng gốc
+      duplicatedRoom.backgroundColor = room.attributes.background_color;
+      duplicatedRoom.attributes.background_color = room.attributes.background_color;
+    }
+    
+    // Đảm bảo walls được tạo từ polygon trước khi render
+    // Walls đã được copy từ phòng gốc trong _duplicateRoomEntity
+    
+    // Render phòng duplicate với drawWalls = true để vẽ tường
+    duplicatedRoom.render(this.scale, true);
+    
+    // Sau đó gọi render từ handler để add vào Konva group và setup event handlers
+    this.render(duplicatedRoom);
+    
+    // Đảm bảo render lại với drawWalls = true sau khi group đã được setup
+    if (duplicatedRoom.group) {
+      // Destroy children cũ và render lại để đảm bảo walls được vẽ
+      duplicatedRoom.group.destroyChildren();
+      
+      // Đảm bảo màu được set lại trước khi render để không bị override
+      // Giữ nguyên màu từ phòng gốc
+      if (duplicatedRoom.attributes?.background_color) {
+        duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
+      } else if (room.backgroundColor) {
+        duplicatedRoom.backgroundColor = room.backgroundColor;
+        if (duplicatedRoom.attributes) {
+          duplicatedRoom.attributes.background_color = room.backgroundColor;
+        }
+      }
+      
+      duplicatedRoom.render(this.scale, true);
+      this.setupRoomEventHandlers(duplicatedRoom.group, duplicatedRoom);
+      this.konvaLayer?.batchDraw();
+    }
+
+    // Log đã được xử lý trong handleDuplicate() của page.tsx, không cần log ở đây nữa
+    // console.log('[RoomHandler] Room duplicated successfully:', {
+    //   oldRoomId: room.identifier,
+    //   newRoomId: duplicatedRoom.identifier,
+    //   isScanData: duplicatedRoom.isScanData,
+    // });
+
+    return duplicatedRoom;
   }
 
   /**
@@ -1625,9 +1773,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         if (!duplicatedRoomEntity.attributes.name_ja) {
           duplicatedRoomEntity.attributes.name_ja = roomItem.name_ja;
         }
-        if (!duplicatedRoomEntity.attributes.background_color) {
-          duplicatedRoomEntity.attributes.background_color = roomItem.background_color;
-        }
+        // background_color sẽ được override trong duplicateRoom() hoặc duplicateJsonRoom()
         if (!duplicatedRoomEntity.attributes.wall_color) {
           duplicatedRoomEntity.attributes.wall_color = roomItem.wall_color;
         }
@@ -1642,16 +1788,25 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           key: roomItem.key,
           name_en: roomItem.name_en,
           name_ja: roomItem.name_ja,
-          background_color: roomItem.background_color,
+          // KHÔNG set background_color ở đây - để method gọi tự quyết định
           wall_color: roomItem.wall_color,
           file_url: roomItem.file_url,
         };
       }
 
       // Copy polygon, transform, center
-      duplicatedRoomEntity.polygon = [...roomEntity.polygon];
+      // Giữ nguyên tất cả các điểm trong polygon (deep copy để đảm bảo không bị thay đổi)
+      duplicatedRoomEntity.polygon = roomEntity.polygon.map(point => ({ ...point }));
       duplicatedRoomEntity.transform = new THREE.Matrix4().copy(roomEntity.transform);
       duplicatedRoomEntity.center = { ...roomEntity.center };
+      
+      // Lưu identifier của phòng gốc để biết phòng nào được duplicate từ phòng nào
+      if (!duplicatedRoomEntity.attributes) {
+        duplicatedRoomEntity.attributes = {};
+      }
+      duplicatedRoomEntity.attributes.sourceRoomId = roomEntity.identifier;
+      duplicatedRoomEntity.attributes.duplicatedFromId = roomEntity.identifier;
+      duplicatedRoomEntity.attributes.originalRoomIdentifier = roomEntity.identifier;
 
       // Copy các properties khác
       duplicatedRoomEntity.areaSquareMeters = roomEntity.areaSquareMeters;
@@ -1661,27 +1816,58 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       duplicatedRoomEntity.rotation = roomEntity.rotation;
       
       // Copy các thuộc tính từ attributes vào properties của entity
-      // Đảm bảo các thuộc tính được sync giữa attributes và properties
       duplicatedRoomEntity.wallColor = roomEntity.attributes?.wall_color || roomEntity.wallColor || '#B4B4B4';
       duplicatedRoomEntity.imagePath = roomEntity.attributes?.file_url || roomEntity.imagePath || '';
       
-      // Set màu xanh cho phòng duplicate để phân biệt với phòng gốc
-      // Set sau khi copy tất cả properties để đảm bảo không bị override
-      duplicatedRoomEntity.backgroundColor = '#00A5CF'; // Màu xanh cyan
+      // backgroundColor sẽ được set trong duplicateRoom() hoặc duplicateJsonRoom()
       
       // Đảm bảo attributes cũng được cập nhật với các giá trị đã set
       if (duplicatedRoomEntity.attributes) {
-        duplicatedRoomEntity.attributes.background_color = duplicatedRoomEntity.backgroundColor;
-        duplicatedRoomEntity.attributes.wall_color = duplicatedRoomEntity.wallColor;
+        // Giữ nguyên wall_color từ phòng gốc (không override)
+        if (!duplicatedRoomEntity.attributes.wall_color) {
+          duplicatedRoomEntity.attributes.wall_color = duplicatedRoomEntity.wallColor;
+        }
         duplicatedRoomEntity.attributes.file_url = duplicatedRoomEntity.imagePath;
       }
 
       // Thêm vào entities trước
       this.entities.add(duplicatedRoomEntity);
       
-      // Tạo walls từ polygon (giống như khi tạo phòng mới)
-      // Phải gọi addExternalWalls() TRƯỚC khi render để tạo WallEntity
-      duplicatedRoomEntity.addExternalWalls();
+      // Copy walls từ phòng gốc thay vì tạo mới để giữ nguyên màu sắc và độ dày
+      const originalWalls = roomEntity.entities.getTypes<WallEntity>(WallEntity) || [];
+      if (originalWalls.length > 0) {
+        // Copy từng wall từ phòng gốc
+        originalWalls.forEach((originalWall) => {
+          if (originalWall.parentIdentifier === roomEntity.identifier) {
+            // Tạo wall mới bằng cách copy từ wall gốc
+            const duplicatedWall = new WallEntity();
+            
+            // Copy tất cả thuộc tính từ wall gốc
+            duplicatedWall.wallType = originalWall.wallType;
+            duplicatedWall.startPoint = { ...originalWall.startPoint };
+            duplicatedWall.endPoint = { ...originalWall.endPoint };
+            duplicatedWall.center = { ...originalWall.center };
+            duplicatedWall.length = originalWall.length;
+            duplicatedWall.thickness = originalWall.thickness; // Giữ nguyên độ dày
+            duplicatedWall.color = originalWall.color; // Giữ nguyên màu
+            duplicatedWall.scale = originalWall.scale;
+            duplicatedWall.transform = new THREE.Matrix4().copy(originalWall.transform);
+            duplicatedWall.rotation = originalWall.rotation;
+            duplicatedWall.nodeRadius = originalWall.nodeRadius;
+            duplicatedWall.height = originalWall.height;
+            
+            // Link với phòng duplicate
+            duplicatedWall.parentIdentifier = duplicatedRoomEntity.identifier;
+            duplicatedWall.parent = duplicatedRoomEntity;
+            
+            // Thêm vào entities của phòng duplicate
+            duplicatedRoomEntity.entities.add(duplicatedWall);
+          }
+        });
+      } else {
+        // Nếu không có walls từ phòng gốc, tạo mới từ polygon
+        duplicatedRoomEntity.addExternalWalls();
+      }
       
       // Gọi render từ handler để tạo group và add vào Konva layer
       // Method này sẽ gọi room.render(scale) với drawWalls = true (default)

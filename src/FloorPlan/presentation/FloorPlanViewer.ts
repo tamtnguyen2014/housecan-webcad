@@ -2155,6 +2155,23 @@ export class FloorPlanViewer {
     const selectedRoomIds = Array.from(this.selectedRoomsForMerge);
     if (selectedRoomIds.length < 2) {
       console.warn('[FloorPlanViewer] Cannot merge: need at least 2 rooms selected');
+      // Emit event để hiển thị thông báo
+      this.eventBus.emit('room-merge-failed', {
+        reason: 'not_enough_rooms',
+        message: 'Cần chọn ít nhất 2 phòng để merge',
+        timestamp: Date.now(),
+      });
+      return null;
+    }
+    
+    if (selectedRoomIds.length > 2) {
+      console.warn('[FloorPlanViewer] Cannot merge: only 2 rooms allowed for merge');
+      // Emit event để hiển thị thông báo
+      this.eventBus.emit('room-merge-failed', {
+        reason: 'too_many_rooms',
+        message: 'Chỉ được chọn 2 phòng để merge',
+        timestamp: Date.now(),
+      });
       return null;
     }
 
@@ -2195,15 +2212,23 @@ export class FloorPlanViewer {
     
     if (mergedRoom) {
       // Clear selection sau khi merge thành công
+      // Lưu ý: mergedRoom là phòng mới, không restore màu của nó
+      // Chỉ restore màu của các phòng cũ đã bị merge (nếu còn tồn tại)
+      const mergedRoomId = mergedRoom.identifier;
+      
+      // Restore màu của các phòng cũ (loại trừ mergedRoom)
+      this.restoreSelectedRoomsOriginalColors(mergedRoomId);
+      
+      // Clear selection
       this.clearSelectedRoomsForMerge();
-      this.restoreSelectedRoomsOriginalColors();
-      console.log('[FloorPlanViewer] Rooms merged successfully');
+      
+      console.log('[FloorPlanViewer] Rooms merged successfully, merged room ID:', mergedRoomId);
     }
 
     return mergedRoom;
   }
 
-  private restoreSelectedRoomsOriginalColors(): void {
+  private restoreSelectedRoomsOriginalColors(excludeRoomId?: string): void {
     if (this.selectedRoomsOriginalColors.size === 0) {
       console.log('[RoomColorSelection] No rooms to restore (map is empty)');
       return; // Không có phòng nào đã được chọn
@@ -2217,8 +2242,14 @@ export class FloorPlanViewer {
     const roomEntities = this.floorPlan.getRoomEntities();
     const roomsToRestore: RoomEntity[] = [];
 
-    // Tìm các phòng cần restore
+    // Tìm các phòng cần restore (loại trừ mergedRoom nếu có)
     this.selectedRoomsOriginalColors.forEach((originalColor, roomId) => {
+      // Bỏ qua mergedRoom nếu được chỉ định
+      if (excludeRoomId && roomId === excludeRoomId) {
+        console.log(`[RoomColorSelection] Skipping restore for merged room: ${roomId}`);
+        return;
+      }
+      
       const room = roomEntities.find(r => r.identifier === roomId);
       if (room) {
         roomsToRestore.push(room);
