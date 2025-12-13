@@ -154,7 +154,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   render(entity: RoomEntity): void {
-    super.render(entity);
+    // Gọi entity.render() với drawWalls = true để đảm bảo walls được vẽ
+    const entityGroup = entity.render(this.scale, true);
+    
+    if (entityGroup && entityGroup instanceof Konva.Group) {
+      const currentParent = entityGroup.getParent();
+      
+      if (currentParent !== this.konvaGroup) {
+        this.konvaGroup?.add(entityGroup);
+      }
+      
+      this.konvaLayer?.batchDraw();
+    }
 
     setTimeout(() => {
       const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
@@ -391,8 +402,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     currentTransform[14] += deltaY;  // Negate because transform matrix uses negated Y
     room.transform.fromArray(currentTransform);
 
-    const walls = room.entities.getTypes<WallEntity>(WallEntity);
-    if (walls) {
+    const walls = room.wallEntities;
+    if (walls && walls.length > 0) {
       walls.forEach(wall => {
         
         const wallTransformArr = wall.transform.toArray();
@@ -541,7 +552,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       
       const transform = konvaGroup.getTransform();
 
-      const walls = room.entities.getTypes<WallEntity>(WallEntity) || [];
+      const walls = room.wallEntities;
       
       walls.forEach(wall => {
         const newStart = transform.point(wall.startPoint);

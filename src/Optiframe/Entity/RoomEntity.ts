@@ -35,6 +35,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   story: string = '';
   scale: number = 100;
   isScanData: boolean = false;
+  wallEntities: WallEntity[] = [];
 
   // ============================================================================
   // Constructor & Initialization
@@ -183,8 +184,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Only updates walls that correspond to an edge in the old polygon.
    */
   private updateExistingWalls(oldPolygon: Point2D[], newPolygon: Point2D[]): void {
-    const walls = this.entities.getTypes<WallEntity>(WallEntity)
-      ?.filter(w => w.wallType === WallType.EXTERNAL && w.parentIdentifier === this.identifier) || [];
+    const walls = this.wallEntities;
 
     if (walls.length === 0) return;
     const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
@@ -434,8 +434,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // ============================================================================
 
   private drawWalls(): void {
-    const walls =
-      this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
+    const walls = this.wallEntities;
+    
+    console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}`);
     
     let nodes: Konva.Circle[] = [];
     let wallLines: Konva.Line[]=[];
@@ -493,13 +494,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       return;
     }
 
+    console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
+    
     // Xóa walls cũ trước khi tạo mới để tránh duplicate
-    const existingWalls = this.entities.getTypes<WallEntity>(WallEntity) || [];
-    existingWalls.forEach((wall) => {
-      if (wall.parentIdentifier === this.identifier) {
-        this.entities.remove(wall);
-      }
-    });
+    this.wallEntities = [];
 
     // Apply transform to get world coordinates (same as updateExistingWalls does)
     const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
@@ -546,11 +544,17 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
 
-      // Add vào entities collection
-      this.entities.add(wallEntity);
+      // Add vào wallEntities list
+      this.wallEntities.push(wallEntity);
     }
+    
+    console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
+    console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);
+    
+    // Clear walls cũ trước khi add mới
+    this.wallEntities = [];
 
     for(let i =0;i<items.length ;i++){
       const wall: NewFormatItem = items[i];
@@ -578,8 +582,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.startPoint=startPoint
       wallEntity.endPoint = endPoint
       wallEntity.center = center;
-      this.entities.add(wallEntity);
+      
+      // Add vào wallEntities list thay vì entities
+      this.wallEntities.push(wallEntity);
     }
+    
+    console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
 
 }
