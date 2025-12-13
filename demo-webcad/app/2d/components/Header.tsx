@@ -251,15 +251,15 @@ const Header = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent className='w-56' align='start'>
                 <DropdownMenuGroup>
-                  <DropdownMenuItem>Khóa</DropdownMenuItem>
-                  <DropdownMenuItem>Mở khóa</DropdownMenuItem>
+                  <DropdownMenuItem>Lock</DropdownMenuItem>
+                  <DropdownMenuItem>Unlock</DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
                       console.log('[Header] Merge Rooms clicked');
                       eventBus.emit('merge-selected-rooms-requested');
                     }}
                   >
-                    Merge Rooms (Phòng)
+                    Merge Rooms
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>

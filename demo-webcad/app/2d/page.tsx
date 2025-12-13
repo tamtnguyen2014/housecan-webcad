@@ -243,7 +243,7 @@ const Page2D = () => {
         message: payload.message || 'Các phòng không thể được nối lại. Vui lòng kiểm tra phòng bạn đã chọn.',
       });
     };
-
+    
     const handleRoomSelected = (selectedRoomIds: string[]) => {
       const roomId = selectedRoomIds.length > 0 ? selectedRoomIds[0] : null;
       setSelectedRoomId(roomId);
@@ -1947,6 +1947,19 @@ const Page2D = () => {
         console.log('[handleDuplicate] JSON room duplicated successfully (Case1):', {
           oldRoomId: duplicateResult.oldRoom.identifier,
           newRoomId: duplicateResult.newRoom.identifier,
+          newRoom: {
+            identifier: duplicateResult.newRoom.identifier,
+            id: duplicateResult.newRoom.id,
+            category: duplicateResult.newRoom.category,
+            key: duplicateResult.newRoom.attributes?.key || '',
+            name_en: duplicateResult.newRoom.attributes?.name_en || duplicateResult.newRoom.name,
+            name_ja: duplicateResult.newRoom.attributes?.name_ja || duplicateResult.newRoom.name,
+            file_url: duplicateResult.newRoom.attributes?.file_url || duplicateResult.newRoom.imagePath || '',
+            wall_color: duplicateResult.newRoom.attributes?.wall_color || duplicateResult.newRoom.wallColor || '#B4B4B4',
+            background_color: duplicateResult.newRoom.attributes?.background_color || duplicateResult.newRoom.backgroundColor || '#E8E8E8',
+            polygon: duplicateResult.newRoom.polygon || [],
+            polygonPoints: duplicateResult.newRoom.polygon?.length || 0,
+          },
         });
       } else {
         console.warn('[handleDuplicate] Failed to duplicate JSON room:', targetRoomId);
@@ -1958,6 +1971,19 @@ const Page2D = () => {
         console.log('[handleDuplicate] Room duplicated successfully:', {
           oldRoomId: targetRoomId,
           newRoomId: duplicatedRoom.identifier,
+          newRoom: {
+            identifier: duplicatedRoom.identifier,
+            id: duplicatedRoom.id,
+            category: duplicatedRoom.category,
+            key: duplicatedRoom.attributes?.key || '',
+            name_en: duplicatedRoom.attributes?.name_en || duplicatedRoom.name,
+            name_ja: duplicatedRoom.attributes?.name_ja || duplicatedRoom.name,
+            file_url: duplicatedRoom.attributes?.file_url || duplicatedRoom.imagePath || '',
+            wall_color: duplicatedRoom.attributes?.wall_color || duplicatedRoom.wallColor || '#B4B4B4',
+            background_color: duplicatedRoom.attributes?.background_color || duplicatedRoom.backgroundColor || '#E8E8E8',
+            polygon: duplicatedRoom.polygon || [],
+            polygonPoints: duplicatedRoom.polygon?.length || 0,
+          },
         });
       } else {
         console.warn('[handleDuplicate] Failed to duplicate room:', targetRoomId);

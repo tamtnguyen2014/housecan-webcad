@@ -2286,8 +2286,6 @@ export class FloorPlanViewer {
               (shapeByName as Konva.Line).fill(originalColor);
               room.group.getLayer()?.batchDraw();
               console.log(`[RoomColorSelection] Updated visual for room ${room.identifier} shape (by name)`);
-            } else {
-              console.warn(`[RoomColorSelection] Could not find room shape for ${room.identifier}, group children:`, room.group.children.map(c => c.name()));
             }
           }
         } else {
