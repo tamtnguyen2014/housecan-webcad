@@ -900,8 +900,8 @@ export function addFacilityGroup(
         };
         fallbackImg.onerror = () => {
           // Cả hai đều fail, hiển thị placeholder
-          console.error(
-            '[FACILITY] addFacilityGroup: Both local and remote URLs failed',
+          console.warn(
+            '[FACILITY] addFacilityGroup: Both local and remote URLs failed, showing placeholder',
             { localUrl, remoteUrl: imagePath }
           );
           const placeholder = new Konva.Rect({
@@ -936,8 +936,8 @@ export function addFacilityGroup(
         fallbackImg.src = imagePath;
       } else {
         // Không có local URL hoặc đã thử cả hai, hiển thị placeholder
-        console.error(
-          '[FACILITY] addFacilityGroup: Failed to load image',
+        console.warn(
+          '[FACILITY] addFacilityGroup: Failed to load image, showing placeholder',
           urlToTry
         );
         const placeholder = new Konva.Rect({
@@ -1104,6 +1104,24 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           entity = stairHandler.createFromPosition(
             position2D,
             facilityItem as StairItem
+          );
+          break;
+        case Category.EQUIPMENT:
+        case Category.VENTILATION_EQUIPMENT:
+        case Category.ELECTRICAL:
+          // Treat equipment similar to stair (as standalone furniture)
+          let equipmentHandler = StairHandler.getInstance();
+          entity = equipmentHandler.createFromPosition(
+            position2D,
+            facilityItem as StairItem
+          );
+          break;
+        case Category.WINDOW:
+          // Treat window similar to fitting (as opening)
+          let windowHandler = FittingHandler.getInstance();
+          entity = windowHandler.createFromPosition(
+            position2D,
+            facilityItem as FittingItem
           );
           break;
         default:

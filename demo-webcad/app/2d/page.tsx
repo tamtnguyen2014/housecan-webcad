@@ -62,6 +62,7 @@ import {
 } from './constants/LeftSidebarData';
 import { RoomEntity } from '../../../src/Optiframe/Entity/RoomEntity';
 import { convertEntityToJson } from '../../../src/Optiframe/Utils/TypeUtils';
+import { removeService } from '../../../src/Optiframe/Properties/IRemove';
 
 
 const Page2D = () => {
@@ -731,19 +732,58 @@ const Page2D = () => {
           currentFloorPlan.addStandaloneWall(rawFacilityData);
           break;
         case Category.EQUIPMENT:
-          console.log('[FACILITY] Adding equipment:', rawFacilityData);
-          // Treat equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(rawFacilityData);
-          break;
         case Category.VENTILATION_EQUIPMENT:
-          console.log('[FACILITY] Adding ventilation equipment:', rawFacilityData);
-          // Treat ventilation equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(rawFacilityData);
-          break;
         case Category.ELECTRICAL:
-          console.log('[FACILITY] Adding electrical:', rawFacilityData);
-          // Treat electrical similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(rawFacilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào StairHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
+            const stairHandler = StairHandler.getInstance();
+            if (!stairHandler.isContextReady()) {
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                stairHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log(`[✅ FLOW MỚI] StairHandler context initialized for ${category}`);
+              } else {
+                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
+              }
+            }
+            
+            // Render tất cả entities (chỉ render một lần)
+            stairHandler.renderAll();
+            console.log(`[✅ FLOW MỚI] StairHandler.renderAll() called for ${category}`);
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log(`[⚠️ FLOW CŨ] Adding ${category} (fallback):`, rawFacilityData);
+            currentFloorPlan.addStair(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.WINDOW:
           console.log('[FACILITY] Adding window:', rawFacilityData);
@@ -1613,6 +1653,28 @@ const Page2D = () => {
     };
     eventBus.on('opening-context-menu', handleDoorContextMenu);//TODO
     
+    // [ADD] Show fitting (door/window) context menu on right-click
+    const handleFittingContextMenu = (payload: { fittingId: string; fittingData: unknown; top: number; left: number }) => {
+      const fittingData = payload.fittingData as any;
+      const category = fittingData?.category || 'fitting';
+      
+      // Determine if it's a door or window based on category
+      const isWindow = category === 'window' || category === Category.WINDOW;
+      const elementType = isWindow ? 'window' : 'door';
+      
+      console.log('[FITTING] Fitting context menu:', {
+        fittingId: payload.fittingId,
+        category: category,
+        elementType: elementType,
+        data: fittingData,
+      });
+
+      setSelectedElementId(payload.fittingId);
+      setSelectedElementType(elementType);
+      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.fittingId });
+    };
+    eventBus.on('fitting-context-menu', handleFittingContextMenu);
+    
     // [ADD] Show stair context menu on right-click
     const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
       console.log('[STAIR] Stair context menu:', {
@@ -1788,6 +1850,7 @@ const Page2D = () => {
       eventBus.off('room-rotate', handleRoomRotate);
       eventBus.off('room-rotated', handleRoomRotated);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
+      eventBus.off('fitting-context-menu', handleFittingContextMenu);
       eventBus.off('stair-context-menu', handleStairContextMenu);
       eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
@@ -2082,50 +2145,15 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
-  // Helper: Reload and render viewer
-  const reloadAndRender = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!currentFloorPlan || !viewerRef.current) return;
-    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-    viewerRef.current.loadData(flattenedData as Parameters<typeof viewerRef.current.loadData>[0]);
-    viewerRef.current.render(true);
-  };
-
-  // Helper: Delete from array
-  const deleteFromArray = (array: any[], id: string): boolean => {
-    const index = array.findIndex((item: any) => item.identifier === id || item.id === id);
-    if (index > -1) {
-      array.splice(index, 1);
-      return true;
-    }
-    return false;
-  };
-
   // Helper: Handle delete door/stair/equipment
-  const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall', closeMenu: () => void) => {
+  const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) {
       closeMenu();
       return;
     }
 
-    let success = false;
-    if (type === 'door') {
-      success = currentFloorPlan.deleteOpening(id);
-    } else if (type === 'stair') {
-      success = currentFloorPlan.deleteStair(id);
-    } else if (type === 'bim') {
-      success = deleteFromArray(currentFloorPlan.bims, id);
-    } else if (type === 'pillar') {
-      success = deleteFromArray(currentFloorPlan.pillars, id);
-    } else if (type === 'wall') {
-      success = deleteFromArray(currentFloorPlan.walls, id);
-    }
-
-    if (success) {
-      console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);
-      reloadAndRender();
-    }
+    removeService.removeElement(id, type, currentFloorPlan, viewerRef.current);
     closeMenu();
   };
 
@@ -2137,53 +2165,19 @@ const Page2D = () => {
       return;
     }
 
-    // Lấy thông tin phòng trước khi xóa
-    const roomEntity = currentFloorPlan.getEntityByIdentifier(roomId) as any;
-    
-    if (!roomEntity) {
-      console.warn(`Room with id ${roomId} not found`);
-      setRoomCtxMenu((s) => ({ ...s, visible: false }));
-      return;
-    }
-
-    // Lưu thông tin phòng để emit event sau
-    const roomName = roomEntity.name;
-    const roomData = convertEntityToJson(roomEntity);
-
-    // Xóa phòng khỏi RoomHandler (nó sẽ tự xóa khỏi FloorPlan)
-    const roomHandler = RoomHandler.getInstance();
-    if (roomHandler.isContextReady()) {
-      roomHandler.removeRoomWithIdChange(roomId);
-    } else {
-      // Nếu RoomHandler chưa sẵn sàng, xóa trực tiếp từ FloorPlan
-      currentFloorPlan.removeEntity(roomEntity);
-      // Emit event room-deleted
-      currentFloorPlan.eventBus.emit('room-deleted', {
-        identifier: roomId,
-        name: roomName,
-        timestamp: Date.now(),
-        roomData: roomData,
-      });
-    }
-
-    // Log ra console với format: item - remove room - onchange id
-    console.log('item - remove room - onchange', roomId);
-    
-    // Render lại RoomHandler
-    if (roomHandler.isContextReady()) {
-      roomHandler.renderAll();
-    }
-    
-    // Reload and render viewer
-    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-    viewerRef.current.loadData(
-      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+    const success = removeService.removeRoom(
+      roomId,
+      currentFloorPlan,
+      viewerRef.current,
+      EventBus.getInstance()
     );
-    viewerRef.current.render(true);
 
-    setSelectedElementId(null);
-    setSelectedElementType(null);
-    setSelectedRoomId(null);
+    if (success) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+    }
+
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -2279,81 +2273,25 @@ const handleSendToBack = () => {
 
     let success = false;
 
-    // Helper function to delete from equipment array
-    const deleteFromArray = (array: any[], id: string): boolean => {
-      const index = array.findIndex(
-        (item: any) => item.identifier === id || item.id === id
-      );
-      if (index > -1) {
-        array.splice(index, 1);
-        return true;
-      }
-      return false;
-    };
-
     // Delete based on element type
     if (selectedElementType === 'room') {
-      // Lấy thông tin phòng trước khi xóa
-      const roomEntity = currentFloorPlan.getEntityByIdentifier(selectedElementId) as any;
-      
-      if (!roomEntity) {
-        console.warn(`Room with id ${selectedElementId} not found`);
-        success = false;
-      } else {
-        // Lưu thông tin phòng để emit event sau
-        const roomName = roomEntity.name;
-        const roomData = convertEntityToJson(roomEntity);
-
-        // Xóa phòng khỏi RoomHandler (nó sẽ tự xóa khỏi FloorPlan)
-        const roomHandler = RoomHandler.getInstance();
-        if (roomHandler.isContextReady()) {
-          roomHandler.removeRoomWithIdChange(selectedElementId);
-        } else {
-          // Nếu RoomHandler chưa sẵn sàng, xóa trực tiếp từ FloorPlan
-          currentFloorPlan.removeEntity(roomEntity);
-          // Emit event room-deleted
-          currentFloorPlan.eventBus.emit('room-deleted', {
-            identifier: selectedElementId,
-            name: roomName,
-            timestamp: Date.now(),
-            roomData: roomData,
-          });
-        }
-
-        // Log ra console với format: item - remove room - onchange id
-        console.log('item - remove room - onchange', selectedElementId);
-        
-        // Render lại RoomHandler
-        if (roomHandler.isContextReady()) {
-          roomHandler.renderAll();
-        }
-        
-        success = true; // Đánh dấu thành công để reload
-      }
-    } else if (selectedElementType === 'door') {
-      success = currentFloorPlan.deleteOpening(selectedElementId);
-    } else if (selectedElementType === 'stair') {
-      success = currentFloorPlan.deleteStair(selectedElementId);
-    } else if (selectedElementType === 'bim') {
-      success = deleteFromArray(currentFloorPlan.bims, selectedElementId);
-    } else if (selectedElementType === 'pillar') {
-      success = deleteFromArray(currentFloorPlan.pillars, selectedElementId);
-    } else if (selectedElementType === 'wall') {
-      success = deleteFromArray(currentFloorPlan.walls, selectedElementId);
+      success = removeService.removeRoom(
+        selectedElementId,
+        currentFloorPlan,
+        viewerRef.current,
+        EventBus.getInstance()
+      );
+    } else {
+      // Use removeService for other elements
+      success = removeService.removeElement(
+        selectedElementId,
+        selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
+        currentFloorPlan,
+        viewerRef.current
+      );
     }
 
     if (success) {
-      if (selectedElementType !== 'room') {
-        console.log(`${selectedElementType} deleted successfully`);
-      }
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-
       setSelectedElementId(null);
       setSelectedElementType(null);
       setSelectedRoomId(null);
@@ -2440,7 +2378,7 @@ const handleSendToBack = () => {
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Door</button>
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Send to Back</button>
-              <button clssName='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Rotate</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Rotate</button>
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(doorCtxMenu.doorId!, 'door', () => setDoorCtxMenu((s) => ({ ...s, visible: false })))}>Delete Door</button>
             </div>
           )}
@@ -2463,7 +2401,7 @@ const handleSendToBack = () => {
                 Duplicate {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-bring-to-front', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(equipmentCtxMenu.equipmentId!, equipmentCtxMenu.equipmentType as 'bim' | 'pillar' | 'wall', () => setEquipmentCtxMenu((s) => ({ ...s, visible: false })))}>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(equipmentCtxMenu.equipmentId!, equipmentCtxMenu.equipmentType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', () => setEquipmentCtxMenu((s) => ({ ...s, visible: false })))}>
                 Delete {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
             </div>
@@ -2731,7 +2669,7 @@ const handleSendToBack = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Duplicate {!selectedRoomId && '(Select a room)'}
+                    Duplicate {!selectedRoomId}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -2749,7 +2687,7 @@ const handleSendToBack = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Bring to Front {!selectedRoomId && '(Select a room)'}
+                    Bring to Front {!selectedRoomId}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -2767,7 +2705,7 @@ const handleSendToBack = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Send to Back {!selectedRoomId && '(Select a room)'}
+                    Send to Back {!selectedRoomId }
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
