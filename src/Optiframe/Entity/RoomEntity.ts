@@ -443,16 +443,22 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const startPoint = wall.startPoint;
       const endPoint = wall.endPoint;
 
+      // Tính wall thickness dựa trên scale
+      // Vì strokeScaleEnabled mặc định = true, Konva sẽ tự động scale stroke theo stage zoom
+      // Nên chỉ cần tính base thickness, không cần cập nhật khi zoom
+      const wallThickness = wall.thickness / this.scale;
+      
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: wall.thickness,
+        strokeWidth: wallThickness,
         lineCap: 'round',
         lineJoin: 'round',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
-        strokeScaleEnabled: false,
+        // Không set strokeScaleEnabled (mặc định = true) để Konva tự động scale theo stage zoom
+        // Giống như RoomRenderer để đảm bảo wall tự động to lên khi zoom in
       });
 
       wallLines.push(wallLine);

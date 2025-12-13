@@ -96,7 +96,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     const entityGroup = (entity as any).render(this.scale);
-
+    
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
       
