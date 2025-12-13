@@ -19,6 +19,13 @@ const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 
+// Node interface đơn giản
+export interface RoomNode {
+  id: string;
+  point: Point2D;
+  wallIds: string[]; // Danh sách wall IDs kết nối với node này
+}
+
 export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   parentIdentifier: string = '';
   parent: IEntity | null = null;
@@ -36,6 +43,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   scale: number = 100;
   isScanData: boolean = false;
   wallEntities: WallEntity[] = [];
+  nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
+  private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
 
   // ============================================================================
   // Constructor & Initialization
@@ -207,6 +216,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wall.length = length;
       
     }
+    // Nodes sẽ được build trong drawWalls() khi render
   }
   // ============================================================================
   // Polygon & Geometry
@@ -379,6 +389,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.group?.add(roomShape);
     // Chỉ vẽ tường nếu drawWalls = true
     if (drawWalls) {
+      // buildNodes() sẽ được gọi trong drawWalls() và nodes sẽ được add vào group
       this.drawWalls();
     }
 
@@ -433,12 +444,105 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // Walls
   // ============================================================================
 
+  /**
+   * Build nodes từ wall endpoints và tạo Konva.Circle nodes
+   * Sau khi sortWallsByPolygonOrder(), external walls đã có startPoint và endPoint từ polygon
+   * Internal walls cũng đã được update nếu match với polygon
+   * Merge các points gần nhau thành unique nodes và tạo Konva.Circle cho mỗi node
+   * @returns Danh sách Konva.Circle nodes
+   */
+  private buildNodes(): Konva.Circle[] {
+    this.nodes = [];
+    const konvaCircles: Konva.Circle[] = [];
+    
+    if (this.wallEntities.length === 0) {
+      return konvaCircles;
+    }
+
+    // Collect tất cả points từ wall endpoints
+    // Sau sortWallsByPolygonOrder(), external walls đã có points từ polygon rồi
+    const allPoints: Array<{ point: Point2D; wallId: string }> = [];
+    
+    // Thêm wall endpoints
+    this.wallEntities.forEach(wall => {
+      allPoints.push({ point: wall.startPoint, wallId: wall.identifier });
+      allPoints.push({ point: wall.endPoint, wallId: wall.identifier });
+    });
+
+    // Merge các points gần nhau thành nodes
+    // Sau sortWallsByPolygonOrder(), points đã được update từ polygon rồi
+    // Tìm node gần nhất trong tolerance, nếu không có thì tạo node mới
+    allPoints.forEach(({ point, wallId }) => {
+      // Tìm node gần nhất trong tolerance
+      let foundNode: RoomNode | null = null;
+      for (const node of this.nodes) {
+        const distance = MathUtils.calculateDistance(point, node.point);
+        if (distance <= this.NODE_MERGE_TOLERANCE) {
+          foundNode = node;
+          break;
+        }
+      }
+      
+      if (foundNode) {
+        // Thêm wallId vào node đã tồn tại (nếu chưa có)
+        if (!foundNode.wallIds.includes(wallId)) {
+          foundNode.wallIds.push(wallId);
+        }
+      } else {
+        // Tạo node mới với điểm chính xác từ polygon
+        const nodeId = `${this.identifier}_node_${this.nodes.length}`;
+        const newNode: RoomNode = {
+          id: nodeId,
+          point: point,
+          wallIds: [wallId]
+        };
+        this.nodes.push(newNode);
+        
+        // Tạo Konva.Circle cho node mới
+        // Lấy nodeRadius từ wall đầu tiên (tất cả walls có cùng nodeRadius)
+        const nodeRadius = this.wallEntities[0]?.nodeRadius || 5;
+        const konvaCircle = new Konva.Circle({
+          x: point.x,
+          y: point.y,
+          radius: nodeRadius / this.scale,
+          fill: WALL_NODE_COLOR,
+          stroke: WALL_NODE_STROKE_COLOR,
+          strokeWidth: 1 / this.scale,
+          listening: true,
+          name: `${nodeId} room-node`,
+          id: nodeId,
+          draggable: true,
+          strokeScaleEnabled: false,
+        });
+        
+        konvaCircles.push(konvaCircle);
+      }
+    });
+    
+    return konvaCircles;
+  }
+
+  /**
+   * Get nodes list (public API)
+   */
+  getNodes(): RoomNode[] {
+    return this.nodes;
+  }
+
+  /**
+   * Get node by id
+   * @param nodeId - Node identifier
+   * @returns RoomNode nếu tìm thấy, undefined nếu không tìm thấy
+   */
+  getNodeById(nodeId: string): RoomNode | undefined {
+    return this.nodes.find(node => node.id === nodeId);
+  }
+
   private drawWalls(): void {
     const walls = this.wallEntities;
     
     console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}`);
     
-    let nodes: Konva.Circle[] = [];
     let wallLines: Konva.Line[]=[];
     walls.forEach((wall) => {
       const startPoint = wall.startPoint;
@@ -463,25 +567,17 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       });
 
       wallLines.push(wallLine);
-      let node = new Konva.Circle({
-        x: wall.startPoint.x,
-        y: wall.startPoint.y,
-        radius: wall.nodeRadius / this.scale, // Dùng this.scale thay vì wall.scale
-        fill: WALL_NODE_COLOR,
-        stroke: WALL_NODE_STROKE_COLOR,
-        strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
-        listening: true, // Nodes có thể interactive
-        name: `${wall.identifier}_wall_node room-node`,
-        id: `${wall.identifier}_wall_node`,
-        draggable: true,
-        strokeScaleEnabled: false,
-      });
-      nodes.push(node);
     });
 
-    
+    // Add wall lines
     wallLines.forEach((wallLine => this.group?.add(wallLine)));
-    nodes.forEach((node) => this.group?.add(node));
+    
+    // Build nodes và lấy Konva.Circle nodes
+    // Nodes đã có identifier là node.id (không phải wall.identifier)
+    const konvaCircles = this.buildNodes();
+    konvaCircles.forEach((konvaCircle) => {
+      this.group?.add(konvaCircle);
+    });
   }
 
   /**
@@ -645,6 +741,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const externalCount = sortedWalls.length;
     const internalCount = internalWalls.length;
     console.log(`[RoomEntity.sortWallsByPolygonOrder] Sorted ${externalCount} external walls, ${internalCount} internal walls for room: ${this.identifier}`);
+    
+    // Nodes sẽ được build trong drawWalls() khi render
   }
 
   /**
@@ -711,6 +809,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.wallEntities.push(wallEntity);
     }
     
+    // Nodes sẽ được build trong drawWalls() khi render
     console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
