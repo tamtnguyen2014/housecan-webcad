@@ -2082,6 +2082,111 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
+  // Helper: Reload and render viewer
+  const reloadAndRender = () => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) return;
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    viewerRef.current.loadData(flattenedData as Parameters<typeof viewerRef.current.loadData>[0]);
+    viewerRef.current.render(true);
+  };
+
+  // Helper: Delete from array
+  const deleteFromArray = (array: any[], id: string): boolean => {
+    const index = array.findIndex((item: any) => item.identifier === id || item.id === id);
+    if (index > -1) {
+      array.splice(index, 1);
+      return true;
+    }
+    return false;
+  };
+
+  // Helper: Handle delete door/stair/equipment
+  const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall', closeMenu: () => void) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      closeMenu();
+      return;
+    }
+
+    let success = false;
+    if (type === 'door') {
+      success = currentFloorPlan.deleteOpening(id);
+    } else if (type === 'stair') {
+      success = currentFloorPlan.deleteStair(id);
+    } else if (type === 'bim') {
+      success = deleteFromArray(currentFloorPlan.bims, id);
+    } else if (type === 'pillar') {
+      success = deleteFromArray(currentFloorPlan.pillars, id);
+    } else if (type === 'wall') {
+      success = deleteFromArray(currentFloorPlan.walls, id);
+    }
+
+    if (success) {
+      console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);
+      reloadAndRender();
+    }
+    closeMenu();
+  };
+
+  const handleCtxRemove = (roomId: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      console.warn('No floor plan or viewer available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Lấy thông tin phòng trước khi xóa
+    const roomEntity = currentFloorPlan.getEntityByIdentifier(roomId) as any;
+    
+    if (!roomEntity) {
+      console.warn(`Room with id ${roomId} not found`);
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Lưu thông tin phòng để emit event sau
+    const roomName = roomEntity.name;
+    const roomData = convertEntityToJson(roomEntity);
+
+    // Xóa phòng khỏi RoomHandler (nó sẽ tự xóa khỏi FloorPlan)
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler.isContextReady()) {
+      roomHandler.removeRoomWithIdChange(roomId);
+    } else {
+      // Nếu RoomHandler chưa sẵn sàng, xóa trực tiếp từ FloorPlan
+      currentFloorPlan.removeEntity(roomEntity);
+      // Emit event room-deleted
+      currentFloorPlan.eventBus.emit('room-deleted', {
+        identifier: roomId,
+        name: roomName,
+        timestamp: Date.now(),
+        roomData: roomData,
+      });
+    }
+
+    // Log ra console với format: item - remove room - onchange id
+    console.log('item - remove room - onchange', roomId);
+    
+    // Render lại RoomHandler
+    if (roomHandler.isContextReady()) {
+      roomHandler.renderAll();
+    }
+    
+    // Reload and render viewer
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    viewerRef.current.loadData(
+      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+    );
+    viewerRef.current.render(true);
+
+    setSelectedElementId(null);
+    setSelectedElementType(null);
+    setSelectedRoomId(null);
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
   const handleBringToFront = () => {
   const currentFloorPlan = floorPlanRef.current;
   if (!selectedRoomId || !currentFloorPlan) {
@@ -2188,7 +2293,43 @@ const handleSendToBack = () => {
 
     // Delete based on element type
     if (selectedElementType === 'room') {
-      success = currentFloorPlan.deleteRoom(selectedElementId);
+      // Lấy thông tin phòng trước khi xóa
+      const roomEntity = currentFloorPlan.getEntityByIdentifier(selectedElementId) as any;
+      
+      if (!roomEntity) {
+        console.warn(`Room with id ${selectedElementId} not found`);
+        success = false;
+      } else {
+        // Lưu thông tin phòng để emit event sau
+        const roomName = roomEntity.name;
+        const roomData = convertEntityToJson(roomEntity);
+
+        // Xóa phòng khỏi RoomHandler (nó sẽ tự xóa khỏi FloorPlan)
+        const roomHandler = RoomHandler.getInstance();
+        if (roomHandler.isContextReady()) {
+          roomHandler.removeRoomWithIdChange(selectedElementId);
+        } else {
+          // Nếu RoomHandler chưa sẵn sàng, xóa trực tiếp từ FloorPlan
+          currentFloorPlan.removeEntity(roomEntity);
+          // Emit event room-deleted
+          currentFloorPlan.eventBus.emit('room-deleted', {
+            identifier: selectedElementId,
+            name: roomName,
+            timestamp: Date.now(),
+            roomData: roomData,
+          });
+        }
+
+        // Log ra console với format: item - remove room - onchange id
+        console.log('item - remove room - onchange', selectedElementId);
+        
+        // Render lại RoomHandler
+        if (roomHandler.isContextReady()) {
+          roomHandler.renderAll();
+        }
+        
+        success = true; // Đánh dấu thành công để reload
+      }
     } else if (selectedElementType === 'door') {
       success = currentFloorPlan.deleteOpening(selectedElementId);
     } else if (selectedElementType === 'stair') {
@@ -2202,7 +2343,9 @@ const handleSendToBack = () => {
     }
 
     if (success) {
-      console.log(`${selectedElementType} deleted successfully`);
+      if (selectedElementType !== 'room') {
+        console.log(`${selectedElementType} deleted successfully`);
+      }
       
       // Reload and render
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -2279,301 +2422,48 @@ const handleSendToBack = () => {
             onDrawShape={handleDrawShape}
         />
         <div className='relative h-[inherit]'>
-          {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}
+          {/* Context Menus */}
           {roomCtxMenu.visible && roomCtxMenu.roomId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxDuplicate(roomCtxMenu.roomId)}
-              >
-                Duplicate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxBringToFront(roomCtxMenu.roomId)}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxSendToBack(roomCtxMenu.roomId)}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxRotate(roomCtxMenu.roomId)}
-              >
-                Rotate
-              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxDuplicate(roomCtxMenu.roomId!)}>Duplicate</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxBringToFront(roomCtxMenu.roomId!)}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxSendToBack(roomCtxMenu.roomId!)}>Send to Back</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-red-50 text-red-600' onClick={() => handleCtxRemove(roomCtxMenu.roomId!)}>Remove</button>
             </div>
           )}
-          {/* [ADD] Door Context Menu: Log info / Delete */}
           {doorCtxMenu.visible && doorCtxMenu.doorId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>Door ID: {doorCtxMenu.doorId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Door clicked:', doorCtxMenu.doorId);
-                  // [ADD] Duplicate door via OpeningRenderer
-                  EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Duplicate Door
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Bring door to front in Konva layer
-                  EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Rotate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete door via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const success = currentFloorPlan.deleteOpening(doorCtxMenu.doorId!);
-                  if (success) {
-                    console.log('[DOOR] Door deleted:', doorCtxMenu.doorId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Delete Door
-              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Door</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Send to Back</button>
+              <button clssName='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Rotate</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(doorCtxMenu.doorId!, 'door', () => setDoorCtxMenu((s) => ({ ...s, visible: false })))}>Delete Door</button>
             </div>
           )}
-          {/* [ADD] Stair Context Menu: Bring to Front / Send to Back */}
           {stairCtxMenu.visible && stairCtxMenu.stairId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>Stair ID: {stairCtxMenu.stairId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Stair clicked:', stairCtxMenu.stairId);
-                  EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Duplicate Stair
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('stair-send-to-back', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('stair-rotate', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Rotate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete stair via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setStairCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const success = currentFloorPlan.deleteStair(stairCtxMenu.stairId!);
-                  if (success) {
-                    console.log('[STAIR] Stair deleted:', stairCtxMenu.stairId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Delete Stair
-              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Stair</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(stairCtxMenu.stairId!, 'stair', () => setStairCtxMenu((s) => ({ ...s, visible: false })))}>Delete Stair</button>
             </div>
           )}
-          {/* [ADD] Equipment Context Menu: Duplicate / Bring to Front / Send to Back / Delete */}
-          {/* (lý do thay đổi: thêm context menu cho equipment - BIM/Pillar/Wall) */}
-          {/* Chức năng: hiển thị menu ngữ cảnh khi right-click vào equipment */}
-          {/* Lý do: cung cấp các tùy chọn duplicate, bring/send, delete cho equipment */}
           {equipmentCtxMenu.visible && equipmentCtxMenu.equipmentId && equipmentCtxMenu.equipmentType && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>
                 {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)} ID: {equipmentCtxMenu.equipmentId}
               </div>
-              {/* [ADD] Duplicate Equipment button */}
-              {/* Chức năng: duplicate equipment (bim/pillar/wall) */}
-              {/* Lý do: cho phép người dùng nhanh chóng tạo bản sao của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Equipment clicked:', equipmentCtxMenu.equipmentId, equipmentCtxMenu.equipmentType);
-                  EventBus.getInstance().emit('equipment-duplicate', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-duplicate', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>
                 Duplicate {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
-              {/* [ADD] Bring Equipment to Front button */}
-              {/* Chức năng: đưa equipment lên trên cùng */}
-              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('equipment-bring-to-front', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              {/* [ADD] Send Equipment to Back button */}
-              {/* Chức năng: đưa equipment xuống dưới cùng */}
-              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('equipment-send-to-back', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              {/* [ADD] Delete Equipment button */}
-              {/* Chức năng: xóa equipment (bim/pillar/wall) */}
-              {/* Lý do: cho phép người dùng xóa equipment đã chọn */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete equipment via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const equipmentType = equipmentCtxMenu.equipmentType!;
-                  const equipmentId = equipmentCtxMenu.equipmentId!;
-                  let success = false;
-
-                  // Helper function to delete from equipment array
-                  const deleteFromArray = (array: any[], id: string): boolean => {
-                    const index = array.findIndex(
-                      (item: any) => item.identifier === id || item.id === id
-                    );
-                    if (index > -1) {
-                      array.splice(index, 1);
-                      return true;
-                    }
-                    return false;
-                  };
-
-                  // Delete based on equipment type
-                  if (equipmentType === 'bim') {
-                    success = deleteFromArray(currentFloorPlan.bims, equipmentId);
-                  } else if (equipmentType === 'pillar') {
-                    success = deleteFromArray(currentFloorPlan.pillars, equipmentId);
-                  } else if (equipmentType === 'wall') {
-                    success = deleteFromArray(currentFloorPlan.walls, equipmentId);
-                  }
-
-                  if (success) {
-                    console.log(`[${equipmentType.toUpperCase()}] ${equipmentType} deleted:`, equipmentId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-bring-to-front', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(equipmentCtxMenu.equipmentId!, equipmentCtxMenu.equipmentType as 'bim' | 'pillar' | 'wall', () => setEquipmentCtxMenu((s) => ({ ...s, visible: false })))}>
                 Delete {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
             </div>
