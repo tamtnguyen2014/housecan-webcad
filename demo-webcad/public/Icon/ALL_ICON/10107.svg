@@ -1,0 +1,62 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="3.5" y="3.5" width="513" height="513" stroke="black" stroke-width="3" />
+    <path d="M504.5 15.5V168.5H392C369.632 168.5 351.5 150.368 351.5 128V15.5H504.5Z" stroke="black" stroke-width="3" />
+    <path d="M504.5 504.5V351.5H392C369.632 351.5 351.5 369.632 351.5 392V504.5H504.5Z" stroke="black"
+        stroke-width="3" />
+    <path d="M15.5 15.5V156.5H116C138.368 156.5 156.5 138.368 156.5 116V15.5H15.5Z" stroke="black" stroke-width="3" />
+    <path d="M15.5 504.5V351.5H128C150.368 351.5 168.5 369.632 168.5 392V504.5H15.5Z" stroke="black" stroke-width="3" />
+    <path
+        d="M260 51.5C344.217 51.5 396.117 61.5814 427.088 92.374C458.057 123.164 468.5 175.062 468.5 260C468.5 302.427 466.292 336.653 460.286 364.143C454.284 391.616 444.507 412.268 429.433 427.64C399.255 458.412 347.381 468.5 260 468.5C216.366 468.5 181.537 466.111 153.824 459.88C126.129 453.653 105.632 443.609 90.5625 428.361C75.4924 413.113 65.7164 392.524 59.7139 364.961C53.7077 337.381 51.5 302.912 51.5 260C51.5 174.088 61.9455 122.198 92.9082 91.6523C123.877 61.1009 175.772 51.5 260 51.5Z"
+        fill="white" stroke="black" stroke-width="3" />
+    <path
+        d="M260 61.5C340.207 61.5 389.607 71.1037 419.081 100.407C448.552 129.708 458.5 179.106 458.5 260C458.5 300.405 456.397 332.996 450.679 359.169C444.964 385.325 435.657 404.98 421.313 419.606C392.596 448.89 343.222 458.5 260 458.5C218.446 458.5 185.282 456.225 158.896 450.292C132.528 444.363 113.021 434.803 98.6816 420.294C84.3416 405.784 75.0362 386.19 69.3213 359.947C63.6028 333.688 61.5 300.867 61.5 260C61.5 178.178 71.45 128.788 100.915 99.7197C130.386 70.6458 179.781 61.5 260 61.5Z"
+        fill="white" stroke="black" stroke-width="3" />
+    <path
+        d="M260 61.5C340.207 61.5 389.607 71.1037 419.081 100.407C448.552 129.708 458.5 179.106 458.5 260C458.5 300.405 456.397 332.996 450.679 359.169C444.964 385.325 435.657 404.98 421.313 419.606C392.596 448.89 343.222 458.5 260 458.5C218.446 458.5 185.282 456.225 158.896 450.292C132.528 444.363 113.021 434.803 98.6816 420.294C84.3416 405.784 75.0362 386.19 69.3213 359.947C63.6028 333.688 61.5 300.867 61.5 260C61.5 178.178 71.45 128.788 100.915 99.7197C130.386 70.6458 179.781 61.5 260 61.5Z"
+        fill="white" stroke="black" stroke-width="3" />
+    <path d="M121 84.5156C151.363 100.578 195.798 106 260 106C323.5 106 367.664 100.427 398 84.54" stroke="black"
+        stroke-width="3" />
+    <path d="M121 436.484C151.363 420.422 195.798 415 260 415C323.5 415 367.664 420.573 398 436.46" stroke="black"
+        stroke-width="3" />
+    <path d="M435.484 122C419.422 152.363 414 196.798 414 261C414 324.5 419.573 368.664 435.46 399" stroke="black"
+        stroke-width="3" />
+    <path d="M83.5156 122C99.5777 152.363 105 196.798 105 261C105 324.5 99.4269 368.664 83.54 399" stroke="black"
+        stroke-width="3" />
+    <rect x="129.5" y="129.5" width="262" height="262" rx="38.5" stroke="black" stroke-width="3" />
+    <rect x="153.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="153.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="153.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="172.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="172.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="172.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="190.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="190.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="190.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="209.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="209.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="209.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="228.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="228.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="228.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="247.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="247.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="247.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="264.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="264.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="264.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="283.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="283.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="283.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="302.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="302.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="302.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="321.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="321.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="321.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="339.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="339.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="339.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="358.5" y="159.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="358.5" y="230.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+    <rect x="358.5" y="301.5" width="9" height="60" rx="2.5" stroke="black" stroke-width="3" />
+</svg>
