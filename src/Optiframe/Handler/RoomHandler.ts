@@ -49,6 +49,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private floorPlan: any = null;
   private selectedRoomGroups: Map<string, Konva.Group> = new Map();
   private selectedRooms: Map<string, RoomEntity> = new Map();
+  private nodeDragState: Map<string, { polygonIndex: number; initialPoint: Point2D }> = new Map();
   private firstSelectedRoomId: string | null = null;
   private cachedPolygonCorners: Point2D[] | null = null;
   private previewShape: Konva.Line | null = null;
@@ -310,6 +311,440 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
       this.handleRoomContextMenu(e, room);
     });
+
+    // Setup node event handlers
+    this.setupNodeEventHandlers(containerGroup, room);
+  }
+
+  // ============================================================================
+  // Node Drag Handlers
+  // ============================================================================
+
+  /**
+   * Setup event handlers cho room nodes (Konva.Circle)
+   */
+  private setupNodeEventHandlers(
+    containerGroup: Konva.Group,
+    room: RoomEntity
+  ): void {
+    // Tìm tất cả nodes có class 'room-node'
+    const nodes = containerGroup.find('.room-node');
+    
+    nodes.forEach((node) => {
+      const circle = node as Konva.Circle;
+      const nodeId = circle.id();
+      
+      if (!nodeId) {
+        console.warn('[RoomHandler.setupNodeEventHandlers] Node has no id');
+        return;
+      }
+
+      // Remove existing handlers to avoid duplicates
+      circle.off('click');
+      circle.off('dragstart');
+      circle.off('dragmove');
+      circle.off('dragend');
+
+      // Click handler
+      circle.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+        e.cancelBubble = true; // Prevent room click event
+        this.handleNodeClick(e, room, nodeId);
+      });
+
+      // Drag handlers
+      circle.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+        e.cancelBubble = true;
+        this.handleNodeDragStart(e, room, nodeId);
+      });
+
+      circle.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+        e.cancelBubble = true;
+        this.handleNodeDragMove(e, room, nodeId);
+      });
+
+      circle.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+        e.cancelBubble = true;
+        this.handleNodeDragEnd(e, room, nodeId);
+      });
+    });
+  }
+
+  /**
+   * Handle node click event
+   */
+  private handleNodeClick(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    room: RoomEntity,
+    nodeId: string
+  ): void {
+    const node = room.getNodeById(nodeId);
+    
+    if (!node) {
+      console.warn(`[RoomHandler.handleNodeClick] Node not found: ${nodeId}`);
+      return;
+    }
+
+    // Lấy các walls liên quan
+    const relatedWalls = room.wallEntities.filter(wall => 
+      node.wallIds.includes(wall.identifier)
+    );
+
+    // Log ra màn hình
+    console.log('=== Node Click Event ===');
+    console.log('Node ID:', nodeId);
+    console.log('Node:', node);
+    console.log('Node Point:', node.point);
+    console.log('Related Wall IDs:', node.wallIds);
+    console.log('Related Walls:', relatedWalls);
+    console.log('========================');
+  }
+
+  /**
+   * Handle node drag start event
+   */
+  private handleNodeDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    room: RoomEntity,
+    nodeId: string
+  ): void {
+    const node = room.getNodeById(nodeId);
+    if (!node) {
+      console.warn(`[RoomHandler.handleNodeDragStart] Node not found: ${nodeId}`);
+      return;
+    }
+
+    // Tìm polygon index từ node point ban đầu
+    const polygonIndex = this._findPolygonPointIndex(room, node.point);
+    if (polygonIndex === null) {
+      console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId}`);
+      return;
+    }
+
+    // Lưu state vào RoomHandler để dùng trong drag move và drag end
+    this.nodeDragState.set(nodeId, {
+      polygonIndex: polygonIndex,
+      initialPoint: { ...node.point }
+    });
+
+    console.log('[RoomHandler.handleNodeDragStart] Node drag started:', {
+      nodeId,
+      polygonIndex,
+      initialPoint: node.point
+    });
+  }
+
+  /**
+   * Handle node drag move event
+   */
+  private handleNodeDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    room: RoomEntity,
+    nodeId: string
+  ): void {
+    const node = room.getNodeById(nodeId);
+    if (!node) {
+      console.warn(`[RoomHandler.handleNodeDragMove] Node not found: ${nodeId}`);
+      return;
+    }
+
+    // Lấy polygonIndex từ state đã lưu khi drag start
+    const dragState = this.nodeDragState.get(nodeId);
+    if (!dragState) {
+      console.warn(`[RoomHandler.handleNodeDragMove] No drag state for node: ${nodeId}`);
+      return;
+    }
+
+    const circle = e.target as Konva.Circle;
+    const currentPosition = circle.position();
+    const polygonIndex = dragState.polygonIndex;
+
+    // Convert world position về local coordinates
+    const localPoint = this._applyInverseTransform(currentPosition, room.transform);
+    
+    // Update polygon point với local coordinates
+    room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    
+    // Update node point
+    node.point = { x: currentPosition.x, y: currentPosition.y };
+
+    // Update area
+    room.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(room.polygon);
+
+    // Update connected walls real-time
+    this._updateConnectedWalls(room, polygonIndex);
+
+    // Recalculate room center
+    const newBbox = this._getPolygonBbox(room.polygon);
+    room.center = {
+      x: newBbox.x + newBbox.width / 2,
+      y: newBbox.y + newBbox.height / 2,
+    };
+  }
+
+  /**
+   * Handle node drag end event
+   */
+  private handleNodeDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    room: RoomEntity,
+    nodeId: string
+  ): void {
+    const node = room.getNodeById(nodeId);
+    if (!node) {
+      console.warn(`[RoomHandler.handleNodeDragEnd] Node not found: ${nodeId}`);
+      return;
+    }
+
+    // Lấy polygonIndex từ state đã lưu khi drag start
+    const dragState = this.nodeDragState.get(nodeId);
+    if (!dragState) {
+      console.warn(`[RoomHandler.handleNodeDragEnd] No drag state for node: ${nodeId}`);
+      return;
+    }
+
+    const circle = e.target as Konva.Circle;
+    const newPosition = circle.position();
+    const polygonIndex = dragState.polygonIndex;
+
+    // Xóa state sau khi dùng
+    this.nodeDragState.delete(nodeId);
+
+    // Convert world position về local coordinates
+    const localPoint = this._applyInverseTransform(newPosition, room.transform);
+
+    // Final update polygon point với local coordinates
+    room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    
+    // Update node point
+    node.point = { x: newPosition.x, y: newPosition.y };
+
+    // Update area
+    room.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(room.polygon);
+
+    // Recalculate room center
+    const newBbox = this._getPolygonBbox(room.polygon);
+    room.center = {
+      x: newBbox.x + newBbox.width / 2,
+      y: newBbox.y + newBbox.height / 2,
+    };
+
+    // Re-render room để đảm bảo consistency
+    if (room.group) {
+      room.group.destroyChildren();
+      room.render(this.scale, true);
+      this.setupRoomEventHandlers(room.group, room);
+    }
+
+    this.konvaLayer?.batchDraw();
+
+    // Log ra màn hình
+    console.log('=== Node Drag End Event ===');
+    console.log('Node ID:', nodeId);
+    console.log('Polygon Index:', polygonIndex);
+    console.log('New Position (world):', newPosition);
+    console.log('New Position (local):', localPoint);
+    console.log('Updated Polygon:', room.polygon);
+    console.log('Updated Center:', room.center);
+    console.log('Related Wall IDs:', node.wallIds);
+    console.log('==========================');
+
+    // Emit event
+    this.eventBus?.emit('room-node-dragged', {
+      roomId: room.identifier,
+      nodeId: nodeId,
+      polygonIndex: polygonIndex,
+      newPosition: newPosition,
+      newPolygon: room.polygon,
+      newCenter: room.center,
+      data: convertEntityToJson(room)
+    });
+  }
+
+  /**
+   * Apply inverse transform: World -> Local coordinates
+   * Match với MathUtils.applyTransform (không đảo Y)
+   */
+  private _applyInverseTransform(point: Point2D, transform: THREE.Matrix4): Point2D {
+    const m = transform.toArray();
+
+    // From MathUtils.applyTransform:
+    // Wx = m[0]*Lx + m[4]*Ly + m[12]
+    // Wy = m[2]*Lx + m[6]*Ly + m[14]  (không đảo Y)
+
+    const A = m[0];
+    const B = m[4];
+    const C = m[2];
+    const D = m[6];
+
+    const dX = point.x - m[12];
+    const dY = point.y - m[14]; // Không đảo Y vì MathUtils.applyTransform không đảo Y
+
+    const det = A * D - B * C;
+
+    if (Math.abs(det) < 1e-9) {
+      console.warn('[RoomHandler] Singular matrix, cannot invert transform');
+      return point; // Fallback
+    }
+
+    const localX = (dX * D - dY * B) / det;
+    const localY = (A * dY - C * dX) / det;
+
+    return { x: localX, y: localY };
+  }
+
+  /**
+   * Tìm polygon point index từ node point
+   * Node point phải match với một polygon point (đã transform) trong tolerance
+   */
+  private _findPolygonPointIndex(room: RoomEntity, nodePoint: Point2D): number | null {
+    const tolerance = 0.1;
+    const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+    
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const distance = MathUtils.calculateDistance(nodePoint, worldPolygon[i]);
+      if (distance <= tolerance) {
+        return i;
+      }
+    }
+    
+    return null;
+  }
+
+  /**
+   * Update connected walls khi node được drag
+   */
+  private _updateConnectedWalls(room: RoomEntity, polygonIndex: number): void {
+    if (!room.group) {
+      console.warn('[RoomHandler._updateConnectedWalls] Room group not found');
+      return;
+    }
+
+    // Transform polygon để có world coordinates
+    const transformedPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+    
+    const currentPoint = transformedPolygon[polygonIndex];
+
+    // Update wall bắt đầu từ node này
+    const currentWallIndex = polygonIndex;
+    const currentWall = room.wallEntities.find(wall => 
+      wall.identifier === `${room.identifier}_wall_${currentWallIndex}`
+    );
+    
+    if (currentWall) {
+      const nextIndex = (polygonIndex + 1) % transformedPolygon.length;
+      const nextPoint = transformedPolygon[nextIndex];
+      
+      // Update wall entities
+      currentWall.startPoint = { x: currentPoint.x, y: currentPoint.y };
+      currentWall.endPoint = { x: nextPoint.x, y: nextPoint.y };
+      
+      // Recalculate wall properties
+      const centerX = (currentPoint.x + nextPoint.x) / 2;
+      const centerY = (currentPoint.y + nextPoint.y) / 2;
+      const length = Math.sqrt(
+        Math.pow(nextPoint.x - currentPoint.x, 2) + 
+        Math.pow(nextPoint.y - currentPoint.y, 2)
+      );
+      const angle = (-Math.atan2(nextPoint.y - currentPoint.y, nextPoint.x - currentPoint.x) * 180) / Math.PI;
+      
+      currentWall.center = { x: centerX, y: centerY };
+      currentWall.length = length;
+      currentWall.rotation = angle;
+      
+      // Update transform
+      const wallTransform = new THREE.Matrix4();
+      wallTransform.makeRotationY((angle * Math.PI) / 180);
+      wallTransform.setPosition(centerX, 0, -centerY);
+      currentWall.transform = wallTransform;
+    }
+
+    // Update wall kết thúc tại node này
+    const prevWallIndex = (polygonIndex - 1 + transformedPolygon.length) % transformedPolygon.length;
+    const prevWall = room.wallEntities.find(wall => 
+      wall.identifier === `${room.identifier}_wall_${prevWallIndex}`
+    );
+    
+    if (prevWall) {
+      const prevPoint = transformedPolygon[prevWallIndex];
+      
+      prevWall.startPoint = { x: prevPoint.x, y: prevPoint.y };
+      prevWall.endPoint = { x: currentPoint.x, y: currentPoint.y };
+      
+      // Recalculate wall properties
+      const centerX = (prevPoint.x + currentPoint.x) / 2;
+      const centerY = (prevPoint.y + currentPoint.y) / 2;
+      const length = Math.sqrt(
+        Math.pow(currentPoint.x - prevPoint.x, 2) + 
+        Math.pow(currentPoint.y - prevPoint.y, 2)
+      );
+      const angle = (-Math.atan2(currentPoint.y - prevPoint.y, currentPoint.x - prevPoint.x) * 180) / Math.PI;
+      
+      prevWall.center = { x: centerX, y: centerY };
+      prevWall.length = length;
+      prevWall.rotation = angle;
+      
+      // Update transform
+      const wallTransform = new THREE.Matrix4();
+      wallTransform.makeRotationY((angle * Math.PI) / 180);
+      wallTransform.setPosition(centerX, 0, -centerY);
+      prevWall.transform = wallTransform;
+    }
+
+    // Update Konva wall lines real-time
+    const currentWallLine = room.group.findOne(`#${room.identifier}_wall_${currentWallIndex}`) as Konva.Line;
+    if (currentWallLine && currentWall) {
+      const nextIndex = (polygonIndex + 1) % transformedPolygon.length;
+      const nextPoint = transformedPolygon[nextIndex];
+      currentWallLine.points([
+        currentPoint.x, currentPoint.y,
+        nextPoint.x, nextPoint.y
+      ]);
+    }
+
+    const prevWallLine = room.group.findOne(`#${room.identifier}_wall_${prevWallIndex}`) as Konva.Line;
+    if (prevWallLine && prevWall) {
+      const prevPoint = transformedPolygon[prevWallIndex];
+      prevWallLine.points([
+        prevPoint.x, prevPoint.y,
+        currentPoint.x, currentPoint.y
+      ]);
+    }
+
+    // Update room shape
+    const roomShape = room.group.findOne(`#${room.identifier}_room_shape`) as Konva.Line;
+    if (roomShape) {
+      roomShape.points(transformedPolygon.flatMap((p) => [p.x, p.y]));
+    }
+
+    room.group.getLayer()?.batchDraw();
+  }
+
+  /**
+   * Helper method để tính bbox của polygon
+   */
+  private _getPolygonBbox(polygon: Point2D[]): { x: number; y: number; width: number; height: number } {
+    if (polygon.length === 0) {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+
+    let minX = polygon[0].x;
+    let minY = polygon[0].y;
+    let maxX = polygon[0].x;
+    let maxY = polygon[0].y;
+
+    for (const point of polygon) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
   }
 
   private handleRoomClick(
