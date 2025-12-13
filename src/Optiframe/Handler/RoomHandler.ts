@@ -459,7 +459,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const polygonIndex = dragState.polygonIndex;
 
     // Convert world position về local coordinates
-    const localPoint = this._applyInverseTransform(currentPosition, room.transform);
+    const localPoint = MathUtils.applyInverseTransform(currentPosition, room.transform);
     
     // Update polygon point với local coordinates
     room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
@@ -510,7 +510,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.nodeDragState.delete(nodeId);
 
     // Convert world position về local coordinates
-    const localPoint = this._applyInverseTransform(newPosition, room.transform);
+    const localPoint = MathUtils.applyInverseTransform(newPosition, room.transform);
 
     // Final update polygon point với local coordinates
     room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
@@ -558,38 +558,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       newCenter: room.center,
       data: convertEntityToJson(room)
     });
-  }
-
-  /**
-   * Apply inverse transform: World -> Local coordinates
-   * Match với MathUtils.applyTransform (không đảo Y)
-   */
-  private _applyInverseTransform(point: Point2D, transform: THREE.Matrix4): Point2D {
-    const m = transform.toArray();
-
-    // From MathUtils.applyTransform:
-    // Wx = m[0]*Lx + m[4]*Ly + m[12]
-    // Wy = m[2]*Lx + m[6]*Ly + m[14]  (không đảo Y)
-
-    const A = m[0];
-    const B = m[4];
-    const C = m[2];
-    const D = m[6];
-
-    const dX = point.x - m[12];
-    const dY = point.y - m[14]; // Không đảo Y vì MathUtils.applyTransform không đảo Y
-
-    const det = A * D - B * C;
-
-    if (Math.abs(det) < 1e-9) {
-      console.warn('[RoomHandler] Singular matrix, cannot invert transform');
-      return point; // Fallback
-    }
-
-    const localX = (dX * D - dY * B) / det;
-    const localY = (A * dY - C * dX) / det;
-
-    return { x: localX, y: localY };
   }
 
   /**
