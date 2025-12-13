@@ -18,6 +18,7 @@ const Header = () => {
     floor: '1F',
   });
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
+  const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
   const eventBus = EventBus.getInstance();
 
@@ -78,6 +79,16 @@ const Header = () => {
     setIsSnapActive(newSnapState);
   };
 
+  // Toggle chế độ con trỏ chuột (bình thường <-> selection mode)
+  const toggleNormalCursorMode = () => {
+    console.log('[Header] Toggling normal cursor mode');
+    console.log('[Header] EventBus instance:', eventBus);
+    const listenerCount = eventBus.getListenerCount('toggle-room-color-selection');
+    console.log('[Header] Listener count for toggle-room-color-selection:', listenerCount);
+    eventBus.emit('toggle-room-color-selection');
+    console.log('[Header] Event emitted: toggle-room-color-selection');
+  };
+
   // Đồng bộ state -> EventBus sau khi render
   useEffect(() => {
     eventBus.emit('snap-state-changed', isSnapActive);
@@ -108,6 +119,21 @@ const Header = () => {
     };
   }, [eventBus, isSnapActive, form.snapSize, form.gridSize]);
 
+  // Listen for room color selection state changes (chế độ selection)
+  useEffect(() => {
+    const handleRoomColorSelectionStateChanged = (payload: { enabled: boolean }) => {
+      // enabled = true: chế độ selection (có thể kéo chọn phòng)
+      // enabled = false: chế độ di chuyển lưới
+      setIsNormalCursorMode(payload.enabled);
+    };
+
+    eventBus.on('room-color-selection-state-changed', handleRoomColorSelectionStateChanged);
+
+    return () => {
+      eventBus.off('room-color-selection-state-changed', handleRoomColorSelectionStateChanged);
+    };
+  }, [eventBus]);
+
   return (
     <div>
       <div className='border-light-grey flex h-10 w-full items-center border-b'>
@@ -131,6 +157,32 @@ const Header = () => {
         </div>
         <div className='flex h-full w-full justify-between'>
           <div className='flex h-full items-center'>
+            {/* Mouse Selection button*/}
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={toggleNormalCursorMode}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
+                  isNormalCursorMode
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm' // ON: chế độ con trỏ chuột bình thường (màu xanh)
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300' // OFF: chế độ vẽ phòng (màu xám)
+                )}
+                title={isNormalCursorMode ? 'Chế độ con trỏ chuột bình thường (ON)' : 'Chế độ vẽ phòng (OFF)'}
+              >
+                <svg 
+                  width="16" 
+                  height="16" 
+                  viewBox="0 0 16 16" 
+                  fill="none" 
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path 
+                    d="M8 4L4 8H7V12H9V8H12L8 4Z" 
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+            </div>
             <div className='flex h-full w-[17rem] items-center border-r pl-3.5'>
               <div className='flex items-center gap-2 w-full pr-2'>
                 <span className='text-sm text-gray-600 font-medium whitespace-nowrap'>Grid:</span>
@@ -188,6 +240,30 @@ const Header = () => {
               >
                 <span className='font-semibold'>Snap {isSnapActive ? 'ON' : 'OFF'}</span>
               </button>
+            </div>
+            {/* menu edit */}
+             <div className='flex h-full items-center border-r px-3.5'>
+             <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
+                  <span className='ml-2'>Edit</span>
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className='w-56' align='start'>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem>Khóa</DropdownMenuItem>
+                  <DropdownMenuItem>Mở khóa</DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      console.log('[Header] Merge Rooms clicked');
+                      eventBus.emit('merge-selected-rooms-requested');
+                    }}
+                  >
+                    Merge Rooms (Phòng)
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             </div>
           </div>
           <div className='flex h-full items-center'>

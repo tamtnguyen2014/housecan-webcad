@@ -107,6 +107,12 @@ const Page2D = () => {
     equipmentType: null,
   });
 
+  // [ADD] Modal state for merge error
+  const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
+    visible: false,
+    message: '',
+  });
+
     // Sidebar data state - initialized with default data
   const [sidebarData, setSidebarData] = useState<Element<BaseItem>[]>([
     DEFAULT_LEFT_SIDEBAR_ROOM_DATA, 
@@ -204,7 +210,40 @@ const Page2D = () => {
         viewerRef.current.setGridUnit(module);
       }
     };
-    
+
+    // Listen for merge selected rooms request from Header
+    const handleMergeSelectedRoomsRequested = () => {
+      console.log('[Page2D] Merge selected rooms requested from Header');
+      if (viewerRef.current) {
+        const mergedRoom = viewerRef.current.mergeSelectedRooms();
+        if (mergedRoom) {
+          console.log('[Page2D] Selected rooms merged successfully');
+          // Update viewer sau khi merge
+          const currentFloorPlan = floorPlanRef.current;
+          if (currentFloorPlan) {
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
+        } else {
+          console.warn('[Page2D] Failed to merge selected rooms (need at least 2 rooms selected)');
+        }
+      } else {
+        console.warn('[Page2D] viewerRef.current is null, cannot merge rooms');
+      }
+    };
+
+    // Listen for merge failed event
+    const handleRoomMergeFailed = (payload: { reason: string; message: string; timestamp: number }) => {
+      console.log('[Page2D] Room merge failed:', payload);
+      setMergeErrorModal({
+        visible: true,
+        message: payload.message || 'Các phòng không thể được nối lại. Vui lòng kiểm tra phòng bạn đã chọn.',
+      });
+    };
+
     const handleRoomSelected = (selectedRoomIds: string[]) => {
       const roomId = selectedRoomIds.length > 0 ? selectedRoomIds[0] : null;
       setSelectedRoomId(roomId);
@@ -1286,9 +1325,11 @@ const Page2D = () => {
     };
     
     eventBus.on('grid-module-changed', handleGridModuleChanged);
+    eventBus.on('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
     eventBus.on('room-duplicated', handleRoomDuplicated);
+    eventBus.on('room-merge-failed', handleRoomMergeFailed);
     eventBus.on('room-order-changed', handleRoomOrderChanged);
     eventBus.on('rooms-dragged', handleRoomsDragged);
     eventBus.on('room-dragged', handleRoomDragged);
@@ -1720,9 +1761,11 @@ const Page2D = () => {
     
     return () => {
       eventBus.off('grid-module-changed', handleGridModuleChanged);
+      eventBus.off('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
       eventBus.off('room-selection-changed', handleRoomSelected);
       eventBus.off('room-deleted', handleRoomDeleted);
       eventBus.off('room-duplicated', handleRoomDuplicated);
+      eventBus.off('room-merge-failed', handleRoomMergeFailed);
       eventBus.off('room-order-changed', handleRoomOrderChanged);
       eventBus.off('rooms-dragged', handleRoomsDragged);
       eventBus.off('room-resized', handleRoomResized);
@@ -2858,6 +2901,26 @@ const handleSendToBack = () => {
           </div>
         </div>
       </div>
+
+      {/* Merge Error Modal */}
+      {mergeErrorModal.visible && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50" onClick={() => setMergeErrorModal({ visible: false, message: '' })}>
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Thông báo</h3>
+              <p className="text-sm text-gray-700">{mergeErrorModal.message}</p>
+            </div>
+            <div className="flex justify-end">
+              <button
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors"
+                onClick={() => setMergeErrorModal({ visible: false, message: '' })}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

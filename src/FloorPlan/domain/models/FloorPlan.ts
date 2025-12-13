@@ -64,21 +64,21 @@ export class FloorPlan {
     // End add
     this.version = null;
     this.eventBus = EventBus.getInstance();
-  }  
+  }
   static fromJson(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
 
     // [BƯỚC 1] Tạo FloorContainerEntity trước khi load rooms
     const floorContainerHandler = FloorContainerHandler.getInstance();
     const floorContainer = floorContainerHandler.createEntity();
-    
+
     // Add floorContainer vào plan.entities
     plan.entities.add(floorContainer);
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
-    
+
     // [BƯỚC 2] Loop qua items và tạo RoomEntity
     items.forEach((item) => {
       if (item.annotation) {
@@ -88,11 +88,13 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
-            
+
             // [QUAN TRỌNG] Add room vào floorContainer.entities
             floorContainer.entities.add(roomEntity);
-            console.log(`[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`);
-            
+            console.log(
+              `[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`
+            );
+
             break;
           case Category.WALL:
             const roomId = item.project_room_id?.toString();
@@ -116,7 +118,7 @@ export class FloorPlan {
         standaloneItems.push(item);
       }
     });
-    
+
     // Xử lý walls cho từng room
     Object.entries(roomItems).forEach(([roomId, items]) => {
       const roomIdNumber = +roomId;
@@ -158,9 +160,11 @@ export class FloorPlan {
 
     // [BƯỚC 3] Sau khi load xong tất cả rooms
     // Tính bounding box từ floorContainer.entities
-    const roomEntities = floorContainer.entities.getByCategory(Category.ROOM) as RoomEntity[];
+    const roomEntities = floorContainer.entities.getByCategory(
+      Category.ROOM
+    ) as RoomEntity[];
     const hasRooms = roomEntities && roomEntities.length > 0;
-    
+
     if (hasRooms) {
       const success = floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
       if (success) {
@@ -1266,8 +1270,13 @@ export class FloorPlan {
     const roomEntities = this.getRoomEntities();
     const roomEntity = roomEntities.find((re) => re.identifier === roomId);
     if (roomEntity) {
-      const newTransformMatrix=new THREE.Matrix4().fromArray(newTransform)
-      roomEntity.setPolygon(newPolygon, true, roomEntity.transform,newTransformMatrix);
+      const newTransformMatrix = new THREE.Matrix4().fromArray(newTransform);
+      roomEntity.setPolygon(
+        newPolygon,
+        true,
+        roomEntity.transform,
+        newTransformMatrix
+      );
 
       if (newTransform && newTransform.length === 16) {
         const currentTransform = roomEntity.transform.toArray();
@@ -1919,7 +1928,7 @@ export class FloorPlan {
       originalRoomName: roomEntity.name,
       newRoomId: duplicatedRoomEntity.identifier,
       newRoomName: duplicatedRoomEntity.name,
-      offset: { x: 0, y: 0, z: 0 }, 
+      offset: { x: 0, y: 0, z: 0 },
       timestamp: Date.now(),
       roomData: convertEntityToJson(duplicatedRoomEntity),
     });
