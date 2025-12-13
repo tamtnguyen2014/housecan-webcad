@@ -384,15 +384,6 @@ export class FittingHandler extends FacilityHandler {
     this.emitMovedEvent(fittingId, newGroupX, newGroupY, newRotation, fittingEntity, nextContainerId);
   }
 
-  // this.emitMovedEvent(fittingId, newX, newY, newRotation, fittingEntity, nextContainerId);
-
-  // ============================================================================
-  // Override Transformer Methods for Custom Fitting Logic
-  // ============================================================================
-
-  /**
-   * Find target node for transformer - tìm .opening-rect hoặc .fitting-rect
-   */
   protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
     let rect = facilityGroup.findOne('.opening-rect') as Konva.Rect;
     if (!rect) {
@@ -401,9 +392,6 @@ export class FittingHandler extends FacilityHandler {
     return rect;
   }
 
-  /**
-   * Create transformer with custom config for fitting
-   */
   protected createTransformer(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
@@ -411,62 +399,77 @@ export class FittingHandler extends FacilityHandler {
   ): void {
     const fittingEntity = facility as FittingEntity;
     const rect = targetNode as Konva.Rect;
+    const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
     this.transformer = new Konva.Transformer({
       nodes: [rect],
       keepRatio: false,
       borderDash: [3, 3],
-      rotateEnabled: false,
+      rotateEnabled: true,
+      
       centeredScaling: false,
       flipEnabled: false,
       enabledAnchors: ['middle-left', 'middle-right'],
+      boundBoxFunc: (oldBox, newBox) => {
+        const MIN_WIDTH = 20;
+        if (Math.abs(newBox.width) < MIN_WIDTH) {
+          return oldBox;
+        }
+        return newBox;
+      },
+    });
+    
+    let initialLocalOffset = { x: 0, y: 0 };
+
+    this.transformer.on('transformstart', () => {
+      if (image) {
+        const dx = image.x() - rect.x();
+        const dy = image.y() - rect.y();
+
+        const currentRotDeg = rect.rotation();
+        const rad = (currentRotDeg * Math.PI) / 180;
+        const cos = Math.cos(-rad); 
+        const sin = Math.sin(-rad);
+
+        const localX = dx * cos - dy * sin;
+        const localY = dx * sin + dy * cos;
+        const scaleX = rect.scaleX();
+        const safeScaleX = Math.abs(scaleX) < 0.001 ? 1 : scaleX;
+
+        initialLocalOffset = {
+          x: localX / safeScaleX,
+          y: localY / safeScaleX 
+        };
+      }
     });
 
-    // Handle transform event for arc updates
     this.transformer.on('transform', () => {
       const currentScaleX = rect.scaleX();
-      if (currentScaleX < 0) {
-        rect.scaleX(0.01);
-        return;
+      const currentRotDeg = rect.rotation();
+      const rad = (currentRotDeg * Math.PI) / 180;
+
+      if (image) {
+        const scaledLocalX = initialLocalOffset.x * currentScaleX;
+        const scaledLocalY = initialLocalOffset.y * currentScaleX;
+
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+
+        const worldOffsetX = scaledLocalX * cos - scaledLocalY * sin;
+        const worldOffsetY = scaledLocalX * sin + scaledLocalY * cos;
+
+        image.x(rect.x() + worldOffsetX);
+        image.y(rect.y() + worldOffsetY);
+
+        image.rotation(currentRotDeg);
+        image.scaleX(currentScaleX);
+        image.scaleY(currentScaleX); 
       }
-
-      const isSmallCoordSystem = rect.width() < 10; // JSON doors use small coords (like 0.5)
-      const baseWidth = rect.width();
-      const newWidth = baseWidth * currentScaleX;
-
-      const arc = rect.getAttr('arcRef') as Konva.Arc;
-      if (arc) {
-        if (isSmallCoordSystem) {
-          arc.outerRadius(newWidth - 0.02);
-          arc.x(0.02);
-        } else {
-          arc.outerRadius(newWidth);
-          arc.x(newWidth);
-        }
-      }
-
-      const arc2 = rect.getAttr('arcRef2') as Konva.Arc;
-      if (arc2) {
-        const halfWidth = newWidth / 2;
-        if (isSmallCoordSystem) {
-          arc.outerRadius(halfWidth - 0.01);
-          arc.x(halfWidth + 0.01);
-          arc2.outerRadius(halfWidth - 0.01);
-          arc2.x(0.01);
-        } else {
-          // UI door coordinate system
-          arc.outerRadius(halfWidth);
-          arc.x(newWidth);
-          arc2.outerRadius(halfWidth);
-          arc2.x(0);
-        }
-      }
-
+      
       rect.getLayer()?.batchDraw();
     });
 
-    // Handle transformend event
     this.transformer.on('transformend', () => {
       this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
     });
@@ -482,80 +485,112 @@ export class FittingHandler extends FacilityHandler {
     }
   }
 
-  /**
-   * Handle transform end with custom logic for fitting - nhận FittingEntity trực tiếp
-   */
   private handleFittingTransformEnd(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity
   ): void {
-    const rect = targetNode as Konva.Rect;
-    if (!rect) return;
+    this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
 
-    const currentScaleX = rect.scaleX();
-    if (currentScaleX <= 0) return;
+    this.handleRotate(targetNode, facilityGroup, fittingEntity);
 
-    const fittingId = facilityGroup.id() || fittingEntity.identifier;
-    const fittingInData = this.entities.items.find((f) => f.identifier === fittingId) as FittingEntity;
-    if (!fittingInData) {
-      return;
-    }
-
-    const isSmallCoordSystem = rect.width() < 10;
-    const baseWidth = rect.width();
-    const finalWidth = baseWidth * currentScaleX;
-
-    // Calculate actual dimensions based on coordinate system
-    let actualWidth: number;
-    if (isSmallCoordSystem) {
-      // JSON door coordinate system - convert back to original units
-      actualWidth = finalWidth * 20; // Reverse the /20 division
-    } else {
-      // UI door coordinate system - use as-is
-      actualWidth = finalWidth;
-    }
-
-    // Update entity width
-    if (fittingInData && 'width' in fittingInData) {
-      (fittingInData as any).width = actualWidth;
-    }
-
-    // Normalize Konva properties to prevent accumulation
-    rect.scaleX(1);
-    rect.width(isSmallCoordSystem ? finalWidth : actualWidth);
-
-    // Emit resized event
-    this.emitResizedEvent(fittingId, fittingInData);
-
-    rect.getLayer()?.batchDraw();
+    const layer = this.konvaLayer || this.konvaGroup?.getLayer();
+    layer?.batchDraw();
   }
 
-  // ============================================================================
-  // Override Transformer Settings
-  // ============================================================================
+  private handleResizeEnd(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    fittingEntity: FittingEntity
+  ): void {
+    const rect = targetNode as Konva.Rect;
+    const image = facilityGroup.findOne('Image') as Konva.Image;
+    if (!rect) return;
 
-  /**
-   * Fitting không giữ tỷ lệ khi transform
-   */
+    const scaleX = rect.scaleX();
+    if (Math.abs(scaleX) <= 0.001) return;
+
+    const fittingId = facilityGroup.id() || fittingEntity.identifier;
+    
+    const isSmallCoordSystem = rect.width() < 10;
+    const baseWidth = rect.width();
+    const finalRectWidth = baseWidth * scaleX;
+
+    if (fittingEntity) {
+      let actualWidth: number;
+      if (isSmallCoordSystem) {
+        actualWidth = finalRectWidth * 20; 
+      } else {
+        actualWidth = finalRectWidth;
+      }
+      if ('width' in fittingEntity) {
+        (fittingEntity as any).width = actualWidth;
+      }
+    }
+
+    rect.width(finalRectWidth);
+    rect.scaleX(1);
+
+    if (image) {
+      const newImageWidth = image.width() * scaleX;
+      const newImageHeight = image.height() * scaleX;
+
+      image.width(newImageWidth);
+      image.height(newImageHeight);
+      image.offsetX(newImageWidth / 2);
+      image.offsetY(newImageHeight / 2);
+      
+      image.scaleX(1);
+      image.scaleY(1);
+    }
+    
+    this.emitResizedEvent(fittingId, fittingEntity);
+  }
+
+  private handleRotate(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    fittingEntity: FittingEntity,
+  ) {
+    const rect = targetNode as Konva.Rect;
+    
+    const currentRotation = rect.rotation();
+    
+    const transformMatrix = fittingEntity.transform;
+    
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    
+    if (transformMatrix) {
+        transformMatrix.decompose(position, quaternion, scale);
+    } else {
+        position.set(rect.x(), 0, -rect.y());
+        scale.set(1, 1, 1);
+    }
+
+    const newRotationRad = (currentRotation * Math.PI) / 180;
+    
+    const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0), 
+      newRotationRad 
+    );
+
+    const newTransform = new THREE.Matrix4();
+    newTransform.compose(position, newQuaternion, scale);
+    
+    fittingEntity.transform.copy(newTransform);
+    
+  }
+
   protected shouldKeepRatio(): boolean {
     return false;
   }
 
-  /**
-   * Fitting không cho phép xoay khi transform
-   */
   protected shouldEnableRotation(): boolean {
     return false;
   }
 
-  // ============================================================================
-  // Abstract Methods Implementation
-  // ============================================================================
-
-  /**
-   * Handle context menu
-   */
   protected handleContextMenu(
     e: Konva.KonvaEventObject<PointerEvent>,
     facility: FacilityEntity

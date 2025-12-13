@@ -157,11 +157,14 @@ export function addFittingGroup(
           optionsHeight: height,
         }
       );
-
+      const halfWidth = imageNodeDimensions.width / 2;
+      const halfHeight = imageNodeDimensions.height / 2;
       const imageNode = new Konva.Image({
         image: img,
-        x: imageNodeDimensions.x,
-        y: imageNodeDimensions.y,
+        x: imageNodeDimensions.x + halfWidth, 
+        y: imageNodeDimensions.y + halfHeight,
+        offsetX: halfWidth,
+        offsetY: halfHeight,
         width: imageNodeDimensions.width,
         height: imageNodeDimensions.height,
       });
@@ -214,11 +217,14 @@ export function addFittingGroup(
             imageNodeDimensions.x = -imageNodeWidth / 2;
             imageNodeDimensions.y = -imageNodeHeight / 2;
           }
-
+          const halfWidth = imageNodeDimensions.width / 2;
+          const halfHeight = imageNodeDimensions.height / 2;
           const imageNode = new Konva.Image({
             image: fallbackImg,
-            x: imageNodeDimensions.x,
-            y: imageNodeDimensions.y,
+            x: imageNodeDimensions.x + halfWidth, 
+            y: imageNodeDimensions.y + halfHeight,
+            offsetX: halfWidth,
+            offsetY: halfHeight,
             width: imageNodeDimensions.width,
             height: imageNodeDimensions.height,
           });

@@ -78,18 +78,17 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.isScanData = false;
       
     }else{
-      this.id = item.id;
+      this.id = item.project_room_id || 0;
       this.isScanData = true;
 
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
         this.name = roomInfo.name_en || roomInfo.name_ja;
       } else {
-        const defaultRoom = ROOM_ID_MAP[10002];
-        this.name = defaultRoom ? (defaultRoom.name_en || defaultRoom.name_ja) : 'Room';
+        this.name = item.annotation.sections?.[0]?.label || 'Room';
       }
 
-      this.category = Category.ROOM; 
+      this.category = Category.ROOM;
       this.imagePath = ''; 
 
       this.wallColor = this.wallColor || ViewerConfig.COLORS.WALL; 
@@ -121,35 +120,94 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
   }
 
+
   /**
    * Set polygon và tính toán các properties liên quan
    * @param polygon - Array of Point2D
    */
-  setPolygon(polygon: Point2D[], preserveTransform: boolean = false): void {
-    // Set polygon
+  setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform:THREE.Matrix4, newTransform:THREE.Matrix4 ): void {
+    const oldPolygon = MathUtils.applyTransform(
+      this.polygon,
+      oldTransform
+    );
     this.polygon = polygon;
-    
-    // Tính toán center và area
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
-    
-    // Chỉ set transform mới nếu không preserve (khi tạo room mới)
     if (!preserveTransform) {
-      // Set transform (identity transform tại origin)
       this.transform = MathUtils.createIdentityTransform();
     }
     
-    // Set status và story (giữ nguyên khi resize)
+    if(this.isScanData){
+      this.updateExistingWalls(oldPolygon,polygon);
+    }else{
+      this.addExternalWalls();
+    }
     this.status = 'active';
-    // Giữ nguyên story hiện tại nếu đã có, không reset về 'default'
     if (!this.story) {
       this.story = 'default';
     }
-    
-    // Tạo external walls từ polygon
-    this.addExternalWalls();
+  }
+  private mapWallsToPolygonEdges(
+    polygonPoints: Point2D[], 
+    walls: WallEntity[]
+  ): Map<number, WallEntity> {
+    const edgeMap = new Map<number, WallEntity>();
+    const tolerance = 0.1; // Tolerance for point comparison (meters/units)
+
+    const isSamePoint = (p1: Point2D, p2: Point2D) => {
+      const dx = p1.x - p2.x;
+      const dy = p1.y - p2.y;
+      return Math.sqrt(dx * dx + dy * dy) < tolerance;
+    };
+
+    walls.forEach(wall => {
+      for (let i = 0; i < polygonPoints.length; i++) {
+        const start = polygonPoints[i];
+        const end = polygonPoints[(i + 1) % polygonPoints.length];
+
+        const matchForward = isSamePoint(wall.startPoint, start) && isSamePoint(wall.endPoint, end);
+        const matchBackward = isSamePoint(wall.startPoint, end) && isSamePoint(wall.endPoint, start);
+
+        if (matchForward || matchBackward) {
+          edgeMap.set(i, wall);
+          break; 
+        }
+      }
+    });
+
+    return edgeMap;
   }
 
+  /**
+   * Updates properties of existing external walls by mapping them from the old polygon to the new polygon.
+   * Only updates walls that correspond to an edge in the old polygon.
+   */
+  private updateExistingWalls(oldPolygon: Point2D[], newPolygon: Point2D[]): void {
+    const walls = this.entities.getTypes<WallEntity>(WallEntity)
+      ?.filter(w => w.wallType === WallType.EXTERNAL && w.parentIdentifier === this.identifier) || [];
+
+    if (walls.length === 0) return;
+    const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
+
+    const newPolygonTransform=MathUtils.applyTransform(newPolygon,this.transform);
+    for (let i = 0; i < newPolygonTransform.length; i++) {
+      const wall = wallMap.get(i);
+      if (!wall) continue;
+
+      const start = newPolygonTransform[i];
+      const end = newPolygonTransform[(i + 1) % newPolygonTransform.length];
+
+      const centerX = (start.x + end.x) / 2;
+      const centerY = (start.y + end.y) / 2;
+      const length = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2));
+      
+      wall.startPoint = { x: start.x, y: start.y };
+      wall.endPoint = { x: end.x, y: end.y };
+      wall.center = { x: centerX, y: centerY };
+      wall.length = length;
+      
+    }
+  }
   // ============================================================================
   // Polygon & Geometry
   // ============================================================================
@@ -261,10 +319,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    */
   createGroup(scale: number, drawWalls?: boolean): void {
     // Trích xuất dữ liệu transform
+    const REDUCED_OPACITY = 0.3;
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
       this.transform || []
     );
+
     const roomFillColor = this.backgroundColor || ROOM_COLOR_ACTIVE;
     
     // Preserve position và transform của group nếu đã tồn tại
@@ -348,6 +408,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     label.offsetX(label.width() / 2);
     label.offsetY(label.height() / 2);
     this.group?.add(label);
+
+    // if(this.isScanData){
+    //   this.group.opacity(REDUCED_OPACITY)
+    //   this.group.draggable(false)
+    // }
     // KHÔNG setup event handlers ở đây nữa
     // RoomHandler sẽ setup handlers khi render để đảm bảo transformer được hiển thị
     // this.setupEventHandlers(this.group, EventBus.getInstance());
@@ -368,9 +433,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // Walls
   // ============================================================================
 
-  /**
-   * Draw room walls
-   */
   private drawWalls(): void {
     const walls =
       this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
@@ -439,12 +501,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
     });
 
-    // Duyệt qua các cạnh của polygon
-    for (let i = 0; i < this.polygon.length; i++) {
-      const start = this.polygon[i];
-      const end = this.polygon[(i + 1) % this.polygon.length];
+    // Apply transform to get world coordinates (same as updateExistingWalls does)
+    const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
 
-      // Tính toán thông tin wall
+    // Duyệt qua các cạnh của polygon
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const start = worldPolygon[i];
+      const end = worldPolygon[(i + 1) % worldPolygon.length];
+
+      // Tính toán thông tin wall (using world coordinates)
       const centerX = (start.x + end.x) / 2;
       const centerY = (start.y + end.y) / 2;
       const length = Math.sqrt(
@@ -454,7 +519,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Tính rotation angle (degrees)
       const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
 
-      // Tạo transform matrix từ center và rotation
+      // Tạo transform matrix từ center và rotation (using world coordinates)
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY((angle * Math.PI) / 180);
       wallTransform.setPosition(centerX, 0, -centerY);
@@ -462,7 +527,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Tạo WallEntity
       const wallEntity = new WallEntity();
       
-      // Set basic properties
+      // Set basic properties (using world coordinates)
       wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.startPoint = { x: start.x, y: start.y };
       wallEntity.endPoint = { x: end.x, y: end.y };
@@ -501,14 +566,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.color = WALL_COLOR;
       wallEntity.scale = this.scale;
       
-      wallEntity.parentIdentifier = wall.annotation.parentIdentifier || '';
+      wallEntity.parentIdentifier = this.identifier;
       wallEntity.parent = this;
 
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
 
       wallEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
-      wallEntity.transform= transform;
+      wallEntity.transform=transform;
       const {center, startPoint, endPoint}= wallEntity.calculateWallPoint();
       wallEntity.startPoint=startPoint
       wallEntity.endPoint = endPoint

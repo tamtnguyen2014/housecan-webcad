@@ -1758,7 +1758,12 @@ export class FloorPlanViewer {
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
   }
-
+  public setRoomOpacity(group: Konva.Group,opacity: number): void{
+    group.opacity(opacity)
+  }
+  public setRoomDraggable(group: Konva.Group,isDraggable: boolean): void{
+    group.draggable(isDraggable)
+  }
   /**
    * Tạo merged room từ các room đã chọn trong cluster mode
    */
