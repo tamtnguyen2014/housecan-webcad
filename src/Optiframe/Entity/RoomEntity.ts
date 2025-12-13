@@ -538,14 +538,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
 
       if (matchedWall) {
-        // Đảo startPoint và endPoint nếu bị ngược
-        if (isReversed) {
-          const temp = matchedWall.startPoint;
-          matchedWall.startPoint = matchedWall.endPoint;
-          matchedWall.endPoint = temp;
-        }
+        // Match cả 2 điểm với polygon edge → External wall
+        // Luôn luôn gán startPoint và endPoint từ polygon để đảm bảo map chính xác: polygon[i] -> startPoint, polygon[i+1] -> endPoint
+        matchedWall.startPoint = { x: start.x, y: start.y };
+        matchedWall.endPoint = { x: end.x, y: end.y };
 
-        // Tính toán lại các properties (giống addExternalWalls)
+        // Tính toán lại các properties từ polygon points
         const centerX = (start.x + end.x) / 2;
         const centerY = (start.y + end.y) / 2;
         const length = Math.sqrt(
@@ -554,8 +552,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
 
         // Update wall properties
-        matchedWall.startPoint = { x: start.x, y: start.y };
-        matchedWall.endPoint = { x: end.x, y: end.y };
         matchedWall.center = { x: centerX, y: centerY };
         matchedWall.length = length;
         // KHÔNG update thickness
@@ -566,6 +562,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         wallTransform.setPosition(centerX, 0, -centerY);
         matchedWall.transform = wallTransform;
         matchedWall.rotation = angle;
+
+        // Phân loại: match cả 2 điểm = External
+        matchedWall.wallType = WallType.EXTERNAL;
 
         // Update name và identifier theo index mới
         matchedWall.name = `${this.name}_wall_${i}`;
@@ -578,10 +577,74 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
     }
 
-    // Update wallEntities với danh sách đã sắp xếp lại
-    this.wallEntities = sortedWalls;
+    // Xử lý các walls không match cả 2 điểm với polygon edges (chỉ match 1 điểm hoặc không match) → Internal walls
+    const internalWalls: WallEntity[] = [];
+    this.wallEntities.forEach(wall => {
+      if (!usedWalls.has(wall)) {
+        // Kiểm tra xem có match 1 điểm với polygon không
+        let startPointMatched = false;
+        let endPointMatched = false;
+        let matchedStartPolygonPoint: Point2D | null = null;
+        let matchedEndPolygonPoint: Point2D | null = null;
+        
+        // Tìm match cho startPoint và endPoint với tất cả polygon points
+        for (const polygonPoint of worldPolygon) {
+          const startMatch = Math.abs(wall.startPoint.x - polygonPoint.x) < tolerance &&
+                            Math.abs(wall.startPoint.y - polygonPoint.y) < tolerance;
+          const endMatch = Math.abs(wall.endPoint.x - polygonPoint.x) < tolerance &&
+                          Math.abs(wall.endPoint.y - polygonPoint.y) < tolerance;
+          
+          if (startMatch && !startPointMatched) {
+            startPointMatched = true;
+            matchedStartPolygonPoint = polygonPoint;
+          }
+          if (endMatch && !endPointMatched) {
+            endPointMatched = true;
+            matchedEndPolygonPoint = polygonPoint;
+          }
+        }
+        
+        // Nếu match 1 điểm, update điểm đó từ polygon point
+        if (startPointMatched && matchedStartPolygonPoint) {
+          wall.startPoint = { x: matchedStartPolygonPoint.x, y: matchedStartPolygonPoint.y };
+        }
+        if (endPointMatched && matchedEndPolygonPoint) {
+          wall.endPoint = { x: matchedEndPolygonPoint.x, y: matchedEndPolygonPoint.y };
+        }
+        
+        // Tính lại các properties sau khi update point
+        if (startPointMatched || endPointMatched) {
+          const centerX = (wall.startPoint.x + wall.endPoint.x) / 2;
+          const centerY = (wall.startPoint.y + wall.endPoint.y) / 2;
+          const length = Math.sqrt(
+            Math.pow(wall.endPoint.x - wall.startPoint.x, 2) + 
+            Math.pow(wall.endPoint.y - wall.startPoint.y, 2)
+          );
+          const angle = (-Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
+          
+          wall.center = { x: centerX, y: centerY };
+          wall.length = length;
+          wall.rotation = angle;
+          
+          // Update transform
+          const wallTransform = new THREE.Matrix4();
+          wallTransform.makeRotationY((angle * Math.PI) / 180);
+          wallTransform.setPosition(centerX, 0, -centerY);
+          wall.transform = wallTransform;
+        }
+        
+        // Phân loại: chỉ match 1 điểm hoặc không match = Internal
+        wall.wallType = WallType.INTERNAL;
+        internalWalls.push(wall);
+      }
+    });
+
+    // Update wallEntities: external walls (đã sắp xếp theo polygon order) + internal walls
+    this.wallEntities = [...sortedWalls, ...internalWalls];
     
-    console.log(`[RoomEntity.sortWallsByPolygonOrder] Sorted ${this.wallEntities.length} walls for room: ${this.identifier}`);
+    const externalCount = sortedWalls.length;
+    const internalCount = internalWalls.length;
+    console.log(`[RoomEntity.sortWallsByPolygonOrder] Sorted ${externalCount} external walls, ${internalCount} internal walls for room: ${this.identifier}`);
   }
 
   /**
