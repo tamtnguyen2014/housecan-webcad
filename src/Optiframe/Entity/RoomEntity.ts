@@ -485,6 +485,106 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   /**
+   * Sort walls theo thứ tự polygon
+   * Sắp xếp lại wallEntities dựa trên polygon order và update các properties
+   */
+  sortWallsByPolygonOrder(): void {
+    if (!this.polygon || this.polygon.length < 3) {
+      console.warn('[RoomEntity.sortWallsByPolygonOrder] Cannot sort walls: polygon has less than 3 points');
+      return;
+    }
+
+    // Apply transform để có world coordinates
+    const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
+    const tolerance = 0.1;
+    const sortedWalls: WallEntity[] = [];
+    const usedWalls = new Set<WallEntity>();
+
+    // Duyệt qua các cạnh của polygon
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const start = worldPolygon[i];
+      const end = worldPolygon[(i + 1) % worldPolygon.length];
+
+      // Tìm wall có startPoint và endPoint gần trùng với start và end
+      let matchedWall: WallEntity | null = null;
+      let isReversed = false;
+
+      for (const wall of this.wallEntities) {
+        if (usedWalls.has(wall)) continue;
+
+        // Kiểm tra forward match (startPoint = start, endPoint = end)
+        const forwardMatch =
+          Math.abs(wall.startPoint.x - start.x) < tolerance &&
+          Math.abs(wall.startPoint.y - start.y) < tolerance &&
+          Math.abs(wall.endPoint.x - end.x) < tolerance &&
+          Math.abs(wall.endPoint.y - end.y) < tolerance;
+
+        // Kiểm tra reverse match (startPoint = end, endPoint = start)
+        const reverseMatch =
+          Math.abs(wall.startPoint.x - end.x) < tolerance &&
+          Math.abs(wall.startPoint.y - end.y) < tolerance &&
+          Math.abs(wall.endPoint.x - start.x) < tolerance &&
+          Math.abs(wall.endPoint.y - start.y) < tolerance;
+
+        if (forwardMatch) {
+          matchedWall = wall;
+          isReversed = false;
+          break;
+        } else if (reverseMatch) {
+          matchedWall = wall;
+          isReversed = true;
+          break;
+        }
+      }
+
+      if (matchedWall) {
+        // Đảo startPoint và endPoint nếu bị ngược
+        if (isReversed) {
+          const temp = matchedWall.startPoint;
+          matchedWall.startPoint = matchedWall.endPoint;
+          matchedWall.endPoint = temp;
+        }
+
+        // Tính toán lại các properties (giống addExternalWalls)
+        const centerX = (start.x + end.x) / 2;
+        const centerY = (start.y + end.y) / 2;
+        const length = Math.sqrt(
+          Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+        );
+        const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
+
+        // Update wall properties
+        matchedWall.startPoint = { x: start.x, y: start.y };
+        matchedWall.endPoint = { x: end.x, y: end.y };
+        matchedWall.center = { x: centerX, y: centerY };
+        matchedWall.length = length;
+        // KHÔNG update thickness
+
+        // Update transform
+        const wallTransform = new THREE.Matrix4();
+        wallTransform.makeRotationY((angle * Math.PI) / 180);
+        wallTransform.setPosition(centerX, 0, -centerY);
+        matchedWall.transform = wallTransform;
+        matchedWall.rotation = angle;
+
+        // Update name và identifier theo index mới
+        matchedWall.name = `${this.name}_wall_${i}`;
+        matchedWall.identifier = `${this.identifier}_wall_${i}`;
+
+        sortedWalls.push(matchedWall);
+        usedWalls.add(matchedWall);
+      } else {
+        console.warn(`[RoomEntity.sortWallsByPolygonOrder] Cannot find matching wall for polygon edge ${i}`);
+      }
+    }
+
+    // Update wallEntities với danh sách đã sắp xếp lại
+    this.wallEntities = sortedWalls;
+    
+    console.log(`[RoomEntity.sortWallsByPolygonOrder] Sorted ${this.wallEntities.length} walls for room: ${this.identifier}`);
+  }
+
+  /**
    * Add external walls to room from polygon
    * Tạo WallEntity cho mỗi cạnh của polygon và add vào this.entities
    */
@@ -586,7 +686,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Add vào wallEntities list thay vì entities
       this.wallEntities.push(wallEntity);
     }
-    
+    this.sortWallsByPolygonOrder();
     console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
 
