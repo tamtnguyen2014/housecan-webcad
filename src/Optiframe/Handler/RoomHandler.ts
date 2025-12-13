@@ -454,9 +454,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
-    // Kiểm tra xem có đang ở selection mode không (để disable rotation)
-    const isSelectionModeEnabled = (this.eventBus as any)?._selectionModeEnabled || false;
-    
     (room.group as any)._initialRotation = room.group.rotation() || 0;
     
     this.transformer = new Konva.Transformer({
@@ -465,7 +462,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       borderDash: [3, 3],
       borderStroke: '#00D9FF',
       borderStrokeWidth: 2,
-      rotateEnabled: !isSelectionModeEnabled, // Disable rotation khi ở selection mode
+      rotateEnabled: false, // Tắt rotation cho room (transform vẫn có thể quay được nhưng không có UI)
       centeredScaling: false,
       resizeEnabled: true,
       padding: 0,
