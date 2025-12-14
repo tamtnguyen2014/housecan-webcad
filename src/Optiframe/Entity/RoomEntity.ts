@@ -445,18 +445,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // ============================================================================
 
   /**
-   * Build nodes từ wall endpoints và tạo Konva.Circle nodes
+   * Build nodes từ wall endpoints và tạo Konva.Rect nodes (hình vuông)
    * Sau khi sortWallsByPolygonOrder(), external walls đã có startPoint và endPoint từ polygon
    * Internal walls cũng đã được update nếu match với polygon
-   * Merge các points gần nhau thành unique nodes và tạo Konva.Circle cho mỗi node
-   * @returns Danh sách Konva.Circle nodes
+   * Merge các points gần nhau thành unique nodes và tạo Konva.Rect cho mỗi node
+   * @returns Danh sách Konva.Rect nodes
    */
-  private buildNodes(): Konva.Circle[] {
+  private buildNodes(): Konva.Rect[] {
     this.nodes = [];
-    const konvaCircles: Konva.Circle[] = [];
+    const konvaRects: Konva.Rect[] = [];
     
     if (this.wallEntities.length === 0) {
-      return konvaCircles;
+      return konvaRects;
     }
 
     // Collect tất cả points từ wall endpoints
@@ -498,14 +498,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         };
         this.nodes.push(newNode);
         
-        // Tạo Konva.Circle cho node mới
+        // Tạo Konva.Rect cho node mới (hình vuông)
         // Lấy nodeRadius từ wall đầu tiên (tất cả walls có cùng nodeRadius)
         const nodeRadius = this.wallEntities[0]?.nodeRadius || 5;
-        const konvaCircle = new Konva.Circle({
-          x: point.x,
-          y: point.y,
-          radius: nodeRadius / this.scale,
-          fill: WALL_NODE_COLOR,
+        const nodeSize = (nodeRadius * 2) / this.scale;
+        const konvaRect = new Konva.Rect({
+          x: point.x - nodeSize / 2,
+          y: point.y - nodeSize / 2,
+          width: nodeSize,
+          height: nodeSize,
+          fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1 / this.scale,
           listening: true,
@@ -515,11 +517,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           strokeScaleEnabled: false,
         });
         
-        konvaCircles.push(konvaCircle);
+        konvaRects.push(konvaRect);
       }
     });
     
-    return konvaCircles;
+    return konvaRects;
   }
 
   /**
@@ -557,8 +559,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
         strokeWidth: wallThickness,
-        lineCap: 'round',
-        lineJoin: 'round',
+        lineCap: 'square',
+        lineJoin: 'miter',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
@@ -572,11 +574,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Add wall lines
     wallLines.forEach((wallLine => this.group?.add(wallLine)));
     
-    // Build nodes và lấy Konva.Circle nodes
+    // Build nodes và lấy Konva.Rect nodes
     // Nodes đã có identifier là node.id (không phải wall.identifier)
-    const konvaCircles = this.buildNodes();
-    konvaCircles.forEach((konvaCircle) => {
-      this.group?.add(konvaCircle);
+    const konvaRects = this.buildNodes();
+    konvaRects.forEach((konvaRect) => {
+      this.group?.add(konvaRect);
     });
   }
 

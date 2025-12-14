@@ -89,7 +89,10 @@ export abstract class BaseDrawingHelper {
         if (document.body) {
           document.body.style.cursor = 'default';
         }
-        console.log('[BaseDrawingHelper] Cursor restored to default, current style:', container.style.cursor);
+        console.log(
+          '[BaseDrawingHelper] Cursor restored to default, current style:',
+          container.style.cursor
+        );
       }
     }
   }

@@ -391,7 +391,6 @@ export function duplicateRoomData(
   return duplicatedData;
 }
 
-
 // ============= DUPLICATE OPENING (DOOR/WINDOW) =============
 
 /**
@@ -593,7 +592,6 @@ export function duplicateFittingFromFurniture(
   };
 }
 
-
 // ============= UNIFIED DUPLICATE FUNCTION =============
 
 /**
@@ -685,7 +683,6 @@ export function duplicateElement(
       return duplicateEquipment(original, offset);
   }
 }
-
 
 // ============= EVENT HANDLERS SETUP =============
 

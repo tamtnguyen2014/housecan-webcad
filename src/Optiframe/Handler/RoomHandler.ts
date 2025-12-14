@@ -323,7 +323,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ============================================================================
 
   /**
-   * Setup event handlers cho room nodes (Konva.Circle)
+   * Setup event handlers cho room nodes (Konva.Rect)
    */
   private setupNodeEventHandlers(
     containerGroup: Konva.Group,
@@ -333,8 +333,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const nodes = containerGroup.find('.room-node');
     
     nodes.forEach((node) => {
-      const circle = node as Konva.Circle;
-      const nodeId = circle.id();
+      const rect = node as Konva.Rect;
+      const nodeId = rect.id();
       
       if (!nodeId) {
         console.warn('[RoomHandler.setupNodeEventHandlers] Node has no id');
@@ -342,29 +342,29 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
 
       // Remove existing handlers to avoid duplicates
-      circle.off('click');
-      circle.off('dragstart');
-      circle.off('dragmove');
-      circle.off('dragend');
+      rect.off('click');
+      rect.off('dragstart');
+      rect.off('dragmove');
+      rect.off('dragend');
 
       // Click handler
-      circle.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      rect.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true; // Prevent room click event
         this.handleNodeClick(e, room, nodeId);
       });
 
       // Drag handlers
-      circle.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      rect.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
         e.cancelBubble = true;
         this.handleNodeDragStart(e, room, nodeId);
       });
 
-      circle.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      rect.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
         e.cancelBubble = true;
         this.handleNodeDragMove(e, room, nodeId);
       });
 
-      circle.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      rect.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
         e.cancelBubble = true;
         this.handleNodeDragEnd(e, room, nodeId);
       });
@@ -456,8 +456,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
 
-    const circle = e.target as Konva.Circle;
-    const currentPosition = circle.position();
+    const rect = e.target as Konva.Rect;
+    const currentPosition = rect.position();
     const polygonIndex = dragState.polygonIndex;
 
     // Convert world position về local coordinates
@@ -506,8 +506,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
 
-    const circle = e.target as Konva.Circle;
-    const newPosition = circle.position();
+    const rect = e.target as Konva.Rect;
+    const newPosition = rect.position();
     const polygonIndex = dragState.polygonIndex;
 
     // Xóa state sau khi dùng

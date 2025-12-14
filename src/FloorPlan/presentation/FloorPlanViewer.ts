@@ -181,16 +181,26 @@ export class FloorPlanViewer {
     // Setup event listener cho toggle-room-color-selection ngay trong constructor
     // để đảm bảo listener được setup sớm, trước khi user click button
     const toggleHandler = () => {
-      console.log('[FloorPlanViewer] Received toggle-room-color-selection event (from constructor)');
+      console.log(
+        '[FloorPlanViewer] Received toggle-room-color-selection event (from constructor)'
+      );
       try {
         this.toggleRoomColorSelection();
       } catch (error) {
-        console.error('[FloorPlanViewer] Error in toggleRoomColorSelection:', error);
+        console.error(
+          '[FloorPlanViewer] Error in toggleRoomColorSelection:',
+          error
+        );
       }
     };
     this.eventBus.on('toggle-room-color-selection', toggleHandler);
-    const listenerCount = this.eventBus.getListenerCount('toggle-room-color-selection');
-    console.log('[FloorPlanViewer] Event listener for toggle-room-color-selection registered in constructor. Listener count:', listenerCount);
+    const listenerCount = this.eventBus.getListenerCount(
+      'toggle-room-color-selection'
+    );
+    console.log(
+      '[FloorPlanViewer] Event listener for toggle-room-color-selection registered in constructor. Listener count:',
+      listenerCount
+    );
     console.log('[FloorPlanViewer] EventBus instance:', this.eventBus);
 
     // Setup event listener cho room-ctrl-click ngay trong constructor
@@ -1725,15 +1735,25 @@ export class FloorPlanViewer {
 
     // Listen for room color selection toggle (đã được setup trong constructor, nhưng setup lại để đảm bảo)
     // Kiểm tra xem listener đã được setup chưa để tránh duplicate
-    const listenerCount = this.eventBus.getListenerCount('toggle-room-color-selection');
-    console.log('[FloorPlanViewer] setupSelectionListeners: toggle-room-color-selection listener count:', listenerCount);
+    const listenerCount = this.eventBus.getListenerCount(
+      'toggle-room-color-selection'
+    );
+    console.log(
+      '[FloorPlanViewer] setupSelectionListeners: toggle-room-color-selection listener count:',
+      listenerCount
+    );
     if (listenerCount === 0) {
       this.eventBus.on('toggle-room-color-selection', () => {
-        console.log('[FloorPlanViewer] Received toggle-room-color-selection event (from setupSelectionListeners)');
+        console.log(
+          '[FloorPlanViewer] Received toggle-room-color-selection event (from setupSelectionListeners)'
+        );
         try {
           this.toggleRoomColorSelection();
         } catch (error) {
-          console.error('[FloorPlanViewer] Error in toggleRoomColorSelection:', error);
+          console.error(
+            '[FloorPlanViewer] Error in toggleRoomColorSelection:',
+            error
+          );
         }
       });
     }
@@ -1744,11 +1764,18 @@ export class FloorPlanViewer {
     this.eventBus.on('room-clicked', (payload?: any) => {
       console.log('[FloorPlanViewer] Room clicked event received', payload);
       // Restore màu phòng về ban đầu khi click vào bất kỳ phòng nào (kể cả phòng khác)
-      console.log('[FloorPlanViewer] Restoring room colors on click (any room)');
+      console.log(
+        '[FloorPlanViewer] Restoring room colors on click (any room)'
+      );
       this.restoreSelectedRoomsOriginalColors();
       // Clear preview rect nếu đang trong quá trình selection
-      if (this.roomColorSelectionHelper && (this.roomColorSelectionHelper as any)._isEnabled) {
-        console.log('[FloorPlanViewer] Room clicked - clearing selection preview');
+      if (
+        this.roomColorSelectionHelper &&
+        (this.roomColorSelectionHelper as any)._isEnabled
+      ) {
+        console.log(
+          '[FloorPlanViewer] Room clicked - clearing selection preview'
+        );
         this.roomColorSelectionHelper.clearPreviewPublic();
       }
     });
@@ -1757,14 +1784,21 @@ export class FloorPlanViewer {
     this.eventBus.on('room-selection-changed', (selectedRoomIds: string[]) => {
       console.log('[FloorPlanViewer] Room selection changed', selectedRoomIds);
       // Khi selection thay đổi (click vào phòng khác), restore màu của các phòng đã được chọn trước đó
-      console.log('[FloorPlanViewer] Restoring room colors on selection change');
+      console.log(
+        '[FloorPlanViewer] Restoring room colors on selection change'
+      );
       this.restoreSelectedRoomsOriginalColors();
     });
 
     // Clear preview và restore màu phòng khi drag room
     this.eventBus.on('rooms-dragged', () => {
-      if (this.roomColorSelectionHelper && (this.roomColorSelectionHelper as any)._isEnabled) {
-        console.log('[FloorPlanViewer] Room dragged - clearing selection preview');
+      if (
+        this.roomColorSelectionHelper &&
+        (this.roomColorSelectionHelper as any)._isEnabled
+      ) {
+        console.log(
+          '[FloorPlanViewer] Room dragged - clearing selection preview'
+        );
         this.roomColorSelectionHelper.clearPreviewPublic();
       }
       // Restore màu phòng về ban đầu
@@ -1882,17 +1916,22 @@ export class FloorPlanViewer {
         this.scale
       );
 
-            // Listen for selection complete event
-            this.eventBus.on('room-color-selection-complete', this.handleRoomColorSelectionComplete);
-            
-            // Listen for element clicked event (khi click vào room trong selection mode)
-            this.eventBus.on('room-color-selection-element-clicked', () => {
-              console.log('[FloorPlanViewer] Element clicked in selection mode, restoring colors');
-              this.restoreSelectedRoomsOriginalColors();
-            });
-          }
+      // Listen for selection complete event
+      this.eventBus.on(
+        'room-color-selection-complete',
+        this.handleRoomColorSelectionComplete
+      );
 
-          this.roomColorSelectionHelper.enable();
+      // Listen for element clicked event (khi click vào room trong selection mode)
+      this.eventBus.on('room-color-selection-element-clicked', () => {
+        console.log(
+          '[FloorPlanViewer] Element clicked in selection mode, restoring colors'
+        );
+        this.restoreSelectedRoomsOriginalColors();
+      });
+    }
+
+    this.roomColorSelectionHelper.enable();
   }
 
   /**
@@ -1904,7 +1943,10 @@ export class FloorPlanViewer {
     console.log('[FloorPlanViewer] disableRoomColorSelection called');
     if (this.roomColorSelectionHelper) {
       this.roomColorSelectionHelper.disable();
-      console.log('[FloorPlanViewer] After disable, helper state:', (this.roomColorSelectionHelper as any)._isEnabled);
+      console.log(
+        '[FloorPlanViewer] After disable, helper state:',
+        (this.roomColorSelectionHelper as any)._isEnabled
+      );
     }
 
     // Enable stage dragging khi disable selection mode (để lưới có thể di chuyển)
@@ -1922,7 +1964,7 @@ export class FloorPlanViewer {
    */
   public toggleRoomColorSelection(): void {
     console.log('[FloorPlanViewer] toggleRoomColorSelection called');
-    
+
     // Đảm bảo helper được khởi tạo
     if (!this.roomColorSelectionHelper) {
       if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
@@ -1938,19 +1980,25 @@ export class FloorPlanViewer {
         this.scale
       );
       // Listen for selection complete event
-      this.eventBus.on('room-color-selection-complete', this.handleRoomColorSelectionComplete);
-      
+      this.eventBus.on(
+        'room-color-selection-complete',
+        this.handleRoomColorSelectionComplete
+      );
+
       // Listen for element clicked event (khi click vào room trong selection mode)
       this.eventBus.on('room-color-selection-element-clicked', () => {
-        console.log('[FloorPlanViewer] Element clicked in selection mode, restoring colors');
+        console.log(
+          '[FloorPlanViewer] Element clicked in selection mode, restoring colors'
+        );
         this.restoreSelectedRoomsOriginalColors();
       });
     }
-    
+
     // Kiểm tra trạng thái hiện tại
-    const isEnabled = (this.roomColorSelectionHelper as any)?._isEnabled || false;
+    const isEnabled =
+      (this.roomColorSelectionHelper as any)?._isEnabled || false;
     console.log('[FloorPlanViewer] Current state:', isEnabled ? 'ON' : 'OFF');
-    
+
     // Toggle: nếu đang bật thì tắt, nếu đang tắt thì bật
     if (isEnabled) {
       // Tắt
@@ -2007,7 +2055,7 @@ export class FloorPlanViewer {
       // Kiểm tra xem center của room có nằm trong selection box không
       // Lấy world polygon từ room group nếu có, hoặc tính từ polygon và transform
       let worldPolygon: Point[] = [];
-      
+
       if (room.group) {
         // Nếu có group, lấy polygon từ Konva shape
         // RoomRenderer sử dụng 'room-shape' (dấu gạch ngang) làm name
@@ -2019,7 +2067,7 @@ export class FloorPlanViewer {
             const worldPos = room.group.getAbsolutePosition();
             const localPoint = { x: points[i], y: points[i + 1] };
             // Apply group transform
-            const angle = room.group.rotation() * Math.PI / 180;
+            const angle = (room.group.rotation() * Math.PI) / 180;
             const cos = Math.cos(angle);
             const sin = Math.sin(angle);
             const rotatedX = localPoint.x * cos - localPoint.y * sin;
@@ -2031,7 +2079,7 @@ export class FloorPlanViewer {
           }
         }
       }
-      
+
       // Fallback: tính từ polygon và transform
       if (worldPolygon.length === 0 && room.polygon.length > 0) {
         worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
@@ -2040,9 +2088,11 @@ export class FloorPlanViewer {
       if (worldPolygon.length === 0) continue;
 
       // Tính center từ world polygon
-      let minX = Infinity, minY = Infinity;
-      let maxX = -Infinity, maxY = -Infinity;
-      
+      let minX = Infinity,
+        minY = Infinity;
+      let maxX = -Infinity,
+        maxY = -Infinity;
+
       worldPolygon.forEach((p: Point) => {
         minX = Math.min(minX, p.x);
         minY = Math.min(minY, p.y);
@@ -2069,16 +2119,18 @@ export class FloorPlanViewer {
 
     // Thay đổi màu của các phòng được chọn
     if (selectedRooms.length > 0) {
-      console.log(`[RoomColorSelection] Changing color of ${selectedRooms.length} rooms to ${newColor}`);
-      
+      console.log(
+        `[RoomColorSelection] Changing color of ${selectedRooms.length} rooms to ${newColor}`
+      );
+
       // Clear selection cũ và cập nhật với selection mới
       // Mỗi lần kéo chọn mới sẽ thay thế selection cũ
       this.selectedRoomsForMerge.clear();
-      
+
       selectedRooms.forEach((room) => {
         // Lưu identifier vào Set để có thể merge sau
         this.selectedRoomsForMerge.add(room.identifier);
-        
+
         // Lưu màu ban đầu nếu chưa có (chỉ lưu khi chưa có trong map)
         if (!this.selectedRoomsOriginalColors.has(room.identifier)) {
           // Lấy màu hiện tại (trước khi đổi sang màu cyan)
@@ -2086,7 +2138,9 @@ export class FloorPlanViewer {
           // Chỉ lưu nếu màu hiện tại không phải là màu selection (cyan)
           if (currentColor !== '#b3e5fc') {
             this.selectedRoomsOriginalColors.set(room.identifier, currentColor);
-            console.log(`[RoomColorSelection] Saved original color for room ${room.identifier}: ${currentColor}`);
+            console.log(
+              `[RoomColorSelection] Saved original color for room ${room.identifier}: ${currentColor}`
+            );
           } else {
             // Nếu đã là màu cyan, sử dụng màu mặc định
             this.selectedRoomsOriginalColors.set(room.identifier, '#e0f7fa');
@@ -2094,7 +2148,7 @@ export class FloorPlanViewer {
         }
 
         room.backgroundColor = newColor;
-        
+
         // Update visual nếu room đã được render
         if (room.group) {
           // RoomRenderer sử dụng 'room-shape' (dấu gạch ngang) làm name
@@ -2115,18 +2169,21 @@ export class FloorPlanViewer {
 
       // Re-render rooms để đảm bảo màu được cập nhật
       const roomHandler = RoomHandler.getInstance();
-      selectedRooms.forEach(room => {
+      selectedRooms.forEach((room) => {
         roomHandler.render(room);
       });
 
       // Emit event để notify
       this.eventBus.emit('rooms-color-changed', {
-        roomIds: selectedRooms.map(r => r.identifier),
+        roomIds: selectedRooms.map((r) => r.identifier),
         color: newColor,
         timestamp: Date.now(),
       });
-      
-      console.log(`[RoomColorSelection] Selected rooms for merge (after selection):`, Array.from(this.selectedRoomsForMerge));
+
+      console.log(
+        `[RoomColorSelection] Selected rooms for merge (after selection):`,
+        Array.from(this.selectedRoomsForMerge)
+      );
     } else {
       // Chỉ log warning nếu selection box có kích thước hợp lệ (không phải từ Ctrl + click)
       const { selectionBox } = payload;
@@ -2136,7 +2193,7 @@ export class FloorPlanViewer {
       // Nếu không có phòng nào được chọn, clear selection
       this.selectedRoomsForMerge.clear();
     }
-  }
+  };
 
   /**
    * Handle Ctrl + click để toggle room vào/ra khỏi selectedRoomsForMerge
@@ -2152,8 +2209,8 @@ export class FloorPlanViewer {
 
     const { roomId } = payload;
     const roomEntities = this.floorPlan.getRoomEntities();
-    const room = roomEntities.find(r => r.identifier === roomId);
-    
+    const room = roomEntities.find((r) => r.identifier === roomId);
+
     if (!room) {
       console.warn('[RoomCtrlClick] Room not found:', roomId);
       return;
@@ -2161,22 +2218,25 @@ export class FloorPlanViewer {
 
     // Màu cyan nhạt khi được chọn
     const selectedColor = '#b3e5fc'; // Light cyan
-    
+
     // Toggle: nếu đã được chọn thì bỏ chọn, nếu chưa thì thêm vào
     if (this.selectedRoomsForMerge.has(roomId)) {
       // Bỏ chọn: xóa khỏi Set và restore màu ban đầu
       this.selectedRoomsForMerge.delete(roomId);
-      
+
       // Restore màu ban đầu
-      const originalColor = this.selectedRoomsOriginalColors.get(roomId) || '#e0f7fa';
+      const originalColor =
+        this.selectedRoomsOriginalColors.get(roomId) || '#e0f7fa';
       room.backgroundColor = originalColor;
       this.selectedRoomsOriginalColors.delete(roomId);
-      
-      console.log(`[RoomCtrlClick] Deselected room ${roomId}, restored color: ${originalColor}`);
+
+      console.log(
+        `[RoomCtrlClick] Deselected room ${roomId}, restored color: ${originalColor}`
+      );
     } else {
       // Thêm vào selection: thêm vào Set và đổi màu
       this.selectedRoomsForMerge.add(roomId);
-      
+
       // Lưu màu ban đầu nếu chưa có
       if (!this.selectedRoomsOriginalColors.has(roomId)) {
         const currentColor = room.backgroundColor || '#e0f7fa';
@@ -2186,13 +2246,15 @@ export class FloorPlanViewer {
           this.selectedRoomsOriginalColors.set(roomId, '#e0f7fa');
         }
       }
-      
+
       // Đổi màu sang cyan
       room.backgroundColor = selectedColor;
-      
-      console.log(`[RoomCtrlClick] Selected room ${roomId}, changed color to: ${selectedColor}`);
+
+      console.log(
+        `[RoomCtrlClick] Selected room ${roomId}, changed color to: ${selectedColor}`
+      );
     }
-    
+
     // Update visual
     if (room.group) {
       const roomShape = room.group.findOne('.room-shape') as Konva.Line;
@@ -2207,19 +2269,22 @@ export class FloorPlanViewer {
         }
       }
     }
-    
+
     // Re-render room để đảm bảo màu được cập nhật
     const roomHandler = RoomHandler.getInstance();
     roomHandler.render(room);
-    
+
     // Emit event để notify
     this.eventBus.emit('rooms-color-changed', {
       roomIds: Array.from(this.selectedRoomsForMerge),
       color: selectedColor,
       timestamp: Date.now(),
     });
-    
-    console.log(`[RoomCtrlClick] Selected rooms for merge:`, Array.from(this.selectedRoomsForMerge));
+
+    console.log(
+      `[RoomCtrlClick] Selected rooms for merge:`,
+      Array.from(this.selectedRoomsForMerge)
+    );
   };
 
   /**
@@ -2246,7 +2311,9 @@ export class FloorPlanViewer {
   public mergeSelectedRooms(): RoomEntity | null {
     const selectedRoomIds = Array.from(this.selectedRoomsForMerge);
     if (selectedRoomIds.length < 2) {
-      console.warn('[FloorPlanViewer] Cannot merge: need at least 2 rooms selected');
+      console.warn(
+        '[FloorPlanViewer] Cannot merge: need at least 2 rooms selected'
+      );
       // Emit event để hiển thị thông báo
       this.eventBus.emit('room-merge-failed', {
         reason: 'not_enough_rooms',
@@ -2255,9 +2322,11 @@ export class FloorPlanViewer {
       });
       return null;
     }
-    
+
     if (selectedRoomIds.length > 2) {
-      console.warn('[FloorPlanViewer] Cannot merge: only 2 rooms allowed for merge');
+      console.warn(
+        '[FloorPlanViewer] Cannot merge: only 2 rooms allowed for merge'
+      );
       // Emit event để hiển thị thông báo
       this.eventBus.emit('room-merge-failed', {
         reason: 'too_many_rooms',
@@ -2296,25 +2365,28 @@ export class FloorPlanViewer {
 
     // Gọi createMergedRoom để merge các phòng đã chọn (sử dụng logic từ cluster mode)
     const mergedRoom = roomHandler.createMergedRoom();
-    
+
     // Restore cluster mode state
     if (!wasClusterModeEnabled) {
       roomHandler.enableRoomClusterMode(false);
     }
-    
+
     if (mergedRoom) {
       // Clear selection sau khi merge thành công
       // Lưu ý: mergedRoom là phòng mới, không restore màu của nó
       // Chỉ restore màu của các phòng cũ đã bị merge (nếu còn tồn tại)
       const mergedRoomId = mergedRoom.identifier;
-      
+
       // Restore màu của các phòng cũ (loại trừ mergedRoom)
       this.restoreSelectedRoomsOriginalColors(mergedRoomId);
-      
+
       // Clear selection
       this.clearSelectedRoomsForMerge();
-      
-      console.log('[FloorPlanViewer] Rooms merged successfully, merged room ID:', mergedRoomId);
+
+      console.log(
+        '[FloorPlanViewer] Rooms merged successfully, merged room ID:',
+        mergedRoomId
+      );
     }
 
     return mergedRoom;
@@ -2338,11 +2410,13 @@ export class FloorPlanViewer {
     this.selectedRoomsOriginalColors.forEach((originalColor, roomId) => {
       // Bỏ qua mergedRoom nếu được chỉ định
       if (excludeRoomId && roomId === excludeRoomId) {
-        console.log(`[RoomColorSelection] Skipping restore for merged room: ${roomId}`);
+        console.log(
+          `[RoomColorSelection] Skipping restore for merged room: ${roomId}`
+        );
         return;
       }
-      
-      const room = roomEntities.find(r => r.identifier === roomId);
+
+      const room = roomEntities.find((r) => r.identifier === roomId);
       if (room) {
         roomsToRestore.push(room);
       }
@@ -2353,16 +2427,28 @@ export class FloorPlanViewer {
       return;
     }
 
-    console.log(`[RoomColorSelection] Restoring original color of ${roomsToRestore.length} rooms`);
-    console.log('[RoomColorSelection] Rooms to restore:', roomsToRestore.map(r => ({ id: r.identifier, currentColor: r.backgroundColor })));
+    console.log(
+      `[RoomColorSelection] Restoring original color of ${roomsToRestore.length} rooms`
+    );
+    console.log(
+      '[RoomColorSelection] Rooms to restore:',
+      roomsToRestore.map((r) => ({
+        id: r.identifier,
+        currentColor: r.backgroundColor,
+      }))
+    );
 
     // Restore màu ban đầu
     roomsToRestore.forEach((room) => {
-      const originalColor = this.selectedRoomsOriginalColors.get(room.identifier);
+      const originalColor = this.selectedRoomsOriginalColors.get(
+        room.identifier
+      );
       if (originalColor) {
-        console.log(`[RoomColorSelection] Restoring room ${room.identifier} from ${room.backgroundColor} to ${originalColor}`);
+        console.log(
+          `[RoomColorSelection] Restoring room ${room.identifier} from ${room.backgroundColor} to ${originalColor}`
+        );
         room.backgroundColor = originalColor;
-        
+
         // Update visual ngay lập tức
         if (room.group) {
           // RoomRenderer sử dụng 'room-shape' (dấu gạch ngang) làm name
@@ -2370,25 +2456,31 @@ export class FloorPlanViewer {
           if (roomShape) {
             roomShape.fill(originalColor);
             room.group.getLayer()?.batchDraw();
-            console.log(`[RoomColorSelection] Updated visual for room ${room.identifier} shape`);
+            console.log(
+              `[RoomColorSelection] Updated visual for room ${room.identifier} shape`
+            );
           } else {
             // Thử tìm bằng name
             const shapeByName = room.group.findOne('Line');
             if (shapeByName && shapeByName.name() === 'room-shape') {
               (shapeByName as Konva.Line).fill(originalColor);
               room.group.getLayer()?.batchDraw();
-              console.log(`[RoomColorSelection] Updated visual for room ${room.identifier} shape (by name)`);
+              console.log(
+                `[RoomColorSelection] Updated visual for room ${room.identifier} shape (by name)`
+              );
             }
           }
         } else {
-          console.warn(`[RoomColorSelection] Room ${room.identifier} has no group`);
+          console.warn(
+            `[RoomColorSelection] Room ${room.identifier} has no group`
+          );
         }
       }
     });
 
     // Re-render rooms để đảm bảo màu được cập nhật
     const roomHandler = RoomHandler.getInstance();
-    roomsToRestore.forEach(room => {
+    roomsToRestore.forEach((room) => {
       roomHandler.render(room);
       console.log(`[RoomColorSelection] Re-rendered room ${room.identifier}`);
     });
@@ -2396,7 +2488,7 @@ export class FloorPlanViewer {
     // Clear map sau khi restore
     this.selectedRoomsOriginalColors.clear();
     console.log('[RoomColorSelection] Restore completed, map cleared');
-  };
+  }
 
   public getStage() {
     return this.stage;

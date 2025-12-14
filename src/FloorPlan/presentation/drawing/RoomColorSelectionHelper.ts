@@ -28,7 +28,7 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
   private previewRect: Konva.Rect | null = null;
   private config: Required<SelectionBoxConfig>;
   private startPoint: Point | null = null;
-  
+
   // Expose isEnabled for external access
   get _isEnabled(): boolean {
     return this.isEnabled;
@@ -54,7 +54,10 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
 
     this.setCursor('crosshair');
     this.setupListeners();
-    console.log('[RoomColorSelectionHelper] Selection helper enabled, isEnabled:', this.isEnabled);
+    console.log(
+      '[RoomColorSelectionHelper] Selection helper enabled, isEnabled:',
+      this.isEnabled
+    );
   }
 
   disable(): void {
@@ -63,20 +66,25 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
     this.startPoint = null;
     this.clearPreview();
     this.removeListeners();
-    
+
     // Restore cursor về default (con trỏ chuột bình thường) - gọi sau cùng để đảm bảo
     this.restoreCursor();
-    
+
     // Force restore một lần nữa sau khi remove listeners
     if (this.stage && this.stage.container()) {
       const container = this.stage.container() as HTMLElement;
       if (container) {
         container.style.cursor = 'default';
-        console.log('[RoomColorSelectionHelper] Cursor force restored to default');
+        console.log(
+          '[RoomColorSelectionHelper] Cursor force restored to default'
+        );
       }
     }
-    
-    console.log('[RoomColorSelectionHelper] Selection helper disabled, isEnabled:', this.isEnabled);
+
+    console.log(
+      '[RoomColorSelectionHelper] Selection helper disabled, isEnabled:',
+      this.isEnabled
+    );
   }
 
   private setupListeners(): void {
@@ -102,7 +110,7 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
 
     // Chỉ xử lý khi click vào stage (không phải vào room hoặc element khác)
     const target = e.target;
-    
+
     // Nếu click vào stage thì cho phép selection
     if (target === this.stage) {
       this.stopEvent(e);
@@ -111,10 +119,12 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
       this.createPreviewRect(pos);
     } else {
       // Nếu click vào element khác (room, wall, etc.), clear preview rect
-      console.log('[RoomColorSelectionHelper] Clicked on element, clearing preview');
+      console.log(
+        '[RoomColorSelectionHelper] Clicked on element, clearing preview'
+      );
       this.clearPreview();
       this.startPoint = null;
-      
+
       // Emit event để FloorPlanViewer restore màu phòng
       this.eventBus.emit('room-color-selection-element-clicked', {
         target: target,
