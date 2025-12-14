@@ -94,6 +94,12 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled) return;
 
+    // Bỏ qua nếu đang nhấn Ctrl (Ctrl + click được xử lý bởi RoomHandler)
+    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+    if (isCtrlPressed) {
+      return;
+    }
+
     // Chỉ xử lý khi click vào stage (không phải vào room hoặc element khác)
     const target = e.target;
     
@@ -126,6 +132,14 @@ export class RoomColorSelectionHelper extends BaseDrawingHelper {
 
   handleMouseUp = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.startPoint) return;
+
+    // Bỏ qua nếu đang nhấn Ctrl (Ctrl + click được xử lý bởi RoomHandler)
+    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+    if (isCtrlPressed) {
+      this.startPoint = null;
+      this.clearPreview();
+      return;
+    }
 
     const currentPos = this.getCanvasPosition(e.evt);
     const width = currentPos.x - this.startPoint.x;

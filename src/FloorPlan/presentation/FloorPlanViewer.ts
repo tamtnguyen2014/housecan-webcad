@@ -193,6 +193,10 @@ export class FloorPlanViewer {
     console.log('[FloorPlanViewer] Event listener for toggle-room-color-selection registered in constructor. Listener count:', listenerCount);
     console.log('[FloorPlanViewer] EventBus instance:', this.eventBus);
 
+    // Setup event listener cho room-ctrl-click ngay trong constructor
+    // để Ctrl + click luôn hoạt động, không phụ thuộc vào room color selection mode
+    this.eventBus.on('room-ctrl-click', this.handleRoomCtrlClick);
+
     this.addStageClickListener();
     this.setupResizeObserver();
   }
@@ -2124,11 +2128,99 @@ export class FloorPlanViewer {
       
       console.log(`[RoomColorSelection] Selected rooms for merge (after selection):`, Array.from(this.selectedRoomsForMerge));
     } else {
-      console.log('[RoomColorSelection] No rooms found in selection box');
+      // Chỉ log warning nếu selection box có kích thước hợp lệ (không phải từ Ctrl + click)
+      const { selectionBox } = payload;
+      if (selectionBox.width > 0 && selectionBox.height > 0) {
+        console.log('[RoomColorSelection] No rooms found in selection box');
+      }
       // Nếu không có phòng nào được chọn, clear selection
       this.selectedRoomsForMerge.clear();
     }
   }
+
+  /**
+   * Handle Ctrl + click để toggle room vào/ra khỏi selectedRoomsForMerge
+   */
+  private handleRoomCtrlClick = (payload: {
+    roomId: string;
+    roomData: any;
+  }) => {
+    if (!this.floorPlan) {
+      console.warn('[RoomCtrlClick] FloorPlan not available');
+      return;
+    }
+
+    const { roomId } = payload;
+    const roomEntities = this.floorPlan.getRoomEntities();
+    const room = roomEntities.find(r => r.identifier === roomId);
+    
+    if (!room) {
+      console.warn('[RoomCtrlClick] Room not found:', roomId);
+      return;
+    }
+
+    // Màu cyan nhạt khi được chọn
+    const selectedColor = '#b3e5fc'; // Light cyan
+    
+    // Toggle: nếu đã được chọn thì bỏ chọn, nếu chưa thì thêm vào
+    if (this.selectedRoomsForMerge.has(roomId)) {
+      // Bỏ chọn: xóa khỏi Set và restore màu ban đầu
+      this.selectedRoomsForMerge.delete(roomId);
+      
+      // Restore màu ban đầu
+      const originalColor = this.selectedRoomsOriginalColors.get(roomId) || '#e0f7fa';
+      room.backgroundColor = originalColor;
+      this.selectedRoomsOriginalColors.delete(roomId);
+      
+      console.log(`[RoomCtrlClick] Deselected room ${roomId}, restored color: ${originalColor}`);
+    } else {
+      // Thêm vào selection: thêm vào Set và đổi màu
+      this.selectedRoomsForMerge.add(roomId);
+      
+      // Lưu màu ban đầu nếu chưa có
+      if (!this.selectedRoomsOriginalColors.has(roomId)) {
+        const currentColor = room.backgroundColor || '#e0f7fa';
+        if (currentColor !== selectedColor) {
+          this.selectedRoomsOriginalColors.set(roomId, currentColor);
+        } else {
+          this.selectedRoomsOriginalColors.set(roomId, '#e0f7fa');
+        }
+      }
+      
+      // Đổi màu sang cyan
+      room.backgroundColor = selectedColor;
+      
+      console.log(`[RoomCtrlClick] Selected room ${roomId}, changed color to: ${selectedColor}`);
+    }
+    
+    // Update visual
+    if (room.group) {
+      const roomShape = room.group.findOne('.room-shape') as Konva.Line;
+      if (roomShape) {
+        roomShape.fill(room.backgroundColor);
+        room.group.getLayer()?.batchDraw();
+      } else {
+        const shapeByName = room.group.findOne('Line');
+        if (shapeByName && shapeByName.name() === 'room-shape') {
+          (shapeByName as Konva.Line).fill(room.backgroundColor);
+          room.group.getLayer()?.batchDraw();
+        }
+      }
+    }
+    
+    // Re-render room để đảm bảo màu được cập nhật
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.render(room);
+    
+    // Emit event để notify
+    this.eventBus.emit('rooms-color-changed', {
+      roomIds: Array.from(this.selectedRoomsForMerge),
+      color: selectedColor,
+      timestamp: Date.now(),
+    });
+    
+    console.log(`[RoomCtrlClick] Selected rooms for merge:`, Array.from(this.selectedRoomsForMerge));
+  };
 
   /**
    * Lấy danh sách các phòng đã được chọn để merge

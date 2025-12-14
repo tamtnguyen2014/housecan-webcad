@@ -739,6 +739,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
+    // Xử lý Ctrl + click để select room (giống như drag selection)
+    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+    
+    if (isCtrlPressed) {
+      // Ctrl + click: toggle room vào selectedRoomsForMerge (giống như drag selection)
+      this.eventBus?.emit('room-ctrl-click', {
+        roomId: room.identifier,
+        roomData: convertEntityToJson(room)
+      });
+      return;
+    }
+    
     if (this.selectedRoomId === room.identifier) {
       this.selectedRoomId = null;
       this.destroyTransformer();
@@ -1738,11 +1750,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     mergedRoom.imagePath = firstRoom.attributes?.file_url || firstRoom.imagePath;
     
-    // Lưu danh sách các phòng đã merge
+    // Lưu danh sách các phòng đã merge (chỉ lưu 1 trường để tránh trùng lặp)
     const mergedRoomIds = Array.from(this.selectedRooms.keys());
-    mergedRoom.attributes.sourceRoomIds = mergedRoomIds;
-    mergedRoom.attributes.isMergedFrom = mergedRoomIds;
-    mergedRoom.attributes.mergedFromRooms = mergedRoomIds; // Thêm trường mới để dễ truy cập
+    mergedRoom.attributes.mergedFromRooms = mergedRoomIds;
     
     // Log thông tin merge
     console.log('[RoomHandler] Merging selected rooms:', mergedRoomIds);
@@ -1763,8 +1773,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       background_color: mergedRoom.attributes.background_color,
       wall_color: mergedRoom.attributes.wall_color,
       file_url: mergedRoom.attributes.file_url,
-      sourceRoomIds: mergedRoom.attributes.sourceRoomIds,
-      isMergedFrom: mergedRoom.attributes.isMergedFrom,
       mergedFromRooms: mergedRoom.attributes.mergedFromRooms,
     });
     
@@ -1966,7 +1974,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       oldRooms: oldRoomItems,
       relationship: {
         type: 'merged' as const,
-        sourceIds: mergedRoom.attributes?.sourceRoomIds || Array.from(this.selectedRooms.keys()),
+        sourceIds: mergedRoom.attributes?.mergedFromRooms || Array.from(this.selectedRooms.keys()),
         mergedId: mergedRoom.identifier,
       },
     };

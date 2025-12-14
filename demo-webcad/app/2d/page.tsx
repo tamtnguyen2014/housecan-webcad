@@ -88,6 +88,7 @@ const Page2D = () => {
     y: 0,
     roomId: null,
   });
+  const [selectedRoomsForMerge, setSelectedRoomsForMerge] = useState<string[]>([]);
   // [ADD] Context menu state for Door right-click
   const [doorCtxMenu, setDoorCtxMenu] = useState<{ visible: boolean; x: number; y: number; doorId: string | null }>({
     visible: false,
@@ -1351,12 +1352,26 @@ const Page2D = () => {
         }
 
       setSelectedRoomId(payload.roomId);
+      
+      // Lấy danh sách selected rooms for merge từ viewer (luôn lấy mới nhất)
+      let selectedRooms: string[] = [];
+      if (viewerRef.current) {
+        selectedRooms = viewerRef.current.getSelectedRoomsForMerge();
+        console.log('[ROOM] Context menu - Selected rooms for merge:', selectedRooms);
+        setSelectedRoomsForMerge(selectedRooms);
+      }
+      
       setRoomCtxMenu({
         visible: true,
         x: payload.left,
         y: payload.top,
         roomId: payload.roomId,
       });
+    };
+    
+    // Listen for rooms-color-changed event để cập nhật selectedRoomsForMerge
+    const handleRoomsColorChanged = (payload: { roomIds: string[]; color: string; timestamp: number }) => {
+      setSelectedRoomsForMerge(payload.roomIds);
     };
 
     // [ADD] Global click to hide context menu
@@ -1428,6 +1443,7 @@ const Page2D = () => {
     
     eventBus.on('entity-container-detected', handleEntityContainerDetected);
     eventBus.on('room-context-menu', handleRoomContextMenu);
+    eventBus.on('rooms-color-changed', handleRoomsColorChanged);
     // Add 09/11/2025
     //eventBus.on('furniture-rotated', handleFurnitureRotated);
     // End of Add 09/11/2025
@@ -1643,6 +1659,7 @@ const Page2D = () => {
       eventBus.off('selection-changed', handleSelectionChanged);
       eventBus.off('entity-container-detected', handleEntityContainerDetected);
       eventBus.off('room-context-menu', handleRoomContextMenu);
+      eventBus.off('rooms-color-changed', handleRoomsColorChanged);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
       eventBus.off('fitting-context-menu', handleFittingContextMenu);
       eventBus.off('stair-context-menu', handleStairContextMenu);
@@ -1967,6 +1984,69 @@ const Page2D = () => {
 
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
+  
+  const handleCtxMergeRoom = () => {
+    if (viewerRef.current) {
+      const mergedRoom = viewerRef.current.mergeSelectedRooms();
+      if (mergedRoom) {
+        console.log('[Page2D] Selected rooms merged successfully from context menu');
+        // Update viewer sau khi merge
+        const currentFloorPlan = floorPlanRef.current;
+        if (currentFloorPlan) {
+          const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+          viewerRef.current?.loadData(
+            flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          );
+          viewerRef.current?.render(true);
+        }
+        // Clear selected rooms
+        setSelectedRoomsForMerge([]);
+        if (viewerRef.current) {
+          viewerRef.current.clearSelectedRoomsForMerge();
+        }
+      } else {
+        console.warn('[Page2D] Failed to merge selected rooms (need at least 2 rooms selected)');
+      }
+    }
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+  
+  const handleCtxRemoveRoom = () => {
+    // Remove tất cả các phòng đã được chọn
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      console.warn('No floor plan or viewer available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+    
+    const roomsToRemove = [...selectedRoomsForMerge];
+    let successCount = 0;
+    
+    roomsToRemove.forEach(roomId => {
+      const success = removeService.removeRoom(
+        roomId,
+        currentFloorPlan,
+        viewerRef.current!,
+        EventBus.getInstance()
+      );
+      if (success) {
+        successCount++;
+      }
+    });
+    
+    if (successCount > 0) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+      setSelectedRoomsForMerge([]);
+      if (viewerRef.current) {
+        viewerRef.current.clearSelectedRoomsForMerge();
+      }
+    }
+    
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
 
   const handleBringToFront = () => {
   const currentFloorPlan = floorPlanRef.current;
@@ -2148,16 +2228,33 @@ const handleSendToBack = () => {
         />
         <div className='relative h-[inherit]'>
           {/* Context Menus */}
-          {roomCtxMenu.visible && roomCtxMenu.roomId && (
-            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
-              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxDuplicate(roomCtxMenu.roomId!)}>Duplicate</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxBringToFront(roomCtxMenu.roomId!)}>Bring to Front</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxSendToBack(roomCtxMenu.roomId!)}>Send to Back</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-red-50 text-red-600' onClick={() => handleCtxRemove(roomCtxMenu.roomId!)}>Remove</button>
-            </div>
-          )}
+          {roomCtxMenu.visible && roomCtxMenu.roomId && (() => {
+            // Lấy danh sách selected rooms mới nhất từ viewer khi render menu
+            const currentSelectedRooms = viewerRef.current?.getSelectedRoomsForMerge() || selectedRoomsForMerge;
+            // Kiểm tra xem phòng được right-click có trong danh sách selected không
+            const isRoomSelected = currentSelectedRooms.includes(roomCtxMenu.roomId);
+            const canMerge = currentSelectedRooms.length >= 2 && isRoomSelected;
+            
+            return (
+              <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+                style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
+                <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxDuplicate(roomCtxMenu.roomId!)}>Duplicate</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxBringToFront(roomCtxMenu.roomId!)}>Bring to Front</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxSendToBack(roomCtxMenu.roomId!)}>Send to Back</button>
+                {isRoomSelected && (
+                  <>
+                    <div className='border-t my-1'></div>
+                    {canMerge && (
+                      <button className='w-full text-left px-3 py-2 hover:bg-blue-50 text-blue-600' onClick={handleCtxMergeRoom}>Merge</button>
+                    )}
+                  </>
+                )}
+                <div className='border-t my-1'></div>
+                <button className='w-full text-left px-3 py-2 hover:bg-red-50 text-red-600' onClick={() => handleCtxRemove(roomCtxMenu.roomId!)}>Remove</button>
+              </div>
+            );
+          })()}
           {doorCtxMenu.visible && doorCtxMenu.doorId && (
             <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
               style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
