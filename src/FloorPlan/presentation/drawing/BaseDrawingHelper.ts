@@ -66,13 +66,32 @@ export abstract class BaseDrawingHelper {
   }
 
   protected setCursor(cursor: string): void {
-    if (this.stage.container()) {
-      this.stage.container().style.cursor = cursor;
+    if (this.stage && this.stage.container()) {
+      const container = this.stage.container();
+      if (container) {
+        container.style.cursor = cursor;
+        console.log('[BaseDrawingHelper] Cursor set to:', cursor);
+      }
     }
   }
 
   protected restoreCursor(): void {
-    this.setCursor('default');
+    console.log('[BaseDrawingHelper] Restoring cursor to default');
+    // Force restore cursor về default một cách mạnh mẽ
+    if (this.stage && this.stage.container()) {
+      const container = this.stage.container() as HTMLElement;
+      if (container) {
+        // Remove any inline cursor style
+        container.style.cursor = '';
+        // Set to default explicitly
+        container.style.cursor = 'default';
+        // Also try setting on document body if needed
+        if (document.body) {
+          document.body.style.cursor = 'default';
+        }
+        console.log('[BaseDrawingHelper] Cursor restored to default, current style:', container.style.cursor);
+      }
+    }
   }
 
   protected stopEvent(e: Konva.KonvaEventObject<MouseEvent>): void {

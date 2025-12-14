@@ -1,5 +1,7 @@
 import Konva from 'konva';
 import * as THREE from 'three';
+import * as ClipperLib from 'clipper-lib';
+import convexHull from 'convex-hull';
 
 // --- Interfaces ---
 
@@ -661,9 +663,6 @@ export class MathUtils {
       return false;
     }
 
-    // Import clipper-lib
-    const ClipperLib = require('clipper-lib');
-
     // Clipper sử dụng integer coordinates, scale lên để có độ chính xác cao
     const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
     const thresholdScaled = Math.round(threshold * CLIPPER_SCALE);
@@ -755,7 +754,6 @@ export class MathUtils {
       return [];
     }
 
-    const ClipperLib = require('clipper-lib');
     const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
     const thresholdScaled = Math.round(threshold * CLIPPER_SCALE);
 
@@ -964,9 +962,6 @@ export class MathUtils {
     if (points.length < 3) return [...points]; // Copy để không mutate
 
     try {
-      // Sử dụng thư viện convex-hull để tính toán chính xác
-      const convexHull = require('convex-hull');
-      
       // Convert Point2D[] sang format [[x, y], ...] cho thư viện
       const pointsArray = points.map(p => [p.x, p.y]);
       

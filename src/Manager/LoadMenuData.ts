@@ -1,6 +1,6 @@
 // TODO: Fix import path; '@/Services' may not resolve correctly, update as needed
 import { Category, ElectricalItem, WindowItem, EquipmentItem, FittingItem, StructureItem, VentilationItem, ObjectItem } from '../Services';
-import { BaseItem, RoomItem, ShapeItem, StairItem, Element} from '../Services';
+import { BaseItem, RoomItem, ShapeItem, StairItem, Element, FacilityItem} from '../Services';
 
 export class LoadMenuData {
     /**
@@ -33,6 +33,51 @@ export class LoadMenuData {
             return null;
         }
     }
+
+    async LoadDataObjectFromJson(url: string, sidebarData: Element<BaseItem>[]): Promise<BaseItem[] | null> {
+        try {            
+            const response = await fetch(url);
+            if (!response.ok) {
+                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
+                return null;
+            }
+            let objectDatas: BaseItem[] = [];
+            let allItems: any[] = [];
+            for (const itemData of sidebarData) {
+                if (itemData.category !== Category.ROOM) {
+                    allItems.push(...itemData.items);
+                }
+            }
+            const data = await response.json();
+        
+            for (const itemData of data) {
+                const referenceItem = allItems.find((item: any) => item.id === itemData.element_master);
+                if (referenceItem) {
+                    const baseItem: BaseItem = {
+                        id: itemData.id,
+                        key: "",
+                        category: referenceItem?.category || Category.NONE,
+                        file_url: "Icon/ALL_ICON/" + referenceItem?.id + ".svg" || "",
+                        name_en: referenceItem?.name_en || "",
+                        name_ja: referenceItem?.name_ja || "",
+                        attributes: (itemData.annotation.x != null && itemData.annotation.y != null && itemData.annotation.z != null) 
+                        ? {x: itemData.annotation.x * 100, y: itemData.annotation.y * 100, z: itemData.annotation.z} 
+                        : {},
+                    } as BaseItem;
+                    objectDatas.push(baseItem as BaseItem);
+                }
+            }
+            
+            // if (!data || !data.category || !data.items || !Array.isArray(data.items)) {
+            //     return null;
+            // }       
+            
+            return objectDatas;
+        } catch (error) {
+            console.error(`Error loading menu data from ${url}:`, error);
+            return null;
+        }
+        }
 
     async LoadDataFromJson(url: string): Promise<Element<BaseItem> | null> {
         try {            
