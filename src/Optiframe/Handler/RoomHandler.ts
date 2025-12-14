@@ -1,5 +1,6 @@
 import { EntityHandler } from './EntityHandler';
 import { RoomEntity, WallEntity } from '../Entity';
+import { RoomNode } from '../Entity/RoomEntity';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { Point2D, MathUtils, convertEntityToJson } from '../Utils';
@@ -415,7 +416,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Tìm polygon index từ node point ban đầu
     const polygonIndex = this._findPolygonPointIndex(room, node.point);
-    if (polygonIndex === null) {
+    if (polygonIndex === -1) {
       console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId}`);
       return;
     }
@@ -461,8 +462,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Convert world position về local coordinates
     const localPoint = MathUtils.applyInverseTransform(currentPosition, room.transform);
     
-    // Update polygon point với local coordinates
-    room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    // Update polygon point với local coordinates (chỉ update nếu polygonIndex hợp lệ)
+    if (polygonIndex > -1) {
+      room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    }
     
     // Update node point
     node.point = { x: currentPosition.x, y: currentPosition.y };
@@ -471,7 +474,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(room.polygon);
 
     // Update connected walls real-time
-    this._updateConnectedWalls(room, polygonIndex);
+    this._updateConnectedWalls(room, node);
 
     // Recalculate room center
     const newBbox = this._getPolygonBbox(room.polygon);
@@ -512,8 +515,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Convert world position về local coordinates
     const localPoint = MathUtils.applyInverseTransform(newPosition, room.transform);
 
-    // Final update polygon point với local coordinates
-    room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    // Final update polygon point với local coordinates (chỉ update nếu polygonIndex hợp lệ)
+    if (polygonIndex > -1) {
+      room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
+    }
     
     // Update node point
     node.point = { x: newPosition.x, y: newPosition.y };
@@ -563,8 +568,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   /**
    * Tìm polygon point index từ node point
    * Node point phải match với một polygon point (đã transform) trong tolerance
+   * @returns Polygon point index nếu tìm thấy, -1 nếu không tìm thấy
    */
-  private _findPolygonPointIndex(room: RoomEntity, nodePoint: Point2D): number | null {
+  private _findPolygonPointIndex(room: RoomEntity, nodePoint: Point2D): number {
     const tolerance = 0.1;
     const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
     
@@ -575,116 +581,122 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
     }
     
-    return null;
+    return -1;
   }
 
   /**
    * Update connected walls khi node được drag
+   * Update dựa vào node.wallIds thay vì polygonIndex
+   * wall.startPoint và wall.endPoint đã là world coordinates (từ sortWallsByPolygonOrder)
    */
-  private _updateConnectedWalls(room: RoomEntity, polygonIndex: number): void {
+  private _updateConnectedWalls(room: RoomEntity, node: RoomNode): void {
     if (!room.group) {
       console.warn('[RoomHandler._updateConnectedWalls] Room group not found');
       return;
     }
 
-    // Transform polygon để có world coordinates
+    // Lấy initialPoint từ state đã lưu trong RoomHandler
+    const dragState = this.nodeDragState.get(node.id);
+    if (!dragState) {
+      console.warn(`[RoomHandler._updateConnectedWalls] No drag state for node: ${node.id}`);
+      return;
+    }
+
+    const tolerance = 0.1;
+    const initialPoint = dragState.initialPoint; // Vị trí ban đầu của node
+    const newNodePoint = node.point; // Vị trí mới của node (đã được update)
+
+    // Loop qua tất cả walls liên quan đến node này
+    for (const wallId of node.wallIds) {
+      const wall = room.wallEntities.find(w => w.identifier === wallId);
+      if (!wall) {
+        console.warn(`[RoomHandler._updateConnectedWalls] Wall not found: ${wallId}`);
+        continue;
+      }
+
+      // wall.startPoint và wall.endPoint đã là world coordinates (không cần transform)
+      // So sánh với initialPoint (vị trí ban đầu) để xác định node match với startPoint hay endPoint
+      const distanceToStart = MathUtils.calculateDistance(initialPoint, wall.startPoint);
+      const distanceToEnd = MathUtils.calculateDistance(initialPoint, wall.endPoint);
+      
+      // Debug log để hiểu vấn đề
+      if (distanceToStart > tolerance && distanceToEnd > tolerance) {
+        console.warn(`[RoomHandler._updateConnectedWalls] Node point does not match wall endpoints for wall: ${wallId}`, {
+          initialPoint,
+          wallStartPoint: wall.startPoint,
+          wallEndPoint: wall.endPoint,
+          distanceToStart,
+          distanceToEnd,
+          tolerance
+        });
+      }
+      
+      if (distanceToStart <= tolerance) {
+        // Node match với startPoint → update startPoint với vị trí mới
+        wall.startPoint = newNodePoint;
+      } else if (distanceToEnd <= tolerance) {
+        // Node match với endPoint → update endPoint với vị trí mới
+        wall.endPoint = newNodePoint;
+      } else {
+        // Không match, skip wall này
+        // Có thể node này không phải endpoint của wall này (ví dụ: internal wall chỉ match 1 điểm)
+        continue;
+      }
+
+      // Recalculate wall properties
+      const centerX = (wall.startPoint.x + wall.endPoint.x) / 2;
+      const centerY = (wall.startPoint.y + wall.endPoint.y) / 2;
+      const length = Math.sqrt(
+        Math.pow(wall.endPoint.x - wall.startPoint.x, 2) + 
+        Math.pow(wall.endPoint.y - wall.startPoint.y, 2)
+      );
+      const angle = (-Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
+
+      wall.center = { x: centerX, y: centerY };
+      wall.length = length;
+      wall.rotation = angle;
+
+      // Update transform
+      const wallTransform = new THREE.Matrix4();
+      wallTransform.makeRotationY((angle * Math.PI) / 180);
+      wallTransform.setPosition(centerX, 0, -centerY);
+      wall.transform = wallTransform;
+
+      // Sau khi update wall, update lại initialPoint trong dragState để các walls khác có thể so sánh với vị trí mới
+      // Nhưng chỉ update nếu wall được update thành công (không skip)
+      // Điều này đảm bảo các walls khác có thể so sánh với vị trí mới của node
+      if (dragState) {
+        dragState.initialPoint = { ...newNodePoint };
+      }
+
+      // Update Konva wall line real-time
+      const wallLine = room.group.findOne(`#${wallId}`) as Konva.Line;
+      if (wallLine) {
+        const newPoints = [
+          wall.startPoint.x, wall.startPoint.y,
+          wall.endPoint.x, wall.endPoint.y
+        ];
+        wallLine.points(newPoints);
+        console.log(`[RoomHandler._updateConnectedWalls] Updated wall ${wallId} with points:`, newPoints);
+      } else {
+        console.warn(`[RoomHandler._updateConnectedWalls] Wall line not found for wallId: ${wallId}`);
+        // Debug: list all wall IDs in group
+        const allWalls = room.group.find('Line');
+        console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`, 
+          allWalls.map(w => ({ id: w.id(), name: w.name() }))
+        );
+      }
+    }
+
+    // Update room shape với transformed polygon
     const transformedPolygon = MathUtils.applyTransform(room.polygon, room.transform);
-    
-    const currentPoint = transformedPolygon[polygonIndex];
-
-    // Update wall bắt đầu từ node này
-    const currentWallIndex = polygonIndex;
-    const currentWall = room.wallEntities.find(wall => 
-      wall.identifier === `${room.identifier}_wall_${currentWallIndex}`
-    );
-    
-    if (currentWall) {
-      const nextIndex = (polygonIndex + 1) % transformedPolygon.length;
-      const nextPoint = transformedPolygon[nextIndex];
-      
-      // Update wall entities
-      currentWall.startPoint = { x: currentPoint.x, y: currentPoint.y };
-      currentWall.endPoint = { x: nextPoint.x, y: nextPoint.y };
-      
-      // Recalculate wall properties
-      const centerX = (currentPoint.x + nextPoint.x) / 2;
-      const centerY = (currentPoint.y + nextPoint.y) / 2;
-      const length = Math.sqrt(
-        Math.pow(nextPoint.x - currentPoint.x, 2) + 
-        Math.pow(nextPoint.y - currentPoint.y, 2)
-      );
-      const angle = (-Math.atan2(nextPoint.y - currentPoint.y, nextPoint.x - currentPoint.x) * 180) / Math.PI;
-      
-      currentWall.center = { x: centerX, y: centerY };
-      currentWall.length = length;
-      currentWall.rotation = angle;
-      
-      // Update transform
-      const wallTransform = new THREE.Matrix4();
-      wallTransform.makeRotationY((angle * Math.PI) / 180);
-      wallTransform.setPosition(centerX, 0, -centerY);
-      currentWall.transform = wallTransform;
-    }
-
-    // Update wall kết thúc tại node này
-    const prevWallIndex = (polygonIndex - 1 + transformedPolygon.length) % transformedPolygon.length;
-    const prevWall = room.wallEntities.find(wall => 
-      wall.identifier === `${room.identifier}_wall_${prevWallIndex}`
-    );
-    
-    if (prevWall) {
-      const prevPoint = transformedPolygon[prevWallIndex];
-      
-      prevWall.startPoint = { x: prevPoint.x, y: prevPoint.y };
-      prevWall.endPoint = { x: currentPoint.x, y: currentPoint.y };
-      
-      // Recalculate wall properties
-      const centerX = (prevPoint.x + currentPoint.x) / 2;
-      const centerY = (prevPoint.y + currentPoint.y) / 2;
-      const length = Math.sqrt(
-        Math.pow(currentPoint.x - prevPoint.x, 2) + 
-        Math.pow(currentPoint.y - prevPoint.y, 2)
-      );
-      const angle = (-Math.atan2(currentPoint.y - prevPoint.y, currentPoint.x - prevPoint.x) * 180) / Math.PI;
-      
-      prevWall.center = { x: centerX, y: centerY };
-      prevWall.length = length;
-      prevWall.rotation = angle;
-      
-      // Update transform
-      const wallTransform = new THREE.Matrix4();
-      wallTransform.makeRotationY((angle * Math.PI) / 180);
-      wallTransform.setPosition(centerX, 0, -centerY);
-      prevWall.transform = wallTransform;
-    }
-
-    // Update Konva wall lines real-time
-    const currentWallLine = room.group.findOne(`#${room.identifier}_wall_${currentWallIndex}`) as Konva.Line;
-    if (currentWallLine && currentWall) {
-      const nextIndex = (polygonIndex + 1) % transformedPolygon.length;
-      const nextPoint = transformedPolygon[nextIndex];
-      currentWallLine.points([
-        currentPoint.x, currentPoint.y,
-        nextPoint.x, nextPoint.y
-      ]);
-    }
-
-    const prevWallLine = room.group.findOne(`#${room.identifier}_wall_${prevWallIndex}`) as Konva.Line;
-    if (prevWallLine && prevWall) {
-      const prevPoint = transformedPolygon[prevWallIndex];
-      prevWallLine.points([
-        prevPoint.x, prevPoint.y,
-        currentPoint.x, currentPoint.y
-      ]);
-    }
-
-    // Update room shape
     const roomShape = room.group.findOne(`#${room.identifier}_room_shape`) as Konva.Line;
     if (roomShape) {
       roomShape.points(transformedPolygon.flatMap((p) => [p.x, p.y]));
     }
 
-    room.group.getLayer()?.batchDraw();
+    // Dùng this.konvaLayer thay vì room.group.getLayer() để đảm bảo render đúng
+    this.konvaLayer?.batchDraw();
   }
 
   /**
