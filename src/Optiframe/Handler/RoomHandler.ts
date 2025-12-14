@@ -608,6 +608,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const newNodePoint = node.point; // Vị trí mới của node (đã được update)
 
     // Loop qua tất cả walls liên quan đến node này
+    
     for (const wallId of node.wallIds) {
       const wall = room.wallEntities.find(w => w.identifier === wallId);
       if (!wall) {
@@ -631,19 +632,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           tolerance
         });
       }
-      
+      let wallUpdated=false;
       if (distanceToStart <= tolerance) {
         // Node match với startPoint → update startPoint với vị trí mới
-        wall.startPoint = newNodePoint;
+        wall.startPoint = { ...newNodePoint };
       } else if (distanceToEnd <= tolerance) {
         // Node match với endPoint → update endPoint với vị trí mới
-        wall.endPoint = newNodePoint;
+        wall.endPoint = { ...newNodePoint };
       } else {
         // Không match, skip wall này
         // Có thể node này không phải endpoint của wall này (ví dụ: internal wall chỉ match 1 điểm)
         continue;
       }
-
+      wallUpdated=true;
       // Recalculate wall properties
       const centerX = (wall.startPoint.x + wall.endPoint.x) / 2;
       const centerY = (wall.startPoint.y + wall.endPoint.y) / 2;
@@ -666,9 +667,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Sau khi update wall, update lại initialPoint trong dragState để các walls khác có thể so sánh với vị trí mới
       // Nhưng chỉ update nếu wall được update thành công (không skip)
       // Điều này đảm bảo các walls khác có thể so sánh với vị trí mới của node
-      if (dragState) {
-        dragState.initialPoint = { ...newNodePoint };
-      }
+      
 
       // Update Konva wall line real-time
       const wallLine = room.group.findOne(`#${wallId}`) as Konva.Line;
@@ -686,6 +685,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`, 
           allWalls.map(w => ({ id: w.id(), name: w.name() }))
         );
+      }
+      if (wallUpdated && dragState) {
+        dragState.initialPoint = { ...newNodePoint };
       }
     }
 
@@ -760,7 +762,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.clearRotationControl(room.identifier);
       this.updateTransformer(room);
     }
-    
+    console.log("room clicked:", room);
+    room.wallEntities.forEach(wall=>{
+      console.log(wall.transform)
+    })
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
       roomData: convertEntityToJson(room)
@@ -831,9 +836,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.transform.fromArray(currentTransform);
 
     const walls = room.wallEntities;
+    console.log("walls before updated:", walls);
     if (walls && walls.length > 0) {
       walls.forEach(wall => {
-        
         const wallTransformArr = wall.transform.toArray();
         wallTransformArr[12] += deltaX;
         wallTransformArr[14] -= deltaY;  // Negate because transform matrix uses negated Y
