@@ -1,6 +1,8 @@
 import Konva from 'konva';
 import * as THREE from 'three';
+// @ts-ignore
 import * as ClipperLib from 'clipper-lib';
+// @ts-ignore
 import convexHull from 'convex-hull';
 
 // --- Interfaces ---
