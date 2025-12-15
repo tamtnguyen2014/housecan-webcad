@@ -16,33 +16,45 @@ import {
   Redo,
   Layers,
 } from 'lucide-react';
-import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
-import * as THREE from 'three';
-import { RoomHandler } from '../../../src/Optiframe/Handler/RoomHandler';
-import { FacilityHandler } from '../../../src/Optiframe/Handler/FacilityHandler';
-import { StairType } from '../../../src/FloorPlan/types/StairType';
-import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
-
-// Add 09/11/2025
-import { FurnitureData, NewFormatItem } from '../../../src/FloorPlan/types/Data';
 import { v4 as uuidv4 } from 'uuid';
-// End of Add 09/11/2025
-import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
-import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
-import {StairHandler} from '../../../src/Optiframe/Handler/StairHandler';
-import {ObjectHandler} from '../../../src/Optiframe/Handler/ObjectHandler';
-import {EquipmentHandler} from '../../../src/Optiframe/Handler/EquipmentHandler';
-import {ElectricalHandler} from '../../../src/Optiframe/Handler/ElectricalHandler';
-import {VentilationEquipmentHandler} from '../../../src/Optiframe/Handler/VentilationEquipmentHandler';
-import {WindowHandler} from '../../../src/Optiframe/Handler/WindowHandler';
+import {
+  FloorPlanViewer,
+  DrawMode,
+  FloorPlan,
+  Room,
+  EventBus,
+  CreatedRoomPayload,
+  RoomHandler,
+  StairType,
+  EquipmentType,
+  FittingType,
+  FurnitureData,
+  NewFormatItem,
+  FloorPlanShapeType,
+  FittingHandler,
+  StairHandler,
+  ServiceAPI,
+  Category,
+  RoomType,
+  StructureKey,
+  RoomEntity,
+  convertEntityToJson,
+  ObjectHandler,
+  EquipmentHandler,
+  ElectricalHandler,
+  VentilationEquipmentHandler,
+  WindowHandler,
+  Element, 
+  BaseItem, 
+  RoomItem, 
+  StairItem, 
+  FittingItem, 
+  FacilityItem, 
+  StructureItem, 
+  ShapeItem,
+  removeService
+} from '../../../';
 
-import {ServiceAPI} from '../../../src/Services';
-import { Category } from '../../../src/Services/DataTypes/Category';
-import { StructureType } from './constants/DataEnum';
-import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from './constants/DataTypes';
-import { RoomType } from '../../../src/FloorPlan/types';
-import { StructureKey } from '../../../src/Services/DataTypes/Category';
-// Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
 import {
@@ -64,9 +76,6 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
-import { RoomEntity } from '../../../src/Optiframe/Entity/RoomEntity';
-import { convertEntityToJson } from '../../../src/Optiframe/Utils/TypeUtils';
-import { removeService } from '../../../src/Optiframe/Properties/IRemove';
 
 
 const Page2D = () => {

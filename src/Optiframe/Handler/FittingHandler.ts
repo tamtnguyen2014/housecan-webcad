@@ -5,6 +5,7 @@ import { FittingEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { FittingItem } from '../../Services';
+import { RoomHandler } from './RoomHandler';
 import { Point2D } from '../Utils';
 /**
  * Handler cho FittingEntity
