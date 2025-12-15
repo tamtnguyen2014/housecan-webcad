@@ -7,9 +7,47 @@ import Konva from 'konva';
 import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
 import { WallData } from '../../domain/models/RoomElements';
-import { Category, getLocalImageUrl, StructureKey, FittingKey, ShapeType, WindowKey, VentilationEquipmentKey, StairKey, EquipmentKey, ElectricalKey, RoomKey, ObjectType, FacilityItem, FittingItem, StairItem } from '../../../Services';
+import {
+  Category,
+  getLocalImageUrl,
+  StructureKey,
+  FittingKey,
+  ShapeType,
+  WindowKey,
+  VentilationEquipmentKey,
+  StairKey,
+  EquipmentKey,
+  ElectricalKey,
+  RoomKey,
+  ObjectType,
+  FacilityItem,
+  FittingItem,
+  StairItem,
+} from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
-import { Point2D, parseSVGText, updateRectFromSVGData, loadAndParseSVG, handleNodeDrag, handleNodeDragEnd, updateWallGeometry, convertToWallData, convertToPillarData, convertToPillarDataFromPoint, isFittingKey, isShapeType, isWindowKey, isVentilationEquipmentKey, isStairKey, isEquipmentKey, isElectricalKey, isRoomKey, isObjectType, initMetaData, ImageNodeDimensions } from '../../../Optiframe/Utils';
+import {
+  Point2D,
+  parseSVGText,
+  updateRectFromSVGData,
+  loadAndParseSVG,
+  handleNodeDrag,
+  handleNodeDragEnd,
+  updateWallGeometry,
+  convertToWallData,
+  convertToPillarData,
+  convertToPillarDataFromPoint,
+  isFittingKey,
+  isShapeType,
+  isWindowKey,
+  isVentilationEquipmentKey,
+  isStairKey,
+  isEquipmentKey,
+  isElectricalKey,
+  isRoomKey,
+  isObjectType,
+  initMetaData,
+  ImageNodeDimensions,
+} from '../../../Optiframe/Utils';
 import { DragConfig } from './DragDrawingHelper';
 import { PointConfig } from './PointDrawingHelper';
 import { DrawMode } from '../helpers/RoomDrawHelper';
@@ -100,7 +138,6 @@ export interface WallGroupOptions {
   attachNodeHandlers?: boolean;
 }
 
-
 export function addFittingGroup(
   group: Konva.Group,
   options: FittingGroupOptions
@@ -161,7 +198,7 @@ export function addFittingGroup(
       const halfHeight = imageNodeDimensions.height / 2;
       const imageNode = new Konva.Image({
         image: img,
-        x: imageNodeDimensions.x + halfWidth, 
+        x: imageNodeDimensions.x + halfWidth,
         y: imageNodeDimensions.y + halfHeight,
         offsetX: halfWidth,
         offsetY: halfHeight,
@@ -221,7 +258,7 @@ export function addFittingGroup(
           const halfHeight = imageNodeDimensions.height / 2;
           const imageNode = new Konva.Image({
             image: fallbackImg,
-            x: imageNodeDimensions.x + halfWidth, 
+            x: imageNodeDimensions.x + halfWidth,
             y: imageNodeDimensions.y + halfHeight,
             offsetX: halfWidth,
             offsetY: halfHeight,
@@ -863,8 +900,8 @@ export function addFacilityGroup(
         };
         fallbackImg.onerror = () => {
           // Cả hai đều fail, hiển thị placeholder
-          console.error(
-            '[FACILITY] addFacilityGroup: Both local and remote URLs failed',
+          console.warn(
+            '[FACILITY] addFacilityGroup: Both local and remote URLs failed, showing placeholder',
             { localUrl, remoteUrl: imagePath }
           );
           const placeholder = new Konva.Rect({
@@ -899,8 +936,8 @@ export function addFacilityGroup(
         fallbackImg.src = imagePath;
       } else {
         // Không có local URL hoặc đã thử cả hai, hiển thị placeholder
-        console.error(
-          '[FACILITY] addFacilityGroup: Failed to load image',
+        console.warn(
+          '[FACILITY] addFacilityGroup: Failed to load image, showing placeholder',
           urlToTry
         );
         const placeholder = new Konva.Rect({
@@ -1057,11 +1094,35 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
       switch (facilityItem.category) {
         case Category.FITTING:
           let fittingHandler = FittingHandler.getInstance();
-          entity = fittingHandler.createFromPosition(position2D, facilityItem as FittingItem);
+          entity = fittingHandler.createFromPosition(
+            position2D,
+            facilityItem as FittingItem
+          );
           break;
         case Category.STAIR:
           let stairHandler = StairHandler.getInstance();
-          entity = stairHandler.createFromPosition(position2D, facilityItem as StairItem);
+          entity = stairHandler.createFromPosition(
+            position2D,
+            facilityItem as StairItem
+          );
+          break;
+        case Category.EQUIPMENT:
+        case Category.VENTILATION_EQUIPMENT:
+        case Category.ELECTRICAL:
+          // Treat equipment similar to stair (as standalone furniture)
+          let equipmentHandler = StairHandler.getInstance();
+          entity = equipmentHandler.createFromPosition(
+            position2D,
+            facilityItem as StairItem
+          );
+          break;
+        case Category.WINDOW:
+          // Treat window similar to fitting (as opening)
+          let windowHandler = FittingHandler.getInstance();
+          entity = windowHandler.createFromPosition(
+            position2D,
+            facilityItem as FittingItem
+          );
           break;
         default:
           throw new Error(`Unsupported category: ${facilityItem.category}`);
@@ -1077,7 +1138,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
       // Return payload với cả hai
       return {
         entity, // ✅ Flow mới (có position từ click)
-        element: entity
+        element: entity,
       };
     },
   };

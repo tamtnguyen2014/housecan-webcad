@@ -1,6 +1,6 @@
 import { Category, DrawMode } from "../DataTypes";
 import { LoadMenuData } from "../../Manager/LoadMenuData";
-import { Element, BaseItem } from "../Interfaces";
+import { Element, BaseItem,  FacilityItem } from "../Interfaces";
 export class ServiceAPI {
   private static instance: ServiceAPI;
   private loadMenuData: LoadMenuData;
@@ -24,7 +24,11 @@ export class ServiceAPI {
     }
     return this.loadMenuData.LoadDataCategoryFromJson(url, category);
   }
-  
+
+  loadObjectJsonData(url: string, sidebarData: Element<BaseItem>[]): Promise<BaseItem[] | null> {
+    return this.loadMenuData.LoadDataObjectFromJson(url, sidebarData);
+  }
+ 
   drawEntity(drawMode: DrawMode, entity: BaseItem): void {
     
   }

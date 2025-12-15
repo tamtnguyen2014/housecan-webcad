@@ -1,5 +1,9 @@
 import Konva from 'konva';
 import * as THREE from 'three';
+// @ts-ignore
+import * as ClipperLib from 'clipper-lib';
+// @ts-ignore
+import convexHull from 'convex-hull';
 
 // --- Interfaces ---
 
@@ -470,6 +474,44 @@ export class MathUtils {
   }
 
   /**
+   * Apply inverse transform: World -> Local coordinates
+   * Match với applyTransform (không đảo Y)
+   * @param point - World coordinates point
+   * @param transform - Transform matrix
+   * @returns Local coordinates point
+   */
+  static applyInverseTransform(
+    point: Point2D,
+    transform: THREE.Matrix4
+  ): Point2D {
+    const m = transform.toArray();
+
+    // From applyTransform:
+    // Wx = m[0]*Lx + m[4]*Ly + m[12]
+    // Wy = m[2]*Lx + m[6]*Ly + m[14]  (không đảo Y)
+
+    const A = m[0];
+    const B = m[4];
+    const C = m[2];
+    const D = m[6];
+
+    const dX = point.x - m[12];
+    const dY = point.y - m[14]; // Không đảo Y vì applyTransform không đảo Y
+
+    const det = A * D - B * C;
+
+    if (Math.abs(det) < 1e-9) {
+      console.warn('[MathUtils] Singular matrix, cannot invert transform');
+      return point; // Fallback
+    }
+
+    const localX = (dX * D - dY * B) / det;
+    const localY = (A * dY - C * dX) / det;
+
+    return { x: localX, y: localY };
+  }
+
+  /**
    * Rotate point around center
    */
   static rotatePoint(
@@ -623,9 +665,6 @@ export class MathUtils {
       return false;
     }
 
-    // Import clipper-lib
-    const ClipperLib = require('clipper-lib');
-
     // Clipper sử dụng integer coordinates, scale lên để có độ chính xác cao
     const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
     const thresholdScaled = Math.round(threshold * CLIPPER_SCALE);
@@ -717,7 +756,6 @@ export class MathUtils {
       return [];
     }
 
-    const ClipperLib = require('clipper-lib');
     const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
     const thresholdScaled = Math.round(threshold * CLIPPER_SCALE);
 
@@ -926,9 +964,6 @@ export class MathUtils {
     if (points.length < 3) return [...points]; // Copy để không mutate
 
     try {
-      // Sử dụng thư viện convex-hull để tính toán chính xác
-      const convexHull = require('convex-hull');
-      
       // Convert Point2D[] sang format [[x, y], ...] cho thư viện
       const pointsArray = points.map(p => [p.x, p.y]);
       

@@ -19,6 +19,13 @@ const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
 
+// Node interface đơn giản
+export interface RoomNode {
+  id: string;
+  point: Point2D;
+  wallIds: string[]; // Danh sách wall IDs kết nối với node này
+}
+
 export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   parentIdentifier: string = '';
   parent: IEntity | null = null;
@@ -35,6 +42,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   story: string = '';
   scale: number = 100;
   isScanData: boolean = false;
+  wallEntities: WallEntity[] = [];
+  nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
+  private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
 
   // ============================================================================
   // Constructor & Initialization
@@ -183,8 +193,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Only updates walls that correspond to an edge in the old polygon.
    */
   private updateExistingWalls(oldPolygon: Point2D[], newPolygon: Point2D[]): void {
-    const walls = this.entities.getTypes<WallEntity>(WallEntity)
-      ?.filter(w => w.wallType === WallType.EXTERNAL && w.parentIdentifier === this.identifier) || [];
+    const walls = this.wallEntities;
 
     if (walls.length === 0) return;
     const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
@@ -207,6 +216,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wall.length = length;
       
     }
+    // Nodes sẽ được build trong drawWalls() khi render
   }
   // ============================================================================
   // Polygon & Geometry
@@ -379,6 +389,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.group?.add(roomShape);
     // Chỉ vẽ tường nếu drawWalls = true
     if (drawWalls) {
+      // buildNodes() sẽ được gọi trong drawWalls() và nodes sẽ được add vào group
       this.drawWalls();
     }
 
@@ -433,48 +444,307 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   // Walls
   // ============================================================================
 
-  private drawWalls(): void {
-    const walls =
-      this.entities.getTypes<WallEntity>(WallEntity)?.filter((wall) => wall.wallType === WallType.EXTERNAL) || [];
+  /**
+   * Build nodes từ wall endpoints và tạo Konva.Rect nodes (hình vuông)
+   * Sau khi sortWallsByPolygonOrder(), external walls đã có startPoint và endPoint từ polygon
+   * Internal walls cũng đã được update nếu match với polygon
+   * Merge các points gần nhau thành unique nodes và tạo Konva.Rect cho mỗi node
+   * @returns Danh sách Konva.Rect nodes
+   */
+  private buildNodes(): Konva.Rect[] {
+    this.nodes = [];
+    const konvaRects: Konva.Rect[] = [];
     
-    let nodes: Konva.Circle[] = [];
+    if (this.wallEntities.length === 0) {
+      return konvaRects;
+    }
+
+    // Collect tất cả points từ wall endpoints
+    // Sau sortWallsByPolygonOrder(), external walls đã có points từ polygon rồi
+    const allPoints: Array<{ point: Point2D; wallId: string }> = [];
+    
+    // Thêm wall endpoints
+    this.wallEntities.forEach(wall => {
+      allPoints.push({ point: wall.startPoint, wallId: wall.identifier });
+      allPoints.push({ point: wall.endPoint, wallId: wall.identifier });
+    });
+
+    // Merge các points gần nhau thành nodes
+    // Sau sortWallsByPolygonOrder(), points đã được update từ polygon rồi
+    // Tìm node gần nhất trong tolerance, nếu không có thì tạo node mới
+    allPoints.forEach(({ point, wallId }) => {
+      // Tìm node gần nhất trong tolerance
+      let foundNode: RoomNode | null = null;
+      for (const node of this.nodes) {
+        const distance = MathUtils.calculateDistance(point, node.point);
+        if (distance <= this.NODE_MERGE_TOLERANCE) {
+          foundNode = node;
+          break;
+        }
+      }
+      
+      if (foundNode) {
+        // Thêm wallId vào node đã tồn tại (nếu chưa có)
+        if (!foundNode.wallIds.includes(wallId)) {
+          foundNode.wallIds.push(wallId);
+        }
+      } else {
+        // Tạo node mới với điểm chính xác từ polygon
+        const nodeId = `${this.identifier}_node_${this.nodes.length}`;
+        const newNode: RoomNode = {
+          id: nodeId,
+          point: point,
+          wallIds: [wallId]
+        };
+        this.nodes.push(newNode);
+        
+        // Tạo Konva.Rect cho node mới (hình vuông)
+        // Lấy nodeRadius từ wall đầu tiên (tất cả walls có cùng nodeRadius)
+        const nodeRadius = this.wallEntities[0]?.nodeRadius || 5;
+        const nodeSize = (nodeRadius * 2) / this.scale;
+        const konvaRect = new Konva.Rect({
+          x: point.x - nodeSize / 2,
+          y: point.y - nodeSize / 2,
+          width: nodeSize,
+          height: nodeSize,
+          fill: '#666666',
+          stroke: WALL_NODE_STROKE_COLOR,
+          strokeWidth: 1 / this.scale,
+          listening: true,
+          name: `${nodeId} room-node`,
+          id: nodeId,
+          draggable: true,
+          strokeScaleEnabled: false,
+        });
+        
+        konvaRects.push(konvaRect);
+      }
+    });
+    
+    return konvaRects;
+  }
+
+  /**
+   * Get nodes list (public API)
+   */
+  getNodes(): RoomNode[] {
+    return this.nodes;
+  }
+
+  /**
+   * Get node by id
+   * @param nodeId - Node identifier
+   * @returns RoomNode nếu tìm thấy, undefined nếu không tìm thấy
+   */
+  getNodeById(nodeId: string): RoomNode | undefined {
+    return this.nodes.find(node => node.id === nodeId);
+  }
+
+  private drawWalls(): void {
+    const walls = this.wallEntities;
+    
+    console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}`);
+    
     let wallLines: Konva.Line[]=[];
     walls.forEach((wall) => {
       const startPoint = wall.startPoint;
       const endPoint = wall.endPoint;
 
+      // Tính wall thickness dựa trên scale
+      // Vì strokeScaleEnabled mặc định = true, Konva sẽ tự động scale stroke theo stage zoom
+      // Nên chỉ cần tính base thickness, không cần cập nhật khi zoom
+      const wallThickness = wall.thickness / this.scale;
+      
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
-        strokeWidth: wall.thickness,
-        lineCap: 'round',
-        lineJoin: 'round',
+        strokeWidth: wallThickness,
+        lineCap: 'square',
+        lineJoin: 'miter',
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
-        strokeScaleEnabled: false,
+        // Không set strokeScaleEnabled (mặc định = true) để Konva tự động scale theo stage zoom
+        // Giống như RoomRenderer để đảm bảo wall tự động to lên khi zoom in
       });
 
       wallLines.push(wallLine);
-      let node = new Konva.Circle({
-        x: wall.startPoint.x,
-        y: wall.startPoint.y,
-        radius: wall.nodeRadius / this.scale, // Dùng this.scale thay vì wall.scale
-        fill: WALL_NODE_COLOR,
-        stroke: WALL_NODE_STROKE_COLOR,
-        strokeWidth: 1 / this.scale, // Dùng this.scale thay vì wall.scale
-        listening: true, // Nodes có thể interactive
-        name: `${wall.identifier}_wall_node room-node`,
-        id: `${wall.identifier}_wall_node`,
-        draggable: true,
-        strokeScaleEnabled: false,
-      });
-      nodes.push(node);
     });
 
-    
+    // Add wall lines
     wallLines.forEach((wallLine => this.group?.add(wallLine)));
-    nodes.forEach((node) => this.group?.add(node));
+    
+    // Build nodes và lấy Konva.Rect nodes
+    // Nodes đã có identifier là node.id (không phải wall.identifier)
+    const konvaRects = this.buildNodes();
+    konvaRects.forEach((konvaRect) => {
+      this.group?.add(konvaRect);
+    });
+  }
+
+  /**
+   * Sort walls theo thứ tự polygon
+   * Sắp xếp lại wallEntities dựa trên polygon order và update các properties
+   */
+  sortWallsByPolygonOrder(): void {
+    if (!this.polygon || this.polygon.length < 3) {
+      console.warn('[RoomEntity.sortWallsByPolygonOrder] Cannot sort walls: polygon has less than 3 points');
+      return;
+    }
+
+    // Apply transform để có world coordinates
+    const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
+    const tolerance = 0.1;
+    const sortedWalls: WallEntity[] = [];
+    const usedWalls = new Set<WallEntity>();
+
+    // Duyệt qua các cạnh của polygon
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const start = worldPolygon[i];
+      const end = worldPolygon[(i + 1) % worldPolygon.length];
+
+      // Tìm wall có startPoint và endPoint gần trùng với start và end
+      let matchedWall: WallEntity | null = null;
+      let isReversed = false;
+
+      for (const wall of this.wallEntities) {
+        if (usedWalls.has(wall)) continue;
+
+        // Kiểm tra forward match (startPoint = start, endPoint = end)
+        const forwardMatch =
+          Math.abs(wall.startPoint.x - start.x) < tolerance &&
+          Math.abs(wall.startPoint.y - start.y) < tolerance &&
+          Math.abs(wall.endPoint.x - end.x) < tolerance &&
+          Math.abs(wall.endPoint.y - end.y) < tolerance;
+
+        // Kiểm tra reverse match (startPoint = end, endPoint = start)
+        const reverseMatch =
+          Math.abs(wall.startPoint.x - end.x) < tolerance &&
+          Math.abs(wall.startPoint.y - end.y) < tolerance &&
+          Math.abs(wall.endPoint.x - start.x) < tolerance &&
+          Math.abs(wall.endPoint.y - start.y) < tolerance;
+
+        if (forwardMatch) {
+          matchedWall = wall;
+          isReversed = false;
+          break;
+        } else if (reverseMatch) {
+          matchedWall = wall;
+          isReversed = true;
+          break;
+        }
+      }
+
+      if (matchedWall) {
+        // Match cả 2 điểm với polygon edge → External wall
+        // Luôn luôn gán startPoint và endPoint từ polygon để đảm bảo map chính xác: polygon[i] -> startPoint, polygon[i+1] -> endPoint
+        matchedWall.startPoint = { x: start.x, y: start.y };
+        matchedWall.endPoint = { x: end.x, y: end.y };
+
+        // Tính toán lại các properties từ polygon points
+        const centerX = (start.x + end.x) / 2;
+        const centerY = (start.y + end.y) / 2;
+        const length = Math.sqrt(
+          Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+        );
+        const angle = (-Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
+
+        // Update wall properties
+        matchedWall.center = { x: centerX, y: centerY };
+        matchedWall.length = length;
+        // KHÔNG update thickness
+
+        // Update transform
+        const wallTransform = new THREE.Matrix4();
+        wallTransform.makeRotationY((angle * Math.PI) / 180);
+        wallTransform.setPosition(centerX, 0, -centerY);
+        matchedWall.transform = wallTransform;
+        matchedWall.rotation = angle;
+
+        // Phân loại: match cả 2 điểm = External
+        matchedWall.wallType = WallType.EXTERNAL;
+
+        // Update name và identifier theo index mới
+        matchedWall.name = `${this.name}_wall_${i}`;
+        matchedWall.identifier = `${this.identifier}_wall_${i}`;
+
+        sortedWalls.push(matchedWall);
+        usedWalls.add(matchedWall);
+      } else {
+        console.warn(`[RoomEntity.sortWallsByPolygonOrder] Cannot find matching wall for polygon edge ${i}`);
+      }
+    }
+
+    // Xử lý các walls không match cả 2 điểm với polygon edges (chỉ match 1 điểm hoặc không match) → Internal walls
+    const internalWalls: WallEntity[] = [];
+    this.wallEntities.forEach(wall => {
+      if (!usedWalls.has(wall)) {
+        // Kiểm tra xem có match 1 điểm với polygon không
+        let startPointMatched = false;
+        let endPointMatched = false;
+        let matchedStartPolygonPoint: Point2D | null = null;
+        let matchedEndPolygonPoint: Point2D | null = null;
+        
+        // Tìm match cho startPoint và endPoint với tất cả polygon points
+        for (const polygonPoint of worldPolygon) {
+          const startMatch = Math.abs(wall.startPoint.x - polygonPoint.x) < tolerance &&
+                            Math.abs(wall.startPoint.y - polygonPoint.y) < tolerance;
+          const endMatch = Math.abs(wall.endPoint.x - polygonPoint.x) < tolerance &&
+                          Math.abs(wall.endPoint.y - polygonPoint.y) < tolerance;
+          
+          if (startMatch && !startPointMatched) {
+            startPointMatched = true;
+            matchedStartPolygonPoint = polygonPoint;
+          }
+          if (endMatch && !endPointMatched) {
+            endPointMatched = true;
+            matchedEndPolygonPoint = polygonPoint;
+          }
+        }
+        
+        // Nếu match 1 điểm, update điểm đó từ polygon point
+        if (startPointMatched && matchedStartPolygonPoint) {
+          wall.startPoint = { x: matchedStartPolygonPoint.x, y: matchedStartPolygonPoint.y };
+        }
+        if (endPointMatched && matchedEndPolygonPoint) {
+          wall.endPoint = { x: matchedEndPolygonPoint.x, y: matchedEndPolygonPoint.y };
+        }
+        
+        // Tính lại các properties sau khi update point
+        if (startPointMatched || endPointMatched) {
+          const centerX = (wall.startPoint.x + wall.endPoint.x) / 2;
+          const centerY = (wall.startPoint.y + wall.endPoint.y) / 2;
+          const length = Math.sqrt(
+            Math.pow(wall.endPoint.x - wall.startPoint.x, 2) + 
+            Math.pow(wall.endPoint.y - wall.startPoint.y, 2)
+          );
+          const angle = (-Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
+          
+          wall.center = { x: centerX, y: centerY };
+          wall.length = length;
+          wall.rotation = angle;
+          
+          // Update transform
+          const wallTransform = new THREE.Matrix4();
+          wallTransform.makeRotationY((angle * Math.PI) / 180);
+          wallTransform.setPosition(centerX, 0, -centerY);
+          wall.transform = wallTransform;
+        }
+        
+        // Phân loại: chỉ match 1 điểm hoặc không match = Internal
+        wall.wallType = WallType.INTERNAL;
+        internalWalls.push(wall);
+      }
+    });
+
+    // Update wallEntities: external walls (đã sắp xếp theo polygon order) + internal walls
+    this.wallEntities = [...sortedWalls, ...internalWalls];
+    
+    const externalCount = sortedWalls.length;
+    const internalCount = internalWalls.length;
+    console.log(`[RoomEntity.sortWallsByPolygonOrder] Sorted ${externalCount} external walls, ${internalCount} internal walls for room: ${this.identifier}`);
+    
+    // Nodes sẽ được build trong drawWalls() khi render
   }
 
   /**
@@ -487,13 +757,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       return;
     }
 
+    console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
+    
     // Xóa walls cũ trước khi tạo mới để tránh duplicate
-    const existingWalls = this.entities.getTypes<WallEntity>(WallEntity) || [];
-    existingWalls.forEach((wall) => {
-      if (wall.parentIdentifier === this.identifier) {
-        this.entities.remove(wall);
-      }
-    });
+    this.wallEntities = [];
 
     // Apply transform to get world coordinates (same as updateExistingWalls does)
     const worldPolygon = MathUtils.applyTransform(this.polygon, this.transform);
@@ -540,11 +807,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
 
-      // Add vào entities collection
-      this.entities.add(wallEntity);
+      // Add vào wallEntities list
+      this.wallEntities.push(wallEntity);
     }
+    
+    // Nodes sẽ được build trong drawWalls() khi render
+    console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
+    console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);
+    
+    // Clear walls cũ trước khi add mới
+    this.wallEntities = [];
 
     for(let i =0;i<items.length ;i++){
       const wall: NewFormatItem = items[i];
@@ -572,8 +846,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.startPoint=startPoint
       wallEntity.endPoint = endPoint
       wallEntity.center = center;
-      this.entities.add(wallEntity);
+      
+      // Add vào wallEntities list thay vì entities
+      this.wallEntities.push(wallEntity);
     }
+    this.sortWallsByPolygonOrder();
+    console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
 
 }

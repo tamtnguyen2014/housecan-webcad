@@ -8,6 +8,7 @@ export { EntityCollection } from './EntityCollection';
 export { FacilityEntity } from './FacilityEntity';
 export { FittingEntity } from './FittingEntity';
 export { FloorContainerEntity } from './FloorContainerEntity';
+export { ObjectEntity } from './ObjectEntity';
 export { RoomEntity } from './RoomEntity';
 export { StairEntity } from './StairEntity';
 export { WallEntity, WALL_COLOR, WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
