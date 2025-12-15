@@ -94,28 +94,52 @@ const IMAGE_URL_MAP: Record<string, Record<number, string>> = {
     10136: '/Icon/master_icon/ventilation/default.svg',
     10137: '/Icon/master_icon/ventilation/default.svg',
   },
+  [Category.WINDOW]: {
+    10139: '/Icon/master_icon/fittings/default.svg',
+    10140: '/Icon/master_icon/fittings/default.svg',
+    10141: '/Icon/master_icon/fittings/default.svg',
+    10142: '/Icon/master_icon/fittings/default.svg',
+    10143: '/Icon/master_icon/fittings/default.svg',
+    10144: '/Icon/master_icon/fittings/default.svg',
+    10145: '/Icon/master_icon/fittings/default.svg',
+    10146: '/Icon/master_icon/fittings/default.svg',
+    10147: '/Icon/master_icon/fittings/default.svg',
+  },
 };
 
 /**
  * Lấy URL local từ mapping dựa vào id và category
+ * Ưu tiên local URL, nếu không có thì fallback về cloud URL
  * @param id - ID của item (string hoặc number)
  * @param category - Category của item
- * @returns URL local hoặc null nếu không tìm thấy
+ * @param fallbackUrl - Cloud URL để fallback nếu không tìm thấy local URL (từ file_url trong menu JSON)
+ * @returns URL local, cloud URL (nếu có fallbackUrl và không có local), hoặc null nếu không tìm thấy
  */
-export function getLocalImageUrl(id: string | number, category: Category): string | null {
+export function getLocalImageUrl(
+  id: string | number, 
+  category: Category,
+  fallbackUrl?: string
+): string | null {
   const itemId = typeof id === 'string' ? parseInt(id, 10) : id;
   
   try {
     const categoryMap = IMAGE_URL_MAP[category];
     if (!categoryMap) {
-      return null;
+      // Nếu không có mapping, trả về fallback URL (cloud URL) nếu có
+      return fallbackUrl || null;
     }
     
-    const url = categoryMap[itemId];
-    return url || null;
+    const localUrl = categoryMap[itemId];
+    if (localUrl) {
+      // Ưu tiên trả về local URL nếu có
+      return localUrl;
+    }
+    
+    // Nếu không có local URL trong mapping, trả về fallback URL (cloud URL) nếu có
+    return fallbackUrl || null;
   } catch (error) {
     console.error('[ImageUrlMapper] getLocalImageUrl error:', error);
-    return null;
+    return fallbackUrl || null;
   }
 }
 

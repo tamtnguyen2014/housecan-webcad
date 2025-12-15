@@ -247,8 +247,8 @@ export function addFittingGroup(
         error
       );
 
-      // Thử lấy local URL từ LeftSidebarData
-      const localUrl = getLocalImageUrl(id || '', category);
+      // Thử lấy local URL từ LeftSidebarData, fallback về imagePath (cloud URL) nếu không có local
+      const localUrl = getLocalImageUrl(id || '', category, imagePath);
       if (localUrl && localUrl !== imagePath) {
         console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
         const fallbackImg = new Image();
@@ -672,8 +672,8 @@ export function addFacilityGroup(
     imagePath
   );
   if (imagePath) {
-    // Ưu tiên thử local URL trước nếu có (tránh CORS issues)
-    const localUrl = getLocalImageUrl(id, category);
+    // Ưu tiên thử local URL trước nếu có (tránh CORS issues), fallback về imagePath (cloud URL) nếu không có
+    const localUrl = getLocalImageUrl(id, category, imagePath);
 
     // Nếu imagePath là default.svg hoặc không đúng category, ưu tiên dùng localUrl
     const isDefaultPath =
@@ -1374,6 +1374,33 @@ export function createGroup(options: {
     mappedCategory = Category.FITTING;
   }
 
+  // Kiểm tra WINDOW trước (vì window cũng là opening giống fitting)
+  if (category === Category.WINDOW || isWindowKey(id)) {
+    console.log('[FACILITY] createGroup: WINDOW', {
+      category,
+      id,
+      isWindowKey: isWindowKey(id),
+      imagePath: options.imagePath,
+    });
+
+    // Nếu không có imagePath, lấy từ menu (với fallback về cloud URL nếu có)
+    if (!options.imagePath && id) {
+      const menuImagePath = getLocalImageUrl(id, Category.WINDOW, options.imagePath);
+      if (menuImagePath) {
+        options.imagePath = menuImagePath;
+        console.log(
+          `[FACILITY] Using imagePath from menu for window ${id}:`,
+          menuImagePath
+        );
+      } else {
+        console.warn(`[FACILITY] No imagePath found in menu for window ${id}`);
+      }
+    }
+
+    group.setAttr('name', 'window-group');
+    // Window cũng là opening, dùng addFittingGroup để xử lý image đúng cách
+    return addFittingGroup(group, options);
+  }
   // Kiểm tra FITTING bằng cả category và id (FittingKey)
   if (mappedCategory === Category.FITTING || isFittingKey(id)) {
     console.log('[FACILITY] createGroup: FITTING', {
@@ -1404,32 +1431,6 @@ export function createGroup(options: {
     });
     group.setAttr('name', 'shape-group');
     return addFacilityGroup(group, options); // Hoặc createShapeGroup nếu có
-  }
-  // Kiểm tra WINDOW bằng cả category và id (WindowKey)
-  else if (category === Category.WINDOW || isWindowKey(id)) {
-    console.log('[FACILITY] createGroup: WINDOW', {
-      category,
-      id,
-      isWindowKey: isWindowKey(id),
-      imagePath: options.imagePath,
-    });
-
-    // Nếu không có imagePath, lấy từ menu
-    if (!options.imagePath && id) {
-      const menuImagePath = getLocalImageUrl(id, Category.WINDOW);
-      if (menuImagePath) {
-        options.imagePath = menuImagePath;
-        console.log(
-          `[FACILITY] Using imagePath from menu for window ${id}:`,
-          menuImagePath
-        );
-      } else {
-        console.warn(`[FACILITY] No imagePath found in menu for window ${id}`);
-      }
-    }
-
-    group.setAttr('name', 'window-group');
-    return addFacilityGroup(group, options); // Hoặc createWindowGroup nếu có
   }
   // Kiểm tra VENTILATION_EQUIPMENT bằng cả category và id (VentilationEquipmentKey)
   else if (
