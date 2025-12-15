@@ -1,4 +1,4 @@
-import { IEntity } from "../Interfaces/IEntity";
+import { IEntity } from "../Interfaces";
 
 export interface IChildEntity {
     parentIdentifier: string;

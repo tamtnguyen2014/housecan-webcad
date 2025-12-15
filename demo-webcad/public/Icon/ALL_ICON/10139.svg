@@ -1,0 +1,15 @@
+<svg width="513" height="35" viewBox="0 0 513 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M1.59766 33.0215H8.73194" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 1.77832H8.73194" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.59766 33.0215V1.77862" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 33.0215V1.77862" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 33.0215H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 1.77832H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M511.402 33.0215V1.77862" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M504.268 33.0215V1.77862" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 33.0215H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.73242 1.77832H504.268" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M8.26758 17.5L504.268 17.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <rect x="1.5" y="1.5" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+</svg>

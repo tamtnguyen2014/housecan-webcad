@@ -1,169 +1,130 @@
 [
     {
-        "id": 335,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.575807+09:00",
-        "updated_at": "2025-11-28T17:02:40.575839+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 40,
+        "created_at": "2025-11-14T17:07:38.061350+09:00",
+        "updated_at": "2025-11-14T17:07:38.063057+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
         "spec_master_id": null,
-        "element_master_id": 10011,
+        "element_master_id": null,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
         "annotation": {
             "item_type": "room",
             "referenceOriginTransform": [
-                -0.73999965,
+                -0.6166943,
                 0,
-                0.6726071,
+                -0.78720266,
                 0,
                 0,
                 1,
                 0,
                 0,
-                -0.6726071,
+                0.78720266,
                 0,
-                -0.73999965,
+                -0.6166943,
                 0,
-                4.9675117,
-                -0.42595166,
-                -3.3871012,
-                0.9999999
+                -3.9805722,
+                -0.1889754,
+                -0.034644797,
+                1
             ],
             "sections": [
                 {
                     "center": [
-                        3.8585236,
-                        0.05269125,
-                        -3.208623
+                        -4.2275004,
+                        0.30930683,
+                        3.6703463
                     ],
-                    "label": "LDK",
-                    "roomName": "LDK",
-                    "roomNameRoomSelected": "LDK1",
-                    "roomid": 10011
-                },
-                {
-                    "center": [
-                        2.247091,
-                        0.05269125,
-                        -6.6254015
-                    ],
-                    "label": "kitchen",
-                    "roomName": "",
-                    "roomNameRoomSelected": "",
-                    "roomid": -1
+                    "label": "unidentified",
+                    "story": 0
                 }
             ],
             "polygonCorners": [
                 [
-                    3.965458,
-                    -3.5889273,
-                    5.9604645e-08
+                    3.6322463,
+                    -4.040807,
+                    1.1920929e-07
                 ],
                 [
-                    0.24214867,
-                    -3.5889268,
-                    5.9604645e-08
+                    -3.243538,
+                    -4.040807,
+                    1.1920929e-07
                 ],
                 [
-                    0.24214868,
-                    -3.1740732,
-                    5.9604645e-08
+                    -3.243538,
+                    -3.8310633,
+                    1.1920929e-07
                 ],
                 [
-                    -0.22366282,
-                    -3.1740732,
-                    5.9604645e-08
+                    -3.632245,
+                    -3.8310633,
+                    1.1920929e-07
                 ],
                 [
-                    -0.22366253,
-                    -3.3861299,
-                    5.9604645e-08
+                    -3.6322455,
+                    -0.2783134,
+                    1.1920929e-07
                 ],
                 [
-                    -3.9657414,
-                    -3.3861294,
-                    5.9604645e-08
+                    -3.632245,
+                    0.33045936,
+                    1.1920929e-07
                 ],
                 [
-                    -3.9657416,
-                    3.600021,
-                    5.9604645e-08
+                    -3.3596964,
+                    0.33045936,
+                    1.1920929e-07
                 ],
                 [
-                    4.123407,
-                    3.6000202,
-                    5.9604645e-08
+                    -3.3596973,
+                    4.040806,
+                    1.1920929e-07
                 ],
                 [
-                    4.1234074,
-                    -3.2549334,
-                    5.9604645e-08
-                ],
-                [
-                    3.965458,
-                    -3.2549338,
-                    5.9604645e-08
+                    3.6322455,
+                    4.040805,
+                    1.1920929e-07
                 ]
             ],
             "transform": [
-                -0.30482078,
+                -0.9529022,
                 0,
-                0.9524096,
+                -0.30327746,
                 0,
-                0.9524095,
+                -0.30327755,
                 0,
-                0.30482092,
+                0.9529022,
                 0,
                 0,
                 0.99999994,
                 0,
                 0,
-                3.686433,
-                -1.3200094,
-                -3.8313072,
-                0.9999999
-            ],
-            "roomScanOrientations": [
-                {
-                    "modelId": "bim_6_62",
-                    "orientation": {
-                        "heading": 218.15597534179688,
-                        "location": {
-                            "accuracy": 11.450052540965354,
-                            "altitude": 16.317402777087416,
-                            "latitude": 10.790212410337807,
-                            "longitude": 106.65193271800348,
-                            "timestamp": 785921159.179074
-                        },
-                        "orientationText": "218° SW",
-                        "timestamp": 785921159.627661
-                    }
-                }
+                -2.7265785,
+                -0.9168204,
+                1.35415,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 336,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.586841+09:00",
-        "updated_at": "2025-11-28T17:02:40.586874+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 41,
+        "created_at": "2025-11-14T17:07:38.063394+09:00",
+        "updated_at": "2025-11-14T17:07:38.063411+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -181,99 +142,93 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                8.246815,
-                7.2509103,
+                7.2644925,
+                8.081614,
                 0
             ],
-            "identifier": "99C78F68-D706-46AF-95FA-94F64C1A9EE4",
+            "identifier": "2E2E2E42-69F0-4224-9DEA-6F6836339914",
+            "parentIdentifier": null,
             "polygonCorners": [
                 [
-                    3.965458,
-                    -3.5889273,
-                    5.9604645e-08
+                    3.6322463,
+                    -4.040807,
+                    1.1920929e-07
                 ],
                 [
-                    0.24214867,
-                    -3.5889268,
-                    5.9604645e-08
+                    -3.243538,
+                    -4.040807,
+                    1.1920929e-07
                 ],
                 [
-                    0.24214868,
-                    -3.1740732,
-                    5.9604645e-08
+                    -3.243538,
+                    -3.8310633,
+                    1.1920929e-07
                 ],
                 [
-                    -0.22366282,
-                    -3.1740732,
-                    5.9604645e-08
+                    -3.632245,
+                    -3.8310633,
+                    1.1920929e-07
                 ],
                 [
-                    -0.22366253,
-                    -3.3861299,
-                    5.9604645e-08
+                    -3.6322455,
+                    -0.2783134,
+                    1.1920929e-07
                 ],
                 [
-                    -3.9657414,
-                    -3.3861294,
-                    5.9604645e-08
+                    -3.632245,
+                    0.33045936,
+                    1.1920929e-07
                 ],
                 [
-                    -3.9657416,
-                    3.600021,
-                    5.9604645e-08
+                    -3.3596964,
+                    0.33045936,
+                    1.1920929e-07
                 ],
                 [
-                    4.123407,
-                    3.6000202,
-                    5.9604645e-08
+                    -3.3596973,
+                    4.040806,
+                    1.1920929e-07
                 ],
                 [
-                    4.1234074,
-                    -3.2549334,
-                    5.9604645e-08
-                ],
-                [
-                    3.965458,
-                    -3.2549338,
-                    5.9604645e-08
+                    3.6322455,
+                    4.040805,
+                    1.1920929e-07
                 ]
             ],
             "story": 0,
             "transform": [
-                -0.30482078,
+                -0.9529022,
                 0,
-                0.9524096,
+                -0.30327746,
                 0,
-                0.9524095,
+                -0.30327755,
                 0,
-                0.30482092,
+                0.9529022,
                 0,
                 0,
                 0.99999994,
                 0,
                 0,
-                3.686433,
-                -1.3200094,
-                -3.8313072,
-                0.9999999
+                -2.7265785,
+                -0.9168204,
+                1.35415,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 337,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.591690+09:00",
-        "updated_at": "2025-11-28T17:02:40.591722+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 42,
+        "created_at": "2025-11-14T17:07:38.063552+09:00",
+        "updated_at": "2025-11-14T17:07:38.063563+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -291,49 +246,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.9755235,
-                2.1612477,
-                0.13890947
+                1.0254961,
+                2.0196953,
+                0.04096955
             ],
-            "identifier": "D5BFAA41-AAA3-4675-ACB1-F9409720F6EB",
-            "parentIdentifier": "B62B90D2-ACC1-4894-A226-E4CAFA3C03CA",
+            "identifier": "BA469787-3731-49C3-9487-649A95D5BDFF",
+            "parentIdentifier": "C5952A7D-F6FB-4D05-AA02-CF61F588E30E",
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.9524096,
+                -0.9529022,
                 0,
-                0.30482078,
+                -0.30327746,
                 0,
                 0,
                 1,
                 0,
                 0,
-                -0.30482075,
+                0.30327743,
                 0,
-                0.9524097,
+                -0.9529022,
                 0,
-                0.2523718,
-                -0.23826237,
-                -0.5794833,
-                0.9999999
+                0.65692663,
+                -0.085144326,
+                -1.8525119,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 338,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.597718+09:00",
-        "updated_at": "2025-11-28T17:02:40.597752+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 43,
+        "created_at": "2025-11-14T17:07:38.063664+09:00",
+        "updated_at": "2025-11-14T17:07:38.063674+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -343,177 +296,171 @@
         "room_specs_id": null,
         "object_type": null,
         "annotation": {
-            "item_type": "opening",
+            "item_type": "window",
             "category": {
-                "opening": {}
+                "window": {}
             },
             "completedEdges": [],
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.8990963,
-                2.6388767,
+                2.2549155,
+                2.0861154,
                 0
             ],
-            "identifier": "72957D74-D240-4A2C-98B3-5AEAC8A387C9",
-            "parentIdentifier": "AD5ACA10-5B81-4224-9EEB-070423C9CAD3",
+            "identifier": "A6EE5332-EC8F-4043-9CC9-F55DF1DC5324",
+            "parentIdentifier": "860B726A-1ECC-4214-A9CF-193B5A65969D",
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482078,
+                0.30328837,
                 0,
-                -0.9524096,
+                -0.9528988,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.9528988,
+                0,
+                0.30328837,
+                0,
+                -6.76145,
+                0.30007643,
+                2.161849,
+                1
+            ]
+        },
+        "project": 8,
+        "location": 64
+    },
+    {
+        "id": 44,
+        "created_at": "2025-11-14T17:07:38.063802+09:00",
+        "updated_at": "2025-11-14T17:07:38.063814+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": 40,
+        "project_drawing2ds_id": null,
+        "type": "existing",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "window",
+            "category": {
+                "window": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "medium": {}
+            },
+            "curve": null,
+            "dimensions": [
+                2.2549145,
+                1.772275,
+                0
+            ],
+            "identifier": "2B12AEEA-6091-48CC-9BE1-A432A13A4ECD",
+            "parentIdentifier": "860B726A-1ECC-4214-A9CF-193B5A65969D",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.30328825,
+                0,
+                -0.95289886,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.9528988,
+                0,
+                0.30328828,
+                0,
+                -5.53592,
+                0.47545785,
+                -1.6886313,
+                1
+            ]
+        },
+        "project": 8,
+        "location": 64
+    },
+    {
+        "id": 45,
+        "created_at": "2025-11-14T17:07:38.063908+09:00",
+        "updated_at": "2025-11-14T17:07:38.063917+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": 40,
+        "project_drawing2ds_id": null,
+        "type": "existing",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "curve": null,
+            "dimensions": [
+                8.122583,
+                2.6281672,
+                0
+            ],
+            "identifier": "860B726A-1ECC-4214-A9CF-193B5A65969D",
+            "parentIdentifier": null,
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.3032883,
+                0,
+                -0.95289874,
                 0,
                 0,
                 0.99999994,
                 0,
                 0,
-                0.9524096,
+                0.9528988,
                 0,
-                0.30482075,
+                0.30328834,
                 0,
-                -0.50771236,
-                0.0005521178,
-                -2.500628,
-                0.9999999
+                -6.1506786,
+                0.2190916,
+                0.24287395,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 339,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.602615+09:00",
-        "updated_at": "2025-11-28T17:02:40.602659+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 46,
+        "created_at": "2025-11-14T17:07:38.064017+09:00",
+        "updated_at": "2025-11-14T17:07:38.064026+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
-        "project_drawing2ds_id": null,
-        "type": "existing",
-        "category_spec_master_id": null,
-        "spec_master_id": null,
-        "element_master_id": null,
-        "specs_id": null,
-        "room_specs_id": null,
-        "object_type": null,
-        "annotation": {
-            "item_type": "window",
-            "category": {
-                "window": {}
-            },
-            "completedEdges": [],
-            "confidence": {
-                "medium": {}
-            },
-            "dimensions": [
-                2.2209048,
-                2.1391385,
-                0
-            ],
-            "identifier": "3BA806C8-938F-4AE0-9D67-5DB84C456A72",
-            "parentIdentifier": "A5B1177C-F8DB-43AC-9ECD-47CAB850B7F9",
-            "polygonCorners": [],
-            "story": 0,
-            "transform": [
-                -0.3048209,
-                0,
-                0.9524096,
-                0,
-                0,
-                1,
-                0,
-                0,
-                -0.95240957,
-                0,
-                -0.30482087,
-                0,
-                6.488422,
-                0.18177718,
-                -0.7758117,
-                0.9999999
-            ]
-        },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
-    },
-    {
-        "id": 340,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.607495+09:00",
-        "updated_at": "2025-11-28T17:02:40.607525+09:00",
-        "created_by": 2,
-        "updated_by": 2,
-        "deleted_at": null,
-        "client_id": 2,
-        "project_room_id": 25,
-        "project_drawing2ds_id": null,
-        "type": "existing",
-        "category_spec_master_id": null,
-        "spec_master_id": null,
-        "element_master_id": null,
-        "specs_id": null,
-        "room_specs_id": null,
-        "object_type": null,
-        "annotation": {
-            "item_type": "window",
-            "category": {
-                "window": {}
-            },
-            "completedEdges": [],
-            "confidence": {
-                "medium": {}
-            },
-            "dimensions": [
-                2.3292406,
-                2.4157512,
-                0
-            ],
-            "identifier": "0967E40B-5F6D-415D-83AD-21782B6AADE5",
-            "parentIdentifier": "A5B1177C-F8DB-43AC-9ECD-47CAB850B7F9",
-            "polygonCorners": [],
-            "story": 0,
-            "transform": [
-                -0.3048209,
-                0,
-                0.9524096,
-                0,
-                0,
-                1,
-                0,
-                0,
-                -0.9524096,
-                0,
-                -0.30482087,
-                0,
-                7.6882687,
-                0.11723417,
-                -4.524721,
-                0.9999999
-            ]
-        },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
-    },
-    {
-        "id": 341,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.612272+09:00",
-        "updated_at": "2025-11-28T17:02:40.612305+09:00",
-        "created_by": 2,
-        "updated_by": 2,
-        "deleted_at": null,
-        "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -531,48 +478,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                8.0891485,
-                2.7443354,
+                6.9596014,
+                2.6281672,
                 0
             ],
-            "identifier": "A5B1177C-F8DB-43AC-9ECD-47CAB850B7F9",
+            "identifier": "EC02C94C-4027-4498-829E-D2E112948924",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.3048209,
+                -0.95290214,
                 0,
-                0.9524096,
-                0,
-                0,
-                1,
+                -0.3032774,
                 0,
                 0,
-                -0.95240957,
+                0.99999994,
                 0,
-                -0.30482087,
                 0,
-                7.091097,
-                0.053281426,
-                -2.6588647,
-                0.9999999
+                0.30327743,
+                0,
+                -0.9529022,
+                0,
+                -4.066511,
+                0.2190916,
+                5.1682186,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 342,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.616729+09:00",
-        "updated_at": "2025-11-28T17:02:40.616759+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 47,
+        "created_at": "2025-11-14T17:07:38.064117+09:00",
+        "updated_at": "2025-11-14T17:07:38.064131+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -590,48 +536,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                6.98615,
-                2.7443354,
+                3.7103465,
+                2.6281672,
                 0
             ],
-            "identifier": "A931605C-D9EC-4B63-A958-6E66778191DB",
+            "identifier": "1BB8B698-AC71-47AA-BA38-9E6AF88D27B1",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.9524097,
+                -0.30327734,
                 0,
-                0.3048209,
-                0,
-                0,
-                1,
+                0.9529023,
                 0,
                 0,
-                -0.3048209,
+                0.99999994,
                 0,
-                0.9524097,
                 0,
-                4.99713,
-                0.053281426,
-                -7.575718,
-                0.9999999
+                -0.9529022,
+                0,
+                -0.30327734,
+                0,
+                -0.18796921,
+                0.2190916,
+                4.455765,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 343,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.623585+09:00",
-        "updated_at": "2025-11-28T17:02:40.623618+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 48,
+        "created_at": "2025-11-14T17:07:38.064248+09:00",
+        "updated_at": "2025-11-14T17:07:38.064259+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -649,48 +594,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                3.7420788,
-                2.7443354,
+                0.21262442,
+                2.6281672,
                 0
             ],
-            "identifier": "0FE49E13-591A-484C-A676-7A6CA498F9EA",
+            "identifier": "EDF76698-8442-4A27-B0F2-BE78663E1758",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482092,
+                0.9529023,
                 0,
-                -0.95240957,
-                0,
-                0,
-                1,
+                0.30327684,
                 0,
                 0,
-                0.95240957,
+                0.99999994,
                 0,
-                0.3048209,
                 0,
-                1.0999601,
-                0.053281426,
-                -6.8584843,
-                0.9999999
+                -0.3032769,
+                0,
+                0.9529023,
+                0,
+                0.27335787,
+                0.2190916,
+                2.6557236,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 344,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.628627+09:00",
-        "updated_at": "2025-11-28T17:02:40.628668+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 49,
+        "created_at": "2025-11-14T17:07:38.064349+09:00",
+        "updated_at": "2025-11-14T17:07:38.064357+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -708,48 +652,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.46581158,
-                2.7443354,
+                0.4490254,
+                2.6281672,
                 0
             ],
-            "identifier": "FFEFC185-9CB8-4AFA-88C6-89588A3BDD98",
+            "identifier": "F243CA1E-4CAE-4E5F-A9B6-D6E0A37ECBFA",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482042,
+                -0.3032772,
                 0,
-                -0.95240986,
-                0,
-                0,
-                1,
+                0.95290226,
                 0,
                 0,
-                0.9524098,
+                0.99999994,
                 0,
-                0.30482042,
                 0,
-                0.6605983,
-                0.053281426,
-                -4.790028,
-                0.9999999
+                -0.95290226,
+                0,
+                -0.30327722,
+                0,
+                0.24014235,
+                0.2190916,
+                2.409543,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 345,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.633175+09:00",
-        "updated_at": "2025-11-28T17:02:40.633212+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 50,
+        "created_at": "2025-11-14T17:07:38.064447+09:00",
+        "updated_at": "2025-11-14T17:07:38.064456+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -767,48 +710,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.4148535,
-                2.7443354,
+                0.25071335,
+                2.6281672,
                 0
             ],
-            "identifier": "5DF05B99-1E5C-4976-9F88-C204C55F10D1",
+            "identifier": "B67A0780-0701-4D6C-830E-88760F4DE214",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.95240957,
+                -0.3032781,
                 0,
-                0.30482092,
-                0,
-                0,
-                1,
+                0.95290196,
                 0,
                 0,
-                -0.30482095,
+                0.99999994,
                 0,
-                0.95240957,
                 0,
-                0.39204884,
-                0.053281426,
-                -4.6314344,
-                0.9999999
+                -0.952902,
+                0,
+                -0.30327815,
+                0,
+                1.5356479,
+                0.2190916,
+                -1.4412913,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 346,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.638297+09:00",
-        "updated_at": "2025-11-28T17:02:40.638332+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 51,
+        "created_at": "2025-11-14T17:07:38.064549+09:00",
+        "updated_at": "2025-11-14T17:07:38.064558+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -826,48 +768,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.3479428,
-                2.7443354,
+                3.55275,
+                2.6281672,
                 0
             ],
-            "identifier": "DC259800-8591-4D4E-88A2-2528D5A66ADC",
+            "identifier": "CE6B4A83-039B-4BB7-8640-DFD6015CD495",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.9524097,
+                -0.3032774,
                 0,
-                -0.30482092,
-                0,
-                0,
-                1,
+                0.9529021,
                 0,
                 0,
-                0.30482092,
+                0.99999994,
                 0,
-                -0.9524097,
                 0,
-                -0.7747569,
-                0.053281426,
-                -1.0955167,
-                0.9999999
+                -0.95290214,
+                0,
+                -0.3032775,
+                0,
+                1.3577371,
+                0.2190916,
+                0.49781102,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 347,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.643283+09:00",
-        "updated_at": "2025-11-28T17:02:40.643321+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 52,
+        "created_at": "2025-11-14T17:07:38.064648+09:00",
+        "updated_at": "2025-11-14T17:07:38.064656+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -885,48 +826,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.21205653,
-                2.7443354,
+                0.41855434,
+                2.6281672,
                 0
             ],
-            "identifier": "015D8104-0C4B-426F-BE51-5404AFCE100A",
+            "identifier": "961C06D7-D97D-4080-A42F-D7A44D64E054",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.95241016,
+                0.9529025,
                 0,
-                -0.3048193,
-                0,
-                0,
-                1,
+                0.30327684,
                 0,
                 0,
-                0.3048193,
+                0.99999994,
                 0,
-                -0.95241016,
                 0,
-                0.63061047,
-                0.053281426,
-                -5.044169,
-                0.9999999
+                -0.30327687,
+                0,
+                0.9529024,
+                0,
+                1.6970506,
+                0.2190916,
+                -1.2583698,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 348,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.648017+09:00",
-        "updated_at": "2025-11-28T17:02:40.648050+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 53,
+        "created_at": "2025-11-14T17:07:38.064758+09:00",
+        "updated_at": "2025-11-14T17:07:38.064768+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 40,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -944,310 +884,179 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.17838518,
-                2.7443354,
-                0
+                6.8135033,
+                2.6281672,
+                0.04096955
             ],
-            "identifier": "D6AC43DB-884D-4F09-A8CC-12DC3C8766AB",
+            "identifier": "C5952A7D-F6FB-4D05-AA02-CF61F588E30E",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482072,
+                0.95290226,
                 0,
-                -0.9524096,
-                0,
-                0,
-                1,
+                0.3032774,
                 0,
                 0,
-                0.9524096,
+                0.99999994,
                 0,
-                0.30482072,
                 0,
-                -0.6362529,
-                0.053281426,
-                -0.9575386,
-                0.9999999
+                -0.30327737,
+                0,
+                0.95290214,
+                0,
+                -1.6726353,
+                0.2190916,
+                -2.5939348,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 349,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.653792+09:00",
-        "updated_at": "2025-11-28T17:02:40.653826+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 54,
+        "created_at": "2025-11-14T17:07:38.064862+09:00",
+        "updated_at": "2025-11-14T17:07:38.064870+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 25,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
         "spec_master_id": null,
         "element_master_id": null,
-        "specs_id": null,
-        "room_specs_id": null,
-        "object_type": null,
-        "annotation": {
-            "item_type": "wall",
-            "category": {
-                "wall": {}
-            },
-            "completedEdges": [],
-            "confidence": {
-                "high": {}
-            },
-            "dimensions": [
-                6.7885213,
-                2.7443354,
-                0.13890947
-            ],
-            "identifier": "B62B90D2-ACC1-4894-A226-E4CAFA3C03CA",
-            "polygonCorners": [],
-            "story": 0,
-            "transform": [
-                -0.95240957,
-                0,
-                -0.30482078,
-                0,
-                0,
-                1,
-                0,
-                0,
-                0.30482078,
-                0,
-                -0.95240957,
-                0,
-                2.5692866,
-                0.053281426,
-                0.16205001,
-                0.9999999
-            ]
-        },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
-    },
-    {
-        "id": 350,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.658894+09:00",
-        "updated_at": "2025-11-28T17:02:40.658925+09:00",
-        "created_by": 2,
-        "updated_by": 2,
-        "deleted_at": null,
-        "client_id": 2,
-        "project_room_id": 25,
-        "project_drawing2ds_id": null,
-        "type": "existing",
-        "category_spec_master_id": null,
-        "spec_master_id": null,
-        "element_master_id": null,
-        "specs_id": null,
-        "room_specs_id": null,
-        "object_type": null,
-        "annotation": {
-            "item_type": "wall",
-            "category": {
-                "wall": {}
-            },
-            "completedEdges": [],
-            "confidence": {
-                "high": {}
-            },
-            "dimensions": [
-                3.723309,
-                2.7443354,
-                0
-            ],
-            "identifier": "AD5ACA10-5B81-4224-9EEB-070423C9CAD3",
-            "polygonCorners": [],
-            "story": 0,
-            "transform": [
-                0.30482092,
-                0,
-                -0.95240957,
-                0,
-                0,
-                1,
-                0,
-                0,
-                0.95240957,
-                0,
-                0.3048209,
-                0,
-                -0.37297773,
-                0.053281426,
-                -2.9216044,
-                0.9999999
-            ]
-        },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
-    },
-    {
-        "id": 351,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.663541+09:00",
-        "updated_at": "2025-11-28T17:02:40.663577+09:00",
-        "created_by": 2,
-        "updated_by": 2,
-        "deleted_at": null,
-        "client_id": 2,
-        "project_room_id": 26,
-        "project_drawing2ds_id": null,
-        "type": "existing",
-        "category_spec_master_id": null,
-        "spec_master_id": null,
-        "element_master_id": 10006,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
         "annotation": {
             "item_type": "room",
             "referenceOriginTransform": [
-                -0.73999965,
+                -0.6166943,
                 0,
-                0.6726071,
+                -0.78720266,
                 0,
                 0,
                 1,
                 0,
                 0,
-                -0.6726071,
+                0.78720266,
                 0,
-                -0.73999965,
+                -0.6166943,
                 0,
-                4.9675117,
-                -0.42595166,
-                -3.3871012,
-                0.9999999
+                -3.9805722,
+                -0.1889754,
+                -0.034644797,
+                1
             ],
             "sections": [
                 {
                     "center": [
-                        1.7452688,
-                        0.06408808,
-                        3.9484496
+                        -0.20796418,
+                        0.17665815,
+                        -5.4854994
                     ],
-                    "label": "ガレージ",
-                    "roomName": "ガレージ",
-                    "roomNameRoomSelected": "ガレージ1",
-                    "roomid": 10006
+                    "label": "unidentified",
+                    "story": 0
                 }
             ],
             "polygonCorners": [
                 [
-                    3.6419892,
-                    -3.5422928,
-                    -5.9604645e-08
+                    3.6034713,
+                    -3.634099,
+                    0
                 ],
                 [
-                    0.31257486,
-                    -3.5422928,
-                    -5.9604645e-08
+                    -3.1076746,
+                    -3.634098,
+                    0
                 ],
                 [
-                    0.3125739,
-                    -3.126053,
-                    -5.9604645e-08
+                    -3.1076741,
+                    -3.51235,
+                    0
                 ],
                 [
-                    -0.12202549,
-                    -3.126054,
-                    -5.9604645e-08
+                    -3.5818577,
+                    -3.512351,
+                    0
                 ],
                 [
-                    -0.12202549,
-                    -3.3221862,
-                    -5.9604645e-08
+                    -3.5818577,
+                    -0.27463198,
+                    0
                 ],
                 [
-                    -3.3901162,
-                    -3.3221872,
-                    -5.9604645e-08
+                    -3.1547956,
+                    -0.27463245,
+                    0
                 ],
                 [
-                    -3.3901167,
-                    -3.1066701,
-                    -5.9604645e-08
+                    -3.1547952,
+                    0.13478136,
+                    0
                 ],
                 [
-                    -3.5830235,
-                    -3.1066701,
-                    -5.9604645e-08
+                    -3.4054308,
+                    0.13477993,
+                    0
                 ],
                 [
-                    -3.583024,
-                    3.6947374,
-                    -5.9604645e-08
+                    -3.4054298,
+                    3.4533353,
+                    0
                 ],
                 [
-                    3.6419892,
-                    3.6947362,
-                    -5.9604645e-08
+                    -3.2024736,
+                    3.4533358,
+                    0
+                ],
+                [
+                    -3.2024736,
+                    3.6281083,
+                    0
+                ],
+                [
+                    3.6034722,
+                    3.6281068,
+                    0
                 ]
             ],
             "transform": [
-                -0.30482087,
+                -0.9529024,
                 0,
-                0.9524096,
+                -0.30327725,
                 0,
-                0.9524095,
+                -0.30327743,
                 0,
-                0.3048209,
-                0,
-                0,
-                0.99999994,
+                0.9529022,
                 0,
                 0,
-                1.1846998,
-                -1.3176384,
-                3.502429,
-                0.9999999
-            ],
-            "roomScanOrientations": [
-                {
-                    "modelId": "bim_6_62",
-                    "orientation": {
-                        "heading": 218.15597534179688,
-                        "location": {
-                            "accuracy": 11.450052540965354,
-                            "altitude": 16.317402777087416,
-                            "latitude": 10.790212410337807,
-                            "longitude": 106.65193271800348,
-                            "timestamp": 785921159.179074
-                        },
-                        "orientationText": "218° SW",
-                        "timestamp": 785921159.627661
-                    }
-                }
+                1,
+                0,
+                0,
+                -0.34152484,
+                -1.2137728,
+                -6.02071,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 352,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.668808+09:00",
-        "updated_at": "2025-11-28T17:02:40.668840+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 55,
+        "created_at": "2025-11-14T17:07:38.064989+09:00",
+        "updated_at": "2025-11-14T17:07:38.064998+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1265,99 +1074,108 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                7.283981,
-                7.389475,
+                7.2069445,
+                7.2681956,
                 0
             ],
-            "identifier": "AE4839CB-D315-4CFD-9575-3637D33F56C0",
+            "identifier": "B57954A4-2D44-456A-8368-55259F60A86A",
+            "parentIdentifier": null,
             "polygonCorners": [
                 [
-                    3.6419892,
-                    -3.5422928,
-                    -5.9604645e-08
+                    3.6034713,
+                    -3.634099,
+                    0
                 ],
                 [
-                    0.31257486,
-                    -3.5422928,
-                    -5.9604645e-08
+                    -3.1076746,
+                    -3.634098,
+                    0
                 ],
                 [
-                    0.3125739,
-                    -3.126053,
-                    -5.9604645e-08
+                    -3.1076741,
+                    -3.51235,
+                    0
                 ],
                 [
-                    -0.12202549,
-                    -3.126054,
-                    -5.9604645e-08
+                    -3.5818577,
+                    -3.512351,
+                    0
                 ],
                 [
-                    -0.12202549,
-                    -3.3221862,
-                    -5.9604645e-08
+                    -3.5818577,
+                    -0.27463198,
+                    0
                 ],
                 [
-                    -3.3901162,
-                    -3.3221872,
-                    -5.9604645e-08
+                    -3.1547956,
+                    -0.27463245,
+                    0
                 ],
                 [
-                    -3.3901167,
-                    -3.1066701,
-                    -5.9604645e-08
+                    -3.1547952,
+                    0.13478136,
+                    0
                 ],
                 [
-                    -3.5830235,
-                    -3.1066701,
-                    -5.9604645e-08
+                    -3.4054308,
+                    0.13477993,
+                    0
                 ],
                 [
-                    -3.583024,
-                    3.6947374,
-                    -5.9604645e-08
+                    -3.4054298,
+                    3.4533353,
+                    0
                 ],
                 [
-                    3.6419892,
-                    3.6947362,
-                    -5.9604645e-08
+                    -3.2024736,
+                    3.4533358,
+                    0
+                ],
+                [
+                    -3.2024736,
+                    3.6281083,
+                    0
+                ],
+                [
+                    3.6034722,
+                    3.6281068,
+                    0
                 ]
             ],
             "story": 0,
             "transform": [
-                -0.30482087,
+                -0.9529024,
                 0,
-                0.9524096,
+                -0.30327725,
                 0,
-                0.9524095,
+                -0.30327743,
                 0,
-                0.3048209,
-                0,
-                0,
-                0.99999994,
+                0.9529022,
                 0,
                 0,
-                1.1846998,
-                -1.3176384,
-                3.502429,
-                0.9999999
+                1,
+                0,
+                0,
+                -0.34152484,
+                -1.2137728,
+                -6.02071,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 353,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.673864+09:00",
-        "updated_at": "2025-11-28T17:02:40.673897+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 56,
+        "created_at": "2025-11-14T17:07:38.065109+09:00",
+        "updated_at": "2025-11-14T17:07:38.065118+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1375,49 +1193,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                1.0516213,
-                2.1612477,
-                0.13890947
+                1.0247713,
+                2.0196953,
+                0.04096955
             ],
-            "identifier": "461058B4-EA18-42ED-AFF3-50CE6D63FE9F",
-            "parentIdentifier": "0CB971BD-7C84-49FB-8E6E-27ABFF5FCD2E",
+            "identifier": "5AB6F8C7-1A4B-41E9-B91F-4B8C32AB2C01",
+            "parentIdentifier": "EB33299B-DAE2-4F43-9486-78CFC85E07F7",
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.9524097,
+                -0.9529022,
                 0,
-                0.30482066,
+                -0.30327752,
                 0,
                 0,
                 1,
                 0,
                 0,
-                -0.30482066,
+                0.30327752,
                 0,
-                0.9524097,
+                -0.9529022,
                 0,
-                0.28674555,
-                -0.23826237,
-                -0.5684819,
-                0.9999999
+                0.6566906,
+                -0.085144326,
+                -1.852587,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 354,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.678566+09:00",
-        "updated_at": "2025-11-28T17:02:40.678599+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 57,
+        "created_at": "2025-11-14T17:07:38.065211+09:00",
+        "updated_at": "2025-11-14T17:07:38.065220+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1435,49 +1251,47 @@
             "confidence": {
                 "medium": {}
             },
+            "curve": null,
             "dimensions": [
-                2.531982,
-                2.3923035,
+                1.9776534,
+                2.0471294,
                 0
             ],
-            "identifier": "D2324D29-9D7C-4F9C-8DFB-6BCB32A84DB0",
-            "parentIdentifier": "451EA36D-8085-47D8-9363-DB838500FA76",
+            "identifier": "278AF249-1E00-4148-8EE0-490240A5396F",
+            "parentIdentifier": "9E36E493-3BAA-466F-A948-33A14E13033F",
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.3048212,
+                0.3032897,
                 0,
-                0.95240957,
+                -0.95289826,
                 0,
                 0,
                 1,
                 0,
                 0,
-                -0.9524095,
+                0.95289826,
                 0,
-                -0.30482122,
+                0.30328968,
                 0,
-                5.2378254,
-                0.13732165,
-                2.9594884,
-                0.9999999
+                -3.180851,
+                0.2903877,
+                -9.0879755,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 355,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.683992+09:00",
-        "updated_at": "2025-11-28T17:02:40.684026+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 58,
+        "created_at": "2025-11-14T17:07:38.065311+09:00",
+        "updated_at": "2025-11-14T17:07:38.065320+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1495,49 +1309,105 @@
             "confidence": {
                 "medium": {}
             },
+            "curve": null,
             "dimensions": [
-                3.2550938,
-                1.9438665,
+                2.496383,
+                2.193353,
                 0
             ],
-            "identifier": "BC8DAC34-BE54-4AA1-A541-13F3F5DAE2DF",
-            "parentIdentifier": "A50A5419-2C84-414C-8AB3-086EF4C81CED",
+            "identifier": "4A9FB03E-570C-44B4-BB5A-88835B5B7BF6",
+            "parentIdentifier": "9E36E493-3BAA-466F-A948-33A14E13033F",
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482095,
+                0.30328956,
                 0,
-                -0.9524096,
+                -0.9528984,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                0.95289826,
+                0,
+                0.30328953,
+                0,
+                -4.3362074,
+                0.24976999,
+                -5.4579883,
+                1
+            ]
+        },
+        "project": 8,
+        "location": 64
+    },
+    {
+        "id": 59,
+        "created_at": "2025-11-14T17:07:38.065708+09:00",
+        "updated_at": "2025-11-14T17:07:38.065729+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": 54,
+        "project_drawing2ds_id": null,
+        "type": "existing",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "window",
+            "category": {
+                "window": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "medium": {}
+            },
+            "curve": null,
+            "dimensions": [
+                1.0635968,
+                1.2129676,
+                0
+            ],
+            "identifier": "525DE2AF-19B8-4416-BBF5-C53321135E37",
+            "parentIdentifier": "1FD31CB0-02F2-4C36-996E-45A88D1BCFDA",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.9529024,
+                0,
+                0.30327702,
                 0,
                 0,
                 1,
                 0,
                 0,
-                0.9524096,
+                -0.30327702,
                 0,
-                0.30482095,
+                0.9529024,
                 0,
-                -2.7939963,
-                0.43742806,
-                4.312925,
-                0.9999999
+                2.6584597,
+                0.24404508,
+                -8.879629,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 356,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.688449+09:00",
-        "updated_at": "2025-11-28T17:02:40.688556+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 60,
+        "created_at": "2025-11-14T17:07:38.065950+09:00",
+        "updated_at": "2025-11-14T17:07:38.065962+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1555,48 +1425,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                7.2454505,
-                2.7443354,
+                7.303175,
+                2.6281672,
                 0
             ],
-            "identifier": "451EA36D-8085-47D8-9363-DB838500FA76",
+            "identifier": "9E36E493-3BAA-466F-A948-33A14E13033F",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.30482113,
+                0.30328962,
                 0,
-                0.9524096,
-                0,
-                0,
-                1,
+                -0.95289844,
                 0,
                 0,
-                -0.9524095,
+                0.99999994,
                 0,
-                -0.30482107,
                 0,
-                4.69773,
-                0.053281426,
-                4.647009,
-                0.9999999
+                0.9528983,
+                0,
+                0.30328956,
+                0,
+                -3.8114479,
+                0.2190916,
+                -7.106717,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 357,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.693724+09:00",
-        "updated_at": "2025-11-28T17:02:40.693757+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 61,
+        "created_at": "2025-11-14T17:07:38.066060+09:00",
+        "updated_at": "2025-11-14T17:07:38.066070+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1614,48 +1483,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                3.2680912,
-                2.7443354,
+                6.7434874,
+                2.6281672,
                 0
             ],
-            "identifier": "4C4EF505-3B8A-4FF2-82C6-08F28EE65A5F",
+            "identifier": "1FD31CB0-02F2-4C36-996E-45A88D1BCFDA",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.3048206,
+                0.95290214,
                 0,
-                -0.95240974,
-                0,
-                0,
-                1,
+                0.30327734,
                 0,
                 0,
-                0.9524098,
+                0.99999994,
                 0,
-                0.3048206,
                 0,
-                -1.4440961,
-                0.053281426,
-                0.8172579,
-                0.9999999
+                -0.30327737,
+                0,
+                0.95290214,
+                0,
+                0.5089822,
+                0.2190916,
+                -9.563736,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 358,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.701831+09:00",
-        "updated_at": "2025-11-28T17:02:40.701867+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 62,
+        "created_at": "2025-11-14T17:07:38.066169+09:00",
+        "updated_at": "2025-11-14T17:07:38.066178+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1673,48 +1541,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.43459934,
-                2.7443354,
+                3.3185554,
+                2.6281672,
                 0
             ],
-            "identifier": "0C22531D-C762-46F8-B64F-3B61AD1508D4",
+            "identifier": "D40DDEA3-7104-4AC3-A4A4-30A092C6D4BA",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30481914,
+                -0.30327758,
                 0,
-                -0.9524101,
-                0,
-                0,
-                1,
+                0.9529022,
                 0,
                 0,
-                0.9524101,
+                0.99999994,
                 0,
-                0.3048191,
                 0,
-                -1.8216257,
-                0.053281426,
-                2.6402826,
-                0.9999999
+                -0.95290214,
+                0,
+                -0.30327755,
+                0,
+                2.3594198,
+                0.2190916,
+                -3.2783585,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 359,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.709169+09:00",
-        "updated_at": "2025-11-28T17:02:40.709205+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 63,
+        "created_at": "2025-11-14T17:07:38.066292+09:00",
+        "updated_at": "2025-11-14T17:07:38.066302+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1732,48 +1599,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.41623944,
-                2.7443354,
+                0.4094131,
+                2.6281672,
                 0
             ],
-            "identifier": "A5CA5692-1506-4339-8F7C-8685640578DB",
+            "identifier": "BD14B7BB-363B-46BC-84C4-AB5356DF43B5",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.95241064,
+                -0.30327764,
                 0,
-                0.30481786,
-                0,
-                0,
-                1,
+                0.95290214,
                 0,
                 0,
-                -0.30481786,
+                0.99999994,
                 0,
-                0.95241064,
                 0,
-                -2.0860777,
-                0.053281426,
-                2.783802,
-                0.9999999
+                -0.9529022,
+                0,
+                -0.30327767,
+                0,
+                2.707625,
+                0.2190916,
+                -5.123647,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 360,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.714582+09:00",
-        "updated_at": "2025-11-28T17:02:40.714613+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 64,
+        "created_at": "2025-11-14T17:07:38.066396+09:00",
+        "updated_at": "2025-11-14T17:07:38.066405+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1791,48 +1657,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.21551733,
-                2.7443354,
+                0.40425673,
+                2.6281672,
                 0
             ],
-            "identifier": "924E9F33-B5E0-4027-A811-6EB23AA7EAFA",
+            "identifier": "3D7C13FD-84B4-484F-A31F-63C8A2C4BAA1",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.95241046,
+                -0.9529025,
                 0,
-                0.30481845,
-                0,
-                0,
-                1,
+                -0.3032767,
                 0,
                 0,
-                -0.30481845,
+                0.99999994,
                 0,
-                0.9524104,
                 0,
-                -0.8433747,
-                0.053281426,
-                -0.70617604,
-                0.9999999
+                0.30327666,
+                0,
+                -0.95290244,
+                0,
+                2.9623165,
+                0.2190916,
+                -5.257412,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 361,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.719734+09:00",
-        "updated_at": "2025-11-28T17:02:40.719767+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 65,
+        "created_at": "2025-11-14T17:07:38.066496+09:00",
+        "updated_at": "2025-11-14T17:07:38.066505+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1850,48 +1715,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.19613224,
-                2.7443354,
+                0.22782946,
+                2.6281672,
                 0
             ],
-            "identifier": "5AC27FB0-5CBE-4D15-B367-742D6E8A92ED",
+            "identifier": "FFADE17F-161E-42FE-86F1-4F3AB1045CD2",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.95240957,
+                0.95290375,
                 0,
-                -0.3048212,
-                0,
-                0,
-                1,
+                0.30327308,
                 0,
                 0,
-                0.30482116,
+                0.99999994,
                 0,
-                -0.95240957,
                 0,
-                -1.8487873,
-                0.053281426,
-                2.4034314,
-                0.9999999
+                -0.30327305,
+                0,
+                0.9529036,
+                0,
+                2.7540927,
+                0.2190916,
+                -4.8940353,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 362,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.729644+09:00",
-        "updated_at": "2025-11-28T17:02:40.729680+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 66,
+        "created_at": "2025-11-14T17:07:38.066603+09:00",
+        "updated_at": "2025-11-14T17:07:38.066613+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1909,48 +1773,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                0.21334247,
-                2.7443354,
+                0.2029562,
+                2.6281672,
                 0
             ],
-            "identifier": "984F79C4-C28A-4FB7-9CD6-50913EE794D9",
+            "identifier": "135E460D-68F7-404A-A3E6-E481B4D5C61C",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30481985,
+                -0.9529028,
                 0,
-                -0.9524099,
-                0,
-                0,
-                1,
+                -0.30327553,
                 0,
                 0,
-                0.9524099,
+                0.99999994,
                 0,
-                0.30481988,
                 0,
-                -0.7082286,
-                0.053281426,
-                -0.7749238,
-                0.9999999
+                0.30327556,
+                0,
+                -0.95290285,
+                0,
+                1.7594995,
+                0.2190916,
+                -1.7280053,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 363,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.734374+09:00",
-        "updated_at": "2025-11-28T17:02:40.734404+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 67,
+        "created_at": "2025-11-14T17:07:38.066705+09:00",
+        "updated_at": "2025-11-14T17:07:38.066714+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -1968,48 +1831,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                3.3294146,
-                2.7443354,
+                0.21574245,
+                2.6281672,
                 0
             ],
-            "identifier": "A50A5419-2C84-414C-8AB3-086EF4C81CED",
+            "identifier": "589D5842-51CE-41E3-8378-3D1C023887EF",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.30482098,
+                -0.30327776,
                 0,
-                -0.95240957,
-                0,
-                0,
-                1,
+                0.95290214,
                 0,
                 0,
-                0.9524096,
+                0.99999994,
                 0,
-                0.30482098,
                 0,
-                -2.7917309,
-                0.053281426,
-                4.3058467,
-                0.9999999
+                -0.9529021,
+                0,
+                -0.30327776,
+                0,
+                1.630086,
+                0.2190916,
+                -1.6559905,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 364,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.741097+09:00",
-        "updated_at": "2025-11-28T17:02:40.741150+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 68,
+        "created_at": "2025-11-14T17:07:38.066830+09:00",
+        "updated_at": "2025-11-14T17:07:38.066840+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -2027,48 +1889,47 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                7.2370286,
-                2.7443354,
+                3.2377176,
+                2.6281672,
                 0
             ],
-            "identifier": "DDB947D5-5A3A-457A-B278-F3C85C9A8D82",
+            "identifier": "24A8DF51-1E64-4675-902C-2E5E31A32F25",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                -0.95240957,
+                -0.30327734,
                 0,
-                -0.30482087,
-                0,
-                0,
-                1,
+                0.9529023,
                 0,
                 0,
-                0.3048209,
+                0.99999994,
                 0,
-                -0.9524096,
                 0,
-                0.1471386,
-                0.053281426,
-                6.9943285,
-                0.9999999
+                -0.9529022,
+                0,
+                -0.30327734,
+                0,
+                3.6458879,
+                0.2190916,
+                -6.738725,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
     },
     {
-        "id": 365,
-        "points": null,
-        "created_at": "2025-11-28T17:02:40.746548+09:00",
-        "updated_at": "2025-11-28T17:02:40.746579+09:00",
-        "created_by": 2,
-        "updated_by": 2,
+        "id": 69,
+        "created_at": "2025-11-14T17:07:38.066931+09:00",
+        "updated_at": "2025-11-14T17:07:38.066940+09:00",
+        "created_by": null,
+        "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": 26,
+        "project_room_id": 54,
         "project_drawing2ds_id": null,
         "type": "existing",
         "category_spec_master_id": null,
@@ -2086,36 +1947,152 @@
             "confidence": {
                 "high": {}
             },
+            "curve": null,
             "dimensions": [
-                6.7885213,
-                2.7443354,
-                0.13890947
+                0.40425318,
+                2.6281672,
+                0
             ],
-            "identifier": "0CB971BD-7C84-49FB-8E6E-27ABFF5FCD2E",
+            "identifier": "2424800B-A61C-440F-BFE0-5DEBF477D412",
+            "parentIdentifier": null,
             "polygonCorners": [],
             "story": 0,
             "transform": [
-                0.95240957,
+                0.95290256,
                 0,
-                0.30482078,
-                0,
-                0,
-                1,
+                0.30327645,
                 0,
                 0,
-                -0.30482078,
+                0.99999994,
                 0,
-                0.95240957,
                 0,
-                2.5692866,
-                0.053281426,
-                0.16205001,
-                0.9999999
+                -0.30327642,
+                0,
+                0.9529025,
+                0,
+                3.9442453,
+                0.2190916,
+                -8.342641,
+                1
             ]
         },
-        "image_url": null,
-        "points_mm": null,
-        "project": 12,
-        "location": 128
+        "project": 8,
+        "location": 64
+    },
+    {
+        "id": 70,
+        "created_at": "2025-11-14T17:07:38.067041+09:00",
+        "updated_at": "2025-11-14T17:07:38.067050+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": 54,
+        "project_drawing2ds_id": null,
+        "type": "existing",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "curve": null,
+            "dimensions": [
+                0.12174809,
+                2.6281672,
+                0
+            ],
+            "identifier": "0C34B83B-B8D4-4BA8-B571-DEC60DB191D9",
+            "parentIdentifier": null,
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.30328086,
+                0,
+                0.9529011,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                -0.9529012,
+                0,
+                -0.30328092,
+                0,
+                3.7700992,
+                0.2190916,
+                -8.461947,
+                1
+            ]
+        },
+        "project": 8,
+        "location": 64
+    },
+    {
+        "id": 71,
+        "created_at": "2025-11-14T17:07:38.067141+09:00",
+        "updated_at": "2025-11-14T17:07:38.067150+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": 54,
+        "project_drawing2ds_id": null,
+        "type": "existing",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "curve": null,
+            "dimensions": [
+                6.8135033,
+                2.6281672,
+                0.04096955
+            ],
+            "identifier": "EB33299B-DAE2-4F43-9486-78CFC85E07F7",
+            "parentIdentifier": null,
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.95290226,
+                0,
+                -0.3032774,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                0.30327737,
+                0,
+                -0.95290214,
+                0,
+                -1.6726353,
+                0.2190916,
+                -2.5939348,
+                1
+            ]
+        },
+        "project": 8,
+        "location": 64
     }
 ]

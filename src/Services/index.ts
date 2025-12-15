@@ -4,11 +4,11 @@
  */
 
 // DataTypes
-export { Category } from './DataTypes/Category';
-export { StructureKey } from './DataTypes/Category';
+export { Category, StructureKey, DrawMode, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeType, ObjectType } from './DataTypes';
 
 // Interfaces
-export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem} from './Interfaces/Item';
+export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem, RoomNameInfo } from './Interfaces';
+export { ROOM_ID_MAP } from './Interfaces';
 
 // API
 export { ServiceAPI } from './API/ServiceAPI';
