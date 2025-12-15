@@ -31,6 +31,10 @@ import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/Sh
 import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
 import {StairHandler} from '../../../src/Optiframe/Handler/StairHandler';
 import {ObjectHandler} from '../../../src/Optiframe/Handler/ObjectHandler';
+import {EquipmentHandler} from '../../../src/Optiframe/Handler/EquipmentHandler';
+import {ElectricalHandler} from '../../../src/Optiframe/Handler/ElectricalHandler';
+import {VentilationEquipmentHandler} from '../../../src/Optiframe/Handler/VentilationEquipmentHandler';
+import {WindowHandler} from '../../../src/Optiframe/Handler/WindowHandler';
 
 import {ServiceAPI} from '../../../src/Services';
 import { Category } from '../../../src/Services/DataTypes/Category';
@@ -733,7 +737,42 @@ const Page2D = () => {
           currentFloorPlan.addStandaloneWall(rawFacilityData);
           break;
         case Category.EQUIPMENT:
-        case Category.VENTILATION_EQUIPMENT:
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            const equipmentHandler = EquipmentHandler.getInstance();
+            if (!equipmentHandler.isContextReady()) {
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                equipmentHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log(`[✅ FLOW MỚI] EquipmentHandler context initialized`);
+              } else {
+                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
+              }
+            }
+            
+            equipmentHandler.renderAll();
+            console.log(`[✅ FLOW MỚI] EquipmentHandler.renderAll() called`);
+          }
+          break;
         case Category.ELECTRICAL:
           // ✅ ƯU TIÊN: Flow mới với entity
           if (entity) {
@@ -742,42 +781,112 @@ const Page2D = () => {
               center: entity.center
             });
             
-            // Entity đã được add vào StairHandler.entities khi tạo
-            // Chỉ cần add vào floorPlan.entities (không duplicate)
             currentFloorPlan.addEntityFromPayload(
               entity,
               rawFacilityData
             );
             
-            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
-            const stairHandler = StairHandler.getInstance();
-            if (!stairHandler.isContextReady()) {
+            const electricalHandler = ElectricalHandler.getInstance();
+            if (!electricalHandler.isContextReady()) {
               const facilityGroup = viewerRef.current?.getFacilityGroup();
               const mainLayer = viewerRef.current.getMainLayer();
               const eventBus = EventBus.getInstance();
               const scale = viewerRef.current.getScale();
               
               if (facilityGroup && mainLayer) {
-                stairHandler.setRenderingContext(
+                electricalHandler.setRenderingContext(
                   eventBus,
                   scale,
                   facilityGroup,
                   mainLayer
                 );
-                console.log(`[✅ FLOW MỚI] StairHandler context initialized for ${category}`);
+                console.log(`[✅ FLOW MỚI] ElectricalHandler context initialized`);
               } else {
                 console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
               }
             }
             
-            // Render tất cả entities (chỉ render một lần)
-            stairHandler.renderAll();
-            console.log(`[✅ FLOW MỚI] StairHandler.renderAll() called for ${category}`);
+            electricalHandler.renderAll();
+            console.log(`[✅ FLOW MỚI] ElectricalHandler.renderAll() called`);
+          }
+          break;
+        case Category.VENTILATION_EQUIPMENT:
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            const ventilationEquipmentHandler = VentilationEquipmentHandler.getInstance();
+            if (!ventilationEquipmentHandler.isContextReady()) {
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                ventilationEquipmentHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log(`[✅ FLOW MỚI] VentilationEquipmentHandler context initialized`);
+              } else {
+                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
+              }
+            }
+            
+            ventilationEquipmentHandler.renderAll();
+            console.log(`[✅ FLOW MỚI] VentilationEquipmentHandler.renderAll() called`);
+          }
+          break;
+        case Category.WINDOW:
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log('[✅ FLOW MỚI] Adding window entity:', {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            const windowHandler = WindowHandler.getInstance();
+            if (!windowHandler.isContextReady()) {
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                windowHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log('[✅ FLOW MỚI] WindowHandler context initialized');
+              } else {
+                console.warn('[WINDOW] Cannot setup context: missing facilityGroup or mainLayer');
+              }
+            }
+            
+            windowHandler.renderAll();
+            console.log('[✅ FLOW MỚI] WindowHandler.renderAll() called');
           }
           // ⚠️ FALLBACK: Flow cũ với rawFacilityData
           else if (rawFacilityData) {
-            console.log(`[⚠️ FLOW CŨ] Adding ${category} (fallback):`, rawFacilityData);
-            currentFloorPlan.addStair(rawFacilityData);
+            console.log('[⚠️ FLOW CŨ] Adding window (fallback):', rawFacilityData);
+            currentFloorPlan.addOpening(rawFacilityData);
             // Reload and render (flow cũ)
             const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
             viewerRef.current?.loadData(
@@ -785,11 +894,6 @@ const Page2D = () => {
             );
             viewerRef.current?.render(true);
           }
-          break;
-        case Category.WINDOW:
-          console.log('[FACILITY] Adding window:', rawFacilityData);
-          // Windows are handled as openings
-          currentFloorPlan.addOpening(rawFacilityData);
           break;
         case Category.SHAPE:
           console.log('[FACILITY] Adding shape:', rawFacilityData);

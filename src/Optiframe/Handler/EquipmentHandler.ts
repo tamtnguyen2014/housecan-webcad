@@ -1,0 +1,211 @@
+// src/Optiframe/Handler/EquipmentHandler.ts
+import { FacilityHandler } from './FacilityHandler';
+import { RoomHandler } from './RoomHandler';
+import { EquipmentEntity, FacilityEntity } from '../Entity';
+import Konva from 'konva';
+import * as THREE from 'three';
+import { EquipmentItem } from '../../Services';
+import { Point2D } from '../Utils';
+
+/**
+ * Handler cho EquipmentEntity
+ * Xử lý tạo EquipmentEntity từ các nguồn khác nhau VÀ render lên Konva
+ * Singleton pattern - chỉ có 1 instance duy nhất
+ */
+export class EquipmentHandler extends FacilityHandler {
+  private static instance: EquipmentHandler | null = null;
+
+  private constructor() {
+    super();
+  }
+
+  // ============================================================================
+  // Singleton & Instance Management
+  // ============================================================================
+
+  /**
+   * Get singleton instance của EquipmentHandler
+   * @returns EquipmentHandler instance
+   */
+  static getInstance(): EquipmentHandler {
+    if (!EquipmentHandler.instance) {
+      EquipmentHandler.instance = new EquipmentHandler();
+    }
+    return EquipmentHandler.instance;
+  }
+
+  /**
+   * Reset singleton instance (chủ yếu dùng cho testing)
+   */
+  static resetInstance(): void {
+    if (EquipmentHandler.instance) {
+      EquipmentHandler.instance.clear();
+      EquipmentHandler.instance = null;
+    }
+  }
+
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
+
+  createEntity(): EquipmentEntity {
+    const equipmentEntity = new EquipmentEntity();
+    this.addEntity(equipmentEntity);
+    return equipmentEntity;
+  }
+
+  getEntity(identifier: string): EquipmentEntity | null {
+    return this.entities.getByIdentifier(identifier) as EquipmentEntity | null;
+  }
+
+  createFromJson(rawData: any, rotation: number): EquipmentEntity {
+    const equipmentEntity = new EquipmentEntity();
+    equipmentEntity.setEntityByItem(rawData);
+    return equipmentEntity;
+  }
+
+  createFromPosition(position: Point2D, item: EquipmentItem): EquipmentEntity {
+    const equipmentEntity = new EquipmentEntity();
+    equipmentEntity.setEntityByItem(item as EquipmentItem);
+    equipmentEntity.setPosition(position);
+    this.addEntity(equipmentEntity);
+    return equipmentEntity;
+  }
+  
+  createFromItem(item: EquipmentItem): EquipmentEntity {
+    const equipmentEntity = new EquipmentEntity();
+    equipmentEntity.setEntityByItem(item as EquipmentItem);
+    return equipmentEntity;
+  }
+
+  // ============================================================================
+  // Override Setup Event Handlers to Pass Specific Entity Type
+  // ============================================================================
+
+  /**
+   * Override setupFacilityEventHandlers để truyền EquipmentEntity cụ thể
+   */
+  protected setupFacilityEventHandlers(
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity
+  ): void {
+    const equipmentEntity = facility as EquipmentEntity;
+    
+    // Remove existing handlers to avoid duplicates
+    facilityGroup.off('click');
+    facilityGroup.off('dragstart');
+    facilityGroup.off('dragmove');
+    facilityGroup.off('dragend');
+    facilityGroup.off('contextmenu');
+
+    // Attach click handler to group
+    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleClick(e, equipmentEntity);
+    });
+
+    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragStart(e, equipmentEntity);
+    });
+
+    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragMove(e, equipmentEntity);
+      this.detectEntityContainment(facilityGroup, equipmentEntity);
+    });
+
+    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+      this.handleDragEnd(e, equipmentEntity);
+      this.detectEntityContainment(facilityGroup, equipmentEntity);
+    });
+
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+      this.handleContextMenu(e, equipmentEntity);
+    });
+  }
+
+  // ============================================================================
+  // Abstract Methods Implementation
+  // ============================================================================
+
+  /**
+   * Handle context menu
+   */
+  protected handleContextMenu(
+    e: Konva.KonvaEventObject<PointerEvent>,
+    facility: FacilityEntity
+  ): void {
+    const equipmentEntity = facility as EquipmentEntity;
+    e.evt.preventDefault();
+    e.cancelBubble = true;
+
+    const stage = this.konvaGroup?.getStage();
+    if (!stage) return;
+
+    const containerRect = stage.container().getBoundingClientRect();
+    const mousePos = {
+      x: e.evt.clientX - containerRect.left,
+      y: e.evt.clientY - containerRect.top,
+    };
+
+    this.eventBus?.emit('equipment-context-menu', {
+      equipmentId: equipmentEntity.identifier || equipmentEntity.id,
+      equipmentData: this.convertEntityToRawData(equipmentEntity),
+      top: mousePos.y,
+      left: mousePos.x,
+    });
+  }
+
+  /**
+   * Emit selected event
+   */
+  protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    this.eventBus?.emit('equipment-selected', {
+      equipmentId: identifier,
+      equipmentData: facilityData,
+    });
+  }
+
+  /**
+   * Emit deselected event
+   */
+  protected emitDeselectedEvent(identifier: string | null): void {
+    this.eventBus?.emit('equipment-deselected', {
+      equipmentId: identifier,
+    });
+  }
+
+  /**
+   * Emit moved event
+   */
+  protected emitMovedEvent(
+    facilityId: string,
+    x: number,
+    y: number,
+    rotation: number,
+    facility: FacilityEntity,
+    roomId: string | null
+  ): void {
+    const equipmentEntity = facility as EquipmentEntity;
+    this.eventBus?.emit('equipment-moved', {
+      id: facilityId,
+      x,
+      y,
+      rotation,
+      equipment: this.convertEntityToRawData(equipmentEntity),
+      roomId: roomId || null,
+    });
+  }
+
+  /**
+   * Emit resized event
+   */
+  protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
+    const equipmentEntity = facility as EquipmentEntity;
+    const equipmentData = this.convertEntityToRawData(equipmentEntity);
+    
+    this.eventBus?.emit('equipment-resized', {
+      id: facilityId,
+      equipment: equipmentData,
+    });
+  }
+}
+

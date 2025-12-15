@@ -1,5 +1,6 @@
 // src/Optiframe/Handler/FittingHandler.ts
 import { FacilityHandler } from './FacilityHandler';
+import { RoomHandler } from './RoomHandler';
 import { FittingEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
@@ -351,7 +352,6 @@ export class FittingHandler extends FacilityHandler {
 
     // Detect containment và update parentIdentifier
     const position = { x: newGroupX, y: newGroupY };
-    const { RoomHandler } = require('./RoomHandler');
     const roomHandler = RoomHandler.getInstance();
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;

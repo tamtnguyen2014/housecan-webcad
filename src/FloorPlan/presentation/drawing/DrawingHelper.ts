@@ -23,6 +23,10 @@ import {
   FacilityItem,
   FittingItem,
   StairItem,
+  EquipmentItem,
+  ElectricalItem,
+  VentilationItem,
+  WindowItem,
 } from '../../../Services';
 import { FacilityType } from '../../types/FacilityType';
 import {
@@ -52,8 +56,14 @@ import { DragConfig } from './DragDrawingHelper';
 import { PointConfig } from './PointDrawingHelper';
 import { DrawMode } from '../helpers/RoomDrawHelper';
 import { MetaData } from '../../types/Data';
-import { FittingHandler } from '../../../Optiframe/Handler';
-import { StairHandler } from '../../../Optiframe/Handler';
+import {
+  FittingHandler,
+  StairHandler,
+  EquipmentHandler,
+  ElectricalHandler,
+  VentilationEquipmentHandler,
+  WindowHandler,
+} from '../../../Optiframe/Handler';
 import { BaseEntity } from '../../../Optiframe/Entity';
 
 export const DOOR_DIMENSIONS = {
@@ -1107,21 +1117,32 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           );
           break;
         case Category.EQUIPMENT:
-        case Category.VENTILATION_EQUIPMENT:
-        case Category.ELECTRICAL:
-          // Treat equipment similar to stair (as standalone furniture)
-          let equipmentHandler = StairHandler.getInstance();
+          const equipmentHandler = EquipmentHandler.getInstance();
           entity = equipmentHandler.createFromPosition(
             position2D,
-            facilityItem as StairItem
+            facilityItem as EquipmentItem
+          );
+          break;
+        case Category.ELECTRICAL:
+          const electricalHandler = ElectricalHandler.getInstance();
+          entity = electricalHandler.createFromPosition(
+            position2D,
+            facilityItem as ElectricalItem
+          );
+          break;
+        case Category.VENTILATION_EQUIPMENT:
+          const ventilationEquipmentHandler =
+            VentilationEquipmentHandler.getInstance();
+          entity = ventilationEquipmentHandler.createFromPosition(
+            position2D,
+            facilityItem as VentilationItem
           );
           break;
         case Category.WINDOW:
-          // Treat window similar to fitting (as opening)
-          let windowHandler = FittingHandler.getInstance();
+          const windowHandler = WindowHandler.getInstance();
           entity = windowHandler.createFromPosition(
             position2D,
-            facilityItem as FittingItem
+            facilityItem as WindowItem
           );
           break;
         default:
