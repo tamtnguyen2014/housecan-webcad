@@ -5,7 +5,7 @@ import { Point2D, MathUtils } from '../Utils';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { BaseItem, FacilityItem } from '../../Services';
-import { RoomHandler } from './RoomHandler';
+
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
@@ -632,11 +632,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     try {
       // Lazy import với try-catch để tránh lỗi HMR
       // Dynamic require để tránh circular dependency tại compile time
-      if (!RoomHandler || !RoomHandler.getInstance()) {
+      const RoomHandlerModule = require('./RoomHandler');
+      if (!RoomHandlerModule || !RoomHandlerModule.RoomHandler) {
         return null;
       }
       
-      const roomHandler = RoomHandler.getInstance();
+      const roomHandler = RoomHandlerModule.RoomHandler.getInstance();
       
       if (roomHandler && typeof roomHandler.findRoomContainingPoint === 'function') {
         // Cache instance để tránh require lại

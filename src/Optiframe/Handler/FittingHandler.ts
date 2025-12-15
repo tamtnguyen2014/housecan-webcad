@@ -5,8 +5,6 @@ import Konva from 'konva';
 import * as THREE from 'three';
 import { FittingItem } from '../../Services';
 import { Point2D } from '../Utils';
-import { RoomHandler } from './RoomHandler';
-
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -353,6 +351,7 @@ export class FittingHandler extends FacilityHandler {
 
     // Detect containment và update parentIdentifier
     const position = { x: newGroupX, y: newGroupY };
+    const { RoomHandler } = require('./RoomHandler');
     const roomHandler = RoomHandler.getInstance();
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;

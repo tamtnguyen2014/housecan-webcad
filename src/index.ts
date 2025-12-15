@@ -18,19 +18,3 @@ export type {
   EventOptions,
   EmitOptions,
 } from './FloorPlan/core/EventBus';
-export type { StairType } from './FloorPlan/types';
-export type { EquipmentType } from './FloorPlan/types';
-export type { FittingType } from './FloorPlan/types';
-export type { RoomType } from './FloorPlan/types';
-export type { StructureType } from './FloorPlan/types';
-export type { FacilityType } from './FloorPlan/types';
-export type { FurnitureData, NewFormatItem } from './FloorPlan/types/Data';
-export type { ShapeType as FloorPlanShapeType } from './FloorPlan/types/ShapeData';
-export * from './Optiframe/Utils';
-export * from './Optiframe/Entity';
-export * from './Optiframe/Handler';
-export * from './Optiframe/Interfaces';
-export * from './Optiframe/Properties';
-export * from './Optiframe/Properties/IRemove';
-export * from './Optiframe/Types';
-export * from './Services';
