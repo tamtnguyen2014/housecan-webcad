@@ -27,6 +27,7 @@ export {
   isObjectType,
   initMetaData,
 } from './DrawingUtils';
+export { getLocalImageUrl, getCloudImageUrl } from './ImageUrlMapper';
 export type {
   SVGViewBoxData,
   SVGRectData,

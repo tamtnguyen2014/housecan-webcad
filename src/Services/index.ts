@@ -13,6 +13,6 @@ export { ROOM_ID_MAP } from './Interfaces';
 // API
 export { ServiceAPI } from './API/ServiceAPI';
 
-// Utils
-export { getLocalImageUrl } from './ImageUrlMapper';
+// Utils - Re-export from Optiframe/Utils for backward compatibility
+export { getLocalImageUrl, getCloudImageUrl } from '../Optiframe/Utils/ImageUrlMapper';
 
