@@ -1385,7 +1385,11 @@ export function createGroup(options: {
 
     // Nếu không có imagePath, lấy từ menu (với fallback về cloud URL nếu có)
     if (!options.imagePath && id) {
-      const menuImagePath = getLocalImageUrl(id, Category.WINDOW, options.imagePath);
+      const menuImagePath = getLocalImageUrl(
+        id,
+        Category.WINDOW,
+        options.imagePath
+      );
       if (menuImagePath) {
         options.imagePath = menuImagePath;
         console.log(

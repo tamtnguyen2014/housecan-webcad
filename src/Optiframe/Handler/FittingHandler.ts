@@ -1,6 +1,5 @@
 // src/Optiframe/Handler/FittingHandler.ts
 import { FacilityHandler } from './FacilityHandler';
-import { RoomHandler } from './RoomHandler';
 import { FittingEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
