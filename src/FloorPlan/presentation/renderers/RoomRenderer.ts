@@ -1343,14 +1343,14 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
           konvaGroup.name()
         );
 
-        // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh) + rotation handle
+        // Đảm bảo transformer hiển thị 8 resize handles (4 góc + 4 cạnh) - không có rotation handle
         this.transformer = new Konva.Transformer({
           nodes: [konvaGroup],
           keepRatio: false,
           borderDash: [3, 3],
           borderStroke: '#00D9FF', // Màu xanh cho border
           borderStrokeWidth: 2,
-          rotateEnabled: true, // Bật rotation để hiển thị rotation handle (đuôi xoay)
+          rotateEnabled: false, // Tắt rotation cho room (transform vẫn có thể quay được nhưng không có UI)
           centeredScaling: true, // Scale từ tâm để giữ nguyên vị trí center
           resizeEnabled: true, // Đảm bảo resize được bật
           // Đảm bảo hiển thị đủ 8 handles: 4 góc + 4 cạnh

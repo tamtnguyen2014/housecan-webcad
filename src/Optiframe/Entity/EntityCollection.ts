@@ -1,5 +1,4 @@
-import { IEntity } from "../Interfaces/IEntity";
-import { IEntityCollection } from "../Interfaces/IEntityCollection";
+import { IEntity, IEntityCollection } from "../Interfaces";
 import { Category } from "../../Services";
 import { BaseEntity } from "./BaseEntity";
 export class EntityCollection<T extends IEntity> implements IEntityCollection<T> {

@@ -1,10 +1,9 @@
 import { BaseEntity } from "./BaseEntity";
 import { StructureItem, StructureKey } from "../../Services";
-import { IWall } from "../Interfaces/IWall";
-import { IEntity } from "../Interfaces/IEntity";
-import { WallType } from "../Types/WallTypes";
-import { MathUtils, Point2D } from "../Utils/MathUtils";
-import { IGroupEntity } from "../Properties/IGroupEntity";
+import { IWall, IEntity } from "../Interfaces";
+import { WallType } from "../Types";
+import { MathUtils, Point2D } from "../Utils";
+import { IGroupEntity } from "../Properties";
 import Konva from "konva";
 import * as THREE from 'three';
 
@@ -75,30 +74,33 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
           points: [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y],
           stroke: WALL_COLOR,
           strokeWidth: this.thickness / this.scale,
-          lineCap: 'round',
-          lineJoin: 'round',
+          lineCap: 'square',
+          lineJoin: 'miter',
           listening: true,
           name: `${this.identifier}_wall_line`
         })
         this.group.add(wallLine)
         
-        // Add 2 nodes at ends
-        const startNode = new Konva.Circle({
-          x: this.startPoint.x,
-          y: this.startPoint.y,
-          radius: this.nodeRadius/this.scale,
-          fill: WALL_NODE_COLOR,
+        // Add 2 nodes at ends (hình vuông)
+        const nodeSize = (this.nodeRadius * 2) / this.scale;
+        const startNode = new Konva.Rect({
+          x: this.startPoint.x - nodeSize / 2,
+          y: this.startPoint.y - nodeSize / 2,
+          width: nodeSize,
+          height: nodeSize,
+          fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1/this.scale,
           listening: true,
           name: `${this.identifier}_wall_node_start`,
           draggable: true
         })
-        const endNode = new Konva.Circle({
-          x: this.endPoint.x,
-          y: this.endPoint.y,
-          radius: this.nodeRadius/this.scale,
-          fill: WALL_NODE_COLOR,
+        const endNode = new Konva.Rect({
+          x: this.endPoint.x - nodeSize / 2,
+          y: this.endPoint.y - nodeSize / 2,
+          width: nodeSize,
+          height: nodeSize,
+          fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1/this.scale,
           listening: true,

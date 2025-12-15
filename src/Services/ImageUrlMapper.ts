@@ -3,7 +3,7 @@
  * Maps item IDs to local image URLs from LeftSidebarData
  */
 
-import { Category } from './DataTypes/Category';
+import { Category } from './DataTypes';
 
 /**
  * Mapping từ id và category sang local URL
