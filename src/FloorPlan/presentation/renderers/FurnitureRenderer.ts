@@ -420,7 +420,7 @@ export class FurnitureRenderer {
     group.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
       this.handleDragEnd(e, furnitureData)
     );
-    group.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+    group.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleContextMenu(e, furnitureData)
     );
 
@@ -1703,7 +1703,7 @@ export class FurnitureRenderer {
    * Handle context menu event - similar to OpeningRenderer
    */
   private handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     furnitureData: FurnitureData
   ): void {
     e.evt.preventDefault();
