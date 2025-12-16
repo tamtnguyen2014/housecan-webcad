@@ -28,6 +28,8 @@ export {
   initMetaData,
 } from './DrawingUtils';
 export { getLocalImageUrl, getCloudImageUrl } from './ImageUrlMapper';
+export { ROOM_ID_MAP } from './RoomIdMap';
+export type { RoomNameInfo } from './RoomIdMap';
 export type {
   SVGViewBoxData,
   SVGRectData,

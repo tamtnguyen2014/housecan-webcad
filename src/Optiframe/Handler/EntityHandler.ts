@@ -114,14 +114,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Render tất cả entities
    */
   renderAll(entities?: TEntity[]): void {
+    console.log(`[EntityHandler.renderAll] START - Handler: ${this.constructor.name}`);
     if (!this.isContextReady()) {
       console.warn(`[EntityHandler] Cannot render: context not ready`);
       return;
     }
 
     const entitiesToRender = entities || this.entities.items;
+    console.log(`[EntityHandler.renderAll] Entities to render: ${entitiesToRender.length}`);
     entitiesToRender.forEach((entity: TEntity) => {
       if (this.validate(entity)) {
+        console.log(`[EntityHandler.renderAll] Rendering entity: ${entity.identifier}`);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);

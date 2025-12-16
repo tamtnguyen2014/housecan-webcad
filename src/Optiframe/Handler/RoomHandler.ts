@@ -157,8 +157,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   render(entity: RoomEntity): void {
+    console.log(`[RoomHandler.render] START - Room: ${entity.identifier}, scale: ${this.scale}`);
     // Gọi entity.render() với drawWalls = true để đảm bảo walls được vẽ
     const entityGroup = entity.render(this.scale, true);
+    console.log(`[RoomHandler.render] END - Room: ${entity.identifier}, entityGroup: ${entityGroup ? 'created' : 'null'}`);
     
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();

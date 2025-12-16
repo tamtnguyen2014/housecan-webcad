@@ -1,4 +1,5 @@
-import { Category, RoomItem, StructureKey, ROOM_ID_MAP } from '../../Services';
+import { Category, RoomItem, StructureKey } from '../../Services';
+import { ROOM_ID_MAP } from '../Utils/RoomIdMap';
 import { BaseEntity, EntityCollection, WallEntity, WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './';
 import { IRoom, IEntityCollection, IEntity } from '../Interfaces';
 import { Point2D, MathUtils } from '../Utils';
@@ -90,19 +91,20 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }else{
       this.id = item.project_room_id || 0;
       this.isScanData = true;
-
+      console.log('item.element_master_id: ', item.element_master_id);
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
         this.name = roomInfo.name_en || roomInfo.name_ja;
       } else {
         this.name = item.annotation.sections?.[0]?.label || 'Room';
+        // Fallback về màu mặc định nếu không tìm thấy trong ROOM_ID_MAP
+        this.wallColor = ViewerConfig.COLORS.WALL;
+        this.backgroundColor = '';
       }
 
       this.category = Category.ROOM;
       this.imagePath = ''; 
 
-      this.wallColor = this.wallColor || ViewerConfig.COLORS.WALL; 
-      this.backgroundColor = ''; 
       this.entities = new EntityCollection<IEntity>();
       this.status = 'active';
 
@@ -317,8 +319,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * @returns Konva.Group chứa room shapes
    */
   render(scale: number, drawWalls: boolean = true): Konva.Group | null {
+    console.log(`[RoomEntity.render] START - Room: ${this.identifier}, scale: ${scale}, drawWalls: ${drawWalls}`);
     this.scale = scale;
     this.createGroup(scale, drawWalls);      
+    console.log(`[RoomEntity.render] END - Room: ${this.identifier}, group: ${this.group ? 'created' : 'null'}`);
     return this.group;
   }
 
@@ -328,6 +332,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * @param drawWalls - Có vẽ tường hay không (mặc định: true)
    */
   createGroup(scale: number, drawWalls?: boolean): void {
+    console.log(`[RoomEntity.createGroup] START - Room: ${this.identifier}, scale: ${scale}, drawWalls: ${drawWalls}, wallEntities count: ${this.wallEntities.length}`);
     // Trích xuất dữ liệu transform
     const REDUCED_OPACITY = 0.3;
     const transformPoints = MathUtils.applyTransform(
@@ -389,8 +394,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.group?.add(roomShape);
     // Chỉ vẽ tường nếu drawWalls = true
     if (drawWalls) {
+      console.log(`[RoomEntity.createGroup] drawWalls=true, calling drawWalls(), wallEntities count: ${this.wallEntities.length}`);
       // buildNodes() sẽ được gọi trong drawWalls() và nodes sẽ được add vào group
       this.drawWalls();
+    } else {
+      console.log(`[RoomEntity.createGroup] drawWalls=false, skipping drawWalls()`);
     }
 
     // Luôn tính center từ transformPoints (world coordinates sau khi apply transform)
@@ -541,20 +549,29 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   private drawWalls(): void {
+    console.log(`[RoomEntity.drawWalls] START - Room: ${this.identifier}`);
     const walls = this.wallEntities;
     
-    console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}`);
+    console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}, this.scale: ${this.scale}`);
+    
+    if (walls.length === 0) {
+      console.warn(`[RoomEntity.drawWalls] No walls to draw for room: ${this.identifier}`);
+      return;
+    }
     
     let wallLines: Konva.Line[]=[];
-    walls.forEach((wall) => {
+    walls.forEach((wall, index) => {
+      console.log(`[RoomEntity.drawWalls] Processing wall ${index}: thickness=${wall.thickness}, scale=${wall.scale || 'undefined'}`);
       const startPoint = wall.startPoint;
       const endPoint = wall.endPoint;
 
       // Tính wall thickness dựa trên scale
       // Vì strokeScaleEnabled mặc định = true, Konva sẽ tự động scale stroke theo stage zoom
       // Nên chỉ cần tính base thickness, không cần cập nhật khi zoom
-      const wallThickness = wall.thickness / this.scale;
-      
+      // Sử dụng wall.scale thay vì this.scale để đảm bảo thickness đúng cho cả wall từ JSON và wall vẽ mới
+      const wallScale = wall.scale || this.scale;
+      const wallThickness = wall.thickness / wallScale;
+      console.log('wallThickness: ', wallThickness);
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y], 
         stroke: this.wallColor,
@@ -829,9 +846,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const wallEntity = new WallEntity();
       wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
-      wallEntity.thickness = wall.annotation.dimensions ? 2*wall.annotation.dimensions[1] : 0;
+      // Sử dụng wall thickness của room vẽ mới (WALL_THICKNESS) thay vì tính từ dimensions
+      wallEntity.thickness = WALL_THICKNESS;
       wallEntity.height= wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
-      wallEntity.color = WALL_COLOR;
+      // Sử dụng wallColor từ room (đã được set từ ROOM_ID_MAP dựa trên element_master_id)
+      wallEntity.color = this.wallColor || WALL_COLOR;
       wallEntity.scale = this.scale;
       
       wallEntity.parentIdentifier = this.identifier;
