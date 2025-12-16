@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
-import { RoomData } from '../../../src/FloorPlan/types';
+import Konva from 'konva';
 import {
   Copy,
   BringToFront,
@@ -14,23 +14,23 @@ import {
   ZoomOut,
   Undo,
   Redo,
-  Bold,
-  Italic,
-  Type,
-  Minus,
-  Plus,
+  Layers,
 } from 'lucide-react';
 import { FloorPlanViewer, DrawMode, FloorPlan, Room, EventBus, CreatedRoomPayload } from '../../../src';
 import * as THREE from 'three';
 import { RoomHandler } from '../../../src/Optiframe/Handler/RoomHandler';
+import { FacilityHandler } from '../../../src/Optiframe/Handler/FacilityHandler';
 import { StairType } from '../../../src/FloorPlan/types/StairType';
 import { EquipmentType, FittingType } from '../../../src/FloorPlan/types';
 
 // Add 09/11/2025
-import { FurnitureData } from '../../../src/FloorPlan/types/Data';
+import { FurnitureData, NewFormatItem } from '../../../src/FloorPlan/types/Data';
+import { v4 as uuidv4 } from 'uuid';
 // End of Add 09/11/2025
 import { ShapeType as FloorPlanShapeType } from '../../../src/FloorPlan/types/ShapeData';
-
+import {FittingHandler} from '../../../src/Optiframe/Handler/FittingHandler';
+import {StairHandler} from '../../../src/Optiframe/Handler/StairHandler';
+import {ObjectHandler} from '../../../src/Optiframe/Handler/ObjectHandler';
 
 import {ServiceAPI} from '../../../src/Services';
 import { Category } from '../../../src/Services/DataTypes/Category';
@@ -60,6 +60,9 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
+import { RoomEntity } from '../../../src/Optiframe/Entity/RoomEntity';
+import { convertEntityToJson } from '../../../src/Optiframe/Utils/TypeUtils';
+import { removeService } from '../../../src/Optiframe/Properties/IRemove';
 
 
 const Page2D = () => {
@@ -72,6 +75,8 @@ const Page2D = () => {
   // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
+  const [roomClusterMode, setRoomClusterMode] = useState<boolean>(false);
+  const roomClusterModeRef = useRef<boolean>(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
 
@@ -83,6 +88,7 @@ const Page2D = () => {
     y: 0,
     roomId: null,
   });
+  const [selectedRoomsForMerge, setSelectedRoomsForMerge] = useState<string[]>([]);
   // [ADD] Context menu state for Door right-click
   const [doorCtxMenu, setDoorCtxMenu] = useState<{ visible: boolean; x: number; y: number; doorId: string | null }>({
     visible: false,
@@ -104,6 +110,12 @@ const Page2D = () => {
     y: 0,
     equipmentId: null,
     equipmentType: null,
+  });
+
+  // [ADD] Modal state for merge error
+  const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
+    visible: false,
+    message: '',
   });
 
     // Sidebar data state - initialized with default data
@@ -203,6 +215,39 @@ const Page2D = () => {
         viewerRef.current.setGridUnit(module);
       }
     };
+
+    // Listen for merge selected rooms request from Header
+    const handleMergeSelectedRoomsRequested = () => {
+      console.log('[Page2D] Merge selected rooms requested from Header');
+      if (viewerRef.current) {
+        const mergedRoom = viewerRef.current.mergeSelectedRooms();
+        if (mergedRoom) {
+          console.log('[Page2D] Selected rooms merged successfully');
+          // Update viewer sau khi merge
+          const currentFloorPlan = floorPlanRef.current;
+          if (currentFloorPlan) {
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
+        } else {
+          console.warn('[Page2D] Failed to merge selected rooms (need at least 2 rooms selected)');
+        }
+      } else {
+        console.warn('[Page2D] viewerRef.current is null, cannot merge rooms');
+      }
+    };
+
+    // Listen for merge failed event
+    const handleRoomMergeFailed = (payload: { reason: string; message: string; timestamp: number }) => {
+      console.log('[Page2D] Room merge failed:', payload);
+      setMergeErrorModal({
+        visible: true,
+        message: payload.message || 'Các phòng không thể được nối lại. Vui lòng kiểm tra phòng bạn đã chọn.',
+      });
+    };
     
     const handleRoomSelected = (selectedRoomIds: string[]) => {
       const roomId = selectedRoomIds.length > 0 ? selectedRoomIds[0] : null;
@@ -216,18 +261,28 @@ const Page2D = () => {
       roomId: string; 
       roomName: string;
       roomsRemaining: number;
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       console.log("this is room deleted:",event)
       setSelectedRoomId(null);
     };
-    
+    //  originalRoomId: roomEntity.identifier,
+    //   originalRoomName: roomEntity.name,
+    //   newRoomId: duplicatedRoomEntity.identifier,
+    //   newRoomName: duplicatedRoomEntity.name,
+    //   offset: { x: 0, y: 0, z: 0 }, 
+    //   timestamp: Date.now(),
+    //   roomData: convertEntityToJson(duplicatedRoomEntity),
     const handleRoomDuplicated = (event: { 
       originalRoomId: string;
+      originalRoomName: string;
       newRoomId: string;
       newRoomName: string;
-      roomData: RoomData;
+      offset: { x: number, y: number, z: number }, 
+      timestamp: number,
+      roomData: NewFormatItem;
     }) => {
+      
       setSelectedRoomId(event.newRoomId);
     };
     
@@ -235,17 +290,17 @@ const Page2D = () => {
       roomId: string;
       roomName: string;
       action: string;
-      roomData: RoomData;
+      roomData: NewFormatItem;
     }) => {
       console.log('Room order changed:', event);
     };
     
-    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: RoomData }>) => {
-      
+    const handleRoomsDragged = (payload: Array<{ roomId: string; delta: { x: number; y: number };roomData: NewFormatItem }>) => {
+      console.log("rooms drag payload:",payload)
       payload.forEach(({ roomId, delta, roomData }) => {
-        const room = floorPlanRef.current.getRoomById(roomId);
-        if (room && room.floors.length > 0) {
-          const transform = room.floors[0].transform;
+        const room = floorPlanRef.current.getEntityByIdentifier(roomId) as RoomEntity;
+        if (room) {
+          const transform = room.transform;
           const currentTransform = transform.toArray();
           currentTransform[12] += delta.x;
           currentTransform[14] -= delta.y;
@@ -253,52 +308,19 @@ const Page2D = () => {
         }
       });
     };
-    
+    const handleRoomDragged = (payload: {roomData: NewFormatItem,wallsData: NewFormatItem[] }) => {
+
+      console.log("room dragged")
+    };
     const handleRoomResized = (payload: { 
       roomId: string; 
       newPolygon: { x: number; y: number }[];
       newCenter: { x: number; y: number };
       newTransform: number[];
-      roomData: RoomData;
+      roomData: NewFormatItem;
+      wallsData: NewFormatItem[];
     }) => {
-      // Ngăn chặn xử lý nhiều lần cho cùng một room
-      if (resizingRooms.current.has(payload.roomId)) {
-        console.log('[ROOM RESIZE] Room is already being processed, skipping:', payload.roomId);
-        return;
-      }
-      
-      resizingRooms.current.add(payload.roomId);
-      console.log('[ROOM RESIZE] Room resized:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan) {
-        resizingRooms.current.delete(payload.roomId);
-        return;
-      }
-      
-      // Cập nhật geometry trong FloorPlan model
-      // Chỉ update nếu room chưa được update (tránh gọi nhiều lần)
-      try {
-        const updated = currentFloorPlan.updateRoomGeometry(
-          payload.roomId,
-          payload.newPolygon,
-          payload.newCenter,
-          payload.newTransform
-        );
-        
-        if (updated) {
-          console.log('[ROOM RESIZE] FloorPlan model updated successfully, no reload');
-          // Không reload, chỉ cập nhật model để dữ liệu được lưu đúng
-          // Room đã được cập nhật trực tiếp trong RoomRenderer/RoomHandler
-        } else {
-          console.warn('[ROOM RESIZE] Failed to update FloorPlan model');
-        }
-      } catch (error) {
-        console.error('[ROOM RESIZE] Error updating FloorPlan model:', error);
-      } finally {
-        // Remove khỏi set sau khi xử lý xong (ngay lập tức, không cần setTimeout)
-        resizingRooms.current.delete(payload.roomId);
-      }
+      console.log("room resized onChange");
     };
     
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
@@ -311,14 +333,22 @@ const Page2D = () => {
       // Update floor plan state if needed
     };
   
+    const handleShapeSelectionChanged = (payload: any) => {
+      console.log('Shape selection changed:', payload);
+    };
     
     // Add by Long - Shape context menu handler
     const handleShapeContextMenu = (payload: { 
       shapeId: string; 
-      shapeData: any; 
+      shapeData: NewFormatItem; 
       top: number; 
-      left: number 
+      left: number;
+
     }) => {
+      console.log('[SHAPE] Shape context menu:', {
+        shapeId: payload.shapeId,
+        data: payload.shapeData,
+      });
 
       setSelectedElementId(payload.shapeId);
       setSelectedElementType('shape');
@@ -330,7 +360,7 @@ const Page2D = () => {
         shapeData: payload.shapeData,
       });
     };
-    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> }) => {
+    const handleShapeUpdateProperty = (payload: { id: string; properties: Record<string, any> ;shapeData:NewFormatItem}) => {
       console.log('[SHAPE] Updating property:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan) return;
@@ -361,6 +391,7 @@ const Page2D = () => {
         width: number;
         height: number;
       };
+      shapeData:NewFormatItem
     }) => {
       console.log('[SHAPE] Shape transformed:', payload);
       const currentFloorPlan = floorPlanRef.current;
@@ -383,7 +414,7 @@ const Page2D = () => {
         console.warn('[SHAPE] Shape not found for transform update:', payload.shapeId);
       }
     };
-    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number } }) => {
+    const handleShapeDragged = (payload: { shapeId: string; newPosition: { x: number; y: number }, shapeData: NewFormatItem }) => {
       console.log('[SHAPE] Shape dragged:', payload);
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan) return;
@@ -395,7 +426,10 @@ const Page2D = () => {
         shape.y = payload.newPosition.y;
       }
     };
-    
+    eventBus.on('shape-dragged', handleShapeDragged);
+    eventBus.on('shape-transformed', handleShapeTransformed);
+    eventBus.on('shape-context-menu', handleShapeContextMenu);
+    eventBus.on('shape-update-property', handleShapeUpdateProperty);
   
     // End add
     
@@ -416,7 +450,7 @@ const Page2D = () => {
       if (currentMode === 'add') {
         // Add/restore the wall
         console.log("add walled")
-        const success = currentFloorPlan.addWall(payload.roomId, payload.wallId);
+        const success = currentFloorPlan.addWall( payload.wallId);
         if (success) {
           const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
           viewerRef.current?.loadData(
@@ -427,7 +461,7 @@ const Page2D = () => {
       } else if (currentMode === 'remove') {
         // Remove/delete the wall
         console.log("remove walled")
-        const success = currentFloorPlan.removeWall(payload.roomId, payload.wallId);
+        const success = currentFloorPlan.removeWall(payload.wallId);
         if (success) {
           const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
           viewerRef.current?.loadData(
@@ -460,6 +494,7 @@ const Page2D = () => {
       
       // Render based on result
       if (result.roomEntity) {
+        const jsonFormatData=convertEntityToJson(result.roomEntity);
         // Setup RoomHandler context (chỉ setup một lần nếu chưa có)
         const roomHandler = RoomHandler.getInstance();
         if (!roomHandler.isContextReady()) {
@@ -477,27 +512,30 @@ const Page2D = () => {
           console.log('[FLOW MỚI] RoomHandler context initialized');
         }
         
-        // Sync entities từ FloorPlan vào RoomHandler để đảm bảo room mới được render
+        // ✅ Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
         const roomEntities = currentFloorPlan.getRoomEntities();
         const handlerEntities = (roomHandler as any).entities;
         if (handlerEntities) {
-          // Chỉ add room mới nếu chưa có trong handler
-          const existingRoom = handlerEntities.items?.find(
-            (r: any) => r.identifier === result.roomEntity?.identifier
-          );
-          if (!existingRoom && result.roomEntity) {
-            roomHandler.addEntity(result.roomEntity);
-            console.log('[FLOW MỚI] Added new room to RoomHandler:', result.roomEntity.identifier);
-          }
+          // Sync tất cả rooms từ floorPlan vào handler (không chỉ room mới)
+          roomEntities.forEach((roomEntity) => {
+            const existingRoom = handlerEntities.items?.find(
+              (r: any) => r.identifier === roomEntity.identifier
+            );
+            if (!existingRoom) {
+              roomHandler.addEntity(roomEntity);
+              console.log('[FLOW MỚI] Synced room to RoomHandler:', roomEntity.identifier);
+            }
+          });
         }
         
-        // Render tất cả room entities
+        // Render tất cả room entities (bao gồm cả rooms cũ và mới)
         roomHandler.renderAll();
         console.log('[FLOW MỚI] RoomHandler.renderAll() called');
         
         // Select room
         setSelectedRoomId(result.roomEntity.identifier);
         console.log('[FLOW MỚI] Room selected:', result.roomEntity.identifier);
+        
       } 
       // FALLBACK: Flow cũ với rawRoomData
       else if (result.room) {
@@ -570,66 +608,196 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
       
-      // Extract furniture data from payload
-      const facilityData = payload.element;
-      if (!facilityData) return;
+      // Extract từ payload.element (có thể là object chứa entity và rawFacilityData)
+      const element = payload.element;
+      const entity = element?.entity as any;
+      const rawFacilityData = element?.rawFacilityData || (element?.entity ? undefined : element);
       
       // Determine furniture type from data
-      const category = facilityData.category;
+      const category = entity?.category || rawFacilityData?.category;
       
-      console.log('[FACILITY] handleFacilityCreated: category=', category, 'facilityData=', facilityData);
-      // furnitureData.width = furnitureData.width;
-      // furnitureData.height = furnitureData.height;
+      console.log('[FACILITY] handleFacilityCreated: category=', category, {
+        hasEntity: !!entity,
+        hasRawFacilityData: !!rawFacilityData
+      });
       // Add furniture to FloorPlan model based on type
       switch (category) {
         case Category.STAIR:
-        case 'stair':
-          console.log('[FACILITY] Adding stair:', facilityData);
-          currentFloorPlan.addStair(facilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log('[✅ FLOW MỚI] Adding stair entity:', {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào StairHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
+            const stairHandler = StairHandler.getInstance();
+            if (!stairHandler.isContextReady()) {
+              // Dùng facility group cho stairs - chung với door (fitting)
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                stairHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log('[✅ FLOW MỚI] StairHandler context initialized');
+              } else {
+                console.warn('[STAIR] Cannot setup context: missing facilityGroup or mainLayer');
+              }
+            }
+            
+            // Render tất cả stair entities (chỉ render một lần)
+            stairHandler.renderAll();
+            console.log('[✅ FLOW MỚI] StairHandler.renderAll() called');
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log('[⚠️ FLOW CŨ] Adding stair (fallback):', rawFacilityData);
+            currentFloorPlan.addStair(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.FITTING:
-        case 'fitting':
-          console.log('[FLOORPLAN] Adding opening:', facilityData);
-          currentFloorPlan.addOpening(facilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log('[✅ FLOW MỚI] Adding fitting entity:', {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào FittingHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup FittingHandler context (chỉ setup một lần nếu chưa có)
+            const fittingHandler = FittingHandler.getInstance();
+            if (!fittingHandler.isContextReady()) {
+              // Dùng facility group cho fittings (doors, windows) - chung với stair
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                fittingHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log('[✅ FLOW MỚI] FittingHandler context initialized');
+              } else {
+                console.warn('[FITTING] Cannot setup context: missing facilityGroup or mainLayer');
+              }
+            }
+            
+            // Render tất cả fitting entities (chỉ render một lần)
+            fittingHandler.renderAll();
+            console.log('[✅ FLOW MỚI] FittingHandler.renderAll() called');
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log('[⚠️ FLOW CŨ] Adding opening (fallback):', rawFacilityData);
+            currentFloorPlan.addOpening(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.STRUCTURE:
-        case 'structure':
-          console.log('[FACILITY] Adding structure (wall):', facilityData);
-          currentFloorPlan.addStandaloneWall(facilityData);
+          console.log('[FACILITY] Adding structure (wall):', rawFacilityData);
+          currentFloorPlan.addStandaloneWall(rawFacilityData);
           break;
         case Category.EQUIPMENT:
-        case 'equipment':
-          console.log('[FACILITY] Adding equipment:', facilityData);
-          // Treat equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
-          break;
         case Category.VENTILATION_EQUIPMENT:
-        case 'ventilation_equipment':
-          console.log('[FACILITY] Adding ventilation equipment:', facilityData);
-          // Treat ventilation equipment similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
-          break;
         case Category.ELECTRICAL:
-        case 'electrical':
-          console.log('[FACILITY] Adding electrical:', facilityData);
-          // Treat electrical similar to stair (as standalone furniture)
-          currentFloorPlan.addStair(facilityData);
+          // ✅ ƯU TIÊN: Flow mới với entity
+          if (entity) {
+            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
+              identifier: entity.identifier,
+              center: entity.center
+            });
+            
+            // Entity đã được add vào StairHandler.entities khi tạo
+            // Chỉ cần add vào floorPlan.entities (không duplicate)
+            currentFloorPlan.addEntityFromPayload(
+              entity,
+              rawFacilityData
+            );
+            
+            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
+            const stairHandler = StairHandler.getInstance();
+            if (!stairHandler.isContextReady()) {
+              const facilityGroup = viewerRef.current?.getFacilityGroup();
+              const mainLayer = viewerRef.current.getMainLayer();
+              const eventBus = EventBus.getInstance();
+              const scale = viewerRef.current.getScale();
+              
+              if (facilityGroup && mainLayer) {
+                stairHandler.setRenderingContext(
+                  eventBus,
+                  scale,
+                  facilityGroup,
+                  mainLayer
+                );
+                console.log(`[✅ FLOW MỚI] StairHandler context initialized for ${category}`);
+              } else {
+                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
+              }
+            }
+            
+            // Render tất cả entities (chỉ render một lần)
+            stairHandler.renderAll();
+            console.log(`[✅ FLOW MỚI] StairHandler.renderAll() called for ${category}`);
+          }
+          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
+          else if (rawFacilityData) {
+            console.log(`[⚠️ FLOW CŨ] Adding ${category} (fallback):`, rawFacilityData);
+            currentFloorPlan.addStair(rawFacilityData);
+            // Reload and render (flow cũ)
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
           break;
         case Category.WINDOW:
-        case 'window':
-          console.log('[FACILITY] Adding window:', facilityData);
+          console.log('[FACILITY] Adding window:', rawFacilityData);
           // Windows are handled as openings
-          currentFloorPlan.addOpening(facilityData);
+          currentFloorPlan.addOpening(rawFacilityData);
           break;
         case Category.SHAPE:
-        case 'shape':
-          console.log('[FACILITY] Adding shape:', facilityData);
+          console.log('[FACILITY] Adding shape:', rawFacilityData);
           // Shapes might need special handling
           console.warn('[FACILITY] Shape handling not implemented yet');
           break;
         case Category.OBJECT:
-        case 'object':
-          console.log('[FACILITY] Adding object:', facilityData);
+          console.log('[FACILITY] Adding object:', rawFacilityData);
           // Objects might need special handling
           console.warn('[FACILITY] Object handling not implemented yet');
           break;
@@ -651,101 +819,88 @@ const Page2D = () => {
       viewerRef.current.disableFacilityDrawing();
     };
 
-    const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      let currentFurniture = null;
+    // const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
+    //   const currentFloorPlan = floorPlanRef.current;
+    //   if (!currentFloorPlan || !viewerRef.current) return;
+    //   let currentFurniture = null;
 
-      // Tìm opening để lấy rotation hiện tại
-      if (payload.roomId) {
-        // Tìm trong room
-        const room = currentFloorPlan.getRoomById(payload.roomId);
-        if (room) {
-          if (payload.type === 'door') {
-            currentFurniture = room.doors.find(d => d.id === payload.id) ||
-                          room.windows.find(w => w.id === payload.id) ||
-                          room.openings.find(o => o.id === payload.id);
-          }
-        }
-      } else {
-        // Tìm trong standalone openings
-        if (payload.type === 'door') {
-          currentFurniture = currentFloorPlan.openings.find(o => o.id === payload.id);
-        }else if (payload.type === 'stair') {
-          currentFurniture = currentFloorPlan.stairs.find(s => s.id === payload.id || s.identifier === payload.id);
-        }else if (payload.type === 'bim') {
-          currentFurniture = currentFloorPlan.bims.find(b => b.id === payload.id || b.identifier === payload.id);
-        }else if (payload.type === 'pillar') {
-          currentFurniture = currentFloorPlan.pillars.find(p => p.id === payload.id || p.identifier === payload.id);
-        }else if (payload.type === 'wall') {
-          currentFurniture = currentFloorPlan.walls.find(w => w.id === payload.id || w.identifier === payload.id);
-        }
-        // currentOpening = currentFloorPlan.openings.find(o => o.id === payload.id);
-      }
+    //   // Tìm opening để lấy rotation hiện tại
+    //   if (payload.roomId) {
+    //     // Tìm trong room
+    //     const room = currentFloorPlan.getRoomById(payload.roomId);
+    //     if (room) {
+    //       if (payload.type === 'door') {
+    //         currentFurniture = room.doors.find(d => d.id === payload.id) ||
+    //                       room.windows.find(w => w.id === payload.id) ||
+    //                       room.openings.find(o => o.id === payload.id);
+    //       }
+    //     }
+    //   } else {
+    //     // Tìm trong standalone openings
+    //     if (payload.type === 'door') {
+    //       currentFurniture = currentFloorPlan.openings.find(o => o.id === payload.id);
+    //     }else if (payload.type === 'stair') {
+    //       currentFurniture = currentFloorPlan.stairs.find(s => s.id === payload.id || s.identifier === payload.id);
+    //     }else if (payload.type === 'bim') {
+    //       currentFurniture = currentFloorPlan.bims.find(b => b.id === payload.id || b.identifier === payload.id);
+    //     }else if (payload.type === 'pillar') {
+    //       currentFurniture = currentFloorPlan.pillars.find(p => p.id === payload.id || p.identifier === payload.id);
+    //     }else if (payload.type === 'wall') {
+    //       currentFurniture = currentFloorPlan.walls.find(w => w.id === payload.id || w.identifier === payload.id);
+    //     }
+    //     // currentOpening = currentFloorPlan.openings.find(o => o.id === payload.id);
+    //   }
       
-      if (!currentFurniture) {
-        console.warn(`Furniture ${payload.id} not found`);
-        return;
-      }
+    //   if (!currentFurniture) {
+    //     console.warn(`Furniture ${payload.id} not found`);
+    //     return;
+    //   }
       
-      // Tính rotation hiện tại từ transform matrix
+    //   // Tính rotation hiện tại từ transform matrix
    
-        const currentRotation = Math.atan2(
-          currentFurniture.transform.elements[8], 
-          currentFurniture.transform.elements[10]
-        ) * 180 / Math.PI;
+    //     const currentRotation = Math.atan2(
+    //       currentFurniture.transform.elements[8], 
+    //       currentFurniture.transform.elements[10]
+    //     ) * 180 / Math.PI;
 
 
       
-      // Tính incremental rotation (góc thay đổi)
-      const incrementalRotation = payload.currentRotation - currentRotation;
-      // Cập nhật rotation cho opening với incremental rotation
-      const success = currentFloorPlan.updateFurnitureRotation(
-        payload.roomId,
-        payload.id,
-        payload.type,
-        incrementalRotation
-      );
+    //   // Tính incremental rotation (góc thay đổi)
+    //   const incrementalRotation = payload.currentRotation - currentRotation;
+    //   // Cập nhật rotation cho opening với incremental rotation
+    //   const success = currentFloorPlan.updateFurnitureRotation(
+    //     payload.roomId,
+    //     payload.id,
+    //     payload.type,
+    //     incrementalRotation
+    //   );
       
-      // Cập nhật rotate field trong furniture data (lưu vào rotateAngle để không ghi đè method rotate)
-      // Note: updateFurnitureRotation đã cập nhật rotateAngle, nhưng cần đảm bảo rotate property cũng được cập nhật
-      if (currentFurniture && payload.rotation !== undefined) {
-        // Lưu vào rotateAngle (đã được cập nhật bởi updateFurnitureRotation)
-        (currentFurniture as any).rotateAngle = payload.rotation;
-        // Cũng cập nhật rotate property (nếu không phải function) để tương thích
-        if (typeof (currentFurniture as any).rotate !== 'function') {
-          (currentFurniture as any).rotate = payload.rotation;
-        }
-        console.log(`[ROTATION] Updated rotate field for ${payload.type} ${payload.id}: rotateAngle=${payload.rotation}°, rotate=${(currentFurniture as any).rotate}`);
-      }
+    //   // Cập nhật rotate field trong furniture data (lưu vào rotateAngle để không ghi đè method rotate)
+    //   // Note: updateFurnitureRotation đã cập nhật rotateAngle, nhưng cần đảm bảo rotate property cũng được cập nhật
+    //   if (currentFurniture && payload.rotation !== undefined) {
+    //     // Lưu vào rotateAngle (đã được cập nhật bởi updateFurnitureRotation)
+    //     (currentFurniture as any).rotateAngle = payload.rotation;
+    //     // Cũng cập nhật rotate property (nếu không phải function) để tương thích
+    //     if (typeof (currentFurniture as any).rotate !== 'function') {
+    //       (currentFurniture as any).rotate = payload.rotation;
+    //     }
+    //     console.log(`[ROTATION] Updated rotate field for ${payload.type} ${payload.id}: rotateAngle=${payload.rotation}°, rotate=${(currentFurniture as any).rotate}`);
+    //   }
       
 
     
-    };
+    // };
 
     // Handle furniture drag events - update position in FloorPlan model
     // Unified handler for all furniture types (stair, door, bim, pillar, wall)
     const handleFurnitureDragged = (payload: { id: string; x: number; y: number; door?: FurnitureData; roomId?: string | null ; rotation?: number; type?: string }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
-      
+      console.log("Furniture drag:", payload.door)
       // First, find the furniture item in furniture list to get its type
       const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
       let furnitureItem = null;
-      if (payload.roomId) {
-        const room = currentFloorPlan.getRoomById(payload.roomId)
-        if (room) {
-          if (payload.type === "door") {
-            furnitureItem = room.openings.find(
-              (item: any) => item.identifier === payload.id || item.id === payload.id
-            );
-          } else {
-            furnitureItem = room.furniture.find(
-              (item: any) => item.identifier === payload.id || item.id === payload.id
-            );
-          }
-        }
-      }else{
+      if (!payload.roomId) {
         furnitureItem = flattenedData.furniture.find(
           (item: any) => item.identifier === payload.id || item.id === payload.id
         );
@@ -773,16 +928,7 @@ const Page2D = () => {
           const doorId = payload.id
           const roomId = payload.roomId
           let opening = null
-          if (door?.roomId) {
-            const room = currentFloorPlan.getRoomById(door.roomId)
-           
-            if (room) {
-              // Tìm opening trong room
-              opening = room.openings.find(o => o.id === doorId)
-              
-            }
-          } else {
-            // Standalone opening - update trong state.floorPlan.openings
+          if (!door?.roomId) {
             opening = currentFloorPlan.openings.find(o => o.id === doorId)
           }
           if (opening) {
@@ -794,17 +940,9 @@ const Page2D = () => {
             // Tìm opening để lấy rotation hiện tại
             let currentOpening = null
             
-            if (roomId) {
-              // Tìm trong room
-              const room = currentFloorPlan.getRoomById(roomId)
-              if (room) {
-                currentOpening = room.openings.find(o => o.id === doorId)
-              }
-            } else {
-              // Tìm trong standalone openings
-              currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
-            }
-            
+            if (!roomId) {
+               currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
+            } 
             if (currentOpening) {
               // Tính rotation hiện tại từ transform matrix
               const currentRotation = Math.atan2(
@@ -984,20 +1122,7 @@ const Page2D = () => {
         );
         
         // // If not found in standalone openings, search in room openings
-        if (!opening) {
-          for (const room of currentFloorPlan.rooms) {
-            opening = room.openings.find(
-              (o: any) => o.id === payload.id || o.identifier === payload.id
-            );
-            if (opening) {
-              console.log('[PAGE RESIZE] Found door in room openings:', room.id);
-              break;
-            }
-          }
-        } else {
-          console.log('[PAGE RESIZE] Found door in standalone openings');
-        }
-        console.log(opening)
+        
         if (opening) {
           console.log('[PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
             id: payload.id,
@@ -1203,14 +1328,8 @@ const Page2D = () => {
     };
     
     // [ADD] Show room context menu on right-click
-    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number }) => {
-      // Log room info to console for debugging/requested output
-      // Tìm room trong flow cũ (this.rooms)
-      const room = floorPlanRef.current?.getRoomById(payload.roomId);
-      
-      // Nếu không tìm thấy, tìm trong flow mới (RoomEntity)
-      if (!room && floorPlanRef.current) {
-        const roomEntities = floorPlanRef.current.getRoomEntities();
+    const handleRoomContextMenu = (payload: { roomId: string; top: number; left: number ,roomData: NewFormatItem}) => {
+      const roomEntities = floorPlanRef.current.getRoomEntities();
         const roomEntity = roomEntities.find((re) => re.identifier === payload.roomId);
         if (roomEntity) {
           // Tạo object giả để log thông tin
@@ -1218,6 +1337,7 @@ const Page2D = () => {
             roomId: payload.roomId,
             roomName: roomEntity.name,
             center: roomEntity.center,
+            backgroundColor: roomEntity.backgroundColor,
             displayPolygonPoints: roomEntity.polygon?.length,
             floors: 1, // RoomEntity có polygon, coi như có 1 floor
           });
@@ -1230,24 +1350,28 @@ const Page2D = () => {
             floors: undefined,
           });
         }
-      } else {
-        console.log('[ROOM] Room context menu:', {
-          roomId: payload.roomId,
-          roomName: room?.name,
-          center: room?.getCenter?.(),
-          // Display polygon points length to avoid dumping huge arrays
-          displayPolygonPoints: room?.displayPolygon?.length,
-          floors: room?.floors?.length,
-        });
-      }
 
       setSelectedRoomId(payload.roomId);
+      
+      // Lấy danh sách selected rooms for merge từ viewer (luôn lấy mới nhất)
+      let selectedRooms: string[] = [];
+      if (viewerRef.current) {
+        selectedRooms = viewerRef.current.getSelectedRoomsForMerge();
+        console.log('[ROOM] Context menu - Selected rooms for merge:', selectedRooms);
+        setSelectedRoomsForMerge(selectedRooms);
+      }
+      
       setRoomCtxMenu({
         visible: true,
         x: payload.left,
         y: payload.top,
         roomId: payload.roomId,
       });
+    };
+    
+    // Listen for rooms-color-changed event để cập nhật selectedRoomsForMerge
+    const handleRoomsColorChanged = (payload: { roomIds: string[]; color: string; timestamp: number }) => {
+      setSelectedRoomsForMerge(payload.roomIds);
     };
 
     // [ADD] Global click to hide context menu
@@ -1259,212 +1383,73 @@ const Page2D = () => {
       setShapeCtxMenu((s) => ({ ...s, visible: false })); // Thêm dòng này
     };
     
+    eventBus.on('grid-module-changed', handleGridModuleChanged);
+    eventBus.on('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
+    eventBus.on('room-selection-changed', handleRoomSelected);
+    eventBus.on('room-deleted', handleRoomDeleted);
+    eventBus.on('room-duplicated', handleRoomDuplicated);
+    eventBus.on('room-merge-failed', handleRoomMergeFailed);
+    eventBus.on('room-order-changed', handleRoomOrderChanged);
+    eventBus.on('rooms-dragged', handleRoomsDragged);
+    eventBus.on('room-dragged', handleRoomDragged);
+    eventBus.on('room-resized', handleRoomResized);
+    eventBus.on('zoom-changed', handleZoomChanged);
+    eventBus.on('wall-clicked', handleWallClicked);
+    eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('structure-created', handleStructureCreated);//TODO
+    eventBus.on('facility-created', handleFacilityCreated);//TODO
+    // eventBus.on('furniture-created', handleFurnitureCreated);
+    eventBus.on('furniture-dragged', handleFurnitureDragged); //TODO
+    eventBus.on('furniture-resized', handleFurnitureResized); //TODO
+    eventBus.on('furniture-selected', handleFurnitureSelected); //TODO
+    eventBus.on('selection-changed', handleSelectionChanged);
     
+    // ✅ Listen for entity container detection (khi vẽ mới hoặc move facility)
+    const handleEntityContainerDetected = (payload: {
+      id: string;
+      category: Category;
+      entityName: string;
+      position: { x: number; y: number };
+      container?: {
+        identifier: string;
+        id: string;
+        name: string;
+        category: Category;
+        wallColor?: string;
+        backgroundColor?: string;
+        status?: string;
+        story?: string;
+        areaSquareMeters?: number;
+        center?: { x: number; y: number };
+        polygon?: { x: number; y: number }[];
+        [key: string]: any;
+      };
+    }) => {
+      console.log('[📦 CONTAINER DETECTED] Entity container detected:', {
+        entityId: payload.id,
+        entityName: payload.entityName,
+        entityCategory: payload.category,
+        entityPosition: payload.position,
+        container: payload.container ? {
+          roomId: payload.container.identifier,
+          roomName: payload.container.name,
+          roomArea: payload.container.areaSquareMeters,
+        } : null,
+      });
+      
+      // TODO: Xử lý logic khi detect được container
+      // Ví dụ: Update parentIdentifier trong database, update UI, etc.
+    };
+    
+    eventBus.on('entity-container-detected', handleEntityContainerDetected);
+    eventBus.on('room-context-menu', handleRoomContextMenu);
+    eventBus.on('rooms-color-changed', handleRoomsColorChanged);
+    // Add 09/11/2025
+    //eventBus.on('furniture-rotated', handleFurnitureRotated);
     // End of Add 09/11/2025
-    // Add room rotate handler
-    const handleRoomRotate = (payload: { roomId: string }) => {
-      console.log(`[ROTATION] handleRoomRotate called with roomId: ${payload.roomId}`);
-      if (viewerRef.current) {
-        const roomRenderer = viewerRef.current.getRoomRenderer();
-        if (roomRenderer) {
-          const currentFloorPlan = floorPlanRef.current;
-          
-          // Ưu tiên tìm trong RoomEntity (flow mới) trước
-          if (currentFloorPlan) {
-            const roomEntities = currentFloorPlan.getRoomEntities();
-            const roomEntity = roomEntities.find(
-              (re) => re.identifier === payload.roomId || String(re.id) === payload.roomId
-            );
-            
-            if (roomEntity) {
-              console.log(`[ROTATION] Found RoomEntity with identifier: ${roomEntity.identifier}, calling drawRotationControl`);
-              // Sử dụng identifier của RoomEntity
-              roomRenderer.drawRotationControl(roomEntity.identifier);
-              return;
-            }
-          }
-          
-          // Fallback: Tìm trong rooms cũ (flow cũ)
-          const room = currentFloorPlan?.getRoomById(payload.roomId);
-          if (room) {
-            console.log(`[ROTATION] Found room (flow cũ) with id: ${room.id}, calling drawRotationControl`);
-            // Sử dụng room.id thay vì payload.roomId vì có thể khác nhau
-            roomRenderer.drawRotationControl(room.id);
-          } else {
-            console.log(`[ROTATION] Room not found in both flows, trying with payload.roomId directly`);
-            // Fallback cuối cùng: thử với payload.roomId trực tiếp
-            roomRenderer.drawRotationControl(payload.roomId);
-          }
-        } else {
-          console.error(`[ROTATION] RoomRenderer not found`);
-        }
-      } else {
-        console.error(`[ROTATION] viewerRef.current is null`);
-      }
-    };
-    
-    
-    // Add room rotated handler
-    const handleRoomRotated = (payload: { roomId: string; angle: number; center: { x: number; y: number; z: number } }) => {
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Tìm room trong flow cũ (this.rooms)
-      const room = currentFloorPlan.getRoomById(payload.roomId);
-      
-      // Nếu không tìm thấy, tìm trong flow mới (RoomEntity)
-      if (!room) {
-        const roomEntities = currentFloorPlan.getRoomEntities();
-        console.log(`[ROTATE] Searching for RoomEntity with id: ${payload.roomId}, found ${roomEntities.length} entities`);
-        if (roomEntities.length > 0) {
-          console.log(`[ROTATE] RoomEntity identifiers:`, roomEntities.map(re => re.identifier));
-        }
-        const roomEntity = roomEntities.find((re) => re.identifier === payload.roomId);
-        
-        if (roomEntity) {
-          console.log(`[ROTATE] Found RoomEntity: ${roomEntity.identifier}, name: ${roomEntity.name}`);
-          // Cập nhật rotation cho RoomEntity
-          const angleDegrees = payload.angle * (180 / Math.PI);
-          
-          // Lấy rotation hiện tại từ transform hoặc từ roomEntity.rotation
-          const currentRotation = roomEntity.rotation || 0;
-          const newRotation = currentRotation + angleDegrees;
-          
-          // Cập nhật rotation trong RoomEntity
-          roomEntity.rotation = newRotation;
-          
-          // Sử dụng referenceOriginTransform để giữ vị trí gốc khi rotate
-          // Nếu không có, tạo từ center hiện tại
-          let referenceOriginTransform = roomEntity.attributes?.referenceOriginTransform;
-          if (!referenceOriginTransform || !Array.isArray(referenceOriginTransform) || referenceOriginTransform.length < 16) {
-            // Tạo referenceOriginTransform từ center
-            const centerX = roomEntity.center.x;
-            const centerY = roomEntity.center.y;
-            const refTransform = new THREE.Matrix4();
-            refTransform.setPosition(centerX, 0, centerY); // X, Y (Z trong 3D = Y trong 2D)
-            referenceOriginTransform = new Array(16);
-            refTransform.toArray(referenceOriginTransform);
-            
-            // Lưu vào attributes
-            if (!roomEntity.attributes) {
-              roomEntity.attributes = {};
-            }
-            roomEntity.attributes.referenceOriginTransform = referenceOriginTransform;
-            console.log(`[ROTATE] Created referenceOriginTransform from center:`, { centerX, centerY });
-          }
-          
-          // Lấy vị trí gốc từ referenceOriginTransform (không dùng position từ decompose)
-          const refTransformMatrix = new THREE.Matrix4().fromArray(referenceOriginTransform);
-          const originPosition = new THREE.Vector3();
-          refTransformMatrix.decompose(originPosition, new THREE.Quaternion(), new THREE.Vector3());
-          
-          // Lấy scale từ transform hiện tại
-          const scale = new THREE.Vector3();
-          roomEntity.transform.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
-          
-          // Tạo rotation matrix mới (quay quanh center từ referenceOriginTransform)
-          const centerVector = new THREE.Vector3(originPosition.x, originPosition.y, originPosition.z);
-          const rotationRad = (newRotation * Math.PI) / 180;
-          
-          // Tạo transform mới: Translation to center -> Rotation -> Translation back
-          const transformToCenter = new THREE.Matrix4().makeTranslation(
-            -centerVector.x,
-            -centerVector.y,
-            -centerVector.z
-          );
-          const rotationMatrix = new THREE.Matrix4().makeRotationY(rotationRad);
-          const transformFromCenter = new THREE.Matrix4().makeTranslation(
-            centerVector.x,
-            centerVector.y,
-            centerVector.z
-          );
-          
-          // Combine: T(center) * R * T(-center)
-          // Tính từ trong ra ngoài: T(-center) -> R -> T(center)
-          const tempTransform = new THREE.Matrix4()
-            .multiplyMatrices(rotationMatrix, transformToCenter);
-          const newTransform = new THREE.Matrix4()
-            .multiplyMatrices(transformFromCenter, tempTransform);
-          
-          // Apply scale và giữ vị trí gốc từ referenceOriginTransform
-          newTransform.scale(scale);
-          newTransform.setPosition(originPosition.x, originPosition.y, originPosition.z);
-          
-          // Cập nhật transform
-          roomEntity.transform.copy(newTransform);
-          
-          // Cập nhật Konva group rotation
-          if (roomEntity.group) {
-            roomEntity.group.rotation(newRotation);
-            roomEntity.group.getLayer()?.batchDraw();
-          }
-          
-          console.log(`RoomEntity ${payload.roomId} rotated by ${angleDegrees.toFixed(2)}° (total: ${newRotation.toFixed(2)}°)`);
-          
-          // Chỉ render lại room đã rotate thay vì renderAll() để tránh tạo room mới
-          const roomHandler = RoomHandler.getInstance();
-          if (roomHandler.isContextReady()) {
-            // Chỉ render lại room đã rotate thay vì tất cả rooms
-            roomHandler.render(roomEntity);
-          }
-          
-          return;
-        } else {
-          console.warn(`Room ${payload.roomId} not found in both this.rooms and this.entities for rotation update`);
-          return;
-        }
-      }
-      
-      // Cập nhật rotation trong model (flow cũ)
-      const angleDegrees = payload.angle * (180 / Math.PI);
-      const centerVector = new THREE.Vector3(payload.center.x, payload.center.y, payload.center.z);
-      room.rotate(angleDegrees, centerVector);
-      
-      console.log(`Room ${payload.roomId} rotated by ${angleDegrees.toFixed(2)}°`);
-      
-      // Chỉ cập nhật room đã rotate thay vì reload/render lại toàn bộ
-      // Điều này tránh tạo room mới
-      const roomRenderer = viewerRef.current.getRoomRenderer();
-      if (roomRenderer) {
-        // Tìm room data trong renderer
-        const roomData = roomRenderer.data.find(
-          (r) => (r.id === payload.roomId || (r as any).identifier === payload.roomId)
-        );
-        if (roomData) {
-          // Cập nhật polygon và transform từ model
-          roomData.polygon = room.displayPolygon.map(v => ({ x: v.x, y: v.y }));
-          if (room.floors[0]?.transform) {
-            roomData.transform = room.floors[0].transform.toArray();
-          }
-          // Chỉ cập nhật rotation trực tiếp trên Konva group để tránh tạo room mới
-          // Tìm room group và cập nhật trực tiếp
-          const roomIdentifier = (roomData as any).identifier || roomData.id;
-          // Sử dụng getRoomRenderer để truy cập konvaGroup
-          const konvaGroup = (roomRenderer as any).konvaGroup;
-          if (konvaGroup) {
-            const roomGroup = konvaGroup.findOne(`#${roomIdentifier}`);
-            if (roomGroup) {
-              // Cập nhật rotation từ transform
-              const transform = room.floors[0]?.transform;
-              if (transform) {
-                const euler = new THREE.Euler();
-                euler.setFromRotationMatrix(transform);
-                const rotationDegrees = euler.z * (180 / Math.PI);
-                (roomGroup as any).rotation(rotationDegrees);
-                (roomGroup as any).getLayer()?.batchDraw();
-              }
-            }
-          }
-        } else {
-          // Nếu không tìm thấy trong renderer, không làm gì để tránh tạo room mới
-          console.warn(`[ROTATE] Room ${payload.roomId} not found in renderer, skipping update`);
-        }
-      } else {
-        // Nếu không có roomRenderer, không làm gì để tránh tạo room mới
-        console.warn(`[ROTATE] RoomRenderer not found, skipping update`);
-      }
-    };
-    
+    // Add by Long
+    eventBus.on('shape-created', handleShapeCreated);
+    eventBus.on('shape-selection-changed', handleShapeSelectionChanged);
     // End add
     // [ADD] Show door context menu on right-click
     const handleDoorContextMenu = (payload: { openingId: string; openingData: unknown; top: number; left: number }) => {
@@ -1478,7 +1463,29 @@ const Page2D = () => {
       setSelectedElementType('door');
       setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
     };
+    eventBus.on('opening-context-menu', handleDoorContextMenu);//TODO
     
+    // [ADD] Show fitting (door/window) context menu on right-click
+    const handleFittingContextMenu = (payload: { fittingId: string; fittingData: unknown; top: number; left: number }) => {
+      const fittingData = payload.fittingData as any;
+      const category = fittingData?.category || 'fitting';
+      
+      // Determine if it's a door or window based on category
+      const isWindow = category === 'window' || category === Category.WINDOW;
+      const elementType = isWindow ? 'window' : 'door';
+      
+      console.log('[FITTING] Fitting context menu:', {
+        fittingId: payload.fittingId,
+        category: category,
+        elementType: elementType,
+        data: fittingData,
+      });
+
+      setSelectedElementId(payload.fittingId);
+      setSelectedElementType(elementType);
+      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.fittingId });
+    };
+    eventBus.on('fitting-context-menu', handleFittingContextMenu);
     
     // [ADD] Show stair context menu on right-click
     const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
@@ -1491,7 +1498,7 @@ const Page2D = () => {
       setSelectedElementType('stair');
       setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
     };
-    
+    eventBus.on('stair-context-menu', handleStairContextMenu);//TODO
     
     // [ADD] (lý do thay đổi: thêm context menu handler cho equipment - BIM/Pillar/Wall)
     // Chức năng: hiển thị context menu khi right-click vào equipment (bim, pillar, wall)
@@ -1518,7 +1525,7 @@ const Page2D = () => {
         equipmentType: payload.type,
       });
     };
-    
+    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate equipment - BIM/Pillar/Wall)
     // Chức năng: thêm equipment đã duplicate vào FloorPlan model
@@ -1545,6 +1552,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
+    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate stair)
     // Chức năng: thêm stair đã duplicate vào FloorPlan model
@@ -1565,7 +1573,7 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    
+    eventBus.on('stair-duplicated', handleStairDuplicated);//TODO
     
     // [ADD] (lý do thay đổi: xử lý duplicate opening/door)
     // Chức năng: thêm opening/door đã duplicate vào FloorPlan model
@@ -1588,7 +1596,7 @@ const Page2D = () => {
         console.error(`[ROTATION] viewerRef.current is null`);
       }
     };
-    
+    eventBus.on('stair-rotate', handleStairRotated);
     // End by Long
     const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
       const currentFloorPlan = floorPlanRef.current;
@@ -1618,55 +1626,24 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    
+    eventBus.on('opening-duplicated', handleOpeningDuplicated);//TODO
     // Add 09/11/2025
     const handleOpeningRotate = (payload: { openingId: string }) => {
       if (viewerRef.current) {
         viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.openingId);
       }
     };
-    eventBus.on('shape-dragged', handleShapeDragged);
-    eventBus.on('shape-transformed', handleShapeTransformed);
-    eventBus.on('shape-context-menu', handleShapeContextMenu);
-    eventBus.on('shape-update-property', handleShapeUpdateProperty);
-    eventBus.on('grid-module-changed', handleGridModuleChanged);
-    eventBus.on('room-selection-changed', handleRoomSelected);
-    eventBus.on('room-deleted', handleRoomDeleted);
-    eventBus.on('room-duplicated', handleRoomDuplicated);
-    eventBus.on('room-order-changed', handleRoomOrderChanged);
-    eventBus.on('rooms-dragged', handleRoomsDragged);
-    eventBus.on('room-resized', handleRoomResized);
-    eventBus.on('zoom-changed', handleZoomChanged);
-    eventBus.on('wall-clicked', handleWallClicked);
-    eventBus.on('room-created', handleRoomCreated);
-    eventBus.on('structure-created', handleStructureCreated);
-    eventBus.on('facility-created', handleFacilityCreated);
-    // eventBus.on('furniture-created', handleFurnitureCreated);
-    eventBus.on('furniture-dragged', handleFurnitureDragged); // Giống rooms-dragged của room
-    eventBus.on('furniture-resized', handleFurnitureResized); // Handle furniture resize
-    eventBus.on('furniture-selected', handleFurnitureSelected); // Giống room-selection-changed của room
-    eventBus.on('selection-changed', handleSelectionChanged);
-    eventBus.on('room-context-menu', handleRoomContextMenu);
-    eventBus.on('furniture-rotated', handleFurnitureRotated);
-    eventBus.on('room-rotate', handleRoomRotate);
-    eventBus.on('room-rotated', handleRoomRotated);
-    eventBus.on('shape-created', handleShapeCreated);
-    eventBus.on('opening-context-menu', handleDoorContextMenu);
-    eventBus.on('stair-context-menu', handleStairContextMenu);
-    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);
-    eventBus.on('equipment-duplicated', handleEquipmentDuplicated);
-    eventBus.on('stair-duplicated', handleStairDuplicated);
-    eventBus.on('stair-rotate', handleStairRotated);
-    eventBus.on('opening-duplicated', handleOpeningDuplicated);
     eventBus.on('opening-rotate', handleOpeningRotate);
     // End of Add 09/11/2025
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
       eventBus.off('grid-module-changed', handleGridModuleChanged);
+      eventBus.off('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
       eventBus.off('room-selection-changed', handleRoomSelected);
       eventBus.off('room-deleted', handleRoomDeleted);
       eventBus.off('room-duplicated', handleRoomDuplicated);
+      eventBus.off('room-merge-failed', handleRoomMergeFailed);
       eventBus.off('room-order-changed', handleRoomOrderChanged);
       eventBus.off('rooms-dragged', handleRoomsDragged);
       eventBus.off('room-resized', handleRoomResized);
@@ -1680,10 +1657,11 @@ const Page2D = () => {
       eventBus.off('furniture-resized', handleFurnitureResized);
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
+      eventBus.off('entity-container-detected', handleEntityContainerDetected);
       eventBus.off('room-context-menu', handleRoomContextMenu);
-      eventBus.off('room-rotate', handleRoomRotate);
-      eventBus.off('room-rotated', handleRoomRotated);
+      eventBus.off('rooms-color-changed', handleRoomsColorChanged);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
+      eventBus.off('fitting-context-menu', handleFittingContextMenu);
       eventBus.off('stair-context-menu', handleStairContextMenu);
       eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
@@ -1693,6 +1671,7 @@ const Page2D = () => {
       eventBus.off('stair-rotate', handleStairRotated);
       // Add by Long
       eventBus.off('shape-created', handleShapeCreated);
+      eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
       eventBus.off('shape-context-menu', handleShapeContextMenu);
       eventBus.off('shape-update-property', handleShapeUpdateProperty);
       eventBus.off('shape-transformed', handleShapeTransformed);
@@ -1703,6 +1682,13 @@ const Page2D = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleToggleRoomClusterMode = () => {
+    const newMode = !roomClusterMode;
+    setRoomClusterMode(newMode);
+    roomClusterModeRef.current = newMode;
+    viewerRef.current?.enableRoomClusterMode(newMode);
+  };
+
   const renderFloorPlan = () => {
     const container = document.getElementById('2d-container');
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
@@ -1712,6 +1698,44 @@ const Page2D = () => {
   };
   const handleAutoLoad = async () => {
     const jsonData = await loadScanData();
+    const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
+    
+    if (objectDatas) {
+      console.log('objectDatas:', objectDatas);
+      for (const objectData of objectDatas) {
+        const facilityItem: FacilityItem = {
+          ...(objectData as BaseItem),
+          width: (objectData as any).width || 100,
+          height: (objectData as any).height || 100,
+        } as FacilityItem;
+        
+        const objectHandler = ObjectHandler.getInstance();
+        const objectEntity = objectHandler.createFromPosition({x: objectData.attributes.x, y: objectData.attributes.y}, facilityItem);
+        objectEntity.identifier = uuidv4();
+        objectEntity.name = objectData.name_ja;
+        if (!objectHandler.isContextReady()) {
+          // Dùng facility group cho stairs - chung với door (fitting)
+          const facilityGroup = viewerRef.current?.getFacilityGroup();
+          const mainLayer = viewerRef.current?.getMainLayer();
+          const eventBus = EventBus.getInstance();
+          const scale = viewerRef.current?.getScale();
+          
+          if (facilityGroup && mainLayer) {
+            objectHandler.setRenderingContext(
+              eventBus,
+              scale || 100,
+              facilityGroup,
+              mainLayer
+            );
+          } else {
+            console.warn('[OBJECT] Cannot setup context: missing facilityGroup or mainLayer');
+          }
+        }
+        objectHandler.addEntity(objectEntity);
+        objectHandler.render(objectEntity);
+      }
+    }
+
     if (jsonData) {
       const loadedFloorPlan = FloorPlan.fromJson(jsonData) as FloorPlan;
       
@@ -1736,6 +1760,7 @@ const Page2D = () => {
       return null;
     }
   };
+  
   const handleZoomIn = () => {
     if (viewerRef.current) {
       viewerRef.current.zoomIn();
@@ -1753,12 +1778,12 @@ const Page2D = () => {
   };
 
   // Handle room drawing from sidebar
-  const handleDrawRoom = (roomItem: RoomItem | null) => {
-    console.log('Draw room:', roomItem);
+  const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
+    console.log('Draw room:', roomItem, 'drawMode:', drawMode);
     if (viewerRef.current) {
       if (roomItem) {
-        // Enable drawing mode with room type object
-        viewerRef.current.enableRoomDrawing(DrawMode.DRAG, roomItem);
+        // Enable drawing mode with room type object và drawMode đã chọn
+        viewerRef.current.enableRoomDrawing(drawMode, roomItem);
       } else {
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
@@ -1806,58 +1831,100 @@ const Page2D = () => {
     
     console.log('Duplicating room:', targetRoomId);
     
-    // Check if room exists before duplication (to determine if it's Room or RoomEntity)
-    const roomBefore = currentFloorPlan.getRoomById(targetRoomId);
-    const roomEntityBefore = currentFloorPlan.getRoomEntities().find(re => re.identifier === targetRoomId);
-    const roomEntitiesCountBefore = currentFloorPlan.getRoomEntities().length;
-    
-    if (!roomBefore && !roomEntityBefore) {
-      console.error('Room not found for duplication:', targetRoomId);
+    // Gọi RoomHandler để duplicate phòng
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler.isContextReady()) {
+      console.warn('[handleDuplicate] RoomHandler context not ready');
       return;
     }
     
-    // Use smaller offset - project uses meters as unit, so 0.5m = 50cm offset
-    const duplicatedRoom = currentFloorPlan.duplicateRoom(targetRoomId, {
-      x: 0.5,  // 0.5 meters (50 cm) to the right
-      y: 0.5,  // 0.5 meters (50 cm) up
-      z: 0,
+    // Kiểm tra xem phòng có phải JSON room không để quyết định dùng method nào
+    const room = currentFloorPlan.getRoomEntities().find(r => r.identifier === targetRoomId);
+    if (!room) {
+      console.warn('[handleDuplicate] Original room not found for duplication:', targetRoomId);
+      return;
+    }
+    
+    const isJsonRoom = room.isScanData === true;
+    console.log('[handleDuplicate] Room info:', {
+      roomId: targetRoomId,
+      isScanData: room.isScanData,
+      isJsonRoom: isJsonRoom,
+      backgroundColor: room.backgroundColor,
     });
-
-    // Updated: 2025-01-XX - Support both Room (flow cũ) and RoomEntity (flow mới)
-    // RoomEntity duplicate returns null, but still succeeds
-    if (duplicatedRoom) {
-      // Room (flow cũ) duplicated successfully
-      console.log('Room duplicated successfully:', {
-        originalId: targetRoomId,
-        newId: duplicatedRoom.id,
-        newName: duplicatedRoom.name,
-      });
-    } else if (roomEntityBefore) {
-      // RoomEntity (flow mới) duplicated successfully (returns null but succeeds)
-      // Check if new RoomEntity was created by counting entities
-      const roomEntitiesCountAfter = currentFloorPlan.getRoomEntities().length;
-      if (roomEntitiesCountAfter > roomEntitiesCountBefore) {
-        console.log('RoomEntity duplicated successfully:', {
-          originalId: targetRoomId,
-          newCount: roomEntitiesCountAfter,
-          oldCount: roomEntitiesCountBefore,
+    
+    let duplicatedRoom: RoomEntity | null = null;
+    
+    if (isJsonRoom) {
+      // Case1: Duplicate JSON room với output item
+      const duplicateResult = roomHandler.duplicateJsonRoom(targetRoomId);
+      if (duplicateResult) {
+        duplicatedRoom = duplicateResult.newRoom;
+        console.log('[handleDuplicate] JSON room duplicated successfully (Case1):', {
+          oldRoomId: duplicateResult.oldRoom.identifier,
+          newRoomId: duplicateResult.newRoom.identifier,
+          newRoom: {
+            identifier: duplicateResult.newRoom.identifier,
+            id: duplicateResult.newRoom.id,
+            category: duplicateResult.newRoom.category,
+            key: duplicateResult.newRoom.attributes?.key || '',
+            name_en: duplicateResult.newRoom.attributes?.name_en || duplicateResult.newRoom.name,
+            name_ja: duplicateResult.newRoom.attributes?.name_ja || duplicateResult.newRoom.name,
+            file_url: duplicateResult.newRoom.attributes?.file_url || duplicateResult.newRoom.imagePath || '',
+            wall_color: duplicateResult.newRoom.attributes?.wall_color || duplicateResult.newRoom.wallColor || '#B4B4B4',
+            background_color: duplicateResult.newRoom.attributes?.background_color || duplicateResult.newRoom.backgroundColor || '#E8E8E8',
+            polygon: duplicateResult.newRoom.polygon || [],
+            polygonPoints: duplicateResult.newRoom.polygon?.length || 0,
+          },
         });
       } else {
-        console.error('Failed to duplicate RoomEntity:', targetRoomId);
-        return;
+        console.warn('[handleDuplicate] Failed to duplicate JSON room:', targetRoomId);
       }
     } else {
-      console.error('Failed to duplicate room:', targetRoomId);
+      // Duplicate phòng không phải JSON room
+      duplicatedRoom = roomHandler.duplicateRoom(targetRoomId);
+      if (duplicatedRoom) {
+        console.log('[handleDuplicate] Room duplicated successfully:', {
+          oldRoomId: targetRoomId,
+          newRoomId: duplicatedRoom.identifier,
+          newRoom: {
+            identifier: duplicatedRoom.identifier,
+            id: duplicatedRoom.id,
+            category: duplicatedRoom.category,
+            key: duplicatedRoom.attributes?.key || '',
+            name_en: duplicatedRoom.attributes?.name_en || duplicatedRoom.name,
+            name_ja: duplicatedRoom.attributes?.name_ja || duplicatedRoom.name,
+            file_url: duplicatedRoom.attributes?.file_url || duplicatedRoom.imagePath || '',
+            wall_color: duplicatedRoom.attributes?.wall_color || duplicatedRoom.wallColor || '#B4B4B4',
+            background_color: duplicatedRoom.attributes?.background_color || duplicatedRoom.backgroundColor || '#E8E8E8',
+            polygon: duplicatedRoom.polygon || [],
+            polygonPoints: duplicatedRoom.polygon?.length || 0,
+          },
+        });
+      } else {
+        console.warn('[handleDuplicate] Failed to duplicate room:', targetRoomId);
+      }
+    }
+    
+    if (!duplicatedRoom) {
+      console.warn('[handleDuplicate] Failed to duplicate room:', targetRoomId);
       return;
+    }
+    
+    // Add duplicated room vào FloorPlan model (nếu chưa có)
+    const existingRoom = currentFloorPlan.getRoomEntities().find(r => r.identifier === duplicatedRoom!.identifier);
+    if (!existingRoom) {
+      currentFloorPlan.addEntityFromPayload(duplicatedRoom);
     }
     
     // Always update viewer after successful duplication (both Room and RoomEntity)
+    // Sử dụng render(false) để đảm bảo rooms được render lại với walls đầy đủ
     const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
     
     viewerRef.current?.loadData(
       flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
     );
-    viewerRef.current?.render(true);
+    viewerRef.current?.render(false); // render(false) để render lại rooms với walls
   };
 
   // Updated: 2025-11-21 - Context menu action handlers using specific roomId
@@ -1865,6 +1932,7 @@ const Page2D = () => {
     // Truyền roomId trực tiếp vào handleDuplicate để tránh vấn đề với async state update
     setSelectedRoomId(roomId);
     handleDuplicate(roomId);
+    
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -1880,51 +1948,185 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
-  const handleCtxRotate = (roomId: string) => {
-    console.log(`[ROTATION] handleCtxRotate called with roomId: ${roomId}`);
-    setSelectedRoomId(roomId);
-    // Emit event để gọi drawRotationControl
-    EventBus.getInstance().emit('room-rotate', { roomId });
+
+  // Helper: Handle delete door/stair/equipment
+  const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      closeMenu();
+      return;
+    }
+
+    removeService.removeElement(id, type, currentFloorPlan, viewerRef.current);
+    closeMenu();
+  };
+
+  const handleCtxRemove = (roomId: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      console.warn('No floor plan or viewer available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    const success = removeService.removeRoom(
+      roomId,
+      currentFloorPlan,
+      viewerRef.current,
+      EventBus.getInstance()
+    );
+
+    if (success) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+    }
+
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+  
+  const handleCtxMergeRoom = () => {
+    if (viewerRef.current) {
+      const mergedRoom = viewerRef.current.mergeSelectedRooms();
+      if (mergedRoom) {
+        console.log('[Page2D] Selected rooms merged successfully from context menu');
+        // Update viewer sau khi merge
+        const currentFloorPlan = floorPlanRef.current;
+        if (currentFloorPlan) {
+          const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+          viewerRef.current?.loadData(
+            flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          );
+          viewerRef.current?.render(true);
+        }
+        // Clear selected rooms
+        setSelectedRoomsForMerge([]);
+        if (viewerRef.current) {
+          viewerRef.current.clearSelectedRoomsForMerge();
+        }
+      } else {
+        console.warn('[Page2D] Failed to merge selected rooms (need at least 2 rooms selected)');
+      }
+    }
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+  
+  const handleCtxRemoveRoom = () => {
+    // Remove tất cả các phòng đã được chọn
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      console.warn('No floor plan or viewer available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+    
+    const roomsToRemove = [...selectedRoomsForMerge];
+    let successCount = 0;
+    
+    roomsToRemove.forEach(roomId => {
+      const success = removeService.removeRoom(
+        roomId,
+        currentFloorPlan,
+        viewerRef.current!,
+        EventBus.getInstance()
+      );
+      if (success) {
+        successCount++;
+      }
+    });
+    
+    if (successCount > 0) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+      setSelectedRoomsForMerge([]);
+      if (viewerRef.current) {
+        viewerRef.current.clearSelectedRoomsForMerge();
+      }
+    }
+    
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
-  // Handle bring to front
   const handleBringToFront = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
-      console.warn('No room selected for bringing to front');
-      return;
+  const currentFloorPlan = floorPlanRef.current;
+  if (!selectedRoomId || !currentFloorPlan) {
+    console.warn('No room selected for bringing forward');
+    return;
+  }
+
+  // 1. Update logical order (swap in FloorPlan entities array)
+  const success = currentFloorPlan.bringForward(selectedRoomId);
+
+  if (success) {
+    // 2. Update visual order directly (don't wait for event)
+    const viewer = viewerRef.current;
+    const stage = viewer?.getStage();
+    const roomGroup = stage?.findOne(`#${selectedRoomId}`) as Konva.Group;
+    
+    if (roomGroup) {
+      roomGroup.moveUp();
+      roomGroup.getLayer()?.batchDraw();
+      console.log('[UI] Room visually moved up one layer');
+      
+      // Optional: Flash highlight
+      const roomShape = roomGroup.findOne('.room_shape') as Konva.Line;
+      if (roomShape) {
+        const originalStroke = roomShape.stroke();
+        const originalWidth = roomShape.strokeWidth();
+        
+        roomShape.stroke('#22c55e');
+        roomShape.strokeWidth(4);
+        
+        setTimeout(() => {
+          roomShape.stroke(originalStroke);
+          roomShape.strokeWidth(originalWidth);
+          roomGroup.getLayer()?.batchDraw();
+        }, 300);
+      }
     }
+  }
+};
 
-    const success = currentFloorPlan.bringtofont(selectedRoomId);
+const handleSendToBack = () => {
+  const currentFloorPlan = floorPlanRef.current;
+  if (!selectedRoomId || !currentFloorPlan) {
+    console.warn('No room selected for sending backward');
+    return;
+  }
 
-    if (success) {
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
+  // 1. Update logical order (swap in FloorPlan entities array)
+  const success = currentFloorPlan.sendBackward(selectedRoomId);
+
+  if (success) {
+    // 2. Update visual order directly
+    const viewer = viewerRef.current;
+    const stage = viewer?.getStage();
+    const roomGroup = stage?.findOne(`#${selectedRoomId}`) as Konva.Group;
+    
+    if (roomGroup) {
+      roomGroup.moveDown();
+      roomGroup.getLayer()?.batchDraw();
+      console.log('[UI] Room visually moved down one layer');
+      
+      // Optional: Flash highlight
+      const roomShape = roomGroup.findOne('.room_shape') as Konva.Line;
+      if (roomShape) {
+        const originalStroke = roomShape.stroke();
+        const originalWidth = roomShape.strokeWidth();
+        
+        roomShape.stroke('#f59e0b');
+        roomShape.strokeWidth(4);
+        
+        setTimeout(() => {
+          roomShape.stroke(originalStroke);
+          roomShape.strokeWidth(originalWidth);
+          roomGroup.getLayer()?.batchDraw();
+        }, 300);
+      }
     }
-  };
-
-  // Handle send to back
-  const handleSendToBack = () => {
-    const currentFloorPlan = floorPlanRef.current;
-    if (!selectedRoomId || !currentFloorPlan) {
-      console.warn('No room selected for sending to back');
-      return;
-    }
-
-    const success = currentFloorPlan.sendtoback(selectedRoomId);
-
-    if (success) {
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current?.render(true);
-    }
-  };
+  }
+};
 
   // Handle delete room
   const handleDeleteRoom = () => {
@@ -1938,43 +2140,25 @@ const Page2D = () => {
 
     let success = false;
 
-    // Helper function to delete from equipment array
-    const deleteFromArray = (array: any[], id: string): boolean => {
-      const index = array.findIndex(
-        (item: any) => item.identifier === id || item.id === id
-      );
-      if (index > -1) {
-        array.splice(index, 1);
-        return true;
-      }
-      return false;
-    };
-
     // Delete based on element type
     if (selectedElementType === 'room') {
-      success = currentFloorPlan.deleteRoom(selectedElementId);
-    } else if (selectedElementType === 'door') {
-      success = currentFloorPlan.deleteOpening(selectedElementId);
-    } else if (selectedElementType === 'stair') {
-      success = currentFloorPlan.deleteStair(selectedElementId);
-    } else if (selectedElementType === 'bim') {
-      success = deleteFromArray(currentFloorPlan.bims, selectedElementId);
-    } else if (selectedElementType === 'pillar') {
-      success = deleteFromArray(currentFloorPlan.pillars, selectedElementId);
-    } else if (selectedElementType === 'wall') {
-      success = deleteFromArray(currentFloorPlan.walls, selectedElementId);
+      success = removeService.removeRoom(
+        selectedElementId,
+        currentFloorPlan,
+        viewerRef.current,
+        EventBus.getInstance()
+      );
+    } else {
+      // Use removeService for other elements
+      success = removeService.removeElement(
+        selectedElementId,
+        selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
+        currentFloorPlan,
+        viewerRef.current
+      );
     }
 
     if (success) {
-      console.log(`${selectedElementType} deleted successfully`);
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-
       setSelectedElementId(null);
       setSelectedElementType(null);
       setSelectedRoomId(null);
@@ -2043,543 +2227,71 @@ const Page2D = () => {
             onDrawShape={handleDrawShape}
         />
         <div className='relative h-[inherit]'>
-          {/* [ADD] Room Context Menu: Duplicate / BringToFront / SendToBack */}
-          {roomCtxMenu.visible && roomCtxMenu.roomId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxDuplicate(roomCtxMenu.roomId)}
-              >
-                Duplicate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxBringToFront(roomCtxMenu.roomId)}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxSendToBack(roomCtxMenu.roomId)}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => roomCtxMenu.roomId && handleCtxRotate(roomCtxMenu.roomId)}
-              >
-                Rotate
-              </button>
-            </div>
-          )}
-          {/* [ADD] Door Context Menu: Log info / Delete */}
+          {/* Context Menus */}
+          {roomCtxMenu.visible && roomCtxMenu.roomId && (() => {
+            // Lấy danh sách selected rooms mới nhất từ viewer khi render menu
+            const currentSelectedRooms = viewerRef.current?.getSelectedRoomsForMerge() || selectedRoomsForMerge;
+            // Kiểm tra xem phòng được right-click có trong danh sách selected không
+            const isRoomSelected = currentSelectedRooms.includes(roomCtxMenu.roomId);
+            const canMerge = currentSelectedRooms.length >= 2 && isRoomSelected;
+            
+            return (
+              <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+                style={{ top: roomCtxMenu.y, left: roomCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
+                <div className='px-3 py-2 text-xs text-gray-500 border-b'>Room ID: {roomCtxMenu.roomId}</div>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxDuplicate(roomCtxMenu.roomId!)}>Duplicate</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxBringToFront(roomCtxMenu.roomId!)}>Bring to Front</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxSendToBack(roomCtxMenu.roomId!)}>Send to Back</button>
+                {isRoomSelected && (
+                  <>
+                    <div className='border-t my-1'></div>
+                    {canMerge && (
+                      <button className='w-full text-left px-3 py-2 hover:bg-blue-50 text-blue-600' onClick={handleCtxMergeRoom}>Merge</button>
+                    )}
+                  </>
+                )}
+                <div className='border-t my-1'></div>
+                <button className='w-full text-left px-3 py-2 hover:bg-red-50 text-red-600' onClick={() => handleCtxRemove(roomCtxMenu.roomId!)}>Remove</button>
+              </div>
+            );
+          })()}
           {doorCtxMenu.visible && doorCtxMenu.doorId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>Door ID: {doorCtxMenu.doorId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Door clicked:', doorCtxMenu.doorId);
-                  // [ADD] Duplicate door via OpeningRenderer
-                  EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Duplicate Door
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Bring door to front in Konva layer
-                  EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! });
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Rotate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete door via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const success = currentFloorPlan.deleteOpening(doorCtxMenu.doorId!);
-                  if (success) {
-                    console.log('[DOOR] Door deleted:', doorCtxMenu.doorId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setDoorCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Delete Door
-              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Door</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Send to Back</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Rotate</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(doorCtxMenu.doorId!, 'door', () => setDoorCtxMenu((s) => ({ ...s, visible: false })))}>Delete Door</button>
             </div>
           )}
-          {/* [ADD] Stair Context Menu: Bring to Front / Send to Back */}
           {stairCtxMenu.visible && stairCtxMenu.stairId && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>Stair ID: {stairCtxMenu.stairId}</div>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Stair clicked:', stairCtxMenu.stairId);
-                  EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Duplicate Stair
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('stair-send-to-back', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  // [ADD] Send door to back in Konva layer
-                  EventBus.getInstance().emit('stair-rotate', { stairId: stairCtxMenu.stairId! });
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Rotate
-              </button>
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete stair via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setStairCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const success = currentFloorPlan.deleteStair(stairCtxMenu.stairId!);
-                  if (success) {
-                    console.log('[STAIR] Stair deleted:', stairCtxMenu.stairId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setStairCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Delete Stair
-              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Stair</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(stairCtxMenu.stairId!, 'stair', () => setStairCtxMenu((s) => ({ ...s, visible: false })))}>Delete Stair</button>
             </div>
           )}
-          {/* [ADD] Equipment Context Menu: Duplicate / Bring to Front / Send to Back / Delete */}
-          {/* (lý do thay đổi: thêm context menu cho equipment - BIM/Pillar/Wall) */}
-          {/* Chức năng: hiển thị menu ngữ cảnh khi right-click vào equipment */}
-          {/* Lý do: cung cấp các tùy chọn duplicate, bring/send, delete cho equipment */}
           {equipmentCtxMenu.visible && equipmentCtxMenu.equipmentId && equipmentCtxMenu.equipmentType && (
-            <div
-              className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>
                 {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)} ID: {equipmentCtxMenu.equipmentId}
               </div>
-              {/* [ADD] Duplicate Equipment button */}
-              {/* Chức năng: duplicate equipment (bim/pillar/wall) */}
-              {/* Lý do: cho phép người dùng nhanh chóng tạo bản sao của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  console.log('[UI] Duplicate Equipment clicked:', equipmentCtxMenu.equipmentId, equipmentCtxMenu.equipmentType);
-                  EventBus.getInstance().emit('equipment-duplicate', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-duplicate', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>
                 Duplicate {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
-              {/* [ADD] Bring Equipment to Front button */}
-              {/* Chức năng: đưa equipment lên trên cùng */}
-              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('equipment-bring-to-front', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Bring to Front
-              </button>
-              {/* [ADD] Send Equipment to Back button */}
-              {/* Chức năng: đưa equipment xuống dưới cùng */}
-              {/* Lý do: cho phép điều chỉnh thứ tự hiển thị của equipment */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100'
-                onClick={() => {
-                  EventBus.getInstance().emit('equipment-send-to-back', { 
-                    equipmentId: equipmentCtxMenu.equipmentId!,
-                    equipmentType: equipmentCtxMenu.equipmentType!,
-                  });
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
-                Send to Back
-              </button>
-              {/* [ADD] Delete Equipment button */}
-              {/* Chức năng: xóa equipment (bim/pillar/wall) */}
-              {/* Lý do: cho phép người dùng xóa equipment đã chọn */}
-              <button
-                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                onClick={() => {
-                  // Delete equipment via FloorPlan model
-                  const currentFloorPlan = floorPlanRef.current;
-                  if (!currentFloorPlan || !viewerRef.current) {
-                    setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                    return;
-                  }
-
-                  const equipmentType = equipmentCtxMenu.equipmentType!;
-                  const equipmentId = equipmentCtxMenu.equipmentId!;
-                  let success = false;
-
-                  // Helper function to delete from equipment array
-                  const deleteFromArray = (array: any[], id: string): boolean => {
-                    const index = array.findIndex(
-                      (item: any) => item.identifier === id || item.id === id
-                    );
-                    if (index > -1) {
-                      array.splice(index, 1);
-                      return true;
-                    }
-                    return false;
-                  };
-
-                  // Delete based on equipment type
-                  if (equipmentType === 'bim') {
-                    success = deleteFromArray(currentFloorPlan.bims, equipmentId);
-                  } else if (equipmentType === 'pillar') {
-                    success = deleteFromArray(currentFloorPlan.pillars, equipmentId);
-                  } else if (equipmentType === 'wall') {
-                    success = deleteFromArray(currentFloorPlan.walls, equipmentId);
-                  }
-
-                  if (success) {
-                    console.log(`[${equipmentType.toUpperCase()}] ${equipmentType} deleted:`, equipmentId);
-                    
-                    // Reload and render
-                    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-                    viewerRef.current.loadData(
-                      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-                    );
-                    viewerRef.current.render(true);
-                  }
-                  setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-                }}
-              >
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-bring-to-front', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(equipmentCtxMenu.equipmentId!, equipmentCtxMenu.equipmentType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', () => setEquipmentCtxMenu((s) => ({ ...s, visible: false })))}>
                 Delete {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
               </button>
             </div>
           )}
-          {/* TextBox Context Menu: Special menu for text with font, size, bold, italic */}
-          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && shapeCtxMenu.shapeData.type === 'text' && (
-            <div
-              className='absolute z-[60] min-w-[320px] rounded-lg bg-white shadow-xl border border-gray-200 overflow-hidden'
-              style={{ top: shapeCtxMenu.y, left: shapeCtxMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header */}
-              <div className='px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200'>
-                <div className='flex items-center gap-2'>
-                  <Type className='w-4 h-4 text-blue-600' />
-                  <h3 className='text-sm font-semibold text-gray-800'>Text Formatting</h3>
-                </div>
-                <p className='text-xs text-gray-500 mt-1'>Customize font style and appearance</p>
-              </div>
-
-              <div className='p-4 space-y-4'>
-                {/* Font Family */}
-                <div>
-                  <label className='block text-xs font-medium text-gray-700 mb-2'>
-                    Font Family
-                  </label>
-                  <select
-                    value={shapeCtxMenu.shapeData.fontFamily || 'Arial'}
-                    onChange={(e) => {
-                      const currentFloorPlan = floorPlanRef.current;
-                      if (!currentFloorPlan || !viewerRef.current) return;
-                      
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                      if (shape && shape.type === 'text') {
-                        shape.fontFamily = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                          fontFamily: shape.fontFamily
-                        });
-                        setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontFamily: shape.fontFamily } }));
-                      }
-                    }}
-                    className='w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white'
-                  >
-                    <option value='Arial'>Arial</option>
-                    <option value='Helvetica'>Helvetica</option>
-                    <option value='Times New Roman'>Times New Roman</option>
-                    <option value='Courier New'>Courier New</option>
-                    <option value='Verdana'>Verdana</option>
-                    <option value='Georgia'>Georgia</option>
-                    <option value='Palatino'>Palatino</option>
-                    <option value='Garamond'>Garamond</option>
-                    <option value='Comic Sans MS'>Comic Sans MS</option>
-                    <option value='Trebuchet MS'>Trebuchet MS</option>
-                    <option value='Impact'>Impact</option>
-                  </select>
-                </div>
-
-                {/* Font Size */}
-                <div>
-                  <label className='block text-xs font-medium text-gray-700 mb-2'>
-                    Font Size: <span className='text-blue-600 font-semibold'>{shapeCtxMenu.shapeData.fontSize || 16}px</span>
-                  </label>
-                  <div className='flex items-center gap-3'>
-                    <button
-                      onClick={() => {
-                        const currentFloorPlan = floorPlanRef.current;
-                        if (!currentFloorPlan || !viewerRef.current) return;
-                        
-                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                        if (shape && shape.type === 'text') {
-                          const newSize = Math.max(8, (shape.fontSize || 16) - 2);
-                          shape.fontSize = newSize;
-                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                            fontSize: newSize
-                          });
-                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
-                        }
-                      }}
-                      className='p-2 rounded-md border border-gray-300 hover:bg-gray-50 active:bg-gray-100 transition-colors'
-                      title='Decrease font size'
-                    >
-                      <Minus className='w-4 h-4 text-gray-600' />
-                    </button>
-                    <input
-                      type='range'
-                      min='8'
-                      max='72'
-                      step='1'
-                      value={shapeCtxMenu.shapeData.fontSize || 16}
-                      onChange={(e) => {
-                        const currentFloorPlan = floorPlanRef.current;
-                        if (!currentFloorPlan || !viewerRef.current) return;
-                        
-                        const newSize = parseInt(e.target.value);
-                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                        if (shape && shape.type === 'text') {
-                          shape.fontSize = newSize;
-                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                            fontSize: newSize
-                          });
-                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
-                        }
-                      }}
-                      className='flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600'
-                    />
-                    <button
-                      onClick={() => {
-                        const currentFloorPlan = floorPlanRef.current;
-                        if (!currentFloorPlan || !viewerRef.current) return;
-                        
-                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                        if (shape && shape.type === 'text') {
-                          const newSize = Math.min(72, (shape.fontSize || 16) + 2);
-                          shape.fontSize = newSize;
-                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                            fontSize: newSize
-                          });
-                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontSize: newSize } }));
-                        }
-                      }}
-                      className='p-2 rounded-md border border-gray-300 hover:bg-gray-50 active:bg-gray-100 transition-colors'
-                      title='Increase font size'
-                    >
-                      <Plus className='w-4 h-4 text-gray-600' />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Font Style Buttons */}
-                <div>
-                  <label className='block text-xs font-medium text-gray-700 mb-2'>
-                    Font Style
-                  </label>
-                  <div className='flex items-center gap-2'>
-                    <button
-                      onClick={() => {
-                        const currentFloorPlan = floorPlanRef.current;
-                        if (!currentFloorPlan || !viewerRef.current) return;
-                        
-                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                        if (shape && shape.type === 'text') {
-                          const currentStyle = shape.fontStyle || 'normal';
-                          const isBold = currentStyle.includes('bold');
-                          const isItalic = currentStyle.includes('italic');
-                          
-                          let newStyle = '';
-                          if (isItalic) {
-                            newStyle = isBold ? 'italic' : 'bold italic';
-                          } else {
-                            newStyle = isBold ? 'normal' : 'bold';
-                          }
-                          
-                          shape.fontStyle = newStyle;
-                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                            fontStyle: newStyle
-                          });
-                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontStyle: newStyle } }));
-                        }
-                      }}
-                      className={cn(
-                        'flex-1 px-4 py-2.5 rounded-md border-2 transition-all flex items-center justify-center gap-2',
-                        (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('bold')
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                          : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:bg-blue-50'
-                      )}
-                    >
-                      <Bold className='w-4 h-4' />
-                      <span className='text-sm font-medium'>Bold</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        const currentFloorPlan = floorPlanRef.current;
-                        if (!currentFloorPlan || !viewerRef.current) return;
-                        
-                        const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
-                        if (shape && shape.type === 'text') {
-                          const currentStyle = shape.fontStyle || 'normal';
-                          const isBold = currentStyle.includes('bold');
-                          const isItalic = currentStyle.includes('italic');
-                          
-                          let newStyle = '';
-                          if (isBold) {
-                            newStyle = isItalic ? 'bold' : 'bold italic';
-                          } else {
-                            newStyle = isItalic ? 'normal' : 'italic';
-                          }
-                          
-                          shape.fontStyle = newStyle;
-                          viewerRef.current.getShapeRenderer()?.updateTextProperties(shapeCtxMenu.shapeId!, {
-                            fontStyle: newStyle
-                          });
-                          setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fontStyle: newStyle } }));
-                        }
-                      }}
-                      className={cn(
-                        'flex-1 px-4 py-2.5 rounded-md border-2 transition-all flex items-center justify-center gap-2',
-                        (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('italic')
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                          : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:bg-blue-50'
-                      )}
-                    >
-                      <Italic className='w-4 h-4' />
-                      <span className='text-sm font-medium'>Italic</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Preview */}
-                <div className='pt-3 border-t border-gray-200'>
-                  <label className='block text-xs font-medium text-gray-700 mb-2'>
-                    Preview
-                  </label>
-                  <div className='p-3 bg-gray-50 rounded-md border border-gray-200'>
-                    <div
-                      style={{
-                        fontFamily: shapeCtxMenu.shapeData.fontFamily || 'Arial',
-                        fontSize: `${shapeCtxMenu.shapeData.fontSize || 16}px`,
-                        fontStyle: (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('italic') ? 'italic' : 'normal',
-                        fontWeight: (shapeCtxMenu.shapeData.fontStyle || 'normal').includes('bold') ? 'bold' : 'normal',
-                      }}
-                      className='text-gray-800'
-                    >
-                      {shapeCtxMenu.shapeData.text || 'Sample Text'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className='px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end'>
-                <button
-                  onClick={() => setShapeCtxMenu((s) => ({ ...s, visible: false }))}
-                  className='px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors'
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Shape Context Menu: Settings for fill, stroke color, fill color, stroke width */}
-          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && shapeCtxMenu.shapeData.type !== 'text' && (
+          {shapeCtxMenu.visible && shapeCtxMenu.shapeId && shapeCtxMenu.shapeData && (
             <div
               className='absolute z-[60] min-w-[280px] rounded-md bg-white shadow-lg border border-gray-200 p-3'
               style={{ top: shapeCtxMenu.y, left: shapeCtxMenu.x }}
@@ -2599,7 +2311,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.checked ? '#e3f2fd' : 'transparent';
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2625,7 +2337,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2643,7 +2355,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2671,7 +2383,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2692,7 +2404,7 @@ const Page2D = () => {
                       const currentFloorPlan = floorPlanRef.current;
                       if (!currentFloorPlan || !viewerRef.current) return;
                       
-                      const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                      const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
                         viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2724,7 +2436,7 @@ const Page2D = () => {
                     if (!currentFloorPlan || !viewerRef.current) return;
                     
                     const newWidth = parseFloat(e.target.value);
-                    const shape = currentFloorPlan.shapes.find(s => s.id === shapeCtxMenu.shapeId);
+                    const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                     if (shape) {
                       shape.strokeWidth = newWidth;
                       viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
@@ -2771,6 +2483,44 @@ const Page2D = () => {
               </button>
             </div>
           )}
+          {/* Room Cluster Mode Indicator */}
+          {roomClusterMode && (
+            <div className={cn(
+              'absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-3',
+              'bg-cyan-500 text-white'
+            )}>
+              <div className='font-semibold'>
+                Chế độ chọn cụm phòng đang bật
+              </div>
+              <button 
+                onClick={() => {
+                  const mergedRoom = viewerRef.current?.createMergedRoom();
+                  if (mergedRoom) {
+                    console.log('[RoomCluster] Merged room created successfully');
+                    // Có thể tắt cluster mode sau khi merge thành công
+                    // setRoomClusterMode(false);
+                    // roomClusterModeRef.current = false;
+                  } else {
+                    console.warn('[RoomCluster] Failed to create merged room');
+                  }
+                }}
+                className='ml-2 px-3 py-1 bg-green-500 hover:bg-green-600 rounded text-sm font-medium'
+              >
+                Merge Room
+              </button>
+              <button 
+                onClick={() => {
+                  setRoomClusterMode(false);
+                  roomClusterModeRef.current = false;
+                  viewerRef.current?.clearRoomClusterSelection();
+                  viewerRef.current?.enableRoomClusterMode(false);
+                }}
+                className='ml-2 px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-sm font-medium'
+              >
+                Thoát
+              </button>
+            </div>
+          )}
           <div
             id='2d-container'
             className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
@@ -2803,7 +2553,7 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Duplicate {!selectedRoomId && '(Select a room)'}
+                    Duplicate {!selectedRoomId}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -2821,7 +2571,7 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Bring to Front {!selectedRoomId && '(Select a room)'}
+                    Bring to Front {!selectedRoomId}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -2839,7 +2589,7 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    Send to Back {!selectedRoomId && '(Select a room)'}
+                    Send to Back {!selectedRoomId }
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -2889,6 +2639,27 @@ const Page2D = () => {
                     <div 
                       className={cn(
                         'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        roomClusterMode
+                          ? 'bg-cyan-500 text-white hover:bg-cyan-600' 
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleRoomClusterMode();
+                      }}
+                    >
+                      <Layers className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {roomClusterMode ? 'Exit Room Cluster Mode' : 'Room Cluster Mode (Click to activate)'}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div 
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
                         selectedElementId 
                           ? 'hover:bg-[#D1DBF0]' 
                           : 'opacity-50 cursor-not-allowed'
@@ -2931,6 +2702,26 @@ const Page2D = () => {
           </div>
         </div>
       </div>
+
+      {/* Merge Error Modal */}
+      {mergeErrorModal.visible && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50" onClick={() => setMergeErrorModal({ visible: false, message: '' })}>
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Thông báo</h3>
+              <p className="text-sm text-gray-700">{mergeErrorModal.message}</p>
+            </div>
+            <div className="flex justify-end">
+              <button
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors"
+                onClick={() => setMergeErrorModal({ visible: false, message: '' })}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

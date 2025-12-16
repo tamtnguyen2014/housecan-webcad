@@ -15,6 +15,8 @@ import Konva from 'konva';
 import { v4 as uuidv4 } from 'uuid';
 import { MathUtils } from '../../utils/MathUtils';
 import { RawOpening } from '../../types';
+import { roomBringToFrontService } from '../../../Optiframe/Properties/IBringtofront';
+import { roomSendToBackService } from '../../../Optiframe/Properties/ISenttoback';
 
 // Types
 export interface DuplicateOffset {
@@ -24,8 +26,7 @@ export interface DuplicateOffset {
 }
 
 /**
- * Updated: 2025-11-21 - Helper function để convert cloudfront URL sang local URL
- * Tránh lỗi CORS khi duplicate
+ * Convert cloudfront URL sang local URL để tránh lỗi CORS khi duplicate
  */
 function convertCloudfrontToLocalUrl(
   imagePath: string | undefined
@@ -77,9 +78,8 @@ export function generateDuplicateId(originalId: string): string {
 }
 
 /**
- * Updated: 2025-11-21 - Tính toán offset mặc định cho duplicate (di chuyển sang phải và xuống dưới 20px)
- * LƯU Ý: Hàm này KHÔNG được sử dụng cho room duplicate.
- * Room duplicate sử dụng offset từ FloorPlan.duplicateRoom (1 meter = 100 pixels, không phải 20 pixels).
+ * Tính toán offset mặc định cho duplicate (20px)
+ * Lưu ý: Không dùng cho room duplicate (room dùng offset 100px từ FloorPlan.duplicateRoom)
  */
 export function getDefaultOffset(): DuplicateOffset {
   return { x: 20, y: 20, z: 0 };
@@ -92,6 +92,15 @@ export function flashHighlight(
   target: Konva.Group,
   color: string = '#3b82f6'
 ): void {
+  // Đảm bảo target đã có layer
+  const layer = target.getLayer();
+  if (!layer) {
+    console.warn(
+      '[flashHighlight] Target group is not in a layer, cannot flash highlight'
+    );
+    return;
+  }
+
   const bbox = target.getClientRect({ skipShadow: true, skipStroke: true });
   const overlay = new Konva.Rect({
     x: bbox.x - 6,
@@ -106,17 +115,27 @@ export function flashHighlight(
     name: 'duplicate-flash-overlay',
   });
 
-  target.getLayer()?.add(overlay);
-  target.getLayer()?.batchDraw();
+  // Add overlay vào layer trước khi tạo Tween
+  layer.add(overlay);
+  layer.batchDraw();
 
-  // Tạo fade-out animation rồi tự xóa
-  const tween = new Konva.Tween({
-    node: overlay,
-    duration: 0.6,
-    opacity: 0,
-    onFinish: () => overlay.destroy(),
-  });
-  tween.play();
+  // Đảm bảo overlay đã được add vào layer trước khi tạo Tween
+  // Sử dụng setTimeout để đảm bảo overlay đã được add
+  setTimeout(() => {
+    if (overlay.getLayer()) {
+      // Tạo fade-out animation rồi tự xóa
+      const tween = new Konva.Tween({
+        node: overlay,
+        duration: 0.6,
+        opacity: 0,
+        onFinish: () => overlay.destroy(),
+      });
+      tween.play();
+    } else {
+      console.warn('[flashHighlight] Overlay not in layer, destroying it');
+      overlay.destroy();
+    }
+  }, 0);
 }
 
 // ============= DUPLICATE ROOM =============
@@ -135,8 +154,7 @@ export function duplicateRoomData(
     room.updateDisplayPolygon();
   }
 
-  // Updated: 2025-11-21 - Helper function để apply offset vào transform matrix
-  // Điều này đảm bảo phòng duplicate giống y hệt phòng gốc về rotation/scale, chỉ khác vị trí
+  // Apply offset vào transform matrix (chỉ thay đổi vị trí, giữ nguyên rotation/scale)
   const applyOffsetToTransform = (transform: any): number[] => {
     const transformArray = Array.isArray(transform)
       ? [...transform]
@@ -331,33 +349,9 @@ export function duplicateRoomData(
           ? floor.transform.toArray()
           : new THREE.Matrix4().identity().toArray();
 
-      // Updated: 2025-11-21 - Lưu transform gốc trước khi offset để debug
-      const originalTransform12 = transformArray[12];
-      const originalTransform14 = transformArray[14];
-
       // Apply offset to translation components (index 12 = x, index 14 = z/y)
       transformArray[12] = (transformArray[12] || 0) + offset.x;
       transformArray[14] = (transformArray[14] || 0) + offset.y;
-
-      // Updated: 2025-11-21 - Debug log để kiểm tra offset (đã bỏ điều kiện _copy vì không còn _copy nữa)
-      if (room.name) {
-        console.log(`[duplicateRoomData] Duplicating "${room.name}":`, {
-          originalTransform: {
-            x: originalTransform12,
-            y: originalTransform14,
-          },
-          offset: {
-            x: offset.x,
-            y: offset.y,
-          },
-          newTransform: {
-            x: transformArray[12],
-            y: transformArray[14],
-          },
-          polygonCornersCount: polygonCorners.length,
-          firstPolygonCorner: polygonCorners[0] || null,
-        });
-      }
 
       return {
         ...floor,
@@ -372,20 +366,17 @@ export function duplicateRoomData(
     }),
     sections: [
       {
-        // Updated: 2025-11-21 - Giữ nguyên tên gốc, không thêm "_copy"
-        // Phân biệt các phòng bằng ID (mỗi phòng có ID duy nhất)
         label: newName || room.name || 'Room',
       },
     ],
-    identifier: `room_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Generate new identifier for duplicated room
+    identifier: `room_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
     story: room.story || '',
-    key: room.key, // Copy key để giữ lại màu của room gốc khi duplicate
-    menuId: room.menuId, // Copy menuId từ room gốc (ID from room_menu.json, e.g., '10017')
-    background_color: room.background_color, // Copy background_color từ room gốc
-    wall_color: room.wall_color, // Copy wall_color từ room gốc
+    key: room.key,
+    menuId: room.menuId,
+    background_color: room.background_color,
+    wall_color: room.wall_color,
   };
 
-  //   // Log để kiểm tra các thông tin được copy
   console.log('[duplicateRoomData] Room data copied:', {
     originalMenuId: room.menuId,
     duplicatedMenuId: duplicatedData.menuId,
@@ -400,28 +391,12 @@ export function duplicateRoomData(
   return duplicatedData;
 }
 
-/**
- * Updated: 2025-11-21 - Helper để tính offset cho room duplicate
- * LƯU Ý: Hàm này KHÔNG được sử dụng trong FloorPlan.duplicateRoom.
- * FloorPlan.duplicateRoom sử dụng offset trực tiếp từ tham số (1 meter = 100 pixels).
- * Hàm này chỉ được giữ lại để tương thích với code cũ, nhưng KHÔNG nên được sử dụng cho room duplicate.
- */
-export function calculateRoomOffset(
-  customOffset?: DuplicateOffset
-): THREE.Vector3 {
-  // Updated: 2025-11-21 - KHÔNG sử dụng getDefaultOffset() (20 pixel) cho room duplicate
-  // Room duplicate sử dụng offset từ FloorPlan.duplicateRoom (1 meter = 100 pixels)
-  const offset = customOffset || { x: 100, y: 100, z: 0 };
-  return new THREE.Vector3(offset.x || 100, offset.y || 100, offset.z || 0);
-}
-
 // ============= DUPLICATE OPENING (DOOR/WINDOW) =============
 
 /**
  * Duplicate Opening (Door/Window) - Tạo bản sao của cửa/cửa sổ
  * Sử dụng trong OpeningRenderer.ts
  */
-// Updated: 2025-11-21 - Đảm bảo imagePath được copy khi duplicate
 export function duplicateOpening(
   original: any,
   offset?: DuplicateOffset
@@ -430,8 +405,6 @@ export function duplicateOpening(
   const duplicateOffset = offset || defaultOffset;
 
   const newId = generateDuplicateId(original.id || original.identifier);
-
-  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
   const originalImagePath = original.imagePath || original.image_path;
   const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
 
@@ -439,7 +412,6 @@ export function duplicateOpening(
     ...original,
     id: newId,
     identifier: newId,
-    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
     imagePath: convertedImagePath,
     image_path: convertedImagePath,
   } as RawOpening;
@@ -480,7 +452,7 @@ export function duplicateOpening(
 // ============= DUPLICATE STAIR =============
 
 /**
- * Updated: 2025-11-21 - Duplicate Stair - Tạo bản sao của cầu thang
+ * Duplicate Stair - Tạo bản sao của cầu thang
  * Sử dụng trong FurnitureRenderer.ts
  */
 export function duplicateStair(
@@ -491,8 +463,6 @@ export function duplicateStair(
   const duplicateOffset = offset || defaultOffset;
 
   const newId = generateDuplicateId(original.id || original.identifier);
-
-  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
   const originalImagePath = original.imagePath || original.image_path;
   const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
 
@@ -500,10 +470,8 @@ export function duplicateStair(
     ...original,
     id: newId,
     identifier: newId,
-    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
     imagePath: convertedImagePath,
     image_path: convertedImagePath,
-    // Offset position for clones
     x: (original.x || 0) + duplicateOffset.x,
     y: (original.y || 0) + duplicateOffset.y,
   };
@@ -518,7 +486,7 @@ export function duplicateStair(
 // ============= DUPLICATE EQUIPMENT (BIM/PILLAR/WALL) =============
 
 /**
- * Updated: 2025-11-21 - Duplicate Equipment (BIM/Pillar/Wall) - Tạo bản sao của dầm/cột/tường
+ * Duplicate Equipment (BIM/Pillar/Wall) - Tạo bản sao của dầm/cột/tường
  * Sử dụng trong FurnitureRenderer.ts
  */
 export function duplicateEquipment(
@@ -556,7 +524,7 @@ export function duplicateEquipment(
 // ============= DUPLICATE DOOR FROM FURNITURE RENDERER =============
 
 /**
- * Updated: 2025-11-21 - Duplicate Door from FurnitureRenderer - Tạo bản sao cửa được render qua FurnitureRenderer
+ * Duplicate Door from FurnitureRenderer - Tạo bản sao cửa được render qua FurnitureRenderer
  * Có xử lý đặc biệt cho width/height từ Konva
  * Sử dụng trong FurnitureRenderer.ts
  */
@@ -589,8 +557,6 @@ export function duplicateFittingFromFurniture(
   }
 
   const newId = generateDuplicateId(original.id || original.identifier);
-
-  // Updated: 2025-11-21 - Convert cloudfront URL sang local URL nếu có
   const originalImagePath = original.imagePath || original.image_path;
   const convertedImagePath = convertCloudfrontToLocalUrl(originalImagePath);
 
@@ -598,12 +564,10 @@ export function duplicateFittingFromFurniture(
     ...original,
     id: newId,
     identifier: newId,
-    // Updated: 2025-11-21 - Đảm bảo imagePath được copy đúng và convert sang local URL
     imagePath: convertedImagePath,
     image_path: convertedImagePath,
     width: currentWidth,
     height: currentHeight,
-    // Update dimensions array if it exists
     ...(original.dimensions && {
       dimensions: [
         currentWidth,
@@ -611,14 +575,12 @@ export function duplicateFittingFromFurniture(
         currentHeight,
       ],
     }),
-    // Update raw dimensions if they exist
     ...(original._rawDimensions && {
       _rawDimensions: {
         ...original._rawDimensions,
         d1: currentWidth,
       },
     }),
-    // Offset position for clones
     x: (original.x || 0) + duplicateOffset.x,
     y: (original.y || 0) + duplicateOffset.y,
   };
@@ -628,44 +590,6 @@ export function duplicateFittingFromFurniture(
     newId,
     offset: duplicateOffset,
   };
-}
-
-// ============= UTILITY FUNCTIONS =============
-
-/**
- * Tạo tên mới cho item được duplicate (thêm "_copy" hoặc số thứ tự)
- */
-export function generateDuplicateName(
-  originalName: string,
-  existingNames: string[] = []
-): string {
-  const baseName = originalName.replace(/_copy\d*$/, '');
-  let newName = `${baseName}_copy`;
-
-  // Nếu tên đã tồn tại, thêm số thứ tự
-  if (existingNames.includes(newName)) {
-    let counter = 1;
-    while (existingNames.includes(`${baseName}_copy${counter}`)) {
-      counter++;
-    }
-    newName = `${baseName}_copy${counter}`;
-  }
-
-  return newName;
-}
-
-/**
- * Kiểm tra xem item có phải là bản duplicate không (dựa trên ID hoặc tên)
- */
-export function isDuplicateItem(item: any): boolean {
-  if (!item) return false;
-
-  const id = item.id || item.identifier || '';
-  const name = item.name || '';
-
-  return (
-    id.includes('-copy-') || name.endsWith('_copy') || /_copy\d+$/.test(name)
-  );
 }
 
 // ============= UNIFIED DUPLICATE FUNCTION =============
@@ -760,33 +684,6 @@ export function duplicateElement(
   }
 }
 
-/**
- * Helper để emit event sau khi duplicate (để thêm vào FloorPlan model)
- * Sử dụng trong các renderer để đảm bảo duplicate được lưu vào model
- */
-export interface DuplicateEventPayload {
-  elementType: DuplicateElementType;
-  originalId: string;
-  newId: string;
-  clonedElement: any;
-}
-
-/**
- * Tạo payload cho event duplicate
- */
-export function createDuplicateEventPayload(
-  elementType: DuplicateElementType,
-  originalId: string,
-  result: DuplicateResult<any>
-): DuplicateEventPayload {
-  return {
-    elementType,
-    originalId,
-    newId: result.newId,
-    clonedElement: result.clonedItem,
-  };
-}
-
 // ============= EVENT HANDLERS SETUP =============
 
 /**
@@ -857,14 +754,8 @@ export function setupDuplicateAndZOrderHandlers(
       if (handleZOrderChange) {
         handleZOrderChange(id, 'front');
       } else {
-        // Default z-order change logic
-        const group = getKonvaItem
-          ? getKonvaItem(id)
-          : (getKonvaGroup().findOne(`#${id}`) as Konva.Group);
-        if (!group) return;
-        group.moveToTop();
-        group.getLayer()?.batchDraw();
-        flashHighlight(group, '#22c55e');
+        // Sử dụng service mới
+        roomBringToFrontService.bringToFront(id, getKonvaGroup, getKonvaItem);
       }
     }
   );
@@ -883,14 +774,8 @@ export function setupDuplicateAndZOrderHandlers(
       if (handleZOrderChange) {
         handleZOrderChange(id, 'back');
       } else {
-        // Default z-order change logic
-        const group = getKonvaItem
-          ? getKonvaItem(id)
-          : (getKonvaGroup().findOne(`#${id}`) as Konva.Group);
-        if (!group) return;
-        group.moveToBottom();
-        group.getLayer()?.batchDraw();
-        flashHighlight(group, '#f59e0b');
+        // Sử dụng service mới
+        roomSendToBackService.sendToBack(id, getKonvaGroup, getKonvaItem);
       }
     }
   );
@@ -992,24 +877,16 @@ export function setupDuplicateAndZOrderHandlers(
 
 /**
  * Helper để tạo z-order change handler (bring to front / send to back)
+ * Sử dụng các service mới từ IBringtofront và ISenttoback
  */
 export function createZOrderHandler(
-  getKonvaGroup: () => Konva.Group,
-  highlightName?: string
+  getKonvaGroup: () => Konva.Group
 ): (id: string, action: 'front' | 'back') => void {
   return (id: string, action: 'front' | 'back') => {
-    const group = getKonvaGroup().findOne(`#${id}`) as Konva.Group;
-    if (!group) return;
-
     if (action === 'front') {
-      group.moveToTop();
+      roomBringToFrontService.bringToFront(id, getKonvaGroup);
     } else {
-      group.moveToBottom();
+      roomSendToBackService.sendToBack(id, getKonvaGroup);
     }
-
-    group.getLayer()?.batchDraw();
-
-    const highlightColor = action === 'front' ? '#22c55e' : '#f59e0b';
-    flashHighlight(group, highlightColor);
   };
 }

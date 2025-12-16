@@ -1,0 +1,5 @@
+<svg width="402" height="200" viewBox="0 0 402 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1.5" y="1.5" width="399" height="197" stroke="black" stroke-width="3" />
+    <circle cx="302" cy="100" r="98.5" transform="rotate(90 302 100)" stroke="black" stroke-width="3" />
+    <circle cx="102" cy="100" r="98.5" transform="rotate(90 102 100)" stroke="black" stroke-width="3" />
+</svg>

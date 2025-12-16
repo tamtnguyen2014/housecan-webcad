@@ -14,8 +14,9 @@ import {
   FreeDrawData,
 } from '../../types/ShapeData';
 import { Point } from '../../types';
-import { initMetaData } from './DrawingHelper';
+import { initMetaData } from '../../../Optiframe/Utils';
 import { SHAPE_ID_MAP } from '../../types/ShapeData';
+
 export interface ShapeDrawConfig {
   type: ShapeType;
   stroke?: string;
@@ -249,7 +250,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const shapeData = this.createShapeData(startPoint, endPoint);
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }
@@ -262,7 +263,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const shapeData = this.createFreeDrawShapeData();
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }
@@ -293,13 +294,13 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       stroke: this.config.stroke || '#1976d2',
       strokeWidth: this.config.strokeWidth || 2,
       draggable: true,
-      id: uniqueId, // Use unique identifier as id
-      meta: initMetaData(uniqueId),
+      id: 200010, // Use unique identifier as id
+      meta: initMetaData(200010),
       fill: 'transparent',
     };
 
     this.eventBus.emit('shape-drawn', {
-      shapeData,
+      shapeData: shapeData,
       config: this.config,
     });
   }
@@ -438,7 +439,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
         throw new Error(`Unknown shape type: ${this.config.type}`);
     }
   }
-  private createBaseData(id: string, startPoint: Point, endPoint: Point) {
+  private createBaseData(id: number, startPoint: Point, endPoint: Point) {
     const defaultFill = '#42a5f5';
     // Generate unique identifier for this instance
     const identifier = `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -458,12 +459,12 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       stroke: this.config?.stroke || '#1976d2',
       strokeWidth: this.config?.strokeWidth || 2,
       draggable: true,
-      id: uniqueId, // Use unique identifier as id
-      meta: initMetaData(uniqueId),
+      id: id, // Use unique identifier as id
+      meta: initMetaData(id),
     };
     return baseData;
   }
-  private getShapeID(type: ShapeType): string {
+  private getShapeID(type: ShapeType): number {
     const id = SHAPE_ID_MAP[type];
     if (!id) {
       throw new Error(`Unknown shape type: ${type}`);
@@ -596,7 +597,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     });
 
     return {
-      id: `shape_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: 200011,
       type: ShapeType.FREE_DRAW,
       x: 0, // Lines use x:0, y:0 and store all coordinates in points
       y: 0,

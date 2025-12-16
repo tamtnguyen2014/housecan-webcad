@@ -1,17 +1,12 @@
-// src/Optiframe/Handler/EntityHandler.ts
-import { IEntity } from '../Interfaces/IEntity';
-import { BaseItem, FittingItem, RoomItem, StairItem } from '../../Services';
+import { IEntity } from '../Interfaces';
+import { BaseItem, FittingItem, RoomItem, StairItem, Category } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
-import { Category } from '../../Services';
-import { RoomEntity } from '../Entity/RoomEntity';
-import { FittingEntity } from '../Entity/FittingEntity';
-import { StairEntity } from '../Entity/StairEntity';
+import { RoomEntity, FittingEntity, StairEntity, BaseEntity, EntityCollection } from '../Entity';
 import Konva from 'konva';
-import { BaseEntity } from '../Entity/BaseEntity';
-import { EntityCollection } from '../Entity/EntityCollection';
+import { Point2D } from '../Utils';
+
 /**
  * Base Handler class cho tất cả Entity handlers
- * CHỈ chứa các abstract methods thực sự chung cho TẤT CẢ entities
  */
 export abstract class EntityHandler<TEntity extends IEntity> {
   protected eventBus?: EventBus;
@@ -20,8 +15,13 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected konvaGroup?: Konva.Group;
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
   /**
-   * Set rendering context (EventBus, scale, konvaGroup)
+   * Set rendering context
    */
   setRenderingContext(
     eventBus: EventBus,
@@ -47,73 +47,134 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     );
   }
 
-  // ========== CONCRETE METHODS (dùng switch case) ==========
+  // ============================================================================
+  // Entity Management
+  // ============================================================================
 
+  addEntity(entity: TEntity): void {
+    this.entities.add(entity);
+  }
   /**
    * Tạo entity từ BaseItem (menu item)
-   * Sử dụng switch case để phân loại category
    */
-  createFromItem(item: BaseItem): BaseEntity {
-    switch (item.category) {
-      case Category.ROOM:
-        const roomEntity = new RoomEntity();
-        roomEntity.setEntityByItem(item as RoomItem);
-        return roomEntity;
-
-      case Category.FITTING:
-        const fittingEntity = new FittingEntity();
-        fittingEntity.setEntityByItem(item as FittingItem);
-        return fittingEntity;
-
-      case Category.STAIR:
-        const stairEntity = new StairEntity();
-        stairEntity.setEntityByItem(item as StairItem);
-        return stairEntity;
-
-      // Thêm các cases khác khi có Entity classes tương ứng
-      // case Category.EQUIPMENT:
-      //   return new EquipmentEntity(item as any) as TEntity;
-      // case Category.ELECTRICAL:
-      //   return new ElectricalEntity(item as any) as TEntity;
-      // case Category.VENTILATION_EQUIPMENT:
-      //   return new VentilationEquipmentEntity(item as any) as TEntity;
-      // case Category.WINDOW:
-      //   return new WindowEntity(item as any) as TEntity;
-      // case Category.STRUCTURE:
-      //   return new StructureEntity(item as any) as TEntity;
-      // case Category.SHAPE:
-      //   return new ShapeEntity(item as any) as TEntity;
-      // case Category.OBJECT:
-      //   return new ObjectEntity(item as any) as TEntity;
-
-      default:
-        throw new Error(`Unsupported category: ${item.category}`);
-    }
-  }
-
-  // ========== ABSTRACT METHODS (chỉ những methods thực sự chung) ==========
-
-  /**
-   * Tạo entity từ JSON data (khi load từ file)
-   * Tất cả entities đều có thể load từ JSON
-   */
-  abstract createFromJson(rawData: any, rotation: number): TEntity;
-
+  abstract createEntity(): TEntity;
+  abstract getEntity(identifier: string): BaseEntity | null;
+  abstract createFromItem(item: BaseItem): BaseEntity;
   /**
    * Validate entity data
-   * Tất cả entities đều cần validate
    */
-  abstract validate(entity: TEntity): boolean;
+  validate(entity: TEntity): boolean {
+    if (!entity.identifier || entity.identifier.trim() === '') {
+      console.warn(`[EntityHandler] Entity must have an identifier`);
+      return false;
+    }
+
+    if (!entity.name || entity.name.trim() === '') {
+      console.warn(`[EntityHandler] Entity must have a name:`, entity.identifier);
+      return false;
+    }
+
+    if (!entity.category || entity.category === Category.NONE) {
+      console.warn(`[EntityHandler] Entity must have a valid category:`, entity.identifier);
+      return false;
+    }
+
+    return true;
+  }
+
+  // ============================================================================
+  // Rendering
+  // ============================================================================
 
   /**
    * Render entity lên Konva
-   * Tất cả entities đều cần render
    */
-  abstract render(entity: TEntity): void;
+  render(entity: TEntity): void {
+    if (!this.isContextReady() || !this.validate(entity)) {
+      console.warn(`[EntityHandler] Cannot render entity: context not ready or invalid entity`);
+      return;
+    }
+
+    const entityGroup = (entity as any).render(this.scale);
+    
+    if (entityGroup && entityGroup instanceof Konva.Group) {
+      const currentParent = entityGroup.getParent();
+      
+      if (currentParent !== this.konvaGroup) {
+        this.konvaGroup?.add(entityGroup);
+      }
+      
+      this.konvaLayer?.batchDraw();
+    } else {
+      console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
+    }
+  }
 
   /**
    * Render tất cả entities
-   * Tất cả entities đều cần render all
    */
-  abstract renderAll(entities: TEntity[]): void;
+  renderAll(entities?: TEntity[]): void {
+    if (!this.isContextReady()) {
+      console.warn(`[EntityHandler] Cannot render: context not ready`);
+      return;
+    }
+
+    const entitiesToRender = entities || this.entities.items;
+    entitiesToRender.forEach((entity: TEntity) => {
+      if (this.validate(entity)) {
+        this.render(entity);
+      } else {
+        console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
+      }
+    });
+
+    this.konvaLayer?.batchDraw();
+  }
+
+  clear(): void {
+    this.entities.clear();
+  }
+
+  // ============================================================================
+  // Helper Methods
+  // ============================================================================
+
+  /**
+   * Extract metadata từ RoomEntity
+   * Helper method chung có thể được sử dụng bởi các handlers khác nhau
+   */
+  protected extractRoomMetadata(roomEntity: any): any {
+    return {
+      identifier: roomEntity.identifier,
+      id: roomEntity.id,
+      name: roomEntity.name,
+      category: roomEntity.category,
+      wallColor: roomEntity.wallColor,
+      backgroundColor: roomEntity.backgroundColor,
+      status: roomEntity.status,
+      story: roomEntity.story,
+      areaSquareMeters: roomEntity.areaSquareMeters,
+      center: roomEntity.center,
+      polygon: roomEntity.polygon,
+      polygonLength: roomEntity.polygon?.length || 0,
+      transform: roomEntity.transform ? roomEntity.transform.toArray() : null,
+      rotation: roomEntity.rotation,
+      scale: roomEntity.scale,
+      parentIdentifier: roomEntity.parentIdentifier,
+      hasParent: !!roomEntity.parent,
+      entitiesCount: roomEntity.entities?.items?.length || 0,
+      metaData: roomEntity.metaData || {},
+      attributes: roomEntity.attributes || {},
+      imagePath: roomEntity.imagePath,
+    };
+  }
+
+  // ============================================================================
+  // Abstract Methods
+  // ============================================================================
+
+  /**
+   * Tạo entity từ JSON data (khi load từ file)
+   */
+  abstract createFromJson(rawData: any, rotation: number): TEntity;
 }
