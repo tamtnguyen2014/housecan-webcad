@@ -53,7 +53,7 @@ import {
   StructureItem, 
   ShapeItem,
   removeService
-} from '../../../';
+} from '../../../src';
 
 type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';

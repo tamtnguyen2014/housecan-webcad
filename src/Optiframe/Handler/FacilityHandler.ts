@@ -11,8 +11,6 @@ import { RoomHandler } from './RoomHandler';
  * Cung cấp các hàm chung cho facility entities
  */
 export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
-  protected transformer: Konva.Transformer | null = null;
-  protected selectedIds: Set<string> = new Set();
   protected snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
   private containmentState: Map<string, string | null> = new Map();
   private _cachedRoomHandler: any = null;
@@ -249,7 +247,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (this.selectedIds.size > 0) {
       this.selectedIds.clear();
       this.emitDeselectedEvent(null);
-      this._destroyTransformer();
+      this.destroyTransformer();
     }
   }
 
@@ -258,7 +256,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Các class con có thể override để customize transformer behavior
    */
   protected _updateTransformer(): void {
-    this._destroyTransformer();
+    this.destroyTransformer();
     if (this.selectedIds.size === 1) {
       const facilityId = this.selectedIds.values().next().value;
       if (!facilityId) {
@@ -323,15 +321,6 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     this.konvaGroup?.getLayer()?.batchDraw();
   }
 
-  /**
-   * Destroy current transformer
-   */
-  protected _destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
-    }
-  }
 
   // ============================================================================
   // Helper Methods
