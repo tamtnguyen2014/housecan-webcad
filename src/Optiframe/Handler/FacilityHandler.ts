@@ -121,7 +121,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       this.detectEntityContainment(facilityGroup, facility);
     });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleContextMenu(e, facility);
     });
   }
@@ -463,7 +463,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Abstract method - các class con phải implement
    */
   protected abstract handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void;
 

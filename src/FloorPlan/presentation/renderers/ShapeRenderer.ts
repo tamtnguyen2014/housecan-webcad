@@ -98,7 +98,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
       );
     }
 
-    shape.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+    shape.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleShapeContextMenu(e, shapeData)
     );
 
@@ -495,7 +495,7 @@ export class ShapeRenderer extends BaseRenderer<ShapeData> {
   }
 
   private handleShapeContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     shapeData: ShapeData
   ): void {
     e.evt.preventDefault();
