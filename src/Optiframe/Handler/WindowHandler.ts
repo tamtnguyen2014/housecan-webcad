@@ -6,6 +6,7 @@ import Konva from 'konva';
 import * as THREE from 'three';
 import { WindowItem } from '../../Services';
 import { Point2D } from '../Utils';
+import { EventBus } from '../../FloorPlan/core/EventBus';
 
 /**
  * Handler cho WindowEntity
@@ -76,6 +77,49 @@ export class WindowHandler extends FacilityHandler {
     const windowEntity = new WindowEntity();
     windowEntity.setEntityByItem(item as WindowItem);
     return windowEntity;
+  }
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
+
+    // Setup click listener riêng cho WindowHandler
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      const eventName = 'click.clearWindowSelection';
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
+        }
+        
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
+          }
+        }
+      });
+    }
+  }
+
+  clearSelection(): void {
+    // Gọi super để clear selectedIds và destroy transformer
+    super.clearSelection();
   }
 
   // ============================================================================

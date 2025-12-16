@@ -35,37 +35,6 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     this.scale = scale;
     this.konvaGroup = konvaGroup;
     this.konvaLayer = konvaLayer;
-
-    // Setup click listener để clear selection khi click vào vùng trống
-    const stage = konvaLayer.getStage();
-    if (stage) {
-      stage.off('click.clearEntitySelection');
-      stage.on('click.clearEntitySelection', (e: Konva.KonvaEventObject<MouseEvent>) => {
-        const target = e.target;
-        const targetType = target.getType();
-        
-        // Check xem có phải entity group không
-        let isEntityGroup = false;
-        if (target instanceof Konva.Group && target.id()) {
-          const targetId = target.id();
-          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
-        }
-        
-        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
-        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
-          if (this.selectedIds.size > 0) {
-            this.selectedIds.clear();
-            this.destroyTransformer();
-            this.konvaLayer?.batchDraw();
-            
-            // Emit event để notify UI
-            this.eventBus?.emit('entity-deselected', {
-              entityId: null,
-            });
-          }
-        }
-      });
-    }
   }
 
   /**
@@ -182,27 +151,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   }
 
   /**
-   * Clear selection - default implementation
-   * Clear selectedIds, destroy transformer, remove event listener, và emit event
+   * Clear selection - abstract method
+   * Mỗi concrete handler phải implement logic riêng
    */
-  clearSelection(): void {
-    // Remove event listener
-    const stage = this.konvaLayer?.getStage();
-    if (stage) {
-      stage.off('click.clearEntitySelection');
-    }
-    
-    // Clear selectedIds
-    this.selectedIds.clear();
-    
-    // Destroy transformer
-    this.destroyTransformer();
-    
-    // Emit event để notify UI
-    this.eventBus?.emit('entity-deselected', {
-      entityId: null,
-    });
-  }
+  abstract clearSelection(): void;
 
   // ============================================================================
   // Helper Methods
