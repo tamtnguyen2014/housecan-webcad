@@ -95,11 +95,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
         this.name = roomInfo.name_en || roomInfo.name_ja;
+        // Set màu từ ROOM_ID_MAP
+        this.wallColor = roomInfo.wall_color || ViewerConfig.COLORS.WALL;
+        this.backgroundColor = roomInfo.background_color || '';
+        console.log(`[RoomEntity.setEntityByItem] Mapped room id ${item.element_master_id}: name=${this.name}, wallColor=${this.wallColor}, backgroundColor=${this.backgroundColor}`);
       } else {
         this.name = item.annotation.sections?.[0]?.label || 'Room';
         // Fallback về màu mặc định nếu không tìm thấy trong ROOM_ID_MAP
         this.wallColor = ViewerConfig.COLORS.WALL;
         this.backgroundColor = '';
+        console.log(`[RoomEntity.setEntityByItem] No mapping found for element_master_id=${item.element_master_id}, using defaults`);
       }
 
       this.category = Category.ROOM;
@@ -334,7 +339,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   createGroup(scale: number, drawWalls?: boolean): void {
     console.log(`[RoomEntity.createGroup] START - Room: ${this.identifier}, scale: ${scale}, drawWalls: ${drawWalls}, wallEntities count: ${this.wallEntities.length}`);
     // Trích xuất dữ liệu transform
-    const REDUCED_OPACITY = 0.3;
+    const REDUCED_OPACITY = 0.5;
     const transformPoints = MathUtils.applyTransform(
       this.polygon,
       this.transform || []
@@ -597,6 +602,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     konvaRects.forEach((konvaRect) => {
       this.group?.add(konvaRect);
     });
+    console.log(`[RoomEntity.drawWalls] room walls: ${this.group}`);
+    console.log(`[RoomEntity.drawWalls] room walls: ${this.group?.children}`);
+    console.log(`[RoomEntity.drawWalls] room walls: ${this.wallEntities}`);
   }
 
   /**
