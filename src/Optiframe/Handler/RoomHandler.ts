@@ -43,8 +43,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private isSnapActive: boolean = false;
   private currentSnapValue: string = '1';
   private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
-  private transformer: Konva.Transformer | null = null;
-  private selectedRoomId: string | null = null;
   private roomsBeingUpdated: Set<string> = new Set();
   private roomClusterMode: boolean = false;
   private selectedRoomCluster: Set<string> = new Set();
@@ -105,29 +103,49 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.snapManager?.setGridModule(module);
     });
 
+    // Setup click listener riêng cho RoomHandler
     const stage = konvaLayer.getStage();
     if (stage) {
-      stage.off('click.clearRoomSelection');
-      stage.on('click.clearRoomSelection', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      const eventName = 'click.clearRoomSelection';
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
         
-        let isRoomGroup = false;
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
-          isRoomGroup = this.entities.items.some(room => room.identifier === targetId);
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
         
-        if ((targetType === 'Stage' || targetType === 'Layer') && !isRoomGroup) {
-          if (this.selectedRoomId) {
-            this.selectedRoomId = null;
-            this.destroyTransformer();
-            this.clearRotationControl('');
-            this.konvaLayer?.batchDraw();
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
           }
         }
       });
     }
+  }
+
+  clearSelection(): void {
+    // Clear selectedIds
+    this.selectedIds.clear();
+    
+    // Destroy transformer
+    this.destroyTransformer();
+    
+    // Batch draw để update UI
+    this.konvaLayer?.batchDraw();
+    
+    // Emit event để notify UI
+    this.eventBus?.emit('entity-deselected', {
+      entityId: null,
+    });
+    
+    // Emit room-specific event for backward compatibility
+    this.eventBus?.emit('room-selection-changed', []);
   }
 
   // ============================================================================
@@ -157,8 +175,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   render(entity: RoomEntity): void {
+    console.log(`[RoomHandler.render] START - Room: ${entity.identifier}, scale: ${this.scale}`);
     // Gọi entity.render() với drawWalls = true để đảm bảo walls được vẽ
     const entityGroup = entity.render(this.scale, true);
+    console.log(`[RoomHandler.render] END - Room: ${entity.identifier}, entityGroup: ${entityGroup ? 'created' : 'null'}`);
     
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
@@ -191,16 +211,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     return true;
-  }
-
-  clear(): void {
-    const stage = this.konvaLayer?.getStage();
-    if (stage) {
-      stage.off('click.clearRoomSelection');
-    }
-    
-    this.selectedRoomId = null;
-    this.destroyTransformer();
   }
 
   addEntity(roomEntity: RoomEntity): void {
@@ -753,12 +763,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
-    if (this.selectedRoomId === room.identifier) {
-      this.selectedRoomId = null;
+    if (this.selectedIds.has(room.identifier)) {
+      this.selectedIds.delete(room.identifier);
       this.destroyTransformer();
       this.clearRotationControl(room.identifier);
     } else {
-      this.selectedRoomId = room.identifier;
+      this.selectedIds.clear();
+      this.selectedIds.add(room.identifier);
       this.clearRotationControl(room.identifier);
       this.updateTransformer(room);
     }
@@ -966,12 +977,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
-  private destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
-    }
-  }
   private handleRoomResizeEnd(
     e: Konva.KonvaEventObject<Event>,
     room: RoomEntity
@@ -1060,7 +1065,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       room.render(this.scale, drawWalls);
       this.setupRoomEventHandlers(konvaGroup, room);
 
-      if (this.selectedRoomId === room.identifier) {
+      if (this.selectedIds.has(room.identifier)) {
         this.updateTransformer(room);
       }
 
@@ -1230,7 +1235,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.roomClusterMode = enabled;
     if (enabled) {
       this.destroyTransformer();
-      this.selectedRoomId = null;
+      this.selectedIds.clear();
       this._updateRoomsTransformEnabled(false);
     } else {
       this.clearRoomClusterSelection();
@@ -2157,8 +2162,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
 
     // Nếu room đang được chọn, clear selection
-    if (this.selectedRoomId === roomId) {
-      this.selectedRoomId = null;
+    if (this.selectedIds.has(roomId)) {
+      this.selectedIds.delete(roomId);
       this.destroyTransformer();
     }
   }

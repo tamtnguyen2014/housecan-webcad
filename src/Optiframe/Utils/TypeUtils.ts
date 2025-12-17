@@ -302,4 +302,4 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
     
     return newFormatItem;
 }
-export { getLocalImageUrl } from '../../Services/ImageUrlMapper';
+export { getLocalImageUrl } from './ImageUrlMapper';
