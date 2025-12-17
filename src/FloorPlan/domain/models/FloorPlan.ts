@@ -37,6 +37,26 @@ import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 import { FloorContainerHandler } from '../../../Optiframe/Handler/FloorContainerHandler';
 import { FloorContainerEntity } from '../../../Optiframe/Entity/FloorContainerEntity';
 import { convertEntityToJson } from '../../../Optiframe/Utils/TypeUtils';
+import {
+  FittingHandler,
+  StairHandler,
+  EquipmentHandler,
+  WindowHandler,
+  VentilationEquipmentHandler,
+  ElectricalHandler,
+  ObjectHandler,
+  StructureHandler,
+} from '../../../Optiframe/Handler';
+import {
+  FittingEntity,
+  WindowEntity,
+  StairEntity,
+  EquipmentEntity,
+  ElectricalEntity,
+  VentilationEquipmentEntity,
+  ObjectEntity,
+  StructureEntity,
+} from '../../../Optiframe/Entity';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
   // Flow mới: Collection chung cho TẤT CẢ entities
@@ -78,8 +98,16 @@ export class FloorPlan {
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
+    const fittingHandler = FittingHandler.getInstance();
+    const stairHandler = StairHandler.getInstance();
+    const equipmentHandler = EquipmentHandler.getInstance();
+    const windowHandler = WindowHandler.getInstance();
+    const ventilationEquipmentHandler =
+      VentilationEquipmentHandler.getInstance();
+    const electricalHandler = ElectricalHandler.getInstance();
+    const objectHandler = ObjectHandler.getInstance();
+    const structureHandler = StructureHandler.getInstance();
 
-    // [BƯỚC 2] Loop qua items và tạo RoomEntity
     items.forEach((item) => {
       if (item.annotation) {
         switch (item.annotation.item_type) {
@@ -88,87 +116,48 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
-
-            // [QUAN TRỌNG] Add room vào floorContainer.entities
             floorContainer.entities.add(roomEntity);
-            console.log(
-              `[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`
-            );
-
             break;
-          case Category.WALL:
+          default:
             const roomId = item.project_room_id?.toString();
             if (roomId != undefined) {
               if (!roomItems[roomId]) {
                 roomItems[roomId] = [];
               }
               roomItems[roomId].push(item);
+            } else {
+              standaloneItems.push(item);
             }
             break;
-          default:
-            break;
         }
-      } else if (item.project_room_id) {
-        const roomId = item.project_room_id.toString();
-        if (!roomItems[roomId]) {
-          roomItems[roomId] = [];
-        }
-        roomItems[roomId].push(item);
-      } else {
-        standaloneItems.push(item);
       }
     });
 
-    // Xử lý walls cho từng room
     Object.entries(roomItems).forEach(([roomId, items]) => {
       const roomIdNumber = +roomId;
       const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
       if (roomEntity) {
-        const listWalls = items.filter(
-          (item) => item.annotation?.item_type === 'wall'
-        );
-        roomEntity.addWallsFromJson(listWalls);
+        roomEntity.addItems(items);
+        roomEntity.entities.forEach((entity) => {
+          plan.entities.add(entity);
+          floorContainer.entities.add(entity);
+        });
       }
     });
 
-    plan.openings = standaloneItems
-      .filter(
-        (item) =>
-          item.annotation?.item_type === 'opening' ||
-          item.annotation?.item_type === 'door' ||
-          item.annotation?.item_type === 'window'
-      )
-      .map(
-        (item) => new ArchitecturalElement(FloorPlan.convertToElementData(item))
-      );
+    // Process standalone items (items without project_room_id)
+    standaloneItems.forEach((item) => {
+      plan.processStandaloneItem(item, floorContainer, plan);
+    });
 
-    plan.stairs = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'stair')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    // plan.walls = standaloneItems
-    //   .filter((item) => item.annotation?.item_type === 'wall')
-    //   .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    plan.bims = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'bim')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    plan.pillars = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'pillar')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    // [BƯỚC 3] Sau khi load xong tất cả rooms
-    // Tính bounding box từ floorContainer.entities
     const roomEntities = floorContainer.entities.getByCategory(
       Category.ROOM
     ) as RoomEntity[];
     const hasRooms = roomEntities && roomEntities.length > 0;
 
     if (hasRooms) {
-      const success = floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
+      const success = floorContainer.calculateBoundingBox(true);
       if (success) {
-        // Render nếu context đã sẵn sàng
         if (floorContainerHandler.isContextReady()) {
           floorContainerHandler.render(floorContainer);
         }
@@ -176,6 +165,400 @@ export class FloorPlan {
     }
 
     return plan;
+  }
+
+  /**
+   * Process standalone item (item without project_room_id)
+   * Create appropriate entity based on item_type and add to FloorContainer
+   */
+  private processStandaloneItem(
+    item: NewFormatItem,
+    floorContainer: FloorContainerEntity,
+    floorPlan: FloorPlan
+  ): void {
+    if (!item.annotation || !item.annotation.item_type) {
+      console.warn(
+        '[FloorPlan.processStandaloneItem] Item missing annotation or item_type:',
+        item
+      );
+      return;
+    }
+
+    const itemType = item.annotation.item_type;
+    let entity: BaseEntity | null = null;
+
+    switch (itemType) {
+      case Category.WALL:
+        // Walls are typically part of rooms, standalone walls are rare
+        console.warn(
+          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
+          item.id
+        );
+        break;
+
+      case Category.FITTING:
+      case Category.DOOR:
+      case Category.OPENING:
+        entity = this.createFittingEntity(item);
+        break;
+
+      case Category.WINDOW:
+        entity = this.createWindowEntity(item);
+        break;
+
+      case Category.STAIR:
+        entity = this.createStairEntity(item);
+        break;
+
+      case Category.EQUIPMENT:
+        entity = this.createEquipmentEntity(item);
+        break;
+
+      case Category.ELECTRICAL:
+        entity = this.createElectricalEntity(item);
+        break;
+
+      case Category.VENTILATION_EQUIPMENT:
+        entity = this.createVentilationEquipmentEntity(item);
+        break;
+
+      case Category.OBJECT:
+        entity = this.createObjectEntity(item);
+        break;
+
+      case Category.STRUCTURE:
+        entity = this.createStructureEntity(item);
+        break;
+
+      default:
+        console.warn(
+          `[FloorPlan.processStandaloneItem] Unknown item_type: ${itemType}`,
+          item
+        );
+        break;
+    }
+
+    if (entity) {
+      floorPlan.entities.add(entity);
+      floorContainer.entities.add(entity);
+
+      // Add to appropriate handler
+      const handler = this.getHandlerForCategory(itemType);
+      if (handler) {
+        handler.addEntity(entity);
+      }
+    }
+  }
+
+  /**
+   * Get handler for category
+   */
+  private getHandlerForCategory(category: string): any {
+    switch (category) {
+      case Category.FITTING:
+      case Category.DOOR:
+      case Category.OPENING:
+        return FittingHandler.getInstance();
+      case Category.WINDOW:
+        return WindowHandler.getInstance();
+      case Category.STAIR:
+        return StairHandler.getInstance();
+      case Category.EQUIPMENT:
+        return EquipmentHandler.getInstance();
+      case Category.ELECTRICAL:
+        return ElectricalHandler.getInstance();
+      case Category.VENTILATION_EQUIPMENT:
+        return VentilationEquipmentHandler.getInstance();
+      case Category.OBJECT:
+        return ObjectHandler.getInstance();
+      case Category.STRUCTURE:
+        return StructureHandler.getInstance();
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Create FittingEntity from NewFormatItem
+   */
+  private createFittingEntity(item: NewFormatItem): FittingEntity {
+    const entity = new FittingEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.FITTING;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Fitting';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10043;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.FITTING) ||
+      '/Icon/master_icon/fittings/10043_fitting.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create WindowEntity from NewFormatItem
+   */
+  private createWindowEntity(item: NewFormatItem): WindowEntity {
+    const entity = new WindowEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.WINDOW;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Window';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 200;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 300;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10043;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.WINDOW) ||
+      '/Icon/master_icon/windows/10043_window.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create StairEntity from NewFormatItem
+   */
+  private createStairEntity(item: NewFormatItem): StairEntity {
+    const entity = new StairEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.STAIR;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Stair';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10025;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.STAIR) ||
+      '/Icon/Stair_SVG/10025_stair.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create EquipmentEntity from NewFormatItem
+   */
+  private createEquipmentEntity(item: NewFormatItem): EquipmentEntity {
+    const entity = new EquipmentEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.EQUIPMENT;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Equipment';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10060;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.EQUIPMENT) ||
+      '/Icon/master_icon/equipment/10060_equipment.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create ElectricalEntity from NewFormatItem
+   */
+  private createElectricalEntity(item: NewFormatItem): ElectricalEntity {
+    const entity = new ElectricalEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.ELECTRICAL;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Electrical';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10080;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.ELECTRICAL) ||
+      '/Icon/master_icon/electrical/10080_electrical.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create VentilationEquipmentEntity from NewFormatItem
+   */
+  private createVentilationEquipmentEntity(
+    item: NewFormatItem
+  ): VentilationEquipmentEntity {
+    const entity = new VentilationEquipmentEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.VENTILATION_EQUIPMENT;
+    entity.id = item.id;
+    entity.name =
+      item.annotation.sections?.[0]?.label || 'Ventilation Equipment';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10070;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.VENTILATION_EQUIPMENT) ||
+      '/Icon/master_icon/ventilation/10070_ventilation.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create ObjectEntity from NewFormatItem
+   */
+  private createObjectEntity(item: NewFormatItem): ObjectEntity {
+    const entity = new ObjectEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.OBJECT;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Object';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10090;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.OBJECT) ||
+      '/Icon/master_icon/objects/10090_object.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create StructureEntity from NewFormatItem
+   */
+  private createStructureEntity(item: NewFormatItem): StructureEntity {
+    const entity = new StructureEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.STRUCTURE;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Structure';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10100;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.STRUCTURE) ||
+      '/Icon/master_icon/structure/10100_structure.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
   }
 
   private static convertAnnotationToOldFormat(item: NewFormatItem): any {

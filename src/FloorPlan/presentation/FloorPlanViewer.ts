@@ -34,7 +34,8 @@ import {
 import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
 import { RoomColorSelectionHelper } from './drawing/RoomColorSelectionHelper';
-import { createGroup, createFacilityConfig } from './drawing/DrawingHelper';
+import { createGroup } from './drawing/DrawingHelper';
+import { createFacilityConfig } from '../../Optiframe/Utils/CreateConfig';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../../Optiframe/Utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
@@ -48,7 +49,26 @@ import {
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
 import { FloorContainerHandler } from '../../Optiframe/Handler/FloorContainerHandler';
-import { FittingEntity } from '../../Optiframe/Entity/FittingEntity';
+import {
+  WindowHandler,
+  FittingHandler,
+  StairHandler,
+  EquipmentHandler,
+  ElectricalHandler,
+  VentilationEquipmentHandler,
+  ObjectHandler,
+  StructureHandler,
+} from '../../Optiframe/Handler';
+import {
+  FittingEntity,
+  WindowEntity,
+  StairEntity,
+  EquipmentEntity,
+  ElectricalEntity,
+  VentilationEquipmentEntity,
+  ObjectEntity,
+  StructureEntity,
+} from '../../Optiframe/Entity';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
 import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntity';
@@ -421,46 +441,8 @@ export class FloorPlanViewer {
       console.warn('[VIEWER] No data loaded for rendering.');
       return;
     }
-
-    // SỬA: Khi isUpdate = true (add furniture), không render lại rooms để giữ nguyên rotation/transform
-    // Chỉ update furniture renderer
-    if (isUpdate) {
-      console.log(
-        '[FLOORPLAN VIEWER] isUpdate = true, skipping room render to preserve rotation/transform'
-      );
-
-      // Chỉ update furniture renderer
-      const furnitureToRender: FurnitureData[] = this.data.furniture || [];
-      if (furnitureToRender.length > 0 || this.furnitureRenderer) {
-        this.furnitureRenderer?.updateFurniture(furnitureToRender);
-        this.furnitureRenderer?.drawAll();
-      }
-
-      // Update shape renderer nếu có (chỉ cần drawAll, không cần update vì shapes không thay đổi khi add furniture)
-      if (this.shapeRenderer) {
-        this.shapeRenderer.drawAll();
-      }
-
-      return; // Không render lại rooms
-    }
-
-    // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
-    if (this.roomRenderer) {
-      this.roomRenderer.destroy();
-    }
     this.handleAlignmentFromFloors(this.data);
-    // this.roomRenderer = new RoomRenderer(
-    //   this.data.rooms,
-    //   this.groups.rooms,
-    //   this.eventBus,
-    //   this.scale,
-    //   this.floorPlan || undefined
-    // );
-    // this.roomRenderer.drawAll();
 
-    // Sync snap state sau khi tạo RoomRenderer mới
-    // Emit event để Header component emit lại current snap state
-    // Sử dụng setTimeout để đảm bảo RoomRenderer đã lắng nghe event
     setTimeout(() => {
       this.eventBus.emit('sync-snap-state');
     }, 0);
@@ -504,30 +486,179 @@ export class FloorPlanViewer {
         roomHandler.renderAll();
       }
 
-      // Render FloorContainer (context đã được setup trong constructor)
-      // Entities đã được add vào floorContainerHandler trong FloorPlan.fromJson()
-      // Dùng renderAll() để render tất cả entities trong handler
+      // Setup FittingHandler
+      const fittingHandler = FittingHandler.getInstance();
+      if (this.mainLayer && this.groups.facility) {
+        fittingHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.facility,
+          this.mainLayer
+        );
+
+        fittingHandler.clear();
+        const fittingEntities = this.floorPlan.getEntitiesByCategory(
+          Category.FITTING
+        );
+        fittingEntities.forEach((entity) => {
+          fittingHandler.addEntity(entity as FittingEntity);
+        });
+
+        fittingHandler.renderAll();
+      }
+
+      // Setup WindowHandler
+      const windowHandler = WindowHandler.getInstance();
+      if (this.mainLayer && this.groups.windows) {
+        windowHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.windows,
+          this.mainLayer
+        );
+
+        windowHandler.clear();
+        const windowEntities = this.floorPlan.getEntitiesByCategory(
+          Category.WINDOW
+        );
+        windowEntities.forEach((entity) => {
+          windowHandler.addEntity(entity as WindowEntity);
+        });
+
+        windowHandler.renderAll();
+      }
+
+      
+      const stairHandler = StairHandler.getInstance();
+      if (this.mainLayer && this.groups.facility) {
+        stairHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.facility,
+          this.mainLayer
+        );
+
+        stairHandler.clear();
+        const stairEntities = this.floorPlan.getEntitiesByCategory(
+          Category.STAIR
+        );
+        stairEntities.forEach((entity) => {
+          stairHandler.addEntity(entity as StairEntity);
+        });
+
+        stairHandler.renderAll();
+      }
+
+      // Setup EquipmentHandler
+      const equipmentHandler = EquipmentHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        equipmentHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        equipmentHandler.clear();
+        const equipmentEntities = this.floorPlan.getEntitiesByCategory(
+          Category.EQUIPMENT
+        );
+        equipmentEntities.forEach((entity) => {
+          equipmentHandler.addEntity(entity as EquipmentEntity);
+        });
+
+        equipmentHandler.renderAll();
+      }
+
+      // Setup ElectricalHandler
+      const electricalHandler = ElectricalHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        electricalHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        electricalHandler.clear();
+        const electricalEntities = this.floorPlan.getEntitiesByCategory(
+          Category.ELECTRICAL
+        );
+        electricalEntities.forEach((entity) => {
+          electricalHandler.addEntity(entity as ElectricalEntity);
+        });
+
+        electricalHandler.renderAll();
+      }
+
+      // Setup VentilationEquipmentHandler
+      const ventilationEquipmentHandler =
+        VentilationEquipmentHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        ventilationEquipmentHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        ventilationEquipmentHandler.clear();
+        const ventilationEquipmentEntities =
+          this.floorPlan.getEntitiesByCategory(Category.VENTILATION_EQUIPMENT);
+        ventilationEquipmentEntities.forEach((entity) => {
+          ventilationEquipmentHandler.addEntity(
+            entity as VentilationEquipmentEntity
+          );
+        });
+
+        ventilationEquipmentHandler.renderAll();
+      }
+
+      // Setup ObjectHandler
+      const objectHandler = ObjectHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        objectHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        objectHandler.clear();
+        const objectEntities = this.floorPlan.getEntitiesByCategory(
+          Category.OBJECT
+        );
+        objectEntities.forEach((entity) => {
+          objectHandler.addEntity(entity as ObjectEntity);
+        });
+
+        objectHandler.renderAll();
+      }
+
+      // Setup StructureHandler
+      const structureHandler = StructureHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        structureHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        structureHandler.clear();
+        const structureEntities = this.floorPlan.getEntitiesByCategory(
+          Category.STRUCTURE
+        );
+        structureEntities.forEach((entity) => {
+          structureHandler.addEntity(entity as StructureEntity);
+        });
+
+        structureHandler.renderAll();
+      }
+
       this.floorContainerHandler.renderAll();
     }
 
-    if (!this.furnitureRenderer) {
-      this.furnitureRenderer = new FurnitureRenderer(
-        this.groups.furniture,
-        this.eventBus,
-        this.scale,
-        '/Icon/Stair_1.png', // Public path: public/Icon/Stair_1.png
-        // Add 09/11/2025
-        this.floorPlan || undefined
-        // End of Add 09/11/2025
-      );
-    }
-
-    const furnitureToRender: FurnitureData[] = this.data.furniture || [];
-
-    if (furnitureToRender.length > 0 || this.furnitureRenderer) {
-      this.furnitureRenderer?.updateFurniture(furnitureToRender);
-      this.furnitureRenderer?.drawAll();
-    }
     // Add by Long
     if (!this.shapeRenderer) {
       this.shapeRenderer = new ShapeRenderer(
@@ -539,125 +670,12 @@ export class FloorPlanViewer {
     }
     // End add
 
-    // Khởi tạo WallRenderer nếu chưa có và có walls trong data
-    if (this.data.walls && this.data.walls.length > 0) {
-      // console.log('FloorPlanViewer: Có walls trong data, khởi tạo WallRenderer');
-
-      if (!this.wallRenderer) {
-        this.wallRenderer = new WallRenderer(
-          this.data,
-          this.groups.walls,
-          this.stage
-        );
-        // console.log('FloorPlanViewer: WallRenderer đã được khởi tạo');
-      }
-
-      // Clear walls cũ trước khi load mới
-      this.groups.walls.destroyChildren();
-      this.wallRenderer.centerWalls = [];
-      this.wallRenderer.centerWallsByRoom.clear();
-
-      // Load từng wall từ data
-      console.log(
-        'FloorPlanViewer: Loading walls từ data:',
-        this.data.walls.length
-      );
-      let successCount = 0;
-      let errorCount = 0;
-
-      this.data.walls.forEach((wall: any, index: number) => {
-        // Lấy thông tin room từ wall data
-        const roomInfo =
-          wall.roomId && wall.roomName
-            ? { id: wall.roomId, name: wall.roomName }
-            : undefined;
-
-        try {
-          this.wallRenderer?.addWall(wall, index, roomInfo);
-          successCount++;
-        } catch (error) {
-          errorCount++;
-          console.error(
-            `FloorPlanViewer: Lỗi khi load wall ${index} (${wall.id}):`,
-            error
-          );
-        }
-      });
-
-      console.log(
-        `FloorPlanViewer: Đã load ${successCount} walls thành công, ${errorCount} walls lỗi`
-      );
-
-      // Kiểm tra số children trong group sau khi load xong
-      if (this.wallRenderer && this.wallRenderer.group) {
-        let childrenCount = 0;
-        try {
-          if (typeof this.wallRenderer.group.children === 'function') {
-            childrenCount = this.wallRenderer.group.children().length;
-          } else if (Array.isArray(this.wallRenderer.group.children)) {
-            childrenCount = this.wallRenderer.group.children.length;
-          } else if (this.wallRenderer.group.getChildren) {
-            childrenCount = this.wallRenderer.group.getChildren().length;
-          }
-        } catch (e) {
-          // Ignore
-        }
-        console.log(
-          `FloorPlanViewer: Group walls có ${childrenCount} children sau khi load xong`
-        );
-      }
-
-      // // Lấy dữ liệu từ walls và vẽ phòng thay vì vẽ tường
-      // if (this.wallRenderer) {
-      //   // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
-      //   const rooms = this.wallRenderer.printCenterWallsByRoom();
-      //   if (rooms && rooms.length > 0) {
-      //     // Vẽ phòng từ dữ liệu polygon
-      //     this.wallRenderer.drawRoomsFromWalls(rooms);
-      //   }
-      // }
-
-      // Gọi batchDraw sau khi tất cả walls đã được vẽ xong
-      if (this.wallRenderer && this.wallRenderer.stage) {
-        this.wallRenderer.stage.batchDraw();
-      } else if (
-        this.wallRenderer &&
-        this.wallRenderer.group &&
-        this.wallRenderer.group.getLayer()
-      ) {
-        this.wallRenderer.group.getLayer()?.batchDraw();
-      }
-
-      // ===== THAY ĐỔI: In ra dữ liệu sau khi load xong tất cả walls =====
-      // Gọi ngay sau khi load xong và sau 1 giây để đảm bảo
-      if (this.wallRenderer) {
-        // Gọi ngay lập tức
-        // setTimeout(() => {
-        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom ngay sau khi load xong');
-        //   this.wallRenderer?.printCenterWallsByRoom();
-        // }, 100);
-        // Gọi lại sau 1 giây để đảm bảo
-        // setTimeout(() => {
-        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom sau 1 giây');
-        //   if (this.wallRenderer) {
-        //     this.wallRenderer.printCenterWallsByRoom();
-        //   }
-        // }, 1000);
-      }
-
-      // Update shape data if needed
-      if (this.floorPlan?.shapes) {
-        this.shapeRenderer.updateData(this.floorPlan.shapes);
-      }
-
-      // Draw shapes
-      this.shapeRenderer.drawAll();
+    if (this.floorPlan?.shapes) {
+      this.shapeRenderer.updateData(this.floorPlan.shapes);
     }
 
-    // Enable room dragging if not currently drawing
-    // if (this.currentRoomDrawMode === DrawMode.NONE) {
-    //   this.roomRenderer.enableRoomDragging();
-    // }
+    // Draw shapes
+    this.shapeRenderer.drawAll();
 
     if (!isUpdate) {
       this.fitToScreen();
@@ -1378,6 +1396,31 @@ export class FloorPlanViewer {
     return 0;
   }
 
+  /**
+   * Set all room groups to reduced opacity and disable dragging
+   */
+  public setRoomGroupsReducedOpacity(): void {
+    const REDUCED_OPACITY = 0.3;
+
+    if (!this.groups.rooms) {
+      console.warn('[FloorPlanViewer] Room groups not initialized');
+      return;
+    }
+
+    // Get all children groups in the rooms group
+    const roomGroups = this.groups.rooms.getChildren();
+
+    roomGroups.forEach((group) => {
+      if (group instanceof Konva.Group) {
+        group.opacity(REDUCED_OPACITY);
+        group.draggable(false);
+      }
+    });
+
+    // Redraw the layer to apply changes
+    this.groups.rooms.getLayer()?.batchDraw();
+  }
+
   // Add by Long
   public getShapeRenderer(): ShapeRenderer | null {
     return this.shapeRenderer;
@@ -1885,9 +1928,7 @@ export class FloorPlanViewer {
   public setRoomDraggable(group: Konva.Group, isDraggable: boolean): void {
     group.draggable(isDraggable);
   }
-  /**
-   * Tạo merged room từ các room đã chọn trong cluster mode
-   */
+
   public createMergedRoom(): RoomEntity | null {
     const roomHandler = RoomHandler.getInstance();
     return roomHandler.createMergedRoom();
