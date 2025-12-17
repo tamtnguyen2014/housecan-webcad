@@ -19,7 +19,7 @@ import {
 import {
   createDragStructureConfig,
   createPointStructureConfig,
-} from './drawing/DrawingHelper';
+} from '../../Optiframe/Utils/CreateConfig';
 import { Opening } from '../domain/models/RoomElements';
 // Helpers for placeable unified flow
 import {
@@ -399,7 +399,6 @@ export class FloorPlanViewer {
   private addStageClickListener(): void {
     this.stage?.on('click', (e) => {
       if (e.target === this.stage) {
-
         this.shapeRenderer?.clearSelection();
       }
     });
@@ -500,7 +499,6 @@ export class FloorPlanViewer {
         windowHandler.renderAll();
       }
 
-      
       const stairHandler = StairHandler.getInstance();
       if (this.mainLayer && this.groups.facility) {
         stairHandler.setRenderingContext(
@@ -703,8 +701,6 @@ export class FloorPlanViewer {
         }, 100);
       }
     });
-
-    
   }
 
   private handleAlignmentFromFloors(data: FloorPlanData): void {
@@ -821,8 +817,7 @@ export class FloorPlanViewer {
   /**
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
-  setGridUnit(unit: number): void {
-  }
+  setGridUnit(unit: number): void {}
 
   /**
    * Lấy đơn vị đo hiện tại (mm per cell)
@@ -1131,8 +1126,6 @@ export class FloorPlanViewer {
       facilityItem
     );
 
-
-
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1296,7 +1289,6 @@ export class FloorPlanViewer {
   /**
    * Get furniture renderer instance
    */
-
 
   /**
    * Cancel current drawing
@@ -1809,7 +1801,6 @@ export class FloorPlanViewer {
   getOpeningsGroup(): Konva.Group {
     return this.groups.openings;
   }
-
 
   /**
    * Get main layer (Konva.Layer) - dùng cho RoomHandler

@@ -6,9 +6,15 @@ import {
   VentilationEquipmentHandler,
   WindowHandler,
 } from '../../Optiframe/Handler';
+import { convertToWallData,convertToPillarData,convertToPillarDataFromPoint } from './DrawingUtils';
 import { Category, FacilityItem, FittingItem, StairItem, EquipmentItem, ElectricalItem, WindowItem, VentilationItem } from '../../Services';
 import { Point2D } from './MathUtils';
 import { BaseEntity } from '../Entity';
+import { DragConfig } from '../../FloorPlan/presentation/drawing/DragDrawingHelper';
+import { PointConfig } from '../../FloorPlan/presentation/drawing/PointDrawingHelper';
+import { DrawMode } from '../../FloorPlan/presentation/FloorPlanViewer';
+import { StructureKey } from '../../Services';
+
 export function createFacilityConfig(facilityItem: FacilityItem) {
   // Use default dimensions if width/height not provided
   const defaultWidth = 200;
@@ -86,6 +92,137 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
       return {
         entity, // ✅ Flow mới (có position từ click)
         element: entity,
+      };
+    },
+  };
+}
+
+export function createDragStructureConfig(structureType?: any): DragConfig {
+  return {
+    eventName: 'structure-drawn',
+    createDataCallback: ({ startPos, endPos }) => {
+      // Check structure type to determine if it's wall or pillar
+      const structureId =
+        structureType?.id?.toString() || structureType?.type?.toString() || '';
+      const isWall =
+        structureId === StructureKey.WALL || structureId === '10023';
+      const isPillar =
+        structureId === StructureKey.PILLAR || structureId === '10022';
+
+      let structureData;
+      if (isWall) {
+        // For wall, create a line between 2 points
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW] Wall - startPos:',
+          startPos,
+          'endPos:',
+          endPos,
+          'wallData:',
+          structureData
+        );
+      } else if (isPillar) {
+        // For pillar, create a square/rectangle from 2 points
+        structureData = convertToPillarData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW] Pillar - startPos:',
+          startPos,
+          'endPos:',
+          endPos,
+          'pillarData:',
+          structureData
+        );
+      } else {
+        // Default to wall if type is unknown
+        console.warn(
+          '[STRUCTURE] Unknown structure type, defaulting to wall. structureType:',
+          structureType
+        );
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
+
+      return {
+        mode: DrawMode.DRAG,
+        structureData: structureData,
+        element: structureData,
+      };
+    },
+  };
+}
+
+/**
+ * Create point config for structure (wall/pillar) drawing
+ * Used by PointDrawingHelper
+ */
+export function createPointStructureConfig(structureType?: any): PointConfig {
+  // Check structure type to determine minPoints
+  const structureId =
+    structureType?.id?.toString() || structureType?.type?.toString() || '';
+  const isWall = structureId === StructureKey.WALL || structureId === '10023';
+  const isPillar =
+    structureId === StructureKey.PILLAR || structureId === '10022';
+
+  // Wall needs 2 points, pillar can use 1 or 2 points
+  const minPoints = isPillar ? 1 : 2;
+
+  return {
+    minPoints,
+    eventName: 'structure-drawn',
+    createDataCallback: (points: Point2D[]) => {
+      if (points.length < minPoints) {
+        console.warn(
+          `[STRUCTURE] Need at least ${minPoints} point(s) for ${isPillar ? 'pillar' : 'wall'}`
+        );
+        return null;
+      }
+
+      let structureData;
+      if (isWall) {
+        // For wall, use first 2 points
+        const startPos = points[0];
+        const endPos = points[1];
+        structureData = convertToWallData(startPos, endPos, structureType);
+        console.log(
+          '[STRUCTURE PREVIEW POINT] Wall - points:',
+          points,
+          'wallData:',
+          structureData
+        );
+      } else if (isPillar) {
+        // For pillar, if 1 point use it as center, if 2 points create rectangle
+        if (points.length === 1) {
+          structureData = convertToPillarDataFromPoint(
+            points[0],
+            structureType
+          );
+        } else {
+          structureData = convertToPillarData(
+            points[0],
+            points[1],
+            structureType
+          );
+        }
+        console.log(
+          '[STRUCTURE PREVIEW POINT] Pillar - points:',
+          points,
+          'pillarData:',
+          structureData
+        );
+      } else {
+        // Default to wall if type is unknown
+        console.warn(
+          '[STRUCTURE] Unknown structure type, defaulting to wall. structureType:',
+          structureType
+        );
+        const startPos = points[0];
+        const endPos = points[1] || points[0]; // Fallback to same point if only 1 point
+        structureData = convertToWallData(startPos, endPos, structureType);
+      }
+
+      return {
+        mode: DrawMode.POINT,
+        structureData: structureData,
+        element: structureData,
       };
     },
   };
