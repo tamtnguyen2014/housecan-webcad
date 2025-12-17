@@ -877,9 +877,29 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     this.konvaLayer?.batchDraw();
     this.transformer?.forceUpdate()
+    
+    // Log để test room drag
+    const roomData = convertEntityToJson(room);
+    const wallsData = walls && walls.length > 0 
+      ? walls.map(wall => convertEntityToJson(wall)).filter((item): item is NewFormatItem => item !== undefined)
+      : [];
+    console.log('[handleRoomDragEnd] Room dragged:', {
+      roomId: room.identifier,
+      roomData: roomData,
+      wallsData: wallsData,
+      wallsCount: walls?.length || 0,
+      roomTransform: room.transform ? room.transform.toArray() : null,
+      roomRotation: room.rotation,
+      wallEntities: room.wallEntities?.map(w => ({
+        id: w.identifier,
+        hasTransform: !!w.transform,
+        transform: w.transform ? w.transform.toArray() : null
+      })) || []
+    });
+    
     this.eventBus?.emit('room-dragged', {
-      roomData: convertEntityToJson(room),
-      wallsData: walls?.map(wall=>{return convertEntityToJson(wall)}),
+      roomData: roomData,
+      wallsData: wallsData,
     });
   }
 

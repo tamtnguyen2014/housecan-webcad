@@ -1,5 +1,5 @@
 import { BaseEntity } from "./BaseEntity";
-import { StructureItem, StructureKey } from "../../Services";
+import { StructureItem, StructureKey, Category } from "../../Services";
 import { IWall, IEntity } from "../Interfaces";
 import { WallType } from "../Types";
 import { MathUtils, Point2D } from "../Utils";
@@ -33,6 +33,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
 
     constructor() {
         super();
+        this.category = Category.WALL; // Set category để convertEntityToJson có thể nhận diện
     }
 
     // ============================================================================

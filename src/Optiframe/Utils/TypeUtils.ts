@@ -9,6 +9,7 @@ import { NewFormatItem, AnnotationData } from "../../FloorPlan/types/Data";
 import * as THREE from 'three';
 import { BaseShapeData, ShapeData, ShapeType } from "../../FloorPlan/types/ShapeData";
 import { IEntity } from "../Interfaces";
+import { MathUtils } from "./MathUtils";
 
 // Import your types
 
@@ -79,10 +80,35 @@ export function convertItemToType(item: BaseItem): EntityType {
 // Re-export getLocalImageUrl from ImageUrlMapper for convenience
 
 export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined {
+    // Debug log để kiểm tra category
+    if (!entity.category || entity.category === Category.NONE) {
+        console.warn('[convertEntityToJson] Entity has no category or category is NONE:', {
+            identifier: entity.identifier,
+            category: entity.category,
+            entityType: entity.constructor.name
+        });
+    }
+    
     switch (entity.category) {
         case Category.ROOM: {
             const object = entity as RoomEntity;
-            const transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+            // Revert transform về format JSON gốc (đảo dấu lại 2,6,14 và revert rotation)
+            const originalTransform = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation)
+                : new THREE.Matrix4().toArray();
+            
+            // Log để test transform revert
+            console.log(`[convertEntityToJson] Room: ${entity.identifier}`, {
+                originalTransform: originalTransform,
+                revertedTransform: transformArray,
+                rotation: object.rotation,
+                transformElements: object.transform ? {
+                    elements_2: object.transform.elements[2],
+                    elements_6: object.transform.elements[6],
+                    elements_14: object.transform.elements[14],
+                } : null
+            });
     
             // Build annotation data
             const annotationData: AnnotationData = {
@@ -128,7 +154,12 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         
         case Category.WALL: {
             const object = entity as WallEntity;
-            const transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+            // Revert transform về format JSON gốc
+            // Wall transform được tạo từ rotateMatrix nhưng không đảo dấu elements 2,6,14
+            // Nên chỉ cần revert rotation, không cần đảo dấu (skipFlipSign = true)
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
     
             const annotationData: AnnotationData = {
                 item_type: 'wall',
