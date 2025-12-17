@@ -3,14 +3,9 @@ import * as THREE from 'three';
 import { EventManager } from '../core/EventManager';
 import { Stage } from '../core/Stage';
 import { GridHelper } from './helpers/GridHelper';
-import { WallRenderer } from './helpers/WallRenderer';
-import { WindowRenderer } from './renderers/WindowRenderer';
-import { OpeningRenderer } from './renderers/OpeningRenderer';
-import { FurnitureRenderer } from './renderers/FurnitureRenderer';
 import { DimensionHelper } from './helpers/DimensionHelper';
 import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
-import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
@@ -112,21 +107,16 @@ export class FloorPlanViewer {
   private floorPlanGroup: Konva.Group | null;
   private aiDetectGroup: Konva.Group | null;
   private groups: Groups;
-  private wallRenderer: WallRenderer | null;
-  private roomRenderer: RoomRenderer | null;
   private dragHelper: DragDrawingHelper | null = null;
   private pointHelper: PointDrawingHelper | null = null;
   private placeableHelper: PlaceableDrawingHelper | null = null;
   private roomColorSelectionHelper: RoomColorSelectionHelper | null = null;
   private selectedRoomsOriginalColors: Map<string, string> = new Map(); // Lưu màu ban đầu của các phòng đã chọn
   private selectedRoomsForMerge: Set<string> = new Set(); // Lưu danh sách identifier của các phòng đã được chọn để merge
-  private windowRenderer: WindowRenderer | null;
   private currentRoomDrawMode: DrawMode = DrawMode.NONE;
   private selectedRoomType: any = null;
   private currentStructureDrawMode: DrawMode = DrawMode.NONE;
   private selectedStructureType: any = null;
-  private openingRenderer: OpeningRenderer | null;
-  private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
   private floorPlan: FloorPlan | null = null;
   private eventManager: EventManager | null;
@@ -159,14 +149,9 @@ export class FloorPlanViewer {
     this.floorPlanGroup = null;
     this.aiDetectGroup = null;
     this.groups = {} as Groups;
-    this.wallRenderer = null;
-    this.roomRenderer = null;
     this.dragHelper = null;
     this.pointHelper = null;
     this.placeableHelper = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
     this.dimensionHelper = null;
     this.eventManager = null;
     this.globalRotation = null;
@@ -398,11 +383,7 @@ export class FloorPlanViewer {
     });
 
     // Reset renderers if they were initialized
-    this.wallRenderer = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
-    this.roomRenderer = null;
+
     // Add by Long
     this.shapeRenderer = null; // Reset shape renderer
     // End add
@@ -418,16 +399,7 @@ export class FloorPlanViewer {
   private addStageClickListener(): void {
     this.stage?.on('click', (e) => {
       if (e.target === this.stage) {
-        // Only clear selection if not currently drawing a room
-        if (this.currentRoomDrawMode === DrawMode.NONE) {
-          // console.log('Empty stage area clicked, clearing selection.')
-          this.roomRenderer?.clearSelection();
-        } else {
-          // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
-        }
-        // Always clear selection on empty stage click
-        this.openingRenderer?.clearSelection();
-        this.furnitureRenderer?.clearSelection();
+
         this.shapeRenderer?.clearSelection();
       }
     });
@@ -732,15 +704,7 @@ export class FloorPlanViewer {
       }
     });
 
-    if (this.wallRenderer) {
-      this.stage?.on('wallsUpdated', () => {
-        if (this.dimensionHelper?.getVisibility()) {
-          setTimeout(() => {
-            this.dimensionHelper?.updateDimensions();
-          }, 100);
-        }
-      });
-    }
+    
   }
 
   private handleAlignmentFromFloors(data: FloorPlanData): void {
@@ -858,9 +822,6 @@ export class FloorPlanViewer {
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
   setGridUnit(unit: number): void {
-    const appliedModule = this.gridHelper?.setGridUnit(unit);
-    const moduleValue = appliedModule !== undefined ? appliedModule : unit;
-    this.roomRenderer?.setGridModule(moduleValue);
   }
 
   /**
@@ -1012,11 +973,7 @@ export class FloorPlanViewer {
     this.stage?.destroy();
 
     // Cleanup các renderers
-    this.roomRenderer = null;
-    this.wallRenderer = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
+
     this.dimensionHelper = null;
     this.dragHelper = null;
     this.pointHelper = null;
@@ -1031,20 +988,7 @@ export class FloorPlanViewer {
    */
   public setFloorPlan(floorPlan: FloorPlan): void {
     this.floorPlan = floorPlan;
-    // Cập nhật FloorPlan cho RoomRenderer nếu đã được tạo
-    if (this.roomRenderer) {
-      (this.roomRenderer as any).floorPlan = floorPlan;
-    }
-    // Add 09/11/2025
-    if (this.furnitureRenderer) {
-      (this.furnitureRenderer as any).floorPlan = floorPlan;
-      console.log(
-        '[FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
-        (this.furnitureRenderer as any).floorPlan
-      );
-    }
-    // End of Add 09/11/2025
-    // Cập nhật FloorPlan cho RoomHandler (flow mới)
+
     const roomHandler = RoomHandler.getInstance();
     roomHandler.setFloorPlan(floorPlan);
   }
@@ -1132,7 +1076,6 @@ export class FloorPlanViewer {
     }
 
     // Disable room dragging
-    this.roomRenderer?.disableRoomDragging();
   }
 
   /**
@@ -1149,7 +1092,6 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
 
     // Không tự động enable selection mode khi tắt vẽ phòng
     // User phải tự toggle button để bật/tắt (giống như Snap button)
@@ -1189,10 +1131,7 @@ export class FloorPlanViewer {
       facilityItem
     );
 
-    // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
-    if (this.furnitureRenderer) {
-      this.furnitureRenderer.saveAllRotations();
-    }
+
 
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
@@ -1219,7 +1158,6 @@ export class FloorPlanViewer {
 
     // Disable stage dragging when drawing
     this.stage.draggable(false);
-    this.roomRenderer?.disableRoomDragging();
 
     // Tạo config từ facilityItem (không cần convert sang facilityType nữa)
     const cfg = createFacilityConfig(facilityItem);
@@ -1265,7 +1203,6 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
   }
 
   /**
@@ -1338,7 +1275,6 @@ export class FloorPlanViewer {
     }
 
     // Disable room dragging
-    this.roomRenderer?.disableRoomDragging();
   }
 
   /**
@@ -1355,15 +1291,12 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
   }
 
   /**
    * Get furniture renderer instance
    */
-  public getFurnitureRenderer(): FurnitureRenderer | null {
-    return this.furnitureRenderer;
-  }
+
 
   /**
    * Cancel current drawing
@@ -1604,7 +1537,6 @@ export class FloorPlanViewer {
       }
 
       // Re-enable room dragging
-      this.roomRenderer?.enableRoomDragging();
 
       // Clear selection
       this.selectedElementType = null;
@@ -1615,7 +1547,6 @@ export class FloorPlanViewer {
     // Disable other drawing modes (chỉ khi enable shape drawing)
     this.disableRoomDrawing();
     // this.disableEquipmentDrawing();
-    this.roomRenderer?.disableRoomDragging();
 
     // Lazy initialize shape helper
     if (!this.shapeHelper) {
@@ -1879,12 +1810,6 @@ export class FloorPlanViewer {
     return this.groups.openings;
   }
 
-  /**
-   * Get RoomRenderer instance
-   */
-  getRoomRenderer(): RoomRenderer | null {
-    return this.roomRenderer;
-  }
 
   /**
    * Get main layer (Konva.Layer) - dùng cho RoomHandler
@@ -1907,7 +1832,6 @@ export class FloorPlanViewer {
    * Enable/disable chế độ chọn cụm phòng
    */
   public enableRoomClusterMode(enabled: boolean): void {
-    this.roomRenderer?.enableRoomClusterMode(enabled);
     // Cũng enable cho RoomHandler (flow mới)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.enableRoomClusterMode(enabled);
@@ -1917,7 +1841,6 @@ export class FloorPlanViewer {
    * Clear selection của cụm phòng
    */
   public clearRoomClusterSelection(): void {
-    this.roomRenderer?.clearRoomClusterSelection();
     // Cũng clear cho RoomHandler (flow mới)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
