@@ -4,6 +4,7 @@ import { StairEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
 import { StairItem } from '../../Services';
+import { EventBus } from '../../FloorPlan/core/EventBus';
 
 /**
  * Handler cho StairEntity
@@ -73,6 +74,49 @@ export class StairHandler extends FacilityHandler {
     const stairEntity = new StairEntity();
     stairEntity.setEntityByItem(item as StairItem);
     return stairEntity;
+  }
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
+
+    // Setup click listener riêng cho StairHandler
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      const eventName = 'click.clearStairSelection';
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
+        }
+        
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
+          }
+        }
+      });
+    }
+  }
+
+  clearSelection(): void {
+    // Gọi super để clear selectedIds và destroy transformer
+    super.clearSelection();
   }
 
   // ============================================================================
