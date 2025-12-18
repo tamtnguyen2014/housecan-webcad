@@ -320,7 +320,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
 
     containerGroup.off('contextmenu');
-    containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+    containerGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleRoomContextMenu(e, room);
     });
 
@@ -904,7 +904,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   private handleRoomContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     room: RoomEntity
   ): void {
     e.evt.preventDefault();

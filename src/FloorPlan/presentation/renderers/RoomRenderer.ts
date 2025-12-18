@@ -447,7 +447,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     });
     roomContainerGroup.on(
       'contextmenu',
-      (e: Konva.KonvaEventObject<PointerEvent>) =>
+      (e: Konva.KonvaEventObject<MouseEvent>) =>
         this.handleRoomContextMenu(e, room)
     );
 
@@ -2074,7 +2074,7 @@ export class RoomRenderer extends BaseRenderer<RoomData> {
     return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
   }
   private handleRoomContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     roomData: RoomData
   ): void {
     e.evt.preventDefault();

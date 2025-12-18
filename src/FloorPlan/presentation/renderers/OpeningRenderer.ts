@@ -126,7 +126,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
         doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
           this.handleDragEnd(e)
         );
-        doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+        doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
           this.handleOpeningContextMenu(e, opening)
         );
       } else {
@@ -196,7 +196,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
       doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
         this.handleDragEnd(e)
       );
-      doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+      doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
         this.handleOpeningContextMenu(e, opening)
       );
 
@@ -303,7 +303,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
     doorGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
       this.handleDragEnd(e)
     );
-    doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+    doorGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleOpeningContextMenu(e, opening)
     );
     this.konvaGroup.add(doorGroup);
@@ -608,7 +608,7 @@ export class OpeningRenderer extends BaseRenderer<RawOpening> {
   }
 
   private handleOpeningContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     openingData: RawOpening
   ): void {
     e.evt.preventDefault();
