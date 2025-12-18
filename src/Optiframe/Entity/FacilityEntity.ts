@@ -60,7 +60,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
       return;
     }
 
-    // Tạo group mới nếu chưa có hoặc chưa được add vào parent
+    
     const group = createGroup({
       id: this.id,
       category: this.category,
