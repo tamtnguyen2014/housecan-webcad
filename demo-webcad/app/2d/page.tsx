@@ -495,15 +495,14 @@ const Page2D = () => {
         payload.rawRoomData
       );
       
-      // Log một lần duy nhất với kết quả
-      console.log('[handleRoomCreated] Room added:', {
-        mode: payload.mode,
-        hasRoomEntity: !!result.roomEntity,
-        hasRoom: !!result.room,
-        roomEntityIdentifier: result.roomEntity?.identifier,
-        roomEntityName: result.roomEntity?.name,
-        roomId: result.room?.id,
-      });
+      // console.log('[handleRoomCreated] Room added:', {
+      //   mode: payload.mode,
+      //   hasRoomEntity: !!result.roomEntity,
+      //   hasRoom: !!result.room,
+      //   roomEntityIdentifier: result.roomEntity?.identifier,
+      //   roomEntityName: result.roomEntity?.name,
+      //   roomId: result.room?.id,
+      // });
       
       // Render based on result
       if (result.roomEntity) {

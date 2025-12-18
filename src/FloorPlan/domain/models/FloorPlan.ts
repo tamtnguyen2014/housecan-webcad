@@ -1609,18 +1609,18 @@ export class FloorPlan {
 
     // ƯU TIÊN: Flow mới với RoomEntity
     if (roomEntity) {
-      console.log('[FLOORPLAN] Adding RoomEntity to entities:', {
-        identifier: roomEntity.identifier,
-        id: roomEntity.id,
-        category: roomEntity.category,
-        name: roomEntity.name,
-        backgroundColor: roomEntity.backgroundColor,
-        wallColor: roomEntity.wallColor,
-        imagePath: roomEntity.imagePath,
-        hasAttributes: !!roomEntity.attributes,
-        attributesKeys: Object.keys(roomEntity.attributes || {}),
-        attributes: { ...roomEntity.attributes }, // Log toàn bộ attributes
-      });
+      // console.log('[FLOORPLAN] Adding RoomEntity to entities:', {
+      //   identifier: roomEntity.identifier,
+      //   id: roomEntity.id,
+      //   category: roomEntity.category,
+      //   name: roomEntity.name,
+      //   backgroundColor: roomEntity.backgroundColor,
+      //   wallColor: roomEntity.wallColor,
+      //   imagePath: roomEntity.imagePath,
+      //   hasAttributes: !!roomEntity.attributes,
+      //   attributesKeys: Object.keys(roomEntity.attributes || {}),
+      //   attributes: { ...roomEntity.attributes }, // Log toàn bộ attributes
+      // });
 
       this.entities.add(roomEntity);
       result.roomEntity = roomEntity;
@@ -1630,18 +1630,18 @@ export class FloorPlan {
         roomEntity.identifier
       ) as RoomEntity;
       if (addedRoomEntity) {
-        console.log('[FLOORPLAN] RoomEntity added successfully:', {
-          identifier: addedRoomEntity.identifier,
-          id: addedRoomEntity.id,
-          category: addedRoomEntity.category,
-          name: addedRoomEntity.name,
-          backgroundColor: addedRoomEntity.backgroundColor,
-          wallColor: addedRoomEntity.wallColor,
-          imagePath: addedRoomEntity.imagePath,
-          hasAttributes: !!addedRoomEntity.attributes,
-          attributesKeys: Object.keys(addedRoomEntity.attributes || {}),
-          attributes: { ...addedRoomEntity.attributes }, // Log toàn bộ attributes để kiểm tra
-        });
+        // console.log('[FLOORPLAN] RoomEntity added successfully:', {
+        //   identifier: addedRoomEntity.identifier,
+        //   id: addedRoomEntity.id,
+        //   category: addedRoomEntity.category,
+        //   name: addedRoomEntity.name,
+        //   backgroundColor: addedRoomEntity.backgroundColor,
+        //   wallColor: addedRoomEntity.wallColor,
+        //   imagePath: addedRoomEntity.imagePath,
+        //   hasAttributes: !!addedRoomEntity.attributes,
+        //   attributesKeys: Object.keys(addedRoomEntity.attributes || {}),
+        //   attributes: { ...addedRoomEntity.attributes }, // Log toàn bộ attributes để kiểm tra
+        // });
 
         // So sánh các trường cơ bản trước và sau khi add để đảm bảo không mất dữ liệu
         // Không so sánh toàn bộ attributes vì có thể có circular reference

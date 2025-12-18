@@ -195,6 +195,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       if (entityGroup) {
         entity.group = entityGroup;
         this.setupRoomEventHandlers(entityGroup, entity);
+        
+        // Kiểm tra và cập nhật dữ liệu tính toán nếu thiếu
+        if (!entity.perimeter || entity.perimeter === 0 || !entity.edgeLengths || entity.edgeLengths.length === 0) {
+          console.log(`[RoomHandler.render] Room ${entity.identifier} missing calculated data, updating...`);
+          entity.updateCalculatedData();
+        }
       }
     }, 0);
   }
@@ -228,10 +234,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomItem = item as RoomItem;
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(roomItem);
-    roomEntity.setPolygon(polygon,false, roomEntity.transform, roomEntity.transform);
+    
+    // console.log(`[RoomHandler.createFromPolygon] Before setPolygon - Room: ${roomEntity.identifier || roomEntity.name}`, {
+    //   polygonPoints: polygon.length,
+    //   hasWalls: roomEntity.wallEntities.length > 0
+    // });
+    
+    roomEntity.setPolygon(polygon, false, roomEntity.transform, roomEntity.transform);
 
     this.entities.add(roomEntity);
-    console.log('roomEntity', roomEntity);
+    
+    // Kiểm tra dữ liệu sau khi setPolygon
+    // console.log(`[RoomHandler.createFromPolygon] After setPolygon - Room: ${roomEntity.identifier || roomEntity.name}`, {
+    //   perimeter: roomEntity.perimeter,
+    //   areaSquareMeters: roomEntity.areaSquareMeters,
+    //   edgeLengthsCount: roomEntity.edgeLengths.length,
+    //   wallsCount: roomEntity.wallEntities.length,
+    //   hasPerimeter: roomEntity.perimeter > 0,
+    //   hasEdgeLengths: roomEntity.edgeLengths.length > 0
+    // });
+    
+    // console.log('roomEntity', roomEntity);
     return roomEntity;
   }
 
@@ -552,6 +575,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     this.konvaLayer?.batchDraw();
+    
+    // Cập nhật các dữ liệu tính toán sau khi drag node
+    room.updateCalculatedData();
 
     // Log ra màn hình
     console.log('=== Node Drag End Event ===');
@@ -1091,6 +1117,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       this.konvaLayer?.batchDraw();
 
+      // Cập nhật lại các dữ liệu tính toán sau khi resize (đã được gọi trong setPolygon, nhưng đảm bảo)
+      room.updateCalculatedData();
+
       // Emit event
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
       this.eventBus?.emit('room-resized', {
@@ -1098,7 +1127,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         newPolygon: serializedPolygon,
         newCenter: { x: newCenter.x, y: newCenter.y },
         newTransform: room.transform ? room.transform.toArray() : [],
-        data: convertEntityToJson(room)
+        data: convertEntityToJson(room),
+        // Thêm các dữ liệu tính toán vào event
+        perimeter: room.perimeter,
+        area: room.areaSquareMeters,
+        edgeLengths: room.edgeLengths
       });
     } finally {
       this.roomsBeingUpdated.delete(room.identifier);
@@ -2191,5 +2224,62 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ============================================================================
   // Helper Methods
   // ============================================================================
+
+  /**
+   * Kiểm tra tất cả rooms và log ra những room nào không có dữ liệu tính toán
+   */
+  public checkAllRoomsCalculatedData(): void {
+    const rooms = this.entities.items;
+    const roomsWithoutData: Array<{
+      identifier: string;
+      name: string;
+      missingPerimeter: boolean;
+      missingEdgeLengths: boolean;
+      wallsCount: number;
+      polygonPointsCount: number;
+    }> = [];
+
+    console.log(`[RoomHandler.checkAllRoomsCalculatedData] Checking ${rooms.length} rooms...`);
+
+    rooms.forEach((room) => {
+      const missingPerimeter = !room.perimeter || room.perimeter === 0;
+      const missingEdgeLengths = !room.edgeLengths || room.edgeLengths.length === 0;
+
+      if (missingPerimeter || missingEdgeLengths) {
+        roomsWithoutData.push({
+          identifier: room.identifier,
+          name: room.name,
+          missingPerimeter,
+          missingEdgeLengths,
+          wallsCount: room.wallEntities?.length || 0,
+          polygonPointsCount: room.polygon?.length || 0
+        });
+      }
+    });
+
+    if (roomsWithoutData.length > 0) {
+      console.warn(`[RoomHandler.checkAllRoomsCalculatedData] Found ${roomsWithoutData.length} rooms without calculated data:`, roomsWithoutData);
+      
+      // Cập nhật lại dữ liệu cho các rooms thiếu
+      roomsWithoutData.forEach((roomInfo) => {
+        const room = this.entities.getByIdentifier(roomInfo.identifier);
+        if (room) {
+          console.log(`[RoomHandler.checkAllRoomsCalculatedData] Updating data for room: ${roomInfo.identifier}`);
+          room.updateCalculatedData();
+        }
+      });
+    } else {
+      console.log(`[RoomHandler.checkAllRoomsCalculatedData] All ${rooms.length} rooms have calculated data!`);
+    }
+
+    // Log tổng hợp
+    const roomsWithData = rooms.length - roomsWithoutData.length;
+    console.log(`[RoomHandler.checkAllRoomsCalculatedData] Summary:`, {
+      totalRooms: rooms.length,
+      roomsWithData,
+      roomsWithoutData: roomsWithoutData.length,
+      percentage: ((roomsWithData / rooms.length) * 100).toFixed(2) + '%'
+    });
+  }
 
 }

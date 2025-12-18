@@ -1356,14 +1356,13 @@ export class FloorPlanViewer {
    * Handle room drawn event
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // Log một lần duy nhất với thông tin cần thiết
-    console.log('[FLOORPLANVIEWER] handleRoomDrawn:', {
-      mode: payload.mode,
-      hasRoomEntity: !!payload.roomEntity,
-      hasRawRoomData: !!payload.rawRoomData,
-      roomEntityIdentifier: payload.roomEntity?.identifier,
-      roomEntityName: payload.roomEntity?.name,
-    });
+    // console.log('[FLOORPLANVIEWER] handleRoomDrawn:', {
+    //   mode: payload.mode,
+    //   hasRoomEntity: !!payload.roomEntity,
+    //   hasRawRoomData: !!payload.rawRoomData,
+    //   roomEntityIdentifier: payload.roomEntity?.identifier,
+    //   roomEntityName: payload.roomEntity?.name,
+    // });
 
     // Đảm bảo payload có roomEntity hoặc rawRoomData trước khi emit
     if (!payload.roomEntity && !payload.rawRoomData) {
