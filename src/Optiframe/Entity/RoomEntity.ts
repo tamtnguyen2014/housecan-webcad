@@ -110,29 +110,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       if (!this.attributes) {
         this.attributes = {};
       }
-      // Lưu các thông tin từ RoomItem vào attributes nếu chưa có
-      if (this.attributes.id === undefined) {
-        this.attributes.id = item.id;
-      }
-      if (this.attributes.key === undefined) {
-        this.attributes.key = item.key;
-      }
-      if (this.attributes.name_en === undefined) {
-        this.attributes.name_en = item.name_en;
-      }
-      if (this.attributes.name_ja === undefined) {
-        this.attributes.name_ja = item.name_ja;
-      }
-      if (this.attributes.wall_color === undefined) {
-        this.attributes.wall_color = item.wall_color || '';
-      }
-      if (this.attributes.background_color === undefined) {
-        this.attributes.background_color = item.background_color || '';
-      }
-      if (this.attributes.file_url === undefined) {
-        this.attributes.file_url = item.file_url || '';
-      }
-      
+
     }else{
       this.id = item.project_room_id || 0;
       this.isScanData = true;
