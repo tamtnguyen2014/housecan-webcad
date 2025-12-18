@@ -144,9 +144,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       if (transform) {
         this.rotation = MathUtils.getRotationFromMatrix(transform); 
         this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(transform, this.rotation));
-        this.transform.elements[2]=-this.transform.elements[2];
-        this.transform.elements[6]=-this.transform.elements[6];
-        this.transform.elements[14]=-this.transform.elements[14];
+        // OLD CODE - COMMENTED
+        // this.transform.elements[2]=-this.transform.elements[2];
+        // this.transform.elements[6]=-this.transform.elements[6];
+        // this.transform.elements[14]=-this.transform.elements[14];
+        // END OLD CODE - COMMENTED
       }
     }
   }
@@ -916,8 +918,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId=fitting.element_master_id ? fitting.element_master_id : 10043;
       fittingEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
-      
-      fittingEntity.center = { x: 100*transform.elements[12], y: -100*transform.elements[14] };
+      // OLD CODE - COMMENTED
+      //fittingEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      fittingEntity.center = { x: -100*transform.elements[12], y: 100*transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(fittingEntity);
     }
     
@@ -944,7 +950,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const categoryId=window.element_master_id ? window.element_master_id : 10043;
       windowEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
       // Extract position from rotated transform
-      windowEntity.center = { x: 100*transform.elements[12], y: -100*transform.elements[14] };
+      // OLD CODE - COMMENTED
+      //windowEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      windowEntity.center = { x: -100*transform.elements[12], y: 100*transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(windowEntity);
     }
     const e=this.entities;
@@ -965,7 +976,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
     // Process each type
     if (itemsByType[Category.WALL]) {
-      this.addWallsFromJson(itemsByType[Category.WALL]);
+      //this.addWallsFromJson(itemsByType[Category.WALL]);
     }
     
     if (itemsByType[Category.FITTING] || itemsByType[Category.DOOR] || itemsByType[Category.OPENING]) {
@@ -1029,8 +1040,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = stair.element_master_id ? stair.element_master_id : 10025;
       stairEntity.imagePath = getLocalImageUrl(categoryId, Category.STAIR) || "/Icon/Stair_SVG/10025_stair.svg";
-      stairEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       
+      // OLD CODE - COMMENTED
+      //stairEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      stairEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(stairEntity);
     }
   }
@@ -1058,8 +1074,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = equipment.element_master_id ? equipment.element_master_id : 10060;
       equipmentEntity.imagePath = getLocalImageUrl(categoryId, Category.EQUIPMENT) || "/Icon/master_icon/equipment/10060_equipment.svg";
-      equipmentEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       
+      // OLD CODE - COMMENTED
+      //equipmentEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      equipmentEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(equipmentEntity);
     }
   }
@@ -1087,8 +1108,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = electrical.element_master_id ? electrical.element_master_id : 10080;
       electricalEntity.imagePath = getLocalImageUrl(categoryId, Category.ELECTRICAL) || "/Icon/master_icon/electrical/10080_electrical.svg";
-      electricalEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       
+      // OLD CODE - COMMENTED
+      //electricalEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      electricalEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UDPATE CODE
       this.entities.add(electricalEntity);
     }
   }
@@ -1116,8 +1142,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = ventilation.element_master_id ? ventilation.element_master_id : 10070;
       ventilationEntity.imagePath = getLocalImageUrl(categoryId, Category.VENTILATION_EQUIPMENT) || "/Icon/master_icon/ventilation/10070_ventilation.svg";
-      ventilationEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
-      
+      // OLD CODE - COMMENTED
+      //electricalEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      ventilationEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(ventilationEntity);
     }
   }
@@ -1145,8 +1175,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = object.element_master_id ? object.element_master_id : 10090;
       objectEntity.imagePath = getLocalImageUrl(categoryId, Category.OBJECT) || "/Icon/master_icon/objects/10090_object.svg";
-      objectEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       
+      // OLD CODE - COMMENTED
+      //objectEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      objectEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(objectEntity);
     }
   }
@@ -1174,8 +1209,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       const categoryId = structure.element_master_id ? structure.element_master_id : 10100;
       structureEntity.imagePath = getLocalImageUrl(categoryId, Category.STRUCTURE) || "/Icon/master_icon/structure/10100_structure.svg";
-      structureEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       
+      // OLD CODE - COMMENTED
+      //structureEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
+      // END OLD CODE - COMMENTED
+      // UPDATE CODE
+      structureEntity.center = { x: 100 * transform.elements[12], y: 100 * transform.elements[14] };
+      // END UPDATE CODE
       this.entities.add(structureEntity);
     }
   }

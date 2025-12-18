@@ -456,8 +456,14 @@ export class MathUtils {
     polygon: Point2D[],
     transform: THREE.Matrix4
   ): Point2D[] {
+    // UPDATE CODE
+    const rotation180 = new THREE.Matrix4();
+    rotation180.makeRotationY(Math.PI);
+    transform.multiply(rotation180);
+    
+    transform.elements[12]=-transform.elements[12];
     const transformArray = transform.toArray();
-
+    // END OF UPDATE CODE
     return polygon.map((point) => {
       // Apply rotation và translation
       const x =
