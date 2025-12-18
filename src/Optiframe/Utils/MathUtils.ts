@@ -557,6 +557,63 @@ export class MathUtils {
     const rad = Math.atan2(m10, m00);
     return rad * (180 / Math.PI);
   }
+
+  /**
+   * Revert transform về format JSON gốc
+   * 
+   * Flow khi load từ JSON (Room):
+   * 1. Transform gốc từ JSON
+   * 2. Extract rotation từ transform gốc: rotation = getRotationFromMatrix(transform)
+   * 3. Rotate thêm: transform = rotateMatrix(transform, rotation) (nhân rotationMatrix với originalMatrix)
+   * 4. Đảo dấu elements 2, 6, 14: transform.elements[2/6/14] = -transform.elements[2/6/14]
+   * 
+   * Flow khi load từ JSON (Wall):
+   * 1. Transform gốc từ JSON
+   * 2. Rotate thêm: transform = rotateMatrix(transform, rotation) (rotation từ room)
+   * 3. KHÔNG đảo dấu elements 2, 6, 14
+   * 
+   * Flow khi save về JSON (revert):
+   * 1. Đảo dấu lại elements 2, 6, 14 nếu skipFlipSign = false (revert bước 4 của Room)
+   * 2. Revert rotation (revert bước 3): nhân với inverse rotation matrix
+   * 3. Kết quả là transform gốc từ JSON
+   * 
+   * @param transform - THREE.Matrix4 đã được transform (sau khi load)
+   * @param rotation - Rotation angle đã được extract khi load từ transform gốc (nếu có)
+   * @param skipFlipSign - Nếu true, bỏ qua đảo dấu elements 2,6,14 (dùng cho Wall)
+   * @returns Transform array ở format JSON gốc
+   */
+  static revertTransformToJsonFormat(
+    transform: THREE.Matrix4, 
+    rotation?: number | null,
+    skipFlipSign: boolean = false
+  ): number[] {
+    // Clone transform để không modify original
+    const revertedTransform = transform.clone();
+    
+    // Bước 1: Đảo dấu lại elements 2, 6, 14 (revert đảo dấu khi load) - chỉ cho Room
+    if (!skipFlipSign) {
+      revertedTransform.elements[2] = -revertedTransform.elements[2];
+      revertedTransform.elements[6] = -revertedTransform.elements[6];
+      revertedTransform.elements[14] = -revertedTransform.elements[14];
+    }
+    
+    // Bước 2: Revert rotation nếu có
+    // Khi load: newMatrix = rotationMatrix * originalMatrix
+    // Khi revert: originalMatrix = inverseRotationMatrix * newMatrix
+    // Sử dụng premultiply vì: inverseRotationMatrix * (rotationMatrix * originalMatrix) = originalMatrix
+    if (rotation !== null && rotation !== undefined && Math.abs(rotation) > 0.01) {
+      // Tạo inverse rotation matrix (negative rotation để revert)
+      const inverseRotationMatrix = new THREE.Matrix4();
+      const angleInRadians = THREE.MathUtils.degToRad(-rotation);
+      inverseRotationMatrix.makeRotationY(angleInRadians);
+      
+      // Premultiply với inverse rotation để revert
+      // inverseRotationMatrix * revertedTransform = originalTransform
+      revertedTransform.premultiply(inverseRotationMatrix);
+    }
+    
+    return revertedTransform.toArray();
+  }
   
 
   static multiplyMatrixAndVectors(matrix: number[][], vectors: number[][]) {

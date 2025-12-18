@@ -37,6 +37,26 @@ import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 import { FloorContainerHandler } from '../../../Optiframe/Handler/FloorContainerHandler';
 import { FloorContainerEntity } from '../../../Optiframe/Entity/FloorContainerEntity';
 import { convertEntityToJson } from '../../../Optiframe/Utils/TypeUtils';
+import {
+  FittingHandler,
+  StairHandler,
+  EquipmentHandler,
+  WindowHandler,
+  VentilationEquipmentHandler,
+  ElectricalHandler,
+  ObjectHandler,
+  StructureHandler,
+} from '../../../Optiframe/Handler';
+import {
+  FittingEntity,
+  WindowEntity,
+  StairEntity,
+  EquipmentEntity,
+  ElectricalEntity,
+  VentilationEquipmentEntity,
+  ObjectEntity,
+  StructureEntity,
+} from '../../../Optiframe/Entity';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
   // Flow mới: Collection chung cho TẤT CẢ entities
@@ -78,8 +98,16 @@ export class FloorPlan {
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
+    const fittingHandler = FittingHandler.getInstance();
+    const stairHandler = StairHandler.getInstance();
+    const equipmentHandler = EquipmentHandler.getInstance();
+    const windowHandler = WindowHandler.getInstance();
+    const ventilationEquipmentHandler =
+      VentilationEquipmentHandler.getInstance();
+    const electricalHandler = ElectricalHandler.getInstance();
+    const objectHandler = ObjectHandler.getInstance();
+    const structureHandler = StructureHandler.getInstance();
 
-    // [BƯỚC 2] Loop qua items và tạo RoomEntity
     items.forEach((item) => {
       if (item.annotation) {
         switch (item.annotation.item_type) {
@@ -88,87 +116,48 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
-
-            // [QUAN TRỌNG] Add room vào floorContainer.entities
             floorContainer.entities.add(roomEntity);
-            console.log(
-              `[FloorPlan.fromJson] Added room to floorContainer: ${roomEntity.identifier}, isScanData: ${roomEntity.isScanData}`
-            );
-
             break;
-          case Category.WALL:
+          default:
             const roomId = item.project_room_id?.toString();
             if (roomId != undefined) {
               if (!roomItems[roomId]) {
                 roomItems[roomId] = [];
               }
               roomItems[roomId].push(item);
+            } else {
+              standaloneItems.push(item);
             }
             break;
-          default:
-            break;
         }
-      } else if (item.project_room_id) {
-        const roomId = item.project_room_id.toString();
-        if (!roomItems[roomId]) {
-          roomItems[roomId] = [];
-        }
-        roomItems[roomId].push(item);
-      } else {
-        standaloneItems.push(item);
       }
     });
 
-    // Xử lý walls cho từng room
     Object.entries(roomItems).forEach(([roomId, items]) => {
       const roomIdNumber = +roomId;
       const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
       if (roomEntity) {
-        const listWalls = items.filter(
-          (item) => item.annotation?.item_type === 'wall'
-        );
-        roomEntity.addWallsFromJson(listWalls);
+        roomEntity.addItems(items);
+        roomEntity.entities.forEach((entity) => {
+          plan.entities.add(entity);
+          floorContainer.entities.add(entity);
+        });
       }
     });
 
-    plan.openings = standaloneItems
-      .filter(
-        (item) =>
-          item.annotation?.item_type === 'opening' ||
-          item.annotation?.item_type === 'door' ||
-          item.annotation?.item_type === 'window'
-      )
-      .map(
-        (item) => new ArchitecturalElement(FloorPlan.convertToElementData(item))
-      );
+    // Process standalone items (items without project_room_id)
+    standaloneItems.forEach((item) => {
+      plan.processStandaloneItem(item, floorContainer, plan);
+    });
 
-    plan.stairs = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'stair')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    // plan.walls = standaloneItems
-    //   .filter((item) => item.annotation?.item_type === 'wall')
-    //   .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    plan.bims = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'bim')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    plan.pillars = standaloneItems
-      .filter((item) => item.annotation?.item_type === 'pillar')
-      .map((item) => FloorPlan.convertAnnotationToOldFormat(item));
-
-    // [BƯỚC 3] Sau khi load xong tất cả rooms
-    // Tính bounding box từ floorContainer.entities
     const roomEntities = floorContainer.entities.getByCategory(
       Category.ROOM
     ) as RoomEntity[];
     const hasRooms = roomEntities && roomEntities.length > 0;
 
     if (hasRooms) {
-      const success = floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
+      const success = floorContainer.calculateBoundingBox(true);
       if (success) {
-        // Render nếu context đã sẵn sàng
         if (floorContainerHandler.isContextReady()) {
           floorContainerHandler.render(floorContainer);
         }
@@ -176,6 +165,400 @@ export class FloorPlan {
     }
 
     return plan;
+  }
+
+  /**
+   * Process standalone item (item without project_room_id)
+   * Create appropriate entity based on item_type and add to FloorContainer
+   */
+  private processStandaloneItem(
+    item: NewFormatItem,
+    floorContainer: FloorContainerEntity,
+    floorPlan: FloorPlan
+  ): void {
+    if (!item.annotation || !item.annotation.item_type) {
+      console.warn(
+        '[FloorPlan.processStandaloneItem] Item missing annotation or item_type:',
+        item
+      );
+      return;
+    }
+
+    const itemType = item.annotation.item_type;
+    let entity: BaseEntity | null = null;
+
+    switch (itemType) {
+      case Category.WALL:
+        // Walls are typically part of rooms, standalone walls are rare
+        console.warn(
+          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
+          item.id
+        );
+        break;
+
+      case Category.FITTING:
+      case Category.DOOR:
+      case Category.OPENING:
+        entity = this.createFittingEntity(item);
+        break;
+
+      case Category.WINDOW:
+        entity = this.createWindowEntity(item);
+        break;
+
+      case Category.STAIR:
+        entity = this.createStairEntity(item);
+        break;
+
+      case Category.EQUIPMENT:
+        entity = this.createEquipmentEntity(item);
+        break;
+
+      case Category.ELECTRICAL:
+        entity = this.createElectricalEntity(item);
+        break;
+
+      case Category.VENTILATION_EQUIPMENT:
+        entity = this.createVentilationEquipmentEntity(item);
+        break;
+
+      case Category.OBJECT:
+        entity = this.createObjectEntity(item);
+        break;
+
+      case Category.STRUCTURE:
+        entity = this.createStructureEntity(item);
+        break;
+
+      default:
+        console.warn(
+          `[FloorPlan.processStandaloneItem] Unknown item_type: ${itemType}`,
+          item
+        );
+        break;
+    }
+
+    if (entity) {
+      floorPlan.entities.add(entity);
+      floorContainer.entities.add(entity);
+
+      // Add to appropriate handler
+      const handler = this.getHandlerForCategory(itemType);
+      if (handler) {
+        handler.addEntity(entity);
+      }
+    }
+  }
+
+  /**
+   * Get handler for category
+   */
+  private getHandlerForCategory(category: string): any {
+    switch (category) {
+      case Category.FITTING:
+      case Category.DOOR:
+      case Category.OPENING:
+        return FittingHandler.getInstance();
+      case Category.WINDOW:
+        return WindowHandler.getInstance();
+      case Category.STAIR:
+        return StairHandler.getInstance();
+      case Category.EQUIPMENT:
+        return EquipmentHandler.getInstance();
+      case Category.ELECTRICAL:
+        return ElectricalHandler.getInstance();
+      case Category.VENTILATION_EQUIPMENT:
+        return VentilationEquipmentHandler.getInstance();
+      case Category.OBJECT:
+        return ObjectHandler.getInstance();
+      case Category.STRUCTURE:
+        return StructureHandler.getInstance();
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Create FittingEntity from NewFormatItem
+   */
+  private createFittingEntity(item: NewFormatItem): FittingEntity {
+    const entity = new FittingEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.FITTING;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Fitting';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10043;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.FITTING) ||
+      '/Icon/master_icon/fittings/10043_fitting.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create WindowEntity from NewFormatItem
+   */
+  private createWindowEntity(item: NewFormatItem): WindowEntity {
+    const entity = new WindowEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.WINDOW;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Window';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 200;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 300;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10043;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.WINDOW) ||
+      '/Icon/master_icon/windows/10043_window.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create StairEntity from NewFormatItem
+   */
+  private createStairEntity(item: NewFormatItem): StairEntity {
+    const entity = new StairEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.STAIR;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Stair';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10025;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.STAIR) ||
+      '/Icon/Stair_SVG/10025_stair.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create EquipmentEntity from NewFormatItem
+   */
+  private createEquipmentEntity(item: NewFormatItem): EquipmentEntity {
+    const entity = new EquipmentEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.EQUIPMENT;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Equipment';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10060;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.EQUIPMENT) ||
+      '/Icon/master_icon/equipment/10060_equipment.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create ElectricalEntity from NewFormatItem
+   */
+  private createElectricalEntity(item: NewFormatItem): ElectricalEntity {
+    const entity = new ElectricalEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.ELECTRICAL;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Electrical';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10080;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.ELECTRICAL) ||
+      '/Icon/master_icon/electrical/10080_electrical.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create VentilationEquipmentEntity from NewFormatItem
+   */
+  private createVentilationEquipmentEntity(
+    item: NewFormatItem
+  ): VentilationEquipmentEntity {
+    const entity = new VentilationEquipmentEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.VENTILATION_EQUIPMENT;
+    entity.id = item.id;
+    entity.name =
+      item.annotation.sections?.[0]?.label || 'Ventilation Equipment';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10070;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.VENTILATION_EQUIPMENT) ||
+      '/Icon/master_icon/ventilation/10070_ventilation.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create ObjectEntity from NewFormatItem
+   */
+  private createObjectEntity(item: NewFormatItem): ObjectEntity {
+    const entity = new ObjectEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.OBJECT;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Object';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10090;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.OBJECT) ||
+      '/Icon/master_icon/objects/10090_object.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
+  }
+
+  /**
+   * Create StructureEntity from NewFormatItem
+   */
+  private createStructureEntity(item: NewFormatItem): StructureEntity {
+    const entity = new StructureEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.STRUCTURE;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Structure';
+    entity.width = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[0]
+      : 0;
+    entity.height = item.annotation.dimensions
+      ? 100 * item.annotation.dimensions[1]
+      : 0;
+    entity.rotation =
+      (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+      Math.PI;
+    entity.transform = transform;
+
+    const categoryId = item.element_master_id ? item.element_master_id : 10100;
+    entity.imagePath =
+      getLocalImageUrl(categoryId, Category.STRUCTURE) ||
+      '/Icon/master_icon/structure/10100_structure.svg';
+    entity.center = {
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
+    };
+
+    return entity;
   }
 
   private static convertAnnotationToOldFormat(item: NewFormatItem): any {
@@ -596,504 +979,7 @@ export class FloorPlan {
       furniture: [], // Furniture from floor plan (stairs, etc.)
       rooms: [], // To pass room polygons to the new RoomRenderer
     };
-    console.log('[FLOORPLAN] Flattened data:', flattenedData);
-    // this.rooms.forEach((room) => {
-    //   if (room.status === 'active' || room.status === 'cancelled') {
-    //     room.walls.forEach((w: ArchitecturalElement) => {
-    //       const transformArray = w.transform.toArray();
-    //       const wallData = {
-    //         ...w,
-    //         transform: transformArray,
-    //         id: w.id,
-    //         roomId: room.id, // ID phòng để nhóm walls
-    //         roomName: room.name, // Tên phòng để hiển thị trong console log
-    //         parentIdentifier: room.id, // Identifier của phòng cha
-    //       };
-    //       flattenedData.walls.push(wallData);
-    //     });
-    //     room.doors.forEach((d: ArchitecturalElement) => {
-    //       const doorData: any = {
-    //         ...d,
-    //         transform: d.transform.toArray(),
-    //         id: d.id,
-    //       };
-
-    //       if ((d as any).imagePath) {
-    //         doorData.imagePath = (d as any).imagePath;
-    //       }
-    //       if ((d as any).doorType) {
-    //         doorData.doorType = (d as any).doorType;
-    //       }
-
-    //       if ((d as any).x !== undefined) {
-    //         doorData.x = (d as any).x;
-    //       }
-    //       if ((d as any).y !== undefined) {
-    //         doorData.y = (d as any).y;
-    //       }
-
-    //       flattenedData.doors.push(doorData);
-    //     });
-    //     room.windows.forEach((w: ArchitecturalElement) =>
-    //       flattenedData.windows.push({
-    //         ...w,
-    //         transform: w.transform.toArray(),
-    //         id: w.id,
-    //       })
-    //     );
-    //     room.openings.forEach((o: ArchitecturalElement) => {
-    //       const openingParentId = (o as any).parentIdentifier;
-    //       if (openingParentId && openingParentId !== room.id) {
-    //         return;
-    //       }
-
-    //       const transformData = MathUtils.extractTransformData(
-    //         o.transform.elements || o.transform
-    //       );
-    //       const dimensions =
-    //         (o as any).dimensions || (o as any)._rawDimensions
-    //           ? [
-    //               (o as any)._rawDimensions.d1,
-    //               (o as any)._rawDimensions.d2,
-    //               (o as any)._rawDimensions.d3,
-    //             ]
-    //           : [0, 0, 0];
-    //       const finalWidth = Math.max((dimensions[0] * 100) / 100, 10);
-    //       flattenedData.furniture.push({
-    //         ...o,
-    //         type: 'door',
-    //         transform: o.transform?.toArray() || new THREE.Matrix4().toArray(),
-    //         id: o.id || (o as any).identifier,
-    //         x: (o as any).x || transformData.posX - finalWidth / 2,
-    //         y: (o as any).y || transformData.posZ,
-    //         width: dimensions[0],
-    //         height: dimensions[2] * 10,
-    //         name: (o as any).name || '洋-片開戸',
-    //         doorType: (o as any).doorType || 'door_western_single_hinged',
-    //         roomId: room.id || null,
-    //         imagePath: (o as any).imagePath,
-    //       });
-    //     });
-    //     room.furniture.forEach((f: ArchitecturalElement) =>
-    //       flattenedData.objects.push({
-    //         ...f,
-    //         transform: f.transform.toArray(),
-    //         id: f.id,
-    //       })
-    //     );
-
-    //     if (room.floors.length > 0) {
-    //       room.updateDisplayPolygon();
-    //     }
-
-    //     flattenedData.rooms.push({
-    //       identifier: room.identifier || room.id, // Use original identifier if available, otherwise use UUID
-    //       name: room.name,
-    //       key: room.key, // Include room key for color mapping
-    //       id: room.menuId, // ID from menu JSON (e.g., '10017' from room_menu.json)
-    //       background_color: room.background_color, // Include background color from menu JSON
-    //       wall_color: room.wall_color, // Include wall color from menu JSON
-    //       status: room.status,
-    //       polygon: room.displayPolygon.map((p: THREE.Vector2) => ({
-    //         x: p.x,
-    //         y: p.y,
-    //       })), // Convert Vector2 to {x,y} for Konva - đây là local coordinates
-    //       center: room.getCenter(),
-    //       transform:
-    //         room.floors[0]?.transform.toArray() ||
-    //         new THREE.Matrix4().toArray(),
-    //       walls: room.walls,
-    //       areaSquareMeters: room.getAreaSquareMeters(),
-    //       meta: room.meta,
-    //       spec_master_id: room.spec_master_id,
-    //     });
-    //   }
-    // });
-    // Add furniture (stairs, bims, pillars) to flattened data
-    this.stairs.forEach((stair) => {
-      console.log('[FLOORPLAN] Flattening stair:', stair);
-      // Kiểm tra xem stair.width và stair.height đang ở đơn vị nào
-      // - Nếu giá trị < 10: có thể là meters → convert sang pixels (nhân với 100)
-      // - Nếu giá trị >= 100: có thể đã là pixels → giữ nguyên
-      // - Nếu giá trị từ 10-100: cần kiểm tra context (thường là pixels nếu từ renderer)
-      const widthValue = (stair as any).width;
-      const heightValue = (stair as any).height;
-
-      // Nếu giá trị < 10, coi như meters và convert sang pixels
-      // Nếu giá trị >= 100, coi như đã là pixels và giữ nguyên
-      // Nếu giá trị từ 10-100, kiểm tra: nếu có dấu thập phân thì là meters, không thì là pixels
-      const widthInPixels =
-        widthValue !== undefined && widthValue !== null
-          ? widthValue < 10
-            ? widthValue * 100
-            : widthValue
-          : undefined;
-      const heightInPixels =
-        heightValue !== undefined && heightValue !== null
-          ? heightValue < 10
-            ? heightValue * 100
-            : heightValue
-          : undefined;
-
-      console.log('[FLOORPLAN] Stair width/height conversion:', {
-        identifier: stair.identifier,
-        originalWidth: widthValue,
-        originalHeight: heightValue,
-        convertedWidth: widthInPixels,
-        convertedHeight: heightInPixels,
-      });
-
-      // Lấy rotate từ transform matrix (source of truth) hoặc từ rotateAngle/rotate property
-      let rotateValue = 0;
-
-      // Ưu tiên tính từ transform matrix vì nó luôn sync với rotation thực tế
-      if (stair.transform && stair.transform.elements) {
-        const e8 = stair.transform.elements[8];
-        const e10 = stair.transform.elements[10];
-        const rotationRad = Math.atan2(e8, e10);
-        rotateValue = (rotationRad * 180) / Math.PI;
-
-        // Normalize góc về range -180 đến 180
-        rotateValue = (((rotateValue % 360) + 540) % 360) - 180;
-
-        console.log(
-          `[FLOORPLAN] Flattening stair ${stair.identifier}: calculated from transform = ${rotateValue}°`,
-          {
-            e8: e8.toFixed(4),
-            e10: e10.toFixed(4),
-            rotationRad: rotationRad.toFixed(4),
-            rotateValue: rotateValue.toFixed(2),
-            transformElements: {
-              e0: stair.transform.elements[0].toFixed(4),
-              e1: stair.transform.elements[1].toFixed(4),
-              e2: stair.transform.elements[2].toFixed(4),
-              e4: stair.transform.elements[4].toFixed(4),
-              e5: stair.transform.elements[5].toFixed(4),
-              e6: stair.transform.elements[6].toFixed(4),
-              e8: e8.toFixed(4),
-              e9: stair.transform.elements[9].toFixed(4),
-              e10: e10.toFixed(4),
-              e12: stair.transform.elements[12].toFixed(4),
-              e13: stair.transform.elements[13].toFixed(4),
-              e14: stair.transform.elements[14].toFixed(4),
-            },
-          }
-        );
-
-        // Đồng bộ rotateAngle và rotate property với transform matrix
-        (stair as any).rotateAngle = rotateValue;
-        if (typeof (stair as any).rotate !== 'function') {
-          (stair as any).rotate = rotateValue;
-        }
-      } else if (
-        (stair as any).rotateAngle !== undefined &&
-        (stair as any).rotateAngle !== null
-      ) {
-        rotateValue = (stair as any).rotateAngle;
-        console.log(
-          `[FLOORPLAN] Flattening stair ${stair.identifier}: using rotateAngle = ${rotateValue}°`
-        );
-      } else if (
-        (stair as any).rotate !== undefined &&
-        typeof (stair as any).rotate !== 'function'
-      ) {
-        rotateValue = (stair as any).rotate;
-        console.log(
-          `[FLOORPLAN] Flattening stair ${stair.identifier}: using rotate property = ${rotateValue}°`
-        );
-      } else {
-        console.log(
-          `[FLOORPLAN] Flattening stair ${stair.identifier}: no rotate info, using default 0°`
-        );
-      }
-
-      flattenedData.furniture.push({
-        ...stair,
-        type: 'stair',
-        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
-        transform: stair.transform || new THREE.Matrix4().toArray(),
-        id: stair.id,
-        identifier: stair.identifier,
-        x: (stair as any).x,
-        y: (stair as any).y,
-        width: widthInPixels, // Đảm bảo luôn ở pixels cho renderer
-        height: heightInPixels, // Đảm bảo luôn ở pixels cho renderer
-        imagePath: (stair as any).imagePath,
-      });
-    });
-
-    this.bims.forEach((bim) => {
-      // Lấy rotate từ rotateAngle hoặc tính từ transform
-      let rotateValue = 0;
-      if ((bim as any).rotateAngle !== undefined) {
-        rotateValue = (bim as any).rotateAngle;
-      } else if (
-        (bim as any).rotate !== undefined &&
-        typeof (bim as any).rotate !== 'function'
-      ) {
-        rotateValue = (bim as any).rotate;
-      } else if (bim.transform) {
-        const rotationRad = Math.atan2(
-          bim.transform.elements[8],
-          bim.transform.elements[10]
-        );
-        rotateValue = (rotationRad * 180) / Math.PI;
-      }
-
-      flattenedData.furniture.push({
-        ...bim,
-        type: 'bim',
-        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
-        transform: bim.transform || new THREE.Matrix4().toArray(),
-        id: bim.id,
-        identifier: bim.identifier,
-        x: (bim as any).x,
-        y: (bim as any).y,
-        width: (bim as any).width,
-        height: (bim as any).height,
-        imagePath: (bim as any).imagePath,
-      });
-    });
-
-    this.pillars.forEach((pillar) => {
-      // Lấy rotate từ rotateAngle hoặc tính từ transform
-      let rotateValue = 0;
-      if ((pillar as any).rotateAngle !== undefined) {
-        rotateValue = (pillar as any).rotateAngle;
-      } else if (
-        (pillar as any).rotate !== undefined &&
-        typeof (pillar as any).rotate !== 'function'
-      ) {
-        rotateValue = (pillar as any).rotate;
-      } else if (pillar.transform) {
-        const rotationRad = Math.atan2(
-          pillar.transform.elements[8],
-          pillar.transform.elements[10]
-        );
-        rotateValue = (rotationRad * 180) / Math.PI;
-      }
-
-      flattenedData.furniture.push({
-        ...pillar,
-        type: 'pillar',
-        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
-        transform: pillar.transform || new THREE.Matrix4().toArray(),
-        id: pillar.id,
-        identifier: pillar.identifier,
-        x: (pillar as any).x,
-        y: (pillar as any).y,
-        width: (pillar as any).width,
-        height: (pillar as any).height,
-        imagePath: (pillar as any).imagePath,
-      });
-    });
-
-    this.walls.forEach((wall) => {
-      console.log('[FLOORPLAN] Flattening wall:', wall);
-      const transform = wall.transform || new THREE.Matrix4();
-      const transformArray = Array.isArray(transform)
-        ? transform
-        : transform.toArray();
-
-      // Lấy rotate từ rotateAngle hoặc tính từ transform
-      let rotateValue = 0;
-      if ((wall as any).rotateAngle !== undefined) {
-        rotateValue = (wall as any).rotateAngle;
-      } else if (
-        (wall as any).rotate !== undefined &&
-        typeof (wall as any).rotate !== 'function'
-      ) {
-        rotateValue = (wall as any).rotate;
-      } else if (transform && !Array.isArray(transform)) {
-        const rotationRad = Math.atan2(
-          transform.elements[8],
-          transform.elements[10]
-        );
-        rotateValue = (rotationRad * 180) / Math.PI;
-      }
-
-      flattenedData.furniture.push({
-        ...wall,
-        type: 'wall',
-        category: (wall as any).category || Category.STRUCTURE,
-        rotate: rotateValue, // Đảm bảo rotate được lấy đúng
-        transform: transformArray,
-        id: (wall as any).id,
-        identifier: (wall as any).identifier?.toString(),
-        x: (wall as any).x,
-        y: (wall as any).y,
-        width: (wall as any).width,
-        height: (wall as any).height,
-        imagePath: (wall as any).imagePath,
-      });
-    });
-
-    // Add standalone doors (openings) to furniture list for rendering
-    // Only add openings that are NOT already in any room (standalone openings)
-    // Create a Set of all opening IDs that are already in rooms to avoid duplicates
-    const openingsInRooms = new Set<string>();
-    this.openings.forEach((opening) => {
-      if (opening.parentIdentifier) {
-        const roomEntity = this.getEntityByIdentifier(opening.parentIdentifier);
-        if (roomEntity) {
-          openingsInRooms.add(opening.identifier);
-        }
-      }
-    });
-
-    console.log('[FLOORPLAN] Standalone openings count:', this.openings.length);
-    console.log(
-      '[FLOORPLAN] Openings in rooms (Set):',
-      Array.from(openingsInRooms)
-    );
-
-    // Filter out openings that belong to non-existent rooms
-    this.openings = this.openings.filter((opening: ArchitecturalElement) => {
-      if ((opening as any).parentIdentifier) {
-        const parentRoomId = (opening as any).parentIdentifier;
-        const parentRoom = this.getEntityByIdentifier(parentRoomId);
-        if (!parentRoom) {
-          // Room doesn't exist, remove this orphaned opening
-          console.warn(
-            `[FLOORPLAN] Removing orphaned opening ${opening.id || (opening as any).identifier} - parent room ${parentRoomId} not found`
-          );
-          return false; // Remove from array
-        }
-      }
-      return true; // Keep in array
-    });
-
-    this.openings.forEach((opening: ArchitecturalElement) => {
-      const openingId = String(opening.id || (opening as any).identifier || '');
-
-      // Skip if opening belongs to a room
-      // Check 1: parentIdentifier
-      if ((opening as any).parentIdentifier) {
-        console.log(
-          `[FLOORPLAN] Skipping opening ${openingId} - has parentIdentifier:`,
-          (opening as any).parentIdentifier
-        );
-        return;
-      }
-
-      // Check 2: opening might be in room.openings even without parentIdentifier set
-      // So check if this opening exists in any room's openings array using Set for O(1) lookup
-      if (openingId && openingsInRooms.has(openingId)) {
-        console.log(
-          `[FLOORPLAN] Skipping opening ${openingId} - already in room.openings`
-        );
-        return;
-      }
-
-      console.log(
-        `[FLOORPLAN] Adding standalone opening ${openingId} to furniture`
-      );
-
-      // Only add standalone openings (doors) to furniture list
-      // Try to get dimensions from opening data, fallback to _rawDimensions or defaults
-      // Ưu tiên lấy width/height từ widthPixels/heightPixels (pixels) nếu có
-      // Nếu không có, mới lấy từ _rawDimensions hoặc dimensions
-      const widthPixels = (opening as any).widthPixels;
-      const heightPixels = (opening as any).heightPixels;
-
-      const dimensions =
-        (opening as any).dimensions || (opening as any)._rawDimensions
-          ? [
-              widthPixels !== undefined
-                ? widthPixels
-                : (opening as any)._rawDimensions?.d1 ||
-                  (opening as any).dimensions?.[0] ||
-                  0,
-              (opening as any)._rawDimensions?.d2 ||
-                (opening as any).dimensions?.[1] ||
-                0,
-              heightPixels !== undefined
-                ? heightPixels
-                : (opening as any)._rawDimensions?.d3 ||
-                  (opening as any).dimensions?.[2] ||
-                  0,
-            ]
-          : [
-              widthPixels !== undefined ? widthPixels : 0,
-              0,
-              heightPixels !== undefined ? heightPixels : 0,
-            ];
-
-      // Xác định type dựa trên category
-      const openingCategory = (opening as any).category;
-      const isWindow =
-        openingCategory === 'window' || openingCategory === Category.WINDOW;
-      const openingType = isWindow ? 'window' : 'door';
-
-      // Lấy imagePath từ opening data, nếu không có thì lấy từ menu
-      let imagePath = (opening as any).imagePath;
-      console.log(`[FLOORPLAN] Opening ${opening.id} imagePath check:`, {
-        hasImagePath: !!imagePath,
-        imagePath: imagePath,
-        category: openingCategory,
-        isWindow: isWindow,
-      });
-
-      if (!imagePath) {
-        const categoryForMenu = isWindow ? Category.WINDOW : Category.FITTING;
-        console.log(
-          `[FLOORPLAN] Trying to get imagePath from menu for ${openingType} ${opening.id}, category:`,
-          categoryForMenu
-        );
-        const menuImagePath = getLocalImageUrl(opening.id, categoryForMenu);
-        console.log(
-          `[FLOORPLAN] getLocalImageUrl result for ${opening.id}:`,
-          menuImagePath
-        );
-        if (menuImagePath) {
-          imagePath = menuImagePath;
-          console.log(
-            `[FLOORPLAN] Using imagePath from menu for ${openingType} ${opening.id}:`,
-            imagePath
-          );
-        } else {
-          console.warn(
-            `[FLOORPLAN] No imagePath found in menu for ${openingType} ${opening.id}`
-          );
-        }
-      } else {
-        console.log(
-          `[FLOORPLAN] Using imagePath from opening data for ${openingType} ${opening.id}:`,
-          imagePath
-        );
-      }
-
-      const doorData = {
-        ...opening,
-        type: openingType,
-        transform:
-          opening.transform?.toArray() || new THREE.Matrix4().toArray(),
-        id: opening.id.toString(),
-        identifier: (opening as any).identifier.toString(),
-        x: (opening as any).x,
-        y: (opening as any).y,
-        width: dimensions[0], // Pixels - sẽ được sử dụng trong drawFurnitureItem
-        height: dimensions[2], // Pixels - sẽ được sử dụng trong drawFurnitureItem
-        imagePath: imagePath,
-        category: openingCategory, // Đảm bảo category được giữ lại
-      };
-
-      console.log('[FLOORPLAN] Adding standalone opening to furniture list:', {
-        id: doorData.id,
-        type: doorData.type,
-        category: doorData.category,
-        x: doorData.x,
-        y: doorData.y,
-        width: doorData.width,
-        height: doorData.height,
-        imagePath: doorData.imagePath,
-        transform: doorData.transform.slice(12, 15),
-        hasXY: doorData.x !== undefined && doorData.y !== undefined,
-        isJSONDoor: !doorData.x && !doorData.y,
-      });
-
-      flattenedData.furniture.push(doorData);
-    });
+    
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {

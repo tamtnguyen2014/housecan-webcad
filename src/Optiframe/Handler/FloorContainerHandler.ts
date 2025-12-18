@@ -4,6 +4,7 @@ import { RoomEntity } from '../Entity/RoomEntity';
 import { Category, BaseItem } from '../../Services';
 import { BaseEntity } from '../Entity';
 import Konva from 'konva';
+import { EventBus } from '../../FloorPlan/core/EventBus';
 
 /**
  * FloorContainerEntityHandler
@@ -152,6 +153,60 @@ export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
    */
   clear(): void {
     super.clear();    
+  }
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
+
+    // Setup click listener riêng cho FloorContainerHandler
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      const eventName = 'click.clearFloorContainerSelection';
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
+        }
+        
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
+          }
+        }
+      });
+    }
+  }
+
+  clearSelection(): void {
+    // Clear selectedIds
+    this.selectedIds.clear();
+    
+    // Destroy transformer
+    this.destroyTransformer();
+    
+    // Batch draw để update UI
+    this.konvaLayer?.batchDraw();
+    
+    // Emit event để notify UI
+    this.eventBus?.emit('entity-deselected', {
+      entityId: null,
+    });
   }
 }
 

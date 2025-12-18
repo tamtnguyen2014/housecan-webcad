@@ -9,7 +9,7 @@
             "key": "10139_window",
             "name_en": "Fixed Window",
             "name_ja": "FIX窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -22,7 +22,7 @@
             "key": "10140_window",
             "name_en": "Sliding Window",
             "name_ja": "上げ下げ窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -35,7 +35,7 @@
             "key": "10141_window",
             "name_en": "Vertical Sliding Window",
             "name_ja": "縦すべり出し窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -48,7 +48,7 @@
             "key": "10142_window",
             "name_en": "Horizontal Sliding Window",
             "name_ja": "横すべり出し窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -61,7 +61,7 @@
             "key": "10143_window",
             "name_en": "Louver Window",
             "name_ja": "ルーバー窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -74,7 +74,7 @@
             "key": "10144_window",
             "name_en": "Sliding Window",
             "name_ja": "引違い窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -87,7 +87,7 @@
             "key": "10145_window",
             "name_en": "Bay Window",
             "name_ja": "出窓",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -100,7 +100,7 @@
             "key": "10146_window",
             "name_en": "2-Panel Sliding Window",
             "name_ja": "2枚引違いテラス戸",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {
@@ -113,7 +113,7 @@
             "key": "10147_window",
             "name_en": "4-Panel Sliding Window",
             "name_ja": "4枚引違いテラス戸",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/fittings/default.svg",
+            "file_url": "https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg",
             "width": 100,
             "height": 100,
             "attributes": {

@@ -33,12 +33,15 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   polygon: Point2D[] = [];
 
   // Visual properties
-  fillColor: string = 'rgba(255, 235, 59, 0.2)'; // Màu vàng nhạt với alpha 0.2 (transparent)
-  strokeColor: string = '#FFC107'; // Màu viền vàng (không dùng)
-  strokeWidth: number = 0; // Bỏ stroke
+  fillColor: string = '#eaf3e3b0'; // Background color với alpha b0
+  strokeColor: string = '#89b985'; // Border color
+  strokeWidth: number = 1; // Base stroke width (sẽ chia cho scale khi render)
   
   // Zoom percentage (1.0 = 100%, 1.1 = 110%, 0.9 = 90%)
   zoomPercentage: number = 1.2; // Mặc định phóng to 10%
+  
+  // Scale để tính stroke width
+  scale: number = 100; // Default scale
 
   // ============================================================================
   // Constructor & Initialization
@@ -270,9 +273,9 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
       y: -this.height / 2, // Offset từ center về góc dưới-trái
       width: this.width,
       height: this.height,
-      fill: this.fillColor, // Màu vàng nhạt với alpha 0.2
-      stroke: undefined, // Bỏ stroke
-      strokeWidth: 0, // Bỏ stroke
+      fill: this.fillColor, // Background color
+      stroke: this.strokeColor, // Border color
+      strokeWidth: this.strokeWidth / scale, // Stroke width chia cho scale
       listening: false,
     });
 
@@ -289,6 +292,8 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
       return null;
     }
 
+    // Lưu scale để dùng trong updateBoundingBox()
+    this.scale = scale;
     this.createGroup(scale);
     return this.group;
   }
@@ -316,10 +321,10 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
         rect.y(-this.height / 2);
         rect.width(this.width);
         rect.height(this.height);
-        // Cập nhật fill với màu background
+        // Cập nhật fill và stroke với màu mới
         rect.fill(this.fillColor);
-        rect.stroke(undefined);
-        rect.strokeWidth(0);
+        rect.stroke(this.strokeColor);
+        rect.strokeWidth(this.strokeWidth / this.scale); // Stroke width chia cho scale
       }
     }
   }
