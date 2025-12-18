@@ -1,12 +1,13 @@
 // src/Optiframe/Handler/WindowHandler.ts
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
-import { WindowEntity, FacilityEntity } from '../Entity';
+import { WindowEntity, FacilityEntity, RoomEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { WindowItem } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 
 /**
  * Handler cho WindowEntity
@@ -187,18 +188,38 @@ export class WindowHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const windowData = convertEntityToJson(windowEntity);
+    const roomEntity = this.getRoomEntityFromParent(windowEntity);
+    
     this.eventBus?.emit('window-context-menu', {
       windowId: windowEntity.identifier || windowEntity.id,
-      windowData: this.convertEntityToRawData(windowEntity),
+      windowData: windowData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
   }
 
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
+  }
+
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const windowEntity = this.getEntity(identifier);
+    const windowJson = windowEntity ? convertEntityToJson(windowEntity) : facilityData;
+    const roomEntity = windowEntity ? this.getRoomEntityFromParent(windowEntity) : null;
+    
     this.eventBus?.emit('window-selected', {
       windowId: identifier,
-      windowData: facilityData,
+      windowData: windowJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -217,23 +238,29 @@ export class WindowHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const windowEntity = facility as WindowEntity;
+    const windowData = convertEntityToJson(windowEntity);
+    const roomEntity = this.getRoomEntityFromParent(windowEntity);
+    
     this.eventBus?.emit('window-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      window: this.convertEntityToRawData(windowEntity),
+      window: windowData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
   }
 
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const windowEntity = facility as WindowEntity;
-    const windowData = this.convertEntityToRawData(windowEntity);
+    const windowData = convertEntityToJson(windowEntity);
+    const roomEntity = this.getRoomEntityFromParent(windowEntity);
     
     this.eventBus?.emit('window-resized', {
       id: facilityId,
       window: windowData,
+      roomEntity: roomEntity || null,
     });
   }
 }

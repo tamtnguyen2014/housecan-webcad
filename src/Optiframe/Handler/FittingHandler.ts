@@ -7,6 +7,8 @@ import { FittingItem } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
+import { RoomEntity } from '../Entity';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -652,11 +654,15 @@ export class FittingHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const fittingData = convertEntityToJson(fittingEntity);
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    
     this.eventBus?.emit('fitting-context-menu', {
       fittingId: fittingEntity.identifier || fittingEntity.id,
-      fittingData: this.convertEntityToRawData(fittingEntity),
+      fittingData: fittingData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -664,9 +670,14 @@ export class FittingHandler extends FacilityHandler {
    * Emit selected event
    */
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const fittingEntity = this.getEntity(identifier);
+    const fittingJson = fittingEntity ? convertEntityToJson(fittingEntity) : facilityData;
+    const roomEntity = fittingEntity ? this.getRoomEntityFromParent(fittingEntity) : null;
+    
     this.eventBus?.emit('fitting-selected', {
       fittingId: identifier,
-      fittingData: facilityData,
+      fittingData: fittingJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -691,14 +702,29 @@ export class FittingHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const fittingEntity = facility as FittingEntity;
+    const fittingData = convertEntityToJson(fittingEntity);
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    
     this.eventBus?.emit('fitting-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      fitting: this.convertEntityToRawData(fittingEntity),
+      fitting: fittingData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
+  }
+
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
   }
 
   /**
@@ -706,13 +732,15 @@ export class FittingHandler extends FacilityHandler {
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const fittingEntity = facility as FittingEntity;
-    const fittingData = this.convertEntityToRawData(fittingEntity);
+    const fittingData = convertEntityToJson(fittingEntity);
     const width = (fittingEntity as any).width || 200;
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
     
     this.eventBus?.emit('fitting-resized', {
       id: facilityId,
       width,
       fitting: fittingData,
+      roomEntity: roomEntity || null,
     });
   }
 }

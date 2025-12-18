@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { BaseItem, FacilityItem } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
@@ -188,7 +189,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       this.emitDeselectedEvent(identifier);
     } else {
       this.selectedIds.add(identifier);
-      const facilityData = this.convertEntityToRawData(facility);
+      const facilityData = convertEntityToJson(facility);
       this.emitSelectedEvent(identifier, facilityData);
     }
     
@@ -509,24 +510,6 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facility: FacilityEntity
   ): void;
 
-  /**
-   * Convert FacilityEntity to raw data format for compatibility
-   */
-  protected convertEntityToRawData(facility: FacilityEntity): any {
-    return {
-      id: facility.id,
-      identifier: facility.identifier,
-      name: facility.name,
-      category: facility.category,
-      x: facility.center?.x,
-      y: facility.center?.y,
-      width: (facility as any).width || 200,
-      height: (facility as any).height || 300,
-      imagePath: facility.imagePath,
-      transform: facility.transform,
-      parentIdentifier: facility.parentIdentifier,
-    };
-  }
 
   /**
    * Tìm điểm snap gần nhất trên wall
