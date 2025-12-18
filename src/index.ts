@@ -26,6 +26,7 @@ export type { StructureType } from './FloorPlan/types';
 export type { FacilityType } from './FloorPlan/types';
 export type { FurnitureData, NewFormatItem } from './FloorPlan/types/Data';
 export type { ShapeType as FloorPlanShapeType } from './FloorPlan/types/ShapeData';
+export type { AreaScanData } from './FloorPlan/types/AreaScanData';
 export * from './Optiframe/Utils';
 export * from './Optiframe/Entity';
 export * from './Optiframe/Handler';

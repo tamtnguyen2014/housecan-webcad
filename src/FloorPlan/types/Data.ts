@@ -10,6 +10,12 @@ export interface AnnotationSection {
   label: string;
   story: number;
 }
+export interface RoomScanOrientationData {
+  orientation: {
+    heading: number;
+    location: any;
+  };
+}
 export interface AnnotationData {
   item_type: string;
   polygonCorners: number[][];
@@ -24,6 +30,7 @@ export interface AnnotationData {
   identifier?: string;
   parentIdentifier?: string | null;
   story?: number;
+  roomScanOrientations?: RoomScanOrientationData[];
 }
 export interface NewFormatItem {
   id: number;

@@ -37,6 +37,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   group: Konva.Group | null = null;
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
+  heading: number | null = null;
   areaSquareMeters: number = 0;
   status: 'active' | 'cancelled' | 'merged' = 'active';
   story: string = '';
@@ -126,6 +127,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         this.transform.elements[2]=-this.transform.elements[2];
         this.transform.elements[6]=-this.transform.elements[6];
         this.transform.elements[14]=-this.transform.elements[14];
+      }
+
+      // Đọc heading từ roomScanOrientations (compass heading)
+      const roomScanOrientations = (item.annotation as any)?.roomScanOrientations;
+      if (roomScanOrientations && Array.isArray(roomScanOrientations) && roomScanOrientations.length > 0) {
+        const orientationHeading = roomScanOrientations[0]?.orientation?.heading;
+        if (typeof orientationHeading === 'number') {
+          this.heading = orientationHeading;
+        }
       }
     }
   }

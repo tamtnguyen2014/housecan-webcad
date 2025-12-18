@@ -53,7 +53,8 @@ import {
   FacilityItem, 
   StructureItem, 
   ShapeItem,
-  removeService
+  removeService,
+  AreaScanData
 } from '../../../'; // import package from dist folder
 // Unified furniture type: Door, Stair, and Equipment
 type FurnitureType = FittingType | StairType | EquipmentType;
@@ -1712,6 +1713,7 @@ const Page2D = () => {
   };
   const handleAutoLoad = async () => {
     const jsonData = await loadScanData();
+    const areaScanData = await loadAreaScanData();
     const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
     
     if (objectDatas) {
@@ -1762,6 +1764,10 @@ const Page2D = () => {
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
     }
+    // Render area scan polygon (ground) nếu có
+    if (viewerRef.current) {
+      viewerRef.current.setAreaScanData(areaScanData);
+    }
     viewerRef.current?.render();
   };
   const loadScanData = async () => {
@@ -1771,6 +1777,21 @@ const Page2D = () => {
       return data;
     } catch (error) {
       console.error('Error loading scan data:', error);
+      return null;
+    }
+  };
+
+  // Load area scan (ground/room polygons) từ JSON mock trong public/assets
+  const loadAreaScanData = async (): Promise<AreaScanData | null> => {
+    try {
+      // File có dấu cách → encode URI để fetch không lỗi
+      const url = encodeURI('/assets/area_measurements 14.json');
+      const response = await fetch(url);
+      if (!response.ok) return null;
+      const data = (await response.json()) as AreaScanData;
+      return data;
+    } catch (error) {
+      console.error('Error loading area scan data:', error);
       return null;
     }
   };

@@ -15,6 +15,12 @@ import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
 import { FloorPlanData } from '../types';
+import { CompassHelper } from './helpers/CompassHelper';
+import type { AreaScanData } from '../types/AreaScanData';
+import {
+  resolveCompassHeadingDeg,
+  type ArkitWorldPoint,
+} from './helpers/Common';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -60,6 +66,8 @@ import { ShapeData, ShapeType } from '../types/ShapeData';
 import { FurnitureData } from '../types/Data';
 // End add
 
+import { AreaRenderer } from './renderers/AreaRenderer';
+
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
 interface Groups {
@@ -70,6 +78,7 @@ interface Groups {
   openings: Konva.Group;
   furniture: Konva.Group;
   facility: Konva.Group; // Group chung cho door (fitting) và stair
+  areaScan: Konva.Group; // Group cho area scan (ground/floor polygons)
   dimension: Konva.Group;
   AIDetect: Konva.Group;
   // Add by Long
@@ -129,6 +138,13 @@ export class FloorPlanViewer {
   private shapesGroup: Konva.Group;
   // end add
   private floorContainerHandler: FloorContainerHandler;
+  private areaRenderer: AreaRenderer | null = null;
+  private areaScanData: AreaScanData | null = null;
+  private compassHelper: CompassHelper | null = null;
+  private floorCenter: { x: number; y: number } | null = null;
+  // Raw room scan orientation payload (used for compass heading)
+  // Keeping as any because payload structure differs across data sources (roomScanOrientations vs entries).
+  private roomScanOrientationData: any = null;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -225,6 +241,10 @@ export class FloorPlanViewer {
     this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
     this.stage.add(this.mainLayer);
 
+    // Create compass overlay layer (always on top-right of viewport)
+    // CompassHelper internally creates its own Konva.Layer and keeps it pinned to viewport.
+    this.compassHelper = new CompassHelper(this.stage);
+
     this.floorPlanGroup = new Konva.Group({
       name: 'floorPlanGroup',
       scaleX: this.scale,
@@ -244,12 +264,15 @@ export class FloorPlanViewer {
       facility: new Konva.Group({ name: 'facilityGroup' }), // Group chung cho door (fitting) và stair
       dimension: new Konva.Group({ name: 'dimensionGroup' }),
       AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
+      areaScan: new Konva.Group({ name: 'areaScanGroup', listening: false }),
+
       // Add by Long
       shapes: new Konva.Group({ name: 'shapesGroup' }),
       // End add
     };
 
     // Add all sub-groups to the main floor plan group
+    this.floorPlanGroup.add(this.groups.areaScan);
     this.floorPlanGroup.add(this.groups.rooms);
     this.floorPlanGroup.add(this.groups.walls);
     this.floorPlanGroup.add(this.groups.doors);
@@ -357,6 +380,9 @@ export class FloorPlanViewer {
           // Redraw grid after resize
           this.gridHelper?.drawGrid();
 
+          // Keep compass pinned to top-right after resize
+          this.compassHelper?.setPosition();
+
           // console.log(`FloorPlanViewer: Container resized to ${width}x${height}`)
         }
       }
@@ -449,6 +475,21 @@ export class FloorPlanViewer {
       this.roomRenderer.destroy();
     }
     this.handleAlignmentFromFloors(this.data);
+
+    // Render area scan nếu có data.
+    if (this.areaRenderer && this.areaScanData) {
+      this.areaRenderer.setData(this.areaScanData);
+      // Calculate floor center to align area scan with floor
+      const floorCenter = this.calculateFloorCenter();
+      this.floorCenter = floorCenter;
+      // Get room scan heading to align area scan direction
+      const roomScanHeading = this.getRoomScanHeading();
+      this.areaRenderer.renderAreas(floorCenter, roomScanHeading);
+      this.groups.areaScan.moveToBottom();
+    } else if (this.areaRenderer && !this.areaScanData) {
+      // Clear area scan nếu bị set null
+      this.groups.areaScan.destroyChildren();
+    }
     // this.roomRenderer = new RoomRenderer(
     //   this.data.rooms,
     //   this.groups.rooms,
@@ -735,6 +776,50 @@ export class FloorPlanViewer {
     }
   }
 
+  /**
+   * Calculate the center of the floor based on room entities or floor container.
+   * This is used to align area scan data with the floor.
+   */
+  private calculateFloorCenter(): { x: number; y: number } {
+    if (!this.floorPlan) {
+      return { x: 0, y: 0 };
+    }
+
+    const roomEntities = this.floorPlan.getRoomEntities();
+    if (roomEntities.length === 0) {
+      return { x: 0, y: 0 };
+    }
+
+    // Calculate bounding box of all rooms
+    let minX = Infinity,
+      minY = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity;
+
+    roomEntities.forEach((room) => {
+      // Get world polygon from room
+      let worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+
+      worldPolygon.forEach((p) => {
+        minX = Math.min(minX, p.x);
+        minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x);
+        maxY = Math.max(maxY, p.y);
+      });
+    });
+
+    if (minX === Infinity) {
+      return { x: 0, y: 0 };
+    }
+
+    const center = {
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+    };
+
+    return center;
+  }
+
   fitToScreen(): void {
     if (!this.floorPlanGroup || !this.stage) return;
 
@@ -991,6 +1076,11 @@ export class FloorPlanViewer {
     }
 
     this.dimensionHelper?.hideDimensions();
+
+    // Cleanup compass helper (removes its listeners + layer)
+    this.compassHelper?.destroy();
+    this.compassHelper = null;
+
     this.stage?.destroy();
 
     // Cleanup các renderers
@@ -1029,6 +1119,137 @@ export class FloorPlanViewer {
     // Cập nhật FloorPlan cho RoomHandler (flow mới)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.setFloorPlan(floorPlan);
+  }
+
+  /**
+   * Get heading from room scan orientation data.
+   * This is used to align area scan with room scan direction.
+   * Lấy heading từ RoomEntity đầu tiên có heading (từ roomScanOrientations).
+   * @returns heading in degrees or undefined if not available
+   */
+  private getRoomScanHeading(): number | undefined {
+    // Ưu tiên 1: Lấy heading từ RoomEntity (đã được parse từ roomScanOrientations)
+    if (this.floorPlan) {
+      const roomEntities = this.floorPlan.getRoomEntities();
+      for (const room of roomEntities) {
+        if (room.heading !== null && room.heading !== undefined) {
+
+          return room.heading;
+        }
+      }
+    }
+
+    // Fallback: Lấy từ raw data (nếu floorPlan chưa được khởi tạo)
+    const orientations = (this.data?.floors?.[0] as any)?.roomScanOrientations;
+    if (
+      orientations &&
+      Array.isArray(orientations) &&
+      orientations.length > 0
+    ) {
+      const heading = orientations[0]?.orientation?.heading;
+      if (typeof heading === 'number') {
+        
+        return heading;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Set area scan data (ground/floor polygons) để render bằng AreaRenderer.
+   * Data này độc lập với FloorPlan.fromJson (rooms/walls).
+   */
+  public setAreaScanData(areaScanData: AreaScanData | null): void {
+    this.areaScanData = areaScanData;
+    if (!this.areaRenderer) {
+      this.areaRenderer = new AreaRenderer(
+        this.areaScanData,
+        this.groups.areaScan
+      );
+    } else {
+      this.areaRenderer.setData(this.areaScanData);
+    }
+
+    // Render ngay nếu đã có stage/group
+    if (this.areaScanData) {
+      // Calculate floor center to align area scan with floor
+      const floorCenter = this.calculateFloorCenter();
+      this.floorCenter = floorCenter;
+
+      // Get room scan heading to align area scan direction
+      const roomScanHeading = this.getRoomScanHeading();
+      this.areaRenderer.renderAreas(floorCenter, roomScanHeading);
+      this.groups.areaScan.moveToBottom();
+      this.stage?.batchDraw();
+
+      // Update compass to use heading from AreaRenderer/area scan
+      this.updateCompass();
+    } else {
+      this.groups.areaScan.destroyChildren();
+      this.stage?.batchDraw();
+    }
+  }
+  private updateCompass(): void {
+    if (!this.compassHelper) {
+      return;
+    }
+
+    /**
+     * IMPORTANT:
+     * - ARKit `heading` là hướng Bắc (magnetic/compass) của thiết bị khi scan, KHÔNG phải hướng của AREA.
+     * - Compass UI cần hiển thị “hướng của AREA so với north”, nên phải resolve bằng:
+     *   areaYawDeg (từ points[0]->points[1]) và arkitNorthHeadingDeg.
+     * - Không dùng camera yaw / transform matrix để đảm bảo deterministic + reload-safe.
+     */
+
+    // 1) Lấy ARKit north heading (deg). (Đang nằm trong areaScanData.orientation.heading / renderer getter)
+    const arkitNorthHeadingDeg: number | null =
+      this.areaRenderer?.getAreaScanHeading() ??
+      (typeof this.areaScanData?.orientation?.heading === 'number'
+        ? this.areaScanData?.orientation?.heading
+        : null);
+
+    // 2) Lấy points world-space của polygon (spec dùng points[0] -> points[1] làm cạnh tham chiếu).
+    // Prefer largest ground, fallback room, fallback first area (deterministic theo data).
+    const areas = this.areaScanData?.areas;
+    let areaPoints: ArkitWorldPoint[] | null = null;
+    if (areas && Array.isArray(areas) && areas.length > 0) {
+      const groundAreas = areas.filter((a) => a?.areaType === 'ground');
+      const pickLargestByArea = (list: typeof areas) =>
+        list.reduce((best, cur) => {
+          const ba = typeof best?.area === 'number' ? best.area : 0;
+          const ca = typeof cur?.area === 'number' ? cur.area : 0;
+          return ca > ba ? cur : best;
+        }, list[0]);
+
+      const chosen =
+        (groundAreas.length > 0 ? pickLargestByArea(groundAreas) : null) ??
+        areas.find((a) => a?.areaType === 'room') ??
+        areas[0];
+
+      if (
+        chosen?.points &&
+        Array.isArray(chosen.points) &&
+        chosen.points.length >= 2
+      ) {
+        areaPoints = chosen.points as ArkitWorldPoint[];
+      }
+    }
+
+    // 3) Resolve compass heading theo spec: normalize(areaYawDeg - arkitNorthHeadingDeg)
+    let heading: number | null = null;
+    if (areaPoints && arkitNorthHeadingDeg !== null) {
+      heading = resolveCompassHeadingDeg(areaPoints, arkitNorthHeadingDeg);
+    }
+    // Fallback: nếu không có area heading thì lấy heading từ room scan (nếu có)
+    if (heading === null) {
+      const roomHeading = this.getRoomScanHeading();
+      heading = typeof roomHeading === 'number' ? roomHeading : null;
+    }
+
+    if (heading !== null) {
+      this.compassHelper.setHeading(heading);
+    } 
   }
 
   /**
