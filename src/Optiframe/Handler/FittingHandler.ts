@@ -4,9 +4,9 @@ import { FittingEntity, FacilityEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { FittingItem } from '../../Services';
-import { Point2D } from '../Utils';
 import { RoomHandler } from './RoomHandler';
-
+import { Point2D } from '../Utils';
+import { EventBus } from '../../FloorPlan/core/EventBus';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -76,6 +76,49 @@ export class FittingHandler extends FacilityHandler {
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     return fittingEntity;
+  }
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
+
+    // Setup click listener riêng cho FittingHandler
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      const eventName = 'click.clearFittingSelection';
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
+        }
+        
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
+          }
+        }
+      });
+    }
+  }
+
+  clearSelection(): void {
+    // Gọi super để clear selectedIds và destroy transformer
+    super.clearSelection();
   }
 
   // ============================================================================

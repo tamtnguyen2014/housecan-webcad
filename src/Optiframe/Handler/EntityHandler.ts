@@ -15,6 +15,8 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected konvaGroup?: Konva.Group;
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
+  protected transformer: Konva.Transformer | null = null;
+  protected selectedIds: Set<string> = new Set();
 
   // ============================================================================
   // Rendering Context Setup
@@ -114,14 +116,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Render tất cả entities
    */
   renderAll(entities?: TEntity[]): void {
+    console.log(`[EntityHandler.renderAll] START - Handler: ${this.constructor.name}`);
     if (!this.isContextReady()) {
       console.warn(`[EntityHandler] Cannot render: context not ready`);
       return;
     }
 
     const entitiesToRender = entities || this.entities.items;
+    console.log(`[EntityHandler.renderAll] Entities to render: ${entitiesToRender.length}`);
     entitiesToRender.forEach((entity: TEntity) => {
       if (this.validate(entity)) {
+        console.log(`[EntityHandler.renderAll] Rendering entity: ${entity.identifier}`);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
@@ -134,6 +139,22 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   clear(): void {
     this.entities.clear();
   }
+
+  /**
+   * Destroy transformer - helper method chung cho tất cả handlers
+   */
+  protected destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+    }
+  }
+
+  /**
+   * Clear selection - abstract method
+   * Mỗi concrete handler phải implement logic riêng
+   */
+  abstract clearSelection(): void;
 
   // ============================================================================
   // Helper Methods

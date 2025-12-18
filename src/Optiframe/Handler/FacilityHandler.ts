@@ -6,16 +6,54 @@ import Konva from 'konva';
 import * as THREE from 'three';
 import { BaseItem, FacilityItem } from '../../Services';
 import { RoomHandler } from './RoomHandler';
+import { EventBus } from '../../FloorPlan/core/EventBus';
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
  */
 export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
-  protected transformer: Konva.Transformer | null = null;
-  protected selectedIds: Set<string> = new Set();
   protected snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
   private containmentState: Map<string, string | null> = new Map();
   private _cachedRoomHandler: any = null;
+
+  // ============================================================================
+  // Rendering Context Setup
+  // ============================================================================
+
+  setRenderingContext(
+    eventBus: EventBus,
+    scale: number,
+    konvaGroup: Konva.Group,
+    konvaLayer: Konva.Layer
+  ): void {
+    super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
+
+    // Setup click listener riêng cho FacilityHandler
+    const stage = konvaLayer.getStage();
+    if (stage) {
+      const handlerName = this.constructor.name;
+      const eventName = `click.clearFacilitySelection.${handlerName}`;
+      stage.off(eventName);
+      stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const target = e.target;
+        const targetType = target.getType();
+        
+        // Check xem có phải entity group không
+        let isEntityGroup = false;
+        if (target instanceof Konva.Group && target.id()) {
+          const targetId = target.id();
+          isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
+        }
+        
+        // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
+        if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
+          if (this.selectedIds.size > 0) {
+            this.clearSelection();
+          }
+        }
+      });
+    }
+  }
 
   // ============================================================================
   // Entity Management
@@ -247,9 +285,22 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    */
   public clearSelection(): void {
     if (this.selectedIds.size > 0) {
+      // Clear selectedIds
       this.selectedIds.clear();
+      
+      // Destroy transformer
+      this.destroyTransformer();
+      
+      // Batch draw để update UI
+      this.konvaLayer?.batchDraw();
+      
+      // Emit facility-specific deselected event
       this.emitDeselectedEvent(null);
-      this._destroyTransformer();
+      
+      // Emit generic entity-deselected event
+      this.eventBus?.emit('entity-deselected', {
+        entityId: null,
+      });
     }
   }
 
@@ -258,7 +309,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Các class con có thể override để customize transformer behavior
    */
   protected _updateTransformer(): void {
-    this._destroyTransformer();
+    this.destroyTransformer();
     if (this.selectedIds.size === 1) {
       const facilityId = this.selectedIds.values().next().value;
       if (!facilityId) {
@@ -323,15 +374,6 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     this.konvaGroup?.getLayer()?.batchDraw();
   }
 
-  /**
-   * Destroy current transformer
-   */
-  protected _destroyTransformer(): void {
-    if (this.transformer) {
-      this.transformer.destroy();
-      this.transformer = null;
-    }
-  }
 
   // ============================================================================
   // Helper Methods
@@ -635,6 +677,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       if (!RoomHandler || !RoomHandler.getInstance()) {
         return null;
       }
+
       
       const roomHandler = RoomHandler.getInstance();
       

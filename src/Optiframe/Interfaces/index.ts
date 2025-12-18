@@ -15,5 +15,10 @@ export type { IStair } from './IStair';
 export type { IObject } from './IObject';
 export type { IStructureEntity } from './IStructureEntity';
 export type { IWall } from './IWall';
+export type { IEquipment } from './IEquipment';
+export type { IElectrical } from './IElectrical';
+export type { IVentilationEquipment } from './IVentilationEquipment';
+export type { IWindow } from './IWindow';
+export type { IStructure } from './IStructure';
 
 
