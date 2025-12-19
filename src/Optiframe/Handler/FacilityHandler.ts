@@ -525,7 +525,6 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (!roomHandler || !roomHandler.entities) {
       return null;
     }
-    console.log("PointX:", pointX, "PointY:", pointY);
     
     const rooms = roomHandler.entities.items;
 
@@ -550,10 +549,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         roomTransform = roomEntity.transform;
       } else if (roomEntity.group) {
         // Room vẽ mới: lấy transform từ Konva group - đây là transform mới nhất khi room move
-        console.log('[FACILITY] roomEntity.group:', roomEntity.group);
         const roomGroup = roomEntity.group as Konva.Group;
         const groupPos = roomGroup.position();
-        console.log('[FACILITY] groupPos:', groupPos);
+ 
         const groupRotation = roomGroup.rotation();
         // Tạo transform matrix từ Konva group transform
         // Sử dụng cùng cách tạo transform như trong RoomHandler để đảm bảo nhất quán
@@ -609,7 +607,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           endPoint.x,
           endPoint.y
         );
-
+        // console.log('[FACILITY] FacilityHandler: result', result.distance);
         if (result.distance < minDistance) {
           minDistance = result.distance;
           const dx = endPoint.x - startPoint.x;
