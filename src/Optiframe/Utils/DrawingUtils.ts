@@ -571,6 +571,141 @@ export function convertToPillarData(
 }
 
 /**
+ * Shape drawing utilities based on ShapeRenderer implementation
+ */
+import { RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData, TextData, FreeDrawData } from '../Types';
+
+/**
+ * Create rectangle shape
+ */
+export function createRectangle(data: RectangleData): Konva.Rect {
+  return new Konva.Rect({
+    x: data.x,
+    y: data.y,
+    width: data.width,
+    height: data.height,
+    fill: data.fill || 'transparent',
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+    cornerRadius: data.cornerRadius || 0,
+  });
+}
+
+/**
+ * Create circle shape
+ */
+export function createCircle(data: CircleData): Konva.Circle {
+  return new Konva.Circle({
+    x: data.x,
+    y: data.y,
+    radius: data.radius,
+    fill: data.fill || 'transparent',
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+  });
+}
+
+/**
+ * Create oval shape
+ */
+export function createOval(data: OvalData): Konva.Ellipse {
+  return new Konva.Ellipse({
+    x: data.x,
+    y: data.y,
+    radiusX: data.radiusX,
+    radiusY: data.radiusY,
+    fill: data.fill || 'transparent',
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+  });
+}
+
+/**
+ * Create triangle shape
+ */
+export function createTriangle(data: TriangleData): Konva.Line {
+  return new Konva.Line({
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+    fill: data.fill || 'transparent',
+    closed: true, // Make it a shape, not just a line
+    lineJoin: 'round',
+  });
+}
+
+/**
+ * Create line shape
+ */
+export function createLine(data: LineData): Konva.Line {
+  return new Konva.Line({
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+    lineCap: 'round',
+    lineJoin: 'round',
+  });
+}
+
+/**
+ * Create arrow shape
+ */
+export function createArrow(data: ArrowData): Konva.Arrow {
+  return new Konva.Arrow({
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+    fill: data.stroke || '#1976d2',
+    pointerLength: data.pointerLength || 20,
+    pointerWidth: data.pointerWidth || 20,
+    lineCap: 'round',
+    lineJoin: 'round',
+  });
+}
+
+/**
+ * Create text shape
+ */
+export function createText(data: TextData): Konva.Text {
+  return new Konva.Text({
+    x: data.x,
+    y: data.y,
+    text: data.text,
+    fontSize: data.fontSize,
+    fontFamily: data.fontFamily,
+    fontStyle: data.fontStyle,
+    align: data.align,
+    draggable: true,
+    width: data.width,
+    //height: data.height,
+    scaleX: data.scaleX,
+    scaleY: data.scaleY,
+  });
+}
+
+/**
+ * Create free draw shape
+ */
+export function createFreeDraw(data: FreeDrawData): Konva.Line {
+  return new Konva.Line({
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
+    stroke: data.stroke || '#1976d2',
+    strokeWidth: data.strokeWidth || 2,
+    lineCap: 'round',
+    lineJoin: 'round',
+    tension: 0.5, // Smooth the line
+  });
+}
+
+/**
  * Convert single point to pillar data (square at point location)
  */
 export function convertToPillarDataFromPoint(
