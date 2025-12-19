@@ -14,7 +14,9 @@
             "z": -4.134978946065157
         },
         "created_at": "2025-12-09T11:50:50.957466+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 161,
@@ -31,7 +33,9 @@
             "z": -4.198064419848761
         },
         "created_at": "2025-12-09T11:50:50.957323+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 160,
@@ -48,7 +52,9 @@
             "z": -3.9913548134247296
         },
         "created_at": "2025-12-09T11:50:50.957136+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 159,
@@ -65,7 +71,9 @@
             "z": -1.7036337231615655
         },
         "created_at": "2025-12-09T11:50:50.957002+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 158,
@@ -82,7 +90,9 @@
             "z": -4.690392336071293
         },
         "created_at": "2025-12-09T11:50:50.956870+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 100,
+        "height": 100
     },
     {
         "id": 157,
@@ -99,7 +109,9 @@
             "z": -2.0604364401343696
         },
         "created_at": "2025-12-09T11:50:50.956737+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 100,
+        "height": 100
     },
     {
         "id": 156,
@@ -116,7 +128,9 @@
             "z": -1.63042739225015
         },
         "created_at": "2025-12-09T11:50:50.956603+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 155,
@@ -133,7 +147,9 @@
             "z": -3.969692529484655
         },
         "created_at": "2025-12-09T11:50:50.956469+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 154,
@@ -150,7 +166,9 @@
             "z": -2.6921954770668037
         },
         "created_at": "2025-12-09T11:50:50.956325+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 153,
@@ -167,7 +185,9 @@
             "z": -5.578637381768433
         },
         "created_at": "2025-12-09T11:50:50.956133+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 152,
@@ -184,7 +204,9 @@
             "z": -4.182459214946954
         },
         "created_at": "2025-12-09T11:50:50.955996+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 151,
@@ -201,7 +223,9 @@
             "z": -2.8884480231203113
         },
         "created_at": "2025-12-09T11:50:50.955824+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 150,
@@ -218,7 +242,9 @@
             "z": 1.2456460130795215
         },
         "created_at": "2025-12-09T11:50:50.955567+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 149,
@@ -235,7 +261,9 @@
             "z": 4.110312607944626
         },
         "created_at": "2025-12-09T11:50:50.955419+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 148,
@@ -252,7 +280,9 @@
             "z": 1.445989028318169
         },
         "created_at": "2025-12-09T11:50:50.955112+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 147,
@@ -269,7 +299,9 @@
             "z": 3.780064908975951
         },
         "created_at": "2025-12-09T11:50:50.954802+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 100,
+        "height": 100
     },
     {
         "id": 146,
@@ -286,7 +318,9 @@
             "z": 0.8162918472259773
         },
         "created_at": "2025-12-09T11:50:50.954615+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 100,
+        "height": 100
     },
     {
         "id": 145,
@@ -303,7 +337,9 @@
             "z": 1.5576782049558882
         },
         "created_at": "2025-12-09T11:50:50.954312+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 144,
@@ -320,7 +356,9 @@
             "z": 2.9408091005906356
         },
         "created_at": "2025-12-09T11:50:50.954117+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 143,
@@ -337,7 +375,9 @@
             "z": 5.812465175099507
         },
         "created_at": "2025-12-09T11:50:50.953933+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 142,
@@ -354,7 +394,9 @@
             "z": 1.4642295597844082
         },
         "created_at": "2025-12-09T11:50:50.953606+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 141,
@@ -371,7 +413,9 @@
             "z": 0.30531218142368644
         },
         "created_at": "2025-12-09T11:50:50.953189+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     },
     {
         "id": 140,
@@ -388,6 +432,8 @@
             "z": -1.537884569320561
         },
         "created_at": "2025-12-09T11:50:50.952978+09:00",
-        "created_by": null
+        "created_by": null,
+        "width": 50,
+        "height": 50
     }
 ]

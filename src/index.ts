@@ -34,3 +34,7 @@ export * from './Optiframe/Properties';
 export * from './Optiframe/Properties/IRemove';
 export * from './Optiframe/Types';
 export * from './Services';
+
+// Export SimpleFloorPlanViewer - simplified version for basic Wall and Room rendering
+export { SimpleFloorPlanViewer } from './SimpleFloorPlan/SimpleFloorPlanViewer';
+export type { FloorPlanDataItem, SimpleFloorPlanData, WallItem, RoomItem, Point2D, CountingObjectItem } from './SimpleFloorPlan/types';
