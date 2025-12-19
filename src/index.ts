@@ -37,4 +37,5 @@ export * from './Services';
 
 // Export SimpleFloorPlanViewer - simplified version for basic Wall and Room rendering
 export { SimpleFloorPlanViewer } from './SimpleFloorPlan/SimpleFloorPlanViewer';
+export { SimpleFloorPlan3DViewer } from './SimpleFloorPlan/SimpleFloorPlan3DViewer';
 export type { FloorPlanDataItem, SimpleFloorPlanData, WallItem, RoomItem, Point2D, CountingObjectItem, FacilityItem } from './SimpleFloorPlan/types';

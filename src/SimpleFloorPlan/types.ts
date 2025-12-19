@@ -13,6 +13,7 @@ export interface WallItem {
   item_type: 'wall';
   transform: number[]; // 4x4 transform matrix
   dimensions: number[]; // [width, height, depth]
+  identifier?: string; // Unique identifier for the wall
 }
 
 export interface RoomItem {
@@ -21,6 +22,7 @@ export interface RoomItem {
   transform: number[]; // 4x4 transform matrix
   polygonCorners: number[][]; // Array of [x, y, z] coordinates
   label?: string;
+  referenceOriginTransform?: number[]; // 4x4 transform matrix
 }
 
 export interface FloorPlanDataItem {
@@ -35,6 +37,9 @@ export interface FloorPlanDataItem {
       label?: string;
       center?: number[];
     }>;
+    identifier?: string; // Unique identifier for walls, doors, etc.
+    parentIdentifier?: string; // Parent identifier for doors/windows (points to wall)
+    referenceOriginTransform?: number[]; // 4x4 transform matrix
   };
 }
 
@@ -58,6 +63,7 @@ export interface FacilityItem {
   transform: number[]; // 4x4 transform matrix
   dimensions: number[]; // [width, height, depth]
   element_master_id: number;
+  parentIdentifier?: string; // Parent wall identifier
 }
 
 export interface SimpleFloorPlanData {
