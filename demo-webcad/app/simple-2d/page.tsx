@@ -6,9 +6,28 @@ import {
   CountingObjectItem,
 } from '../../../';
 
+const DATA_FILES = [
+  {
+    id: 'scan1',
+    label: 'Scan 1',
+    path: '/assets/29251218/Scan_1/DATA_JSON_FORMAT.json',
+  },
+  {
+    id: 'scan2',
+    label: 'Scan 2',
+    path: '/assets/29251218/Scan_2/DATA_JSON_FORMAT.json',
+  },
+  {
+    id: 'scan3',
+    label: 'Scan 3',
+    path: '/assets/29251218/Scan_3/DATA_JSON_FORMAT.json',
+  },
+] as const;
+
 const Simple2DPage = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewerRef = useRef<SimpleFloorPlanViewer | null>(null);
+  const [currentFile, setCurrentFile] = useState<string>(DATA_FILES[2].id); // Default to Scan 3
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -17,8 +36,11 @@ const Simple2DPage = () => {
     const viewer = new SimpleFloorPlanViewer(containerRef.current);
     viewerRef.current = viewer;
 
-    // Load the data from JSON file
-    loadFloorPlanData(viewer);
+    // Load the initial data
+    const initialFile = DATA_FILES.find((f) => f.id === currentFile);
+    if (initialFile) {
+      loadFloorPlanData(viewer, initialFile.path);
+    }
 
     // Cleanup on unmount
     return () => {
@@ -26,12 +48,13 @@ const Simple2DPage = () => {
     };
   }, []);
 
-  const loadFloorPlanData = async (viewer: SimpleFloorPlanViewer) => {
+  const loadFloorPlanData = async (
+    viewer: SimpleFloorPlanViewer,
+    filePath: string
+  ) => {
     try {
       // Load floor plan data from public folder
-      const response = await fetch(
-        '/assets/29251218/Scan_2/DATA_JSON_FORMAT.json'
-      );
+      const response = await fetch(filePath);
       const jsonData: FloorPlanDataItem[] = await response.json();
 
       // Load data into viewer
@@ -39,6 +62,16 @@ const Simple2DPage = () => {
     } catch (error) {
       console.error('Error loading floor plan data:', error);
     }
+  };
+
+  const handleFileChange = async (fileId: string) => {
+    if (!viewerRef.current) return;
+
+    const selectedFile = DATA_FILES.find((f) => f.id === fileId);
+    if (!selectedFile) return;
+
+    setCurrentFile(fileId);
+    await loadFloorPlanData(viewerRef.current, selectedFile.path);
   };
 
   const handleResetZoom = () => {
@@ -59,12 +92,30 @@ const Simple2DPage = () => {
               Objects
             </p>
           </div>
-          <button
-            onClick={handleResetZoom}
-            className='px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors'
-          >
-            Reset Zoom
-          </button>
+          <div className='flex items-center gap-4'>
+            {/* File selection buttons */}
+            <div className='flex items-center gap-2 border-r border-gray-300 pr-4'>
+              {DATA_FILES.map((file) => (
+                <button
+                  key={file.id}
+                  onClick={() => handleFileChange(file.id)}
+                  className={`px-4 py-2 rounded-md transition-colors ${
+                    currentFile === file.id
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  {file.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={handleResetZoom}
+              className='px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors'
+            >
+              Reset Zoom
+            </button>
+          </div>
         </div>
       </header>
 

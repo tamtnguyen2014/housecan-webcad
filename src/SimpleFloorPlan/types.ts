@@ -25,6 +25,7 @@ export interface RoomItem {
 
 export interface FloorPlanDataItem {
   id: number;
+  element_master_id?: number;
   annotation: {
     item_type: string;
     transform: number[];
@@ -51,8 +52,17 @@ export interface CountingObjectItem {
   height: number;
 }
 
+export interface FacilityItem {
+  id: string;
+  item_type: 'door' | 'opening' | 'window';
+  transform: number[]; // 4x4 transform matrix
+  dimensions: number[]; // [width, height, depth]
+  element_master_id: number;
+}
+
 export interface SimpleFloorPlanData {
   walls: WallItem[];
   rooms: RoomItem[];
+  facilities?: FacilityItem[];
   countingObjects?: CountingObjectItem[];
 }
