@@ -15,8 +15,7 @@ import {
   MetaData,
 } from '../../types/Data';
 import { Wall } from './RoomElements';
-import { MathUtils } from '../../utils/MathUtils';
-import { MathUtils as OptiMathUtils } from '../../../Optiframe/Utils/MathUtils';
+import { MathUtils} from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
@@ -617,7 +616,7 @@ export class FloorPlan {
       });
 
       if (
-        MathUtils.isPointInPolygonPoints(pointX, pointY, transformedPolygon)
+        MathUtils.isPointInPolygon({ x: pointX, y: pointY }, transformedPolygon)
       ) {
         return room;
       }
@@ -1684,11 +1683,7 @@ export class FloorPlan {
   }
 
   /**
-<<<<<<< HEAD
-   * Add fitting from payload (xử lý cả flow mới và flow cũ)
-   * @param fittingEntity - FittingEntity từ flow mới (optional, ưu tiên)
-   * @param rawFacilityData - Raw facility data từ flow cũ (optional, fallback)
-   * @returns Object chứa fittingEntity và opening đã được add
+   * Add entity from payload
    */
   addEntityFromPayload(
     entity?: BaseEntity,
