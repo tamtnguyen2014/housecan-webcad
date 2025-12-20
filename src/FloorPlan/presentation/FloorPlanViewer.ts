@@ -9,6 +9,7 @@ import { EventBus } from '../core/EventBus';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
+import { FittingItem } from '../../Services';
 import { FloorPlanData } from '../types';
 import {
   DrawMode,
@@ -1157,8 +1158,70 @@ export class FloorPlanViewer {
       listening: false,
       draggable: false,
     });
-    console.log('[FACILITY] FloorPlanViewer: previewGroup', previewGroup);
-    this.placeableHelper.enable(placeableCfg, previewGroup);
+   
+    if (facilityItem.category === Category.FITTING) {
+      const fittingHandler = FittingHandler.getInstance();
+
+       // Tạo temporary FittingEntity từ FacilityItem cho preview
+      const tempFittingEntity = new FittingEntity();
+      tempFittingEntity.setEntityByItem(facilityItem as FittingItem);
+
+      placeableCfg.previewMoveHandler = (
+        previewGroup: Konva.Group,
+        mousePosition: Point,
+        context: { stage: Konva.Stage;  scale: number }
+      ) => {
+        // Scale position theo scale của floorPlanGroup
+        const scaledPos = {
+          x: mousePosition.x / context.scale,
+          y: -mousePosition.y / context.scale,
+        };
+
+        // Delegate to FittingHandler for snap to wall logic
+        fittingHandler.handlePreviewGroupMouseMove(
+          previewGroup,
+          scaledPos,
+          tempFittingEntity
+        );
+      };
+      
+      // // Tạo custom mousemove handler để di chuyển previewGroup theo chuột với snap logic
+      // const handlePreviewMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+      //   const pointer = this.stage?.getPointerPosition();
+      //   if (!pointer || !previewGroup) return;
+
+      //   // Lấy vị trí chuột trong stage coordinate
+      //   const transform = this.stage?.getAbsoluteTransform().copy().invert();
+      //   const stagePos = transform?.point(pointer);
+
+   
+
+      //   if (!stagePos) return;
+
+      //   // Scale position theo scale của floorPlanGroup
+      //   // floorPlanGroup có scaleX = this.scale, scaleY = -this.scale
+      //   const scaledPos = {
+      //     x: stagePos.x /  this.scale,
+      //     y: -stagePos.y / this.scale
+
+      //   };
+       
+        
+      //   // Update previewGroup position với snap to wall logic
+      //   fittingHandler.handlePreviewGroupMouseMove(previewGroup, scaledPos || { x: 0, y: 0 }, tempFittingEntity);
+      // };
+
+      // // Bắt sự kiện mousemove trên stage
+      // this.stage.on('mousemove', handlePreviewMouseMove);
+
+      // // Lưu reference để có thể remove sau này
+      // (previewGroup as any)._mousemoveHandler = handlePreviewMouseMove;
+      this.placeableHelper.enable(placeableCfg, previewGroup, tempFittingEntity);
+    }else{
+      this.placeableHelper.enable(placeableCfg, previewGroup);
+    }
+
+    
   }
 
   public disableFacilityDrawing(): void {
