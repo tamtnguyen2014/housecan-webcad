@@ -80,7 +80,7 @@ export function convertItemToType(item: BaseItem): EntityType {
 // Re-export getLocalImageUrl from ImageUrlMapper for convenience
 
 export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined {
-    // Debug log để kiểm tra category
+    // Debug log to check category
     if (!entity.category || entity.category === Category.NONE) {
         console.warn('[convertEntityToJson] Entity has no category or category is NONE:', {
             identifier: entity.identifier,
@@ -92,34 +92,26 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
     switch (entity.category) {
         case Category.ROOM: {
             const object = entity as RoomEntity;
-            // Revert transform về format JSON gốc (đảo dấu lại 2,6,14 và revert rotation)
-            const originalTransform = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
+            
+            // 1. REVERT TRANSFORM for Rooms
+            // Logic: The loaded transform includes a Global Rotation AND a 180-degree Y-Flip.
+            // We use revertTransformToJsonFormat with default settings (skipFlipSign = false)
+            // to remove both the Rotation and the 180-degree Flip.
             const transformArray = object.transform 
                 ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation)
                 : new THREE.Matrix4().toArray();
             
-            // Log để test transform revert
-            console.log(`[convertEntityToJson] Room: ${entity.identifier}`, {
-                originalTransform: originalTransform,
-                revertedTransform: transformArray,
-                rotation: object.rotation,
-                transformElements: object.transform ? {
-                    elements_2: object.transform.elements[2],
-                    elements_6: object.transform.elements[6],
-                    elements_14: object.transform.elements[14],
-                } : null
-            });
-    
             // Build annotation data
             const annotationData: AnnotationData = {
                 item_type: 'room',
-                polygonCorners: object.polygon.map(p => [p.x, p.y]),
+                // object.polygon is already updated to Local Coordinates by RoomHandler
+                polygonCorners: object.polygon.map(p => [p.x, p.y]), 
                 transform: transformArray,
                 referenceOriginTransform: object.attributes.referenceOriginTransform || null,
                 identifier: entity.identifier,
                 parentIdentifier: object.parentIdentifier || null,
                 story: object.story ? parseInt(object.story) : 0,
-                // Add other fields from attributes if they exist
+                // Spread existing attributes to preserve scan data properties
                 ...(object.attributes.sections && { sections: object.attributes.sections }),
                 ...(object.attributes.category && { category: object.attributes.category }),
                 ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
@@ -154,12 +146,26 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         
         case Category.WALL: {
             const object = entity as WallEntity;
-            // Revert transform về format JSON gốc
-            // Wall transform được tạo từ rotateMatrix nhưng không đảo dấu elements 2,6,14
-            // Nên chỉ cần revert rotation, không cần đảo dấu (skipFlipSign = true)
-            const transformArray = object.transform 
-                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
-                : new THREE.Matrix4().toArray();
+            
+            // 1. PREPARE TRANSFORM
+            let transformToRevert = object.transform ? object.transform.clone() : new THREE.Matrix4();
+
+            // 2. REVERT MIRROR (Crucial for Scan Data Cycle)
+            // Logic: RoomEntity.addWallsFromJson applies a Mirror (Scale -1, 1, 1).
+            // Current = Mirror * (Rotation * JSON)
+            // To get JSON back: We must apply Inverse(Mirror) first.
+            // Since Mirror * Mirror = Identity, we premultiply by Mirror again.
+            const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
+            transformToRevert.premultiply(mirrorMatrix);
+
+            // 3. REVERT ROTATION
+            // Logic: We pass 'true' for skipFlipSign because walls do NOT have the 
+            // Room-specific 180-degree flip, they only have the Global Rotation.
+            const transformArray = MathUtils.revertTransformToJsonFormat(
+                transformToRevert, 
+                object.rotation, 
+                true // skipFlipSign: true (Only revert rotation)
+            );
     
             const annotationData: AnnotationData = {
                 item_type: 'wall',

@@ -1865,7 +1865,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/Scan_2/DATA_JSON_FORMAT.json');
+      const response = await fetch('/assets/Scan_1/DATA_JSON_FORMAT.json');
       const data = await response.json();
       return data;
     } catch (error) {

@@ -1062,18 +1062,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       const rad = (newTotalRotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-
-      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
-        const dx = p.x - newCenter.x;
-        const dy = p.y - newCenter.y;
-        return {
-          x: dx * cos + dy * sin,
-          y: -dx * sin + dy * cos,
-        };
-      });
-
+      
       const oldTransform = room.transform;
       const newTransform = this.updateRoomTransform(room, newCenter, rotationDelta);
+      const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
+        return MathUtils.applyInverseTransform(p, newTransform);
+      });
 
       room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
 
