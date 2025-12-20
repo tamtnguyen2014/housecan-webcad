@@ -1,0 +1,257 @@
+[
+    {
+        "id": 330,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 140,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": -1.6087992426879982,
+            "y": 1.6242941652963843,
+            "z": 4.648637558523332
+        },
+        "created_at": "2025-12-16T13:27:42.447949+09:00",
+        "created_by": null
+    },
+    {
+        "id": 329,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 140,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 2.8437749643190333,
+            "y": 1.6553143032244306,
+            "z": 3.129634510011071
+        },
+        "created_at": "2025-12-16T13:27:42.447611+09:00",
+        "created_by": null
+    },
+    {
+        "id": 328,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 140,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 2.3781739907107466,
+            "y": 1.6381416396497201,
+            "z": 5.536179422165571
+        },
+        "created_at": "2025-12-16T13:27:42.447398+09:00",
+        "created_by": null
+    },
+    {
+        "id": 327,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 140,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": -0.6820268162552697,
+            "y": 1.6837599187040864,
+            "z": -1.1932529901361084
+        },
+        "created_at": "2025-12-16T13:27:42.446984+09:00",
+        "created_by": null
+    },
+    {
+        "id": 326,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 140,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 3.704264907829425,
+            "y": 1.7495568010600464,
+            "z": -0.5452734908193348
+        },
+        "created_at": "2025-12-16T13:27:42.446658+09:00",
+        "created_by": null
+    },
+    {
+        "id": 325,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10129,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "switch",
+            "element_id": 10129,
+            "x": -4.002056575695537,
+            "y": 0.18760639836274537,
+            "z": 12.759157210326814
+        },
+        "created_at": "2025-12-16T13:27:42.446475+09:00",
+        "created_by": null
+    },
+    {
+        "id": 324,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10194,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "smoke-detection",
+            "element_id": 10194,
+            "x": -1.6859656086449444,
+            "y": 1.6670039565936339,
+            "z": 11.053351705738626
+        },
+        "created_at": "2025-12-16T13:27:42.446182+09:00",
+        "created_by": null
+    },
+    {
+        "id": 323,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10194,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "smoke-detection",
+            "element_id": 10194,
+            "x": -1.1116689804681126,
+            "y": 1.6298181822401558,
+            "z": 8.010431073312263
+        },
+        "created_at": "2025-12-16T13:27:42.445892+09:00",
+        "created_by": null
+    },
+    {
+        "id": 322,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10107,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "air-conditioner",
+            "element_id": 10107,
+            "x": -0.9801881846863909,
+            "y": 1.6156690455208063,
+            "z": 11.493565805731375
+        },
+        "created_at": "2025-12-16T13:27:42.445575+09:00",
+        "created_by": null
+    },
+    {
+        "id": 321,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10107,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "air-conditioner",
+            "element_id": 10107,
+            "x": -0.2948160034026518,
+            "y": 1.6149093087469681,
+            "z": 7.9215157069285205
+        },
+        "created_at": "2025-12-16T13:27:42.445220+09:00",
+        "created_by": null
+    },
+    {
+        "id": 320,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": -1.94520743560191,
+            "y": 1.6082140286305517,
+            "z": 6.7225513745421495
+        },
+        "created_at": "2025-12-16T13:27:42.445089+09:00",
+        "created_by": null
+    },
+    {
+        "id": 319,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 1.0116344410532407,
+            "y": 1.6381063642273495,
+            "z": 12.784121957100256
+        },
+        "created_at": "2025-12-16T13:27:42.444955+09:00",
+        "created_by": null
+    },
+    {
+        "id": 318,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 1.3869075717935935,
+            "y": 1.6639906640409694,
+            "z": 11.153732493821913
+        },
+        "created_at": "2025-12-16T13:27:42.444819+09:00",
+        "created_by": null
+    },
+    {
+        "id": 317,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 1.7574219162017994,
+            "y": 1.6402052997655565,
+            "z": 9.265030898678623
+        },
+        "created_at": "2025-12-16T13:27:42.444674+09:00",
+        "created_by": null
+    },
+    {
+        "id": 316,
+        "client_id": 2,
+        "project_id": 24,
+        "location_id": 304,
+        "element_master": 10125,
+        "project_room_id": 141,
+        "annotation": {
+            "label": "light",
+            "element_id": 10125,
+            "x": 2.0319885447832884,
+            "y": 1.6269838279533542,
+            "z": 7.380386539828048
+        },
+        "created_at": "2025-12-16T13:27:42.444417+09:00",
+        "created_by": null
+    }
+]
