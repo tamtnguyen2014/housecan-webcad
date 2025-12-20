@@ -1396,14 +1396,9 @@ const Page2D = () => {
       currentFloorPlan.addEntityFromPayload(duplicatedRoom);
     }
     
-    // Always update viewer after successful duplication (both Room and RoomEntity)
-    // Sử dụng render(false) để đảm bảo rooms được render lại với walls đầy đủ
-    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-    
-    viewerRef.current?.loadData(
-      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-    );
-    viewerRef.current?.render(false); // render(false) để render lại rooms với walls
+    // Không cần gọi viewer.render(false) vì room đã được render trong duplicateRoomEntity
+    // (roomHandler.render() đã được gọi trong FloorPlan.duplicateRoomEntity)
+    // Việc render lại tất cả rooms sẽ gây duplicate render không cần thiết
   };
 
   // Updated: 2025-11-21 - Context menu action handlers using specific roomId
