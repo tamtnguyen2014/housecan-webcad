@@ -42,11 +42,8 @@ export class ShapeEntity extends BaseEntity {
     this.group = new Konva.Group({
       id: this.shapeData.identifier,
       draggable: this.shapeData.draggable ?? true,
-      x: this.shapeData.x,
-      y: this.shapeData.y,
-      rotation: this.shapeData.rotation ?? 0,
-      scaleX: this.shapeData.scaleX ?? 1,
-      scaleY: this.shapeData.scaleY ?? 1
+      x: this.shapeData.x,  // World coordinates
+      y: this.shapeData.y,  // World coordinates
     });
 
     this.group.add(shape);

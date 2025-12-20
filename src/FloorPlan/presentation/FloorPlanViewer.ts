@@ -137,7 +137,6 @@ export class FloorPlanViewer {
   // Add by Long
   private shapeRenderer: ShapeRenderer | null = null;
   private shapeHelper: ShapeDrawingHelper | null = null;
-  private shapesGroup: Konva.Group;
   // end add
   private floorContainerHandler: FloorContainerHandler;
 
@@ -159,10 +158,6 @@ export class FloorPlanViewer {
     this.currentScale = 1;
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
-
-    // Add by Long
-    this.shapesGroup = new Konva.Group({ name: 'shapesGroup' });
-    // end add
 
     // Debug: Log zoom config
     // console.log('FloorPlanViewer: Zoom config loaded:', {
@@ -283,13 +278,6 @@ export class FloorPlanViewer {
 
     this.setupWheelEvent();
     this.setupTransformEvent();
-    // Add by Long
-    this.groups.shapes = new Konva.Group({
-      name: 'shapesGroup',
-      listening: true,
-    });
-    this.floorPlanGroup.add(this.groups.shapes);
-    // End add
   }
 
   private setupWheelEvent(): void {
@@ -640,7 +628,7 @@ export class FloorPlanViewer {
 
       this.floorContainerHandler.renderAll();
     }
-
+    console.log('main Layer is:', this.mainLayer);
     // Add by Long
     // if (!this.shapeRenderer) {
     //   this.shapeRenderer = new ShapeRenderer(

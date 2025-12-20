@@ -583,14 +583,14 @@ import { RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData,
  */
 export function createRectangle(data: RectangleData, scale: number = 1): Konva.Rect {
   const rect = new Konva.Rect({
-    x: data.x / scale,
-    y: data.y / scale,
-    width: data.width / scale,
-    height: data.height / scale,
+    x: data.x,
+    y: data.y,
+    width: data.width,
+    height: data.height,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
-    cornerRadius: (data.cornerRadius || 0) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    cornerRadius: (data.cornerRadius || 0) / scale, // Chia cho scale
   });
   
   // Apply shape-specific scale and rotation if present (these are additional transforms)
@@ -608,12 +608,12 @@ export function createRectangle(data: RectangleData, scale: number = 1): Konva.R
  */
 export function createCircle(data: CircleData, scale: number = 1): Konva.Circle {
   const circle = new Konva.Circle({
-    x: data.x / scale,
-    y: data.y / scale,
-    radius: data.radius / scale,
+    x: data.x,
+    y: data.y,
+    radius: data.radius,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
   });
   
   // Apply shape-specific scale and rotation if present
@@ -631,13 +631,13 @@ export function createCircle(data: CircleData, scale: number = 1): Konva.Circle 
  */
 export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
   const ellipse = new Konva.Ellipse({
-    x: data.x / scale,
-    y: data.y / scale,
-    radiusX: data.radiusX / scale,
-    radiusY: data.radiusY / scale,
+    x: data.x,
+    y: data.y,
+    radiusX: data.radiusX,
+    radiusY: data.radiusY,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
   });
   
   // Apply shape-specific scale and rotation if present
@@ -654,15 +654,12 @@ export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
  * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
 export function createTriangle(data: TriangleData, scale: number = 1): Konva.Line {
-  // Convert points from world coordinates to local coordinates
-  const localPoints = data.points.map((point) => point / scale);
-  
   const line = new Konva.Line({
-    x: (data.x || 0) / scale,
-    y: (data.y || 0) / scale,
-    points: localPoints,
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
     fill: data.fill || 'transparent',
     closed: true, // Make it a shape, not just a line
     lineJoin: 'round',
@@ -682,15 +679,12 @@ export function createTriangle(data: TriangleData, scale: number = 1): Konva.Lin
  * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
 export function createLine(data: LineData, scale: number = 1): Konva.Line {
-  // Convert points from world coordinates to local coordinates
-  const localPoints = data.points.map((point) => point / scale);
-  
   const line = new Konva.Line({
-    x: (data.x || 0) / scale,
-    y: (data.y || 0) / scale,
-    points: localPoints,
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
     lineCap: 'round',
     lineJoin: 'round',
   });
@@ -709,18 +703,15 @@ export function createLine(data: LineData, scale: number = 1): Konva.Line {
  * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
 export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
-  // Convert points from world coordinates to local coordinates
-  const localPoints = data.points.map((point) => point / scale);
-  
   const arrow = new Konva.Arrow({
-    x: (data.x || 0) / scale,
-    y: (data.y || 0) / scale,
-    points: localPoints,
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
     fill: data.stroke || '#1976d2',
-    pointerLength: (data.pointerLength || 20) / scale,
-    pointerWidth: (data.pointerWidth || 20) / scale,
+    pointerLength: (data.pointerLength || 20) / scale, // Chia cho scale
+    pointerWidth: (data.pointerWidth || 20) / scale, // Chia cho scale
     lineCap: 'round',
     lineJoin: 'round',
   });
@@ -740,14 +731,14 @@ export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
  */
 export function createText(data: TextData, scale: number = 1): Konva.Text {
   const text = new Konva.Text({
-    x: data.x / scale,
-    y: data.y / scale,
+    x: data.x,  // World coordinates (không chia scale)
+    y: data.y,  // World coordinates (không chia scale)
     text: data.text || 'TextBox',
-    fontSize: data.fontSize / scale,
+    fontSize: data.fontSize / scale, // Chia cho scale giống FloorContainer strokeWidth
     fontFamily: data.fontFamily,
     fontStyle: data.fontStyle,
     align: data.align,
-    width: data.width / scale,
+    width: data.width, // World coordinates (không chia scale)
     // Apply shape-specific scale (these are additional transforms for text rendering)
     scaleX: data.scaleX !== undefined ? data.scaleX : 1,
     scaleY: data.scaleY !== undefined ? data.scaleY : 1,
@@ -765,15 +756,12 @@ export function createText(data: TextData, scale: number = 1): Konva.Text {
  * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
 export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Line {
-  // Convert points from world coordinates to local coordinates
-  const localPoints = data.points.map((point) => point / scale);
-  
   const line = new Konva.Line({
-    x: (data.x || 0) / scale,
-    y: (data.y || 0) / scale,
-    points: localPoints,
+    x: data.x || 0,
+    y: data.y || 0,
+    points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale,
+    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
     lineCap: 'round',
     lineJoin: 'round',
     tension: 0.5, // Smooth the line
