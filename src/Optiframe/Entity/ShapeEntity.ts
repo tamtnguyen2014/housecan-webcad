@@ -39,11 +39,20 @@ export class ShapeEntity extends BaseEntity {
     const shape = this.createShape(scale);
     if (!shape) return;
 
+    // Store the original x, y from shapeData for group position
+    const groupX = this.shapeData.x;
+    const groupY = this.shapeData.y;
+
+    // Reset shape's x, y to 0 because it's relative to the group
+    // The group's position will handle the absolute position
+    shape.x(0);
+    shape.y(0);
+
     this.group = new Konva.Group({
       id: this.shapeData.identifier,
       draggable: this.shapeData.draggable ?? true,
-      x: this.shapeData.x,  // World coordinates
-      y: this.shapeData.y,  // World coordinates
+      x: groupX,  // Local coordinates (same as preview shape)
+      y: groupY,  // Local coordinates (same as preview shape)
     });
 
     this.group.add(shape);
