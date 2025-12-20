@@ -1,5 +1,4 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
-import { Room } from './Room';
 import * as THREE from 'three';
 import {
   ArchitecturalElement,
@@ -1591,18 +1590,15 @@ export class FloorPlan {
   }
 
   /**
-   * Add room from payload (xử lý cả flow mới và flow cũ)
-   * @param roomEntity - RoomEntity từ flow mới (optional, ưu tiên)
-   * @param rawRoomData - RawRoomData từ flow cũ (optional, fallback)
-   * @returns Object chứa roomEntity và room đã được add
+   * Add room from payload
+   * @param roomEntity - RoomEntity to add
+   * @returns Object chứa roomEntity đã được add
    */
   addRoomFromPayload(
-    roomEntity?: RoomEntity,
-    rawRoomData?: RawRoomData
-  ): { roomEntity?: RoomEntity; room?: Room } {
-    const result: { roomEntity?: RoomEntity; room?: Room } = {};
+    roomEntity?: RoomEntity
+  ): { roomEntity?: RoomEntity } {
+    const result: { roomEntity?: RoomEntity } = {};
 
-    // ƯU TIÊN: Flow mới với RoomEntity
     if (roomEntity) {
       // console.log('[FLOORPLAN] Adding RoomEntity to entities:', {
       //   identifier: roomEntity.identifier,
@@ -1674,9 +1670,6 @@ export class FloorPlan {
         );
       }
 
-      // KHÔNG tạo Room (flow cũ) nếu đã có RoomEntity (flow mới)
-      // RoomEntity (flow mới) đã đủ để render, không cần Room (flow cũ) nữa
-      // Chỉ tạo Room nếu KHÔNG có RoomEntity (fallback)
     }
 
     return result;
@@ -1813,5 +1806,3 @@ export class FloorPlan {
   }
 }
 
-// Re-export Room for external use
-export { Room } from './Room';

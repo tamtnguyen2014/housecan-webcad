@@ -21,7 +21,6 @@ import {
   FloorPlanViewer,
   DrawMode,
   FloorPlan,
-  Room,
   EventBus,
   CreatedRoomPayload,
   RoomHandler,

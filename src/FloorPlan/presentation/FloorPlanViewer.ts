@@ -359,8 +359,6 @@ export class FloorPlanViewer {
       group.destroyChildren();
     });
 
-    // Reset renderers if they were initialized
-
     // Load the new data
     this.loadData(newData);
     // Re-render everything
@@ -391,7 +389,7 @@ export class FloorPlanViewer {
       this.eventBus.emit('sync-snap-state');
     }, 0);
 
-    // Setup RoomHandler context (flow mới) - chỉ setup một lần khi render
+    // Setup RoomHandler context - chỉ setup một lần khi render
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
       if (roomEntities.length > 0) {
@@ -944,8 +942,6 @@ export class FloorPlanViewer {
     this.dimensionHelper?.hideDimensions();
     this.stage?.destroy();
 
-    // Cleanup các renderers
-
     this.dimensionHelper = null;
     this.dragHelper = null;
     this.pointHelper = null;
@@ -1079,11 +1075,9 @@ export class FloorPlanViewer {
     // Disable the other mode first
     if (mode === DrawMode.DRAG) {
       this.pointHelper?.disable();
-      // Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
       this.dragHelper.enable(createDragRoomConfig(roomItem));
     } else if (mode === DrawMode.POINT) {
       this.dragHelper?.disable();
-      // Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
       this.pointHelper.enable(createPointRoomConfig(roomItem));
     }
 
@@ -1409,10 +1403,6 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Get furniture renderer instance
-   */
-
-  /**
    * Cancel current drawing
    */
   public cancelDrawing(): void {
@@ -1480,18 +1470,15 @@ export class FloorPlanViewer {
     }
 
     // Validate payload
-    if (!payload.roomEntity && !payload.rawRoomData) {
+    if (!payload.roomEntity) {
       console.error(
-        '[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!'
+        '[FLOORPLANVIEWER] ERROR: Payload missing roomEntity!'
       );
       return;
     }
 
     // Add room to floor plan model
-    const result = this.floorPlan.addRoomFromPayload(
-      payload.roomEntity,
-      payload.rawRoomData
-    );
+    const result = this.floorPlan.addRoomFromPayload(payload.roomEntity);
 
     // Handle based on result
     if (result.roomEntity) {
@@ -1507,7 +1494,7 @@ export class FloorPlanViewer {
           roomsGroup,
           mainLayer
         );
-        console.log('[FLOW MỚI] RoomHandler context initialized');
+        console.log('[FloorPlanViewer] RoomHandler context initialized');
       }
       
       // Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
@@ -1521,41 +1508,22 @@ export class FloorPlanViewer {
           );
           if (!existingRoom) {
             roomHandler.addEntity(roomEntity);
-            console.log('[FLOW MỚI] Synced room to RoomHandler:', roomEntity.identifier);
+            console.log('[FloorPlanViewer] Synced room to RoomHandler:', roomEntity.identifier);
           }
         });
       }
       
       // Render tất cả room entities (bao gồm cả rooms cũ và mới)
       roomHandler.renderAll();
-      console.log('[FLOW MỚI] RoomHandler.renderAll() called');
       
-      // Emit event for React component (with simplified payload)
+      // Emit event for React component
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
         mode: payload.mode,
       });
-    } 
-    // FALLBACK: Flow cũ với rawRoomData
-    else if (result.room) {
-      console.log('[FLOW CŨ] Room added (fallback), rendering...');
-      
-      // Reload and render (flow cũ)
-      const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
-      this.loadData(
-        flattenedData as Parameters<typeof this.loadData>[0]
-      );
-      this.render(true);
-      
-      // Emit event for React component
-      this.eventBus.emit('room-created', {
-        room: result.room,
-        roomId: result.room.id,
-        mode: payload.mode,
-      });
     } else {
-      console.error('[ERROR] No roomEntity or room was added');
+      console.error('[ERROR] No roomEntity was added');
     }
   }
 
@@ -2081,7 +2049,6 @@ export class FloorPlanViewer {
    * Enable/disable chế độ chọn cụm phòng
    */
   public enableRoomClusterMode(enabled: boolean): void {
-    // Cũng enable cho RoomHandler (flow mới)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.enableRoomClusterMode(enabled);
   }
@@ -2090,7 +2057,7 @@ export class FloorPlanViewer {
    * Clear selection của cụm phòng
    */
   public clearRoomClusterSelection(): void {
-    // Cũng clear cho RoomHandler (flow mới)
+    // Cũng clear cho RoomHandler
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
   }
