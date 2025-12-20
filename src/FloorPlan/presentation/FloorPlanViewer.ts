@@ -45,7 +45,6 @@ import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
 import { FloorContainerHandler } from '../../Optiframe/Handler/FloorContainerHandler';
 import {
-  WindowHandler,
   FittingHandler,
   StairHandler,
   EquipmentHandler,
@@ -74,6 +73,7 @@ import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
+import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -445,28 +445,14 @@ export class FloorPlanViewer {
           fittingHandler.addEntity(entity as FittingEntity);
         });
 
-        fittingHandler.renderAll();
-      }
-
-      // Setup WindowHandler
-      const windowHandler = WindowHandler.getInstance();
-      if (this.mainLayer && this.groups.windows) {
-        windowHandler.setRenderingContext(
-          this.eventBus,
-          this.scale,
-          this.groups.windows,
-          this.mainLayer
-        );
-
-        windowHandler.clear();
         const windowEntities = this.floorPlan.getEntitiesByCategory(
           Category.WINDOW
         );
         windowEntities.forEach((entity) => {
-          windowHandler.addEntity(entity as WindowEntity);
+          fittingHandler.addEntity(entity as WindowEntity);
         });
 
-        windowHandler.renderAll();
+        fittingHandler.renderAll();
       }
 
       const stairHandler = StairHandler.getInstance();
@@ -604,8 +590,17 @@ export class FloorPlanViewer {
           this.groups.shapes,
           this.mainLayer
         );
-      }      
-      shapeHandler.renderAll();
+        // shapeHandler.clear();
+        // const shapeEntities = this.floorPlan.getEntitiesByCategory(
+        //   Category.SHAPE
+        // );
+        // shapeEntities.forEach((entity) => {
+        //   shapeHandler.addEntity(entity as ShapeEntity);
+        // });
+        shapeHandler.renderAll();
+      }  
+        
+      
 
       // Setup FloorContainerHandler context (nếu chưa setup)
       const floorContainerHandler = FloorContainerHandler.getInstance();
@@ -1227,7 +1222,7 @@ export class FloorPlanViewer {
         );
         break;
       case Category.WINDOW:
-        WindowHandler.getInstance().setRenderingContext(
+        FittingHandler.getInstance().setRenderingContext(
           this.eventBus,
           this.scale,
           facilityGroup,

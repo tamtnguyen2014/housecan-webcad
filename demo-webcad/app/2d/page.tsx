@@ -42,7 +42,6 @@ import {
   EquipmentHandler,
   ElectricalHandler,
   VentilationEquipmentHandler,
-  WindowHandler,
   Element, 
   BaseItem, 
   RoomItem, 
