@@ -4,10 +4,10 @@ import { FittingType } from "../../FloorPlan/types/FittingType";
 import { StairType } from "../../FloorPlan/types/StairType";
 import { RoomType } from "../../FloorPlan/types/RoomData";
 import { StructureType, FacilityType } from "../../FloorPlan/types/FacilityType";
-import { BaseEntity, RoomEntity, WallEntity } from "../Entity";
+import { BaseEntity, RoomEntity, WallEntity, WindowEntity, FittingEntity, StairEntity, EquipmentEntity, StructureEntity } from "../Entity";
 import { NewFormatItem, AnnotationData } from "../../FloorPlan/types/Data";
 import * as THREE from 'three';
-import { BaseShapeData, ShapeData, ShapeType } from "../../FloorPlan/types/ShapeData";
+import { ShapeData, ShapeType } from "../Types/ShapeTypes";
 import { IEntity } from "../Interfaces";
 import { MathUtils } from "./MathUtils";
 
@@ -104,8 +104,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             // Build annotation data
             const annotationData: AnnotationData = {
                 item_type: 'room',
-                // object.polygon is already updated to Local Coordinates by RoomHandler
-                polygonCorners: object.polygon.map(p => [p.x, p.y]), 
+                polygonCorners: object.polygon.map(p => [p.x, p.y, 0]),
                 transform: transformArray,
                 referenceOriginTransform: object.attributes.referenceOriginTransform || null,
                 identifier: entity.identifier,
@@ -198,6 +197,285 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 annotation: annotationData,
             };
         }
+        
+        case Category.WINDOW: {
+            const object = entity as WindowEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const annotationData: AnnotationData = {
+                item_type: 'window',
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, object.height / 100, 0] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+
+        case Category.OPENING:
+        case Category.DOOR: {
+            const object = entity as FittingEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const itemType = entity.category === Category.DOOR ? 'door' : 'opening';
+
+            const annotationData: AnnotationData = {
+                item_type: itemType,
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, 0, object.height / 100] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+
+        case Category.STAIR: {
+            const object = entity as StairEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const annotationData: AnnotationData = {
+                item_type: 'stair',
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, object.height / 100, 0] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+
+        case Category.FITTING: {
+            const object = entity as FittingEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const annotationData: AnnotationData = {
+                item_type: 'fitting',
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, object.height / 100, 0] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+
+        case Category.EQUIPMENT: {
+            const object = entity as EquipmentEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const annotationData: AnnotationData = {
+                item_type: 'equipment',
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, object.height / 100, 0] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }
+
+        case Category.STRUCTURE: {
+            const object = entity as StructureEntity;
+            const transformArray = object.transform 
+                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
+                : new THREE.Matrix4().toArray();
+
+            const annotationData: AnnotationData = {
+                item_type: 'structure',
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height 
+                    ? [object.width / 100, object.height / 100, 0] 
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            return {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+        }      
         
         default:
             return undefined;
@@ -315,25 +593,27 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
     };
     
     // 5. Build NewFormatItem
+    // Access metaData from IMetaData format: meta.metaData
+    const metaData = shapeData.meta?.metaData;
     const newFormatItem: NewFormatItem = {
         id: shapeData.id,
-        created_at: shapeData.meta?.created_at || new Date().toISOString(),
-        updated_at: shapeData.meta?.updated_at || new Date().toISOString(),
-        created_by: shapeData.meta?.created_by || null,
-        updated_by: shapeData.meta?.updated_by || null,
-        deleted_at: shapeData.meta?.deleted_at || null,
-        client_id: shapeData.meta?.client_id || 0,
-        project_room_id: shapeData.meta?.project_room_id || null,
-        project_drawing2ds_id: shapeData.meta?.project_drawing2ds_id || null,
-        type: shapeData.meta?.type || 'existing',
-        category_spec_master_id: shapeData.meta?.category_spec_master_id || null,
-        element_master_id: shapeData.meta?.element_master_id || null,
-        specs_id: shapeData.meta?.specs_id || null,
-        room_specs_id: shapeData.meta?.room_specs_id || null,
-        object_type: shapeData.meta?.object_type || 'shape',
-        project: shapeData.meta?.project || 0,
-        location: shapeData.meta?.location || 0,
-        spec_master_id: null,
+        created_at: metaData?.created_at || new Date().toISOString(),
+        updated_at: metaData?.updated_at || new Date().toISOString(),
+        created_by: metaData?.created_by || null,
+        updated_by: metaData?.updated_by || null,
+        deleted_at: metaData?.deleted_at || null,
+        client_id: metaData?.client_id || 0,
+        project_room_id: metaData?.project_room_id || null,
+        project_drawing2ds_id: metaData?.project_drawing2ds_id || null,
+        type: metaData?.type || 'existing',
+        category_spec_master_id: metaData?.category_spec_master_id || null,
+        element_master_id: metaData?.element_master_id || null,
+        specs_id: metaData?.specs_id || null,
+        room_specs_id: metaData?.room_specs_id || null,
+        object_type: metaData?.object_type || 'shape',
+        project: metaData?.project || 0,
+        location: metaData?.location || 0,
+        spec_master_id: metaData?.spec_master_id || null,
         annotation: annotationData,
     };
     

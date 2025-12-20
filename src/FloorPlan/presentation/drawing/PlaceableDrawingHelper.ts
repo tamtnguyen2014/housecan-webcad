@@ -7,6 +7,7 @@ import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
 import { Category } from '../../../Services';
+import { FittingEntity } from '../../../Optiframe/Entity';
 // Type definitions
 export interface PlaceableConfig {
   category: Category;
@@ -17,7 +18,7 @@ export interface PlaceableConfig {
   size?: number; // For elements like pillar (square)
   previewColor?: string;
   eventName: string;
-  createDataCallback: (pos: Point) => any;
+  createDataCallback: (pos: Point, newRotation?: number | undefined) => any;
   centerPreview?: boolean;
 
   // Factory function để tạo preview group - signature khác nhau cho flexibility
@@ -36,18 +37,33 @@ export interface PlaceableConfig {
     width: number,
     height: number
   ) => void;
+
+  previewMoveHandler?: (
+    previewGroup: Konva.Group,
+    mousePosition: Point,
+    context: {
+      stage: Konva.Stage;
+      scale: number;
+    }
+  ) => void;
+  
 }
+
+
+
 
 export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private previewGroup: Konva.Group | null = null;
   private config: PlaceableConfig | null = null;
+  private fittingEntity: FittingEntity | null = null;
 
-  enable(config: PlaceableConfig, previewGroup?: Konva.Group): void {
+  enable(config: PlaceableConfig, previewGroup?: Konva.Group, fittingEntity?: FittingEntity): void {
     if (this.config) {
       this.disable();
     }
 
     this.config = config;
+    this.fittingEntity = fittingEntity || null;
     this.isEnabled = true;
 
     // Nếu có previewGroup được truyền vào, sử dụng nó
@@ -71,6 +87,12 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private setupListeners(): void {
     this.stage.on('mousedown', this.handleMouseDown);
     this.stage.on('mousemove', this.handleMouseMove);
+    // Fix Konva warning: ensure pointer position is registered
+    this.stage.on('mousedown', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      if (e.evt) {
+        this.stage.setPointersPositions(e.evt);
+      }
+    });
   }
 
   private removeListeners(): void {
@@ -80,18 +102,36 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
-
+    
+    // Fix Konva warning: set pointer position manually if not registered
+    if (e.evt) {
+      this.stage.setPointersPositions(e.evt);
+    }
+    
+    const newRotation = this.previewGroup?.rotation() || 0;
+    
     this.stopEvent(e);
-    const pos = this.getStagePosition();
-    if (pos) this.placeElement(pos);
+    // const pos = this.getStagePosition();
+    const pos = this.previewGroup?.position() || this.getStagePosition();
+    if (pos) this.placeElement(pos, newRotation);
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.previewGroup) return;
 
     const pos = this.getStagePosition();
-    if (pos) this.updatePreviewPosition(pos);
+    if (this.config?.previewMoveHandler) {
+      this.config?.previewMoveHandler(this.previewGroup, pos || { x: 0, y: 0 }, {
+        stage: this.stage,
+        scale: this.scale,
+      });
+    } else {
+      // Default behavior: simple position update
+      this.updatePreviewPosition(pos || { x: 0, y: 0 });
+    }
   };
+
+
 
   handleMouseUp? = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     // Not needed for click-to-place
@@ -101,15 +141,18 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     // Not needed for click-to-place
   };
 
-  private placeElement(pos: Point): void {
+  private placeElement(pos: Point, newRotation: number): void {
     if (!this.config) return;
 
-    const elementData = this.config.createDataCallback(pos);
-
-    this.eventBus.emit(this.config.eventName, {
+    const elementData = this.config.createDataCallback(pos, newRotation);
+    
+    const payload = {
       element: elementData,
       elementType: this.config,
-    });
+    };
+    
+    console.log('[FACILITY] PlaceableDrawingHelper emitting event:', this.config.eventName, payload);
+    this.eventBus.emit(this.config.eventName, payload);
   }
 
   private createPreview(): void {

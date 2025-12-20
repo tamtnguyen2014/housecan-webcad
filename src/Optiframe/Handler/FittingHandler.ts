@@ -7,6 +7,8 @@ import { FittingItem } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
+import { RoomEntity } from '../Entity';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -64,10 +66,11 @@ export class FittingHandler extends FacilityHandler {
     return fittingEntity;
   }
 
-  createFromPosition(position: Point2D, item: FittingItem): FittingEntity {
+  createFromPosition(position: Point2D, item: FittingItem, newRotation?: number): FittingEntity {
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     fittingEntity.setPosition(position);
+    fittingEntity.setRotation(newRotation || 0) ;
     this.addEntity(fittingEntity);
     return fittingEntity;
   }
@@ -171,23 +174,18 @@ export class FittingHandler extends FacilityHandler {
   // Fitting-Specific Drag Handlers (nhận FittingEntity trực tiếp)
   // ============================================================================
 
-  /**
-   * Handle drag move with snap to wall - nhận FittingEntity trực tiếp
-   */
-  private handleFittingDragMove(
-    e: Konva.KonvaEventObject<DragEvent>,
-    fittingEntity: FittingEntity
+  private applySnapToWallForGroup(
+    fittingGroup: Konva.Group,
+    roomId: string | null,
+    isPreview: boolean = false,
+    mousePosition?: { x: number; y: number }
   ): void {
-    const fittingGroup = e.target as Konva.Group;
-    
-    if (!fittingEntity) return;
-
-    // Lấy vị trí hiện tại của group
     const currentGroupX = fittingGroup.x();
     const currentGroupY = fittingGroup.y();
-    
+
     // Tìm rect trong group để lấy vị trí local của rect
     let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
+    
     if (!rect) {
       rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
     }
@@ -195,18 +193,20 @@ export class FittingHandler extends FacilityHandler {
     // Tính vị trí world của rect center
     let rectCenterWorldX = currentGroupX;
     let rectCenterWorldY = currentGroupY;
-    
+
     if (rect) {
       // Vị trí local của rect center trong group (local coordinate)
       const rectLocalX = rect.x() + rect.width() / 2;
       const rectLocalY = rect.y() + rect.height() / 2;
       
       // Chuyển từ local coordinate sang world coordinate
-      // Lưu ý: world coordinate có trục ngang là y, trục dọc là x
-      // Và cần scale về giá trị 0->10 thay vì 100->1000
-      const groupScaleX = fittingGroup.scaleX();
-      const groupScaleY = fittingGroup.scaleY();
-      
+      let groupScaleX = 0.01;
+      let groupScaleY = -0.01;
+      if(!isPreview){
+        groupScaleX = fittingGroup.scaleX();
+        groupScaleY = fittingGroup.scaleY();
+      }  
+
       // Tính vị trí world của rect center
       // Áp dụng rotation và scale của group
       const rotationRad = (fittingGroup.rotation() * Math.PI) / 180;
@@ -221,20 +221,13 @@ export class FittingHandler extends FacilityHandler {
       rectCenterWorldX = currentGroupX + rotatedX * groupScaleX;
       rectCenterWorldY = currentGroupY + rotatedY * groupScaleY;
     }
-    
-    // console.log('[FITTING] handleDragMove:', {
-    //   groupPos: { x: currentGroupX, y: currentGroupY },
-    //   rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY },
-    //   hasRect: !!rect
-    // });
-    
+
     // Tìm wall gần nhất để snap - sử dụng rect center thay vì group center
     const snapPoint = this.findNearestWallSnapPoint(
       rectCenterWorldX,
       rectCenterWorldY,
-      fittingEntity.parentIdentifier || null
+      roomId
     );
-
     if (snapPoint && rect) {
       // Tính vị trí local của rect center
       const rectLocalX = rect.x() + rect.width() / 2;
@@ -245,26 +238,87 @@ export class FittingHandler extends FacilityHandler {
       const cos = Math.cos(newRotationRad);
       const sin = Math.sin(newRotationRad);
       
-      // Rotate local position với rotation mới
-      const rotatedX = - rectLocalX * cos + rectLocalY * sin;
+      const rotatedX  =  - rectLocalX * cos + rectLocalY * sin;
       const rotatedY = rectLocalX * sin + rectLocalY * cos;
+     
+      // Rotate local position với rotation mới
+      // const rotatedX = - rectLocalX * cos + rectLocalY * sin;
+      // const rotatedY = rectLocalX * sin + rectLocalY * cos;
+
       
-      const groupScaleX = fittingGroup.scaleX();
-      const groupScaleY = fittingGroup.scaleY();
-      
+      let groupScaleX = 0.01;
+      let groupScaleY = -0.01;
+      if(!isPreview){
+        groupScaleX = fittingGroup.scaleX();
+        groupScaleY = fittingGroup.scaleY();
+      }  
+    
       // Điều chỉnh vị trí group để rect center nằm tại snap point
-      const newGroupX = snapPoint.x - rotatedX * groupScaleX;
-      const newGroupY = snapPoint.y - rotatedY * groupScaleY;
-      
+      let newGroupX = snapPoint.x - rotatedX * groupScaleX;
+      let newGroupY = snapPoint.y - rotatedY * groupScaleY;
+   
+      if(isPreview){
+        newGroupX = newGroupX *100;
+        newGroupY = -newGroupY *100;
+      }
       fittingGroup.position({ x: newGroupX, y: newGroupY });
-      fittingGroup.rotation(snapPoint.rotation);
+      if(isPreview){
+        fittingGroup.rotation(-snapPoint.rotation);
+      }else{
+        fittingGroup.rotation(snapPoint.rotation);
+      }
       fittingGroup.getLayer()?.batchDraw();
     } else if (snapPoint) {
       // Nếu không có rect, fallback về cách cũ (snap group center)
       fittingGroup.position({ x: snapPoint.x, y: snapPoint.y });
       fittingGroup.rotation(snapPoint.rotation);
       fittingGroup.getLayer()?.batchDraw();
+    }else if(mousePosition && isPreview){
+      fittingGroup.position({ x: mousePosition.x *100, y: -mousePosition.y *100 });
+      fittingGroup.rotation(0);
+      fittingGroup.getLayer()?.batchDraw();
     }
+  }
+
+  public handlePreviewGroupMouseMove(
+    previewGroup: Konva.Group,
+    mousePosition: { x: number; y: number },
+    fittingEntity: FittingEntity
+  ): void {
+    // Tự động detect room nếu không có roomId
+    
+    // Set position trước để tính toán snap point
+    previewGroup.position(mousePosition);
+    
+    this.applySnapToWallForGroup(
+      previewGroup,
+      fittingEntity.parentIdentifier || null,
+      true,
+      mousePosition
+    );
+
+  
+  }
+  /**
+   * Handle drag move with snap to wall - nhận FittingEntity trực tiếp
+   */
+  private handleFittingDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    fittingEntity: FittingEntity
+  ): void {
+    const fittingGroup = e.target as Konva.Group;
+    
+    if (!fittingEntity) return;
+
+    // Sử dụng logic snap to wall chung
+    this.applySnapToWallForGroup(
+      fittingGroup,
+      fittingEntity.parentIdentifier || null,
+      false
+    );
+
+    // Detect containment cho entity
+    this.detectEntityContainment(fittingGroup, fittingEntity);
   }
 
   /**
@@ -350,7 +404,7 @@ export class FittingHandler extends FacilityHandler {
         newGroupX = snapPoint.x - rotatedX * groupScaleX;
         newGroupY = snapPoint.y - rotatedY * groupScaleY;
         newRotation = snapPoint.rotation;
-        
+       
         fittingGroup.position({ x: newGroupX, y: newGroupY });
         fittingGroup.rotation(newRotation);
       }
@@ -652,11 +706,15 @@ export class FittingHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const fittingData = convertEntityToJson(fittingEntity);
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    
     this.eventBus?.emit('fitting-context-menu', {
       fittingId: fittingEntity.identifier || fittingEntity.id,
-      fittingData: this.convertEntityToRawData(fittingEntity),
+      fittingData: fittingData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -664,9 +722,14 @@ export class FittingHandler extends FacilityHandler {
    * Emit selected event
    */
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const fittingEntity = this.getEntity(identifier);
+    const fittingJson = fittingEntity ? convertEntityToJson(fittingEntity) : facilityData;
+    const roomEntity = fittingEntity ? this.getRoomEntityFromParent(fittingEntity) : null;
+    
     this.eventBus?.emit('fitting-selected', {
       fittingId: identifier,
-      fittingData: facilityData,
+      fittingData: fittingJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -691,14 +754,29 @@ export class FittingHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const fittingEntity = facility as FittingEntity;
+    const fittingData = convertEntityToJson(fittingEntity);
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    
     this.eventBus?.emit('fitting-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      fitting: this.convertEntityToRawData(fittingEntity),
+      fitting: fittingData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
+  }
+
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
   }
 
   /**
@@ -706,13 +784,15 @@ export class FittingHandler extends FacilityHandler {
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const fittingEntity = facility as FittingEntity;
-    const fittingData = this.convertEntityToRawData(fittingEntity);
+    const fittingData = convertEntityToJson(fittingEntity);
     const width = (fittingEntity as any).width || 200;
+    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
     
     this.eventBus?.emit('fitting-resized', {
       id: facilityId,
       width,
       fitting: fittingData,
+      roomEntity: roomEntity || null,
     });
   }
 }

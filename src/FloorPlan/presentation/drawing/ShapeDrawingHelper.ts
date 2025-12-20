@@ -12,10 +12,10 @@ import {
   TextData,
   BaseShapeData,
   FreeDrawData,
-} from '../../types/ShapeData';
+} from '../../../Optiframe/Types/ShapeTypes';
 import { Point } from '../../types';
 import { initMetaData } from '../../../Optiframe/Utils';
-import { SHAPE_ID_MAP } from '../../types/ShapeData';
+import { SHAPE_ID_MAP } from '../../../Optiframe/Types/ShapeTypes';
 
 export interface ShapeDrawConfig {
   type: ShapeType;
@@ -29,6 +29,7 @@ const VIRTUAL_FONT_SIZE = 50;
 // Default dimensions for text box (in world units)
 const DEFAULT_TEXT_WIDTH = 2.0; // 2 meters default width
 const DEFAULT_TEXT_HEIGHT = 0.5; // 0.5 meters default height
+
 
 export class ShapeDrawingHelper extends BaseDrawingHelper {
   private config: ShapeDrawConfig | null = null;
@@ -220,7 +221,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
     const scaleRatio = DEFAULT_TEXT_HEIGHT / VIRTUAL_FONT_SIZE;
     const defaultStroke = this.config.stroke || '#1976d2';
 
-    // Create preview text - must match exactly how text is rendered in ShapeRenderer
+    // Create preview text - must match exactly how text is rendered in ShapeEntity
     // Use same x, y, width, scaleX, scaleY as the actual text will have
     this.previewShape = new Konva.Text({
       x: position.x,
@@ -324,8 +325,8 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       case ShapeType.RECT_STROKE:
       case ShapeType.RECT_FILL:
         return new Konva.Rect({
-          x: Math.min(startPoint.x, endPoint.x),
-          y: Math.min(startPoint.y, endPoint.y),
+          x: minX,
+          y: minY,
           width,
           height,
           // Logic: If type is fill, use config.fill OR defaultFill. If stroke, use config.fill OR transparent.
@@ -605,6 +606,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       stroke: this.config.stroke || '#1976d2',
       strokeWidth: this.config.strokeWidth || 2,
       draggable: true,
+      meta: initMetaData(200011),
     } as FreeDrawData;
   }
 

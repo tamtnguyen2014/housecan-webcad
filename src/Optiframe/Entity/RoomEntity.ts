@@ -61,6 +61,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
   private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
+  
+  // Thêm các properties mới để lưu dữ liệu tính toán
+  perimeter: number = 0; // Chu vi = tổng chiều dài tường
+  edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = []; // Chiều dài các cạnh
+
   // ============================================================================
   // Constructor & Initialization
   // ============================================================================
@@ -102,6 +107,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.status = 'active';
       this.isScanData = false;
       
+      // Lưu các thông tin từ room_menu.json vào attributes nếu chưa có
+      if (!this.attributes) {
+        this.attributes = {};
+      }
+
     }else{
       this.id = item.project_room_id || 0;
       this.isScanData = true;
@@ -161,6 +171,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * @param polygon - Array of Point2D
    */
   setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform:THREE.Matrix4, newTransform:THREE.Matrix4 ): void {
+    // console.log(`[RoomEntity.setPolygon] START - Room: ${this.identifier || this.name}`, {
+    //   polygonPoints: polygon.length,
+    //   isScanData: this.isScanData,
+    //   preserveTransform
+    // });
+
     const oldPolygon = MathUtils.applyTransform(
       this.polygon,
       oldTransform
@@ -181,6 +197,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (!this.story) {
       this.story = 'default';
     }
+    
+    // Cập nhật các dữ liệu tính toán sau khi set polygon và walls
+    // console.log(`[RoomEntity.setPolygon] Calling updateCalculatedData - Room: ${this.identifier || this.name}`);
+    this.updateCalculatedData();
+    // console.log(`[RoomEntity.setPolygon] END - Room: ${this.identifier || this.name}`);
   }
   private mapWallsToPolygonEdges(
     polygonPoints: Point2D[], 
@@ -249,6 +270,64 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   getAreaSquareMeters():number{
     return this.areaSquareMeters;
+  }
+
+  /**
+   * Cập nhật tất cả các dữ liệu tính toán (chu vi, diện tích, chiều dài cạnh)
+   * Gọi các hàm từ MathUtils để tính toán
+   */
+  updateCalculatedData(): void {
+    try {
+      // console.log(`[RoomEntity.updateCalculatedData] START - Room: ${this.identifier || this.name}`, {
+      //   hasPolygon: !!this.polygon,
+      //   polygonLength: this.polygon?.length || 0,
+      //   wallsCount: this.wallEntities?.length || 0,
+      //   hasTransform: !!this.transform
+      // });
+
+      // Cập nhật diện tích (đã có sẵn)
+      this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(this.polygon);
+      
+      // Cập nhật chu vi = tổng chiều dài tường
+      this.perimeter = MathUtils.calculateRoomPerimeter(this.wallEntities);
+      
+      // Cập nhật chiều dài các cạnh
+      this.edgeLengths = MathUtils.calculatePolygonEdgeLengths(this.polygon, this.transform);
+      
+      // Lưu các dữ liệu tính toán vào attributes để có thể export/serialize
+      if (!this.attributes) {
+        this.attributes = {};
+      }     
+      // Lưu các dữ liệu tính toán
+      this.attributes.areaSquareMeters = this.areaSquareMeters;
+      this.attributes.perimeter = this.perimeter;
+      this.attributes.edgeLengths = this.edgeLengths.map(edge => ({
+        polygon1: { x: edge.polygon1.x, y: edge.polygon1.y },
+        polygon2: { x: edge.polygon2.x, y: edge.polygon2.y },
+        length: edge.length
+      }));
+      this.attributes.wallsCount = this.wallEntities.length;
+      this.attributes.polygonPointsCount = this.polygon.length;
+      
+      // Log kết quả tính toán - chỉ log 1 lần khi đã tính xong hết
+      console.log(`[RoomEntity] Room: ${this.identifier || this.name}`, {
+        identifier: this.identifier,
+        name: this.name,
+        id: this.id,
+        areaSquareMeters: this.areaSquareMeters.toFixed(2),
+        perimeter: this.perimeter.toFixed(2),
+        edgeLengths: this.edgeLengths.map(edge => ({
+          polygon1: `(${edge.polygon1.x.toFixed(2)}, ${edge.polygon1.y.toFixed(2)})`,
+          polygon2: `(${edge.polygon2.x.toFixed(2)}, ${edge.polygon2.y.toFixed(2)})`,
+          length: edge.length.toFixed(2)
+        })),
+        wallsCount: this.wallEntities.length,
+        polygonPointsCount: this.polygon.length,
+       
+      });
+    } catch (error) {
+      console.error(`[RoomEntity.updateCalculatedData] ERROR - Room: ${this.identifier || this.name}`, error);
+    }
   }
 
   /**
@@ -801,7 +880,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       return;
     }
 
-    console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
+    // console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
     
     // Xóa walls cũ trước khi tạo mới để tránh duplicate
     this.wallEntities = [];
@@ -856,7 +935,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
     
     // Nodes sẽ được build trong drawWalls() khi render
-    console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
+    // console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
     console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);

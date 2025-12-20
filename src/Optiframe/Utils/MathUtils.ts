@@ -214,6 +214,64 @@ export class MathUtils {
   }
 
   /**
+   * Tính chu vi phòng = tổng chiều dài các tường
+   * @param walls - Mảng các tường với property length
+   * @returns Chu vi (tổng chiều dài tường) tính bằng meters
+   */
+  static calculateRoomPerimeter(walls: Array<{ length?: number }>): number {
+    if (!walls || walls.length === 0) {
+      return 0;
+    }
+    
+    return walls.reduce((sum, wall) => {
+      return sum + (wall.length || 0);
+    }, 0);
+  }
+
+  /**
+   * Tính chiều dài các cạnh của polygon
+   * @param polygon - Array of Point2D (local coordinates)
+   * @param transform - Transform matrix để convert sang world coordinates (optional)
+   * @returns Mảng các cạnh với format: [{polygon1, polygon2, length}, ...]
+   */
+  static calculatePolygonEdgeLengths(
+    polygon: Point2D[],
+    transform?: THREE.Matrix4 | number[] | null
+  ): Array<{polygon1: Point2D; polygon2: Point2D; length: number}> {
+    if (!polygon || polygon.length < 2) {
+      return [];
+    }
+
+    const edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = [];
+    
+    // Apply transform để có world coordinates nếu có
+    let worldPolygon: Point2D[];
+    if (transform) {
+      // Convert transform về THREE.Matrix4 nếu cần
+      const matrix = Array.isArray(transform)
+        ? new THREE.Matrix4().fromArray(transform)
+        : transform;
+      worldPolygon = this.applyTransform(polygon, matrix);
+    } else {
+      worldPolygon = polygon;
+    }
+    
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const polygon1 = worldPolygon[i];
+      const polygon2 = worldPolygon[(i + 1) % worldPolygon.length];
+      const length = this.calculateDistance(polygon1, polygon2);
+      
+      edgeLengths.push({
+        polygon1: { x: polygon1.x, y: polygon1.y },
+        polygon2: { x: polygon2.x, y: polygon2.y },
+        length: length
+      });
+    }
+    
+    return edgeLengths;
+  }
+
+  /**
    * Tính bounding box (hình chữ nhật bao phủ) từ một list points
    * Tìm min/max của tất cả các điểm
    * 

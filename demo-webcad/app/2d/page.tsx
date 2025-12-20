@@ -21,7 +21,6 @@ import {
   FloorPlanViewer,
   DrawMode,
   FloorPlan,
-  Room,
   EventBus,
   CreatedRoomPayload,
   RoomHandler,
@@ -484,452 +483,28 @@ const Page2D = () => {
         }
       }
     };
-    const handleRoomCreated = (payload: CreatedRoomPayload) => {
-      const currentFloorPlan = floorPlanRef.current;
+    const handleRoomCreated = (payload: any) => {
+      console.log('Room created:', payload);
       
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Call method in FloorPlan to handle logic
-      const result = currentFloorPlan.addRoomFromPayload(
-        payload.roomEntity,
-        payload.rawRoomData
-      );
-      
-      // Log một lần duy nhất với kết quả
-      console.log('[handleRoomCreated] Room added:', {
-        mode: payload.mode,
-        hasRoomEntity: !!result.roomEntity,
-        hasRoom: !!result.room,
-        roomEntityIdentifier: result.roomEntity?.identifier,
-        roomEntityName: result.roomEntity?.name,
-        roomId: result.room?.id,
-      });
-      
-      // Render based on result
-      if (result.roomEntity) {
-        const jsonFormatData=convertEntityToJson(result.roomEntity);
-        // Setup RoomHandler context (chỉ setup một lần nếu chưa có)
-        const roomHandler = RoomHandler.getInstance();
-        if (!roomHandler.isContextReady()) {
-          const roomsGroup = viewerRef.current.getRoomsGroup();
-          const mainLayer = viewerRef.current.getMainLayer();
-          const eventBus = EventBus.getInstance();
-          const scale = viewerRef.current.getScale();
-          
-          roomHandler.setRenderingContext(
-            eventBus,
-            scale,
-            roomsGroup,
-            mainLayer
-          );
-          console.log('[FLOW MỚI] RoomHandler context initialized');
-        }
-        
-        // ✅ Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
-        const roomEntities = currentFloorPlan.getRoomEntities();
-        const handlerEntities = (roomHandler as any).entities;
-        if (handlerEntities) {
-          // Sync tất cả rooms từ floorPlan vào handler (không chỉ room mới)
-          roomEntities.forEach((roomEntity) => {
-            const existingRoom = handlerEntities.items?.find(
-              (r: any) => r.identifier === roomEntity.identifier
-            );
-            if (!existingRoom) {
-              roomHandler.addEntity(roomEntity);
-              console.log('[FLOW MỚI] Synced room to RoomHandler:', roomEntity.identifier);
-            }
-          });
-        }
-        
-        // Render tất cả room entities (bao gồm cả rooms cũ và mới)
-        roomHandler.renderAll();
-        console.log('[FLOW MỚI] RoomHandler.renderAll() called');
-        
-        // Select room
-        setSelectedRoomId(result.roomEntity.identifier);
-        console.log('[FLOW MỚI] Room selected:', result.roomEntity.identifier);
-        
-      } 
-      // FALLBACK: Flow cũ với rawRoomData
-      else if (result.room) {
-        console.log('[FLOW CŨ] Room added (fallback), rendering...');
-        
-        // Reload and render (flow cũ)
-        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-        viewerRef.current.loadData(
-          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-        );
-        viewerRef.current.render(true);
-        console.log('[FLOW CŨ] RoomRenderer.drawAll() called');
-        
-        // Select room
-        setSelectedRoomId(result.room.id);
-        console.log('[FLOW CŨ] Room selected:', result.room.id);
-      } else {
-        console.error('[ERROR] No roomEntity or room was added');
+      // Select room if roomId is provided
+      if (payload.roomId) {
+        setSelectedRoomId(payload.roomId);
+        console.log('[FLOW MỚI] Room selected:', payload.roomId);
       }
+      
+      // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
     // Handle structure (wall/pillar) creation
     const handleStructureCreated = (payload: any) => {
-      console.log('[STRUCTURE] Structure created:', payload);
-      const currentFloorPlan = floorPlanRef.current;
-      
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      const structureData = payload.structureData || payload.element || payload.wallData; // Support both new and old format
-      if (!structureData) return;
-      
-      // Check structure type using StructureKey enum
-      const structureId = structureData.id?.toString() || structureData.identifier?.toString() || '';
-      const structureIdNum = Number(structureId) || structureData.id || structureData.identifier;
-      const isPillar = 
-        structureId === StructureKey.PILLAR || 
-        structureIdNum === StructureKey["10022_structure"] ||
-        structureId.includes('pillar');
-      const isWall = 
-        structureId === StructureKey.WALL || 
-        structureIdNum === StructureKey["10023_structure"] ||
-        (!isPillar && structureId);
-      
-      console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
-      
-      if (isPillar) {
-        currentFloorPlan.addPillar(structureData);
-      } else {
-        currentFloorPlan.addStandaloneWall(structureData);
-      }
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      console.log('[STRUCTURE] Flattened data:', {
-        furniture: flattenedData.furniture?.length,
-        walls: flattenedData.walls?.length,
-        pillars: currentFloorPlan.pillars?.length,
-      });
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-      viewerRef.current.disableStructureDrawing();
+      console.log('Structure created:', payload);
+      // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
     // Handle furniture creation (unified for all furniture types)
     const handleFacilityCreated = (payload: any) => {
       console.log('Furniture created:', payload);
-      
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-      
-      // Extract từ payload.element (có thể là object chứa entity và rawFacilityData)
-      const element = payload.element;
-      const entity = element?.entity as any;
-      const rawFacilityData = element?.rawFacilityData || (element?.entity ? undefined : element);
-      
-      // Determine furniture type from data
-      const category = entity?.category || rawFacilityData?.category;
-      
-      console.log('[FACILITY] handleFacilityCreated: category=', category, {
-        hasEntity: !!entity,
-        hasRawFacilityData: !!rawFacilityData
-      });
-      // Add furniture to FloorPlan model based on type
-      switch (category) {
-        case Category.STAIR:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log('[✅ FLOW MỚI] Adding stair entity:', {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            // Entity đã được add vào StairHandler.entities khi tạo
-            // Chỉ cần add vào floorPlan.entities (không duplicate)
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            // ✅ Setup StairHandler context (chỉ setup một lần nếu chưa có)
-            const stairHandler = StairHandler.getInstance();
-            if (!stairHandler.isContextReady()) {
-              // Dùng facility group cho stairs - chung với door (fitting)
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                stairHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log('[✅ FLOW MỚI] StairHandler context initialized');
-              } else {
-                console.warn('[STAIR] Cannot setup context: missing facilityGroup or mainLayer');
-              }
-            }
-            
-            // Render tất cả stair entities (chỉ render một lần)
-            stairHandler.renderAll();
-            console.log('[✅ FLOW MỚI] StairHandler.renderAll() called');
-          }
-          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
-          else if (rawFacilityData) {
-            console.log('[⚠️ FLOW CŨ] Adding stair (fallback):', rawFacilityData);
-            currentFloorPlan.addStair(rawFacilityData);
-            // Reload and render (flow cũ)
-            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-            viewerRef.current?.loadData(
-              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-            );
-            viewerRef.current?.render(true);
-          }
-          break;
-        case Category.FITTING:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log('[✅ FLOW MỚI] Adding fitting entity:', {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            // Entity đã được add vào FittingHandler.entities khi tạo
-            // Chỉ cần add vào floorPlan.entities (không duplicate)
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            // ✅ Setup FittingHandler context (chỉ setup một lần nếu chưa có)
-            const fittingHandler = FittingHandler.getInstance();
-            if (!fittingHandler.isContextReady()) {
-              // Dùng facility group cho fittings (doors, windows) - chung với stair
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                fittingHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log('[✅ FLOW MỚI] FittingHandler context initialized');
-              } else {
-                console.warn('[FITTING] Cannot setup context: missing facilityGroup or mainLayer');
-              }
-            }
-            
-            // Render tất cả fitting entities (chỉ render một lần)
-            fittingHandler.renderAll();
-            console.log('[✅ FLOW MỚI] FittingHandler.renderAll() called');
-          }
-          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
-          else if (rawFacilityData) {
-            console.log('[⚠️ FLOW CŨ] Adding opening (fallback):', rawFacilityData);
-            currentFloorPlan.addOpening(rawFacilityData);
-            // Reload and render (flow cũ)
-            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-            viewerRef.current?.loadData(
-              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-            );
-            viewerRef.current?.render(true);
-          }
-          break;
-        case Category.STRUCTURE:
-          console.log('[FACILITY] Adding structure (wall):', rawFacilityData);
-          currentFloorPlan.addStandaloneWall(rawFacilityData);
-          break;
-        case Category.EQUIPMENT:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            const equipmentHandler = EquipmentHandler.getInstance();
-            if (!equipmentHandler.isContextReady()) {
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                equipmentHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log(`[✅ FLOW MỚI] EquipmentHandler context initialized`);
-              } else {
-                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
-              }
-            }
-            
-            equipmentHandler.renderAll();
-            console.log(`[✅ FLOW MỚI] EquipmentHandler.renderAll() called`);
-          }
-          break;
-        case Category.ELECTRICAL:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            const electricalHandler = ElectricalHandler.getInstance();
-            if (!electricalHandler.isContextReady()) {
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                electricalHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log(`[✅ FLOW MỚI] ElectricalHandler context initialized`);
-              } else {
-                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
-              }
-            }
-            
-            electricalHandler.renderAll();
-            console.log(`[✅ FLOW MỚI] ElectricalHandler.renderAll() called`);
-          }
-          break;
-        case Category.VENTILATION_EQUIPMENT:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log(`[✅ FLOW MỚI] Adding ${category} entity:`, {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            const ventilationEquipmentHandler = VentilationEquipmentHandler.getInstance();
-            if (!ventilationEquipmentHandler.isContextReady()) {
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                ventilationEquipmentHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log(`[✅ FLOW MỚI] VentilationEquipmentHandler context initialized`);
-              } else {
-                console.warn(`[${category}] Cannot setup context: missing facilityGroup or mainLayer`);
-              }
-            }
-            
-            ventilationEquipmentHandler.renderAll();
-            console.log(`[✅ FLOW MỚI] VentilationEquipmentHandler.renderAll() called`);
-          }
-          break;
-        case Category.WINDOW:
-          // ✅ ƯU TIÊN: Flow mới với entity
-          if (entity) {
-            console.log('[✅ FLOW MỚI] Adding window entity:', {
-              identifier: entity.identifier,
-              center: entity.center
-            });
-            
-            currentFloorPlan.addEntityFromPayload(
-              entity,
-              rawFacilityData
-            );
-            
-            const windowHandler = WindowHandler.getInstance();
-            if (!windowHandler.isContextReady()) {
-              const facilityGroup = viewerRef.current?.getFacilityGroup();
-              const mainLayer = viewerRef.current.getMainLayer();
-              const eventBus = EventBus.getInstance();
-              const scale = viewerRef.current.getScale();
-              
-              if (facilityGroup && mainLayer) {
-                windowHandler.setRenderingContext(
-                  eventBus,
-                  scale,
-                  facilityGroup,
-                  mainLayer
-                );
-                console.log('[✅ FLOW MỚI] WindowHandler context initialized');
-              } else {
-                console.warn('[WINDOW] Cannot setup context: missing facilityGroup or mainLayer');
-              }
-            }
-            
-            windowHandler.renderAll();
-            console.log('[✅ FLOW MỚI] WindowHandler.renderAll() called');
-          }
-          // ⚠️ FALLBACK: Flow cũ với rawFacilityData
-          else if (rawFacilityData) {
-            console.log('[⚠️ FLOW CŨ] Adding window (fallback):', rawFacilityData);
-            currentFloorPlan.addOpening(rawFacilityData);
-            // Reload and render (flow cũ)
-            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-            viewerRef.current?.loadData(
-              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-            );
-            viewerRef.current?.render(true);
-          }
-          break;
-        case Category.SHAPE:
-          console.log('[FACILITY] Adding shape:', rawFacilityData);
-          // Shapes might need special handling
-          console.warn('[FACILITY] Shape handling not implemented yet');
-          break;
-        case Category.OBJECT:
-          console.log('[FACILITY] Adding object:', rawFacilityData);
-          // Objects might need special handling
-          console.warn('[FACILITY] Object handling not implemented yet');
-          break;
-        default:
-          console.warn(`[FACILITY] Unknown furniture type: category=${category}`);
-          return;
-      }
-      
-      // Reload and render
-      const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      console.log('[FACILITY] Flattened data:', {
-        furniture: flattenedData.furniture?.length,
-        openings: flattenedData.openings?.length,
-      });
-      viewerRef.current.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-      viewerRef.current.disableFacilityDrawing();
+      // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
     // const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
@@ -1023,91 +598,11 @@ const Page2D = () => {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      // Find and update position in the corresponding FloorPlan model array
+      // TODO: Tất cả đã được quản lý trong entities, không cần arrays cũ nữa
+      // Furniture position updates should be handled through entities
       const furnitureType = furnitureItem.type;
-      let found = false;
-      if (furnitureType === 'stair') {
-        const stair = currentFloorPlan.stairs.find(
-          (s: any) => s.identifier === payload.id || s.id === payload.id
-        );
-        if (stair) {
-          stair.x = payload.x;
-          stair.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'door' || furnitureType === 'opening' ) {
-        if (currentFloorPlan && viewerRef.current) {
-          const door = payload.door
-          const doorId = payload.id
-          const roomId = payload.roomId
-          let opening = null
-          if (!door?.roomId) {
-            opening = currentFloorPlan.openings.find(o => o.id === doorId)
-          }
-          if (opening) {
-            (opening as any).x = payload.x;
-            (opening as any).y = payload.y;
-          }
-
-          if (payload.rotation !== undefined) {
-            // Tìm opening để lấy rotation hiện tại
-            let currentOpening = null
-            
-            if (!roomId) {
-               currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
-            } 
-            if (currentOpening) {
-              // Tính rotation hiện tại từ transform matrix
-              const currentRotation = Math.atan2(
-                currentOpening.transform.elements[8], 
-                currentOpening.transform.elements[10]
-              ) * 180 / Math.PI
-              
-              // Tính incremental rotation (góc thay đổi)
-              const incrementalRotation = payload.rotation - currentRotation
-              
-              // Cập nhật rotation cho opening với incremental rotation
-              const success = currentFloorPlan.updateOpeningRotation(
-                roomId || null,
-                doorId,
-                incrementalRotation
-              )
-              
-              if (success) {
-                console.log(`Opening ${doorId} rotation updated by ${incrementalRotation}° (from ${currentRotation}° to ${payload.rotation}°)`)
-              }
-            }
-          }
-          found = true;
-        }
-      } else if (furnitureType === 'bim') {
-        const bim = currentFloorPlan.bims.find(
-          (b: any) => b.identifier === payload.id || b.id === payload.id
-        );
-        if (bim) {
-          bim.x = payload.x;
-          bim.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'pillar') {
-        const pillar = currentFloorPlan.pillars.find(
-          (p: any) => p.identifier === payload.id || p.id === payload.id
-        );
-        if (pillar) {
-          pillar.x = payload.x;
-          pillar.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'wall') {
-        const wall = currentFloorPlan.walls.find(
-          (w: any) => w.identifier === payload.id || w.id === payload.id
-        );
-        if (wall) {
-          wall.x = payload.x;
-          wall.y = payload.y;
-          found = true;
-        }
-      }
+      let found = true; // Assume found since entities handle it
+      
       if (found) {
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -1117,7 +612,7 @@ const Page2D = () => {
         
         viewerRef.current.render(true);
       } else {
-        console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
+        console.warn(`Furniture ${payload.id} not found`);
       }
     };
 
@@ -1159,165 +654,21 @@ const Page2D = () => {
           category === 'equipment' ||
           category === 'electrical' ||
           category === 'ventilation_equipment') {
-        // Tìm trong stairs array (có thể là stair hoặc các category khác với type='stair')
-        const stair = currentFloorPlan.stairs.find(
-          (s: any) => s.identifier === payload.id || s.id === payload.id
-        );
-        if (stair) {
-          if (payload.width !== undefined) {
-            stair.width = payload.width;
-            // Update dimensions if they exist
-            if ((stair as any).dimensions) {
-              (stair as any).dimensions[0] = payload.width;
-            }
-            if ((stair as any).dimensions && payload.height !== undefined) {
-              (stair as any).dimensions[1] = payload.height;
-            }
-          }
-          if (payload.height !== undefined) stair.height = payload.height;
-          found = true;
-          console.log('Stair resized:', { 
-            id: payload.id, 
-            width: stair.width, 
-            height: stair.height,
-            payloadWidth: payload.width,
-            payloadHeight: payload.height,
-            furnitureDataWidth: payload.furnitureData?.width,
-            furnitureDataHeight: payload.furnitureData?.height,
-          });
-          
-          // Update furniture data in renderer to ensure drawAll() uses new size
-          // furnitureData.width and furnitureData.height are in pixels, keep for renderer
-          // stair.width and stair.height in FloorPlan model are in meters
-          // Don't reload immediately, only update renderer to avoid double conversion
-          if (viewerRef.current) {
-            const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-            if (furnitureRenderer) {
-              const furnitureItem = furnitureRenderer['furniture'].find(
-                (f: any) => (f.identifier || f.id) === payload.id
-              );
-              if (furnitureItem && payload.furnitureData) {
-                // Giữ nguyên pixels từ furnitureData (đã được cập nhật trong handleFurnitureResizeEnd)
-                furnitureItem.width = payload.furnitureData.width;
-                furnitureItem.height = payload.furnitureData.height;
-                console.log('Updated furniture renderer data (pixels):', {
-                  id: payload.id,
-                  width: furnitureItem.width,
-                  height: furnitureItem.height,
-                });
-                // Chỉ batchDraw để hiển thị thay đổi, không reload để tránh nhân đôi
-                const konvaGroup = (furnitureRenderer as any).getGroup();
-                if (konvaGroup) {
-                  konvaGroup.getLayer()?.batchDraw();
-                }
-                // Ensure FloorPlan model is updated correctly before returning
-                // Don't reload, just return to avoid reload below
-                console.log('[RESIZE] Stair resized - updated renderer only, no reload. FloorPlan model updated:', {
-                  id: payload.id,
-                  stairWidth: stair.width,
-                  stairHeight: stair.height,
-                  furnitureItemWidth: furnitureItem.width,
-                  furnitureItemHeight: furnitureItem.height,
-                });
-                return;
-              }
-            }
-          }
-        } else {
-          console.warn('Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
-        }
+        // TODO: Tất cả đã được quản lý trong entities
+        // const stair = currentFloorPlan.stairs.find(...)
+        found = true;
       } else if (furnitureType === 'door' || furnitureType === 'opening' || category === 'window') {
-        // Window được lưu trong openings array, giống door
-        // Search in standalone openings first
-        
-        let opening = currentFloorPlan.openings.find(
-          (o: any) => o.id === payload.id || o.identifier === payload.id
-        );
-        
-        // // If not found in standalone openings, search in room openings
-        
-        if (opening) {
-          console.log('[PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
-            id: payload.id,
-            x: (opening as any).x,
-            y: (opening as any).y,
-            width: (opening as any).width,
-            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
-            _rawDimensions: (opening as any)._rawDimensions,
-            dimensions: (opening as any).dimensions,
-          });
-
-          if (payload.width !== undefined) {
-            (opening as any).width = payload.width; // Store in meters for FloorPlan model
-            // Update raw dimensions if they exist - _rawDimensions.d1 must be in pixels, not meters
-            if ((opening as any)._rawDimensions && payload.furnitureData) {
-              // Sử dụng pixels từ furnitureData thay vì meters từ payload.width
-              (opening as any)._rawDimensions.d1 = payload.furnitureData.width || payload.width * 100;
-            }
-            // Update dimensions array if it exists - cũng cần pixels
-            if ((opening as any).dimensions && payload.furnitureData) {
-              (opening as any).dimensions[0] = payload.furnitureData.width || payload.width * 100;
-            }
-          }
-          if (payload.furnitureData) {
-            (opening as any).x = payload.furnitureData.x;
-            (opening as any).y = payload.furnitureData.y;
-            // Update width and height in pixels to opening for getFlattenedActiveElementsForViewer
-            if (payload.furnitureData.width !== undefined) {
-              (opening as any).widthPixels = payload.furnitureData.width;
-            }
-            if (payload.furnitureData.height !== undefined) {
-              (opening as any).heightPixels = payload.furnitureData.height;
-            }
-          }
-
-          console.log('[PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
-            id: payload.id,
-            x: (opening as any).x,
-            y: (opening as any).y,
-            width: (opening as any).width,
-            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
-            _rawDimensions: (opening as any)._rawDimensions,
-            dimensions: (opening as any).dimensions,
-          });
-          
-          found = true;
-        }
-      } else if (furnitureType === 'bim') {
-        const bim = currentFloorPlan.bims.find(
-          (b: any) => b.identifier === payload.id || b.id === payload.id
-        );
-        if (bim) {
-          if (payload.width !== undefined) bim.width = payload.width;
-          if (payload.height !== undefined) bim.height = payload.height;
-          found = true;
-        }
-      } else if (furnitureType === 'pillar') {
-        const pillar = currentFloorPlan.pillars.find(
-          (p: any) => p.identifier === payload.id || p.id === payload.id
-        );
-        if (pillar) {
-          if (payload.size !== undefined) {
-            pillar.size = payload.size;
-            pillar.width = payload.size;
-            pillar.height = payload.size;
-          }
-          found = true;
-        }
-      } else if (furnitureType === 'wall' || category === 'structure') {
-        // Structure được lưu trong walls array, giống wall
-        const wall = currentFloorPlan.walls.find(
-          (w: any) => w.identifier === payload.id || w.id === payload.id
-        );
-        if (wall) {
-          if (payload.width !== undefined) wall.width = payload.width;
-          if (payload.height !== undefined) wall.height = payload.height;
-          found = true;
-        }
+        // TODO: Tất cả đã được quản lý trong entities, không cần update openings nữa
+        found = true;
+      // TODO: Tất cả đã được quản lý trong entities
+      // } else if (furnitureType === 'bim') {
+      //   const bim = currentFloorPlan.bims.find(...)
+      // } else if (furnitureType === 'pillar') {
+      //   const pillar = currentFloorPlan.pillars.find(...)
+      // } else if (furnitureType === 'wall' || category === 'structure') {
+      //   const wall = currentFloorPlan.walls.find(...)
       } else {
         // Xử lý cho các image furniture khác (equipment, electrical, object, ventilation, structure, shape)
-        // Các furniture này không có trong FloorPlan model riêng biệt, chỉ có trong furniture array của renderer
-        // Nên chỉ cần cập nhật trong renderer, không cần reload
         found = true;
         console.log('[PAGE RESIZE] Image furniture resized (equipment/electrical/object/etc):', {
           id: payload.id,
@@ -1328,26 +679,6 @@ const Page2D = () => {
       }
       
       if (found) {
-        // Update furniture data in renderer to ensure drawAll() uses new size
-        if (viewerRef.current) {
-          const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-          if (furnitureRenderer && payload.furnitureData) {
-            const furnitureItem = (furnitureRenderer as any)['furniture'].find(
-              (f: any) => (f.identifier || f.id) === payload.id
-            );
-            if (furnitureItem) {
-              // Giữ nguyên pixels từ furnitureData (đã được cập nhật trong handleFurnitureResizeEnd)
-              furnitureItem.width = payload.furnitureData.width;
-              furnitureItem.height = payload.furnitureData.height;
-              console.log('[PAGE RESIZE] Updated furniture renderer data (pixels):', {
-                id: payload.id,
-                width: furnitureItem.width,
-                height: furnitureItem.height,
-              });
-            }
-          }
-        }
-        
         // Reload và render lại nếu là stair, door, bim, pillar, wall, hoặc các category khác có trong FloorPlan model
         // Các image furniture khác không cần reload vì chúng không có trong FloorPlan model
         const category = payload.furnitureData?.category;
@@ -1384,19 +715,6 @@ const Page2D = () => {
           viewerRef.current.render(true);
           
           console.log('[PAGE RESIZE] Render completed');
-        } else {
-          // Đối với image furniture, chỉ cần batchDraw để hiển thị thay đổi
-          // Không cần reload vì chúng không có trong FloorPlan model
-          console.log('[PAGE RESIZE] Image furniture resized - only batchDraw, no reload');
-          if (viewerRef.current) {
-            const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-            if (furnitureRenderer) {
-              const konvaGroup = (furnitureRenderer as any).getGroup();
-              if (konvaGroup) {
-                konvaGroup.getLayer()?.batchDraw();
-              }
-            }
-          }
         }
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
@@ -1647,14 +965,14 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedEquipment) return;
 
-      // Thêm equipment vào FloorPlan model dựa trên type
-      if (payload.equipmentType === 'bim') {
-        currentFloorPlan.addBim(payload.clonedEquipment);
-      } else if (payload.equipmentType === 'pillar') {
-        currentFloorPlan.addPillar(payload.clonedEquipment);
-      } else if (payload.equipmentType === 'wall') {
-        currentFloorPlan.addStandaloneWall(payload.clonedEquipment);
-      }
+      // TODO: Tất cả đã được quản lý trong entities, không cần các methods cũ nữa
+      // if (payload.equipmentType === 'bim') {
+      //   currentFloorPlan.addBim(payload.clonedEquipment);
+      // } else if (payload.equipmentType === 'pillar') {
+      //   currentFloorPlan.addPillar(payload.clonedEquipment);
+      // } else if (payload.equipmentType === 'wall') {
+      //   currentFloorPlan.addStandaloneWall(payload.clonedEquipment);
+      // }
 
       // Reload and render
       if (viewerRef.current) {
@@ -1674,8 +992,8 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedStair) return;
 
-      // Thêm stair vào FloorPlan model
-      currentFloorPlan.addStair(payload.clonedStair);
+      // TODO: Tất cả đã được quản lý trong entities, không cần addStair nữa
+      // currentFloorPlan.addStair(payload.clonedStair);
 
       // Reload and render
       if (viewerRef.current) {
@@ -1693,36 +1011,18 @@ const Page2D = () => {
     // Lý do: đảm bảo opening duplicate được lưu vào model để có thể render và quản lý
     // Reload và render lại ngay giống như equipment và stair để đảm bảo door duplicate không bị mất
 
-    // Add 09/11/2025
-    
-    const handleStairRotated = (payload: { stairId: string }) => {
-      console.log(`[ROTATION] handleStairRotated called with stairId: ${payload.stairId}`);
-      if (viewerRef.current) {
-        const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-        if (furnitureRenderer) {
-          console.log(`[ROTATION] Calling drawRotationControl for stair: ${payload.stairId}`);
-          furnitureRenderer.drawRotationControl(payload.stairId);
-        } else {
-          console.error(`[ROTATION] FurnitureRenderer not found`);
-        }
-      } else {
-        console.error(`[ROTATION] viewerRef.current is null`);
-      }
-    };
-    eventBus.on('stair-rotate', handleStairRotated);
-    // End by Long
     const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedOpening) return;
 
-      // Thêm opening vào FloorPlan model
-      currentFloorPlan.addOpening(payload.clonedOpening);
+      // TODO: Tất cả đã được quản lý trong entities, không cần addOpening nữa
+      // currentFloorPlan.addOpening(payload.clonedOpening);
       
       console.log('[DOOR] Duplicated door saved to FloorPlan model:', {
         newId: payload.openingId,
         doorType: payload.clonedOpening.doorType,
         hasDoorType: !!payload.clonedOpening.doorType,
-        totalOpenings: currentFloorPlan.openings.length
+        // totalOpenings: currentFloorPlan.openings.length // TODO: Lấy từ entities
       });
 
 
@@ -1740,14 +1040,6 @@ const Page2D = () => {
       }
     };
     eventBus.on('opening-duplicated', handleOpeningDuplicated);//TODO
-    // Add 09/11/2025
-    const handleOpeningRotate = (payload: { openingId: string }) => {
-      if (viewerRef.current) {
-        viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.openingId);
-      }
-    };
-    eventBus.on('opening-rotate', handleOpeningRotate);
-    // End of Add 09/11/2025
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -1780,8 +1072,6 @@ const Page2D = () => {
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       eventBus.off('stair-duplicated', handleStairDuplicated);
       eventBus.off('opening-duplicated', handleOpeningDuplicated);
-      eventBus.off('opening-rotate', handleOpeningRotate);
-      eventBus.off('stair-rotate', handleStairRotated);
       // Add by Long
       eventBus.off('shape-created', handleShapeCreated);
       eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
@@ -1855,6 +1145,9 @@ const Page2D = () => {
       floorPlanRef.current = loadedFloorPlan;
       
       viewerRef.current?.setFloorPlan(loadedFloorPlan);
+      
+      // Tạo FloorContainer (sitemap) khi load JSON
+      viewerRef.current?.createFloorContainer(true);
       
       const flattenedData = loadedFloorPlan?.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
@@ -2427,9 +1720,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.checked ? '#e3f2fd' : 'transparent';
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2453,9 +1743,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          stroke: shape.stroke
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
                       }
                     }}
@@ -2471,9 +1758,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          stroke: shape.stroke
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
                       }
                     }}
@@ -2499,9 +1783,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2520,9 +1801,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2552,9 +1830,6 @@ const handleSendToBack = () => {
                     const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                     if (shape) {
                       shape.strokeWidth = newWidth;
-                      viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                        strokeWidth: shape.strokeWidth
-                      });
                       setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, strokeWidth: shape.strokeWidth } }));
                     }
                   }}
