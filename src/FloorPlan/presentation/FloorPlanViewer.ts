@@ -21,7 +21,6 @@ import {
   createDragStructureConfig,
   createPointStructureConfig,
 } from '../../Optiframe/Utils/CreateConfig';
-import { Opening } from '../domain/models/RoomElements';
 // Helpers for placeable unified flow
 import {
   PlaceableDrawingHelper,

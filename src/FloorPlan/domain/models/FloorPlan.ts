@@ -13,7 +13,6 @@ import {
   NewFormatItem,
   MetaData,
 } from '../../types/Data';
-import { Wall } from './RoomElements';
 import { MathUtils} from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
@@ -22,7 +21,6 @@ import { RoomItem, getLocalImageUrl } from '../../../Services';
 
 // Add by Long
 import { ShapeData } from '../../../Optiframe/Types/ShapeTypes';
-import { WallData } from './RoomElements';
 // End add
 // Flow mới: Entities collection
 import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';

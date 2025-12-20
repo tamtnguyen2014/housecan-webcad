@@ -2,7 +2,7 @@
  * Centralized Room Data Types
  * All room-related interfaces and types should be defined here
  */
-import { Wall } from '../domain/models/RoomElements';
+import { WallEntity } from '../../Optiframe/Entity/WallEntity';
 import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
@@ -34,7 +34,7 @@ export interface RoomData extends IBaseData {
   center: Point;
   status?: 'cancelled' | 'active';
   transform: number[];
-  walls: Wall[];
+  walls: WallEntity[];
   zIndex?: number;
   background_color?: string; // Background color from menu JSON
   wall_color?: string; // Wall color from menu JSON

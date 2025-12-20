@@ -1,4 +1,4 @@
-import { Wall } from '../domain/models/RoomElements';
+import { WallEntity } from '../../Optiframe/Entity/WallEntity';
 export interface JsonData {
   version?: string;
   rooms?: any[];
@@ -65,7 +65,7 @@ export interface FlattenedData {
     polygon: { x: number; y: number }[];
     center: { x: number; y: number };
     transform: number[];
-    walls: Wall[];
+    walls: WallEntity[];
     zIndex?: number; // Thêm zIndex để hỗ trợ layering
     areaSquareMeters?: number;
     meta?: MetaData;
