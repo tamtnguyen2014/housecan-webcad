@@ -6,7 +6,6 @@
 import Konva from 'konva';
 import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
-import { WallData } from '../../domain/models/RoomElements';
 import {
   Category,
   getLocalImageUrl,

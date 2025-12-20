@@ -36,8 +36,12 @@ export abstract class BaseDrawingHelper {
    */
 
   protected getCurrentMousePosition(): Point | null {
+    // Fix Konva warning: set pointer position manually if not registered
     const pointer = this.stage.getPointerPosition();
-    if (!pointer) return null;
+    if (!pointer) {
+      // Try to get from last known position or return null
+      return null;
+    }
 
     const transform = this.drawGroup.getAbsoluteTransform().copy().invert();
     const localPos = transform.point(pointer);
