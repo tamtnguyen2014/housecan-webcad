@@ -457,13 +457,9 @@ export class MathUtils {
     transform: THREE.Matrix4
   ): Point2D[] {
     // UPDATE CODE
-    const rotation180 = new THREE.Matrix4();
-    rotation180.makeRotationY(Math.PI);
-    transform.multiply(rotation180);
     
-    transform.elements[12]=-transform.elements[12];
     const transformArray = transform.toArray();
-    // END OF UPDATE CODE
+    // END UPDATE CODE
     return polygon.map((point) => {
       // Apply rotation và translation
       const x =
@@ -598,9 +594,9 @@ export class MathUtils {
     
     // Bước 1: Đảo dấu lại elements 2, 6, 14 (revert đảo dấu khi load) - chỉ cho Room
     if (!skipFlipSign) {
-      revertedTransform.elements[2] = -revertedTransform.elements[2];
-      revertedTransform.elements[6] = -revertedTransform.elements[6];
-      revertedTransform.elements[14] = -revertedTransform.elements[14];
+      const rotation180Inverse = new THREE.Matrix4();
+      rotation180Inverse.makeRotationY(-Math.PI); 
+      revertedTransform.premultiply(rotation180Inverse);
     }
     
     // Bước 2: Revert rotation nếu có
@@ -645,7 +641,7 @@ export class MathUtils {
     const transformedX =
       transformArray[0] * x + transformArray[4] * y + transformArray[12];
 
-    const transformedY = -(
+    const transformedY = (
       transformArray[2] * x +
       transformArray[6] * y +
       transformArray[14]

@@ -1813,41 +1813,41 @@ const Page2D = () => {
     const jsonData = await loadScanData();
     const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
     
-    if (objectDatas) {
-      console.log('objectDatas:', objectDatas);
-      for (const objectData of objectDatas) {
-        const facilityItem: FacilityItem = {
-          ...(objectData as BaseItem),
-          width: (objectData as any).width || 100,
-          height: (objectData as any).height || 100,
-        } as FacilityItem;
+    // if (objectDatas) {
+    //   console.log('objectDatas:', objectDatas);
+    //   for (const objectData of objectDatas) {
+    //     const facilityItem: FacilityItem = {
+    //       ...(objectData as BaseItem),
+    //       width: (objectData as any).width || 100,
+    //       height: (objectData as any).height || 100,
+    //     } as FacilityItem;
         
-        const objectHandler = ObjectHandler.getInstance();
-        const objectEntity = objectHandler.createFromPosition({x: objectData.attributes.x, y: objectData.attributes.y}, facilityItem);
-        objectEntity.identifier = uuidv4();
-        objectEntity.name = objectData.name_ja;
-        if (!objectHandler.isContextReady()) {
-          // Dùng facility group cho stairs - chung với door (fitting)
-          const facilityGroup = viewerRef.current?.getFacilityGroup();
-          const mainLayer = viewerRef.current?.getMainLayer();
-          const eventBus = EventBus.getInstance();
-          const scale = viewerRef.current?.getScale();
+    //     const objectHandler = ObjectHandler.getInstance();
+    //     const objectEntity = objectHandler.createFromPosition({x: objectData.attributes.x, y: objectData.attributes.y}, facilityItem);
+    //     objectEntity.identifier = uuidv4();
+    //     objectEntity.name = objectData.name_ja;
+    //     if (!objectHandler.isContextReady()) {
+    //       // Dùng facility group cho stairs - chung với door (fitting)
+    //       const facilityGroup = viewerRef.current?.getFacilityGroup();
+    //       const mainLayer = viewerRef.current?.getMainLayer();
+    //       const eventBus = EventBus.getInstance();
+    //       const scale = viewerRef.current?.getScale();
           
-          if (facilityGroup && mainLayer) {
-            objectHandler.setRenderingContext(
-              eventBus,
-              scale || 100,
-              facilityGroup,
-              mainLayer
-            );
-          } else {
-            console.warn('[OBJECT] Cannot setup context: missing facilityGroup or mainLayer');
-          }
-        }
-        objectHandler.addEntity(objectEntity);
-        objectHandler.render(objectEntity);
-      }
-    }
+    //       if (facilityGroup && mainLayer) {
+    //         objectHandler.setRenderingContext(
+    //           eventBus,
+    //           scale || 100,
+    //           facilityGroup,
+    //           mainLayer
+    //         );
+    //       } else {
+    //         console.warn('[OBJECT] Cannot setup context: missing facilityGroup or mainLayer');
+    //       }
+    //     }
+    //     objectHandler.addEntity(objectEntity);
+    //     objectHandler.render(objectEntity);
+    //   }
+    // }
 
     if (jsonData) {
       const loadedFloorPlan = FloorPlan.fromJson(jsonData) as FloorPlan;
@@ -1865,7 +1865,7 @@ const Page2D = () => {
   };
   const loadScanData = async () => {
     try {
-      const response = await fetch('/assets/Scan_3/DATA_JSON_FORMAT.json');
+      const response = await fetch('/assets/Scan_2/DATA_JSON_FORMAT.json');
       const data = await response.json();
       return data;
     } catch (error) {
