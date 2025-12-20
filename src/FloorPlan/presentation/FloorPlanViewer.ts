@@ -1389,17 +1389,15 @@ export class FloorPlanViewer {
 
   /**
    * Handle room drawn event
+   * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // console.log('[FLOORPLANVIEWER] handleRoomDrawn:', {
-    //   mode: payload.mode,
-    //   hasRoomEntity: !!payload.roomEntity,
-    //   hasRawRoomData: !!payload.rawRoomData,
-    //   roomEntityIdentifier: payload.roomEntity?.identifier,
-    //   roomEntityName: payload.roomEntity?.name,
-    // });
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
 
-    // Đảm bảo payload có roomEntity hoặc rawRoomData trước khi emit
+    // Validate payload
     if (!payload.roomEntity && !payload.rawRoomData) {
       console.error(
         '[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!'
@@ -1407,7 +1405,76 @@ export class FloorPlanViewer {
       return;
     }
 
-    this.eventBus.emit('room-created', payload);
+    // Add room to floor plan model
+    const result = this.floorPlan.addRoomFromPayload(
+      payload.roomEntity,
+      payload.rawRoomData
+    );
+
+    // Handle based on result
+    if (result.roomEntity) {
+      // Setup RoomHandler context (lazy init - chỉ setup một lần nếu chưa có)
+      const roomHandler = RoomHandler.getInstance();
+      if (!roomHandler.isContextReady()) {
+        const roomsGroup = this.getRoomsGroup();
+        const mainLayer = this.getMainLayer();
+        
+        roomHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          roomsGroup,
+          mainLayer
+        );
+        console.log('[FLOW MỚI] RoomHandler context initialized');
+      }
+      
+      // Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
+      const roomEntities = this.floorPlan.getRoomEntities();
+      const handlerEntities = (roomHandler as any).entities;
+      if (handlerEntities) {
+        // Sync tất cả rooms từ floorPlan vào handler (không chỉ room mới)
+        roomEntities.forEach((roomEntity) => {
+          const existingRoom = handlerEntities.items?.find(
+            (r: any) => r.identifier === roomEntity.identifier
+          );
+          if (!existingRoom) {
+            roomHandler.addEntity(roomEntity);
+            console.log('[FLOW MỚI] Synced room to RoomHandler:', roomEntity.identifier);
+          }
+        });
+      }
+      
+      // Render tất cả room entities (bao gồm cả rooms cũ và mới)
+      roomHandler.renderAll();
+      console.log('[FLOW MỚI] RoomHandler.renderAll() called');
+      
+      // Emit event for React component (with simplified payload)
+      this.eventBus.emit('room-created', {
+        roomEntity: result.roomEntity,
+        roomId: result.roomEntity.identifier,
+        mode: payload.mode,
+      });
+    } 
+    // FALLBACK: Flow cũ với rawRoomData
+    else if (result.room) {
+      console.log('[FLOW CŨ] Room added (fallback), rendering...');
+      
+      // Reload and render (flow cũ)
+      const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
+      this.loadData(
+        flattenedData as Parameters<typeof this.loadData>[0]
+      );
+      this.render(true);
+      
+      // Emit event for React component
+      this.eventBus.emit('room-created', {
+        room: result.room,
+        roomId: result.room.id,
+        mode: payload.mode,
+      });
+    } else {
+      console.error('[ERROR] No roomEntity or room was added');
+    }
   }
 
   /**
