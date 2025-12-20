@@ -1510,11 +1510,15 @@ export class FloorPlanViewer {
       // Render tất cả room entities (bao gồm cả rooms cũ và mới)
       roomHandler.renderAll();
       
+      // Convert roomEntity to JSON format (transform đã được revert trong convertEntityToJson)
+      const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
+      
       // Emit event for React component
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
         mode: payload.mode,
+        roomData: roomData, // Thêm roomData với format JSON (giống room-dragged)
       });
     } else {
       console.error('[ERROR] No roomEntity was added');
@@ -1624,10 +1628,14 @@ export class FloorPlanViewer {
     // Disable facility drawing after creation
     this.disableFacilityDrawing();
 
+    // Convert entity to JSON format (transform đã được revert trong convertEntityToJson)
+    const entityData = TypeUtils.convertEntityToJson(entity);
+
     // Emit event for React component
     this.eventBus.emit('facility-created', {
       category,
       entityId: entity.identifier,
+      entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
     });
   }
 
