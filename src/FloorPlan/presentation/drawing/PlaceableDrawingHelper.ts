@@ -87,6 +87,12 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private setupListeners(): void {
     this.stage.on('mousedown', this.handleMouseDown);
     this.stage.on('mousemove', this.handleMouseMove);
+    // Fix Konva warning: ensure pointer position is registered
+    this.stage.on('mousedown', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      if (e.evt) {
+        this.stage.setPointersPositions(e.evt);
+      }
+    });
   }
 
   private removeListeners(): void {
@@ -96,6 +102,12 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
+    
+    // Fix Konva warning: set pointer position manually if not registered
+    if (e.evt) {
+      this.stage.setPointersPositions(e.evt);
+    }
+    
     const newRotation = this.previewGroup?.rotation() || 0;
     
     this.stopEvent(e);
@@ -133,11 +145,14 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     if (!this.config) return;
 
     const elementData = this.config.createDataCallback(pos, newRotation);
-
-    this.eventBus.emit(this.config.eventName, {
+    
+    const payload = {
       element: elementData,
       elementType: this.config,
-    });
+    };
+    
+    console.log('[FACILITY] PlaceableDrawingHelper emitting event:', this.config.eventName, payload);
+    this.eventBus.emit(this.config.eventName, payload);
   }
 
   private createPreview(): void {
