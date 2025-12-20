@@ -1524,9 +1524,21 @@ export class FloorPlan {
 
   /**
    * Get all room entities from entities collection
+   * @param isScanData - Nếu true: chỉ lấy rooms có isScanData = true, nếu false: chỉ lấy rooms có isScanData = false, nếu undefined: lấy tất cả rooms
    */
-  getRoomEntities(): RoomEntity[] {
-    return (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
+  getRoomEntities(isScanData?: boolean): RoomEntity[] {
+    const allRooms = (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
+    
+    if (isScanData === true) {
+      // Chỉ lấy rooms có isScanData = true
+      return allRooms.filter((room) => room.isScanData === true);
+    } else if (isScanData === false) {
+      // Chỉ lấy rooms có isScanData = false
+      return allRooms.filter((room) => room.isScanData === false);
+    } else {
+      // Không truyền parameter: lấy tất cả rooms
+      return allRooms;
+    }
   }
 
   /**

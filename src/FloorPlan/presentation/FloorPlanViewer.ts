@@ -995,14 +995,14 @@ export class FloorPlanViewer {
     // Add floorContainer vào plan.entities
     this.floorPlan.entities.add(floorContainer);
 
-    // Chỉ add room entities vào floorContainer (sitemap chỉ hiển thị rooms)
-    const roomEntities = this.floorPlan.getRoomEntities();
-    roomEntities.forEach((roomEntity) => {
+    // Chỉ add room entities có isScanData = true vào floorContainer (sitemap chỉ hiển thị scan data rooms)
+    const scanDataRooms = this.floorPlan.getRoomEntities(true);
+    scanDataRooms.forEach((roomEntity) => {
       floorContainer.entities.add(roomEntity);
     });
 
-    // Calculate bounding box và render nếu có rooms
-    if (roomEntities.length > 0) {
+    // Calculate bounding box và render nếu có scan data rooms
+    if (scanDataRooms.length > 0) {
       const success = floorContainer.calculateBoundingBox(true);
       if (success && floorContainerHandler.isContextReady()) {
         floorContainerHandler.render(floorContainer);
