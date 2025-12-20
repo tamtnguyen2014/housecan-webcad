@@ -559,7 +559,6 @@ const Page2D = () => {
           flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         viewerRef.current.render(true);
-        console.log('[FLOW CŨ] RoomRenderer.drawAll() called');
         
         // Select room
         setSelectedRoomId(result.room.id);
@@ -1184,44 +1183,6 @@ const Page2D = () => {
             furnitureDataWidth: payload.furnitureData?.width,
             furnitureDataHeight: payload.furnitureData?.height,
           });
-          
-          // Update furniture data in renderer to ensure drawAll() uses new size
-          // furnitureData.width and furnitureData.height are in pixels, keep for renderer
-          // stair.width and stair.height in FloorPlan model are in meters
-          // Don't reload immediately, only update renderer to avoid double conversion
-          if (viewerRef.current) {
-            const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-            if (furnitureRenderer) {
-              const furnitureItem = furnitureRenderer['furniture'].find(
-                (f: any) => (f.identifier || f.id) === payload.id
-              );
-              if (furnitureItem && payload.furnitureData) {
-                // Giữ nguyên pixels từ furnitureData (đã được cập nhật trong handleFurnitureResizeEnd)
-                furnitureItem.width = payload.furnitureData.width;
-                furnitureItem.height = payload.furnitureData.height;
-                console.log('Updated furniture renderer data (pixels):', {
-                  id: payload.id,
-                  width: furnitureItem.width,
-                  height: furnitureItem.height,
-                });
-                // Chỉ batchDraw để hiển thị thay đổi, không reload để tránh nhân đôi
-                const konvaGroup = (furnitureRenderer as any).getGroup();
-                if (konvaGroup) {
-                  konvaGroup.getLayer()?.batchDraw();
-                }
-                // Ensure FloorPlan model is updated correctly before returning
-                // Don't reload, just return to avoid reload below
-                console.log('[RESIZE] Stair resized - updated renderer only, no reload. FloorPlan model updated:', {
-                  id: payload.id,
-                  stairWidth: stair.width,
-                  stairHeight: stair.height,
-                  furnitureItemWidth: furnitureItem.width,
-                  furnitureItemHeight: furnitureItem.height,
-                });
-                return;
-              }
-            }
-          }
         } else {
           console.warn('Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
         }
@@ -1315,8 +1276,6 @@ const Page2D = () => {
         }
       } else {
         // Xử lý cho các image furniture khác (equipment, electrical, object, ventilation, structure, shape)
-        // Các furniture này không có trong FloorPlan model riêng biệt, chỉ có trong furniture array của renderer
-        // Nên chỉ cần cập nhật trong renderer, không cần reload
         found = true;
         console.log('[PAGE RESIZE] Image furniture resized (equipment/electrical/object/etc):', {
           id: payload.id,
@@ -1327,26 +1286,6 @@ const Page2D = () => {
       }
       
       if (found) {
-        // Update furniture data in renderer to ensure drawAll() uses new size
-        if (viewerRef.current) {
-          const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-          if (furnitureRenderer && payload.furnitureData) {
-            const furnitureItem = (furnitureRenderer as any)['furniture'].find(
-              (f: any) => (f.identifier || f.id) === payload.id
-            );
-            if (furnitureItem) {
-              // Giữ nguyên pixels từ furnitureData (đã được cập nhật trong handleFurnitureResizeEnd)
-              furnitureItem.width = payload.furnitureData.width;
-              furnitureItem.height = payload.furnitureData.height;
-              console.log('[PAGE RESIZE] Updated furniture renderer data (pixels):', {
-                id: payload.id,
-                width: furnitureItem.width,
-                height: furnitureItem.height,
-              });
-            }
-          }
-        }
-        
         // Reload và render lại nếu là stair, door, bim, pillar, wall, hoặc các category khác có trong FloorPlan model
         // Các image furniture khác không cần reload vì chúng không có trong FloorPlan model
         const category = payload.furnitureData?.category;
@@ -1383,19 +1322,6 @@ const Page2D = () => {
           viewerRef.current.render(true);
           
           console.log('[PAGE RESIZE] Render completed');
-        } else {
-          // Đối với image furniture, chỉ cần batchDraw để hiển thị thay đổi
-          // Không cần reload vì chúng không có trong FloorPlan model
-          console.log('[PAGE RESIZE] Image furniture resized - only batchDraw, no reload');
-          if (viewerRef.current) {
-            const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-            if (furnitureRenderer) {
-              const konvaGroup = (furnitureRenderer as any).getGroup();
-              if (konvaGroup) {
-                konvaGroup.getLayer()?.batchDraw();
-              }
-            }
-          }
         }
       } else {
         console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
@@ -1692,24 +1618,6 @@ const Page2D = () => {
     // Lý do: đảm bảo opening duplicate được lưu vào model để có thể render và quản lý
     // Reload và render lại ngay giống như equipment và stair để đảm bảo door duplicate không bị mất
 
-    // Add 09/11/2025
-    
-    const handleStairRotated = (payload: { stairId: string }) => {
-      console.log(`[ROTATION] handleStairRotated called with stairId: ${payload.stairId}`);
-      if (viewerRef.current) {
-        const furnitureRenderer = viewerRef.current.getFurnitureRenderer();
-        if (furnitureRenderer) {
-          console.log(`[ROTATION] Calling drawRotationControl for stair: ${payload.stairId}`);
-          furnitureRenderer.drawRotationControl(payload.stairId);
-        } else {
-          console.error(`[ROTATION] FurnitureRenderer not found`);
-        }
-      } else {
-        console.error(`[ROTATION] viewerRef.current is null`);
-      }
-    };
-    eventBus.on('stair-rotate', handleStairRotated);
-    // End by Long
     const handleOpeningDuplicated = (payload: { openingId: string; clonedOpening: any }) => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedOpening) return;
@@ -1739,14 +1647,6 @@ const Page2D = () => {
       }
     };
     eventBus.on('opening-duplicated', handleOpeningDuplicated);//TODO
-    // Add 09/11/2025
-    const handleOpeningRotate = (payload: { openingId: string }) => {
-      if (viewerRef.current) {
-        viewerRef.current.getFurnitureRenderer()?.drawRotationControl(payload.openingId);
-      }
-    };
-    eventBus.on('opening-rotate', handleOpeningRotate);
-    // End of Add 09/11/2025
     window.addEventListener('click', handleGlobalClick);
     
     return () => {
@@ -1779,8 +1679,6 @@ const Page2D = () => {
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       eventBus.off('stair-duplicated', handleStairDuplicated);
       eventBus.off('opening-duplicated', handleOpeningDuplicated);
-      eventBus.off('opening-rotate', handleOpeningRotate);
-      eventBus.off('stair-rotate', handleStairRotated);
       // Add by Long
       eventBus.off('shape-created', handleShapeCreated);
       eventBus.off('shape-selection-changed', handleShapeSelectionChanged);
@@ -2426,9 +2324,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.checked ? '#e3f2fd' : 'transparent';
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2452,9 +2347,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          stroke: shape.stroke
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
                       }
                     }}
@@ -2470,9 +2362,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.stroke = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          stroke: shape.stroke
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, stroke: shape.stroke } }));
                       }
                     }}
@@ -2498,9 +2387,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2519,9 +2405,6 @@ const handleSendToBack = () => {
                       const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                       if (shape) {
                         shape.fill = e.target.value;
-                        viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                          fill: shape.fill
-                        });
                         setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, fill: shape.fill } }));
                       }
                     }}
@@ -2551,9 +2434,6 @@ const handleSendToBack = () => {
                     const shape = currentFloorPlan.shapes.find(s => s.identifier === shapeCtxMenu.shapeId);
                     if (shape) {
                       shape.strokeWidth = newWidth;
-                      viewerRef.current.getShapeRenderer()?.updateShapeProperties(shapeCtxMenu.shapeId!, {
-                        strokeWidth: shape.strokeWidth
-                      });
                       setShapeCtxMenu(s => ({ ...s, shapeData: { ...s.shapeData, strokeWidth: shape.strokeWidth } }));
                     }
                   }}
