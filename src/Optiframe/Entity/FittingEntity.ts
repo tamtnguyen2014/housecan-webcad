@@ -36,4 +36,7 @@ export class FittingEntity extends FacilityEntity implements IFitting {
   setPosition(position: Point2D): void {
     this.center = position;
   }
+  setRotation(rotation: number): void {
+    this.rotation = rotation;
+  }
 }
