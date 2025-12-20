@@ -233,10 +233,11 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       this.handleShapeClick(shapeData.identifier, e);
     });
 
-    // Drag events
-    shape.on('dragstart', () => this.onShapeDragStart(shapeData.identifier));
-    shape.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
-      this.onShapeDragEnd(shapeData.identifier, e.target as Konva.Shape)
+    // Drag events - attach to group since group is draggable, not shape
+    shapeGroup.on('dragstart', () => this.onShapeDragStart(shapeData.identifier));
+    shapeGroup.on('dragmove', () => this.onShapeDragMove(shapeData.identifier));
+    shapeGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) =>
+      this.onShapeDragEnd(shapeData.identifier, shapeGroup)
     );
 
     // Transform events - for resize/rotate
@@ -326,20 +327,24 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       return;
     }
 
-    // 3. Find selected nodes
+    // 3. Find selected nodes (groups, not shapes, since groups are draggable)
     const selectedNodes = Array.from(this.selectedIds)
       .map((id) => this.konvaGroup!.findOne(`#${id}`))
-      .filter((node): node is Konva.Shape => !!node);
+      .filter((node): node is Konva.Group => node instanceof Konva.Group);
 
     if (selectedNodes.length === 0) return;
 
     // 4. Determine Anchor Logic
-    const node = selectedNodes[0];
+    const group = selectedNodes[0];
+    
+    // Get the shape inside the group to determine type
+    const shape = group.getChildren().find(child => child instanceof Konva.Shape) as Konva.Shape;
+    if (!shape) return;
 
     // Check Types
-    const isText = node instanceof Konva.Text;
+    const isText = shape instanceof Konva.Text;
     const isLineOrArrow =
-      node instanceof Konva.Line || node instanceof Konva.Arrow;
+      shape instanceof Konva.Line || shape instanceof Konva.Arrow;
 
     // Define anchors based on type
     let enabledAnchors: string[] = [];
@@ -445,8 +450,17 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     }
   }
 
-  onShapeDragEnd(shapeId: string, target: Konva.Shape): void {
-    const newPosition = { x: target.x(), y: target.y() };
+  onShapeDragMove(shapeId: string): void {
+    // Force update transformer to follow the dragged group
+    if (this.transformer) {
+      this.transformer.forceUpdate();
+    }
+  }
+
+  onShapeDragEnd(shapeId: string, target: Konva.Group | Konva.Shape): void {
+    // Get position from group (group is draggable, shape has x,y=0 relative to group)
+    const group = target instanceof Konva.Group ? target : target.getParent() as Konva.Group;
+    const newPosition = group ? { x: group.x(), y: group.y() } : { x: target.x(), y: target.y() };
 
     // Update local data
     const entity = this.entities.getByIdentifier(shapeId);
