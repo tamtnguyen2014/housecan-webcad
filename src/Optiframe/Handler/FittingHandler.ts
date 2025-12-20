@@ -66,10 +66,11 @@ export class FittingHandler extends FacilityHandler {
     return fittingEntity;
   }
 
-  createFromPosition(position: Point2D, item: FittingItem): FittingEntity {
+  createFromPosition(position: Point2D, item: FittingItem, newRotation?: number): FittingEntity {
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     fittingEntity.setPosition(position);
+    fittingEntity.setRotation(newRotation || 0) ;
     this.addEntity(fittingEntity);
     return fittingEntity;
   }
@@ -237,12 +238,9 @@ export class FittingHandler extends FacilityHandler {
       const cos = Math.cos(newRotationRad);
       const sin = Math.sin(newRotationRad);
       
-      let rotatedX  =  - rectLocalX * cos + rectLocalY * sin;
-      let rotatedY = rectLocalX * sin + rectLocalY * cos;
-      if(isPreview){
-        rotatedX =  rotatedX;
-        rotatedY =   rotatedY;
-      }
+      const rotatedX  =  - rectLocalX * cos + rectLocalY * sin;
+      const rotatedY = rectLocalX * sin + rectLocalY * cos;
+     
       // Rotate local position với rotation mới
       // const rotatedX = - rectLocalX * cos + rectLocalY * sin;
       // const rotatedY = rectLocalX * sin + rectLocalY * cos;

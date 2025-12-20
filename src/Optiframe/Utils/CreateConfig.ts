@@ -27,7 +27,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
     imagePath: facilityItem.file_url, // Dùng file_url thay vì imagePath
     width: facilityItem.width || defaultWidth,
     height: facilityItem.height || defaultHeight,
-    createDataCallback: (pos: Point2D) => {
+    createDataCallback: (pos: Point2D, newRotation?: number) => {
       // ⚠️ LƯU Ý: pos chỉ có được SAU KHI user click vào canvas
       // Preview shape chỉ di chuyển theo mouse, chưa tạo entity
       // Tạo entity từ position (tự động add vào collection)
@@ -38,7 +38,8 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           let fittingHandler = FittingHandler.getInstance();
           entity = fittingHandler.createFromPosition(
             position2D,
-            facilityItem as FittingItem
+            facilityItem as FittingItem,
+            newRotation
           );
           break;
         case Category.STAIR:

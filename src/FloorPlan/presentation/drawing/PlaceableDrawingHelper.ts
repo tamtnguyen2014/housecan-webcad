@@ -18,7 +18,7 @@ export interface PlaceableConfig {
   size?: number; // For elements like pillar (square)
   previewColor?: string;
   eventName: string;
-  createDataCallback: (pos: Point) => any;
+  createDataCallback: (pos: Point, newRotation?: number | undefined) => any;
   centerPreview?: boolean;
 
   // Factory function để tạo preview group - signature khác nhau cho flexibility
@@ -96,10 +96,12 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
-
+    const newRotation = this.previewGroup?.rotation() || 0;
+    
     this.stopEvent(e);
-    const pos = this.getStagePosition();
-    if (pos) this.placeElement(pos);
+    // const pos = this.getStagePosition();
+    const pos = this.previewGroup?.position() || this.getStagePosition();
+    if (pos) this.placeElement(pos, newRotation);
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
@@ -127,10 +129,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     // Not needed for click-to-place
   };
 
-  private placeElement(pos: Point): void {
+  private placeElement(pos: Point, newRotation: number): void {
     if (!this.config) return;
 
-    const elementData = this.config.createDataCallback(pos);
+    const elementData = this.config.createDataCallback(pos, newRotation);
 
     this.eventBus.emit(this.config.eventName, {
       element: elementData,

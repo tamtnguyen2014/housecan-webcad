@@ -1199,7 +1199,6 @@ export class FloorPlanViewer {
           x: mousePosition.x / context.scale,
           y: -mousePosition.y / context.scale,
         };
-        console.log('MOUSE POSITION', mousePosition);
 
         // Delegate to FittingHandler for snap to wall logic
         fittingHandler.handlePreviewGroupMouseMove(
