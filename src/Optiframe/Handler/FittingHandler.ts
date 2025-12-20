@@ -1,14 +1,15 @@
 // src/Optiframe/Handler/FittingHandler.ts
 import { FacilityHandler } from './FacilityHandler';
-import { FittingEntity, FacilityEntity } from '../Entity';
+import { FittingEntity, FacilityEntity, WindowEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
-import { FittingItem } from '../../Services';
+import { FittingItem, WindowItem } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { RoomEntity } from '../Entity';
+import { Category } from '../../Services';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
@@ -56,17 +57,31 @@ export class FittingHandler extends FacilityHandler {
     return fittingEntity;
   }
 
-  getEntity(identifier: string): FittingEntity | null {
-    return this.entities.getByIdentifier(identifier) as FittingEntity | null;
+  getEntity(identifier: string): FittingEntity | WindowEntity | null {
+    return this.entities.getByIdentifier(identifier) as FittingEntity | WindowEntity | null;
   }
 
-  createFromJson(rawData: any, rotation: number): FittingEntity {
+  createFromJson(rawData: any, rotation: number): FittingEntity | WindowEntity {
+    // Nếu là window, tạo WindowEntity
+    if (rawData.category === Category.WINDOW) {
+      const windowEntity = new WindowEntity();
+      windowEntity.setEntityByItem(rawData);
+      return windowEntity;
+    }
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(rawData);
     return fittingEntity;
   }
 
-  createFromPosition(position: Point2D, item: FittingItem, newRotation?: number): FittingEntity {
+  createFromPosition(position: Point2D, item: FittingItem | WindowItem, newRotation?: number): FittingEntity | WindowEntity {
+    // Nếu là window, tạo WindowEntity
+    if (item.category === Category.WINDOW) {
+      const windowEntity = new WindowEntity();
+      windowEntity.setEntityByItem(item as WindowItem);
+      windowEntity.setPosition(position);
+      this.addEntity(windowEntity);
+      return windowEntity;
+    }
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     fittingEntity.setPosition(position);
@@ -75,7 +90,13 @@ export class FittingHandler extends FacilityHandler {
     return fittingEntity;
   }
   
-  createFromItem(item: FittingItem): FittingEntity {
+  createFromItem(item: FittingItem | WindowItem): FittingEntity | WindowEntity {
+    // Nếu là window, tạo WindowEntity
+    if (item.category === Category.WINDOW) {
+      const windowEntity = new WindowEntity();
+      windowEntity.setEntityByItem(item as WindowItem);
+      return windowEntity;
+    }
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     return fittingEntity;
@@ -693,7 +714,7 @@ export class FittingHandler extends FacilityHandler {
     e: Konva.KonvaEventObject<PointerEvent>,
     facility: FacilityEntity
   ): void {
-    const fittingEntity = facility as FittingEntity;
+    const entity = facility as FittingEntity | WindowEntity;
     e.evt.preventDefault();
     e.cancelBubble = true;
 
@@ -706,37 +727,67 @@ export class FittingHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
-    const fittingData = convertEntityToJson(fittingEntity);
-    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    const entityData = convertEntityToJson(entity);
+    const roomEntity = this.getRoomEntityFromParent(entity);
     
-    this.eventBus?.emit('fitting-context-menu', {
-      fittingId: fittingEntity.identifier || fittingEntity.id,
-      fittingData: fittingData,
-      top: mousePos.y,
-      left: mousePos.x,
-      roomEntity: roomEntity || null,
-    });
+    // Nếu là WindowEntity, emit window events
+    if (entity.category === Category.WINDOW) {
+      this.eventBus?.emit('window-context-menu', {
+        windowId: entity.identifier || entity.id,
+        windowData: entityData,
+        top: mousePos.y,
+        left: mousePos.x,
+        roomEntity: roomEntity || null,
+      });
+    } else {
+      this.eventBus?.emit('fitting-context-menu', {
+        fittingId: entity.identifier || entity.id,
+        fittingData: entityData,
+        top: mousePos.y,
+        left: mousePos.x,
+        roomEntity: roomEntity || null,
+      });
+    }
   }
 
   /**
    * Emit selected event
    */
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
-    const fittingEntity = this.getEntity(identifier);
-    const fittingJson = fittingEntity ? convertEntityToJson(fittingEntity) : facilityData;
-    const roomEntity = fittingEntity ? this.getRoomEntityFromParent(fittingEntity) : null;
+    const entity = this.getEntity(identifier);
+    const entityJson = entity ? convertEntityToJson(entity) : facilityData;
+    const roomEntity = entity ? this.getRoomEntityFromParent(entity) : null;
     
-    this.eventBus?.emit('fitting-selected', {
-      fittingId: identifier,
-      fittingData: fittingJson,
-      roomEntity: roomEntity || null,
-    });
+    // Nếu là WindowEntity, emit window events
+    if (entity && entity.category === Category.WINDOW) {
+      this.eventBus?.emit('window-selected', {
+        windowId: identifier,
+        windowData: entityJson,
+        roomEntity: roomEntity || null,
+      });
+    } else {
+      this.eventBus?.emit('fitting-selected', {
+        fittingId: identifier,
+        fittingData: entityJson,
+        roomEntity: roomEntity || null,
+      });
+    }
   }
 
   /**
    * Emit deselected event
    */
   protected emitDeselectedEvent(identifier: string | null): void {
+    // Kiểm tra entity để xác định loại event
+    if (identifier) {
+      const entity = this.getEntity(identifier);
+      if (entity && entity.category === Category.WINDOW) {
+        this.eventBus?.emit('window-deselected', {
+          windowId: identifier,
+        });
+        return;
+      }
+    }
     this.eventBus?.emit('fitting-deselected', {
       fittingId: identifier,
     });
@@ -753,19 +804,32 @@ export class FittingHandler extends FacilityHandler {
     facility: FacilityEntity,
     roomId: string | null
   ): void {
-    const fittingEntity = facility as FittingEntity;
-    const fittingData = convertEntityToJson(fittingEntity);
-    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    const entity = facility as FittingEntity | WindowEntity;
+    const entityData = convertEntityToJson(entity);
+    const roomEntity = this.getRoomEntityFromParent(entity);
     
-    this.eventBus?.emit('fitting-moved', {
-      id: facilityId,
-      x,
-      y,
-      rotation,
-      fitting: fittingData,
-      roomId: roomId || null,
-      roomEntity: roomEntity || null,
-    });
+    // Nếu là WindowEntity, emit window events
+    if (entity.category === Category.WINDOW) {
+      this.eventBus?.emit('window-moved', {
+        id: facilityId,
+        x,
+        y,
+        rotation,
+        window: entityData,
+        roomId: roomId || null,
+        roomEntity: roomEntity || null,
+      });
+    } else {
+      this.eventBus?.emit('fitting-moved', {
+        id: facilityId,
+        x,
+        y,
+        rotation,
+        fitting: entityData,
+        roomId: roomId || null,
+        roomEntity: roomEntity || null,
+      });
+    }
   }
 
   /**
@@ -783,16 +847,25 @@ export class FittingHandler extends FacilityHandler {
    * Emit resized event
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
-    const fittingEntity = facility as FittingEntity;
-    const fittingData = convertEntityToJson(fittingEntity);
-    const width = (fittingEntity as any).width || 200;
-    const roomEntity = this.getRoomEntityFromParent(fittingEntity);
+    const entity = facility as FittingEntity | WindowEntity;
+    const entityData = convertEntityToJson(entity);
+    const width = (entity as any).width || 200;
+    const roomEntity = this.getRoomEntityFromParent(entity);
     
-    this.eventBus?.emit('fitting-resized', {
-      id: facilityId,
-      width,
-      fitting: fittingData,
-      roomEntity: roomEntity || null,
-    });
+    // Nếu là WindowEntity, emit window events
+    if (entity.category === Category.WINDOW) {
+      this.eventBus?.emit('window-resized', {
+        id: facilityId,
+        window: entityData,
+        roomEntity: roomEntity || null,
+      });
+    } else {
+      this.eventBus?.emit('fitting-resized', {
+        id: facilityId,
+        width,
+        fitting: entityData,
+        roomEntity: roomEntity || null,
+      });
+    }
   }
 }

@@ -32,7 +32,6 @@ import {
   FittingHandler,
   StairHandler,
   EquipmentHandler,
-  WindowHandler,
   VentilationEquipmentHandler,
   ElectricalHandler,
   ObjectHandler,
@@ -78,7 +77,6 @@ export class FloorPlan {
     const fittingHandler = FittingHandler.getInstance();
     const stairHandler = StairHandler.getInstance();
     const equipmentHandler = EquipmentHandler.getInstance();
-    const windowHandler = WindowHandler.getInstance();
     const ventilationEquipmentHandler =
       VentilationEquipmentHandler.getInstance();
     const electricalHandler = ElectricalHandler.getInstance();
@@ -223,9 +221,8 @@ export class FloorPlan {
       case Category.FITTING:
       case Category.DOOR:
       case Category.OPENING:
-        return FittingHandler.getInstance();
       case Category.WINDOW:
-        return WindowHandler.getInstance();
+        return FittingHandler.getInstance();
       case Category.STAIR:
         return StairHandler.getInstance();
       case Category.EQUIPMENT:

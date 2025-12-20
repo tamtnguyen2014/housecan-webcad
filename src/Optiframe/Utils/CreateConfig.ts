@@ -4,7 +4,6 @@ import {
   EquipmentHandler,
   ElectricalHandler,
   VentilationEquipmentHandler,
-  WindowHandler,
 } from '../../Optiframe/Handler';
 import { convertToWallData,convertToPillarData,convertToPillarDataFromPoint } from './DrawingUtils';
 import { Category, FacilityItem, FittingItem, StairItem, EquipmentItem, ElectricalItem, WindowItem, VentilationItem } from '../../Services';
@@ -72,7 +71,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           );
           break;
         case Category.WINDOW:
-          const windowHandler = WindowHandler.getInstance();
+          let windowHandler = FittingHandler.getInstance();
           entity = windowHandler.createFromPosition(
             position2D,
             facilityItem as WindowItem

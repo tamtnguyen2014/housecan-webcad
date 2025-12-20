@@ -13,5 +13,4 @@ export { ObjectHandler } from './ObjectHandler';
 export { EquipmentHandler } from './EquipmentHandler';
 export { ElectricalHandler } from './ElectricalHandler';
 export { VentilationEquipmentHandler } from './VentilationEquipmentHandler';
-export { WindowHandler } from './WindowHandler';
 export { StructureHandler } from './StructureHandler';
