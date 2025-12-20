@@ -166,16 +166,20 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * @param polygon - Array of Point2D
    */
   setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform:THREE.Matrix4, newTransform:THREE.Matrix4 ): void {
-    // console.log(`[RoomEntity.setPolygon] START - Room: ${this.identifier || this.name}`, {
-    //   polygonPoints: polygon.length,
-    //   isScanData: this.isScanData,
-    //   preserveTransform
-    // });
-
     const oldPolygon = MathUtils.applyTransform(
       this.polygon,
       oldTransform
     );
+    
+    console.log(`[RoomEntity.setPolygon] onChange - Room: ${this.identifier || this.name}`, {
+      roomId: this.identifier,
+      oldPolygonPoints: oldPolygon?.length || 0,
+      newPolygonPoints: polygon.length,
+      isScanData: this.isScanData,
+      preserveTransform,
+      oldArea: this.areaSquareMeters?.toFixed(2),
+    });
+
     this.polygon = polygon;
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
@@ -194,9 +198,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
     
     // Cập nhật các dữ liệu tính toán sau khi set polygon và walls
-    // console.log(`[RoomEntity.setPolygon] Calling updateCalculatedData - Room: ${this.identifier || this.name}`);
     this.updateCalculatedData();
-    // console.log(`[RoomEntity.setPolygon] END - Room: ${this.identifier || this.name}`);
   }
   private mapWallsToPolygonEdges(
     polygonPoints: Point2D[], 
@@ -694,9 +696,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     konvaRects.forEach((konvaRect) => {
       this.group?.add(konvaRect);
     });
-    console.log(`[RoomEntity.drawWalls] room walls: ${this.group}`);
-    console.log(`[RoomEntity.drawWalls] room walls: ${this.group?.children}`);
-    console.log(`[RoomEntity.drawWalls] room walls: ${this.wallEntities}`);
   }
 
   /**

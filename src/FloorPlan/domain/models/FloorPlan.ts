@@ -979,7 +979,7 @@ export class FloorPlan {
       furniture: [], // Furniture from floor plan (stairs, etc.)
       rooms: [], // To pass room polygons to the new RoomRenderer
     };
-    
+
     return flattenedData;
   }
   public bringtofont(roomId: string): boolean {
