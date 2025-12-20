@@ -966,6 +966,53 @@ export class FloorPlanViewer {
   }
 
   /**
+   * Quyết định và tạo FloorContainer (sitemap) nếu cần
+   * @param shouldCreate - Flag để quyết định có tạo FloorContainer không (mặc định: false)
+   * 
+   * Sử dụng: 
+   * - Tầng 1: viewer.createFloorContainerIfNeeded(true) - có sitemap
+   * - Tầng 2, 3: viewer.createFloorContainerIfNeeded(false) - không có sitemap
+   */
+  public createFloorContainer(shouldCreate: boolean = false): void {
+    if (!shouldCreate || !this.floorPlan) {
+      return;
+    }
+
+    // Kiểm tra xem đã có FloorContainer chưa
+    const existingFloorContainer = this.floorPlan.entities.getByCategory(
+      Category.FLOOR_CONTAINER
+    ) as FloorContainerEntity[];
+
+    if (existingFloorContainer && existingFloorContainer.length > 0) {
+      console.log('[FloorPlanViewer] FloorContainer already exists');
+      return;
+    }
+
+    // Tạo FloorContainer mới
+    const floorContainerHandler = FloorContainerHandler.getInstance();
+    const floorContainer = floorContainerHandler.createEntity();
+
+    // Add floorContainer vào plan.entities
+    this.floorPlan.entities.add(floorContainer);
+
+    // Chỉ add room entities vào floorContainer (sitemap chỉ hiển thị rooms)
+    const roomEntities = this.floorPlan.getRoomEntities();
+    roomEntities.forEach((roomEntity) => {
+      floorContainer.entities.add(roomEntity);
+    });
+
+    // Calculate bounding box và render nếu có rooms
+    if (roomEntities.length > 0) {
+      const success = floorContainer.calculateBoundingBox(true);
+      if (success && floorContainerHandler.isContextReady()) {
+        floorContainerHandler.render(floorContainer);
+      }
+    }
+
+    console.log('[FloorPlanViewer] FloorContainer (sitemap) created and initialized');
+  }
+
+  /**
    * Enable room drawing mode
    */
   public enableRoomDrawing(

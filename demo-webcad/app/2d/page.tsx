@@ -1331,6 +1331,9 @@ const Page2D = () => {
       
       viewerRef.current?.setFloorPlan(loadedFloorPlan);
       
+      // Tạo FloorContainer (sitemap) khi load JSON
+      viewerRef.current?.createFloorContainer(true);
+      
       const flattenedData = loadedFloorPlan?.getFlattenedActiveElementsForViewer();
       viewerRef.current?.loadData(
         flattenedData as Parameters<typeof viewerRef.current.loadData>[0]

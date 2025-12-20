@@ -88,12 +88,8 @@ export class FloorPlan {
   static fromJson(items: NewFormatItem[]): FloorPlan {
     const plan = new FloorPlan();
 
-    // [BƯỚC 1] Tạo FloorContainerEntity trước khi load rooms
-    const floorContainerHandler = FloorContainerHandler.getInstance();
-    const floorContainer = floorContainerHandler.createEntity();
-
-    // Add floorContainer vào plan.entities
-    plan.entities.add(floorContainer);
+    // FloorContainer sẽ được tạo riêng khi cần (không tạo mặc định)
+    // Sử dụng FloorPlanViewer.createFloorContainerIfNeeded() để tạo khi cần
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
@@ -116,7 +112,7 @@ export class FloorPlan {
             roomEntity.setEntityByItem(item);
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
-            floorContainer.entities.add(roomEntity);
+            // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
             break;
           default:
             const roomId = item.project_room_id?.toString();
@@ -140,40 +136,28 @@ export class FloorPlan {
         roomEntity.addItems(items);
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
-          floorContainer.entities.add(entity);
+          // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
         });
       }
     });
 
     // Process standalone items (items without project_room_id)
     standaloneItems.forEach((item) => {
-      plan.processStandaloneItem(item, floorContainer, plan);
+      plan.processStandaloneItem(item, plan);
     });
 
-    const roomEntities = floorContainer.entities.getByCategory(
-      Category.ROOM
-    ) as RoomEntity[];
-    const hasRooms = roomEntities && roomEntities.length > 0;
-
-    if (hasRooms) {
-      const success = floorContainer.calculateBoundingBox(true);
-      if (success) {
-        if (floorContainerHandler.isContextReady()) {
-          floorContainerHandler.render(floorContainer);
-        }
-      }
-    }
+    // FloorContainer sẽ được tạo riêng khi cần thông qua FloorPlanViewer.createFloorContainerIfNeeded()
 
     return plan;
   }
 
   /**
    * Process standalone item (item without project_room_id)
-   * Create appropriate entity based on item_type and add to FloorContainer
+   * Create appropriate entity based on item_type
+   * Note: FloorContainer sẽ được tạo riêng khi cần, không add vào đây
    */
   private processStandaloneItem(
     item: NewFormatItem,
-    floorContainer: FloorContainerEntity,
     floorPlan: FloorPlan
   ): void {
     if (!item.annotation || !item.annotation.item_type) {
@@ -240,7 +224,7 @@ export class FloorPlan {
 
     if (entity) {
       floorPlan.entities.add(entity);
-      floorContainer.entities.add(entity);
+      // FloorContainer chỉ chứa room entities, không add các entities khác vào đây
 
       // Add to appropriate handler
       const handler = this.getHandlerForCategory(itemType);
