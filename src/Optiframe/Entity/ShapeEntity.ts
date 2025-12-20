@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import { BaseEntity } from './BaseEntity';
-import { ShapeData, ShapeType, MetaData } from '../Types';
+import { ShapeData, ShapeType, MetaData, RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData, TextData, FreeDrawData } from '../Types';
 import {
   createRectangle,
   createCircle,
@@ -56,31 +56,31 @@ export class ShapeEntity extends BaseEntity {
     switch (this.shapeData.type) {
       case ShapeType.RECT_STROKE:
       case ShapeType.RECT_FILL:
-        return createRectangle(this.shapeData as any);
+        return createRectangle(this.shapeData as RectangleData, scale);
 
       case ShapeType.CIRCLE_STROKE:
       case ShapeType.CIRCLE_FILL:
-        return createCircle(this.shapeData as any);
+        return createCircle(this.shapeData as CircleData, scale);
 
       case ShapeType.OVAL_STROKE:
       case ShapeType.OVAL_FILL:
-        return createOval(this.shapeData as any);
+        return createOval(this.shapeData as OvalData, scale);
 
       case ShapeType.TRIANGLE_STROKE:
       case ShapeType.TRIANGLE_FILL:
-        return createTriangle(this.shapeData as any);
+        return createTriangle(this.shapeData as TriangleData, scale);
 
       case ShapeType.LINE:
-        return createLine(this.shapeData as any);
+        return createLine(this.shapeData as LineData, scale);
 
       case ShapeType.ARROW:
-        return createArrow(this.shapeData as any);
+        return createArrow(this.shapeData as ArrowData, scale);
 
       case ShapeType.TEXT:
-        return createText(this.shapeData as any);
+        return createText(this.shapeData as TextData, scale);
 
       case ShapeType.FREE_DRAW:
-        return createFreeDraw(this.shapeData as any);
+        return createFreeDraw(this.shapeData as FreeDrawData, scale);
 
       default:
         console.error(`Unknown shape type: ${(this.shapeData as any).type}`);

@@ -23,7 +23,7 @@ import { Category } from '../../../Services/DataTypes/Category';
 import { RoomItem, getLocalImageUrl } from '../../../Services';
 
 // Add by Long
-import { ShapeData } from '../../types/ShapeData';
+import { ShapeData } from '../../../Optiframe/Types/ShapeTypes';
 import { WallData } from './RoomElements';
 // End add
 // Flow mới: Entities collection

@@ -7,7 +7,7 @@ import { StructureType, FacilityType } from "../../FloorPlan/types/FacilityType"
 import { BaseEntity, RoomEntity, WallEntity, WindowEntity, FittingEntity, StairEntity, EquipmentEntity, StructureEntity } from "../Entity";
 import { NewFormatItem, AnnotationData } from "../../FloorPlan/types/Data";
 import * as THREE from 'three';
-import { BaseShapeData, ShapeData, ShapeType } from "../../FloorPlan/types/ShapeData";
+import { ShapeData, ShapeType } from "../Types/ShapeTypes";
 import { IEntity } from "../Interfaces";
 import { MathUtils } from "./MathUtils";
 
@@ -588,25 +588,27 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
     };
     
     // 5. Build NewFormatItem
+    // Access metaData from IMetaData format: meta.metaData
+    const metaData = shapeData.meta?.metaData;
     const newFormatItem: NewFormatItem = {
         id: shapeData.id,
-        created_at: shapeData.meta?.created_at || new Date().toISOString(),
-        updated_at: shapeData.meta?.updated_at || new Date().toISOString(),
-        created_by: shapeData.meta?.created_by || null,
-        updated_by: shapeData.meta?.updated_by || null,
-        deleted_at: shapeData.meta?.deleted_at || null,
-        client_id: shapeData.meta?.client_id || 0,
-        project_room_id: shapeData.meta?.project_room_id || null,
-        project_drawing2ds_id: shapeData.meta?.project_drawing2ds_id || null,
-        type: shapeData.meta?.type || 'existing',
-        category_spec_master_id: shapeData.meta?.category_spec_master_id || null,
-        element_master_id: shapeData.meta?.element_master_id || null,
-        specs_id: shapeData.meta?.specs_id || null,
-        room_specs_id: shapeData.meta?.room_specs_id || null,
-        object_type: shapeData.meta?.object_type || 'shape',
-        project: shapeData.meta?.project || 0,
-        location: shapeData.meta?.location || 0,
-        spec_master_id: null,
+        created_at: metaData?.created_at || new Date().toISOString(),
+        updated_at: metaData?.updated_at || new Date().toISOString(),
+        created_by: metaData?.created_by || null,
+        updated_by: metaData?.updated_by || null,
+        deleted_at: metaData?.deleted_at || null,
+        client_id: metaData?.client_id || 0,
+        project_room_id: metaData?.project_room_id || null,
+        project_drawing2ds_id: metaData?.project_drawing2ds_id || null,
+        type: metaData?.type || 'existing',
+        category_spec_master_id: metaData?.category_spec_master_id || null,
+        element_master_id: metaData?.element_master_id || null,
+        specs_id: metaData?.specs_id || null,
+        room_specs_id: metaData?.room_specs_id || null,
+        object_type: metaData?.object_type || 'shape',
+        project: metaData?.project || 0,
+        location: metaData?.location || 0,
+        spec_master_id: metaData?.spec_master_id || null,
         annotation: annotationData,
     };
     

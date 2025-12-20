@@ -45,27 +45,13 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   // Abstract method implementations
   // ============================================================================
 
-  createEntity(item?: any): ShapeEntity {
-    // Create a basic rectangle shape
-    const shapeData: ShapeData = {
-      id: this.getShapeID(ShapeType.RECT_STROKE),
-      identifier: `rect_${this.getShapeID(ShapeType.RECT_STROKE)}`,
-      type: ShapeType.RECT_STROKE,
-      x: 100,
-      y: 100,
-      width: 100,
-      height: 100,
-      stroke: '#1976d2',
-      strokeWidth: 2,
-      fill: 'transparent',
-      draggable: true,
-      rotation: 0,
-      scaleX: 1,
-      scaleY: -1,
-      meta: initMetaData(this.getShapeID(ShapeType.RECT_STROKE)) as any
-    } as ShapeData;
-
-    return new ShapeEntity(shapeData);
+  createEntity(shapeData?: ShapeData): ShapeEntity {
+    if (!shapeData) {
+      throw new Error('Shape data is required');
+    }
+    let entity = new ShapeEntity(shapeData);
+    this.addEntity(entity);
+    return entity;
   }
 
   createFromItem(item: BaseItem): ShapeEntity {
@@ -97,7 +83,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       rotation: 0,
       scaleX: 1,
       scaleY: -1,
-      meta: initMetaData(id) as any
+      meta: initMetaData(id)
     } as ShapeData;
   }
 
@@ -196,7 +182,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
 
     return {
       ...baseData,
-      meta: initMetaData(id) as any
+      meta: initMetaData(id)
     } as ShapeData;
   }
 

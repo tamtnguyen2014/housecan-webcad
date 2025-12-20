@@ -71,8 +71,9 @@ import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntit
 // Add by Long
 import { ShapeRenderer } from './renderers/ShapeRenderer';
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
-import { ShapeData, ShapeType } from '../types/ShapeData';
+import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
+import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -626,26 +627,37 @@ export class FloorPlanViewer {
         structureHandler.renderAll();
       }
 
+      const shapeHandler = ShapeHandler.getInstance();
+      if (this.mainLayer && this.groups.shapes) {
+        shapeHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.shapes,
+          this.mainLayer
+        );
+      }      
+      shapeHandler.renderAll();
+
       this.floorContainerHandler.renderAll();
     }
 
     // Add by Long
-    if (!this.shapeRenderer) {
-      this.shapeRenderer = new ShapeRenderer(
-        this.floorPlan?.shapes || [],
-        this.groups.shapes,
-        this.eventBus,
-        this.scale
-      );
-    }
-    // End add
+    // if (!this.shapeRenderer) {
+    //   this.shapeRenderer = new ShapeRenderer(
+    //     this.floorPlan?.shapes || [],
+    //     this.groups.shapes,
+    //     this.eventBus,
+    //     this.scale
+    //   );
+    // }
+    // // End add
 
-    if (this.floorPlan?.shapes) {
-      this.shapeRenderer.updateData(this.floorPlan.shapes);
-    }
+    // if (this.floorPlan?.shapes) {
+    //   this.shapeRenderer.updateData(this.floorPlan.shapes);
+    // }
 
-    // Draw shapes
-    this.shapeRenderer.drawAll();
+    // // Draw shapes
+    // this.shapeRenderer.drawAll();
 
     if (!isUpdate) {
       this.fitToScreen();
@@ -1518,9 +1530,11 @@ export class FloorPlanViewer {
       // Disable shape drawing và restore các settings
       this.shapeHelper?.disable();
 
-      if (this.shapeRenderer) {
-        this.shapeRenderer.setShapesListening(true);
-      }
+      ///// need to modify
+      // if (this.shapeRenderer) {
+      //   this.shapeRenderer.setShapesListening(true);
+      // }
+      ShapeHandler.getInstance().setShapesListening(true);
 
       // Re-enable stage dragging
       if (this.stage) {
@@ -1549,12 +1563,12 @@ export class FloorPlanViewer {
         this.scale
       );
     }
-
+    ///// need to modify
     // Disable listening cho shapes khi đang ở chế độ vẽ
-    if (this.shapeRenderer) {
-      this.shapeRenderer.setShapesListening(false);
-    }
-
+    // if (this.shapeRenderer) {
+    //   this.shapeRenderer.setShapesListening(false);
+    // }
+    ShapeHandler.getInstance().setShapesListening(false);
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
       this.eventBus.on('shape-drawn', (payload: any) => {
@@ -1590,6 +1604,9 @@ export class FloorPlanViewer {
     }
     this.floorPlan.shapes.push(shapeData);
 
+    // Create entity directly (no conversion needed anymore)
+    ShapeHandler.getInstance().createEntity(shapeData);
+   
     // Emit event for React component
     this.eventBus.emit('shape-created', {
       shapeData: convertShapeDataToJson(shapeData),
@@ -1600,10 +1617,12 @@ export class FloorPlanViewer {
     this.render(true);
 
     // Hoặc chỉ update shape renderer thay vì render toàn bộ
-    if (this.shapeRenderer) {
-      this.shapeRenderer.updateData(this.floorPlan.shapes);
-      this.shapeRenderer.drawAll();
-    }
+    // if (this.shapeRenderer) {
+    //   this.shapeRenderer.updateData(this.floorPlan.shapes);
+    //   this.shapeRenderer.drawAll();
+    // }
+    // ShapeHandler.getInstance().updateData(this.floorPlan.shapes);
+    // ShapeHandler.getInstance().renderAll();
   }
 
   /**
@@ -2447,6 +2466,7 @@ export class FloorPlanViewer {
   public getStage() {
     return this.stage;
   }
+
 }
 
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components

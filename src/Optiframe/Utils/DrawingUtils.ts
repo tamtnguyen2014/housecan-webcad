@@ -9,6 +9,7 @@ import { Point } from '../../FloorPlan/types';
 import { Category, getLocalImageUrl, StructureKey, FittingKey, ShapeType, WindowKey, VentilationEquipmentKey, StairKey, EquipmentKey, ElectricalKey, RoomKey, ObjectType } from '../../Services';
 import { Point2D } from './MathUtils';
 import * as THREE from 'three';
+import { IMetaData } from '../Properties/IMetaData';
 
 // ========= SVG PARSING TYPES =========
 
@@ -577,132 +578,213 @@ import { RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData,
 
 /**
  * Create rectangle shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createRectangle(data: RectangleData): Konva.Rect {
-  return new Konva.Rect({
-    x: data.x,
-    y: data.y,
-    width: data.width,
-    height: data.height,
+export function createRectangle(data: RectangleData, scale: number = 1): Konva.Rect {
+  const rect = new Konva.Rect({
+    x: data.x / scale,
+    y: data.y / scale,
+    width: data.width / scale,
+    height: data.height / scale,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
-    cornerRadius: data.cornerRadius || 0,
+    strokeWidth: (data.strokeWidth || 2) / scale,
+    cornerRadius: (data.cornerRadius || 0) / scale,
   });
+  
+  // Apply shape-specific scale and rotation if present (these are additional transforms)
+  if (data.scaleX !== undefined) rect.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) rect.scaleY(data.scaleY);
+  if (data.rotation !== undefined) rect.rotation(data.rotation);
+  
+  return rect;
 }
 
 /**
  * Create circle shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createCircle(data: CircleData): Konva.Circle {
-  return new Konva.Circle({
-    x: data.x,
-    y: data.y,
-    radius: data.radius,
+export function createCircle(data: CircleData, scale: number = 1): Konva.Circle {
+  const circle = new Konva.Circle({
+    x: data.x / scale,
+    y: data.y / scale,
+    radius: data.radius / scale,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) circle.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) circle.scaleY(data.scaleY);
+  if (data.rotation !== undefined) circle.rotation(data.rotation);
+  
+  return circle;
 }
 
 /**
  * Create oval shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createOval(data: OvalData): Konva.Ellipse {
-  return new Konva.Ellipse({
-    x: data.x,
-    y: data.y,
-    radiusX: data.radiusX,
-    radiusY: data.radiusY,
+export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
+  const ellipse = new Konva.Ellipse({
+    x: data.x / scale,
+    y: data.y / scale,
+    radiusX: data.radiusX / scale,
+    radiusY: data.radiusY / scale,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) ellipse.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) ellipse.scaleY(data.scaleY);
+  if (data.rotation !== undefined) ellipse.rotation(data.rotation);
+  
+  return ellipse;
 }
 
 /**
  * Create triangle shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createTriangle(data: TriangleData): Konva.Line {
-  return new Konva.Line({
-    x: data.x || 0,
-    y: data.y || 0,
-    points: data.points,
+export function createTriangle(data: TriangleData, scale: number = 1): Konva.Line {
+  // Convert points from world coordinates to local coordinates
+  const localPoints = data.points.map((point) => point / scale);
+  
+  const line = new Konva.Line({
+    x: (data.x || 0) / scale,
+    y: (data.y || 0) / scale,
+    points: localPoints,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
     fill: data.fill || 'transparent',
     closed: true, // Make it a shape, not just a line
     lineJoin: 'round',
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
+  if (data.rotation !== undefined) line.rotation(data.rotation);
+  
+  return line;
 }
 
 /**
  * Create line shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createLine(data: LineData): Konva.Line {
-  return new Konva.Line({
-    x: data.x || 0,
-    y: data.y || 0,
-    points: data.points,
+export function createLine(data: LineData, scale: number = 1): Konva.Line {
+  // Convert points from world coordinates to local coordinates
+  const localPoints = data.points.map((point) => point / scale);
+  
+  const line = new Konva.Line({
+    x: (data.x || 0) / scale,
+    y: (data.y || 0) / scale,
+    points: localPoints,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
     lineCap: 'round',
     lineJoin: 'round',
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
+  if (data.rotation !== undefined) line.rotation(data.rotation);
+  
+  return line;
 }
 
 /**
  * Create arrow shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createArrow(data: ArrowData): Konva.Arrow {
-  return new Konva.Arrow({
-    x: data.x || 0,
-    y: data.y || 0,
-    points: data.points,
+export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
+  // Convert points from world coordinates to local coordinates
+  const localPoints = data.points.map((point) => point / scale);
+  
+  const arrow = new Konva.Arrow({
+    x: (data.x || 0) / scale,
+    y: (data.y || 0) / scale,
+    points: localPoints,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
     fill: data.stroke || '#1976d2',
-    pointerLength: data.pointerLength || 20,
-    pointerWidth: data.pointerWidth || 20,
+    pointerLength: (data.pointerLength || 20) / scale,
+    pointerWidth: (data.pointerWidth || 20) / scale,
     lineCap: 'round',
     lineJoin: 'round',
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) arrow.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) arrow.scaleY(data.scaleY);
+  if (data.rotation !== undefined) arrow.rotation(data.rotation);
+  
+  return arrow;
 }
 
 /**
  * Create text shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createText(data: TextData): Konva.Text {
-  return new Konva.Text({
-    x: data.x,
-    y: data.y,
-    text: data.text,
-    fontSize: data.fontSize,
+export function createText(data: TextData, scale: number = 1): Konva.Text {
+  const text = new Konva.Text({
+    x: data.x / scale,
+    y: data.y / scale,
+    text: data.text || 'TextBox',
+    fontSize: data.fontSize / scale,
     fontFamily: data.fontFamily,
     fontStyle: data.fontStyle,
     align: data.align,
-    draggable: true,
-    width: data.width,
-    //height: data.height,
-    scaleX: data.scaleX,
-    scaleY: data.scaleY,
+    width: data.width / scale,
+    // Apply shape-specific scale (these are additional transforms for text rendering)
+    scaleX: data.scaleX !== undefined ? data.scaleX : 1,
+    scaleY: data.scaleY !== undefined ? data.scaleY : 1,
   });
+  
+  // Apply rotation if present
+  if (data.rotation !== undefined) text.rotation(data.rotation);
+  
+  return text;
 }
 
 /**
  * Create free draw shape
+ * @param data - Shape data in world coordinates (meters)
+ * @param scale - Scale factor to convert from world to local coordinates (default: 1)
  */
-export function createFreeDraw(data: FreeDrawData): Konva.Line {
-  return new Konva.Line({
-    x: data.x || 0,
-    y: data.y || 0,
-    points: data.points,
+export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Line {
+  // Convert points from world coordinates to local coordinates
+  const localPoints = data.points.map((point) => point / scale);
+  
+  const line = new Konva.Line({
+    x: (data.x || 0) / scale,
+    y: (data.y || 0) / scale,
+    points: localPoints,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: data.strokeWidth || 2,
+    strokeWidth: (data.strokeWidth || 2) / scale,
     lineCap: 'round',
     lineJoin: 'round',
     tension: 0.5, // Smooth the line
   });
+  
+  // Apply shape-specific scale and rotation if present
+  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
+  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
+  if (data.rotation !== undefined) line.rotation(data.rotation);
+  
+  return line;
 }
 
 /**
@@ -848,45 +930,30 @@ function getCurrentTimestampWithOffset(): string {
 /**
  * Initialize metadata with current timestamp
  */
-export function initMetaData(id: number): {
-  id: number;
-  created_at: string;
-  updated_at: string;
-  created_by: number | null;
-  updated_by: number | null;
-  deleted_at: string | null;
-  client_id: number;
-  project_room_id: number | null;
-  project_drawing2ds_id: number | null;
-  type: string;
-  category_spec_master_id: number | null;
-  element_master_id: number | null;
-  specs_id: number | null;
-  room_specs_id: number | null;
-  object_type: string | null;
-  project: number;
-  location: number;
-} {
+export function initMetaData(id: number): IMetaData {
   const currentTime = getCurrentTimestampWithOffset();
 
   return {
-    id: id,
-    created_at: currentTime,
-    updated_at: currentTime,
-    created_by: null,
-    updated_by: null,
-    deleted_at: null,
-    client_id: 2,
-    project_room_id: 40,
-    project_drawing2ds_id: null,
-    type: 'existing',
-    category_spec_master_id: null,
-    element_master_id: null,
-    specs_id: null,
-    room_specs_id: null,
-    object_type: null,
-    project: 8,
-    location: 64,
+    metaData: {
+      id: id,
+      created_at: currentTime,
+      updated_at: currentTime,
+      created_by: null,
+      updated_by: null,
+      deleted_at: null,
+      client_id: 2,
+      project_room_id: 40,
+      project_drawing2ds_id: null,
+      type: 'existing',
+      category_spec_master_id: null,
+      element_master_id: null,
+      specs_id: null,
+      room_specs_id: null,
+      object_type: null,
+      project: 8,
+      location: 64,
+      spec_master_id: null,
+    },
   };
 }
 
