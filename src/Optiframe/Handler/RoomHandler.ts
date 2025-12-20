@@ -197,7 +197,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         this.setupRoomEventHandlers(entityGroup, entity);
         
         // Kiểm tra và cập nhật dữ liệu tính toán nếu thiếu
-        if (!entity.perimeter || entity.perimeter === 0 || !entity.edgeLengths || entity.edgeLengths.length === 0) {
+        if (!entity.floorPerimeter || entity.floorPerimeter === 0 || !entity.wallPerimeter || entity.wallPerimeter === 0 || !entity.edgeLengths || entity.edgeLengths.length === 0) {
           console.log(`[RoomHandler.render] Room ${entity.identifier} missing calculated data, updating...`);
           entity.updateCalculatedData();
         }
@@ -1129,7 +1129,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         newTransform: room.transform ? room.transform.toArray() : [],
         data: convertEntityToJson(room),
         // Thêm các dữ liệu tính toán vào event
-        perimeter: room.perimeter,
+        floorPerimeter: room.floorPerimeter,
+        wallPerimeter: room.wallPerimeter,
         area: room.areaSquareMeters,
         edgeLengths: room.edgeLengths
       });
@@ -2233,7 +2234,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomsWithoutData: Array<{
       identifier: string;
       name: string;
-      missingPerimeter: boolean;
+      missingFloorPerimeter: boolean;
+      missingWallPerimeter: boolean;
       missingEdgeLengths: boolean;
       wallsCount: number;
       polygonPointsCount: number;
@@ -2242,14 +2244,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     console.log(`[RoomHandler.checkAllRoomsCalculatedData] Checking ${rooms.length} rooms...`);
 
     rooms.forEach((room) => {
-      const missingPerimeter = !room.perimeter || room.perimeter === 0;
+      const missingFloorPerimeter = !room.floorPerimeter || room.floorPerimeter === 0;
+      const missingWallPerimeter = !room.wallPerimeter || room.wallPerimeter === 0;
       const missingEdgeLengths = !room.edgeLengths || room.edgeLengths.length === 0;
 
-      if (missingPerimeter || missingEdgeLengths) {
+      if (missingFloorPerimeter || missingWallPerimeter || missingEdgeLengths) {
         roomsWithoutData.push({
           identifier: room.identifier,
           name: room.name,
-          missingPerimeter,
+          missingFloorPerimeter,
+          missingWallPerimeter,
           missingEdgeLengths,
           wallsCount: room.wallEntities?.length || 0,
           polygonPointsCount: room.polygon?.length || 0

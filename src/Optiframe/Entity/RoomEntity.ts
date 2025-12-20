@@ -62,7 +62,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
   
   // Thêm các properties mới để lưu dữ liệu tính toán
-  perimeter: number = 0; // Chu vi = tổng chiều dài tường
+  floorPerimeter: number = 0; // Chu vi sàn = tổng chiều dài các cạnh của polygon
+  wallPerimeter: number = 0; // Chu vi tường = tổng chiều dài các tường
   edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = []; // Chiều dài các cạnh
 
   // ============================================================================
@@ -285,8 +286,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Cập nhật diện tích (đã có sẵn)
       this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(this.polygon);
       
-      // Cập nhật chu vi = tổng chiều dài tường
-      this.perimeter = MathUtils.calculateRoomPerimeter(this.wallEntities);
+      // Cập nhật chu vi sàn = tổng chiều dài các cạnh của polygon
+      this.floorPerimeter = MathUtils.calculateFloorPerimeter(this.polygon, this.transform);
+      
+      // Cập nhật chu vi tường = tổng chiều dài các tường
+      this.wallPerimeter = MathUtils.calculateWallPerimeter(this.wallEntities);
       
       // Cập nhật chiều dài các cạnh
       this.edgeLengths = MathUtils.calculatePolygonEdgeLengths(this.polygon, this.transform);
@@ -297,7 +301,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }     
       // Lưu các dữ liệu tính toán
       this.attributes.areaSquareMeters = this.areaSquareMeters;
-      this.attributes.perimeter = this.perimeter;
+      this.attributes.floorPerimeter = this.floorPerimeter;
+      this.attributes.wallPerimeter = this.wallPerimeter;
       this.attributes.edgeLengths = this.edgeLengths.map(edge => ({
         polygon1: { x: edge.polygon1.x, y: edge.polygon1.y },
         polygon2: { x: edge.polygon2.x, y: edge.polygon2.y },
@@ -306,13 +311,37 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.attributes.wallsCount = this.wallEntities.length;
       this.attributes.polygonPointsCount = this.polygon.length;
       
+      // Emit toàn bộ room segments
+      const eventBus = EventBus.getInstance();
+      const segmentsPayload = {
+        roomId: this.identifier,
+        roomName: this.name,
+        segments: this.edgeLengths.map(edge => ({
+          polygon1: { x: edge.polygon1.x, y: edge.polygon1.y },
+          polygon2: { x: edge.polygon2.x, y: edge.polygon2.y },
+          length: edge.length
+        }))
+      };
+      
+      console.log(`[RoomEntity] [EMIT] room-segments-changed - Room: ${this.identifier || this.name}`, {
+        roomId: this.identifier,
+        roomName: this.name,
+        segmentsCount: segmentsPayload.segments.length,
+        segments: segmentsPayload.segments,
+        floorPerimeter: this.floorPerimeter.toFixed(2),
+        wallPerimeter: this.wallPerimeter.toFixed(2)
+      });
+      
+      eventBus.emit('room-segments-changed', segmentsPayload);
+      
       // Log kết quả tính toán - chỉ log 1 lần khi đã tính xong hết
       console.log(`[RoomEntity] Room: ${this.identifier || this.name}`, {
         identifier: this.identifier,
         name: this.name,
         id: this.id,
         areaSquareMeters: this.areaSquareMeters.toFixed(2),
-        perimeter: this.perimeter.toFixed(2),
+        floorPerimeter: this.floorPerimeter.toFixed(2),
+        wallPerimeter: this.wallPerimeter.toFixed(2),
         edgeLengths: this.edgeLengths.map(edge => ({
           polygon1: `(${edge.polygon1.x.toFixed(2)}, ${edge.polygon1.y.toFixed(2)})`,
           polygon2: `(${edge.polygon2.x.toFixed(2)}, ${edge.polygon2.y.toFixed(2)})`,
@@ -320,8 +349,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         })),
         wallsCount: this.wallEntities.length,
         polygonPointsCount: this.polygon.length,
-       
       });
+      
+      console.log(`[RoomEntity] Chu vi sàn: ${this.floorPerimeter.toFixed(2)}m, Chu vi tường: ${this.wallPerimeter.toFixed(2)}m`);
     } catch (error) {
       console.error(`[RoomEntity.updateCalculatedData] ERROR - Room: ${this.identifier || this.name}`, error);
     }

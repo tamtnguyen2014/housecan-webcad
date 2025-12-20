@@ -214,11 +214,11 @@ export class MathUtils {
   }
 
   /**
-   * Tính chu vi phòng = tổng chiều dài các tường
+   * Tính chu vi tường = tổng chiều dài các tường
    * @param walls - Mảng các tường với property length
-   * @returns Chu vi (tổng chiều dài tường) tính bằng meters
+   * @returns Chu vi tường (tổng chiều dài tường) tính bằng meters
    */
-  static calculateRoomPerimeter(walls: Array<{ length?: number }>): number {
+  static calculateWallPerimeter(walls: Array<{ length?: number }>): number {
     if (!walls || walls.length === 0) {
       return 0;
     }
@@ -226,6 +226,43 @@ export class MathUtils {
     return walls.reduce((sum, wall) => {
       return sum + (wall.length || 0);
     }, 0);
+  }
+
+  /**
+   * Tính chu vi sàn = tổng chiều dài các cạnh của polygon
+   * @param polygon - Array of Point2D (local coordinates)
+   * @param transform - Transform matrix để convert sang world coordinates (optional)
+   * @returns Chu vi sàn tính bằng meters
+   */
+  static calculateFloorPerimeter(
+    polygon: Point2D[],
+    transform?: THREE.Matrix4 | number[] | null
+  ): number {
+    if (!polygon || polygon.length < 3) {
+      return 0;
+    }
+
+    // Apply transform để có world coordinates nếu có
+    let worldPolygon: Point2D[];
+    if (transform) {
+      // Convert transform về THREE.Matrix4 nếu cần
+      const matrix = Array.isArray(transform)
+        ? new THREE.Matrix4().fromArray(transform)
+        : transform;
+      worldPolygon = this.applyTransform(polygon, matrix);
+    } else {
+      worldPolygon = polygon;
+    }
+
+    // Tính tổng chiều dài các cạnh của polygon
+    let perimeter = 0;
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const point1 = worldPolygon[i];
+      const point2 = worldPolygon[(i + 1) % worldPolygon.length];
+      perimeter += this.calculateDistance(point1, point2);
+    }
+
+    return perimeter;
   }
 
   /**

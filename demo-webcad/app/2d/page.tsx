@@ -827,6 +827,26 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
+    
+    // Listen for room segments changed (chu vi sàn và chu vi tường)
+    const handleRoomSegmentsChanged = (payload: {
+      roomId: string;
+      roomName: string;
+      segments: Array<{
+        polygon1: { x: number; y: number };
+        polygon2: { x: number; y: number };
+        length: number;
+      }>;
+    }) => {
+      console.log('[Page2D] [ONCHANGE] room-segments-changed received', {
+        roomId: payload.roomId,
+        roomName: payload.roomName,
+        segmentsCount: payload.segments.length,
+        segments: payload.segments,
+        totalSegmentsLength: payload.segments.reduce((sum, seg) => sum + seg.length, 0).toFixed(2)
+      });
+    };
+    eventBus.on('room-segments-changed', handleRoomSegmentsChanged);
     eventBus.on('structure-created', handleStructureCreated);//TODO
     eventBus.on('facility-created', handleFacilityCreated);//TODO
     // eventBus.on('furniture-created', handleFurnitureCreated);
@@ -1055,6 +1075,7 @@ const Page2D = () => {
       eventBus.off('zoom-changed', handleZoomChanged);
       eventBus.off('wall-clicked', handleWallClicked);
       eventBus.off('room-created', handleRoomCreated);
+      eventBus.off('room-segments-changed', handleRoomSegmentsChanged);
       eventBus.off('structure-created', handleStructureCreated);
       eventBus.off('facility-created', handleFacilityCreated);
       // eventBus.off('furniture-created', handleFurnitureCreated);
