@@ -589,8 +589,9 @@ export function createRectangle(data: RectangleData, scale: number = 1): Konva.R
     height: data.height,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
-    cornerRadius: (data.cornerRadius || 0) / scale, // Chia cho scale
+    strokeWidth: data.strokeWidth || 2, // No division by scale
+    cornerRadius: data.cornerRadius || 0, // No division by scale
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present (these are additional transforms)
@@ -613,7 +614,8 @@ export function createCircle(data: CircleData, scale: number = 1): Konva.Circle 
     radius: data.radius,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present
@@ -637,7 +639,8 @@ export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
     radiusY: data.radiusY,
     fill: data.fill || 'transparent',
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present
@@ -659,10 +662,11 @@ export function createTriangle(data: TriangleData, scale: number = 1): Konva.Lin
     y: data.y || 0,
     points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
     fill: data.fill || 'transparent',
     closed: true, // Make it a shape, not just a line
     lineJoin: 'round',
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present
@@ -684,9 +688,10 @@ export function createLine(data: LineData, scale: number = 1): Konva.Line {
     y: data.y || 0,
     points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
     lineCap: 'round',
     lineJoin: 'round',
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present
@@ -708,12 +713,13 @@ export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
     y: data.y || 0,
     points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
     fill: data.stroke || '#1976d2',
-    pointerLength: (data.pointerLength || 20) / scale, // Chia cho scale
-    pointerWidth: (data.pointerWidth || 20) / scale, // Chia cho scale
+    pointerLength: data.pointerLength || 20, // No division by scale
+    pointerWidth: data.pointerWidth || 20, // No division by scale
     lineCap: 'round',
     lineJoin: 'round',
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present
@@ -734,7 +740,7 @@ export function createText(data: TextData, scale: number = 1): Konva.Text {
     x: data.x,  // World coordinates (không chia scale)
     y: data.y,  // World coordinates (không chia scale)
     text: data.text || 'TextBox',
-    fontSize: data.fontSize / scale, // Chia cho scale giống FloorContainer strokeWidth
+    fontSize: data.fontSize, // No division by scale
     fontFamily: data.fontFamily,
     fontStyle: data.fontStyle,
     align: data.align,
@@ -761,10 +767,11 @@ export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Lin
     y: data.y || 0,
     points: data.points,
     stroke: data.stroke || '#1976d2',
-    strokeWidth: (data.strokeWidth || 2) / scale, // Chia cho scale giống FloorContainer
+    strokeWidth: data.strokeWidth || 2, // No division by scale
     lineCap: 'round',
     lineJoin: 'round',
     tension: 0.5, // Smooth the line
+    opacity: 1, // Ensure full opacity for clear visibility
   });
   
   // Apply shape-specific scale and rotation if present

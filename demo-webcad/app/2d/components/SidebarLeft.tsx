@@ -200,11 +200,21 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                       // Equipment selection: compare by id for equipment
                       const isEquipmentSelected = menu.category === Category.EQUIPMENT && selectedFacilityItem?.id === (item as FacilityItem).id;
                       
+                      // Structure selection: compare by id for structures
+                      const isStructureSelected = menu.category === Category.STRUCTURE && selectedStructureItem?.id === (item as StructureItem).id;
+                      
+                      // Shape selection: compare by key for shapes
                       const isShapeSelected = menu.category === Category.SHAPE && selectedShapeType === (item as ShapeItem).key;
                       
-                      const isSelected = menu.category === Category.ROOM ? isRoomSelected : isEquipmentSelected;
-                                        // menu.category === Category.FITTING ? isDoorSelected : 
-                                        // menu.category === Category.STAIR ? isStairSelected :
+                      // Determine if item is selected based on category
+                      const isSelected = 
+                        menu.category === Category.ROOM ? isRoomSelected :
+                        menu.category === Category.FITTING ? isDoorSelected :
+                        menu.category === Category.STAIR ? isStairSelected :
+                        menu.category === Category.EQUIPMENT ? isEquipmentSelected :
+                        menu.category === Category.STRUCTURE ? isStructureSelected :
+                        menu.category === Category.SHAPE ? isShapeSelected :
+                        false;
                                         
                       
                       return (
