@@ -138,7 +138,6 @@ export class FloorPlanViewer {
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
   // end add
-  private floorContainerHandler: FloorContainerHandler;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -167,17 +166,6 @@ export class FloorPlanViewer {
     // });
 
     this.init();
-
-    // Setup FloorContainerHandler context sau khi init() đã tạo groups và mainLayer
-    this.floorContainerHandler = FloorContainerHandler.getInstance();
-    if (this.mainLayer && this.floorPlanGroup) {
-      this.floorContainerHandler.setRenderingContext(
-        this.eventBus,
-        this.scale,
-        this.floorPlanGroup,
-        this.mainLayer
-      );
-    }
 
     // Setup event listener cho toggle-room-color-selection ngay trong constructor
     // để đảm bảo listener được setup sớm, trước khi user click button
@@ -622,7 +610,17 @@ export class FloorPlanViewer {
       }      
       shapeHandler.renderAll();
 
-      this.floorContainerHandler.renderAll();
+      // Setup FloorContainerHandler context (nếu chưa setup)
+      const floorContainerHandler = FloorContainerHandler.getInstance();
+      if (this.mainLayer && this.floorPlanGroup && !floorContainerHandler.isContextReady()) {
+        floorContainerHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.floorPlanGroup,
+          this.mainLayer
+        );
+      }
+      floorContainerHandler.renderAll();
     }
     console.log('main Layer is:', this.mainLayer);
 
