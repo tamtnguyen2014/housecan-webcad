@@ -90,6 +90,7 @@ const Page2D = () => {
   const roomClusterModeRef = useRef<boolean>(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
+  const roomHandlerInitializedRef = useRef<boolean>(false);
 
 
   // [ADD] Context menu state for Room right-click
@@ -214,6 +215,9 @@ const Page2D = () => {
   
   // End add
   useEffect(() => {
+    if (roomHandlerInitializedRef.current) return;
+    roomHandlerInitializedRef.current = true;
+    
     renderFloorPlan();
   
     const eventBus = EventBus.getInstance();
