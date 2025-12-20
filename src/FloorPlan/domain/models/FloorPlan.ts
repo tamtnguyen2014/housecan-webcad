@@ -1,10 +1,5 @@
 // src/modules/FloorPlan/models/FloorPlan.ts
 import * as THREE from 'three';
-import {
-  ArchitecturalElement,
-  StairElement,
-  ElementData,
-} from './ArchitecturalElement';
 import { RawRoomData } from '../../types';
 import {
   JsonData,
@@ -57,11 +52,6 @@ export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
   // Flow mới: Collection chung cho TẤT CẢ entities
   entities: EntityCollection<IEntity>;
-  openings: ArchitecturalElement[]; // Standalone openings (doors, windows)
-  stairs: StairElement[]; // Stairs
-  bims: any[]; // BIM (dầm)
-  pillars: any[]; // Pillars (cột)
-  walls: any[]; // Standalone walls
   // Add by Long
   shapes: ShapeData[]; // Shapes (rectangles, circles, etc.)
   // End add
@@ -70,11 +60,6 @@ export class FloorPlan {
   constructor() {
     //this.rooms = [];
     this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
-    this.openings = [];
-    this.stairs = [];
-    this.bims = [];
-    this.pillars = [];
-    this.walls = [];
     // Add by Long
     this.shapes = [];
     // End add
@@ -573,24 +558,6 @@ export class FloorPlan {
     };
   }
 
-  private static convertToElementData(item: NewFormatItem): ElementData {
-    const annotation = item.annotation;
-    return {
-      id: Category[annotation.item_type as keyof typeof Category],
-      identifier: (annotation.identifier as string) || item.id.toString(),
-      category: (annotation.category as Record<string, unknown>) || {
-        [annotation.item_type]: {},
-      },
-      story: annotation.story || 0,
-      parentIdentifier: (annotation.parentIdentifier as string) || undefined,
-      transform: (annotation.transform as number[]) || [
-        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
-      ],
-      dimensions: (annotation.dimensions as number[]) || [0, 0, 0],
-      meta: this.extractMetaData(item),
-      spec_master_id: (annotation.parentIdentifier as string) || undefined,
-    };
-  }
 
   findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
     const rooms = this.getEntitiesByCategory(Category.ROOM) as RoomEntity[];
@@ -643,21 +610,6 @@ export class FloorPlan {
     });
     return false;
   }
-  public deleteOpening(openingId: string): boolean {
-    // First, check standalone openings
-    const openingIndex = this.openings.findIndex(
-      (r) => r.id === openingId || (r as any).identifier === openingId
-    );
-    if (openingIndex > -1) {
-      this.openings.splice(openingIndex, 1);
-      console.log(
-        `Standalone opening ${openingId} deleted from FloorPlan model.`
-      );
-      return true;
-    }
-
-    return false;
-  }
   public removeWall(wallId: string): boolean {
     const wallEntity = this.getEntityByIdentifier(wallId) as WallEntity;
     this.removeEntity(wallEntity);
@@ -682,269 +634,7 @@ export class FloorPlan {
     return true;
   }
 
-  /**
-   * Add a standalone opening (door, window) to the floor plan
-   */
-  addOpening(opening: ArchitecturalElement | any): void {
-    // Ensure the opening is converted to ArchitecturalElement if it's raw data
-    if (opening instanceof ArchitecturalElement) {
-      // Already an ArchitecturalElement, just add it
-      this.openings.push(opening);
-    } else {
-      // Raw data - convert to ArchitecturalElement first
-      // Prepare the data in ElementData format
-      const elementData = {
-        identifier: opening.identifier,
-        id: opening.id,
-        category:
-          typeof opening.category === 'string'
-            ? { [opening.category]: {} }
-            : opening.category || { opening: {} }, // Default to { opening: {} } if category is missing
-        story: opening.story || '0',
-        parentIdentifier: opening.parentIdentifier || null,
-        transform: Array.isArray(opening.transform)
-          ? opening.transform
-          : (opening.transform?.toArray?.() ??
-            new THREE.Matrix4().identity().toArray()),
-        dimensions: opening.dimensions || [
-          opening.width || 0,
-          opening.thickness || 0,
-          opening.height || 0,
-        ],
-        x: opening.x,
-        y: opening.y,
-        imagePath: opening.imagePath,
-        meta: opening.meta,
-        spec_master_id: opening.spec_master_id,
-      };
 
-      // Create an ArchitecturalElement (which will convert transform to THREE.Matrix4)
-      const architecturalElement = new ArchitecturalElement(elementData);
-
-      // Preserve x, y properties if they exist (for user-drawn doors)
-      if (opening.x !== undefined) {
-        (architecturalElement as any).x = opening.x;
-      }
-      if (opening.y !== undefined) {
-        (architecturalElement as any).y = opening.y;
-      }
-
-      // Copy any additional properties
-      if (opening.doorType) {
-        (architecturalElement as any).doorType = opening.doorType;
-      }
-      if (opening.name) {
-        (architecturalElement as any).name = opening.name;
-      }
-      // Thêm trường rotate để lưu góc quay ban đầu, mặc định = 0
-      (architecturalElement as any).rotate = opening.rotate ?? 0;
-      if (opening._rawDimensions) {
-        (architecturalElement as any)._rawDimensions = opening._rawDimensions;
-      }
-      if (opening.imagePath) {
-        (architecturalElement as any).imagePath = opening.imagePath;
-      }
-
-      this.openings.push(architecturalElement);
-
-      console.log(
-        '[FLOORPLAN] Converted raw opening to ArchitecturalElement:',
-        {
-          id: architecturalElement.id,
-          hasX: opening.x !== undefined,
-          hasY: opening.y !== undefined,
-          transformType: architecturalElement.transform.constructor.name,
-        }
-      );
-    }
-  }
-
-  /**
-   * Add a stair to the floor plan
-   */
-  addStair(stair: any): void {
-    // Comment by Long
-    // this.stairs.push(stair);
-    // End comment by Long
-    // Add 09/11/2025
-    if (stair instanceof StairElement) {
-      this.stairs.push(stair);
-      return;
-    }
-
-    const elementData: ElementData = {
-      identifier: stair.identifier,
-      id: stair.id,
-      name: stair.name || stair.identifier || 'stair',
-      category:
-        typeof stair.category === 'string'
-          ? { [stair.category]: {} }
-          : stair.category || { stair: {} },
-      story: stair.story || '0',
-      parentIdentifier: stair.parentIdentifier || null,
-      transform: Array.isArray(stair.transform)
-        ? stair.transform
-        : (stair.transform?.toArray?.() ??
-          new THREE.Matrix4().identity().toArray()),
-      dimensions: stair.dimensions || [
-        stair.width || 0,
-        stair.depth || stair.height || 0,
-        stair.height || 0,
-      ],
-      x: stair.x,
-      y: stair.y,
-      imagePath: stair.imagePath,
-      stairType: stair.stairType || stair.key,
-      meta: stair.meta,
-      spec_master_id: stair.spec_master_id,
-    };
-    const stairElement = new StairElement(elementData);
-    // giữ lại các thuộc tính bổ sung (width/height, transform, rotate,…)
-    Object.assign(stairElement, {
-      width: stair.width,
-      height: stair.height,
-      depth: stair.depth,
-      transform: stairElement.transform ?? elementData.transform,
-      roomId: stair.roomId ?? null,
-      rotate: stair.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
-    });
-    this.stairs.push(stairElement);
-    // End Add 09/11/2025
-  }
-
-  /**
-   * Delete a stair by its identifier
-   */
-  public deleteStair(stairId: string): boolean {
-    const stairIndex = this.stairs.findIndex(
-      (s: any) => s.identifier === stairId || s.id === stairId
-    );
-
-    if (stairIndex > -1) {
-      const deletedStair = this.stairs[stairIndex];
-      this.stairs.splice(stairIndex, 1);
-      console.log(`Stair ${stairId} deleted from FloorPlan model.`);
-
-      // Emit event
-      this.eventBus.emit('stair-deleted', {
-        stairId,
-        stairName: deletedStair.name,
-      });
-
-      return true;
-    }
-
-    console.warn(`Stair ${stairId} not found in FloorPlan.`);
-    return false;
-  }
-
-  /**
-   * Add a BIM to the floor plan
-   */
-  addBim(bim: any): void {
-    this.bims.push(bim);
-  }
-
-  /**
-   * Add a pillar to the floor plan
-   */
-  /**
-   * Add a pillar to the floor plan
-   */
-  addPillar(pillar: any): void {
-    // If already an ArchitecturalElement, just add it
-    if (pillar instanceof ArchitecturalElement) {
-      this.pillars.push(pillar);
-      return;
-    }
-
-    // Raw data - convert to ArchitecturalElement first
-    const elementData: ElementData = {
-      identifier: pillar.identifier,
-      id: pillar.id,
-      name: pillar.name || pillar.identifier || 'pillar',
-      category:
-        typeof pillar.category === 'string'
-          ? { [pillar.category]: {} }
-          : pillar.category || { structure: {} },
-      story: pillar.story || '0',
-      parentIdentifier: pillar.parentIdentifier || null,
-      transform: Array.isArray(pillar.transform)
-        ? pillar.transform
-        : (pillar.transform?.toArray?.() ??
-          new THREE.Matrix4().identity().toArray()),
-      dimensions: pillar.dimensions || [
-        pillar.width || pillar.size || 100,
-        pillar.height || 3000,
-        pillar.width || pillar.size || 100,
-      ],
-      x: pillar.x,
-      y: pillar.y,
-      imagePath: pillar.imagePath,
-      meta: pillar.meta,
-      spec_master_id: pillar.spec_master_id,
-    };
-    const pillarElement = new ArchitecturalElement(elementData);
-    // Preserve additional properties (width/height/size, transform, rotate, etc.)
-    Object.assign(pillarElement, {
-      width: pillar.width || pillar.size || 100,
-      height: pillar.height || pillar.size || 100,
-      size: pillar.size || pillar.width || pillar.height || 100,
-      transform: pillarElement.transform ?? elementData.transform,
-      imagePath: pillar.imagePath,
-      rotate: pillar.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
-    });
-    this.pillars.push(pillarElement);
-  }
-
-  /**
-   * Add a standalone wall to the floor plan
-   */
-  addStandaloneWall(wall: any): void {
-    // If already an ArchitecturalElement, just add it
-    if (wall instanceof ArchitecturalElement) {
-      this.walls.push(wall);
-      return;
-    }
-
-    // Raw data - convert to ArchitecturalElement first
-    const elementData: ElementData = {
-      identifier: wall.identifier,
-      id: wall.id,
-      name: wall.name || wall.identifier || 'wall',
-      category:
-        typeof wall.category === 'string'
-          ? { [wall.category]: {} }
-          : wall.category || { structure: {} },
-      story: wall.story || '0',
-      parentIdentifier: wall.parentIdentifier || null,
-      transform: Array.isArray(wall.transform)
-        ? wall.transform
-        : (wall.transform?.toArray?.() ??
-          new THREE.Matrix4().identity().toArray()),
-      dimensions: wall.dimensions || [
-        wall.width || 0,
-        wall.thickness || 10,
-        wall.height || 3000,
-      ],
-      x: wall.x,
-      y: wall.y,
-      imagePath: wall.imagePath,
-      meta: wall.meta,
-      spec_master_id: wall.spec_master_id,
-    };
-    const wallElement = new ArchitecturalElement(elementData);
-    // Preserve additional properties (width/height, transform, rotate, etc.)
-    Object.assign(wallElement, {
-      width: wall.width,
-      height: wall.height,
-      thickness: wall.thickness || 10,
-      transform: wallElement.transform ?? elementData.transform,
-      imagePath: wall.imagePath,
-      rotate: wall.rotate ?? 0, // Góc quay ban đầu, mặc định = 0
-    });
-    this.walls.push(wallElement);
-  }
 
   /**
    * Remove a standalone opening from the floor plan
@@ -1202,72 +892,6 @@ export class FloorPlan {
     };
   }
   // Add 09/11/2025
-  public updateOpeningRotation(
-    roomId: string | null,
-    openingId: string,
-    rotation: number
-  ): boolean {
-    // If roomId is provided, search in room's openings
-    if (roomId) {
-      const room = this.getEntityByIdentifier(roomId);
-      if (!room) {
-        console.warn(`Room ${roomId} not found for opening rotation update.`);
-        return false;
-      }
-    }
-    // If not found in room or roomId is null, search in standalone openings
-    const standaloneOpening = this.openings.find((o) => o.id === openingId);
-    if (standaloneOpening) {
-      standaloneOpening.rotate(rotation);
-      console.log(`Standalone opening ${openingId} rotated to ${rotation}°`);
-      return true;
-    }
-
-    console.warn(`Opening ${openingId} not found for rotation update.`);
-    return false;
-    // End
-  }
-
-  /**
-   * Helper function to handle rotation for ArchitecturalElement (stair, equipment, ventilation_equipment)
-   */
-  private rotateArchitecturalElement(
-    element: ArchitecturalElement,
-    furnitureId: string,
-    furnitureType: string,
-    rotation: number
-  ): boolean {
-    const beforeRotationRad = Math.atan2(
-      element.transform.elements[8],
-      element.transform.elements[10]
-    );
-    const beforeRotationDeg = (beforeRotationRad * 180) / Math.PI;
-
-    if (typeof element.rotate === 'function') {
-      element.rotate(rotation);
-    } else if (element instanceof ArchitecturalElement) {
-      ArchitecturalElement.prototype.rotate.call(element, rotation);
-    } else {
-      console.error(
-        `[${furnitureType.toUpperCase()} ROTATE] Cannot call rotate() for ${furnitureId}`
-      );
-      return false;
-    }
-
-    const afterRotationRad = Math.atan2(
-      element.transform.elements[8],
-      element.transform.elements[10]
-    );
-    const afterRotationDeg = (afterRotationRad * 180) / Math.PI;
-    const normalizedRotation = (((afterRotationDeg % 360) + 540) % 360) - 180;
-
-    (element as any).rotateAngle = normalizedRotation;
-    if (typeof (element as any).rotate !== 'function') {
-      (element as any).rotate = normalizedRotation;
-    }
-
-    return true;
-  }
 
   // public updateFurnitureRotation(
   //   roomId: string | null,
@@ -1686,13 +1310,6 @@ export class FloorPlan {
     if (entity) {
       this.entities.add(entity);
       result.entity = entity;
-    }
-    // ⚠️ FALLBACK: Flow cũ với rawFacilityData
-    else if (rawFacilityData) {
-      const newOpening = new ArchitecturalElement(
-        FloorPlan.convertToElementData(rawFacilityData as any)
-      );
-      this.openings.push(newOpening);
     }
     return result;
   }

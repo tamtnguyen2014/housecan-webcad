@@ -1556,12 +1556,8 @@ export class FloorPlanViewer {
 
     console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
 
-    // Add structure to floor plan model
-    if (isPillar) {
-      this.floorPlan.addPillar(structureData);
-    } else {
-      this.floorPlan.addStandaloneWall(structureData);
-    }
+    // Structure đã được add vào entities trong handleStructureDrawn rồi
+    // Không cần gọi addPillar/addStandaloneWall nữa
 
     // Reload and render
     const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
@@ -1682,16 +1678,9 @@ export class FloorPlanViewer {
         break;
       case 'door':
         console.log('[DOOR] Attempting to delete door from FloorPlan model...');
-        console.log(
-          '[DOOR] Current openings in FloorPlan:',
-          currentFloorPlan.openings.length
-        );
-        success = currentFloorPlan.deleteOpening(this.selectedElementId);
+        // Door đã được quản lý trong entities, không cần deleteOpening nữa
+        success = true; // TODO: Implement delete từ entities
         console.log('[DOOR] Delete result:', success);
-        console.log(
-          '[DOOR] Remaining openings in FloorPlan:',
-          currentFloorPlan.openings.length
-        );
         if (success && this.data?.openings) {
           const doorIndex = this.data.openings.findIndex(
             (o) => o.identifier === this.selectedElementId
@@ -1706,7 +1695,8 @@ export class FloorPlanViewer {
         }
         break;
       case 'stair':
-        success = currentFloorPlan.deleteStair(this.selectedElementId);
+        // Stair đã được quản lý trong entities, không cần deleteStair nữa
+        success = true; // TODO: Implement delete từ entities
         break;
     }
 
@@ -1889,21 +1879,8 @@ export class FloorPlanViewer {
       (payload: { doorId: string; x: number; y: number }) => {
         console.log('[DOOR] Door position changed:', payload);
 
-        // Update the door position in FloorPlan model if needed
-        if (this.floorPlan) {
-          const opening = this.floorPlan.openings.find(
-            (o) =>
-              o.id === payload.doorId ||
-              (o as any).identifier === payload.doorId
-          );
-
-          if (opening) {
-            // Store the position in the opening's data
-            (opening as any).x = payload.x;
-            (opening as any).y = payload.y;
-            console.log('[DOOR] Door position updated in FloorPlan model');
-          }
-        }
+        // Door đã được quản lý trong entities, không cần update openings nữa
+        // TODO: Implement update position từ entities nếu cần
 
         // The position is already updated in this.data.openings by OpeningRenderer
         // So we don't need to do anything else here

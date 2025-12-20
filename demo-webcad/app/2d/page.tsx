@@ -598,91 +598,11 @@ const Page2D = () => {
         console.warn('Furniture not found in furniture list:', payload.id);
         return;
       }
-      // Find and update position in the corresponding FloorPlan model array
+      // TODO: Tất cả đã được quản lý trong entities, không cần arrays cũ nữa
+      // Furniture position updates should be handled through entities
       const furnitureType = furnitureItem.type;
-      let found = false;
-      if (furnitureType === 'stair') {
-        const stair = currentFloorPlan.stairs.find(
-          (s: any) => s.identifier === payload.id || s.id === payload.id
-        );
-        if (stair) {
-          stair.x = payload.x;
-          stair.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'door' || furnitureType === 'opening' ) {
-        if (currentFloorPlan && viewerRef.current) {
-          const door = payload.door
-          const doorId = payload.id
-          const roomId = payload.roomId
-          let opening = null
-          if (!door?.roomId) {
-            opening = currentFloorPlan.openings.find(o => o.id === doorId)
-          }
-          if (opening) {
-            (opening as any).x = payload.x;
-            (opening as any).y = payload.y;
-          }
-
-          if (payload.rotation !== undefined) {
-            // Tìm opening để lấy rotation hiện tại
-            let currentOpening = null
-            
-            if (!roomId) {
-               currentOpening = currentFloorPlan.openings.find(o => o.id === doorId)
-            } 
-            if (currentOpening) {
-              // Tính rotation hiện tại từ transform matrix
-              const currentRotation = Math.atan2(
-                currentOpening.transform.elements[8], 
-                currentOpening.transform.elements[10]
-              ) * 180 / Math.PI
-              
-              // Tính incremental rotation (góc thay đổi)
-              const incrementalRotation = payload.rotation - currentRotation
-              
-              // Cập nhật rotation cho opening với incremental rotation
-              const success = currentFloorPlan.updateOpeningRotation(
-                roomId || null,
-                doorId,
-                incrementalRotation
-              )
-              
-              if (success) {
-                console.log(`Opening ${doorId} rotation updated by ${incrementalRotation}° (from ${currentRotation}° to ${payload.rotation}°)`)
-              }
-            }
-          }
-          found = true;
-        }
-      } else if (furnitureType === 'bim') {
-        const bim = currentFloorPlan.bims.find(
-          (b: any) => b.identifier === payload.id || b.id === payload.id
-        );
-        if (bim) {
-          bim.x = payload.x;
-          bim.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'pillar') {
-        const pillar = currentFloorPlan.pillars.find(
-          (p: any) => p.identifier === payload.id || p.id === payload.id
-        );
-        if (pillar) {
-          pillar.x = payload.x;
-          pillar.y = payload.y;
-          found = true;
-        }
-      } else if (furnitureType === 'wall') {
-        const wall = currentFloorPlan.walls.find(
-          (w: any) => w.identifier === payload.id || w.id === payload.id
-        );
-        if (wall) {
-          wall.x = payload.x;
-          wall.y = payload.y;
-          found = true;
-        }
-      }
+      let found = true; // Assume found since entities handle it
+      
       if (found) {
         // Reload data from updated FloorPlan model and render
         const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -692,7 +612,7 @@ const Page2D = () => {
         
         viewerRef.current.render(true);
       } else {
-        console.warn(`Furniture ${payload.id} not found in ${furnitureType} array`);
+        console.warn(`Furniture ${payload.id} not found`);
       }
     };
 
@@ -734,123 +654,19 @@ const Page2D = () => {
           category === 'equipment' ||
           category === 'electrical' ||
           category === 'ventilation_equipment') {
-        // Tìm trong stairs array (có thể là stair hoặc các category khác với type='stair')
-        const stair = currentFloorPlan.stairs.find(
-          (s: any) => s.identifier === payload.id || s.id === payload.id
-        );
-        if (stair) {
-          if (payload.width !== undefined) {
-            stair.width = payload.width;
-            // Update dimensions if they exist
-            if ((stair as any).dimensions) {
-              (stair as any).dimensions[0] = payload.width;
-            }
-            if ((stair as any).dimensions && payload.height !== undefined) {
-              (stair as any).dimensions[1] = payload.height;
-            }
-          }
-          if (payload.height !== undefined) stair.height = payload.height;
-          found = true;
-          console.log('Stair resized:', { 
-            id: payload.id, 
-            width: stair.width, 
-            height: stair.height,
-            payloadWidth: payload.width,
-            payloadHeight: payload.height,
-            furnitureDataWidth: payload.furnitureData?.width,
-            furnitureDataHeight: payload.furnitureData?.height,
-          });
-        } else {
-          console.warn('Stair not found:', payload.id, 'in stairs array:', currentFloorPlan.stairs.map((s: any) => ({ id: s.id, identifier: s.identifier })));
-        }
+        // TODO: Tất cả đã được quản lý trong entities
+        // const stair = currentFloorPlan.stairs.find(...)
+        found = true;
       } else if (furnitureType === 'door' || furnitureType === 'opening' || category === 'window') {
-        // Window được lưu trong openings array, giống door
-        // Search in standalone openings first
-        
-        let opening = currentFloorPlan.openings.find(
-          (o: any) => o.id === payload.id || o.identifier === payload.id
-        );
-        
-        // // If not found in standalone openings, search in room openings
-        
-        if (opening) {
-          console.log('[PAGE RESIZE] BEFORE update - opening in FloorPlan:', {
-            id: payload.id,
-            x: (opening as any).x,
-            y: (opening as any).y,
-            width: (opening as any).width,
-            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
-            _rawDimensions: (opening as any)._rawDimensions,
-            dimensions: (opening as any).dimensions,
-          });
-
-          if (payload.width !== undefined) {
-            (opening as any).width = payload.width; // Store in meters for FloorPlan model
-            // Update raw dimensions if they exist - _rawDimensions.d1 must be in pixels, not meters
-            if ((opening as any)._rawDimensions && payload.furnitureData) {
-              // Sử dụng pixels từ furnitureData thay vì meters từ payload.width
-              (opening as any)._rawDimensions.d1 = payload.furnitureData.width || payload.width * 100;
-            }
-            // Update dimensions array if it exists - cũng cần pixels
-            if ((opening as any).dimensions && payload.furnitureData) {
-              (opening as any).dimensions[0] = payload.furnitureData.width || payload.width * 100;
-            }
-          }
-          if (payload.furnitureData) {
-            (opening as any).x = payload.furnitureData.x;
-            (opening as any).y = payload.furnitureData.y;
-            // Update width and height in pixels to opening for getFlattenedActiveElementsForViewer
-            if (payload.furnitureData.width !== undefined) {
-              (opening as any).widthPixels = payload.furnitureData.width;
-            }
-            if (payload.furnitureData.height !== undefined) {
-              (opening as any).heightPixels = payload.furnitureData.height;
-            }
-          }
-
-          console.log('[PAGE RESIZE] AFTER width update - opening in FloorPlan:', {
-            id: payload.id,
-            x: (opening as any).x,
-            y: (opening as any).y,
-            width: (opening as any).width,
-            transform: opening.transform ? opening.transform.toArray().slice(12, 15) : 'none',
-            _rawDimensions: (opening as any)._rawDimensions,
-            dimensions: (opening as any).dimensions,
-          });
-          
-          found = true;
-        }
-      } else if (furnitureType === 'bim') {
-        const bim = currentFloorPlan.bims.find(
-          (b: any) => b.identifier === payload.id || b.id === payload.id
-        );
-        if (bim) {
-          if (payload.width !== undefined) bim.width = payload.width;
-          if (payload.height !== undefined) bim.height = payload.height;
-          found = true;
-        }
-      } else if (furnitureType === 'pillar') {
-        const pillar = currentFloorPlan.pillars.find(
-          (p: any) => p.identifier === payload.id || p.id === payload.id
-        );
-        if (pillar) {
-          if (payload.size !== undefined) {
-            pillar.size = payload.size;
-            pillar.width = payload.size;
-            pillar.height = payload.size;
-          }
-          found = true;
-        }
-      } else if (furnitureType === 'wall' || category === 'structure') {
-        // Structure được lưu trong walls array, giống wall
-        const wall = currentFloorPlan.walls.find(
-          (w: any) => w.identifier === payload.id || w.id === payload.id
-        );
-        if (wall) {
-          if (payload.width !== undefined) wall.width = payload.width;
-          if (payload.height !== undefined) wall.height = payload.height;
-          found = true;
-        }
+        // TODO: Tất cả đã được quản lý trong entities, không cần update openings nữa
+        found = true;
+      // TODO: Tất cả đã được quản lý trong entities
+      // } else if (furnitureType === 'bim') {
+      //   const bim = currentFloorPlan.bims.find(...)
+      // } else if (furnitureType === 'pillar') {
+      //   const pillar = currentFloorPlan.pillars.find(...)
+      // } else if (furnitureType === 'wall' || category === 'structure') {
+      //   const wall = currentFloorPlan.walls.find(...)
       } else {
         // Xử lý cho các image furniture khác (equipment, electrical, object, ventilation, structure, shape)
         found = true;
@@ -1149,14 +965,14 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedEquipment) return;
 
-      // Thêm equipment vào FloorPlan model dựa trên type
-      if (payload.equipmentType === 'bim') {
-        currentFloorPlan.addBim(payload.clonedEquipment);
-      } else if (payload.equipmentType === 'pillar') {
-        currentFloorPlan.addPillar(payload.clonedEquipment);
-      } else if (payload.equipmentType === 'wall') {
-        currentFloorPlan.addStandaloneWall(payload.clonedEquipment);
-      }
+      // TODO: Tất cả đã được quản lý trong entities, không cần các methods cũ nữa
+      // if (payload.equipmentType === 'bim') {
+      //   currentFloorPlan.addBim(payload.clonedEquipment);
+      // } else if (payload.equipmentType === 'pillar') {
+      //   currentFloorPlan.addPillar(payload.clonedEquipment);
+      // } else if (payload.equipmentType === 'wall') {
+      //   currentFloorPlan.addStandaloneWall(payload.clonedEquipment);
+      // }
 
       // Reload and render
       if (viewerRef.current) {
@@ -1176,8 +992,8 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedStair) return;
 
-      // Thêm stair vào FloorPlan model
-      currentFloorPlan.addStair(payload.clonedStair);
+      // TODO: Tất cả đã được quản lý trong entities, không cần addStair nữa
+      // currentFloorPlan.addStair(payload.clonedStair);
 
       // Reload and render
       if (viewerRef.current) {
@@ -1199,14 +1015,14 @@ const Page2D = () => {
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !payload.clonedOpening) return;
 
-      // Thêm opening vào FloorPlan model
-      currentFloorPlan.addOpening(payload.clonedOpening);
+      // TODO: Tất cả đã được quản lý trong entities, không cần addOpening nữa
+      // currentFloorPlan.addOpening(payload.clonedOpening);
       
       console.log('[DOOR] Duplicated door saved to FloorPlan model:', {
         newId: payload.openingId,
         doorType: payload.clonedOpening.doorType,
         hasDoorType: !!payload.clonedOpening.doorType,
-        totalOpenings: currentFloorPlan.openings.length
+        // totalOpenings: currentFloorPlan.openings.length // TODO: Lấy từ entities
       });
 
 
