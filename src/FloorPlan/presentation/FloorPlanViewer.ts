@@ -69,7 +69,6 @@ import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
 import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntity';
 
 // Add by Long
-import { ShapeRenderer } from './renderers/ShapeRenderer';
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
@@ -135,7 +134,6 @@ export class FloorPlanViewer {
     null;
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
-  private shapeRenderer: ShapeRenderer | null = null;
   private shapeHelper: ShapeDrawingHelper | null = null;
   // end add
   private floorContainerHandler: FloorContainerHandler;
@@ -373,10 +371,6 @@ export class FloorPlanViewer {
 
     // Reset renderers if they were initialized
 
-    // Add by Long
-    this.shapeRenderer = null; // Reset shape renderer
-    // End add
-
     // Load the new data
     this.loadData(newData);
     // Re-render everything
@@ -388,7 +382,7 @@ export class FloorPlanViewer {
   private addStageClickListener(): void {
     this.stage?.on('click', (e) => {
       if (e.target === this.stage) {
-        this.shapeRenderer?.clearSelection();
+        // Stage click handler - shape selection is now handled by ShapeHandler
       }
     });
   }
@@ -629,23 +623,6 @@ export class FloorPlanViewer {
       this.floorContainerHandler.renderAll();
     }
     console.log('main Layer is:', this.mainLayer);
-    // Add by Long
-    // if (!this.shapeRenderer) {
-    //   this.shapeRenderer = new ShapeRenderer(
-    //     this.floorPlan?.shapes || [],
-    //     this.groups.shapes,
-    //     this.eventBus,
-    //     this.scale
-    //   );
-    // }
-    // // End add
-
-    // if (this.floorPlan?.shapes) {
-    //   this.shapeRenderer.updateData(this.floorPlan.shapes);
-    // }
-
-    // // Draw shapes
-    // this.shapeRenderer.drawAll();
 
     if (!isUpdate) {
       this.fitToScreen();
@@ -1346,11 +1323,6 @@ export class FloorPlanViewer {
     this.groups.rooms.getLayer()?.batchDraw();
   }
 
-  // Add by Long
-  public getShapeRenderer(): ShapeRenderer | null {
-    return this.shapeRenderer;
-  }
-  // End add
 
   /**
    * Handle room drawn event
@@ -1518,10 +1490,6 @@ export class FloorPlanViewer {
       // Disable shape drawing và restore các settings
       this.shapeHelper?.disable();
 
-      ///// need to modify
-      // if (this.shapeRenderer) {
-      //   this.shapeRenderer.setShapesListening(true);
-      // }
       ShapeHandler.getInstance().setShapesListening(true);
 
       // Re-enable stage dragging
@@ -1551,11 +1519,6 @@ export class FloorPlanViewer {
         this.scale
       );
     }
-    ///// need to modify
-    // Disable listening cho shapes khi đang ở chế độ vẽ
-    // if (this.shapeRenderer) {
-    //   this.shapeRenderer.setShapesListening(false);
-    // }
     ShapeHandler.getInstance().setShapesListening(false);
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
@@ -1604,11 +1567,6 @@ export class FloorPlanViewer {
     // Re-render với isUpdate=true để không gọi fitToScreen
     this.render(true);
 
-    // Hoặc chỉ update shape renderer thay vì render toàn bộ
-    // if (this.shapeRenderer) {
-    //   this.shapeRenderer.updateData(this.floorPlan.shapes);
-    //   this.shapeRenderer.drawAll();
-    // }
     // ShapeHandler.getInstance().updateData(this.floorPlan.shapes);
     // ShapeHandler.getInstance().renderAll();
   }
