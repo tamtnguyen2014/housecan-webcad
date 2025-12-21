@@ -214,6 +214,101 @@ export class MathUtils {
   }
 
   /**
+   * Tính chu vi tường = tổng chiều dài các tường
+   * @param walls - Mảng các tường với property length
+   * @returns Chu vi tường (tổng chiều dài tường) tính bằng meters
+   */
+  static calculateWallPerimeter(walls: Array<{ length?: number }>): number {
+    if (!walls || walls.length === 0) {
+      return 0;
+    }
+    
+    return walls.reduce((sum, wall) => {
+      return sum + (wall.length || 0);
+    }, 0);
+  }
+
+  /**
+   * Tính chu vi sàn = tổng chiều dài các cạnh của polygon
+   * @param polygon - Array of Point2D (local coordinates)
+   * @param transform - Transform matrix để convert sang world coordinates (optional)
+   * @returns Chu vi sàn tính bằng meters
+   */
+  static calculateFloorPerimeter(
+    polygon: Point2D[],
+    transform?: THREE.Matrix4 | number[] | null
+  ): number {
+    if (!polygon || polygon.length < 3) {
+      return 0;
+    }
+
+    // Apply transform để có world coordinates nếu có
+    let worldPolygon: Point2D[];
+    if (transform) {
+      // Convert transform về THREE.Matrix4 nếu cần
+      const matrix = Array.isArray(transform)
+        ? new THREE.Matrix4().fromArray(transform)
+        : transform;
+      worldPolygon = this.applyTransform(polygon, matrix);
+    } else {
+      worldPolygon = polygon;
+    }
+
+    // Tính tổng chiều dài các cạnh của polygon
+    let perimeter = 0;
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const point1 = worldPolygon[i];
+      const point2 = worldPolygon[(i + 1) % worldPolygon.length];
+      perimeter += this.calculateDistance(point1, point2);
+    }
+
+    return perimeter;
+  }
+
+  /**
+   * Tính chiều dài các cạnh của polygon
+   * @param polygon - Array of Point2D (local coordinates)
+   * @param transform - Transform matrix để convert sang world coordinates (optional)
+   * @returns Mảng các cạnh với format: [{polygon1, polygon2, length}, ...]
+   */
+  static calculatePolygonEdgeLengths(
+    polygon: Point2D[],
+    transform?: THREE.Matrix4 | number[] | null
+  ): Array<{polygon1: Point2D; polygon2: Point2D; length: number}> {
+    if (!polygon || polygon.length < 2) {
+      return [];
+    }
+
+    const edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = [];
+    
+    // Apply transform để có world coordinates nếu có
+    let worldPolygon: Point2D[];
+    if (transform) {
+      // Convert transform về THREE.Matrix4 nếu cần
+      const matrix = Array.isArray(transform)
+        ? new THREE.Matrix4().fromArray(transform)
+        : transform;
+      worldPolygon = this.applyTransform(polygon, matrix);
+    } else {
+      worldPolygon = polygon;
+    }
+    
+    for (let i = 0; i < worldPolygon.length; i++) {
+      const polygon1 = worldPolygon[i];
+      const polygon2 = worldPolygon[(i + 1) % worldPolygon.length];
+      const length = this.calculateDistance(polygon1, polygon2);
+      
+      edgeLengths.push({
+        polygon1: { x: polygon1.x, y: polygon1.y },
+        polygon2: { x: polygon2.x, y: polygon2.y },
+        length: length
+      });
+    }
+    
+    return edgeLengths;
+  }
+
+  /**
    * Tính bounding box (hình chữ nhật bao phủ) từ một list points
    * Tìm min/max của tất cả các điểm
    * 
@@ -456,8 +551,10 @@ export class MathUtils {
     polygon: Point2D[],
     transform: THREE.Matrix4
   ): Point2D[] {
+    // UPDATE CODE
+    
     const transformArray = transform.toArray();
-
+    // END UPDATE CODE
     return polygon.map((point) => {
       // Apply rotation và translation
       const x =
@@ -592,9 +689,9 @@ export class MathUtils {
     
     // Bước 1: Đảo dấu lại elements 2, 6, 14 (revert đảo dấu khi load) - chỉ cho Room
     if (!skipFlipSign) {
-      revertedTransform.elements[2] = -revertedTransform.elements[2];
-      revertedTransform.elements[6] = -revertedTransform.elements[6];
-      revertedTransform.elements[14] = -revertedTransform.elements[14];
+      const rotation180Inverse = new THREE.Matrix4();
+      rotation180Inverse.makeRotationY(-Math.PI); 
+      revertedTransform.premultiply(rotation180Inverse);
     }
     
     // Bước 2: Revert rotation nếu có
@@ -639,7 +736,7 @@ export class MathUtils {
     const transformedX =
       transformArray[0] * x + transformArray[4] * y + transformArray[12];
 
-    const transformedY = -(
+    const transformedY = (
       transformArray[2] * x +
       transformArray[6] * y +
       transformArray[14]

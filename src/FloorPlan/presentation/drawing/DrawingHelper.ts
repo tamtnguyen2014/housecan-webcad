@@ -6,7 +6,6 @@
 import Konva from 'konva';
 import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
-import { WallData } from '../../domain/models/RoomElements';
 import {
   Category,
   getLocalImageUrl,
@@ -1116,6 +1115,7 @@ export function createGroup(options: {
       options.height !== null &&
       options.height > 0,
   });
+ 
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -1127,6 +1127,7 @@ export function createGroup(options: {
     draggable: draggable,
     name: `${category}-group`,
     id: identifier,
+    rotation: rotate ? - rotate : 0,
   });
   // Map "opening" và "door" category sang FITTING
   const categoryStr = String(category);

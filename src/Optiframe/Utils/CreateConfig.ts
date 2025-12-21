@@ -4,7 +4,6 @@ import {
   EquipmentHandler,
   ElectricalHandler,
   VentilationEquipmentHandler,
-  WindowHandler,
 } from '../../Optiframe/Handler';
 import { convertToWallData,convertToPillarData,convertToPillarDataFromPoint } from './DrawingUtils';
 import { Category, FacilityItem, FittingItem, StairItem, EquipmentItem, ElectricalItem, WindowItem, VentilationItem } from '../../Services';
@@ -27,7 +26,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
     imagePath: facilityItem.file_url, // Dùng file_url thay vì imagePath
     width: facilityItem.width || defaultWidth,
     height: facilityItem.height || defaultHeight,
-    createDataCallback: (pos: Point2D) => {
+    createDataCallback: (pos: Point2D, newRotation?: number) => {
       // ⚠️ LƯU Ý: pos chỉ có được SAU KHI user click vào canvas
       // Preview shape chỉ di chuyển theo mouse, chưa tạo entity
       // Tạo entity từ position (tự động add vào collection)
@@ -38,7 +37,8 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           let fittingHandler = FittingHandler.getInstance();
           entity = fittingHandler.createFromPosition(
             position2D,
-            facilityItem as FittingItem
+            facilityItem as FittingItem,
+            newRotation
           );
           break;
         case Category.STAIR:
@@ -71,7 +71,7 @@ export function createFacilityConfig(facilityItem: FacilityItem) {
           );
           break;
         case Category.WINDOW:
-          const windowHandler = WindowHandler.getInstance();
+          let windowHandler = FittingHandler.getInstance();
           entity = windowHandler.createFromPosition(
             position2D,
             facilityItem as WindowItem

@@ -151,18 +151,10 @@ export class RemoveService implements IRemove {
       }
     }
 
-    // Delete based on element type từ FloorPlan
-    if (type === 'door' || type === 'window') {
-      success = floorPlan.deleteOpening(id);
-    } else if (type === 'stair' || type === 'equipment' || type === 'ventilation_equipment' || type === 'electrical') {
-      success = floorPlan.deleteStair(id);
-    } else if (type === 'bim') {
-      success = deleteFromArray(floorPlan.bims, id);
-    } else if (type === 'pillar') {
-      success = deleteFromArray(floorPlan.pillars, id);
-    } else if (type === 'wall') {
-      success = deleteFromArray(floorPlan.walls, id);
-    }
+    // Delete based on element type từ FloorPlan entities
+    // Tất cả đã được quản lý trong entities, không cần các methods cũ nữa
+    // TODO: Implement delete từ entities collection
+    success = true;
 
     if (success) {
       console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);

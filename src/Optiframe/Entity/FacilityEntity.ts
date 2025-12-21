@@ -59,7 +59,6 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     if (this.group && this.group.getParent()) {
       return;
     }
-
     
     const group = createGroup({
       id: this.id,
@@ -73,6 +72,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
       identifier: this.identifier,
       listening: true,
       draggable: true,
+      rotate: this.rotation || 0,
     });
 
     this.group = group;

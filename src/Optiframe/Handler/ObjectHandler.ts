@@ -1,9 +1,11 @@
 import { FacilityHandler } from './FacilityHandler';
-import { ObjectEntity, FacilityEntity } from '../Entity';
+import { RoomHandler } from './RoomHandler';
+import { ObjectEntity, FacilityEntity, RoomEntity } from '../Entity';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
 import { ObjectItem, FacilityItem, BaseItem } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 
 /**
  * Handler cho ObjectEntity
@@ -212,21 +214,41 @@ export class ObjectHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const objectData = convertEntityToJson(objectEntity);
+    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    
     this.eventBus?.emit('object-context-menu', {
       objectId: objectEntity.identifier || objectEntity.id,
-      objectData: this.convertEntityToRawData(objectEntity),
+      objectData: objectData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
+  }
+
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
   }
 
   /**
    * Emit selected event
    */
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const objectEntity = this.getEntity(identifier);
+    const objectJson = objectEntity ? convertEntityToJson(objectEntity) : facilityData;
+    const roomEntity = objectEntity ? this.getRoomEntityFromParent(objectEntity) : null;
+    
     this.eventBus?.emit('object-selected', {
       objectId: identifier,
-      objectData: facilityData,
+      objectData: objectJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -251,13 +273,17 @@ export class ObjectHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const objectEntity = facility as ObjectEntity;
+    const objectData = convertEntityToJson(objectEntity);
+    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    
     this.eventBus?.emit('object-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      object: this.convertEntityToRawData(objectEntity),
+      object: objectData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -265,10 +291,14 @@ export class ObjectHandler extends FacilityHandler {
    * Emit resized event
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
-    const objectEntity = facility as FacilityEntity;
+    const objectEntity = facility as ObjectEntity;
+    const objectData = convertEntityToJson(objectEntity);
+    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    
     this.eventBus?.emit('object-resized', {
       id: facilityId,
-      object: this.convertEntityToRawData(objectEntity),
+      object: objectData,
+      roomEntity: roomEntity || null,
     });
   }
 }

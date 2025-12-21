@@ -1,12 +1,13 @@
 // src/Optiframe/Handler/ElectricalHandler.ts
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
-import { ElectricalEntity, FacilityEntity } from '../Entity';
+import { ElectricalEntity, FacilityEntity, RoomEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { ElectricalItem } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 
 /**
  * Handler cho ElectricalEntity
@@ -187,18 +188,38 @@ export class ElectricalHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const electricalData = convertEntityToJson(electricalEntity);
+    const roomEntity = this.getRoomEntityFromParent(electricalEntity);
+    
     this.eventBus?.emit('electrical-context-menu', {
       electricalId: electricalEntity.identifier || electricalEntity.id,
-      electricalData: this.convertEntityToRawData(electricalEntity),
+      electricalData: electricalData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
   }
 
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
+  }
+
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const electricalEntity = this.getEntity(identifier);
+    const electricalJson = electricalEntity ? convertEntityToJson(electricalEntity) : facilityData;
+    const roomEntity = electricalEntity ? this.getRoomEntityFromParent(electricalEntity) : null;
+    
     this.eventBus?.emit('electrical-selected', {
       electricalId: identifier,
-      electricalData: facilityData,
+      electricalData: electricalJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -217,23 +238,29 @@ export class ElectricalHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const electricalEntity = facility as ElectricalEntity;
+    const electricalData = convertEntityToJson(electricalEntity);
+    const roomEntity = this.getRoomEntityFromParent(electricalEntity);
+    
     this.eventBus?.emit('electrical-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      electrical: this.convertEntityToRawData(electricalEntity),
+      electrical: electricalData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
   }
 
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const electricalEntity = facility as ElectricalEntity;
-    const electricalData = this.convertEntityToRawData(electricalEntity);
+    const electricalData = convertEntityToJson(electricalEntity);
+    const roomEntity = this.getRoomEntityFromParent(electricalEntity);
     
     this.eventBus?.emit('electrical-resized', {
       id: facilityId,
       electrical: electricalData,
+      roomEntity: roomEntity || null,
     });
   }
 }
