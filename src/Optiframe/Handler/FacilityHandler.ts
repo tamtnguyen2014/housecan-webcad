@@ -619,11 +619,15 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           endPoint.x,
           endPoint.y
         );
-        // console.log('[FACILITY] FacilityHandler: result', result.distance);
+
         if (result.distance < minDistance) {
           minDistance = result.distance;
-          const dx = endPoint.x - startPoint.x;
-          const dy = endPoint.y - startPoint.y;
+          let dx = endPoint.x - startPoint.x;
+          let dy = endPoint.y - startPoint.y;
+          if (roomEntity.isScanData) {
+            dx = -endPoint.x + startPoint.x;
+            dy = -endPoint.y + startPoint.y;
+          }
           const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
           snapPoint = {
             x: result.point.x,

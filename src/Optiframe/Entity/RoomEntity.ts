@@ -1020,7 +1020,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const fittingEntity = new FittingEntity();
       fittingEntity.category = Category.FITTING;
       fittingEntity.width = fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[0] : 0;
-      fittingEntity.height= fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[1] : 0;
+      fittingEntity.height= 80 //fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[1] : 0;
       fittingEntity.parentIdentifier = this.identifier;
       fittingEntity.parent = this;
       fittingEntity.name = `${this.name}_fitting_${i}`;
@@ -1048,7 +1048,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const windowEntity = new WindowEntity();
       windowEntity.category = Category.WINDOW;
       windowEntity.width = window.annotation.dimensions ? 100*window.annotation.dimensions[0] : 200;
-      windowEntity.height= window.annotation.dimensions ? 100*window.annotation.dimensions[1] : 300;
+      windowEntity.height= 80 //window.annotation.dimensions ? 100*window.annotation.dimensions[1] : 300;
       windowEntity.parentIdentifier = this.identifier;
       windowEntity.parent = this;
       windowEntity.name = `${this.name}_window_${i}`;
