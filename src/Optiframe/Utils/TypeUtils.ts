@@ -206,6 +206,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: 'window',
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
@@ -255,6 +256,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: itemType,
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
@@ -301,6 +303,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: 'stair',
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
@@ -347,6 +350,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: 'fitting',
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
@@ -393,6 +397,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: 'equipment',
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
@@ -439,6 +444,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             const annotationData: AnnotationData = {
                 item_type: 'structure',
+                attributes: object.attributes,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: entity.identifier,
