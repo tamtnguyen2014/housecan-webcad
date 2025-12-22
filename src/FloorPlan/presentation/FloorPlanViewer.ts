@@ -598,13 +598,15 @@ export class FloorPlanViewer {
         //   shapeHandler.addEntity(entity as ShapeEntity);
         // });
         shapeHandler.renderAll();
-      }  
-        
-      
+      }
 
       // Setup FloorContainerHandler context (nếu chưa setup)
       const floorContainerHandler = FloorContainerHandler.getInstance();
-      if (this.mainLayer && this.floorPlanGroup && !floorContainerHandler.isContextReady()) {
+      if (
+        this.mainLayer &&
+        this.floorPlanGroup &&
+        !floorContainerHandler.isContextReady()
+      ) {
         floorContainerHandler.setRenderingContext(
           this.eventBus,
           this.scale,
@@ -958,8 +960,8 @@ export class FloorPlanViewer {
   /**
    * Quyết định và tạo FloorContainer (sitemap) nếu cần
    * @param shouldCreate - Flag để quyết định có tạo FloorContainer không (mặc định: false)
-   * 
-   * Sử dụng: 
+   *
+   * Sử dụng:
    * - Tầng 1: viewer.createFloorContainerIfNeeded(true) - có sitemap
    * - Tầng 2, 3: viewer.createFloorContainerIfNeeded(false) - không có sitemap
    */
@@ -999,7 +1001,9 @@ export class FloorPlanViewer {
       }
     }
 
-    console.log('[FloorPlanViewer] FloorContainer (sitemap) created and initialized');
+    console.log(
+      '[FloorPlanViewer] FloorContainer (sitemap) created and initialized'
+    );
   }
 
   /**
@@ -1165,7 +1169,10 @@ export class FloorPlanViewer {
         this.handleFacilityDrawn(payload);
       });
     } else {
-      console.log('[FACILITY] Event listener already exists, count:', this.eventBus.getListenerCount('facility-drawn'));
+      console.log(
+        '[FACILITY] Event listener already exists, count:',
+        this.eventBus.getListenerCount('facility-drawn')
+      );
     }
 
     // Disable other drawing modes
@@ -1179,7 +1186,7 @@ export class FloorPlanViewer {
     // Cần setup context cho handler tương ứng với category
     const facilityGroup = this.getFacilityGroup();
     const mainLayer = this.getMainLayer();
-    
+
     switch (facilityItem.category) {
       case Category.STAIR:
         StairHandler.getInstance().setRenderingContext(
@@ -1259,18 +1266,18 @@ export class FloorPlanViewer {
       listening: false,
       draggable: false,
     });
-   
+
     if (facilityItem.category === Category.FITTING) {
       const fittingHandler = FittingHandler.getInstance();
 
-       // Tạo temporary FittingEntity từ FacilityItem cho preview
+      // Tạo temporary FittingEntity từ FacilityItem cho preview
       const tempFittingEntity = new FittingEntity();
       tempFittingEntity.setEntityByItem(facilityItem as FittingItem);
 
       placeableCfg.previewMoveHandler = (
         previewGroup: Konva.Group,
         mousePosition: Point,
-        context: { stage: Konva.Stage;  scale: number }
+        context: { stage: Konva.Stage; scale: number }
       ) => {
         // Scale position theo scale của floorPlanGroup
         const scaledPos = {
@@ -1284,14 +1291,16 @@ export class FloorPlanViewer {
           scaledPos,
           tempFittingEntity
         );
-      };      
+      };
 
-      this.placeableHelper.enable(placeableCfg, previewGroup, tempFittingEntity);
-    }else{
+      this.placeableHelper.enable(
+        placeableCfg,
+        previewGroup,
+        tempFittingEntity
+      );
+    } else {
       this.placeableHelper.enable(placeableCfg, previewGroup);
     }
-
-    
   }
 
   public disableFacilityDrawing(): void {
@@ -1452,7 +1461,6 @@ export class FloorPlanViewer {
     this.groups.rooms.getLayer()?.batchDraw();
   }
 
-
   /**
    * Handle room drawn event
    * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
@@ -1465,9 +1473,7 @@ export class FloorPlanViewer {
 
     // Validate payload
     if (!payload.roomEntity) {
-      console.error(
-        '[FLOORPLANVIEWER] ERROR: Payload missing roomEntity!'
-      );
+      console.error('[FLOORPLANVIEWER] ERROR: Payload missing roomEntity!');
       return;
     }
 
@@ -1481,7 +1487,7 @@ export class FloorPlanViewer {
       if (!roomHandler.isContextReady()) {
         const roomsGroup = this.getRoomsGroup();
         const mainLayer = this.getMainLayer();
-        
+
         roomHandler.setRenderingContext(
           this.eventBus,
           this.scale,
@@ -1490,7 +1496,7 @@ export class FloorPlanViewer {
         );
         console.log('[FloorPlanViewer] RoomHandler context initialized');
       }
-      
+
       // Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
       const roomEntities = this.floorPlan.getRoomEntities();
       const handlerEntities = (roomHandler as any).entities;
@@ -1502,17 +1508,20 @@ export class FloorPlanViewer {
           );
           if (!existingRoom) {
             roomHandler.addEntity(roomEntity);
-            console.log('[FloorPlanViewer] Synced room to RoomHandler:', roomEntity.identifier);
+            console.log(
+              '[FloorPlanViewer] Synced room to RoomHandler:',
+              roomEntity.identifier
+            );
           }
         });
       }
-      
+
       // Render tất cả room entities (bao gồm cả rooms cũ và mới)
       roomHandler.renderAll();
-      
+
       // Convert roomEntity to JSON format (transform đã được revert trong convertEntityToJson)
       const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
-      
+
       // Emit event for React component
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
@@ -1535,34 +1544,42 @@ export class FloorPlanViewer {
       return;
     }
 
-    const structureData = payload.structureData || payload.element || payload.wallData;
+    const structureData =
+      payload.structureData || payload.element || payload.wallData;
     if (!structureData) {
       console.warn('[STRUCTURE] No structure data in payload');
       return;
     }
 
     // Check structure type using StructureKey enum
-    const structureId = structureData.id?.toString() || structureData.identifier?.toString() || '';
-    const structureIdNum = Number(structureId) || structureData.id || structureData.identifier;
-    const isPillar = 
-      structureId === '10022_structure' || 
+    const structureId =
+      structureData.id?.toString() ||
+      structureData.identifier?.toString() ||
+      '';
+    const structureIdNum =
+      Number(structureId) || structureData.id || structureData.identifier;
+    const isPillar =
+      structureId === '10022_structure' ||
       structureIdNum === 10022 ||
       structureId.includes('pillar');
-    const isWall = 
-      structureId === '10023_structure' || 
+    const isWall =
+      structureId === '10023_structure' ||
       structureIdNum === 10023 ||
       (!isPillar && structureId);
 
-    console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
+    console.log(
+      '[STRUCTURE] Adding structure:',
+      structureData,
+      'type:',
+      isPillar ? 'pillar' : 'wall'
+    );
 
     // Structure đã được add vào entities trong handleStructureDrawn rồi
     // Không cần gọi addPillar/addStandaloneWall nữa
 
     // Reload and render
     const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
-    this.loadData(
-      flattenedData as Parameters<typeof this.loadData>[0]
-    );
+    this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
     this.render(true);
 
     // Disable structure drawing
@@ -1582,7 +1599,7 @@ export class FloorPlanViewer {
    */
   private handleFacilityDrawn(payload: any): void {
     console.log('[FACILITY] handleFacilityDrawn called with payload:', payload);
-    
+
     if (!this.floorPlan) {
       console.warn('FloorPlan not initialized');
       return;
@@ -1593,7 +1610,7 @@ export class FloorPlanViewer {
     // PlaceableDrawingHelper wraps it as { element: { entity, element: entity }, elementType: ... }
     const element = payload.element;
     console.log('[FACILITY] Extracted element:', element);
-    
+
     // Try both paths: element.entity or element.element (for backward compatibility)
     const entity = (element?.entity || element?.element) as any;
     console.log('[FACILITY] Extracted entity:', entity);
@@ -1602,7 +1619,7 @@ export class FloorPlanViewer {
       console.warn('[FACILITY] No entity in payload. Payload structure:', {
         hasElement: !!payload.element,
         elementKeys: payload.element ? Object.keys(payload.element) : [],
-        fullPayload: payload
+        fullPayload: payload,
       });
       return;
     }
@@ -1615,12 +1632,12 @@ export class FloorPlanViewer {
 
     console.log('[FACILITY] handleFacilityDrawn: category=', category, {
       identifier: entity.identifier,
-      name: entity.name
+      name: entity.name,
     });
 
     // Add entity to floor plan
     this.floorPlan.addEntityFromPayload(entity);
-   
+
     // Entity đã được add vào handler trong createFromPosition rồi
     // Context đã được setup trong enableFacilityDrawing rồi
     // Chỉ cần render
@@ -1814,7 +1831,7 @@ export class FloorPlanViewer {
 
     // Create entity directly (no conversion needed anymore)
     ShapeHandler.getInstance().createEntity(shapeData);
-   
+
     // Emit event for React component
     this.eventBus.emit('shape-created', {
       shapeData: convertShapeDataToJson(shapeData),
@@ -2652,7 +2669,6 @@ export class FloorPlanViewer {
   public getStage() {
     return this.stage;
   }
-
 }
 
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components

@@ -253,7 +253,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     }
 
     // Context menu
-    shape.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+    shape.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleShapeContextMenu(e, shapeData)
     );
 
@@ -570,7 +570,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     });
   }
 
-  handleShapeContextMenu(e: Konva.KonvaEventObject<PointerEvent>, shapeData: any): void {
+  handleShapeContextMenu(e: Konva.KonvaEventObject<MouseEvent>, shapeData: any): void {
     if (!this.eventBus || !this.konvaGroup) return;
 
     e.evt.preventDefault();

@@ -162,7 +162,7 @@ export class EquipmentHandler extends FacilityHandler {
       this.detectEntityContainment(facilityGroup, equipmentEntity);
     });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleContextMenu(e, equipmentEntity);
     });
   }
@@ -175,7 +175,7 @@ export class EquipmentHandler extends FacilityHandler {
    * Handle context menu
    */
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     const equipmentEntity = facility as EquipmentEntity;

@@ -33,5 +33,6 @@ export * from './Optiframe/Interfaces';
 export * from './Optiframe/Properties';
 export * from './Optiframe/Properties/IRemove';
 export * from './Optiframe/Types';
+export type { ShapeType } from './Optiframe/Types/ShapeTypes';
 export * from './Services';
 

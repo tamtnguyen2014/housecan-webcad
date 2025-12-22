@@ -1,15 +1,18 @@
 # Shape Drawing Flow - Flow Vẽ Shape Hiện Tại
 
 ## Tổng Quan
+
 Flow vẽ shape sử dụng React/Next.js frontend và FloorPlanViewer backend. Shapes được vẽ bằng cách drag (kéo thả) trên canvas, ngoại trừ TEXT được tạo ngay khi click.
 
 ## Kiến Trúc
 
 ### Frontend (React/Next.js)
+
 - **Page Component**: `demo-webcad/app/2d/page.tsx`
 - **Sidebar Component**: `demo-webcad/app/2d/components/SidebarLeft.tsx`
 
 ### Backend (TypeScript/FloorPlan)
+
 - **Viewer**: `src/FloorPlan/presentation/FloorPlanViewer.ts`
 - **Helper**: `src/FloorPlan/presentation/drawing/ShapeDrawingHelper.ts`
 - **Renderer**: `src/FloorPlan/presentation/renderers/ShapeRenderer.ts`
@@ -144,6 +147,7 @@ ShapeRenderer.drawAll()
 ```
 
 **Các bước**:
+
 1. Kiểm tra stage/layers đã sẵn sàng
 2. Disable room drawing mode
 3. Lazy init `ShapeDrawingHelper` nếu chưa có
@@ -204,6 +208,7 @@ ShapeRenderer.drawAll()
 ```
 
 **Logic**:
+
 - **TEXT**: Tạo ngay với kích thước mặc định
 - **FREE_DRAW**: Khởi tạo mảng points
 - **Other**: Lưu startPoint và bật isDrawing
@@ -249,6 +254,7 @@ ShapeRenderer.drawAll()
 ```
 
 **Logic**:
+
 - **TEXT (not drawing)**: Hiển thị preview text
 - **FREE_DRAW**: Tích lũy points (với khoảng cách tối thiểu để làm mượt)
 - **Other**: Cập nhật preview từ startPoint đến currentPoint
@@ -300,6 +306,7 @@ ShapeRenderer.drawAll()
 ```
 
 **Logic**:
+
 - **TEXT**: Bỏ qua (đã tạo ở mousedown)
 - **FREE_DRAW**: Hoàn thành với mảng points (cần ít nhất 2 points)
 - **Other**: Hoàn thành với startPoint và endPoint
@@ -416,6 +423,7 @@ ShapeRenderer.drawAll()
 ```
 
 **Các bước**:
+
 1. Thêm shape vào `floorPlan.shapes[]`
 2. Emit event `shape-created` cho React component
 3. Re-render (hoặc chỉ update shape renderer)
@@ -513,7 +521,7 @@ ShapeRenderer vẽ shapes từ `floorPlan.shapes[]`:
       );
     }
 
-    shape.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) =>
+    shape.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) =>
       this.handleShapeContextMenu(e, shapeData)
     );
 
@@ -548,21 +556,25 @@ ShapeRenderer vẽ shapes từ `floorPlan.shapes[]`:
 ## Events
 
 ### `shape-drawn`
+
 - **Emit từ**: `ShapeDrawingHelper`
 - **Payload**: `{ shapeData: ShapeData, config: ShapeDrawConfig }`
 - **Listener**: `FloorPlanViewer.handleShapeDrawn()`
 
 ### `shape-created`
+
 - **Emit từ**: `FloorPlanViewer.handleShapeDrawn()`
 - **Payload**: `{ shapeData: ShapeData (JSON), floorPlan: FloorPlan }`
 - **Listener**: `Page2D.handleShapeCreated()`
 
 ### `shape-selection-changed`
+
 - **Emit từ**: `ShapeRenderer.handleShapeClick()`
 - **Payload**: `{ selectedIds: string[] }`
 - **Listener**: `Page2D.handleShapeSelectionChanged()`
 
 ### `shape-context-menu`
+
 - **Emit từ**: `ShapeRenderer.handleShapeContextMenu()`
 - **Payload**: `{ shapeId: string, shapeData: NewFormatItem, top: number, left: number }`
 - **Listener**: `Page2D.handleShapeContextMenu()`

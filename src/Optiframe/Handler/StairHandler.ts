@@ -162,7 +162,7 @@ export class StairHandler extends FacilityHandler {
       this.detectEntityContainment(facilityGroup, stairEntity);
     });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleContextMenu(e, stairEntity);
     });
   }
@@ -198,7 +198,7 @@ export class StairHandler extends FacilityHandler {
    * Handle context menu
    */
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     const stairEntity = facility as StairEntity;
