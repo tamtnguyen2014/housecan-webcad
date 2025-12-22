@@ -1,12 +1,13 @@
 // src/Optiframe/Handler/EquipmentHandler.ts
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
-import { EquipmentEntity, FacilityEntity } from '../Entity';
+import { EquipmentEntity, FacilityEntity, RoomEntity } from '../Entity';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { EquipmentItem } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../Utils/TypeUtils';
 
 /**
  * Handler cho EquipmentEntity
@@ -190,21 +191,41 @@ export class EquipmentHandler extends FacilityHandler {
       y: e.evt.clientY - containerRect.top,
     };
 
+    const equipmentData = convertEntityToJson(equipmentEntity);
+    const roomEntity = this.getRoomEntityFromParent(equipmentEntity);
+    
     this.eventBus?.emit('equipment-context-menu', {
       equipmentId: equipmentEntity.identifier || equipmentEntity.id,
-      equipmentData: this.convertEntityToRawData(equipmentEntity),
+      equipmentData: equipmentData,
       top: mousePos.y,
       left: mousePos.x,
+      roomEntity: roomEntity || null,
     });
+  }
+
+  /**
+   * Get roomEntity from parent identifier
+   */
+  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
+    if (!facility.parentIdentifier) {
+      return null;
+    }
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.getEntity(facility.parentIdentifier) || null;
   }
 
   /**
    * Emit selected event
    */
   protected emitSelectedEvent(identifier: string, facilityData: any): void {
+    const equipmentEntity = this.getEntity(identifier);
+    const equipmentJson = equipmentEntity ? convertEntityToJson(equipmentEntity) : facilityData;
+    const roomEntity = equipmentEntity ? this.getRoomEntityFromParent(equipmentEntity) : null;
+    
     this.eventBus?.emit('equipment-selected', {
       equipmentId: identifier,
-      equipmentData: facilityData,
+      equipmentData: equipmentJson,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -229,13 +250,17 @@ export class EquipmentHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const equipmentEntity = facility as EquipmentEntity;
+    const equipmentData = convertEntityToJson(equipmentEntity);
+    const roomEntity = this.getRoomEntityFromParent(equipmentEntity);
+    
     this.eventBus?.emit('equipment-moved', {
       id: facilityId,
       x,
       y,
       rotation,
-      equipment: this.convertEntityToRawData(equipmentEntity),
+      equipment: equipmentData,
       roomId: roomId || null,
+      roomEntity: roomEntity || null,
     });
   }
 
@@ -244,11 +269,13 @@ export class EquipmentHandler extends FacilityHandler {
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const equipmentEntity = facility as EquipmentEntity;
-    const equipmentData = this.convertEntityToRawData(equipmentEntity);
+    const equipmentData = convertEntityToJson(equipmentEntity);
+    const roomEntity = this.getRoomEntityFromParent(equipmentEntity);
     
     this.eventBus?.emit('equipment-resized', {
       id: facilityId,
       equipment: equipmentData,
+      roomEntity: roomEntity || null,
     });
   }
 }

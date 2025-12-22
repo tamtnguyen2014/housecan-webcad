@@ -3,17 +3,13 @@ import * as THREE from 'three';
 import { EventManager } from '../core/EventManager';
 import { Stage } from '../core/Stage';
 import { GridHelper } from './helpers/GridHelper';
-import { WallRenderer } from './helpers/WallRenderer';
-import { WindowRenderer } from './renderers/WindowRenderer';
-import { OpeningRenderer } from './renderers/OpeningRenderer';
-import { FurnitureRenderer } from './renderers/FurnitureRenderer';
 import { DimensionHelper } from './helpers/DimensionHelper';
 import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
-import { RoomRenderer } from './renderers/RoomRenderer';
 import { RoomData, Point, RawOpening } from '../types';
 import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
+import { FittingItem } from '../../Services';
 import { FloorPlanData } from '../types';
 import {
   DrawMode,
@@ -24,8 +20,7 @@ import {
 import {
   createDragStructureConfig,
   createPointStructureConfig,
-} from './drawing/DrawingHelper';
-import { Opening } from '../domain/models/RoomElements';
+} from '../../Optiframe/Utils/CreateConfig';
 // Helpers for placeable unified flow
 import {
   PlaceableDrawingHelper,
@@ -34,7 +29,8 @@ import {
 import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
 import { RoomColorSelectionHelper } from './drawing/RoomColorSelectionHelper';
-import { createGroup, createFacilityConfig } from './drawing/DrawingHelper';
+import { createGroup } from './drawing/DrawingHelper';
+import { createFacilityConfig } from '../../Optiframe/Utils/CreateConfig';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import { MathUtils } from '../../Optiframe/Utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
@@ -48,16 +44,36 @@ import {
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
 import { FloorContainerHandler } from '../../Optiframe/Handler/FloorContainerHandler';
-import { FittingEntity } from '../../Optiframe/Entity/FittingEntity';
+import {
+  FittingHandler,
+  StairHandler,
+  EquipmentHandler,
+  ElectricalHandler,
+  VentilationEquipmentHandler,
+  ObjectHandler,
+  StructureHandler,
+  FacilityHandler,
+} from '../../Optiframe/Handler';
+import {
+  FittingEntity,
+  WindowEntity,
+  StairEntity,
+  EquipmentEntity,
+  ElectricalEntity,
+  VentilationEquipmentEntity,
+  ObjectEntity,
+  StructureEntity,
+} from '../../Optiframe/Entity';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
 import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntity';
 
 // Add by Long
-import { ShapeRenderer } from './renderers/ShapeRenderer';
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
-import { ShapeData, ShapeType } from '../types/ShapeData';
+import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
+import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
+import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -92,21 +108,16 @@ export class FloorPlanViewer {
   private floorPlanGroup: Konva.Group | null;
   private aiDetectGroup: Konva.Group | null;
   private groups: Groups;
-  private wallRenderer: WallRenderer | null;
-  private roomRenderer: RoomRenderer | null;
   private dragHelper: DragDrawingHelper | null = null;
   private pointHelper: PointDrawingHelper | null = null;
   private placeableHelper: PlaceableDrawingHelper | null = null;
   private roomColorSelectionHelper: RoomColorSelectionHelper | null = null;
   private selectedRoomsOriginalColors: Map<string, string> = new Map(); // Lưu màu ban đầu của các phòng đã chọn
   private selectedRoomsForMerge: Set<string> = new Set(); // Lưu danh sách identifier của các phòng đã được chọn để merge
-  private windowRenderer: WindowRenderer | null;
   private currentRoomDrawMode: DrawMode = DrawMode.NONE;
   private selectedRoomType: any = null;
   private currentStructureDrawMode: DrawMode = DrawMode.NONE;
   private selectedStructureType: any = null;
-  private openingRenderer: OpeningRenderer | null;
-  private furnitureRenderer: FurnitureRenderer | null;
   private dimensionHelper: DimensionHelper | null;
   private floorPlan: FloorPlan | null = null;
   private eventManager: EventManager | null;
@@ -124,11 +135,8 @@ export class FloorPlanViewer {
     null;
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
-  private shapeRenderer: ShapeRenderer | null = null;
   private shapeHelper: ShapeDrawingHelper | null = null;
-  private shapesGroup: Konva.Group;
   // end add
-  private floorContainerHandler: FloorContainerHandler;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -139,24 +147,15 @@ export class FloorPlanViewer {
     this.floorPlanGroup = null;
     this.aiDetectGroup = null;
     this.groups = {} as Groups;
-    this.wallRenderer = null;
-    this.roomRenderer = null;
     this.dragHelper = null;
     this.pointHelper = null;
     this.placeableHelper = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
     this.dimensionHelper = null;
     this.eventManager = null;
     this.globalRotation = null;
     this.currentScale = 1;
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
-
-    // Add by Long
-    this.shapesGroup = new Konva.Group({ name: 'shapesGroup' });
-    // end add
 
     // Debug: Log zoom config
     // console.log('FloorPlanViewer: Zoom config loaded:', {
@@ -166,17 +165,6 @@ export class FloorPlanViewer {
     // });
 
     this.init();
-
-    // Setup FloorContainerHandler context sau khi init() đã tạo groups và mainLayer
-    this.floorContainerHandler = FloorContainerHandler.getInstance();
-    if (this.mainLayer && this.floorPlanGroup) {
-      this.floorContainerHandler.setRenderingContext(
-        this.eventBus,
-        this.scale,
-        this.floorPlanGroup,
-        this.mainLayer
-      );
-    }
 
     // Setup event listener cho toggle-room-color-selection ngay trong constructor
     // để đảm bảo listener được setup sớm, trước khi user click button
@@ -277,13 +265,6 @@ export class FloorPlanViewer {
 
     this.setupWheelEvent();
     this.setupTransformEvent();
-    // Add by Long
-    this.groups.shapes = new Konva.Group({
-      name: 'shapesGroup',
-      listening: true,
-    });
-    this.floorPlanGroup.add(this.groups.shapes);
-    // End add
   }
 
   private setupWheelEvent(): void {
@@ -377,16 +358,6 @@ export class FloorPlanViewer {
       group.destroyChildren();
     });
 
-    // Reset renderers if they were initialized
-    this.wallRenderer = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
-    this.roomRenderer = null;
-    // Add by Long
-    this.shapeRenderer = null; // Reset shape renderer
-    // End add
-
     // Load the new data
     this.loadData(newData);
     // Re-render everything
@@ -398,17 +369,7 @@ export class FloorPlanViewer {
   private addStageClickListener(): void {
     this.stage?.on('click', (e) => {
       if (e.target === this.stage) {
-        // Only clear selection if not currently drawing a room
-        if (this.currentRoomDrawMode === DrawMode.NONE) {
-          // console.log('Empty stage area clicked, clearing selection.')
-          this.roomRenderer?.clearSelection();
-        } else {
-          // console.log('Empty stage area clicked, but currently drawing room - not clearing selection.')
-        }
-        // Always clear selection on empty stage click
-        this.openingRenderer?.clearSelection();
-        this.furnitureRenderer?.clearSelection();
-        this.shapeRenderer?.clearSelection();
+        // Stage click handler - shape selection is now handled by ShapeHandler
       }
     });
   }
@@ -421,51 +382,13 @@ export class FloorPlanViewer {
       console.warn('[VIEWER] No data loaded for rendering.');
       return;
     }
-
-    // SỬA: Khi isUpdate = true (add furniture), không render lại rooms để giữ nguyên rotation/transform
-    // Chỉ update furniture renderer
-    if (isUpdate) {
-      console.log(
-        '[FLOORPLAN VIEWER] isUpdate = true, skipping room render to preserve rotation/transform'
-      );
-
-      // Chỉ update furniture renderer
-      const furnitureToRender: FurnitureData[] = this.data.furniture || [];
-      if (furnitureToRender.length > 0 || this.furnitureRenderer) {
-        this.furnitureRenderer?.updateFurniture(furnitureToRender);
-        this.furnitureRenderer?.drawAll();
-      }
-
-      // Update shape renderer nếu có (chỉ cần drawAll, không cần update vì shapes không thay đổi khi add furniture)
-      if (this.shapeRenderer) {
-        this.shapeRenderer.drawAll();
-      }
-
-      return; // Không render lại rooms
-    }
-
-    // console.log('  Groups.rooms children before render:', this.groups.rooms.children.length)
-    if (this.roomRenderer) {
-      this.roomRenderer.destroy();
-    }
     this.handleAlignmentFromFloors(this.data);
-    // this.roomRenderer = new RoomRenderer(
-    //   this.data.rooms,
-    //   this.groups.rooms,
-    //   this.eventBus,
-    //   this.scale,
-    //   this.floorPlan || undefined
-    // );
-    // this.roomRenderer.drawAll();
 
-    // Sync snap state sau khi tạo RoomRenderer mới
-    // Emit event để Header component emit lại current snap state
-    // Sử dụng setTimeout để đảm bảo RoomRenderer đã lắng nghe event
     setTimeout(() => {
       this.eventBus.emit('sync-snap-state');
     }, 0);
 
-    // Setup RoomHandler context (flow mới) - chỉ setup một lần khi render
+    // Setup RoomHandler context - chỉ setup một lần khi render
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
       if (roomEntities.length > 0) {
@@ -504,160 +427,194 @@ export class FloorPlanViewer {
         roomHandler.renderAll();
       }
 
-      // Render FloorContainer (context đã được setup trong constructor)
-      // Entities đã được add vào floorContainerHandler trong FloorPlan.fromJson()
-      // Dùng renderAll() để render tất cả entities trong handler
-      this.floorContainerHandler.renderAll();
-    }
-
-    if (!this.furnitureRenderer) {
-      this.furnitureRenderer = new FurnitureRenderer(
-        this.groups.furniture,
-        this.eventBus,
-        this.scale,
-        '/Icon/Stair_1.png', // Public path: public/Icon/Stair_1.png
-        // Add 09/11/2025
-        this.floorPlan || undefined
-        // End of Add 09/11/2025
-      );
-    }
-
-    const furnitureToRender: FurnitureData[] = this.data.furniture || [];
-
-    if (furnitureToRender.length > 0 || this.furnitureRenderer) {
-      this.furnitureRenderer?.updateFurniture(furnitureToRender);
-      this.furnitureRenderer?.drawAll();
-    }
-    // Add by Long
-    if (!this.shapeRenderer) {
-      this.shapeRenderer = new ShapeRenderer(
-        this.floorPlan?.shapes || [],
-        this.groups.shapes,
-        this.eventBus,
-        this.scale
-      );
-    }
-    // End add
-
-    // Khởi tạo WallRenderer nếu chưa có và có walls trong data
-    if (this.data.walls && this.data.walls.length > 0) {
-      // console.log('FloorPlanViewer: Có walls trong data, khởi tạo WallRenderer');
-
-      if (!this.wallRenderer) {
-        this.wallRenderer = new WallRenderer(
-          this.data,
-          this.groups.walls,
-          this.stage
+      // Setup FittingHandler
+      const fittingHandler = FittingHandler.getInstance();
+      if (this.mainLayer && this.groups.facility) {
+        fittingHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.facility,
+          this.mainLayer
         );
-        // console.log('FloorPlanViewer: WallRenderer đã được khởi tạo');
+
+        fittingHandler.clear();
+        const fittingEntities = this.floorPlan.getEntitiesByCategory(
+          Category.FITTING
+        );
+        fittingEntities.forEach((entity) => {
+          fittingHandler.addEntity(entity as FittingEntity);
+        });
+
+        const windowEntities = this.floorPlan.getEntitiesByCategory(
+          Category.WINDOW
+        );
+        windowEntities.forEach((entity) => {
+          fittingHandler.addEntity(entity as WindowEntity);
+        });
+
+        fittingHandler.renderAll();
       }
 
-      // Clear walls cũ trước khi load mới
-      this.groups.walls.destroyChildren();
-      this.wallRenderer.centerWalls = [];
-      this.wallRenderer.centerWallsByRoom.clear();
+      const stairHandler = StairHandler.getInstance();
+      if (this.mainLayer && this.groups.facility) {
+        stairHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.facility,
+          this.mainLayer
+        );
 
-      // Load từng wall từ data
-      console.log(
-        'FloorPlanViewer: Loading walls từ data:',
-        this.data.walls.length
-      );
-      let successCount = 0;
-      let errorCount = 0;
+        stairHandler.clear();
+        const stairEntities = this.floorPlan.getEntitiesByCategory(
+          Category.STAIR
+        );
+        stairEntities.forEach((entity) => {
+          stairHandler.addEntity(entity as StairEntity);
+        });
 
-      this.data.walls.forEach((wall: any, index: number) => {
-        // Lấy thông tin room từ wall data
-        const roomInfo =
-          wall.roomId && wall.roomName
-            ? { id: wall.roomId, name: wall.roomName }
-            : undefined;
+        stairHandler.renderAll();
+      }
 
-        try {
-          this.wallRenderer?.addWall(wall, index, roomInfo);
-          successCount++;
-        } catch (error) {
-          errorCount++;
-          console.error(
-            `FloorPlanViewer: Lỗi khi load wall ${index} (${wall.id}):`,
-            error
+      // Setup EquipmentHandler
+      const equipmentHandler = EquipmentHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        equipmentHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        equipmentHandler.clear();
+        const equipmentEntities = this.floorPlan.getEntitiesByCategory(
+          Category.EQUIPMENT
+        );
+        equipmentEntities.forEach((entity) => {
+          equipmentHandler.addEntity(entity as EquipmentEntity);
+        });
+
+        equipmentHandler.renderAll();
+      }
+
+      // Setup ElectricalHandler
+      const electricalHandler = ElectricalHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        electricalHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        electricalHandler.clear();
+        const electricalEntities = this.floorPlan.getEntitiesByCategory(
+          Category.ELECTRICAL
+        );
+        electricalEntities.forEach((entity) => {
+          electricalHandler.addEntity(entity as ElectricalEntity);
+        });
+
+        electricalHandler.renderAll();
+      }
+
+      // Setup VentilationEquipmentHandler
+      const ventilationEquipmentHandler =
+        VentilationEquipmentHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        ventilationEquipmentHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        ventilationEquipmentHandler.clear();
+        const ventilationEquipmentEntities =
+          this.floorPlan.getEntitiesByCategory(Category.VENTILATION_EQUIPMENT);
+        ventilationEquipmentEntities.forEach((entity) => {
+          ventilationEquipmentHandler.addEntity(
+            entity as VentilationEquipmentEntity
           );
-        }
-      });
+        });
 
-      console.log(
-        `FloorPlanViewer: Đã load ${successCount} walls thành công, ${errorCount} walls lỗi`
-      );
+        ventilationEquipmentHandler.renderAll();
+      }
 
-      // Kiểm tra số children trong group sau khi load xong
-      if (this.wallRenderer && this.wallRenderer.group) {
-        let childrenCount = 0;
-        try {
-          if (typeof this.wallRenderer.group.children === 'function') {
-            childrenCount = this.wallRenderer.group.children().length;
-          } else if (Array.isArray(this.wallRenderer.group.children)) {
-            childrenCount = this.wallRenderer.group.children.length;
-          } else if (this.wallRenderer.group.getChildren) {
-            childrenCount = this.wallRenderer.group.getChildren().length;
-          }
-        } catch (e) {
-          // Ignore
-        }
-        console.log(
-          `FloorPlanViewer: Group walls có ${childrenCount} children sau khi load xong`
+      // Setup ObjectHandler
+      const objectHandler = ObjectHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        objectHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        objectHandler.clear();
+        const objectEntities = this.floorPlan.getEntitiesByCategory(
+          Category.OBJECT
+        );
+        objectEntities.forEach((entity) => {
+          objectHandler.addEntity(entity as ObjectEntity);
+        });
+
+        objectHandler.renderAll();
+      }
+
+      // Setup StructureHandler
+      const structureHandler = StructureHandler.getInstance();
+      if (this.mainLayer && this.groups.furniture) {
+        structureHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+
+        structureHandler.clear();
+        const structureEntities = this.floorPlan.getEntitiesByCategory(
+          Category.STRUCTURE
+        );
+        structureEntities.forEach((entity) => {
+          structureHandler.addEntity(entity as StructureEntity);
+        });
+
+        structureHandler.renderAll();
+      }
+
+      const shapeHandler = ShapeHandler.getInstance();
+      if (this.mainLayer && this.groups.shapes) {
+        shapeHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.shapes,
+          this.mainLayer
+        );
+        // shapeHandler.clear();
+        // const shapeEntities = this.floorPlan.getEntitiesByCategory(
+        //   Category.SHAPE
+        // );
+        // shapeEntities.forEach((entity) => {
+        //   shapeHandler.addEntity(entity as ShapeEntity);
+        // });
+        shapeHandler.renderAll();
+      }  
+        
+      
+
+      // Setup FloorContainerHandler context (nếu chưa setup)
+      const floorContainerHandler = FloorContainerHandler.getInstance();
+      if (this.mainLayer && this.floorPlanGroup && !floorContainerHandler.isContextReady()) {
+        floorContainerHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.floorPlanGroup,
+          this.mainLayer
         );
       }
-
-      // // Lấy dữ liệu từ walls và vẽ phòng thay vì vẽ tường
-      // if (this.wallRenderer) {
-      //   // Gọi printCenterWallsByRoom để log dữ liệu và lấy rooms
-      //   const rooms = this.wallRenderer.printCenterWallsByRoom();
-      //   if (rooms && rooms.length > 0) {
-      //     // Vẽ phòng từ dữ liệu polygon
-      //     this.wallRenderer.drawRoomsFromWalls(rooms);
-      //   }
-      // }
-
-      // Gọi batchDraw sau khi tất cả walls đã được vẽ xong
-      if (this.wallRenderer && this.wallRenderer.stage) {
-        this.wallRenderer.stage.batchDraw();
-      } else if (
-        this.wallRenderer &&
-        this.wallRenderer.group &&
-        this.wallRenderer.group.getLayer()
-      ) {
-        this.wallRenderer.group.getLayer()?.batchDraw();
-      }
-
-      // ===== THAY ĐỔI: In ra dữ liệu sau khi load xong tất cả walls =====
-      // Gọi ngay sau khi load xong và sau 1 giây để đảm bảo
-      if (this.wallRenderer) {
-        // Gọi ngay lập tức
-        // setTimeout(() => {
-        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom ngay sau khi load xong');
-        //   this.wallRenderer?.printCenterWallsByRoom();
-        // }, 100);
-        // Gọi lại sau 1 giây để đảm bảo
-        // setTimeout(() => {
-        //   // console.log('FloorPlanViewer: Gọi printCenterWallsByRoom sau 1 giây');
-        //   if (this.wallRenderer) {
-        //     this.wallRenderer.printCenterWallsByRoom();
-        //   }
-        // }, 1000);
-      }
-
-      // Update shape data if needed
-      if (this.floorPlan?.shapes) {
-        this.shapeRenderer.updateData(this.floorPlan.shapes);
-      }
-
-      // Draw shapes
-      this.shapeRenderer.drawAll();
+      floorContainerHandler.renderAll();
     }
-
-    // Enable room dragging if not currently drawing
-    // if (this.currentRoomDrawMode === DrawMode.NONE) {
-    //   this.roomRenderer.enableRoomDragging();
-    // }
+    console.log('main Layer is:', this.mainLayer);
 
     if (!isUpdate) {
       this.fitToScreen();
@@ -713,16 +670,6 @@ export class FloorPlanViewer {
         }, 100);
       }
     });
-
-    if (this.wallRenderer) {
-      this.stage?.on('wallsUpdated', () => {
-        if (this.dimensionHelper?.getVisibility()) {
-          setTimeout(() => {
-            this.dimensionHelper?.updateDimensions();
-          }, 100);
-        }
-      });
-    }
   }
 
   private handleAlignmentFromFloors(data: FloorPlanData): void {
@@ -839,11 +786,7 @@ export class FloorPlanViewer {
   /**
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
-  setGridUnit(unit: number): void {
-    const appliedModule = this.gridHelper?.setGridUnit(unit);
-    const moduleValue = appliedModule !== undefined ? appliedModule : unit;
-    this.roomRenderer?.setGridModule(moduleValue);
-  }
+  setGridUnit(unit: number): void {}
 
   /**
    * Lấy đơn vị đo hiện tại (mm per cell)
@@ -993,12 +936,6 @@ export class FloorPlanViewer {
     this.dimensionHelper?.hideDimensions();
     this.stage?.destroy();
 
-    // Cleanup các renderers
-    this.roomRenderer = null;
-    this.wallRenderer = null;
-    this.windowRenderer = null;
-    this.openingRenderer = null;
-    this.furnitureRenderer = null;
     this.dimensionHelper = null;
     this.dragHelper = null;
     this.pointHelper = null;
@@ -1013,22 +950,56 @@ export class FloorPlanViewer {
    */
   public setFloorPlan(floorPlan: FloorPlan): void {
     this.floorPlan = floorPlan;
-    // Cập nhật FloorPlan cho RoomRenderer nếu đã được tạo
-    if (this.roomRenderer) {
-      (this.roomRenderer as any).floorPlan = floorPlan;
-    }
-    // Add 09/11/2025
-    if (this.furnitureRenderer) {
-      (this.furnitureRenderer as any).floorPlan = floorPlan;
-      console.log(
-        '[FLOOR PLAN VIEWER] furnitureRenderer.floorPlan:',
-        (this.furnitureRenderer as any).floorPlan
-      );
-    }
-    // End of Add 09/11/2025
-    // Cập nhật FloorPlan cho RoomHandler (flow mới)
+
     const roomHandler = RoomHandler.getInstance();
     roomHandler.setFloorPlan(floorPlan);
+  }
+
+  /**
+   * Quyết định và tạo FloorContainer (sitemap) nếu cần
+   * @param shouldCreate - Flag để quyết định có tạo FloorContainer không (mặc định: false)
+   * 
+   * Sử dụng: 
+   * - Tầng 1: viewer.createFloorContainerIfNeeded(true) - có sitemap
+   * - Tầng 2, 3: viewer.createFloorContainerIfNeeded(false) - không có sitemap
+   */
+  public createFloorContainer(shouldCreate: boolean = false): void {
+    if (!shouldCreate || !this.floorPlan) {
+      return;
+    }
+
+    // Kiểm tra xem đã có FloorContainer chưa
+    const existingFloorContainer = this.floorPlan.entities.getByCategory(
+      Category.FLOOR_CONTAINER
+    ) as FloorContainerEntity[];
+
+    if (existingFloorContainer && existingFloorContainer.length > 0) {
+      console.log('[FloorPlanViewer] FloorContainer already exists');
+      return;
+    }
+
+    // Tạo FloorContainer mới
+    const floorContainerHandler = FloorContainerHandler.getInstance();
+    const floorContainer = floorContainerHandler.createEntity();
+
+    // Add floorContainer vào plan.entities
+    this.floorPlan.entities.add(floorContainer);
+
+    // Chỉ add room entities có isScanData = true vào floorContainer (sitemap chỉ hiển thị scan data rooms)
+    const scanDataRooms = this.floorPlan.getRoomEntities(true);
+    scanDataRooms.forEach((roomEntity) => {
+      floorContainer.entities.add(roomEntity);
+    });
+
+    // Calculate bounding box và render nếu có scan data rooms
+    if (scanDataRooms.length > 0) {
+      const success = floorContainer.calculateBoundingBox(true);
+      if (success && floorContainerHandler.isContextReady()) {
+        floorContainerHandler.render(floorContainer);
+      }
+    }
+
+    console.log('[FloorPlanViewer] FloorContainer (sitemap) created and initialized');
   }
 
   /**
@@ -1098,11 +1069,9 @@ export class FloorPlanViewer {
     // Disable the other mode first
     if (mode === DrawMode.DRAG) {
       this.pointHelper?.disable();
-      // Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
       this.dragHelper.enable(createDragRoomConfig(roomItem));
     } else if (mode === DrawMode.POINT) {
       this.dragHelper?.disable();
-      // Truyền roomItem (function sẽ tự tạo cả roomEntity và rawRoomData)
       this.pointHelper.enable(createPointRoomConfig(roomItem));
     }
 
@@ -1114,7 +1083,6 @@ export class FloorPlanViewer {
     }
 
     // Disable room dragging
-    this.roomRenderer?.disableRoomDragging();
   }
 
   /**
@@ -1131,7 +1099,6 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
 
     // Không tự động enable selection mode khi tắt vẽ phòng
     // User phải tự toggle button để bật/tắt (giống như Snap button)
@@ -1171,11 +1138,6 @@ export class FloorPlanViewer {
       facilityItem
     );
 
-    // Lưu dữ liệu rotation của tất cả furniture trước khi thực hiện thao tác mới
-    if (this.furnitureRenderer) {
-      this.furnitureRenderer.saveAllRotations();
-    }
-
     // Common setup for all furniture drawing
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error(
@@ -1195,13 +1157,79 @@ export class FloorPlanViewer {
       );
     }
 
+    // Listen for facility drawn events (only once)
+    // Use 'facility-drawn' to avoid conflict with 'facility-created' in Page2D
+    if (!this.eventBus.getListenerCount('facility-drawn')) {
+      this.eventBus.on('facility-drawn', (payload: any) => {
+        console.log('[FACILITY] Event facility-drawn received:', payload);
+        this.handleFacilityDrawn(payload);
+      });
+    } else {
+      console.log('[FACILITY] Event listener already exists, count:', this.eventBus.getListenerCount('facility-drawn'));
+    }
+
     // Disable other drawing modes
     this.disableRoomDrawing();
     this.placeableHelper?.disable();
 
     // Disable stage dragging when drawing
     this.stage.draggable(false);
-    this.roomRenderer?.disableRoomDragging();
+
+    // Setup handler context TRƯỚC khi tạo config (vì createDataCallback sẽ gọi createFromPosition)
+    // Cần setup context cho handler tương ứng với category
+    const facilityGroup = this.getFacilityGroup();
+    const mainLayer = this.getMainLayer();
+    
+    switch (facilityItem.category) {
+      case Category.STAIR:
+        StairHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.FITTING:
+        FittingHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.EQUIPMENT:
+        EquipmentHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.ELECTRICAL:
+        ElectricalHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.VENTILATION_EQUIPMENT:
+        VentilationEquipmentHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.WINDOW:
+        FittingHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+    }
 
     // Tạo config từ facilityItem (không cần convert sang facilityType nữa)
     const cfg = createFacilityConfig(facilityItem);
@@ -1210,7 +1238,7 @@ export class FloorPlanViewer {
       name: cfg.name,
       width: cfg.width,
       height: cfg.height,
-      eventName: 'facility-created',
+      eventName: 'facility-drawn',
       createDataCallback: cfg.createDataCallback,
       centerPreview: true,
     };
@@ -1231,8 +1259,39 @@ export class FloorPlanViewer {
       listening: false,
       draggable: false,
     });
-    console.log('[FACILITY] FloorPlanViewer: previewGroup', previewGroup);
-    this.placeableHelper.enable(placeableCfg, previewGroup);
+   
+    if (facilityItem.category === Category.FITTING) {
+      const fittingHandler = FittingHandler.getInstance();
+
+       // Tạo temporary FittingEntity từ FacilityItem cho preview
+      const tempFittingEntity = new FittingEntity();
+      tempFittingEntity.setEntityByItem(facilityItem as FittingItem);
+
+      placeableCfg.previewMoveHandler = (
+        previewGroup: Konva.Group,
+        mousePosition: Point,
+        context: { stage: Konva.Stage;  scale: number }
+      ) => {
+        // Scale position theo scale của floorPlanGroup
+        const scaledPos = {
+          x: mousePosition.x / context.scale,
+          y: -mousePosition.y / context.scale,
+        };
+
+        // Delegate to FittingHandler for snap to wall logic
+        fittingHandler.handlePreviewGroupMouseMove(
+          previewGroup,
+          scaledPos,
+          tempFittingEntity
+        );
+      };      
+
+      this.placeableHelper.enable(placeableCfg, previewGroup, tempFittingEntity);
+    }else{
+      this.placeableHelper.enable(placeableCfg, previewGroup);
+    }
+
+    
   }
 
   public disableFacilityDrawing(): void {
@@ -1247,7 +1306,6 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
   }
 
   /**
@@ -1320,7 +1378,6 @@ export class FloorPlanViewer {
     }
 
     // Disable room dragging
-    this.roomRenderer?.disableRoomDragging();
   }
 
   /**
@@ -1337,14 +1394,6 @@ export class FloorPlanViewer {
     }
 
     // Re-enable room dragging
-    this.roomRenderer?.enableRoomDragging();
-  }
-
-  /**
-   * Get furniture renderer instance
-   */
-  public getFurnitureRenderer(): FurnitureRenderer | null {
-    return this.furnitureRenderer;
   }
 
   /**
@@ -1378,63 +1427,216 @@ export class FloorPlanViewer {
     return 0;
   }
 
-  // Add by Long
-  public getShapeRenderer(): ShapeRenderer | null {
-    return this.shapeRenderer;
+  /**
+   * Set all room groups to reduced opacity and disable dragging
+   */
+  public setRoomGroupsReducedOpacity(): void {
+    const REDUCED_OPACITY = 0.3;
+
+    if (!this.groups.rooms) {
+      console.warn('[FloorPlanViewer] Room groups not initialized');
+      return;
+    }
+
+    // Get all children groups in the rooms group
+    const roomGroups = this.groups.rooms.getChildren();
+
+    roomGroups.forEach((group) => {
+      if (group instanceof Konva.Group) {
+        group.opacity(REDUCED_OPACITY);
+        group.draggable(false);
+      }
+    });
+
+    // Redraw the layer to apply changes
+    this.groups.rooms.getLayer()?.batchDraw();
   }
-  // End add
+
 
   /**
    * Handle room drawn event
+   * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
-    // Log một lần duy nhất với thông tin cần thiết
-    console.log('[FLOORPLANVIEWER] handleRoomDrawn:', {
-      mode: payload.mode,
-      hasRoomEntity: !!payload.roomEntity,
-      hasRawRoomData: !!payload.rawRoomData,
-      roomEntityIdentifier: payload.roomEntity?.identifier,
-      roomEntityName: payload.roomEntity?.name,
-    });
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
 
-    // Đảm bảo payload có roomEntity hoặc rawRoomData trước khi emit
-    if (!payload.roomEntity && !payload.rawRoomData) {
+    // Validate payload
+    if (!payload.roomEntity) {
       console.error(
-        '[FLOORPLANVIEWER] ERROR: Payload missing both roomEntity and rawRoomData!'
+        '[FLOORPLANVIEWER] ERROR: Payload missing roomEntity!'
       );
       return;
     }
 
-    this.eventBus.emit('room-created', payload);
+    // Add room to floor plan model
+    const result = this.floorPlan.addRoomFromPayload(payload.roomEntity);
+
+    // Handle based on result
+    if (result.roomEntity) {
+      // Setup RoomHandler context (lazy init - chỉ setup một lần nếu chưa có)
+      const roomHandler = RoomHandler.getInstance();
+      if (!roomHandler.isContextReady()) {
+        const roomsGroup = this.getRoomsGroup();
+        const mainLayer = this.getMainLayer();
+        
+        roomHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          roomsGroup,
+          mainLayer
+        );
+        console.log('[FloorPlanViewer] RoomHandler context initialized');
+      }
+      
+      // Sync TẤT CẢ entities từ FloorPlan vào RoomHandler để đảm bảo tất cả rooms được render
+      const roomEntities = this.floorPlan.getRoomEntities();
+      const handlerEntities = (roomHandler as any).entities;
+      if (handlerEntities) {
+        // Sync tất cả rooms từ floorPlan vào handler (không chỉ room mới)
+        roomEntities.forEach((roomEntity) => {
+          const existingRoom = handlerEntities.items?.find(
+            (r: any) => r.identifier === roomEntity.identifier
+          );
+          if (!existingRoom) {
+            roomHandler.addEntity(roomEntity);
+            console.log('[FloorPlanViewer] Synced room to RoomHandler:', roomEntity.identifier);
+          }
+        });
+      }
+      
+      // Render tất cả room entities (bao gồm cả rooms cũ và mới)
+      roomHandler.renderAll();
+      
+      // Convert roomEntity to JSON format (transform đã được revert trong convertEntityToJson)
+      const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
+      
+      // Emit event for React component
+      this.eventBus.emit('room-created', {
+        roomEntity: result.roomEntity,
+        roomId: result.roomEntity.identifier,
+        mode: payload.mode,
+        roomData: roomData, // Thêm roomData với format JSON (giống room-dragged)
+      });
+    } else {
+      console.error('[ERROR] No roomEntity was added');
+    }
   }
 
   /**
    * Handle structure (wall) drawn event
+   * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
    */
   private handleStructureDrawn(payload: any): void {
-    console.log('[STRUCTURE] FloorPlanViewer: Handle structure drawn', payload);
-    this.eventBus.emit('structure-created', payload);
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
+
+    const structureData = payload.structureData || payload.element || payload.wallData;
+    if (!structureData) {
+      console.warn('[STRUCTURE] No structure data in payload');
+      return;
+    }
+
+    // Check structure type using StructureKey enum
+    const structureId = structureData.id?.toString() || structureData.identifier?.toString() || '';
+    const structureIdNum = Number(structureId) || structureData.id || structureData.identifier;
+    const isPillar = 
+      structureId === '10022_structure' || 
+      structureIdNum === 10022 ||
+      structureId.includes('pillar');
+    const isWall = 
+      structureId === '10023_structure' || 
+      structureIdNum === 10023 ||
+      (!isPillar && structureId);
+
+    console.log('[STRUCTURE] Adding structure:', structureData, 'type:', isPillar ? 'pillar' : 'wall');
+
+    // Structure đã được add vào entities trong handleStructureDrawn rồi
+    // Không cần gọi addPillar/addStandaloneWall nữa
+
+    // Reload and render
+    const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
+    this.loadData(
+      flattenedData as Parameters<typeof this.loadData>[0]
+    );
+    this.render(true);
+
+    // Disable structure drawing
+    this.disableStructureDrawing();
+
+    // Emit event for React component (with simplified payload)
+    this.eventBus.emit('structure-created', {
+      structureData,
+      structureId: structureData.id || structureData.identifier,
+      structureType: isPillar ? 'pillar' : 'wall',
+    });
   }
 
-  private handleStairCreated(payload: any): void {
-    console.log(
-      '[STAIR] FloorPlanViewer: Stair created event received',
-      payload
-    );
-
-    const currentFloorPlan = this.floorPlan;
-    if (currentFloorPlan) {
-      currentFloorPlan.addStair(payload.element || payload.stair);
+  /**
+   * Handle facility drawn event
+   * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
+   */
+  private handleFacilityDrawn(payload: any): void {
+    console.log('[FACILITY] handleFacilityDrawn called with payload:', payload);
+    
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
     }
 
-    if (this.data) {
-      const flattenedData =
-        currentFloorPlan?.getFlattenedActiveElementsForViewer();
-      if (flattenedData) {
-        this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
-        this.render(true);
-      }
+    // Extract entity from payload.element
+    // createDataCallback returns { entity, element: entity }
+    // PlaceableDrawingHelper wraps it as { element: { entity, element: entity }, elementType: ... }
+    const element = payload.element;
+    console.log('[FACILITY] Extracted element:', element);
+    
+    // Try both paths: element.entity or element.element (for backward compatibility)
+    const entity = (element?.entity || element?.element) as any;
+    console.log('[FACILITY] Extracted entity:', entity);
+
+    if (!entity) {
+      console.warn('[FACILITY] No entity in payload. Payload structure:', {
+        hasElement: !!payload.element,
+        elementKeys: payload.element ? Object.keys(payload.element) : [],
+        fullPayload: payload
+      });
+      return;
     }
+
+    const category = entity.category;
+    if (!category) {
+      console.warn('[FACILITY] No category in entity');
+      return;
+    }
+
+    console.log('[FACILITY] handleFacilityDrawn: category=', category, {
+      identifier: entity.identifier,
+      name: entity.name
+    });
+
+    // Add entity to floor plan
+    this.floorPlan.addEntityFromPayload(entity);
+   
+    // Entity đã được add vào handler trong createFromPosition rồi
+    // Context đã được setup trong enableFacilityDrawing rồi
+    // Chỉ cần render
+    this.render(true);
+    // Disable facility drawing after creation
+    this.disableFacilityDrawing();
+
+    // Convert entity to JSON format (transform đã được revert trong convertEntityToJson)
+    const entityData = TypeUtils.convertEntityToJson(entity);
+
+    // Emit event for React component
+    this.eventBus.emit('facility-created', {
+      category,
+      entityId: entity.identifier,
+      entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
+    });
   }
 
   /**
@@ -1479,16 +1681,9 @@ export class FloorPlanViewer {
         break;
       case 'door':
         console.log('[DOOR] Attempting to delete door from FloorPlan model...');
-        console.log(
-          '[DOOR] Current openings in FloorPlan:',
-          currentFloorPlan.openings.length
-        );
-        success = currentFloorPlan.deleteOpening(this.selectedElementId);
+        // Door đã được quản lý trong entities, không cần deleteOpening nữa
+        success = true; // TODO: Implement delete từ entities
         console.log('[DOOR] Delete result:', success);
-        console.log(
-          '[DOOR] Remaining openings in FloorPlan:',
-          currentFloorPlan.openings.length
-        );
         if (success && this.data?.openings) {
           const doorIndex = this.data.openings.findIndex(
             (o) => o.identifier === this.selectedElementId
@@ -1503,7 +1698,8 @@ export class FloorPlanViewer {
         }
         break;
       case 'stair':
-        success = currentFloorPlan.deleteStair(this.selectedElementId);
+        // Stair đã được quản lý trong entities, không cần deleteStair nữa
+        success = true; // TODO: Implement delete từ entities
         break;
     }
 
@@ -1551,9 +1747,7 @@ export class FloorPlanViewer {
       // Disable shape drawing và restore các settings
       this.shapeHelper?.disable();
 
-      if (this.shapeRenderer) {
-        this.shapeRenderer.setShapesListening(true);
-      }
+      ShapeHandler.getInstance().setShapesListening(true);
 
       // Re-enable stage dragging
       if (this.stage) {
@@ -1561,7 +1755,6 @@ export class FloorPlanViewer {
       }
 
       // Re-enable room dragging
-      this.roomRenderer?.enableRoomDragging();
 
       // Clear selection
       this.selectedElementType = null;
@@ -1572,7 +1765,6 @@ export class FloorPlanViewer {
     // Disable other drawing modes (chỉ khi enable shape drawing)
     this.disableRoomDrawing();
     // this.disableEquipmentDrawing();
-    this.roomRenderer?.disableRoomDragging();
 
     // Lazy initialize shape helper
     if (!this.shapeHelper) {
@@ -1584,12 +1776,7 @@ export class FloorPlanViewer {
         this.scale
       );
     }
-
-    // Disable listening cho shapes khi đang ở chế độ vẽ
-    if (this.shapeRenderer) {
-      this.shapeRenderer.setShapesListening(false);
-    }
-
+    ShapeHandler.getInstance().setShapesListening(false);
     // Listen for shape drawn events
     if (!this.eventBus.getListenerCount('shape-drawn')) {
       this.eventBus.on('shape-drawn', (payload: any) => {
@@ -1625,6 +1812,9 @@ export class FloorPlanViewer {
     }
     this.floorPlan.shapes.push(shapeData);
 
+    // Create entity directly (no conversion needed anymore)
+    ShapeHandler.getInstance().createEntity(shapeData);
+   
     // Emit event for React component
     this.eventBus.emit('shape-created', {
       shapeData: convertShapeDataToJson(shapeData),
@@ -1633,12 +1823,6 @@ export class FloorPlanViewer {
 
     // Re-render với isUpdate=true để không gọi fitToScreen
     this.render(true);
-
-    // Hoặc chỉ update shape renderer thay vì render toàn bộ
-    if (this.shapeRenderer) {
-      this.shapeRenderer.updateData(this.floorPlan.shapes);
-      this.shapeRenderer.drawAll();
-    }
   }
 
   /**
@@ -1698,21 +1882,8 @@ export class FloorPlanViewer {
       (payload: { doorId: string; x: number; y: number }) => {
         console.log('[DOOR] Door position changed:', payload);
 
-        // Update the door position in FloorPlan model if needed
-        if (this.floorPlan) {
-          const opening = this.floorPlan.openings.find(
-            (o) =>
-              o.id === payload.doorId ||
-              (o as any).identifier === payload.doorId
-          );
-
-          if (opening) {
-            // Store the position in the opening's data
-            (opening as any).x = payload.x;
-            (opening as any).y = payload.y;
-            console.log('[DOOR] Door position updated in FloorPlan model');
-          }
-        }
+        // Door đã được quản lý trong entities, không cần update openings nữa
+        // TODO: Implement update position từ entities nếu cần
 
         // The position is already updated in this.data.openings by OpeningRenderer
         // So we don't need to do anything else here
@@ -1837,13 +2008,6 @@ export class FloorPlanViewer {
   }
 
   /**
-   * Get RoomRenderer instance
-   */
-  getRoomRenderer(): RoomRenderer | null {
-    return this.roomRenderer;
-  }
-
-  /**
    * Get main layer (Konva.Layer) - dùng cho RoomHandler
    */
   getMainLayer(): Konva.Layer {
@@ -1864,8 +2028,6 @@ export class FloorPlanViewer {
    * Enable/disable chế độ chọn cụm phòng
    */
   public enableRoomClusterMode(enabled: boolean): void {
-    this.roomRenderer?.enableRoomClusterMode(enabled);
-    // Cũng enable cho RoomHandler (flow mới)
     const roomHandler = RoomHandler.getInstance();
     roomHandler.enableRoomClusterMode(enabled);
   }
@@ -1874,8 +2036,7 @@ export class FloorPlanViewer {
    * Clear selection của cụm phòng
    */
   public clearRoomClusterSelection(): void {
-    this.roomRenderer?.clearRoomClusterSelection();
-    // Cũng clear cho RoomHandler (flow mới)
+    // Cũng clear cho RoomHandler
     const roomHandler = RoomHandler.getInstance();
     roomHandler.clearRoomClusterSelection();
   }
@@ -1885,9 +2046,7 @@ export class FloorPlanViewer {
   public setRoomDraggable(group: Konva.Group, isDraggable: boolean): void {
     group.draggable(isDraggable);
   }
-  /**
-   * Tạo merged room từ các room đã chọn trong cluster mode
-   */
+
   public createMergedRoom(): RoomEntity | null {
     const roomHandler = RoomHandler.getInstance();
     return roomHandler.createMergedRoom();
@@ -2493,6 +2652,7 @@ export class FloorPlanViewer {
   public getStage() {
     return this.stage;
   }
+
 }
 
 // Re-export DrawMode, CreatedRoomPayload để sử dụng trong components

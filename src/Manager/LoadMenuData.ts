@@ -61,7 +61,7 @@ export class LoadMenuData {
                         name_en: referenceItem?.name_en || "",
                         name_ja: referenceItem?.name_ja || "",
                         attributes: (itemData.annotation.x != null && itemData.annotation.y != null && itemData.annotation.z != null) 
-                        ? {x: itemData.annotation.x * 100, y: itemData.annotation.y * 100, z: itemData.annotation.z} 
+                        ? {x: itemData.annotation.x * 100, y: itemData.annotation.z * 100, z: itemData.annotation.y} 
                         : {},
                     } as BaseItem;
                     objectDatas.push(baseItem as BaseItem);

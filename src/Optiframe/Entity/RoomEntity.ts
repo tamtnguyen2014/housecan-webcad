@@ -1,6 +1,20 @@
 import { Category, RoomItem, StructureKey } from '../../Services';
 import { ROOM_ID_MAP } from '../Utils/RoomIdMap';
-import { BaseEntity, EntityCollection, WallEntity, WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './';
+import { BaseEntity, 
+  EntityCollection, 
+  WallEntity, 
+  WALL_NODE_COLOR, 
+  WALL_NODE_STROKE_COLOR, 
+  WindowEntity, 
+  ObjectEntity, 
+  FittingEntity, 
+  StairEntity,  
+  VentilationEquipmentEntity,
+  ElectricalEntity,
+  EquipmentEntity,
+  StructureEntity
+} from './';
+import { getLocalImageUrl } from '../../Services';
 import { IRoom, IEntityCollection, IEntity } from '../Interfaces';
 import { Point2D, MathUtils } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
@@ -46,6 +60,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   wallEntities: WallEntity[] = [];
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
+  private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
+  
+  // Thêm các properties mới để lưu dữ liệu tính toán
+  floorPerimeter: number = 0; // Chu vi sàn = tổng chiều dài các cạnh của polygon
+  wallPerimeter: number = 0; // Chu vi tường = tổng chiều dài các tường
+  edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = []; // Chiều dài các cạnh
 
   // ============================================================================
   // Constructor & Initialization
@@ -88,6 +108,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.status = 'active';
       this.isScanData = false;
       
+      // Lưu các thông tin từ room_menu.json vào attributes nếu chưa có
+      if (!this.attributes) {
+        this.attributes = {};
+      }
+
     }else{
       this.id = item.project_room_id || 0;
       this.isScanData = true;
@@ -127,12 +152,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       
       // Đọc transform từ item.annotation trực tiếp
       const transform = item.annotation?.transform;
+      if(RoomEntity.globalCorrectionMatrix ==null){
+        RoomEntity.globalCorrectionMatrix = new THREE.Matrix4().fromArray(transform);
+      }
       if (transform) {
-        this.rotation = MathUtils.getRotationFromMatrix(transform); 
+        this.rotation = MathUtils.getRotationFromMatrix(RoomEntity.globalCorrectionMatrix.toArray()); 
+        this.transform = new THREE.Matrix4().fromArray(transform);
         this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(transform, this.rotation));
-        this.transform.elements[2]=-this.transform.elements[2];
-        this.transform.elements[6]=-this.transform.elements[6];
-        this.transform.elements[14]=-this.transform.elements[14];
+        const rotation180 = new THREE.Matrix4();
+        rotation180.makeRotationY(Math.PI);
+        this.transform.premultiply(rotation180);
       }
     }
   }
@@ -147,6 +176,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.polygon,
       oldTransform
     );
+    
+    console.log(`[RoomEntity.setPolygon] onChange - Room: ${this.identifier || this.name}`, {
+      roomId: this.identifier,
+      oldPolygonPoints: oldPolygon?.length || 0,
+      newPolygonPoints: polygon.length,
+      isScanData: this.isScanData,
+      preserveTransform,
+      oldArea: this.areaSquareMeters?.toFixed(2),
+    });
+
     this.polygon = polygon;
     this.center = MathUtils.calculateCenter(polygon);
     this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(polygon);
@@ -163,6 +202,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (!this.story) {
       this.story = 'default';
     }
+    
+    // Cập nhật các dữ liệu tính toán sau khi set polygon và walls
+    this.updateCalculatedData();
   }
   private mapWallsToPolygonEdges(
     polygonPoints: Point2D[], 
@@ -231,6 +273,93 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   getAreaSquareMeters():number{
     return this.areaSquareMeters;
+  }
+
+  /**
+   * Cập nhật tất cả các dữ liệu tính toán (chu vi, diện tích, chiều dài cạnh)
+   * Gọi các hàm từ MathUtils để tính toán
+   */
+  updateCalculatedData(): void {
+    try {
+      // console.log(`[RoomEntity.updateCalculatedData] START - Room: ${this.identifier || this.name}`, {
+      //   hasPolygon: !!this.polygon,
+      //   polygonLength: this.polygon?.length || 0,
+      //   wallsCount: this.wallEntities?.length || 0,
+      //   hasTransform: !!this.transform
+      // });
+
+      // Cập nhật diện tích (đã có sẵn)
+      this.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(this.polygon);
+      
+      // Cập nhật chu vi sàn = tổng chiều dài các cạnh của polygon
+      this.floorPerimeter = MathUtils.calculateFloorPerimeter(this.polygon, this.transform);
+      
+      // Cập nhật chu vi tường = tổng chiều dài các tường
+      this.wallPerimeter = MathUtils.calculateWallPerimeter(this.wallEntities);
+      
+      // Cập nhật chiều dài các cạnh
+      this.edgeLengths = MathUtils.calculatePolygonEdgeLengths(this.polygon, this.transform);
+      
+      // Lưu các dữ liệu tính toán vào attributes để có thể export/serialize
+      if (!this.attributes) {
+        this.attributes = {};
+      }     
+      // Lưu các dữ liệu tính toán
+      this.attributes.areaSquareMeters = this.areaSquareMeters;
+      this.attributes.floorPerimeter = this.floorPerimeter;
+      this.attributes.wallPerimeter = this.wallPerimeter;
+      this.attributes.edgeLengths = this.edgeLengths.map(edge => ({
+        polygon1: { x: edge.polygon1.x, y: edge.polygon1.y },
+        polygon2: { x: edge.polygon2.x, y: edge.polygon2.y },
+        length: edge.length
+      }));
+      this.attributes.wallsCount = this.wallEntities.length;
+      this.attributes.polygonPointsCount = this.polygon.length;
+      
+      // Emit toàn bộ room segments
+      const eventBus = EventBus.getInstance();
+      const segmentsPayload = {
+        roomId: this.identifier,
+        roomName: this.name,
+        segments: this.edgeLengths.map(edge => ({
+          polygon1: { x: edge.polygon1.x, y: edge.polygon1.y },
+          polygon2: { x: edge.polygon2.x, y: edge.polygon2.y },
+          length: edge.length
+        }))
+      };
+      
+      console.log(`[RoomEntity] [EMIT] room-segments-changed - Room: ${this.identifier || this.name}`, {
+        roomId: this.identifier,
+        roomName: this.name,
+        segmentsCount: segmentsPayload.segments.length,
+        segments: segmentsPayload.segments,
+        floorPerimeter: this.floorPerimeter.toFixed(2),
+        wallPerimeter: this.wallPerimeter.toFixed(2)
+      });
+      
+      eventBus.emit('room-segments-changed', segmentsPayload);
+      
+      // Log kết quả tính toán - chỉ log 1 lần khi đã tính xong hết
+      console.log(`[RoomEntity] Room: ${this.identifier || this.name}`, {
+        identifier: this.identifier,
+        name: this.name,
+        id: this.id,
+        areaSquareMeters: this.areaSquareMeters.toFixed(2),
+        floorPerimeter: this.floorPerimeter.toFixed(2),
+        wallPerimeter: this.wallPerimeter.toFixed(2),
+        edgeLengths: this.edgeLengths.map(edge => ({
+          polygon1: `(${edge.polygon1.x.toFixed(2)}, ${edge.polygon1.y.toFixed(2)})`,
+          polygon2: `(${edge.polygon2.x.toFixed(2)}, ${edge.polygon2.y.toFixed(2)})`,
+          length: edge.length.toFixed(2)
+        })),
+        wallsCount: this.wallEntities.length,
+        polygonPointsCount: this.polygon.length,
+      });
+      
+      console.log(`[RoomEntity] Chu vi sàn: ${this.floorPerimeter.toFixed(2)}m, Chu vi tường: ${this.wallPerimeter.toFixed(2)}m`);
+    } catch (error) {
+      console.error(`[RoomEntity.updateCalculatedData] ERROR - Room: ${this.identifier || this.name}`, error);
+    }
   }
 
   /**
@@ -602,6 +731,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     konvaRects.forEach((konvaRect) => {
       this.group?.add(konvaRect);
     });
+    
     console.log(`[RoomEntity.drawWalls] room walls: ${this.group}`);
     console.log(`[RoomEntity.drawWalls] room walls: ${this.group?.children}`);
     console.log(`[RoomEntity.drawWalls] room walls: ${this.wallEntities}`);
@@ -782,7 +912,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       return;
     }
 
-    console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
+    // console.log(`[RoomEntity.addExternalWalls] Room: ${this.identifier}, Polygon points: ${this.polygon.length}`);
     
     // Xóa walls cũ trước khi tạo mới để tránh duplicate
     this.wallEntities = [];
@@ -837,27 +967,24 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
     
     // Nodes sẽ được build trong drawWalls() khi render
-    console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
+    // console.log(`[RoomEntity.addExternalWalls] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
     console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);
     
     // Clear walls cũ trước khi add mới
     this.wallEntities = [];
-
     for(let i =0;i<items.length ;i++){
-      const wall: NewFormatItem = items[i];
-      // Đọc rotation từ this.transform thay vì từ this.attributes.transform
+      const wall: NewFormatItem = items[i];      
       const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
       const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform,rotation));
-      
+      const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1); 
+      transform.premultiply(mirrorMatrix);
       const wallEntity = new WallEntity();
       wallEntity.wallType = WallType.EXTERNAL;
       wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
-      // Sử dụng wall thickness của room vẽ mới (WALL_THICKNESS) thay vì tính từ dimensions
       wallEntity.thickness = WALL_THICKNESS;
       wallEntity.height= wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
-      // Sử dụng wallColor từ room (đã được set từ ROOM_ID_MAP dựa trên element_master_id)
       wallEntity.color = this.wallColor || WALL_COLOR;
       wallEntity.scale = this.scale;
       
@@ -880,5 +1007,290 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.sortWallsByPolygonOrder();
     console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
+  addFittingsFromJson(items:NewFormatItem[]){
 
+    for(let i =0;i<items.length ;i++){
+      const fitting: NewFormatItem = items[i];
+      // Apply room rotation to fitting transform (same as walls)
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(
+        MathUtils.rotateMatrix(fitting.annotation.transform, rotation)
+      );
+      
+      const fittingEntity = new FittingEntity();
+      fittingEntity.category = Category.FITTING;
+      fittingEntity.width = fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[0] : 0;
+      fittingEntity.height= 80 //fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[1] : 0;
+      fittingEntity.parentIdentifier = this.identifier;
+      fittingEntity.parent = this;
+      fittingEntity.name = `${this.name}_fitting_${i}`;
+      fittingEntity.identifier = `${this.identifier}_fitting_${i}`;
+      fittingEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      fittingEntity.transform = transform;
+      
+      const categoryId=fitting.element_master_id ? fitting.element_master_id : 10043;
+      fittingEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
+      fittingEntity.center = { x: -100*transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(fittingEntity);
+    }
+    
+  }
+  addWindowsFromJson(items: NewFormatItem[]){
+    
+    for(let i =0;i<items.length ;i++){
+      const window: NewFormatItem = items[i];
+      // Apply room rotation to window transform (same as walls)
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(
+        MathUtils.rotateMatrix(window.annotation.transform, rotation)
+      );
+      
+      const windowEntity = new WindowEntity();
+      windowEntity.category = Category.WINDOW;
+      windowEntity.width = window.annotation.dimensions ? 100*window.annotation.dimensions[0] : 200;
+      windowEntity.height= 80 //window.annotation.dimensions ? 100*window.annotation.dimensions[1] : 300;
+      windowEntity.parentIdentifier = this.identifier;
+      windowEntity.parent = this;
+      windowEntity.name = `${this.name}_window_${i}`;
+      windowEntity.identifier = `${this.identifier}_window_${i}`;
+      windowEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      windowEntity.transform = transform;
+      const categoryId=window.element_master_id ? window.element_master_id : 10043;
+      windowEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
+      windowEntity.center = { x: -100*transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(windowEntity);
+    }
+    const e=this.entities;
+  }
+  addItems(items: NewFormatItem[]){
+    // Group items by type
+    const itemsByType: { [key: string]: NewFormatItem[] } = {};
+    
+    items.forEach(item => {
+      const itemType = item.annotation?.item_type;
+      if (itemType) {
+        if (!itemsByType[itemType]) {
+          itemsByType[itemType] = [];
+        }
+        itemsByType[itemType].push(item);
+      }
+    });
+
+    // Process each type
+    if (itemsByType[Category.WALL]) {
+      this.addWallsFromJson(itemsByType[Category.WALL]);
+    }
+    
+    if (itemsByType[Category.FITTING] || itemsByType[Category.DOOR] || itemsByType[Category.OPENING]) {
+      const fittings = [
+        ...(itemsByType[Category.FITTING] || []),
+        ...(itemsByType[Category.DOOR] || []),
+        ...(itemsByType[Category.OPENING] || [])
+      ];
+      this.addFittingsFromJson(fittings);
+    }
+    
+    if (itemsByType[Category.WINDOW]) {
+      this.addWindowsFromJson(itemsByType[Category.WINDOW]);
+    }
+    
+    if (itemsByType[Category.STAIR]) {
+      this.addStairsFromJson(itemsByType[Category.STAIR]);
+    }
+    
+    if (itemsByType[Category.EQUIPMENT]) {
+      this.addEquipmentsFromJson(itemsByType[Category.EQUIPMENT]);
+    }
+    
+    if (itemsByType[Category.ELECTRICAL]) {
+      this.addElectricalsFromJson(itemsByType[Category.ELECTRICAL]);
+    }
+    
+    if (itemsByType[Category.VENTILATION_EQUIPMENT]) {
+      this.addVentilationEquipmentsFromJson(itemsByType[Category.VENTILATION_EQUIPMENT]);
+    }
+    
+    if (itemsByType[Category.OBJECT]) {
+      this.addObjectsFromJson(itemsByType[Category.OBJECT]);
+    }
+    
+    if (itemsByType[Category.STRUCTURE]) {
+      this.addStructuresFromJson(itemsByType[Category.STRUCTURE]);
+    }
+  }
+
+  /**
+   * Add stairs from JSON items
+   */
+  addStairsFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const stair: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(stair.annotation.transform, rotation));
+      
+      const stairEntity = new StairEntity();
+      stairEntity.category = Category.STAIR;
+      stairEntity.id = stair.id;
+      stairEntity.width = stair.annotation.dimensions ? 100 * stair.annotation.dimensions[0] : 0;
+      stairEntity.height = stair.annotation.dimensions ? 100 * stair.annotation.dimensions[1] : 0;
+      stairEntity.parentIdentifier = this.identifier;
+      stairEntity.parent = this;
+      stairEntity.name = `${this.name}_stair_${i}`;
+      stairEntity.identifier = `${this.identifier}_stair_${i}`;
+      stairEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      stairEntity.transform = transform;
+      
+      const categoryId = stair.element_master_id ? stair.element_master_id : 10025;
+      stairEntity.imagePath = getLocalImageUrl(categoryId, Category.STAIR) || "/Icon/Stair_SVG/10025_stair.svg";
+      
+      stairEntity.center = { x: -100*transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(stairEntity);
+    }
+  }
+
+  /**
+   * Add equipments from JSON items
+   */
+  addEquipmentsFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const equipment: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(equipment.annotation.transform, rotation));
+      
+      const equipmentEntity = new EquipmentEntity();
+      equipmentEntity.category = Category.EQUIPMENT;
+      equipmentEntity.id = equipment.id;
+      equipmentEntity.width = equipment.annotation.dimensions ? 100 * equipment.annotation.dimensions[0] : 0;
+      equipmentEntity.height = equipment.annotation.dimensions ? 100 * equipment.annotation.dimensions[1] : 0;
+      equipmentEntity.parentIdentifier = this.identifier;
+      equipmentEntity.parent = this;
+      equipmentEntity.name = `${this.name}_equipment_${i}`;
+      equipmentEntity.identifier = `${this.identifier}_equipment_${i}`;
+      equipmentEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      equipmentEntity.transform = transform;
+      
+      const categoryId = equipment.element_master_id ? equipment.element_master_id : 10060;
+      equipmentEntity.imagePath = getLocalImageUrl(categoryId, Category.EQUIPMENT) || "/Icon/master_icon/equipment/10060_equipment.svg";
+
+      equipmentEntity.center = { x: 100 * transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(equipmentEntity);
+    }
+  }
+
+  /**
+   * Add electricals from JSON items
+   */
+  addElectricalsFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const electrical: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(electrical.annotation.transform, rotation));
+      
+      const electricalEntity = new ElectricalEntity();
+      electricalEntity.category = Category.ELECTRICAL;
+      electricalEntity.id = electrical.id;
+      electricalEntity.width = electrical.annotation.dimensions ? 100 * electrical.annotation.dimensions[0] : 0;
+      electricalEntity.height = electrical.annotation.dimensions ? 100 * electrical.annotation.dimensions[1] : 0;
+      electricalEntity.parentIdentifier = this.identifier;
+      electricalEntity.parent = this;
+      electricalEntity.name = `${this.name}_electrical_${i}`;
+      electricalEntity.identifier = `${this.identifier}_electrical_${i}`;
+      electricalEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      electricalEntity.transform = transform;
+      
+      const categoryId = electrical.element_master_id ? electrical.element_master_id : 10080;
+      electricalEntity.imagePath = getLocalImageUrl(categoryId, Category.ELECTRICAL) || "/Icon/master_icon/electrical/10080_electrical.svg";
+      
+      electricalEntity.center = { x: 100 * transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(electricalEntity);
+    }
+  }
+
+  /**
+   * Add ventilation equipments from JSON items
+   */
+  addVentilationEquipmentsFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const ventilation: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(ventilation.annotation.transform, rotation));
+      
+      const ventilationEntity = new VentilationEquipmentEntity();
+      ventilationEntity.category = Category.VENTILATION_EQUIPMENT;
+      ventilationEntity.id = ventilation.id;
+      ventilationEntity.width = ventilation.annotation.dimensions ? 100 * ventilation.annotation.dimensions[0] : 0;
+      ventilationEntity.height = ventilation.annotation.dimensions ? 100 * ventilation.annotation.dimensions[1] : 0;
+      ventilationEntity.parentIdentifier = this.identifier;
+      ventilationEntity.parent = this;
+      ventilationEntity.name = `${this.name}_ventilation_${i}`;
+      ventilationEntity.identifier = `${this.identifier}_ventilation_${i}`;
+      ventilationEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      ventilationEntity.transform = transform;
+      
+      const categoryId = ventilation.element_master_id ? ventilation.element_master_id : 10070;
+      ventilationEntity.imagePath = getLocalImageUrl(categoryId, Category.VENTILATION_EQUIPMENT) || "/Icon/master_icon/ventilation/10070_ventilation.svg";
+
+      ventilationEntity.center = { x: 100 * transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(ventilationEntity);
+    }
+  }
+
+  /**
+   * Add objects from JSON items
+   */
+  addObjectsFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const object: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(object.annotation.transform, rotation));
+      
+      const objectEntity = new ObjectEntity();
+      objectEntity.category = Category.OBJECT;
+      objectEntity.id = object.id;
+      objectEntity.width = object.annotation.dimensions ? 100 * object.annotation.dimensions[0] : 0;
+      objectEntity.height = object.annotation.dimensions ? 100 * object.annotation.dimensions[1] : 0;
+      objectEntity.parentIdentifier = this.identifier;
+      objectEntity.parent = this;
+      objectEntity.name = `${this.name}_object_${i}`;
+      objectEntity.identifier = `${this.identifier}_object_${i}`;
+      objectEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      objectEntity.transform = transform;
+      
+      const categoryId = object.element_master_id ? object.element_master_id : 10090;
+      objectEntity.imagePath = getLocalImageUrl(categoryId, Category.OBJECT) || "/Icon/master_icon/objects/10090_object.svg";
+      objectEntity.center = { x: 100 * transform.elements[12], y: 100*transform.elements[14] };
+      
+      this.entities.add(objectEntity);
+    }
+  }
+
+  /**
+   * Add structures from JSON items
+   */
+  addStructuresFromJson(items: NewFormatItem[]): void {
+    for (let i = 0; i < items.length; i++) {
+      const structure: NewFormatItem = items[i];
+      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(structure.annotation.transform, rotation));
+      
+      const structureEntity = new StructureEntity();
+      structureEntity.category = Category.STRUCTURE;
+      structureEntity.id = structure.id;
+      structureEntity.width = structure.annotation.dimensions ? 100 * structure.annotation.dimensions[0] : 0;
+      structureEntity.height = structure.annotation.dimensions ? 100 * structure.annotation.dimensions[1] : 0;
+      structureEntity.parentIdentifier = this.identifier;
+      structureEntity.parent = this;
+      structureEntity.name = `${this.name}_structure_${i}`;
+      structureEntity.identifier = `${this.identifier}_structure_${i}`;
+      structureEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      structureEntity.transform = transform;
+      
+      const categoryId = structure.element_master_id ? structure.element_master_id : 10100;
+      structureEntity.imagePath = getLocalImageUrl(categoryId, Category.STRUCTURE) || "/Icon/master_icon/structure/10100_structure.svg";
+      
+
+      structureEntity.center = { x: 100 * transform.elements[12], y: 100*transform.elements[14] };
+      this.entities.add(structureEntity);
+    }
+  }
 }

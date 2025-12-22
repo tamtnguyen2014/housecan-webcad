@@ -11,6 +11,8 @@ export enum Category {
     SHAPE = "shape",
     OBJECT = "object",
     WALL = "wall",
+    DOOR = "door",
+    OPENING = "opening",
     FLOOR_CONTAINER = "floor_container"
 }
 
