@@ -8,7 +8,7 @@ import {
   NewFormatItem,
   MetaData,
 } from '../../types/Data';
-import { MathUtils} from '../../../Optiframe/Utils/MathUtils';
+import { MathUtils } from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
@@ -555,7 +555,6 @@ export class FloorPlan {
     };
   }
 
-
   findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
     const rooms = this.getEntitiesByCategory(Category.ROOM) as RoomEntity[];
     for (const room of rooms) {
@@ -630,8 +629,6 @@ export class FloorPlan {
     });
     return true;
   }
-
-
 
   /**
    * Remove a standalone opening from the floor plan
@@ -1144,8 +1141,9 @@ export class FloorPlan {
    * @param isScanData - Nếu true: chỉ lấy rooms có isScanData = true, nếu false: chỉ lấy rooms có isScanData = false, nếu undefined: lấy tất cả rooms
    */
   getRoomEntities(isScanData?: boolean): RoomEntity[] {
-    const allRooms = (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
-    
+    const allRooms =
+      (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
+
     if (isScanData === true) {
       // Chỉ lấy rooms có isScanData = true
       return allRooms.filter((room) => room.isScanData === true);
@@ -1213,9 +1211,7 @@ export class FloorPlan {
    * @param roomEntity - RoomEntity to add
    * @returns Object chứa roomEntity đã được add
    */
-  addRoomFromPayload(
-    roomEntity?: RoomEntity
-  ): { roomEntity?: RoomEntity } {
+  addRoomFromPayload(roomEntity?: RoomEntity): { roomEntity?: RoomEntity } {
     const result: { roomEntity?: RoomEntity } = {};
 
     if (roomEntity) {
@@ -1288,7 +1284,6 @@ export class FloorPlan {
           '[FLOORPLAN] RoomEntity not found in entities after adding!'
         );
       }
-
     }
 
     return result;
@@ -1417,4 +1412,3 @@ export class FloorPlan {
     return duplicatedRoomEntity;
   }
 }
-
