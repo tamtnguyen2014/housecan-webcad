@@ -13,6 +13,8 @@ import {
   Point2D,
   FacilityItem,
 } from './types';
+import { SnapManager } from '../FloorPlan/utils/SnapManager';
+import { MathUtils } from '../FloorPlan/utils/MathUtils';
 
 const METERS_TO_PIXELS = 100; // 1 meter = 100 pixels
 const ICON_BASE_URL = '/Icon/ALL_ICON';
@@ -63,7 +65,7 @@ export class SimpleFloorPlanViewer {
   private readonly ROOM_STROKE_COLOR = '#3498db';
   private readonly ROOM_STROKE_WIDTH = 1;
   private readonly FACILITY_HEIGHT = 13;
-  
+
   // Grid settings
   private readonly GRID_SIZE_MM = 1000; // 1000mm = 1 meter
   private readonly GRID_SIZE_PIXELS = 100; // 100 pixels (1000mm = 1m = 100px, vì METERS_TO_PIXELS = 100)
@@ -73,9 +75,23 @@ export class SimpleFloorPlanViewer {
   private readonly GRID_MINOR_STROKE_WIDTH = 2;
   private readonly GRID_MAJOR_STROKE_WIDTH = 2;
 
+  // Facility interaction properties
+  private selectedFacilityId: string | null = null;
+  private transformer: Konva.Transformer | null = null;
+  private snapManager: SnapManager | null = null;
+  private readonly SNAP_THRESHOLD = 20; // 20cm = 20 pixels
+  private readonly ROTATION_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+  private readonly GRID_SNAP_VALUE = 0.125; // 1/8 of grid cell
+
   constructor(container: HTMLElement) {
     this.container = container;
     this.globalRotation = 0;
+    this.snapManager = new SnapManager(
+      this.SNAP_THRESHOLD,
+      1000, // gridModule in mm
+      100,  // METERS_TO_PIXELS
+      this.GRID_SNAP_VALUE
+    );
     this.init();
   }
 
@@ -118,12 +134,19 @@ export class SimpleFloorPlanViewer {
 
     // Enable mouse wheel zoom
     this.setupZoom();
-    
+
     // Setup drag and zoom events to re-render grid
     this.setupGridUpdate();
-    
+
     // Render initial grid
     this.renderGrid();
+
+    // Add stage click handler for deselection
+    this.stage.on('click tap', (e) => {
+      if (e.target === this.stage) {
+        this.deselectFacility();
+      }
+    });
   }
 
   /**
@@ -638,6 +661,8 @@ export class SimpleFloorPlanViewer {
           y: facilityPosition.y,
           rotation: -rotationDeg, // Apply rotation (negative because we flipped X axis)
           name: `facility-group-${facility.item_type}-${facility.id}`,
+          id: facility.id,
+          draggable: true,
         });
 
         // Create Konva Rect centered at (0, 0) in the group
@@ -651,7 +676,6 @@ export class SimpleFloorPlanViewer {
           strokeWidth: 1,
           fill: 'rgba(255, 255, 255, 1)',
           name: `facility-rect-${facility.id}`,
-          listening: false, // Don't interfere with mouse events
         });
         facilityGroup.add(facilityRect);
 
@@ -716,6 +740,9 @@ export class SimpleFloorPlanViewer {
 
         facilityGroup.add(konvaImage);
         this.facilityGroup?.add(facilityGroup);
+
+        // Setup event handlers for interaction
+        this.setupFacilityEventHandlers(facilityGroup, facility);
       } catch (error) {
         console.error(
           `Failed to load icon for facility ${facility.id}:`,
@@ -902,6 +929,241 @@ export class SimpleFloorPlanViewer {
 
     this.originMarkersGroup.add(origin2D);
     this.originMarkersGroup.add(label2D);
+  }
+
+  /**
+   * Setup event handlers for facility interaction
+   */
+  private setupFacilityEventHandlers(
+    facilityGroup: Konva.Group,
+    facility: FacilityItem
+  ): void {
+    // Click handler - show transformer
+    facilityGroup.on('click tap', (e) => {
+      e.cancelBubble = true;
+      this.selectFacility(facility.id);
+    });
+
+    // Drag handlers
+    facilityGroup.on('dragstart', (e) => this.handleFacilityDragStart(e, facility));
+    facilityGroup.on('dragmove', (e) => this.handleFacilityDragMove(e, facility));
+    facilityGroup.on('dragend', (e) => this.handleFacilityDragEnd(e, facility));
+  }
+
+  /**
+   * Select a facility and show transformer
+   */
+  private selectFacility(facilityId: string): void {
+    // Deselect previous
+    if (this.selectedFacilityId === facilityId) {
+      this.deselectFacility();
+      return;
+    }
+
+    this.deselectFacility();
+    this.selectedFacilityId = facilityId;
+
+    const facilityGroup = this.facilityGroup?.findOne(`#${facilityId}`) as Konva.Group;
+    if (!facilityGroup) return;
+
+    // Create transformer
+    this.transformer = new Konva.Transformer({
+      nodes: [facilityGroup],
+
+      // X-axis resize only (door length)
+      enabledAnchors: ['middle-left', 'middle-right'],
+
+      // Rotation constraints
+      rotateEnabled: true,
+      rotationSnaps: this.ROTATION_ANGLES,
+      rotationSnapTolerance: 5, // degrees
+
+      // Appearance
+      borderDash: [3, 3],
+      borderStroke: '#0066ff',
+      anchorStroke: '#0066ff',
+      anchorFill: '#ffffff',
+      anchorSize: 8,
+
+      // Disable Y-axis resize
+      keepRatio: false,
+      centeredScaling: false,
+      flipEnabled: false,
+    });
+
+    // Handle transform end for rotation snapping
+    this.transformer.on('transformend', () => {
+      this.handleTransformEnd(facilityGroup);
+    });
+
+    this.mainLayer?.add(this.transformer);
+    this.transformer.moveToTop();
+    this.mainLayer?.batchDraw();
+  }
+
+  /**
+   * Deselect current facility and remove transformer
+   */
+  private deselectFacility(): void {
+    this.selectedFacilityId = null;
+
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+      this.mainLayer?.batchDraw();
+    }
+  }
+
+  /**
+   * Handle drag start - store initial position
+   */
+  private handleFacilityDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityItem
+  ): void {
+    const group = e.target as Konva.Group;
+    group.setAttr('dragStartPos', { x: group.x(), y: group.y() });
+  }
+
+  /**
+   * Handle drag move - apply grid and wall snapping
+   */
+  private handleFacilityDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityItem
+  ): void {
+    const group = e.target as Konva.Group;
+
+    // Get current position in local coordinates
+    let currentX = group.x();
+    let currentY = group.y();
+
+    // PRIORITY 1: Check wall snapping (20cm threshold)
+    const wallSnapPoint = this.findNearestWallSnapPoint(currentX, currentY);
+
+    if (wallSnapPoint) {
+      // Wall snap takes priority
+      group.position({ x: wallSnapPoint.x, y: wallSnapPoint.y });
+      group.rotation(wallSnapPoint.rotation);
+    } else {
+      // PRIORITY 2: Apply grid snapping (1/8 grid cell)
+      if (this.snapManager) {
+        const snapped = this.snapManager.snapToGrid({ x: currentX, y: currentY });
+        group.position({ x: snapped.x, y: snapped.y });
+      }
+    }
+
+    this.mainLayer?.batchDraw();
+  }
+
+  /**
+   * Handle drag end - finalize position
+   */
+  private handleFacilityDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityItem
+  ): void {
+    const group = e.target as Konva.Group;
+
+    // Update facility data with new position
+    facility.transform[12] = group.x() / METERS_TO_PIXELS; // Convert back to meters
+    facility.transform[14] = -group.y() / METERS_TO_PIXELS; // Invert Y, convert to meters
+
+    console.log(`Facility ${facility.id} moved to:`, { x: group.x(), y: group.y() });
+  }
+
+  /**
+   * Find nearest wall snap point within threshold
+   * Returns snap position and rotation to match wall direction
+   */
+  private findNearestWallSnapPoint(
+    pointX: number,
+    pointY: number
+  ): { x: number; y: number; rotation: number } | null {
+    if (!this.data?.walls || this.data.walls.length === 0) {
+      return null;
+    }
+
+    let minDistance = this.SNAP_THRESHOLD; // 20 pixels (20cm)
+    let snapPoint: { x: number; y: number; rotation: number } | null = null;
+
+    // Iterate through all walls
+    for (const wall of this.data.walls) {
+      // Extract wall line segment endpoints
+      const [width] = wall.dimensions;
+      const halfWidth = width / 2;
+
+      // Wall corners in local space
+      const corners = [
+        [-halfWidth, 0, 0],
+        [halfWidth, 0, 0],
+      ];
+
+      // Transform to world space using applyTransform
+      const start = this.applyTransform(corners[0], wall.transform);
+      const end = this.applyTransform(corners[1], wall.transform);
+
+      // Calculate distance from point to wall line segment
+      const result = MathUtils.pointToLineSegmentDistance(
+        pointX,
+        pointY,
+        start.x,
+        start.y,
+        end.x,
+        end.y
+      );
+
+      if (result.distance < minDistance) {
+        minDistance = result.distance;
+
+        // Calculate wall direction angle
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+        snapPoint = {
+          x: result.point.x,
+          y: result.point.y,
+          rotation: -wallAngle, // Negative to match coordinate system
+        };
+      }
+    }
+
+    return snapPoint;
+  }
+
+  /**
+   * Handle transform end - snap rotation to fixed angles
+   */
+  private handleTransformEnd(facilityGroup: Konva.Group): void {
+    const currentRotation = facilityGroup.rotation();
+
+    // Find nearest rotation angle
+    let nearestAngle = this.ROTATION_ANGLES[0];
+    let minDiff = Math.abs(currentRotation - nearestAngle);
+
+    for (const angle of this.ROTATION_ANGLES) {
+      const diff = Math.abs(currentRotation - angle);
+      if (diff < minDiff) {
+        minDiff = diff;
+        nearestAngle = angle;
+      }
+    }
+
+    // Snap to nearest angle
+    facilityGroup.rotation(nearestAngle);
+
+    // Update facility data
+    const facilityId = facilityGroup.id();
+    const facility = this.data?.facilities?.find((f) => f.id === facilityId);
+    if (facility) {
+      // Update transform matrix rotation
+      const radians = (-nearestAngle * Math.PI) / 180; // Negative to match coordinate system
+      facility.transform[0] = Math.cos(radians);
+      facility.transform[2] = Math.sin(radians);
+    }
+
+    this.mainLayer?.batchDraw();
   }
 
   /**

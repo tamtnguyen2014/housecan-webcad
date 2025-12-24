@@ -1,0 +1,49 @@
+CONTEXT
+Tôi đang phát triển ứng dụng vẽ sơ đồ mặt bằng sử dụng Konva.js. Hiện tại có các facilityGroup chứa các item (cửa) cần thêm chức năng tương tác.
+YÊU CẦU CHÍNH
+Review toàn bộ code hiện tại và implement chức năng drag-and-drop cho items trong facilityGroup.
+CHI TIẾT CHỨC NĂNG
+1. Selection & Transform (Click)
+
+Khi click vào item → Hiển thị Konva.Transformer
+Transformer chỉ cho phép resize theo trục X (chiều dài cửa)
+Vô hiệu hóa resize theo trục Y và các anchor không cần thiết
+
+2. Drag & Snap (Click + Hold + Drag)
+Grid Snapping:
+
+Di chuyển item theo lưới snap với increment = 1/8 kích thước ô grid
+Đảm bảo item luôn aligned với grid trong quá trình drag
+
+Wall Snapping:
+
+Phạm vi phát hiện: 20cm (khoảng cách từ item đến wall)
+Khi item nằm trong phạm vi 20cm từ wall:
+
+Tự động snap item lên vị trí wall
+Xoay item để match với hướng của wall đó
+Giữ item dính sát với wall
+
+
+
+3. Rotation (Transform Rotate)
+
+Chỉ cho phép xoay theo các góc cố định: 0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°
+Bước nhảy rotation = 45°
+Snap rotation về góc gần nhất khi user thả
+
+YÊU CẦU KỸ THUẬT
+
+Sử dụng Konva.Transformer với cấu hình phù hợp
+Implement snap logic với tolerance hợp lý
+Xử lý collision detection giữa item và wall
+Đảm bảo performance khi có nhiều items
+
+CẤU TRÚC CODE MONG MUỐN
+1. Review existing code structure
+2. Identify facilityGroup và item structure
+3. Implement selection handler
+4. Implement drag handler với snap logic
+5. Implement wall detection và auto-snap
+6. Implement rotation constraints
+7. Test và optimize
