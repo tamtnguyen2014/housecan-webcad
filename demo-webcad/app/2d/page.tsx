@@ -52,7 +52,8 @@ import {
   FacilityItem, 
   StructureItem, 
   ShapeItem,
-  removeService
+  removeService,
+  FloorType
 } from '../../../src';
 
 type FurnitureType = FittingType | StairType | EquipmentType;
@@ -384,29 +385,7 @@ const Page2D = () => {
       
     };
     const handleRoomDragged = (payload: {roomData: NewFormatItem, wallsData: NewFormatItem[] }) => {
-      const roomId = payload.roomData.annotation?.identifier;
-      console.log('[Page2D] [ONCHANGE] room-dragged received', {
-        roomId: roomId,
-      });
-
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-
-      // Lấy room ID từ annotation.identifier
-      if (!roomId) {
-        console.warn('[Page2D] No room ID found in dragged payload');
-        return;
-      }
-
-      // RoomHandler đã cập nhật transform và walls rồi, chỉ cần reload viewer
-      // Reload data từ FloorPlan model và render lại
-      const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-      viewerRef.current.loadData(
-        updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
-      viewerRef.current.render(true);
-      
-      console.log('[Page2D] Room dragged and viewer updated');
+      console.log("room dragged")
     };
     const handleRoomResized = (payload: { 
       roomId: string; 
@@ -694,14 +673,14 @@ const Page2D = () => {
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
-    const handleFacilityDragged = (payload: any) => {
-      console.log('Facility dragged:', payload);
-      // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
-    };
-    const handleFacilityResized = (payload: any) => {
-      console.log('Facility resized:', payload);
-      // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
-    };
+    // const handleFacilityDragged = (payload: any) => {
+    //   console.log('Facility dragged:', payload);
+    //   // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
+    // };
+    // const handleFacilityResized = (payload: any) => {
+    //   console.log('Facility resized:', payload);
+    //   // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
+    // };
 
     const handleFacilityDataChanged = (payload: any) => {
       console.log('Facility data changed:', payload);
@@ -1861,12 +1840,14 @@ const Page2D = () => {
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
     const viewerInstance = viewerRef?.current;
     viewerInstance.setGridUnit(gridUnit);
-    handleAutoLoad();
+    // handleAutoLoad('/assets/Scan_1/DATA_JSON_FORMAT.json', FloorType.F1);
+    handleAutoLoad('/saved_json/floor-plan-11.json', FloorType.F1);
   };
-  const handleAutoLoad = async () => {
-    const jsonData = await loadScanData();
+  const handleAutoLoad = async (jsonPath?: string, floorType: FloorType = FloorType.F1) => {
+    const jsonData = jsonPath ? await loadScanData(jsonPath) : null;
     const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
     
+    // TODO: Xử lý objectDatas để load và render các object entities
     // if (objectDatas) {
     //   console.log('objectDatas:', objectDatas);
     //   for (const objectData of objectDatas) {
@@ -1875,7 +1856,7 @@ const Page2D = () => {
     //       width: (objectData as any).width || 100,
     //       height: (objectData as any).height || 100,
     //     } as FacilityItem;
-        
+    //     
     //     const objectHandler = ObjectHandler.getInstance();
     //     const objectEntity = objectHandler.createFromPosition({x: objectData.attributes.x, y: objectData.attributes.y}, facilityItem);
     //     objectEntity.identifier = uuidv4();
@@ -1886,7 +1867,7 @@ const Page2D = () => {
     //       const mainLayer = viewerRef.current?.getMainLayer();
     //       const eventBus = EventBus.getInstance();
     //       const scale = viewerRef.current?.getScale();
-          
+    //       
     //       if (facilityGroup && mainLayer) {
     //         objectHandler.setRenderingContext(
     //           eventBus,
@@ -1902,28 +1883,31 @@ const Page2D = () => {
     //     objectHandler.render(objectEntity);
     //   }
     // }
-
+    
+    // Tạo FloorPlan từ JSON hoặc tạo mới nếu không có JSON
+    const currentFloorPlan = jsonData 
+      ? (FloorPlan.fromJson(jsonData) as FloorPlan)
+      : new FloorPlan();
+    
+    floorPlanRef.current = currentFloorPlan;
+    viewerRef.current?.setFloorPlan(currentFloorPlan);
+    
+    // Tạo FloorContainer (sitemap) chỉ khi load từ JSON
     if (jsonData) {
-      const loadedFloorPlan = FloorPlan.fromJson(jsonData) as FloorPlan;
-      
-      floorPlanRef.current = loadedFloorPlan;
-      
-      viewerRef.current?.setFloorPlan(loadedFloorPlan);
-      
-      // Tạo FloorContainer (sitemap) khi load JSON
       viewerRef.current?.createFloorContainer(true);
-      
-      const flattenedData = loadedFloorPlan?.getFlattenedActiveElementsForViewer();
-      viewerRef.current?.loadData(
-        flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-      );
     }
+    
+    // Load data và render (giống nhau cho cả 2 trường hợp)
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    viewerRef.current?.loadData(
+      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+    );
+    
     viewerRef.current?.render();
   };
-  const loadScanData = async () => {
+  const loadScanData = async (jsonPath: string) => {
     try {
-      const response = await fetch('/assets/Scan_3/DATA_JSON_FORMAT.json');
-      // const response = await fetch('/saved_json/floor-plan-1766500178024.json');
+      const response = await fetch(jsonPath);
       const data = await response.json();
       return data;
     } catch (error) {

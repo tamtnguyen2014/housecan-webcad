@@ -656,47 +656,29 @@ export class MathUtils {
   }
 
   /**
-   * Revert transform về format JSON gốc
+   * Revert rotation của transform về format JSON gốc
    * 
-   * Flow khi load từ JSON (Room):
+   * Flow khi load từ JSON:
    * 1. Transform gốc từ JSON
-   * 2. Extract rotation từ transform gốc: rotation = getRotationFromMatrix(transform)
-   * 3. Rotate thêm: transform = rotateMatrix(transform, rotation) (nhân rotationMatrix với originalMatrix)
-   * 4. Đảo dấu elements 2, 6, 14: transform.elements[2/6/14] = -transform.elements[2/6/14]
-   * 
-   * Flow khi load từ JSON (Wall):
-   * 1. Transform gốc từ JSON
-   * 2. Rotate thêm: transform = rotateMatrix(transform, rotation) (rotation từ room)
-   * 3. KHÔNG đảo dấu elements 2, 6, 14
+   * 2. Rotate thêm: transform = rotateMatrix(transform, rotation) (nhân rotationMatrix với originalMatrix)
    * 
    * Flow khi save về JSON (revert):
-   * 1. Đảo dấu lại elements 2, 6, 14 nếu skipFlipSign = false (revert bước 4 của Room)
-   * 2. Revert rotation (revert bước 3): nhân với inverse rotation matrix
-   * 3. Kết quả là transform gốc từ JSON
+   * 1. Revert rotation: nhân với inverse rotation matrix
+   * 2. Kết quả là transform đã revert rotation (mirror cần được revert riêng ở ngoài)
    * 
    * @param transform - THREE.Matrix4 đã được transform (sau khi load)
    * @param rotation - Rotation angle đã được extract khi load từ transform gốc (nếu có)
-   * @param skipFlipSign - Nếu true, bỏ qua đảo dấu elements 2,6,14 (dùng cho Wall)
-   * @returns Transform array ở format JSON gốc
+   * @returns Transform array đã revert rotation
    */
   static revertTransformToJsonFormat(
     transform: THREE.Matrix4, 
-    rotation?: number | null,
-    skipFlipSign: boolean = false,
-    originalRotation?: number | null
+    rotation?: number | null
   ): number[] {
     // Clone transform để không modify original
     const revertedTransform = transform.clone();
-    const x = transform.elements[12];
-    const y = transform.elements[14];
-    
-    // Bước 1: Đảo dấu lại elements 2, 6, 14 (revert đảo dấu khi load) - chỉ cho Room
-    if (!skipFlipSign) {
-      const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
-      revertedTransform.premultiply(mirrorMatrix);
-    }
-    
-    // Bước 2: Revert rotation nếu có
+    console.log('revertedTransform:', revertedTransform.toArray());
+    console.log('rotation:', rotation);
+    // Revert rotation nếu có
     // Khi load: newMatrix = rotationMatrix * originalMatrix
     // Khi revert: originalMatrix = inverseRotationMatrix * newMatrix
     // Sử dụng premultiply vì: inverseRotationMatrix * (rotationMatrix * originalMatrix) = originalMatrix
@@ -751,12 +733,9 @@ export class MathUtils {
       const angleInRadians = THREE.MathUtils.degToRad(-rotation);
       inverseRotationMatrix.makeRotationY(angleInRadians);
       
-      
       // Premultiply với inverse rotation để revert
       // inverseRotationMatrix * revertedTransform = originalTransform
       revertedTransform.premultiply(inverseRotationMatrix);
-      revertedTransform.elements[14] = y;
-      revertedTransform.elements[12] = x;
     }
     
     return revertedTransform.toArray();

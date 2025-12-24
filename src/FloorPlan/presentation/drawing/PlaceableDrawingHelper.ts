@@ -147,10 +147,12 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     if (!this.config) return;
 
     const elementData = this.config.createDataCallback(pos, newRotation);
-    
+
     // Validate elementData
     if (!elementData) {
-      console.warn('[PlaceableDrawingHelper] createDataCallback returned null/undefined');
+      console.warn(
+        '[PlaceableDrawingHelper] createDataCallback returned null/undefined'
+      );
       return;
     }
 
@@ -164,24 +166,25 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       this.config.eventName,
       payload
     );
-    
+
     // Log chi tiết cho stair - thêm null check
-    const isStair = this.config.category === 'stair' || 
-                    elementData?.type === 'stair' || 
-                    (elementData?.entity && elementData.entity.category === 'stair');
-    
+    const isStair =
+      this.config.category === 'stair' ||
+      elementData?.type === 'stair' ||
+      (elementData?.entity && elementData.entity.category === 'stair');
+
     if (isStair) {
       console.log('[STAIR] [PLACEABLE] placeElement called for STAIR:', {
         eventName: this.config.eventName,
         position: pos,
         rotation: newRotation,
         elementData: elementData,
-        payload: payload
+        payload: payload,
       });
     }
-    
+
     this.eventBus.emit(this.config.eventName, payload);
-    
+
     // Log sau khi emit để confirm
     if (isStair) {
       console.log('[STAIR] [PLACEABLE] Event emitted:', this.config.eventName);

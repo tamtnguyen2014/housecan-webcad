@@ -11,14 +11,14 @@ import {
   getLocalImageUrl,
   StructureKey,
   FittingKey,
-  ShapeType,
+  ShapeKey,
   WindowKey,
   VentilationEquipmentKey,
   StairKey,
   EquipmentKey,
   ElectricalKey,
   RoomKey,
-  ObjectType,
+  ObjectKey,
   FacilityItem,
   FittingItem,
   StairItem,
@@ -1014,7 +1014,7 @@ export function createGroup(options: {
     group.setAttr('name', 'wall-group');
     return createWallGroup(group, options);
   }
-  // Kiểm tra SHAPE bằng cả category và id (ShapeType)
+  // Kiểm tra SHAPE bằng cả category và id (ShapeKey)
   else if (category === Category.SHAPE || isShapeType(id)) {
     console.log('[FACILITY] createGroup: SHAPE', {
       category,
@@ -1077,7 +1077,7 @@ export function createGroup(options: {
     group.setAttr('name', 'room-group');
     return addFacilityGroup(group, options); // Hoặc createRoomGroup nếu có
   }
-  // Kiểm tra OBJECT bằng cả category và id (ObjectType)
+  // Kiểm tra OBJECT bằng cả category và id (ObjectKey)
   else if (category === Category.OBJECT || isObjectType(id)) {
     console.log('[FACILITY] createGroup: OBJECT', {
       category,

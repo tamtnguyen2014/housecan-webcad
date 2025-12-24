@@ -22,7 +22,7 @@ export interface StairItem extends BaseItem {
   height?: number;
 };
 export interface FittingItem extends BaseItem {
-  category: Category.FITTING;
+  category: Category.FITTING | Category.OPENING | Category.DOOR;
   width?: number;
   height?: number;
 };

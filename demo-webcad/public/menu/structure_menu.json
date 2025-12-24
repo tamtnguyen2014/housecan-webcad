@@ -6,7 +6,6 @@
         {
             "id": 10022,
             "category": "structure",
-            "type": "pillar",
             "key": "10022_structure",
             "name_en": "Pillar",
             "name_ja": "柱",
@@ -20,10 +19,9 @@
         {
             "id": 10023,
             "category": "structure",
-            "type": "wall",
             "key": "10023_structure",
-            "name_en": "Wall",
-            "name_ja": "壁",
+            "name_en": "Beam",
+            "name_ja": "梁",
             "file_url": "",
             "width": 100,
             "height": 100,

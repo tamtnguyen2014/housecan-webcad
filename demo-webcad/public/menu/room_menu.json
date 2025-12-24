@@ -5,263 +5,223 @@
     "items": [
         {
             "id": 10002,
-            "category": "room",
             "key": "10002_room",
+            "category": "room",
             "name_en": "Western Style Room",
             "name_ja": "洋室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E6F1EE",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#EDE4D0"
         },
         {
             "id": 10003,
-            "category": "room",
             "key": "10003_room",
+            "category": "room",
             "name_en": "Japanese Style Room",
             "name_ja": "和室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EDE4D0",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#E6F1EE"
         },
         {
             "id": 10004,
-            "category": "room",
             "key": "10004_room",
+            "category": "room",
             "name_en": "Entrance",
             "name_ja": "玄関",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E6E2DA",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#E6E2DA"
         },
         {
             "id": 10005,
-            "category": "room",
             "key": "10005_room",
+            "category": "room",
             "name_en": "Porch",
             "name_ja": "ポーチ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E8E8E8",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#D9DEE2"
         },
         {
             "id": 10006,
-            "category": "room",
             "key": "10006_room",
+            "category": "room",
             "name_en": "Garage",
             "name_ja": "ガレージ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#D9DEE2",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#E8E8E8"
         },
         {
             "id": 10007,
-            "category": "room",
             "key": "10007_room",
+            "category": "room",
             "name_en": "Living",
             "name_ja": "リビング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10008,
-            "category": "room",
             "key": "10008_room",
+            "category": "room",
             "name_en": "Dining",
             "name_ja": "ダイニング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10009,
-            "category": "room",
             "key": "10009_room",
+            "category": "room",
             "name_en": "Kitchen",
             "name_ja": "キッチン",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10010,
-            "category": "room",
             "key": "10010_room",
+            "category": "room",
             "name_en": "Living Dining",
             "name_ja": "リビングダイニング",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10011,
-            "category": "room",
             "key": "10011_room",
+            "category": "room",
             "name_en": "LDK",
             "name_ja": "LDK",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFF5E7",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10012,
-            "category": "room",
             "key": "10012_room",
+            "category": "room",
             "name_en": "Bathroom",
             "name_ja": "浴室",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#DDF4FA",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#DDF4FA"
         },
         {
             "id": 10013,
-            "category": "room",
             "key": "10013_room",
+            "category": "room",
             "name_en": "Toilet",
             "name_ja": "トイレ",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#DDF4FA",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#DDF4FA"
         },
         {
             "id": 10014,
-            "category": "room",
             "key": "10014_room",
+            "category": "room",
             "name_en": "Washroom",
             "name_ja": "洗面所",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#F2F4F5",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#DDF4FA"
         },
         {
             "id": 10015,
-            "category": "room",
             "key": "10015_room",
+            "category": "room",
             "name_en": "Corridor Hallway",
             "name_ja": "廊下",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#F3F3F3",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#F3F3F3"
         },
         {
             "id": 10016,
-            "category": "room",
             "key": "10016_room",
+            "category": "room",
             "name_en": "Balcony",
             "name_ja": "バルコニー",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E4E7DF",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#E4E7DF"
         },
         {
             "id": 10017,
-            "category": "room",
             "key": "10017_room",
+            "category": "room",
             "name_en": "Alcove",
             "name_ja": "床の間",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#FFEBC9",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFEBC9"
         },
         {
             "id": 10018,
-            "category": "room",
             "key": "10018_room",
+            "category": "room",
             "name_en": "Veranda Wide Veranda",
             "name_ja": "縁側",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EDE7DC",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#EDE7DC"
         },
         {
             "id": 10019,
-            "category": "room",
             "key": "10019_room",
+            "category": "room",
             "name_en": "Atrium Void",
             "name_ja": "吹抜け",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#EBEBEB",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFFFFF"
         },
         {
             "id": 10020,
-            "category": "room",
             "key": "10020_room",
+            "category": "room",
             "name_en": "Storage",
             "name_ja": "収納",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E1E1E1",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#FFF5E7"
         },
         {
             "id": 10021,
-            "category": "room",
             "key": "10021_room",
+            "category": "room",
             "name_en": "Doma Earthen Floor",
             "name_ja": "土間",
             "file_url": "",
             "wall_color": "#B4B4B4",
-            "background_color": "#E1E1E1",
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "background_color": "#E1E1E1"
+        },
+        {
+            "id": 10201,
+            "key": "10201_room",
+            "category": "room",
+            "name_en": "Perimeter Strip",
+            "name_ja": "犬走り",
+            "file_url": "",
+            "wall_color": "#B4B4B4",
+            "background_color": "#E1E1E1"
+        },
+        {
+            "id": 10202,
+            "key": "10202_room",
+            "category": "room",
+            "name_en": "Watersupplystand",
+            "name_ja": "給湯架台",
+            "file_url": "",
+            "wall_color": "#B4B4B4",
+            "background_color": "#E1E1E1"
         }
     ]
 }

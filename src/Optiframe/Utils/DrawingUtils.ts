@@ -6,7 +6,7 @@
 
 import Konva from 'konva';
 import { Point } from '../../FloorPlan/types';
-import { Category, getLocalImageUrl, StructureKey, FittingKey, ShapeType, WindowKey, VentilationEquipmentKey, StairKey, EquipmentKey, ElectricalKey, RoomKey, ObjectType } from '../../Services';
+import { Category, getLocalImageUrl, StructureKey, FittingKey, ShapeKey, WindowKey, VentilationEquipmentKey, StairKey, EquipmentKey, ElectricalKey, RoomKey, ObjectKey } from '../../Services';
 import { Point2D } from './MathUtils';
 import * as THREE from 'three';
 import { IMetaData } from '../Properties/IMetaData';
@@ -845,10 +845,10 @@ export function isFittingKey(id: string | number): boolean {
 }
 
 /**
- * Kiểm tra xem id có phải là ShapeType không
+ * Kiểm tra xem id có phải là ShapeKey không
  */
 export function isShapeType(id: string | number): boolean {
-  return isKeyInEnum(id, ShapeType);
+  return isKeyInEnum(id, ShapeKey);
 }
 
 /**
@@ -894,10 +894,10 @@ export function isRoomKey(id: string | number): boolean {
 }
 
 /**
- * Kiểm tra xem id có phải là ObjectType không
+ * Kiểm tra xem id có phải là ObjectKey không
  */
 export function isObjectType(id: string | number): boolean {
-  return isKeyInEnum(id, ObjectType);
+  return isKeyInEnum(id, ObjectKey);
 }
 
 // ========= TIMESTAMP FUNCTIONS =========
