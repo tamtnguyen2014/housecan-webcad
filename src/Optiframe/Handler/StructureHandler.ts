@@ -1,81 +1,30 @@
 // src/Optiframe/Handler/StructureHandler.ts
 import { EntityHandler } from './EntityHandler';
-import { StructureEntity, BaseEntity } from '../Entity';
+import { BaseEntity } from '../Entity';
 import Konva from 'konva';
-import { StructureItem } from '../../Services';
+import { StructureItem, BaseItem } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
+import { IEntity } from '../Interfaces';
 
 /**
- * Handler cho StructureEntity
- * Xử lý tạo StructureEntity từ các nguồn khác nhau VÀ render lên Konva
- * Singleton pattern - chỉ có 1 instance duy nhất
+ * Abstract base handler cho Structure entities (Wall, Pillar, etc.)
+ * Concrete classes như WallHandler sẽ kế thừa từ class này
  */
-export class StructureHandler extends EntityHandler<StructureEntity> {
-  private static instance: StructureHandler | null = null;
-
-  private constructor() {
+export abstract class StructureHandler<TEntity extends IEntity> extends EntityHandler<TEntity> {
+  protected constructor() {
     super();
   }
 
   // ============================================================================
-  // Singleton & Instance Management
+  // Entity Management - Abstract methods
   // ============================================================================
 
   /**
-   * Get singleton instance của StructureHandler
-   * @returns StructureHandler instance
+   * Tạo entity từ position và item
+   * Concrete class phải implement
    */
-  static getInstance(): StructureHandler {
-    if (!StructureHandler.instance) {
-      StructureHandler.instance = new StructureHandler();
-    }
-    return StructureHandler.instance;
-  }
-
-  /**
-   * Reset singleton instance (chủ yếu dùng cho testing)
-   */
-  static resetInstance(): void {
-    if (StructureHandler.instance) {
-      StructureHandler.instance.clear();
-      StructureHandler.instance = null;
-    }
-  }
-
-  // ============================================================================
-  // Entity Management
-  // ============================================================================
-
-  createEntity(): StructureEntity {
-    const structureEntity = new StructureEntity();
-    this.addEntity(structureEntity);
-    return structureEntity;
-  }
-
-  getEntity(identifier: string): StructureEntity | null {
-    return this.entities.getByIdentifier(identifier) as StructureEntity | null;
-  }
-
-  createFromJson(rawData: any, rotation: number): StructureEntity {
-    const structureEntity = new StructureEntity();
-    structureEntity.setEntityByItem(rawData);
-    return structureEntity;
-  }
-
-  createFromPosition(position: Point2D, item: StructureItem): StructureEntity {
-    const structureEntity = new StructureEntity();
-    structureEntity.setEntityByItem(item as StructureItem);
-    structureEntity.setPosition(position);
-    this.addEntity(structureEntity);
-    return structureEntity;
-  }
-  
-  createFromItem(item: StructureItem): StructureEntity {
-    const structureEntity = new StructureEntity();
-    structureEntity.setEntityByItem(item as StructureItem);
-    return structureEntity;
-  }
+  abstract createFromPosition(position: Point2D, item: StructureItem): TEntity;
 
   // ============================================================================
   // Rendering Context Setup

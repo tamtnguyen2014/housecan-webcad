@@ -18,6 +18,7 @@ export class StructureEntity extends BaseEntity implements IStructure, IGroupEnt
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
   parentIdentifier: string = '';
+  project_room_id: number | null = null;
   parent: any | null = null;
   width: number = 0;
   height: number = 0;

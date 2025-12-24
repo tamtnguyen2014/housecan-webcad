@@ -69,6 +69,7 @@ export class StairHandler extends FacilityHandler {
     stairEntity.setEntityByItem(item as StairItem);
     stairEntity.setPosition(position);
     this.addEntity(stairEntity);
+    this.emitDataChangedEvent(stairEntity.id, stairEntity);
     return stairEntity;
   }
 
@@ -153,13 +154,12 @@ export class StairHandler extends FacilityHandler {
     // Override dragmove
     facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragMove(e, stairEntity);
-      this.detectEntityContainment(facilityGroup, stairEntity);
+      
     });
 
     // Override dragend
     facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragEnd(e, stairEntity);
-      this.detectEntityContainment(facilityGroup, stairEntity);
     });
 
     facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -215,7 +215,7 @@ export class StairHandler extends FacilityHandler {
     };
 
     const stairData = convertEntityToJson(stairEntity);
-    const roomEntity = this.getRoomEntityFromParent(stairEntity);
+    const roomEntity = this.getParentEntity(stairEntity);
     
     this.eventBus?.emit('stair-context-menu', {
       stairId: stairEntity.identifier || stairEntity.id,
@@ -226,31 +226,7 @@ export class StairHandler extends FacilityHandler {
     });
   }
 
-  /**
-   * Get roomEntity from parent identifier
-   */
-  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
-    if (!facility.parentIdentifier) {
-      return null;
-    }
-    const roomHandler = RoomHandler.getInstance();
-    return roomHandler.getEntity(facility.parentIdentifier) || null;
-  }
-
-  /**
-   * Emit selected event
-   */
-  protected emitSelectedEvent(identifier: string, facilityData: any): void {
-    const stairEntity = this.getEntity(identifier);
-    const stairJson = stairEntity ? convertEntityToJson(stairEntity) : facilityData;
-    const roomEntity = stairEntity ? this.getRoomEntityFromParent(stairEntity) : null;
-    
-    this.eventBus?.emit('stair-selected', {
-      stairId: identifier,
-      stairData: stairJson,
-      roomEntity: roomEntity || null,
-    });
-  }
+  // getParentEntity and emitSelectedEvent are now handled by FacilityHandler base class
 
   /**
    * Emit deselected event
@@ -273,7 +249,7 @@ export class StairHandler extends FacilityHandler {
     roomId: string | null
   ): void {
     const stairEntity = facility as StairEntity;
-    const roomEntity = this.getRoomEntityFromParent(stairEntity);
+    const roomEntity = this.getParentEntity(stairEntity);
     
     this.eventBus?.emit('stair-moved', {
       id: facilityId,
@@ -291,7 +267,7 @@ export class StairHandler extends FacilityHandler {
    */
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const stairEntity = facility as StairEntity;
-    const roomEntity = this.getRoomEntityFromParent(stairEntity);
+    const roomEntity = this.getParentEntity(stairEntity);
     
     this.eventBus?.emit('stair-resized', {
       id: facilityId,

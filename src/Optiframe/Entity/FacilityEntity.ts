@@ -18,6 +18,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
   parentIdentifier: string = '';
+  project_room_id: number | null = null;
   parent: IEntity | null = null;
   width: number = 0;
   height: number = 0;
@@ -85,5 +86,57 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   render(scale: number): Konva.Group | null {
     this.createGroup(scale);
     return this.group;
+  }
+
+  // ============================================================================
+  // Transform & Position Updates
+  // ============================================================================
+
+  /**
+   * Lấy vị trí center hiện tại của entity
+   * @returns Point2D - Vị trí center của entity
+   */
+  getPosition(): Point2D {
+    return this.center;
+  }
+
+  /**
+   * Update transform và rotation từ Konva group position
+   * Tự động lấy position và rotation từ this.group hoặc từ group được truyền vào
+   * @param group - Konva.Group (optional, nếu không có thì dùng this.group)
+   */
+  updateTransformAndRotation(group?: Konva.Group): void {
+    const targetGroup = group || this.group;
+    if (!targetGroup) {
+      console.warn('[FacilityEntity] Cannot update transform: group is null');
+      return;
+    }
+
+    // Lấy vị trí và rotation từ group
+    const x = targetGroup.x();
+    const y = targetGroup.y();
+    const rotation = targetGroup.rotation();
+    
+
+    // Update center position
+    this.center = { x, y };
+
+    // Update transform if exists
+    if (this.transform) {
+      const position = new THREE.Vector3(x, 0, y);
+      if (typeof this.transform.setPosition === 'function') {
+        this.transform.setPosition(position);
+      } else if (Array.isArray(this.transform)) {
+        this.transform[12] = x;
+        this.transform[14] = y;
+      } else if (this.transform.elements) {
+        this.transform.elements[12] = x;
+        this.transform.elements[14] = y;
+      }
+    }
+
+
+    // Update rotation
+    this.rotation = rotation;
   }
 }

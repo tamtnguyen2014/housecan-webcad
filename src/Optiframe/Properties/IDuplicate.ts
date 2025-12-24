@@ -310,6 +310,15 @@ export class RoomDuplicateService implements IDuplicate {
       timestamp: Date.now(),
     });
 
+    // Emit event với format nhất quán cho merge cases (gộp tất cả cases vào 1 event)
+    if (oldRoomItem && newRoomItem) {
+      eventBus?.emit('room-merged', {
+        case: 'case1', // Duplicate JSON room
+        roomData: newRoomItem, // Phòng mới được tạo từ duplicate
+        oldRoomData: [oldRoomItem], // Array chứa 1 phòng cũ
+      });
+    }
+
     console.log('[RoomDuplicateService] Case1 - Duplicated JSON room:', {
       oldRoom: {
         roomId: room.identifier,

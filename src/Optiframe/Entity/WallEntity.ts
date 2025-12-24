@@ -17,6 +17,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     transform: THREE.Matrix4 = new THREE.Matrix4();
     rotation: number | null = null;
     parentIdentifier: string = '';
+    project_room_id: number | null = null;
     parent: IEntity | null = null;
     startPoint: Point2D = { x: 0, y: 0 };
     endPoint: Point2D = { x: 0, y: 0 };
@@ -53,58 +54,85 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     // Rendering
     // ============================================================================
 
-    render(scale: number): Konva.Group | null {        
+    render(scale: number): Konva.Group | null {
+        console.log('[WallEntity] render called:', {
+          identifier: this.identifier,
+          center: this.center,
+          startPoint: this.startPoint,
+          endPoint: this.endPoint,
+          length: this.length,
+          scale: scale
+        });
+        
         if (this.wallType === WallType.INTERNAL) {
             this.createGroup(scale);
-        }        
+        }
+        
+        console.log('[WallEntity] render completed, group:', this.group ? 'created' : 'null');
         return this.group;
     }
 
     createGroup(scale: number): void {
+        // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse group
+        // Không cần tạo lại để tránh memory leak và mất handlers
+        if (this.group && this.group.getParent()) {
+            return;
+        }
+
+        // Tạo group mới chỉ khi chưa có hoặc chưa được add vào parent
         this.group = new Konva.Group({
           x: this.center.x,
           y: this.center.y,        
           id: this.identifier,
           draggable: true,
           name: `${this.identifier}_wall_group`,
-          scaleX: this.scale,
-          scaleY: -this.scale,
         });
-        // Create wall line (horizontal by default)
+        
+        // Convert startPoint và endPoint từ world coordinates sang local coordinates (relative to center)
+        const localStartX = (this.startPoint.x - this.center.x);
+        const localStartY = (this.startPoint.y - this.center.y);
+        const localEndX = (this.endPoint.x - this.center.x);
+        const localEndY = (this.endPoint.y - this.center.y);
+        
+        // Create wall line với local coordinates
         const wallLine = new Konva.Line({
-          points: [this.startPoint.x, this.startPoint.y, this.endPoint.x, this.endPoint.y],
-          stroke: WALL_COLOR,
+          points: [localStartX, localStartY, localEndX, localEndY],
+          stroke: this.color || WALL_COLOR,
           strokeWidth: this.thickness / this.scale,
           lineCap: 'square',
           lineJoin: 'miter',
           listening: true,
-          name: `${this.identifier}_wall_line`
+          draggable: false, // Line không draggable
+          name: `${this.identifier}_wall_line`,
+          id: `${this.identifier}_wall_line`
         })
         this.group.add(wallLine)
         
-        // Add 2 nodes at ends (hình vuông)
+        // Add 2 nodes at ends (hình vuông) với local coordinates
         const nodeSize = (this.nodeRadius * 2) / this.scale;
         const startNode = new Konva.Rect({
-          x: this.startPoint.x - nodeSize / 2,
-          y: this.startPoint.y - nodeSize / 2,
+          x: localStartX - nodeSize / 2,
+          y: localStartY - nodeSize / 2,
           width: nodeSize,
           height: nodeSize,
           fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1/this.scale,
           listening: true,
+          id: `${this.identifier}_wall_node_start`,
           name: `${this.identifier}_wall_node_start`,
           draggable: true
         })
         const endNode = new Konva.Rect({
-          x: this.endPoint.x - nodeSize / 2,
-          y: this.endPoint.y - nodeSize / 2,
+          x: localEndX - nodeSize / 2,
+          y: localEndY - nodeSize / 2,
           width: nodeSize,
           height: nodeSize,
           fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1/this.scale,
           listening: true,
+          id: `${this.identifier}_wall_node_end`,
           name: `${this.identifier}_wall_node_end`,
           draggable: true
         })

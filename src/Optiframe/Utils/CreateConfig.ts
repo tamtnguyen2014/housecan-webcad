@@ -4,6 +4,7 @@ import {
   EquipmentHandler,
   ElectricalHandler,
   VentilationEquipmentHandler,
+  WallHandler,
 } from '../../Optiframe/Handler';
 import { convertToWallData,convertToPillarData,convertToPillarDataFromPoint } from './DrawingUtils';
 import { Category, FacilityItem, FittingItem, StairItem, EquipmentItem, ElectricalItem, WindowItem, VentilationItem } from '../../Services';
@@ -223,6 +224,58 @@ export function createPointStructureConfig(structureType?: any): PointConfig {
         mode: DrawMode.POINT,
         structureData: structureData,
         element: structureData,
+      };
+    },
+  };
+}
+
+/**
+ * Create point config for wall drawing using PointDrawingHelper
+ * Wall cần 2 điểm (start và end point)
+ */
+export function createPointWallConfig(wallOptions?: {
+  thickness?: number;
+  height?: number;
+  color?: string;
+  wallType?: any;
+}): PointConfig {
+  return {
+    minPoints: 2, // Wall cần đúng 2 điểm
+    eventName: 'wall-drawn',
+    createDataCallback: (points: Point2D[]) => {
+      if (points.length < 2) {
+        console.warn('[WALL] Need at least 2 points for wall');
+        return null;
+      }
+
+      // Lấy 2 điểm đầu tiên (start và end)
+      const startPoint = points[0];
+      const endPoint = points[1];
+
+      // Tạo wall bằng WallHandler
+      const wallHandler = WallHandler.getInstance();
+      const wallEntity = wallHandler.createWall(startPoint, endPoint, wallOptions);
+
+      console.log('[WALL] Created wall from points:', {
+        startPoint,
+        endPoint,
+        wallId: wallEntity.identifier,
+      });
+
+      return {
+        wallEntity,
+        startPoint,
+        endPoint,
+        wallData: {
+          identifier: wallEntity.identifier,
+          name: wallEntity.name,
+          center: wallEntity.center,
+          startPoint: wallEntity.startPoint,
+          endPoint: wallEntity.endPoint,
+          length: wallEntity.length,
+          thickness: wallEntity.thickness,
+          height: wallEntity.height,
+        },
       };
     },
   };

@@ -14,3 +14,5 @@ export { EquipmentHandler } from './EquipmentHandler';
 export { ElectricalHandler } from './ElectricalHandler';
 export { VentilationEquipmentHandler } from './VentilationEquipmentHandler';
 export { StructureHandler } from './StructureHandler';
+export { ShapeHandler } from './ShapeHandler';
+export { WallHandler } from './WallHandler';

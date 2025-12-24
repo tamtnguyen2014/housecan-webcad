@@ -348,20 +348,6 @@ export function addFittingGroup(
       }
     };
     img.src = imagePath;
-    // updateRectPosition() will be called after SVG is parsed (line 360)
-    // Konva.Image.fromURL(imagePath, (imageNode) => {
-    //   group.add(imageNode);
-    //   console.log('[DOOR] createDoorGroup: imageNode', imageNode);
-    //   imageNode.setAttrs({
-    //     x: imageNodeX,
-    //     y: imageNodeY,
-    //     width: imageNodeWidth,
-    //     height: imageNodeHeight,
-    //   });
-
-    //   // Thử tính toán rect nếu đã có SVG data
-    //   const rectUpdated = updateRectPosition();
-    // });
   }
   console.log('[FITTING] addFittingGroup: group', group);
   return group;
@@ -688,83 +674,6 @@ export function addFacilityGroup(
         name: 'facility-image', // Thêm class name để có thể tìm và resize
         listening: true, // Cho phép click vào hình ảnh để trigger transformer
       });
-
-      // Thêm click handler để trigger selection khi click vào hình ảnh
-      imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-        // Chỉ xử lý left click
-        if (e.evt.button !== 0 && e.evt.button !== undefined) {
-          return;
-        }
-        e.cancelBubble = true;
-        console.log('[FACILITY] Image clicked, finding parent group...');
-
-        // Tìm group cha (furniture group) có id (identifier)
-        const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
-          return node instanceof Konva.Group && !!node.id();
-        }) as Konva.Group;
-
-        if (parentGroup && parentGroup.id()) {
-          console.log(
-            '[FACILITY] Found parent group with id:',
-            parentGroup.id()
-          );
-
-          // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
-          const furnitureData = (parentGroup as any).furnitureData;
-
-          if (furnitureData) {
-            // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
-            const stage = imageNode.getStage();
-            if (stage) {
-              // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
-              const furnitureGroup = stage.findOne((node: Konva.Node) => {
-                return (
-                  node instanceof Konva.Group &&
-                  node.name() === 'furnitureGroup'
-                );
-              }) as Konva.Group;
-              if (furnitureGroup) {
-                // Lấy FurnitureRenderer từ furnitureGroup
-                const furnitureRenderer = (furnitureGroup as any)
-                  .furnitureRenderer;
-
-                if (furnitureRenderer) {
-                  // Gọi trực tiếp handleClick với furnitureData
-                  const syntheticEvent = {
-                    evt: e.evt,
-                    target: parentGroup,
-                    currentTarget: parentGroup,
-                    type: 'click',
-                    cancelBubble: false,
-                    pointerId: e.pointerId || 0,
-                  } as unknown as Konva.KonvaEventObject<MouseEvent>;
-
-                  furnitureRenderer.handleClick(syntheticEvent, furnitureData);
-                  console.log(
-                    '[FACILITY] Called handleClick directly with furnitureData'
-                  );
-                  return;
-                }
-              }
-            }
-          }
-
-          // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
-          const syntheticEvent = {
-            evt: e.evt,
-            target: parentGroup,
-            currentTarget: parentGroup,
-            type: 'click',
-            cancelBubble: false,
-          };
-
-          parentGroup.fire('click', syntheticEvent);
-          console.log('[FACILITY] Fired click event on group (fallback)');
-        } else {
-          console.warn('[FACILITY] Parent group not found or has no id');
-        }
-      });
-
       group.add(imageNode);
       console.log(
         '[FACILITY] addFacilityGroup: Image loaded successfully',
@@ -793,89 +702,6 @@ export function addFacilityGroup(
             height: height,
             name: 'facility-image', // Thêm class name để có thể tìm và resize
             listening: true, // Cho phép click vào hình ảnh để trigger transformer
-          });
-
-          // Thêm click handler để trigger selection khi click vào hình ảnh
-          imageNode.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-            // Chỉ xử lý left click
-            if (e.evt.button !== 0 && e.evt.button !== undefined) {
-              return;
-            }
-            e.cancelBubble = true;
-            console.log(
-              '[FACILITY] Image clicked (fallback), finding parent group...'
-            );
-
-            // Tìm group cha (furniture group) có id (identifier)
-            const parentGroup = imageNode.findAncestor((node: Konva.Node) => {
-              return node instanceof Konva.Group && !!node.id();
-            }) as Konva.Group;
-
-            if (parentGroup && parentGroup.id()) {
-              console.log(
-                '[FACILITY] Found parent group with id (fallback):',
-                parentGroup.id()
-              );
-
-              // Lấy furnitureData từ group (đã được lưu trong drawFurnitureItem)
-              const furnitureData = (parentGroup as any).furnitureData;
-
-              if (furnitureData) {
-                // Tìm FurnitureRenderer instance từ konvaGroup (furniture group)
-                const stage = imageNode.getStage();
-                if (stage) {
-                  // Tìm furniture group (konvaGroup của FurnitureRenderer) - name là 'furnitureGroup'
-                  const furnitureGroup = stage.findOne((node: Konva.Node) => {
-                    return (
-                      node instanceof Konva.Group &&
-                      node.name() === 'furnitureGroup'
-                    );
-                  }) as Konva.Group;
-                  if (furnitureGroup) {
-                    // Lấy FurnitureRenderer từ furnitureGroup
-                    const furnitureRenderer = (furnitureGroup as any)
-                      .furnitureRenderer;
-
-                    if (furnitureRenderer) {
-                      // Gọi trực tiếp handleClick với furnitureData
-                      const syntheticEvent = {
-                        evt: e.evt,
-                        target: parentGroup,
-                        currentTarget: parentGroup,
-                        type: 'click',
-                        cancelBubble: false,
-                        pointerId: e.pointerId || 0,
-                      } as unknown as Konva.KonvaEventObject<MouseEvent>;
-
-                      furnitureRenderer.handleClick(
-                        syntheticEvent,
-                        furnitureData
-                      );
-                      console.log(
-                        '[FACILITY] Called handleClick directly with furnitureData (fallback)'
-                      );
-                      return;
-                    }
-                  }
-                }
-              }
-
-              // Fallback: Fire click event trên group (group đã có click handler với furnitureData)
-              const syntheticEvent = {
-                evt: e.evt,
-                target: parentGroup,
-                currentTarget: parentGroup,
-                type: 'click',
-                cancelBubble: false,
-              };
-
-              parentGroup.fire('click', syntheticEvent);
-              console.log('[FACILITY] Fired click event on group (fallback)');
-            } else {
-              console.warn(
-                '[FACILITY] Parent group not found or has no id (fallback)'
-              );
-            }
           });
 
           group.add(imageNode);
@@ -1115,7 +941,7 @@ export function createGroup(options: {
       options.height !== null &&
       options.height > 0,
   });
- 
+
   const scaledX = scale ? x / scale : x;
   const scaledY = scale ? -y / scale : -y;
   const group = new Konva.Group({
@@ -1127,7 +953,7 @@ export function createGroup(options: {
     draggable: draggable,
     name: `${category}-group`,
     id: identifier,
-    rotation: rotate ? - rotate : 0,
+    rotation: rotate ? -rotate : 0,
   });
   // Map "opening" và "door" category sang FITTING
   const categoryStr = String(category);

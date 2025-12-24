@@ -46,18 +46,18 @@ export interface PlaceableConfig {
       scale: number;
     }
   ) => void;
-  
 }
-
-
-
 
 export class PlaceableDrawingHelper extends BaseDrawingHelper {
   private previewGroup: Konva.Group | null = null;
   private config: PlaceableConfig | null = null;
   private fittingEntity: FittingEntity | null = null;
 
-  enable(config: PlaceableConfig, previewGroup?: Konva.Group, fittingEntity?: FittingEntity): void {
+  enable(
+    config: PlaceableConfig,
+    previewGroup?: Konva.Group,
+    fittingEntity?: FittingEntity
+  ): void {
     if (this.config) {
       this.disable();
     }
@@ -102,14 +102,14 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
-    
+
     // Fix Konva warning: set pointer position manually if not registered
     if (e.evt) {
       this.stage.setPointersPositions(e.evt);
     }
-    
+
     const newRotation = this.previewGroup?.rotation() || 0;
-    
+
     this.stopEvent(e);
     // const pos = this.getStagePosition();
     const pos = this.previewGroup?.position() || this.getStagePosition();
@@ -121,17 +121,19 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     const pos = this.getStagePosition();
     if (this.config?.previewMoveHandler) {
-      this.config?.previewMoveHandler(this.previewGroup, pos || { x: 0, y: 0 }, {
-        stage: this.stage,
-        scale: this.scale,
-      });
+      this.config?.previewMoveHandler(
+        this.previewGroup,
+        pos || { x: 0, y: 0 },
+        {
+          stage: this.stage,
+          scale: this.scale,
+        }
+      );
     } else {
       // Default behavior: simple position update
       this.updatePreviewPosition(pos || { x: 0, y: 0 });
     }
   };
-
-
 
   handleMouseUp? = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     // Not needed for click-to-place
@@ -146,13 +148,44 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     const elementData = this.config.createDataCallback(pos, newRotation);
     
+    // Validate elementData
+    if (!elementData) {
+      console.warn('[PlaceableDrawingHelper] createDataCallback returned null/undefined');
+      return;
+    }
+
     const payload = {
       element: elementData,
       elementType: this.config,
     };
+
+    console.log(
+      '[FACILITY] PlaceableDrawingHelper emitting event:',
+      this.config.eventName,
+      payload
+    );
     
-    console.log('[FACILITY] PlaceableDrawingHelper emitting event:', this.config.eventName, payload);
+    // Log chi tiết cho stair - thêm null check
+    const isStair = this.config.category === 'stair' || 
+                    elementData?.type === 'stair' || 
+                    (elementData?.entity && elementData.entity.category === 'stair');
+    
+    if (isStair) {
+      console.log('[STAIR] [PLACEABLE] placeElement called for STAIR:', {
+        eventName: this.config.eventName,
+        position: pos,
+        rotation: newRotation,
+        elementData: elementData,
+        payload: payload
+      });
+    }
+    
     this.eventBus.emit(this.config.eventName, payload);
+    
+    // Log sau khi emit để confirm
+    if (isStair) {
+      console.log('[STAIR] [PLACEABLE] Event emitted:', this.config.eventName);
+    }
   }
 
   private createPreview(): void {

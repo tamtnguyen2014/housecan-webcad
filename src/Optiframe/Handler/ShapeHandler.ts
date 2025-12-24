@@ -39,6 +39,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
     // Extract stage from layer for mouse position calculations
     // this.stage = konvaLayer.getStage();
+
   }
 
   // ============================================================================
@@ -233,6 +234,12 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       this.handleShapeClick(shapeData.identifier, e);
     });
 
+    // Double click event - emit entity info but keep transformer
+    shape.on('dblclick', (e) => {
+      e.cancelBubble = true;
+      this.handleShapeDoubleClick(shapeData.identifier);
+    });
+
     // Drag events - attach to group since group is draggable, not shape
     shapeGroup.on('dragstart', () => this.onShapeDragStart(shapeData.identifier));
     shapeGroup.on('dragmove', () => this.onShapeDragMove(shapeData.identifier));
@@ -418,6 +425,12 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         // Clear everything else and select this one
         this.selectedIds.clear();
         this.selectedIds.add(shapeId);
+        
+        // Emit event để clear selection của tất cả handlers khác
+        this.eventBus?.emit('clear-all-other-selections', {
+          handlerId: this.constructor.name,
+          excludeHandler: this.constructor.name,
+        });
       }
     }
     // 2. If Modifier IS pressed, toggle this specific shape
@@ -434,15 +447,50 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     // 4. Update transformer
     this.updateTransformer();
 
-    // 5. Emit event
+    // 5. Emit events
     if (this.eventBus) {
+      // Emit shape-specific event for backward compatibility
       this.eventBus.emit('shape-selection-changed', {
         selectedIds: Array.from(this.selectedIds),
         shapeId,
       });
+      
+      // Emit unified entity-selected event when a single shape is selected
+      if (this.selectedIds.size === 1 && shapeId) {
+        const shapeEntity = this.getEntity(shapeId);
+        if (shapeEntity) {
+          // Use getShapeData() method to access shapeData
+          const shapeData = convertShapeDataToJson(shapeEntity.getShapeData());
+          this.eventBus.emit('entity-selected', {
+            entityId: shapeId,
+            entityData: shapeData,
+            category: shapeEntity.category,
+            parentEntity: null, // Shape không có parent entity
+          });
+        }
+      }
     }
   }
 
+  /**
+   * Handle double click event
+   * Emit entity-double-clicked event but keep transformer (don't clear selection)
+   */
+  handleShapeDoubleClick(shapeId: string): void {
+    if (this.eventBus) {
+      const shapeEntity = this.getEntity(shapeId);
+      if (shapeEntity) {
+        // Use getShapeData() method to access shapeData
+        const shapeData = convertShapeDataToJson(shapeEntity.getShapeData());
+        this.eventBus.emit('entity-double-clicked', {
+          entityId: shapeId,
+          entityData: shapeData,
+          category: shapeEntity.category,
+          parentEntity: null, // Shape không có parent entity
+        });
+      }
+    }
+  }
 
   onShapeDragStart(shapeId: string): void {
     if (this.eventBus) {

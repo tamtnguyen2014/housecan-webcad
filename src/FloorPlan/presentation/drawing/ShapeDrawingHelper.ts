@@ -30,7 +30,6 @@ const VIRTUAL_FONT_SIZE = 50;
 const DEFAULT_TEXT_WIDTH = 2.0; // 2 meters default width
 const DEFAULT_TEXT_HEIGHT = 0.5; // 0.5 meters default height
 
-
 export class ShapeDrawingHelper extends BaseDrawingHelper {
   private config: ShapeDrawConfig | null = null;
   private previewShape: Konva.Shape | Konva.Group | null = null; // Can be Shape or Group

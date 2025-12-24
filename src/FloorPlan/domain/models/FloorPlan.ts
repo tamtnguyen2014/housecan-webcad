@@ -8,7 +8,7 @@ import {
   NewFormatItem,
   MetaData,
 } from '../../types/Data';
-import { MathUtils} from '../../../Optiframe/Utils/MathUtils';
+import { MathUtils } from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { Category } from '../../../Services/DataTypes/Category';
@@ -35,7 +35,7 @@ import {
   VentilationEquipmentHandler,
   ElectricalHandler,
   ObjectHandler,
-  StructureHandler,
+  WallHandler,
 } from '../../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -81,7 +81,7 @@ export class FloorPlan {
       VentilationEquipmentHandler.getInstance();
     const electricalHandler = ElectricalHandler.getInstance();
     const objectHandler = ObjectHandler.getInstance();
-    const structureHandler = StructureHandler.getInstance();
+    const wallHandler = WallHandler.getInstance();
 
     items.forEach((item) => {
       if (item.annotation) {
@@ -115,7 +115,11 @@ export class FloorPlan {
         roomEntity.addItems(items);
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
+
           // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
+        });
+        roomEntity.wallEntities.forEach((entity) => {
+          plan.entities.add(entity);
         });
       }
     });
@@ -234,7 +238,7 @@ export class FloorPlan {
       case Category.OBJECT:
         return ObjectHandler.getInstance();
       case Category.STRUCTURE:
-        return StructureHandler.getInstance();
+        return WallHandler.getInstance();
       default:
         return null;
     }
@@ -555,36 +559,8 @@ export class FloorPlan {
     };
   }
 
-
-  findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
-    const rooms = this.getEntitiesByCategory(Category.ROOM) as RoomEntity[];
-    for (const room of rooms) {
-      const roomPolygon = room.polygon;
-      const roomTransform = room.transform.toArray();
-      const transformData = MathUtils.extractTransformData(roomTransform);
-      const transformedPolygon = roomPolygon.map((p) => {
-        const radians = (transformData.rotation * Math.PI) / 180;
-        const cos = Math.cos(radians);
-        const sin = Math.sin(radians);
-
-        const rotatedX = p.x * cos - p.y * sin;
-        const rotatedY = p.x * sin + p.y * cos;
-
-        return {
-          x: rotatedX + transformData.posX,
-          y: rotatedY + transformData.posZ,
-        };
-      });
-
-      if (
-        MathUtils.isPointInPolygon({ x: pointX, y: pointY }, transformedPolygon)
-      ) {
-        return room;
-      }
-    }
-
-    return null;
-  }
+  // findRoomContainingPoint has been moved to RoomHandler for consistency
+  // Use RoomHandler.getInstance().findRoomContainingPoint() instead
 
   mergeRooms(
     roomAId: string,
@@ -630,8 +606,6 @@ export class FloorPlan {
     });
     return true;
   }
-
-
 
   /**
    * Remove a standalone opening from the floor plan
@@ -1144,8 +1118,9 @@ export class FloorPlan {
    * @param isScanData - Nếu true: chỉ lấy rooms có isScanData = true, nếu false: chỉ lấy rooms có isScanData = false, nếu undefined: lấy tất cả rooms
    */
   getRoomEntities(isScanData?: boolean): RoomEntity[] {
-    const allRooms = (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
-    
+    const allRooms =
+      (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
+
     if (isScanData === true) {
       // Chỉ lấy rooms có isScanData = true
       return allRooms.filter((room) => room.isScanData === true);
@@ -1213,9 +1188,7 @@ export class FloorPlan {
    * @param roomEntity - RoomEntity to add
    * @returns Object chứa roomEntity đã được add
    */
-  addRoomFromPayload(
-    roomEntity?: RoomEntity
-  ): { roomEntity?: RoomEntity } {
+  addRoomFromPayload(roomEntity?: RoomEntity): { roomEntity?: RoomEntity } {
     const result: { roomEntity?: RoomEntity } = {};
 
     if (roomEntity) {
@@ -1288,7 +1261,6 @@ export class FloorPlan {
           '[FLOORPLAN] RoomEntity not found in entities after adding!'
         );
       }
-
     }
 
     return result;
@@ -1417,4 +1389,3 @@ export class FloorPlan {
     return duplicatedRoomEntity;
   }
 }
-
