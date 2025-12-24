@@ -54,6 +54,7 @@ export class SimpleFloorPlanViewer {
   private imageCache: Map<number, HTMLImageElement> = new Map();
   private svgDataCache: Map<number, SVGData | null> = new Map();
   private globalRotation: number = 0;
+  private facilityRotation: number = 0;
   // Origin marker settings
   private readonly ORIGIN_MARKER_RADIUS = 8;
   private readonly ORIGIN_2D_COLOR = '#e74c3c'; // Red for 2D origin
@@ -653,7 +654,9 @@ export class SimpleFloorPlanViewer {
           facility.transform[0]
         );
         const rotationDeg = (rotationRad * 180) / Math.PI;
-
+        if (this.facilityRotation === 0) {
+          this.facilityRotation = rotationDeg;
+        }
         // Create a group for the facility (rect + image)
         // facilityPosition is the center of the item, so group is positioned at center
         const facilityGroup = new Konva.Group({
@@ -1033,18 +1036,17 @@ export class SimpleFloorPlanViewer {
     facility: FacilityItem
   ): void {
     const group = e.target as Konva.Group;
-
-    // Get current position in local coordinates
+    // // Get current position in local coordinates
     let currentX = group.x();
     let currentY = group.y();
 
-    // PRIORITY 1: Check wall snapping (20cm threshold)
+    // // PRIORITY 1: Check wall snapping (20cm threshold)
     const wallSnapPoint = this.findNearestWallSnapPoint(currentX, currentY);
 
     if (wallSnapPoint) {
       // Wall snap takes priority
       group.position({ x: wallSnapPoint.x, y: wallSnapPoint.y });
-      group.rotation(wallSnapPoint.rotation);
+      group.rotation(-wallSnapPoint.rotation);
     } else {
       // PRIORITY 2: Apply grid snapping (1/8 grid cell)
       if (this.snapManager) {
@@ -1065,11 +1067,10 @@ export class SimpleFloorPlanViewer {
   ): void {
     const group = e.target as Konva.Group;
 
-    // Update facility data with new position
+    // Update facility data with new position only
     facility.transform[12] = group.x() / METERS_TO_PIXELS; // Convert back to meters
     facility.transform[14] = -group.y() / METERS_TO_PIXELS; // Invert Y, convert to meters
 
-    console.log(`Facility ${facility.id} moved to:`, { x: group.x(), y: group.y() });
   }
 
   /**
@@ -1133,7 +1134,7 @@ export class SimpleFloorPlanViewer {
   }
 
   /**
-   * Handle transform end - snap rotation to fixed angles
+   * Handle transform end - snap rotation to fixed angles and update transform matrix
    */
   private handleTransformEnd(facilityGroup: Konva.Group): void {
     const currentRotation = facilityGroup.rotation();
@@ -1151,16 +1152,23 @@ export class SimpleFloorPlanViewer {
     }
 
     // Snap to nearest angle
-    facilityGroup.rotation(nearestAngle);
+    console.log('facilityGroup', facilityGroup.rotation());
+    console.log('nearestAngle', nearestAngle);
+    // facilityGroup.rotation(facilityGroup.rotation());
 
-    // Update facility data
+    // Update facility data with snapped rotation
     const facilityId = facilityGroup.id();
     const facility = this.data?.facilities?.find((f) => f.id === facilityId);
     if (facility) {
       // Update transform matrix rotation
-      const radians = (-nearestAngle * Math.PI) / 180; // Negative to match coordinate system
-      facility.transform[0] = Math.cos(radians);
-      facility.transform[2] = Math.sin(radians);
+      // Since we render with rotation: -rotationDeg, we need to store the negative
+      const rotationRad = (-nearestAngle * Math.PI) / 180;
+      facility.transform[0] = Math.cos(rotationRad);
+      facility.transform[2] = Math.sin(rotationRad);
+      facility.transform[8] = Math.sin(rotationRad);
+      facility.transform[10] = Math.cos(rotationRad);
+
+      console.log(`Facility ${facility.id} rotation snapped to: ${nearestAngle}°`);
     }
 
     this.mainLayer?.batchDraw();
