@@ -71,6 +71,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     ventilationEquipmentEntity.setEntityByItem(item as VentilationItem);
     ventilationEquipmentEntity.setPosition(position);
     this.addEntity(ventilationEquipmentEntity);
+    this.emitDataChangedEvent(ventilationEquipmentEntity.id, ventilationEquipmentEntity);
     return ventilationEquipmentEntity;
   }
   
@@ -154,12 +155,10 @@ export class VentilationEquipmentHandler extends FacilityHandler {
 
     facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragMove(e, ventilationEquipmentEntity);
-      this.detectEntityContainment(facilityGroup, ventilationEquipmentEntity);
     });
 
     facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragEnd(e, ventilationEquipmentEntity);
-      this.detectEntityContainment(facilityGroup, ventilationEquipmentEntity);
     });
 
     facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -189,7 +188,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     };
 
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
-    const roomEntity = this.getRoomEntityFromParent(ventilationEquipmentEntity);
+    const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
     
     this.eventBus?.emit('ventilation-equipment-context-menu', {
       ventilationEquipmentId: ventilationEquipmentEntity.identifier || ventilationEquipmentEntity.id,
@@ -200,28 +199,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     });
   }
 
-  /**
-   * Get roomEntity from parent identifier
-   */
-  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
-    if (!facility.parentIdentifier) {
-      return null;
-    }
-    const roomHandler = RoomHandler.getInstance();
-    return roomHandler.getEntity(facility.parentIdentifier) || null;
-  }
-
-  protected emitSelectedEvent(identifier: string, facilityData: any): void {
-    const ventilationEquipmentEntity = this.getEntity(identifier);
-    const ventilationEquipmentJson = ventilationEquipmentEntity ? convertEntityToJson(ventilationEquipmentEntity) : facilityData;
-    const roomEntity = ventilationEquipmentEntity ? this.getRoomEntityFromParent(ventilationEquipmentEntity) : null;
-    
-    this.eventBus?.emit('ventilation-equipment-selected', {
-      ventilationEquipmentId: identifier,
-      ventilationEquipmentData: ventilationEquipmentJson,
-      roomEntity: roomEntity || null,
-    });
-  }
+  // getParentEntity and emitSelectedEvent are now handled by FacilityHandler base class
 
   protected emitDeselectedEvent(identifier: string | null): void {
     this.eventBus?.emit('ventilation-equipment-deselected', {
@@ -239,7 +217,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
   ): void {
     const ventilationEquipmentEntity = facility as VentilationEquipmentEntity;
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
-    const roomEntity = this.getRoomEntityFromParent(ventilationEquipmentEntity);
+    const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
     
     this.eventBus?.emit('ventilation-equipment-moved', {
       id: facilityId,
@@ -255,7 +233,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const ventilationEquipmentEntity = facility as VentilationEquipmentEntity;
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
-    const roomEntity = this.getRoomEntityFromParent(ventilationEquipmentEntity);
+    const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
     
     this.eventBus?.emit('ventilation-equipment-resized', {
       id: facilityId,

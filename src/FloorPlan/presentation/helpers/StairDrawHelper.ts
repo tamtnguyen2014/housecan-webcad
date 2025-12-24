@@ -228,12 +228,22 @@ export class StairDrawHelper {
     }
 
     // Emit event
-    this.eventBus.emit('stair-created', {
+    const payload = {
       stair: stairData,
       stairType: this.stairType,
       width: this.stairType.width,
       height: this.stairType.height,
+    };
+    
+    console.log('[StairDrawHelper] [EMIT] stair-created event:', {
+      stairId: stairData?.identifier || stairData?.id,
+      stairName: stairData?.name,
+      width: payload.width,
+      height: payload.height,
+      stairData: stairData
     });
+    
+    this.eventBus.emit('stair-created', payload);
   }
 
   /**

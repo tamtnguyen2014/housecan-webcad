@@ -127,6 +127,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         }
       });
     }
+
   }
 
   clearSelection(): void {
@@ -267,29 +268,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
    * Tìm room entity chứa một point
    */
   findRoomContainingPoint(pointX: number, pointY: number): RoomEntity | null {
+    console.log('entities length', this.entities.items.length);
     for (const roomEntity of this.entities.items) {
-      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) {
+      if (!roomEntity.polygon || roomEntity.polygon.length < 3) {
         continue;
       }
 
-      const transformData = MathUtils.extractTransformData(roomEntity.transform.toArray());
+      // Apply transform để chuyển polygon từ local sang world coordinates
+      const transformedPolygon = MathUtils.applyTransform(
+        roomEntity.polygon,
+        roomEntity.transform
+      );
 
-      const transformedPolygon = roomEntity.polygon.map((p: Point2D) => {
-        const radians = (transformData.rotation * Math.PI) / 180;
-        const cos = Math.cos(radians);
-        const sin = Math.sin(radians);
-
-        const rotatedX = p.x * cos - p.y * sin;
-        const rotatedY = p.x * sin + p.y * cos;
-
-        return {
-          x: rotatedX + transformData.posX,
-          y: rotatedY + transformData.posZ,
-        };
-      });
-
-      const isInside = MathUtils.isPointInPolygon({ x: pointX, y: pointY }, transformedPolygon);
-
+      const isInside = MathUtils.isPointInPolygon(
+        { x: pointX, y: pointY },
+        transformedPolygon
+      );
+      console.log('point', {x: pointX, y: pointY}, '\n',
+        'transformedPolygon', transformedPolygon, '\n',
+        'room Entity', roomEntity.identifier, '\n',
+        'isInside', isInside,
+      );
       if (isInside) {
         return roomEntity;
       }
@@ -325,6 +324,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     containerGroup.off('click');
     containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleRoomClick(e, room);
+    });
+
+    // Handle double click - emit entity info but keep transformer
+    containerGroup.on('dblclick', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleRoomDoubleClick(e, room);
     });
 
     containerGroup.off('dragstart');
@@ -789,23 +793,68 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
     
+    // If clicking on already selected room (and it's the only one selected), do nothing
+    // Transformer should remain visible
+    if (this.selectedIds.has(room.identifier) && this.selectedIds.size === 1) {
+      return;
+    }
+    
     if (this.selectedIds.has(room.identifier)) {
       this.selectedIds.delete(room.identifier);
       this.destroyTransformer();
       this.clearRotationControl(room.identifier);
     } else {
+      // Clear selection của handler này trước
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
       this.clearRotationControl(room.identifier);
+      
+      // Emit event để clear selection của tất cả handlers khác
+      this.eventBus?.emit('clear-all-other-selections', {
+        handlerId: this.constructor.name,
+        excludeHandler: this.constructor.name,
+      });
+      
+      // Emit unified entity-selected event
+      const roomData = convertEntityToJson(room);
+      this.eventBus?.emit('entity-selected', {
+        entityId: room.identifier,
+        entityData: roomData,
+        category: room.category,
+        parentEntity: null, // Room không có parent entity
+      });
+      
       this.updateTransformer(room);
     }
-    console.log("room clicked:", room);
-    room.wallEntities.forEach(wall=>{
-      console.log(wall.transform)
-    })
+    // Comment out debug logs
+    // console.log("room clicked:", room);
+    // room.wallEntities.forEach(wall=>{
+    //   console.log(wall.transform)
+    // })
     this.eventBus?.emit('room-clicked', {
       roomId: room.identifier,
       roomData: convertEntityToJson(room)
+    });
+  }
+
+  /**
+   * Handle double click event
+   * Emit entity-double-clicked event but keep transformer (don't clear selection)
+   */
+  private handleRoomDoubleClick(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    room: RoomEntity
+  ): void {
+    e.cancelBubble = true;
+    
+    // Emit entity-double-clicked event with entity info
+    // But don't change selection state or clear transformer
+    const roomData = convertEntityToJson(room);
+    this.eventBus?.emit('entity-double-clicked', {
+      entityId: room.identifier,
+      entityData: roomData,
+      category: room.category,
+      parentEntity: null, // Room không có parent entity
     });
   }
 
@@ -1396,7 +1445,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
-
   private _handleRoomClusterClick(room: RoomEntity): void {
     const existingSelected = this.selectedRooms.get(room.identifier);
     if (existingSelected) {
@@ -1892,10 +1940,44 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           timestamp: Date.now(),
         });
 
+        // Emit event với format nhất quán cho merge cases (gộp tất cả cases vào 1 event)
+        if (mergedRoomItem && oldRoomItems.length > 0) {
+          this.eventBus?.emit('room-merged', {
+            case: 'case2', // Merge JSON rooms
+            roomData: mergedRoomItem, // Phòng mới được merge
+            oldRoomData: oldRoomItems, // Array chứa các phòng cũ được merge
+          });
+        }
+
         console.log('[RoomHandler] Case2 - Merged JSON rooms with output:', {
           mergedRoomId: mergedRoom.identifier,
           sourceRoomIds: Array.from(this.selectedRooms.keys()),
           outputItem,
+        });
+      }
+    } else {
+      // Merge non-JSON rooms (isScanData: false) - vẫn cần emit event để lưu oldRoomData
+      const allSelectedRooms = Array.from(this.selectedRooms.values());
+      mergedRoom.attributes.mergeCase = 'case2'; // Hoặc có thể là case khác tùy logic
+      
+      // Convert sang NewFormatItem để lưu oldRoomData
+      const mergedRoomItem = convertEntityToJson(mergedRoom);
+      const oldRoomItems = allSelectedRooms
+        .map(room => convertEntityToJson(room))
+        .filter((item): item is NewFormatItem => item !== undefined);
+
+      // Emit event với format nhất quán cho merge cases
+      if (mergedRoomItem && oldRoomItems.length > 0) {
+        this.eventBus?.emit('room-merged', {
+          case: 'case2', // Merge non-JSON rooms (hoặc case khác)
+          roomData: mergedRoomItem, // Phòng mới được merge
+          oldRoomData: oldRoomItems, // Array chứa các phòng cũ được merge
+        });
+
+        console.log('[RoomHandler] Merged non-JSON rooms:', {
+          mergedRoomId: mergedRoom.identifier,
+          sourceRoomIds: Array.from(this.selectedRooms.keys()),
+          oldRoomCount: oldRoomItems.length,
         });
       }
     }
@@ -2091,12 +2173,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         isOversizeByBbox,
       });
 
+      // Convert rooms to JSON format
+      const newRoomItem = convertEntityToJson(newRoom);
+      const oldRoomItems = oldRooms.map(room => convertEntityToJson(room)).filter((item): item is NewFormatItem => item !== undefined);
+
       // Emit event
       this.eventBus?.emit('room-oversize-detected', {
         case: 'case3',
         newRoomId: newRoom.identifier,
-        newRoom: convertEntityToJson(newRoom),
-        oldRooms: oldRooms.map(room => convertEntityToJson(room)).filter((item): item is NewFormatItem => item !== undefined),
+        newRoom: newRoomItem,
+        oldRooms: oldRoomItems,
         newArea,
         oldTotalArea,
         oldBboxArea,
@@ -2104,6 +2190,15 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         isOversizeByBbox,
         timestamp: Date.now(),
       });
+
+      // Emit event với format nhất quán cho merge cases (gộp tất cả cases vào 1 event)
+      if (newRoomItem && oldRoomItems.length > 0) {
+        this.eventBus?.emit('room-merged', {
+          case: 'case3', // Oversize detected
+          roomData: newRoomItem, // Phòng mới (oversize)
+          oldRoomData: oldRoomItems, // Array chứa các phòng cũ
+        });
+      }
     }
 
     return isOversize;

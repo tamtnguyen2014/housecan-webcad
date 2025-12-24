@@ -104,6 +104,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
+        console.log(`[EntityHandler] Added entity group to konvaGroup:`, entity.identifier);
+      } else {
+        console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
       
       this.konvaLayer?.batchDraw();
@@ -123,10 +126,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     const entitiesToRender = entities || this.entities.items;
-    console.log(`[EntityHandler.renderAll] Entities to render: ${entitiesToRender.length}`);
+    // console.log(`[EntityHandler.renderAll] Entities to render: ${entitiesToRender.length}`);
     entitiesToRender.forEach((entity: TEntity) => {
       if (this.validate(entity)) {
-        console.log(`[EntityHandler.renderAll] Rendering entity: ${entity.identifier}`);
+        // console.log(`[EntityHandler.renderAll] Rendering entity: ${entity.identifier}`);
         this.render(entity);
       } else {
         console.warn(`[EntityHandler] Entity validation failed:`, entity.identifier);
@@ -155,6 +158,24 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Mỗi concrete handler phải implement logic riêng
    */
   abstract clearSelection(): void;
+
+  /**
+   * Enable or disable draggable for all entities in this handler
+   * Used when entering/exiting drawing mode to prevent entity dragging
+   */
+  public setEntitiesDraggable(enabled: boolean): void {
+    this.entities.items.forEach((entity: TEntity) => {
+      // Check if entity has group property (IGroupEntity)
+      const entityWithGroup = entity as any;
+      if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
+        entityWithGroup.group.draggable(enabled);
+      }
+    });
+    
+    if (this.konvaLayer) {
+      this.konvaLayer.batchDraw();
+    }
+  }
 
   // ============================================================================
   // Helper Methods

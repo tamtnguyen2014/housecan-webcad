@@ -673,12 +673,22 @@ export class RotationHelper {
       roomId: furnitureData.roomId || null,
     });
 
-    if (furnitureData?.type === 'door') {
+    // Emit event riêng cho stair rotation
+    if (furnitureData?.type === 'stair') {
+      this.deps.eventBus.emit('stair-rotated', {
+        id: furnitureIdentifier,
+        stairId: furnitureIdentifier,
+        angle: totalRotation,
+        rotation: newRotationDegrees, // Góc quay mới (tổng)
+        currentRotation: currentRotationDegrees, // Góc quay hiện tại
+        roomId: furnitureData.roomId || null,
+        stair: furnitureData,
+      });
+      context.rotationButton.setAttr('stairGroupRef', null);
+    } else if (furnitureData?.type === 'door') {
       context.rotationButton.setAttr('rectRef', null);
       context.rotationButton.setAttr('arcRef', null);
       context.rotationButton.setAttr('doorGroupRef', null);
-    } else if (furnitureData?.type === 'stair') {
-      context.rotationButton.setAttr('stairGroupRef', null);
     }
 
     this.rotateStartAngle = 0;

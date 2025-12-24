@@ -1,4 +1,4 @@
-import { FloorPlan } from '../../domain/models/FloorPlan';
+import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 
 export interface ContainingRoomData {
   identifier: string;
@@ -13,12 +13,14 @@ export interface ContainingRoomData {
  * Returns minimal room data for downstream usage.
  */
 export function findContainingRoomForPosition(
-  floorPlan: FloorPlan | null,
+  floorPlan: any | null,
   position: { x: number; y: number }
 ): ContainingRoomData | null {
-  if (!floorPlan) return null;
+  // Use RoomHandler instead of FloorPlan for consistency
+  const roomHandler = RoomHandler.getInstance();
+  if (!roomHandler) return null;
 
-  const room = floorPlan.findRoomContainingPoint(position.x, position.y);
+  const room = roomHandler.findRoomContainingPoint(position.x, position.y);
   if (!room) return null;
 
   return {

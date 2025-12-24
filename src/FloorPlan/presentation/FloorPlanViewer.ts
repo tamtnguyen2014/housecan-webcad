@@ -20,6 +20,7 @@ import {
 import {
   createDragStructureConfig,
   createPointStructureConfig,
+  createPointWallConfig,
 } from '../../Optiframe/Utils/CreateConfig';
 // Helpers for placeable unified flow
 import {
@@ -51,7 +52,7 @@ import {
   ElectricalHandler,
   VentilationEquipmentHandler,
   ObjectHandler,
-  StructureHandler,
+  WallHandler,
   FacilityHandler,
 } from '../../Optiframe/Handler';
 import {
@@ -62,7 +63,7 @@ import {
   ElectricalEntity,
   VentilationEquipmentEntity,
   ObjectEntity,
-  StructureEntity,
+  WallEntity,
 } from '../../Optiframe/Entity';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { RoomEntity } from '../../Optiframe/Entity/RoomEntity';
@@ -561,25 +562,25 @@ export class FloorPlanViewer {
         objectHandler.renderAll();
       }
 
-      // Setup StructureHandler
-      const structureHandler = StructureHandler.getInstance();
+      // Setup WallHandler
+      const wallHandler = WallHandler.getInstance();
       if (this.mainLayer && this.groups.furniture) {
-        structureHandler.setRenderingContext(
+        wallHandler.setRenderingContext(
           this.eventBus,
           this.scale,
           this.groups.furniture,
           this.mainLayer
         );
 
-        structureHandler.clear();
+        wallHandler.clear();
         const structureEntities = this.floorPlan.getEntitiesByCategory(
           Category.STRUCTURE
         );
         structureEntities.forEach((entity) => {
-          structureHandler.addEntity(entity as StructureEntity);
+          wallHandler.addEntity(entity as WallEntity);
         });
 
-        structureHandler.renderAll();
+        wallHandler.renderAll();
       }
 
       const shapeHandler = ShapeHandler.getInstance();
@@ -1086,7 +1087,8 @@ export class FloorPlanViewer {
       this.stage.draggable(false);
     }
 
-    // Disable room dragging
+    // Disable all entities draggable when drawing
+    this.setAllEntitiesDraggable(false);
   }
 
   /**
@@ -1102,7 +1104,8 @@ export class FloorPlanViewer {
       this.stage.draggable(true);
     }
 
-    // Re-enable room dragging
+    // Re-enable all entities draggable
+    this.setAllEntitiesDraggable(true);
 
     // Không tự động enable selection mode khi tắt vẽ phòng
     // User phải tự toggle button để bật/tắt (giống như Snap button)
@@ -1166,6 +1169,19 @@ export class FloorPlanViewer {
     if (!this.eventBus.getListenerCount('facility-drawn')) {
       this.eventBus.on('facility-drawn', (payload: any) => {
         console.log('[FACILITY] Event facility-drawn received:', payload);
+        
+        // Log chi tiết cho stair
+        const element = payload?.element;
+        const entity = element?.entity || element?.element;
+        if (entity?.category === 'stair' || payload?.elementType?.category === 'stair') {
+          console.log('[STAIR] [FACILITY-DRAWN] Event received for STAIR:', {
+            payload: payload,
+            element: element,
+            entity: entity,
+            hasEntity: !!entity
+          });
+        }
+        
         this.handleFacilityDrawn(payload);
       });
     } else {
@@ -1367,16 +1383,60 @@ export class FloorPlanViewer {
       });
     }
 
+    // Listen for wall drawn events (only once)
+    if (!this.eventBus.getListenerCount('wall-drawn')) {
+      this.eventBus.on('wall-drawn', (payload: any) => {
+        this.handleWallDrawn(payload.element);
+      });
+    }
+
     // Store structure type
     this.selectedStructureType = structureType;
 
-    // Disable the other mode first
+    // Check if this is a wall type - sử dụng structureItem.id hoặc structureItem.type
+    const structureId = structureItem?.id?.toString() || structureItem?.type?.toString() || '';
+    const isWall = structureId === '10023' || structureId === String(Category.WALL);
+
+    // Disable the other mode first (đảm bảo chỉ 1 mode active)
+    // Luôn disable cả 2 helpers trước, rồi enable helper cần dùng
+    this.pointHelper?.disable();
+    this.dragHelper?.disable();
+    
     if (mode === DrawMode.DRAG) {
-      this.pointHelper?.disable();
-      this.dragHelper.enable(createDragStructureConfig(structureType));
+      // Enable drag helper
+      this.dragHelper.enable(createDragStructureConfig(structureItem));
+      console.log('[STRUCTURE] Enabled DRAG mode');
     } else if (mode === DrawMode.POINT) {
-      this.dragHelper?.disable();
-      this.pointHelper.enable(createPointStructureConfig(structureType));
+      // Setup WallHandler context TRƯỚC KHI enable drawing (quan trọng!)
+      // Vì createWall() sẽ được gọi từ callback và cần context để render
+      if (isWall) {
+        const wallHandler = WallHandler.getInstance();
+        if (!wallHandler.isContextReady() && this.mainLayer && this.groups.furniture) {
+          wallHandler.setRenderingContext(
+            this.eventBus,
+            this.scale,
+            this.groups.furniture,
+            this.mainLayer
+          );
+          console.log('[WALL] WallHandler context initialized before drawing');
+        }
+      }
+      
+      // Sử dụng createPointWallConfig cho wall, createPointStructureConfig cho các structure khác
+      if (isWall) {
+        // Sử dụng structureItem để lấy properties (structureItem có thể có thickness, height, etc.)
+        const wallOptions = {
+          thickness: (structureItem as any)?.thickness || 10,
+          height: (structureItem as any)?.height || 0,
+          color: (structureItem as any)?.color,
+          wallType: structureItem, // Truyền structureItem thay vì structureType
+        };
+        console.log('[WALL] Enabling POINT mode for wall drawing (2 points)');
+        this.pointHelper.enable(createPointWallConfig(wallOptions));
+      } else {
+        console.log('[STRUCTURE] Enabling POINT mode for structure');
+        this.pointHelper.enable(createPointStructureConfig(structureItem));
+      }
     }
 
     this.currentStructureDrawMode = mode;
@@ -1384,9 +1444,11 @@ export class FloorPlanViewer {
     // Disable stage dragging and room dragging when drawing
     if (this.stage) {
       this.stage.draggable(false);
+      console.log('[STRUCTURE] Stage dragging disabled');
     }
 
-    // Disable room dragging
+    // Disable all entities draggable when drawing
+    this.setAllEntitiesDraggable(false);
   }
 
   /**
@@ -1402,7 +1464,8 @@ export class FloorPlanViewer {
       this.stage.draggable(true);
     }
 
-    // Re-enable room dragging
+    // Re-enable all entities draggable
+    this.setAllEntitiesDraggable(true);
   }
 
   /**
@@ -1434,6 +1497,30 @@ export class FloorPlanViewer {
   public getCurrentPointsCount(): number {
     // PointDrawingHelper doesn't expose points count yet
     return 0;
+  }
+
+  /**
+   * Enable or disable draggable for all entities (rooms, facilities, walls, shapes, etc.)
+   * @param enabled - true to enable, false to disable
+   */
+  private setAllEntitiesDraggable(enabled: boolean): void {
+    // Get all entity handlers
+    const handlers = [
+      RoomHandler.getInstance(),
+      FittingHandler.getInstance(),
+      StairHandler.getInstance(),
+      EquipmentHandler.getInstance(),
+      ElectricalHandler.getInstance(),
+      VentilationEquipmentHandler.getInstance(),
+      ObjectHandler.getInstance(),
+      WallHandler.getInstance(),
+      ShapeHandler.getInstance(),
+      FloorContainerHandler.getInstance(),
+    ];
+    
+    handlers.forEach((handler) => {
+      handler.setEntitiesDraggable(enabled);
+    });
   }
 
   /**
@@ -1519,6 +1606,12 @@ export class FloorPlanViewer {
       // Render tất cả room entities (bao gồm cả rooms cũ và mới)
       roomHandler.renderAll();
 
+      // Nếu đang ở chế độ vẽ, disable lại draggable cho tất cả entities
+      // Vì renderAll() có thể set draggable(true) khi tạo group mới
+      if (this.currentRoomDrawMode !== DrawMode.NONE) {
+        this.setAllEntitiesDraggable(false);
+      }
+
       // Convert roomEntity to JSON format (transform đã được revert trong convertEntityToJson)
       const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
 
@@ -1594,6 +1687,75 @@ export class FloorPlanViewer {
   }
 
   /**
+   * Handle wall drawn event
+   * Wall được vẽ bằng PointDrawingHelper với 2 điểm
+   */
+  private handleWallDrawn(payload: any): void {
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
+
+    // Payload từ createPointWallConfig có wallEntity và wallData
+    const wallEntity = payload.wallEntity || payload.element?.wallEntity;
+    const wallData = payload.wallData || payload.element?.wallData || payload.element;
+
+    if (!wallEntity && !wallData) {
+      console.warn('[WALL] No wall entity or data in payload');
+      return;
+    }
+
+    console.log('[WALL] Wall drawn:', { wallEntity, wallData });
+
+    // Add wall entity vào floorPlan nếu có
+    if (wallEntity) {
+      this.floorPlan.entities.add(wallEntity);
+      console.log('[WALL] Added wall to floorPlan:', wallEntity.identifier);
+    }
+
+    // Setup WallHandler context nếu chưa có
+    const wallHandler = WallHandler.getInstance();
+    if (!wallHandler.isContextReady()) {
+      if (this.mainLayer && this.groups.furniture) {
+        wallHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+        console.log('[WALL] WallHandler context initialized');
+      }
+    }
+
+    // Sync wall entity từ floorPlan vào WallHandler để render
+    if (wallEntity) {
+      const existingWall = wallHandler.getEntity(wallEntity.identifier);
+      if (!existingWall) {
+        wallHandler.addEntity(wallEntity);
+        wallHandler.render(wallEntity);
+        console.log('[WALL] Synced wall to WallHandler:', wallEntity.identifier);
+      }
+    }
+
+    // Reload and render để đảm bảo tất cả entities được sync
+    const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
+    this.loadData(
+      flattenedData as Parameters<typeof this.loadData>[0]
+    );
+    this.render(true);
+
+    // Disable wall drawing sau khi vẽ xong
+    this.disableStructureDrawing();
+
+    // Emit event for React component
+    this.eventBus.emit('wall-created', {
+      wallEntity: wallEntity,
+      wallData: wallData,
+      wallId: wallData?.identifier || wallEntity?.identifier,
+    });
+  }
+
+  /**
    * Handle facility drawn event
    * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
    */
@@ -1647,6 +1809,30 @@ export class FloorPlanViewer {
 
     // Convert entity to JSON format (transform đã được revert trong convertEntityToJson)
     const entityData = TypeUtils.convertEntityToJson(entity);
+    
+    // Log khi convert entity to JSON để debug
+    if (category === Category.STAIR) {
+      console.log('[FACILITY] STAIR converted to JSON:', {
+        entityId: entity.identifier,
+        entityName: entity.name,
+        entityData: entityData,
+        hasAnnotation: !!entityData?.annotation,
+        itemType: entityData?.annotation?.item_type,
+        dimensions: entityData?.annotation?.dimensions,
+        transform: entityData?.annotation?.transform
+      });
+    } else if (category === Category.DOOR || category === Category.OPENING) {
+      const entityType = category === Category.DOOR ? 'DOOR' : 'OPENING';
+      console.log(`[FACILITY] ${entityType} converted to JSON:`, {
+        entityId: entity.identifier,
+        entityName: entity.name,
+        entityData: entityData,
+        hasAnnotation: !!entityData?.annotation,
+        itemType: entityData?.annotation?.item_type,
+        dimensions: entityData?.annotation?.dimensions,
+        transform: entityData?.annotation?.transform
+      });
+    }
 
     // Emit event for React component
     this.eventBus.emit('facility-created', {
@@ -1654,6 +1840,37 @@ export class FloorPlanViewer {
       entityId: entity.identifier,
       entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
     });
+    
+    // Log khi emit facility-created để debug - format giống RoomEntity
+    if (category === Category.STAIR) {
+      console.log(`[FloorPlanViewer] [EMIT] facility-created - Stair: ${entity.identifier || entity.name}`, {
+        stairId: entity.identifier,
+        stairName: entity.name,
+        category: category,
+        element_master_id: entityData?.element_master_id,
+        dimensions: entityData?.annotation?.dimensions,
+        transform: entityData?.annotation?.transform,
+        hasAnnotation: !!entityData?.annotation,
+        itemType: entityData?.annotation?.item_type,
+        entityData: entityData
+      });
+    } else if (category === Category.DOOR || category === Category.OPENING) {
+      const entityType = category === Category.DOOR ? 'Door' : 'Opening';
+      const entityIdKey = category === Category.DOOR ? 'doorId' : 'openingId';
+      const entityNameKey = category === Category.DOOR ? 'doorName' : 'openingName';
+      console.log(`[FloorPlanViewer] [EMIT] facility-created - ${entityType}: ${entity.identifier || entity.name}`, {
+        [entityIdKey]: entity.identifier,
+        [entityNameKey]: entity.name,
+        category: category,
+        element_master_id: entityData?.element_master_id,
+        dimensions: entityData?.annotation?.dimensions,
+        transform: entityData?.annotation?.transform,
+        hasAnnotation: !!entityData?.annotation,
+        itemType: entityData?.annotation?.item_type,
+        parentIdentifier: entityData?.annotation?.parentIdentifier,
+        entityData: entityData
+      });
+    }
   }
 
   /**

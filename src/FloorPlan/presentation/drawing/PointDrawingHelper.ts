@@ -66,6 +66,17 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     if (this.points.length === 0) return;
 
     const pos = this.getCanvasPosition(e.evt);
+    const minPoints = this.config?.minPoints || 3;
+    
+    // Preview luôn hiển thị khi di chuyển chuột (trừ khi đã complete)
+    // Với wall (minPoints=2): sẽ tự động complete khi đủ 2 điểm nên không cần preview sau đó
+    // Với room/polygon (minPoints>=3): preview luôn hiển thị để user thấy polygon sẽ như thế nào
+    if (minPoints === 2 && this.points.length >= minPoints) {
+      // Wall mode: không preview nếu đã đủ điểm (vì sẽ tự động complete)
+      return;
+    }
+    
+    // Room/polygon mode: luôn preview
     this.updatePreviewLine(pos);
   };
 
@@ -106,9 +117,21 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.drawGroup.add(pointCircle);
     this.pointShapes.push(pointCircle);
 
-    // Update preview line
-    if (this.points.length >= 2) {
-      this.updatePreviewLine(this.points[this.points.length - 1]);
+    const minPoints = this.config?.minPoints || 3;
+    
+    // CHỈ tự động complete cho wall (minPoints = 2)
+    // Room và các polygon khác (minPoints >= 3) vẫn cần context menu để complete
+    if (minPoints === 2 && this.points.length >= minPoints) {
+      // Wall mode: tự động complete khi có đủ 2 điểm
+      this.completePolygon();
+      return;
+    }
+    
+    // Room/polygon mode: KHÔNG tự động complete, chờ context menu
+
+    // Update preview line (nếu chưa đủ điểm)
+    if (this.points.length >= 1) {
+      // Preview sẽ được update trong handleMouseMove
     }
 
     this.layer.batchDraw();
@@ -117,8 +140,12 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   private updatePreviewLine(currentPos: Point): void {
     if (this.points.length === 0) return;
 
-    // Close loop back to first point
+    const minPoints = this.config?.minPoints || 3;
     const previewPoints = [...this.points, currentPos];
+    
+    // Nếu minPoints = 2 (wall mode), chỉ vẽ line từ điểm đầu đến chuột (không closed)
+    // Nếu minPoints > 2 (polygon mode), vẽ polygon với closed = true
+    const isLineMode = minPoints === 2;
 
     if (this.previewShape) {
       this.previewShape.destroy();
@@ -126,12 +153,12 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     this.previewShape = new Konva.Line({
       points: previewPoints.flatMap((p) => [p.x, p.y]),
-      stroke: '#4ade80',
-      strokeWidth: 0.1,
-      dash: [0.1, 0.05],
-      fill: 'rgba(74, 222, 128, 0.1)',
+      stroke: isLineMode ? '#4ade80' : '#4ade80',
+      strokeWidth: isLineMode ? 0.2 : 0.1,
+      dash: isLineMode ? [0.1, 0.05] : [0.1, 0.05],
+      fill: isLineMode ? undefined : 'rgba(74, 222, 128, 0.1)',
       listening: false,
-      closed: true,
+      closed: !isLineMode, // Không closed cho line mode (wall)
     });
 
     this.drawGroup.add(this.previewShape);

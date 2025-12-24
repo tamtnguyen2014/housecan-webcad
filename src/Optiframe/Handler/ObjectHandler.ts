@@ -153,13 +153,11 @@ export class ObjectHandler extends FacilityHandler {
     // Override dragmove
     facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragMove(e, objectEntity);
-      this.detectEntityContainment(facilityGroup, objectEntity);
     });
 
     // Override dragend
     facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
       this.handleDragEnd(e, objectEntity);
-      this.detectEntityContainment(facilityGroup, objectEntity);
     });
 
     facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -215,7 +213,7 @@ export class ObjectHandler extends FacilityHandler {
     };
 
     const objectData = convertEntityToJson(objectEntity);
-    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    const roomEntity = this.getParentEntity(objectEntity);
     
     this.eventBus?.emit('object-context-menu', {
       objectId: objectEntity.identifier || objectEntity.id,
@@ -226,31 +224,7 @@ export class ObjectHandler extends FacilityHandler {
     });
   }
 
-  /**
-   * Get roomEntity from parent identifier
-   */
-  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
-    if (!facility.parentIdentifier) {
-      return null;
-    }
-    const roomHandler = RoomHandler.getInstance();
-    return roomHandler.getEntity(facility.parentIdentifier) || null;
-  }
-
-  /**
-   * Emit selected event
-   */
-  protected emitSelectedEvent(identifier: string, facilityData: any): void {
-    const objectEntity = this.getEntity(identifier);
-    const objectJson = objectEntity ? convertEntityToJson(objectEntity) : facilityData;
-    const roomEntity = objectEntity ? this.getRoomEntityFromParent(objectEntity) : null;
-    
-    this.eventBus?.emit('object-selected', {
-      objectId: identifier,
-      objectData: objectJson,
-      roomEntity: roomEntity || null,
-    });
-  }
+  // getParentEntity and emitSelectedEvent are now handled by FacilityHandler base class
 
   /**
    * Emit deselected event
@@ -274,7 +248,7 @@ export class ObjectHandler extends FacilityHandler {
   ): void {
     const objectEntity = facility as ObjectEntity;
     const objectData = convertEntityToJson(objectEntity);
-    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    const roomEntity = this.getParentEntity(objectEntity);
     
     this.eventBus?.emit('object-moved', {
       id: facilityId,
@@ -293,7 +267,7 @@ export class ObjectHandler extends FacilityHandler {
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const objectEntity = facility as ObjectEntity;
     const objectData = convertEntityToJson(objectEntity);
-    const roomEntity = this.getRoomEntityFromParent(objectEntity);
+    const roomEntity = this.getParentEntity(objectEntity);
     
     this.eventBus?.emit('object-resized', {
       id: facilityId,

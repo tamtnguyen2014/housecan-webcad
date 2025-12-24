@@ -682,31 +682,81 @@ export class MathUtils {
   static revertTransformToJsonFormat(
     transform: THREE.Matrix4, 
     rotation?: number | null,
-    skipFlipSign: boolean = false
+    skipFlipSign: boolean = false,
+    originalRotation?: number | null
   ): number[] {
     // Clone transform để không modify original
     const revertedTransform = transform.clone();
+    const x = transform.elements[12];
+    const y = transform.elements[14];
     
     // Bước 1: Đảo dấu lại elements 2, 6, 14 (revert đảo dấu khi load) - chỉ cho Room
     if (!skipFlipSign) {
-      const rotation180Inverse = new THREE.Matrix4();
-      rotation180Inverse.makeRotationY(-Math.PI); 
-      revertedTransform.premultiply(rotation180Inverse);
+      const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
+      revertedTransform.premultiply(mirrorMatrix);
     }
     
     // Bước 2: Revert rotation nếu có
     // Khi load: newMatrix = rotationMatrix * originalMatrix
     // Khi revert: originalMatrix = inverseRotationMatrix * newMatrix
     // Sử dụng premultiply vì: inverseRotationMatrix * (rotationMatrix * originalMatrix) = originalMatrix
+    // if(originalRotation !== null && originalRotation !== undefined && Math.abs(originalRotation) > 0.01) {
+    //   const position = new THREE.Vector3();
+    //   const quaternion = new THREE.Quaternion();
+    //   const scale = new THREE.Vector3();
+    //   revertedTransform.decompose(position, quaternion, scale);
+      
+    //   // Lưu position gốc trước khi revert rotation
+    //   const originalPosition = position.clone();
+      
+    //   if (rotation !== null && rotation !== undefined && Math.abs(rotation) > 0.01) {
+    //     // Rotation hiện tại = originalRotation + roomRotation
+    //     // Cần revert chỉ roomRotation, giữ lại originalRotation
+    //     let rotationToRevert = rotation - originalRotation;
+        
+    //     // Normalize rotation về khoảng -180 đến 180
+    //     while (rotationToRevert > 180) rotationToRevert -= 360;
+    //     while (rotationToRevert < -180) rotationToRevert += 360;
+        
+    //     if (Math.abs(rotationToRevert) > 0.01) {
+    //       // Tạo inverse rotation matrix để revert room rotation
+    //       const inverseRotationMatrix = new THREE.Matrix4();
+    //       const angleInRadians = THREE.MathUtils.degToRad(-rotationToRevert);
+    //       inverseRotationMatrix.makeRotationY(angleInRadians);
+          
+    //       // Revert rotation của quaternion
+    //       const inverseQuaternion = new THREE.Quaternion();
+    //       inverseQuaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angleInRadians);
+    //       quaternion.premultiply(inverseQuaternion);
+          
+    //       // Revert position bằng cách rotate ngược lại room rotation
+    //       originalPosition.applyQuaternion(inverseQuaternion);
+    //     }
+    //   }
+      
+    //   const resultTransform = new THREE.Matrix4();
+    //   // Sử dụng originalPosition đã được revert room rotation
+    //   resultTransform.compose(originalPosition, quaternion, scale);
+      
+    //   // Đảo dấu y (elements[14]) trước khi return
+    //   const resultArray = resultTransform.toArray();
+    //   resultArray[14] = -resultArray[14];
+      
+    //   return resultArray;
+    // }
+
     if (rotation !== null && rotation !== undefined && Math.abs(rotation) > 0.01) {
       // Tạo inverse rotation matrix (negative rotation để revert)
       const inverseRotationMatrix = new THREE.Matrix4();
       const angleInRadians = THREE.MathUtils.degToRad(-rotation);
       inverseRotationMatrix.makeRotationY(angleInRadians);
       
+      
       // Premultiply với inverse rotation để revert
       // inverseRotationMatrix * revertedTransform = originalTransform
       revertedTransform.premultiply(inverseRotationMatrix);
+      revertedTransform.elements[14] = y;
+      revertedTransform.elements[12] = x;
     }
     
     return revertedTransform.toArray();

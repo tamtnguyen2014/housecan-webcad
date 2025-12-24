@@ -47,6 +47,15 @@ export class FittingHandler extends FacilityHandler {
     }
   }
 
+  render(entity: FittingEntity): void {
+    super.render(entity);
+    // console.log('[FITTINGHANDLER] Rendering fitting entity:', entity);
+    const fittingGroup = entity.group;
+    if (fittingGroup) {
+      this.applySnapToWallForGroup(fittingGroup, entity.parentIdentifier || null, false);
+    }
+  }
+
   // ============================================================================
   // Entity Management
   // ============================================================================
@@ -54,6 +63,7 @@ export class FittingHandler extends FacilityHandler {
   createEntity(): FittingEntity {
     const fittingEntity = new FittingEntity();
     this.addEntity(fittingEntity);
+    this.emitDataChangedEvent(fittingEntity.id, fittingEntity);
     return fittingEntity;
   }
 
@@ -87,6 +97,7 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity.setPosition(position);
     fittingEntity.setRotation(newRotation || 0) ;
     this.addEntity(fittingEntity);
+    this.emitDataChangedEvent(fittingEntity.id, fittingEntity);
     return fittingEntity;
   }
   
@@ -176,14 +187,12 @@ export class FittingHandler extends FacilityHandler {
 
     // Override dragmove để thêm snap to wall logic
     facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleFittingDragMove(e, fittingEntity);
-      this.detectEntityContainment(facilityGroup, fittingEntity);
+      this.handleDragMove(e, fittingEntity);
     });
 
     // Override dragend để thêm logic riêng cho fitting
     facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleFittingDragEnd(e, fittingEntity);
-      this.detectEntityContainment(facilityGroup, fittingEntity);
+      this.handleDragEnd(e, fittingEntity);
     });
 
     facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -192,7 +201,127 @@ export class FittingHandler extends FacilityHandler {
   }
 
   // ============================================================================
-  // Fitting-Specific Drag Handlers (nhận FittingEntity trực tiếp)
+  // Override Drag Handlers
+  // ============================================================================
+
+  /**
+   * Override handleDragMove để thêm snap to wall logic cho fitting
+   */
+  protected handleDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityEntity
+  ): void {
+    const fittingEntity = facility as FittingEntity;
+    const fittingGroup = e.target as Konva.Group;
+    
+    if (!fittingEntity) return;
+
+    // Sử dụng logic snap to wall chung
+    this.applySnapToWallForGroup(
+      fittingGroup,
+      fittingEntity.parentIdentifier || null,
+      false
+    );
+
+    // Gọi super để detect containment với mouse point
+    super.handleDragMove(e, fittingEntity);
+  }
+
+  /**
+   * Override handleDragEnd để thêm logic riêng cho fitting
+   */
+  protected handleDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityEntity
+  ): void {
+    const fittingEntity = facility as FittingEntity;
+    const fittingGroup = e.target as Konva.Group;
+    const fittingId = fittingEntity.id;
+    const fittingIdentifier = fittingEntity.identifier;
+    
+    if (!fittingEntity) return;
+
+    // Lấy vị trí mới sau khi drag của group
+    let newGroupX = fittingGroup.x();
+    let newGroupY = fittingGroup.y();
+    let newRotation = fittingGroup.rotation();
+
+    // Tính vị trí world của rect center (dùng method từ handler)
+    const rectCenterWorld = this.getRectCenterWorldPosition(fittingGroup);
+
+    // Snap về wall gần nhất nếu có parentIdentifier (room)
+    if (fittingEntity.parentIdentifier) {
+      // Tìm rect để check xem có rect không
+      let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
+      if (!rect) {
+        rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
+      }
+
+      if (rect) {
+        // Snap dựa trên rect center
+        const snapPoint = this.findNearestWallSnapPoint(
+          rectCenterWorld.x,
+          rectCenterWorld.y,
+          fittingEntity.parentIdentifier
+        );
+
+        if (snapPoint) {
+          // Tính vị trí group từ rect center world position
+          const groupPos = this.calculateGroupPositionFromRectCenter(
+            { x: snapPoint.x, y: snapPoint.y },
+            snapPoint.rotation,
+            fittingGroup
+          );
+          
+          newGroupX = groupPos.x;
+          newGroupY = groupPos.y;
+          newRotation = snapPoint.rotation;
+          
+          fittingGroup.position({ x: newGroupX, y: newGroupY });
+          fittingGroup.rotation(newRotation);
+        }
+      } else {
+        // Fallback: nếu không có rect, snap group center
+        const snapPoint = this.findNearestWallSnapPoint(
+          newGroupX,
+          newGroupY,
+          fittingEntity.parentIdentifier
+        );
+
+        if (snapPoint) {
+          newGroupX = snapPoint.x;
+          newGroupY = snapPoint.y;
+          newRotation = snapPoint.rotation;
+          fittingGroup.position({ x: newGroupX, y: newGroupY });
+          fittingGroup.rotation(newRotation);
+        }
+      }
+    }
+    // Update transform và rotation từ group (đã được update position/rotation nếu có snap)
+    fittingEntity.updateTransformAndRotation(fittingGroup);
+    // Gọi super để detect containment với mouse point
+    super.handleDragEnd(e, fittingEntity);
+
+    // Emit moved event
+    const roomHandler = RoomHandler.getInstance();
+    const position = fittingEntity.getPosition();
+    const roomEntity = roomHandler?.findRoomContainingPoint(position.x, position.y);
+    const nextContainerId = roomEntity?.identifier ?? null;
+
+    this.emitDataChangedEvent(fittingId, fittingEntity);
+
+    this.emitMovedEvent(
+      fittingIdentifier,
+      fittingGroup.x(),
+      fittingGroup.y(),
+      fittingGroup.rotation(),
+      fittingEntity,
+      nextContainerId
+    );
+  }
+
+  // ============================================================================
+  // Helper Methods
   // ============================================================================
 
   private applySnapToWallForGroup(
@@ -319,188 +448,6 @@ export class FittingHandler extends FacilityHandler {
     );
 
   
-  }
-  /**
-   * Handle drag move with snap to wall - nhận FittingEntity trực tiếp
-   */
-  private handleFittingDragMove(
-    e: Konva.KonvaEventObject<DragEvent>,
-    fittingEntity: FittingEntity
-  ): void {
-    const fittingGroup = e.target as Konva.Group;
-    
-    if (!fittingEntity) return;
-
-    // Sử dụng logic snap to wall chung
-    this.applySnapToWallForGroup(
-      fittingGroup,
-      fittingEntity.parentIdentifier || null,
-      false
-    );
-
-    // Detect containment cho entity
-    this.detectEntityContainment(fittingGroup, fittingEntity);
-  }
-
-  /**
-   * Handle drag end with snap to wall - nhận FittingEntity trực tiếp
-   */
-  private handleFittingDragEnd(
-    e: Konva.KonvaEventObject<DragEvent>,
-    fittingEntity: FittingEntity
-  ): void {
-    const fittingGroup = e.target as Konva.Group;
-    const fittingId =  fittingEntity.identifier;
-    
-    
-    if (!fittingEntity) return;
-
-    // Lấy vị trí mới sau khi drag của group
-    let newGroupX = fittingGroup.x();
-    let newGroupY = fittingGroup.y();
-    let newRotation = fittingGroup.rotation();
-
-    // Tìm rect trong group để lấy vị trí local của rect
-    let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
-    if (!rect) {
-      rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
-    }
-
-    // Tính vị trí world của rect center
-    let rectCenterWorldX = newGroupX;
-    let rectCenterWorldY = newGroupY;
-    
-    if (rect) {
-      // Vị trí local của rect center trong group
-      const rectLocalX = rect.x() + rect.width() / 2;
-      const rectLocalY = rect.y() + rect.height() / 2;
-      
-      // Chuyển từ local coordinate sang world coordinate
-      const groupScaleX = fittingGroup.scaleX();
-      const groupScaleY = fittingGroup.scaleY();
-      const rotationRad = (newRotation * Math.PI) / 180;
-      const cos = Math.cos(rotationRad);
-      const sin = Math.sin(rotationRad);
-      
-      // Rotate local position
-      const rotatedX = rectLocalX * cos - rectLocalY * sin;
-      const rotatedY = rectLocalX * sin + rectLocalY * cos;
-      
-      // Apply scale và add to group position
-      rectCenterWorldX = newGroupX + rotatedX * groupScaleX;
-      rectCenterWorldY = newGroupY + rotatedY * groupScaleY;
-    }
-
-    // console.log('[FITTING] Fitting dragged to new position:', { 
-    //   groupPos: { x: newGroupX, y: newGroupY },
-    //   rectCenterWorld: { x: rectCenterWorldX, y: rectCenterWorldY }
-    // });
-
-    // Snap về wall gần nhất nếu có parentIdentifier (room)
-    if (fittingEntity.parentIdentifier && rect) {
-      const snapPoint = this.findNearestWallSnapPoint(
-        rectCenterWorldX,
-        rectCenterWorldY,
-        fittingEntity.parentIdentifier
-      );
-
-      if (snapPoint) {
-        // Tính vị trí local của rect center
-        const rectLocalX = rect.x() + rect.width() / 2;
-        const rectLocalY = rect.y() + rect.height() / 2;
-        
-        // Tính lại rotation và scale
-        const newRotationRad = (snapPoint.rotation * Math.PI) / 180;
-        const cos = Math.cos(newRotationRad);
-        const sin = Math.sin(newRotationRad);
-        
-        // Rotate local position với rotation mới
-        const rotatedX = rectLocalX * cos - rectLocalY * sin;
-        const rotatedY = rectLocalX * sin + rectLocalY * cos;
-        
-        const groupScaleX = fittingGroup.scaleX();
-        const groupScaleY = fittingGroup.scaleY();
-        
-        // Điều chỉnh vị trí group để rect center nằm tại snap point
-        newGroupX = snapPoint.x - rotatedX * groupScaleX;
-        newGroupY = snapPoint.y - rotatedY * groupScaleY;
-        newRotation = snapPoint.rotation;
-       
-        fittingGroup.position({ x: newGroupX, y: newGroupY });
-        fittingGroup.rotation(newRotation);
-      }
-    } else if (fittingEntity.parentIdentifier) {
-      // Fallback: nếu không có rect, snap group center
-      const snapPoint = this.findNearestWallSnapPoint(
-        newGroupX,
-        newGroupY,
-        fittingEntity.parentIdentifier
-      );
-
-      if (snapPoint) {
-        newGroupX = snapPoint.x;
-        newGroupY = snapPoint.y;
-        newRotation = snapPoint.rotation;
-        fittingGroup.position({ x: newGroupX, y: newGroupY });
-        fittingGroup.rotation(newRotation);
-      }
-    }
-
-    // Update entity position - lưu vị trí group (không phải rect center)
-    // Vì trong render, group được đặt tại center này
-    fittingEntity.center = { x: newGroupX, y: newGroupY };
-
-    // Update transform if exists
-    if (fittingEntity.transform) {
-      const position = new THREE.Vector3(newGroupX, 0, -newGroupY);
-      if (typeof fittingEntity.transform.setPosition === 'function') {
-        fittingEntity.transform.setPosition(position);
-      } else if (Array.isArray(fittingEntity.transform)) {
-        fittingEntity.transform[12] = newGroupX;
-        fittingEntity.transform[14] = -newGroupY;
-      } else if (fittingEntity.transform.elements) {
-        fittingEntity.transform.elements[12] = newGroupX;
-        fittingEntity.transform.elements[14] = -newGroupY;
-      }
-    }
-
-    // Update rotation if entity has rotation property
-    if (fittingEntity && 'rotation' in fittingEntity) {
-      (fittingEntity as any).rotation = newRotation;
-    }
-
-    // Detect containment và update parentIdentifier
-    const position = { x: newGroupX, y: newGroupY };
-    const roomHandler = RoomHandler.getInstance();
-    const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
-    const nextContainerId = roomEntity?.identifier ?? null;
-    
-    if (fittingEntity && 'parentIdentifier' in fittingEntity) {
-      (fittingEntity as any).parentIdentifier = nextContainerId || '';
-    }
-
-    // Emit containment event nếu có room container
-    if (this.eventBus && roomEntity) {
-      const roomMetadata = (this as any).extractRoomMetadata(roomEntity);
-      this.eventBus.emit('entity-container-detected', {
-        id: fittingEntity.identifier,
-        category: fittingEntity.category,
-        entityName: fittingEntity.name,
-        position: position,
-        container: roomMetadata,
-      });
-    }
-
-    // Emit event để notify outside
-    // this.eventBus?.emit('fitting-moved', {
-    //   id: fittingId,
-    //   x: newGroupX,
-    //   y: newGroupY,
-    //   rotation: newRotation,
-    //   fitting: this.convertEntityToRawData(fittingEntity),
-    //   roomId: nextContainerId || null,
-    // });
-    this.emitMovedEvent(fittingId, newGroupX, newGroupY, newRotation, fittingEntity, nextContainerId);
   }
 
   protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
@@ -629,7 +576,8 @@ export class FittingHandler extends FacilityHandler {
     const scaleX = rect.scaleX();
     if (Math.abs(scaleX) <= 0.001) return;
 
-    const fittingId = facilityGroup.id() || fittingEntity.identifier;
+    const fittingIdentifier = facilityGroup.id() || fittingEntity.identifier;
+    const fittingId = fittingEntity.id;
     
     const isSmallCoordSystem = rect.width() < 10;
     const baseWidth = rect.width();
@@ -662,8 +610,10 @@ export class FittingHandler extends FacilityHandler {
       image.scaleX(1);
       image.scaleY(1);
     }
+
+    this.emitDataChangedEvent(fittingId, fittingEntity);
     
-    this.emitResizedEvent(fittingId, fittingEntity);
+    this.emitResizedEvent(fittingIdentifier, fittingEntity);
   }
 
   private handleRotate(
@@ -728,7 +678,7 @@ export class FittingHandler extends FacilityHandler {
     };
 
     const entityData = convertEntityToJson(entity);
-    const roomEntity = this.getRoomEntityFromParent(entity);
+    const roomEntity = this.getParentEntity(entity);
     
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
@@ -750,29 +700,7 @@ export class FittingHandler extends FacilityHandler {
     }
   }
 
-  /**
-   * Emit selected event
-   */
-  protected emitSelectedEvent(identifier: string, facilityData: any): void {
-    const entity = this.getEntity(identifier);
-    const entityJson = entity ? convertEntityToJson(entity) : facilityData;
-    const roomEntity = entity ? this.getRoomEntityFromParent(entity) : null;
-    
-    // Nếu là WindowEntity, emit window events
-    if (entity && entity.category === Category.WINDOW) {
-      this.eventBus?.emit('window-selected', {
-        windowId: identifier,
-        windowData: entityJson,
-        roomEntity: roomEntity || null,
-      });
-    } else {
-      this.eventBus?.emit('fitting-selected', {
-        fittingId: identifier,
-        fittingData: entityJson,
-        roomEntity: roomEntity || null,
-      });
-    }
-  }
+  // emitSelectedEvent is now handled by FacilityHandler base class
 
   /**
    * Emit deselected event
@@ -806,7 +734,7 @@ export class FittingHandler extends FacilityHandler {
   ): void {
     const entity = facility as FittingEntity | WindowEntity;
     const entityData = convertEntityToJson(entity);
-    const roomEntity = this.getRoomEntityFromParent(entity);
+    const roomEntity = this.getParentEntity(entity);
     
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
@@ -835,13 +763,7 @@ export class FittingHandler extends FacilityHandler {
   /**
    * Get roomEntity from parent identifier
    */
-  private getRoomEntityFromParent(facility: FacilityEntity): RoomEntity | null {
-    if (!facility.parentIdentifier) {
-      return null;
-    }
-    const roomHandler = RoomHandler.getInstance();
-    return roomHandler.getEntity(facility.parentIdentifier) || null;
-  }
+  // getParentEntity is now handled by FacilityHandler base class
 
   /**
    * Emit resized event
@@ -850,7 +772,7 @@ export class FittingHandler extends FacilityHandler {
     const entity = facility as FittingEntity | WindowEntity;
     const entityData = convertEntityToJson(entity);
     const width = (entity as any).width || 200;
-    const roomEntity = this.getRoomEntityFromParent(entity);
+    const roomEntity = this.getParentEntity(entity);
     
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
@@ -867,5 +789,89 @@ export class FittingHandler extends FacilityHandler {
         roomEntity: roomEntity || null,
       });
     }
+  }
+
+  // ============================================================================
+  // Helper Methods for Rect Center Calculation
+  // ============================================================================
+
+  /**
+   * Tính toán offset của rect center từ group position (đã rotate và scale)
+   * @param group - Konva.Group chứa rect
+   * @param rotation - Rotation để tính (optional, nếu không có thì dùng rotation của group)
+   * @returns Point2D - Offset của rect center từ group position
+   */
+  private getRectCenterOffset(group: Konva.Group, rotation?: number): Point2D {
+    // Tìm rect trong group
+    let rect = group.findOne('.opening-rect') as Konva.Rect;
+    if (!rect) {
+      rect = group.findOne('.fitting-rect') as Konva.Rect;
+    }
+
+    // Nếu không có rect, trả về offset = 0
+    if (!rect) {
+      return { x: 0, y: 0 };
+    }
+
+    // Vị trí local của rect center trong group
+    const rectLocalX = rect.x() + rect.width() / 2;
+    const rectLocalY = rect.y() + rect.height() / 2;
+
+    // Sử dụng rotation được truyền vào hoặc rotation của group
+    const targetRotation = rotation !== undefined ? rotation : group.rotation();
+    const rotationRad = (targetRotation * Math.PI) / 180;
+    const cos = Math.cos(rotationRad);
+    const sin = Math.sin(rotationRad);
+
+    // Rotate local position
+    const rotatedX = rectLocalX * cos - rectLocalY * sin;
+    const rotatedY = rectLocalX * sin + rectLocalY * cos;
+
+    // Apply scale
+    const groupScaleX = group.scaleX();
+    const groupScaleY = group.scaleY();
+
+    return {
+      x: rotatedX * groupScaleX,
+      y: rotatedY * groupScaleY,
+    };
+  }
+
+  /**
+   * Tính toán vị trí world của rect center trong group
+   * @param group - Konva.Group chứa rect
+   * @param rotation - Rotation để tính (optional, nếu không có thì dùng rotation của group)
+   * @returns Point2D - Vị trí world của rect center, hoặc group position nếu không tìm thấy rect
+   */
+  getRectCenterWorldPosition(group: Konva.Group, rotation?: number): Point2D {
+    const groupX = group.x();
+    const groupY = group.y();
+    const offset = this.getRectCenterOffset(group, rotation);
+
+    return {
+      x: groupX + offset.x,
+      y: groupY + offset.y,
+    };
+  }
+
+  /**
+   * Tính toán vị trí group từ rect center world position
+   * Dùng khi snap để điều chỉnh group position sao cho rect center nằm tại snap point
+   * @param rectCenterWorld - Vị trí world của rect center (snap point)
+   * @param targetRotation - Rotation mới (từ snap point)
+   * @param group - Konva.Group
+   * @returns Point2D - Vị trí group cần set để rect center nằm tại snap point
+   */
+  calculateGroupPositionFromRectCenter(
+    rectCenterWorld: Point2D,
+    targetRotation: number,
+    group: Konva.Group
+  ): Point2D {
+    const offset = this.getRectCenterOffset(group, targetRotation);
+
+    return {
+      x: rectCenterWorld.x - offset.x,
+      y: rectCenterWorld.y - offset.y,
+    };
   }
 }
