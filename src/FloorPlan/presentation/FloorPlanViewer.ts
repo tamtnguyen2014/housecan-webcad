@@ -392,6 +392,7 @@ export class FloorPlanViewer {
     // Setup RoomHandler context - chỉ setup một lần khi render
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
+      console.log('[FloorPlanViewer.render] Room entities count:', roomEntities.length);
       if (roomEntities.length > 0) {
         const roomHandler = RoomHandler.getInstance();
         roomHandler.setRenderingContext(

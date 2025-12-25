@@ -51,9 +51,11 @@ export class FittingHandler extends FacilityHandler {
     super.render(entity);
     // console.log('[FITTINGHANDLER] Rendering fitting entity:', entity);
     const fittingGroup = entity.group;
-    if (fittingGroup) {
-      this.applySnapToWallForGroup(fittingGroup, entity.parentIdentifier || null, false);
-    }
+    setTimeout(() => {
+      if (fittingGroup) {
+        this.applySnapToWallForGroup(fittingGroup, entity.parentIdentifier || null, false);
+      }
+    }, 50);
   }
 
   // ============================================================================
@@ -252,10 +254,7 @@ export class FittingHandler extends FacilityHandler {
     // Snap về wall gần nhất nếu có parentIdentifier (room)
     if (fittingEntity.parentIdentifier) {
       // Tìm rect để check xem có rect không
-      let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
-      if (!rect) {
-        rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
-      }
+      let rect = fittingGroup.findOne('.main_rect') as Konva.Rect;
 
       if (rect) {
         // Snap dựa trên rect center
@@ -334,11 +333,7 @@ export class FittingHandler extends FacilityHandler {
     const currentGroupY = fittingGroup.y();
 
     // Tìm rect trong group để lấy vị trí local của rect
-    let rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
-    
-    if (!rect) {
-      rect = fittingGroup.findOne('.fitting-rect') as Konva.Rect;
-    }
+    let rect = fittingGroup.findOne('.main_rect') as Konva.Rect;
     
     // Tính vị trí world của rect center
     let rectCenterWorldX = currentGroupX;
@@ -451,10 +446,7 @@ export class FittingHandler extends FacilityHandler {
   }
 
   protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
-    let rect = facilityGroup.findOne('.opening-rect') as Konva.Rect;
-    if (!rect) {
-      rect = facilityGroup.findOne('.fitting-rect') as Konva.Rect;
-    }
+    let rect = facilityGroup.findOne('.main_rect') as Konva.Rect;
     return rect;
   }
 
@@ -803,10 +795,7 @@ export class FittingHandler extends FacilityHandler {
    */
   private getRectCenterOffset(group: Konva.Group, rotation?: number): Point2D {
     // Tìm rect trong group
-    let rect = group.findOne('.opening-rect') as Konva.Rect;
-    if (!rect) {
-      rect = group.findOne('.fitting-rect') as Konva.Rect;
-    }
+    let rect = group.findOne('.main_rect') as Konva.Rect;
 
     // Nếu không có rect, trả về offset = 0
     if (!rect) {
@@ -873,5 +862,37 @@ export class FittingHandler extends FacilityHandler {
       x: rectCenterWorld.x - offset.x,
       y: rectCenterWorld.y - offset.y,
     };
+  }
+
+  /**
+   * Apply snap to wall for all fitting entities
+   * Loop qua tất cả các fitting entities và apply snap cho mỗi một
+   * Lưu ý: Children trong group (như .main_rect) có thể chưa được tạo ngay sau render,
+   * nên sử dụng setTimeout để đợi children được tạo xong
+   */
+  private applySnapToAll(): void {
+    // Sử dụng setTimeout để đợi children trong group được tạo xong
+    setTimeout(() => {
+      // Loop qua tất cả các fitting entities
+      this.entities.items.forEach((entity) => {
+        const fittingGroup = entity.group;
+        if (fittingGroup) {
+          this.applySnapToWallForGroup(
+            fittingGroup,
+            entity.parentIdentifier || null,
+            false
+          );
+        }
+      });
+    }, 50);
+  }
+
+  /**
+   * Override renderAll to call applySnapToAll after rendering all entities
+   */
+  renderAll(entities?: (FittingEntity | WindowEntity)[]): void {
+    super.renderAll(entities);
+    // Apply snap to all fitting entities after rendering
+    this.applySnapToAll();
   }
 }

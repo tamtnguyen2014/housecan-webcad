@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
 import Konva from 'konva';
@@ -44,6 +45,8 @@ import {
   ElectricalHandler,
   VentilationEquipmentHandler,
   ShapeHandler,
+  WallHandler,
+  FloorContainerHandler,
   Element, 
   BaseItem, 
   RoomItem, 
@@ -80,9 +83,14 @@ import {
 
 
 const Page2D = () => {
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
   const viewerRef = useRef<FloorPlanViewer | null>(null);
   const floorPlanRef = useRef<FloorPlan>(new FloorPlan());
   const [gridUnit, setGridUnit] = useState<number>(900); // Changed to match Header default
+  const lastJsonPathRef = useRef<string | null>(null);
+  const lastFloorTypeRef = useRef<FloorType | null>(null);
   // Removed unused scanData state
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -217,6 +225,50 @@ const Page2D = () => {
   
   
   // End add
+  
+  // Watch URL changes và tự động reload khi jsonPath hoặc floorType thay đổi
+  // Lấy giá trị từ URL để sử dụng trong dependency array
+  const jsonPathFromUrl = searchParams.get('jsonPath');
+  const floorTypeFromUrl = searchParams.get('floorType') as FloorType | null;
+  // Tạo một key string từ searchParams để trigger re-render khi URL thay đổi
+  const searchParamsKey = `${jsonPathFromUrl || ''}_${floorTypeFromUrl || ''}`;
+  
+  useEffect(() => {
+    // Chỉ reload nếu viewer đã được khởi tạo
+    if (!viewerRef.current || !roomHandlerInitializedRef.current) {
+      console.log('[Page2D] Viewer not initialized yet, skipping URL reload');
+      return;
+    }
+    
+    const defaultJsonPath = '/assets/Scan_1/DATA_JSON_FORMAT.json'; // Default to F1 (Scan_1)
+    const defaultFloorType = FloorType.F1;
+    
+    const jsonPath = jsonPathFromUrl || defaultJsonPath;
+    const floorType = floorTypeFromUrl || defaultFloorType;
+    
+    console.log('[Page2D] useEffect triggered - URL params:', { 
+      jsonPathFromUrl, 
+      floorTypeFromUrl, 
+      jsonPath, 
+      floorType,
+      lastJsonPath: lastJsonPathRef.current,
+      lastFloorType: lastFloorTypeRef.current,
+      searchParamsKey
+    });
+    
+    // Chỉ reload nếu jsonPath hoặc floorType thay đổi
+    if (jsonPath !== lastJsonPathRef.current || floorType !== lastFloorTypeRef.current) {
+      console.log('[Page2D] ✅ URL changed, reloading data:', { jsonPath, floorType });
+      lastJsonPathRef.current = jsonPath;
+      lastFloorTypeRef.current = floorType;
+      handleAutoLoad(jsonPath, floorType);
+    } else {
+      console.log('[Page2D] ⏭️ URL params unchanged, skipping reload');
+    }
+    // Sử dụng searchParamsKey để trigger re-render khi URL thay đổi
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParamsKey, pathname]);
+  
   useEffect(() => {
     if (roomHandlerInitializedRef.current) return;
     roomHandlerInitializedRef.current = true;
@@ -385,7 +437,29 @@ const Page2D = () => {
       
     };
     const handleRoomDragged = (payload: {roomData: NewFormatItem, wallsData: NewFormatItem[] }) => {
-      console.log("room dragged")
+      const roomId = payload.roomData.annotation?.identifier;
+      console.log('[Page2D] [ONCHANGE] room-dragged received', {
+        roomId: roomId,
+      });
+
+      const currentFloorPlan = floorPlanRef.current;
+      if (!currentFloorPlan || !viewerRef.current) return;
+
+      // Lấy room ID từ annotation.identifier
+      if (!roomId) {
+        console.warn('[Page2D] No room ID found in dragged payload');
+        return;
+      }
+
+      // RoomHandler đã cập nhật transform và walls rồi, chỉ cần reload viewer
+      // Reload data từ FloorPlan model và render lại
+      const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      viewerRef.current.loadData(
+        updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+      );
+      viewerRef.current.render(true);
+      
+      console.log('[Page2D] Room dragged and viewer updated');
     };
     const handleRoomResized = (payload: { 
       roomId: string; 
@@ -1840,10 +1914,64 @@ const Page2D = () => {
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
     const viewerInstance = viewerRef?.current;
     viewerInstance.setGridUnit(gridUnit);
-    // handleAutoLoad('/assets/Scan_1/DATA_JSON_FORMAT.json', FloorType.F1);
-    handleAutoLoad('/saved_json/floor-plan-11.json', FloorType.F1);
+    
+    // Lấy jsonPath và floorType từ URL query parameters, nếu không có thì dùng default
+    const jsonPathFromUrl = searchParams.get('jsonPath');
+    const floorTypeFromUrl = searchParams.get('floorType') as FloorType | null;
+    const defaultJsonPath = '/assets/Scan_1/DATA_JSON_FORMAT.json'; // Default to F1 (Scan_1)
+    const defaultFloorType = FloorType.F1;
+    
+    const jsonPath = jsonPathFromUrl || defaultJsonPath;
+    const floorType = floorTypeFromUrl || defaultFloorType;
+    
+    lastJsonPathRef.current = jsonPath;
+    lastFloorTypeRef.current = floorType;
+    
+    handleAutoLoad(jsonPath, floorType);
   };
   const handleAutoLoad = async (jsonPath?: string, floorType: FloorType = FloorType.F1) => {
+    if (!viewerRef.current) {
+      console.warn('[handleAutoLoad] Viewer not initialized');
+      return;
+    }
+
+    // Clear entities của FloorPlan hiện tại TRƯỚC KHI load dữ liệu mới
+    // Điều này đảm bảo không có dữ liệu cũ sót lại (bao gồm FloorContainer)
+    // Lưu ý: Chỉ clear FloorPlan cũ, FloorPlan mới sẽ được tạo từ JSON nên không cần clear
+    if (floorPlanRef.current) {
+      console.log('[handleAutoLoad] Clearing entities from current FloorPlan');
+      // Xóa FloorContainer trước (nếu có) để cleanup Konva group
+      const floorContainers = floorPlanRef.current.entities.getByCategory(Category.FLOOR_CONTAINER) || [];
+      floorContainers.forEach((container) => {
+        if ((container as any).group) {
+          try {
+            (container as any).group.destroy();
+          } catch (error) {
+            console.warn('[handleAutoLoad] Error destroying FloorContainer group:', error);
+          }
+        }
+      });
+      // Chỉ clear entities của FloorPlan cũ, FloorPlan mới sẽ được tạo từ JSON
+      floorPlanRef.current.clearEntities();
+    }
+
+    // Clear các handlers (clear Konva containers trong handlers) trước khi load dữ liệu mới
+    // Điều này đảm bảo không có artifacts từ dữ liệu cũ khi reload với link khác
+    try {
+      RoomHandler.getInstance().clear();
+      FittingHandler.getInstance().clear();
+      StairHandler.getInstance().clear();
+      EquipmentHandler.getInstance().clear();
+      ElectricalHandler.getInstance().clear();
+      VentilationEquipmentHandler.getInstance().clear();
+      ObjectHandler.getInstance().clear();
+      WallHandler.getInstance().clear();
+      FloorContainerHandler.getInstance().clear();
+    } catch (error) {
+      console.warn('[handleAutoLoad] Error clearing handlers:', error);
+    }
+
+    // Load dữ liệu mới
     const jsonData = jsonPath ? await loadScanData(jsonPath) : null;
     const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
     
@@ -1889,24 +2017,50 @@ const Page2D = () => {
       ? (FloorPlan.fromJson(jsonData) as FloorPlan)
       : new FloorPlan();
     
-    floorPlanRef.current = currentFloorPlan;
-    viewerRef.current?.setFloorPlan(currentFloorPlan);
-    
-    // Tạo FloorContainer (sitemap) chỉ khi load từ JSON
-    if (jsonData) {
-      viewerRef.current?.createFloorContainer(true);
+    // Xóa FloorContainer nếu không phải F1 (FloorContainer chỉ hiển thị ở F1)
+    // Cần xóa từ FloorPlan mới vì có thể JSON chứa FloorContainer
+    // Và cũng cần xóa từ FloorContainerHandler vì createEntity() tự động add vào handler
+    if (floorType !== FloorType.F1) {
+      const floorContainers = currentFloorPlan.entities.getByCategory(Category.FLOOR_CONTAINER) || [];
+      console.log('[handleAutoLoad] Removing FloorContainer for non-F1 floor:', floorContainers.length);
+      floorContainers.forEach((container) => {
+        currentFloorPlan.removeEntity(container);
+        // Cleanup Konva group nếu có
+        if ((container as any).group) {
+          try {
+            (container as any).group.destroy();
+          } catch (error) {
+            console.warn('[handleAutoLoad] Error destroying FloorContainer group:', error);
+          }
+        }
+      });
+      // Đảm bảo FloorContainerHandler không còn entities
+      FloorContainerHandler.getInstance().clear();
     }
     
-    // Load data và render (giống nhau cho cả 2 trường hợp)
-    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
-    viewerRef.current?.loadData(
-      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
-    );
+    floorPlanRef.current = currentFloorPlan;
+    viewerRef.current.setFloorPlan(currentFloorPlan);
     
-    viewerRef.current?.render();
+    // Debug: Kiểm tra rooms trong FloorPlan
+    const roomEntities = currentFloorPlan.getRoomEntities();
+    console.log('[handleAutoLoad] Room entities count:', roomEntities.length);
+    
+    // Tạo FloorContainer (sitemap) chỉ khi load từ JSON và là tầng 1
+    if (jsonData && floorType === FloorType.F1) {
+      viewerRef.current.createFloorContainer(true);
+    }
+    
+    // Load data và render (sử dụng updateData để clear groups và render lại)
+    // Lưu ý: updateData sẽ gọi render(), và render() sẽ lấy rooms từ this.floorPlan.getRoomEntities()
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    viewerRef.current.updateData(
+      flattenedData as Parameters<typeof viewerRef.current.updateData>[0]
+    );
   };
   const loadScanData = async (jsonPath: string) => {
     try {
+      let testurl = '/assets/Scan_1/DATA_JSON_FORMAT.json';
+      // nếu muốn test thì đổi jsonPath thành testurl
       const response = await fetch(jsonPath);
       const data = await response.json();
       return data;
@@ -2366,9 +2520,39 @@ const handleSendToBack = () => {
   
   // End add
 
+  // Handler để thay đổi floor từ Header component
+  const handleFloorChange = (floorValue: string) => {
+    console.log('[Page2D] handleFloorChange called with:', floorValue);
+    // Convert '1F', '2F', '3F' sang FloorType
+    const floorTypeMap: { [key: string]: FloorType } = {
+      '1F': FloorType.F1,
+      '2F': FloorType.F2,
+      '3F': FloorType.F3,
+    };
+    const floorType = floorTypeMap[floorValue] || FloorType.F1;
+    console.log('[Page2D] Converted to FloorType:', floorType);
+    
+    // Map mỗi floor với jsonPath tương ứng
+    const jsonPathMap: { [key: string]: string } = {
+      '1F': '/assets/Scan_1/DATA_JSON_FORMAT.json',
+      '2F': '/assets/Scan_2/DATA_JSON_FORMAT.json',
+      '3F': '/assets/Scan_3/DATA_JSON_FORMAT.json',
+    };
+    const jsonPath = jsonPathMap[floorValue] || '/assets/Scan_1/DATA_JSON_FORMAT.json';
+    console.log('[Page2D] JSON path for floor:', jsonPath);
+    
+    // Cập nhật URL với floorType và jsonPath tương ứng
+    const params = new URLSearchParams();
+    params.set('jsonPath', jsonPath);
+    params.set('floorType', floorType);
+    const newUrl = `${pathname}?${params.toString()}`;
+    console.log('[Page2D] Updating URL to:', newUrl);
+    router.push(newUrl);
+  };
+
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
-      <Header />
+      <Header onFloorChange={handleFloorChange} />
       <div
         className={cn(
           'relative grid h-[calc(100dvh-4rem)] min-h-[40rem] overflow-hidden transition-all duration-500 grid-cols-[24rem_1fr]'

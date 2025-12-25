@@ -173,7 +173,7 @@ export function updateRectFromSVGData(
   });
 
   // Tạo hoặc cập nhật rect với vị trí đã tính
-  let rect = group.findOne('.opening-rect') as Konva.Rect | null;
+  let rect = group.findOne('.main_rect') as Konva.Rect | null;
   console.log('[SVG] updateRectFromSVGData: rect', rect);
 
   if (!rect) {
@@ -185,7 +185,7 @@ export function updateRectFromSVGData(
       stroke: '#9ca3af',
       strokeWidth: 2,
       listening: true,
-      name: 'opening-rect',
+      name: 'main_rect',
     });
     group.add(rect);
   } else {

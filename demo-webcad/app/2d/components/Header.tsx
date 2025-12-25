@@ -8,15 +8,49 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { EventBus } from '../../../../src';
 import { ViewerConfig } from '../../../../src/FloorPlan/constants/ViewerConfig';
+import { FloorType } from '../../../../src/Optiframe/Types/FloorTypes';
 
-const Header = () => {
+interface HeaderProps {
+  onFloorChange?: (floorValue: string) => void;
+}
+
+const Header = ({ onFloorChange }: HeaderProps) => {
+  const searchParams = useSearchParams();
+  
+  // Convert FloorType từ URL sang format '1F', '2F', '3F'
+  const floorTypeFromUrl = searchParams.get('floorType') as FloorType | null;
+  const getFloorValueFromType = (floorType: FloorType | null): string => {
+    if (!floorType) return '1F';
+    const map: { [key in FloorType]: string } = {
+      [FloorType.F1]: '1F',
+      [FloorType.F2]: '2F',
+      [FloorType.F3]: '3F',
+      [FloorType.BASEMENT]: '1F', // Default to 1F for basement
+    };
+    return map[floorType] || '1F';
+  };
+  
   const [form, setForm] = useState({
     gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
-    floor: '1F',
+    floor: getFloorValueFromType(floorTypeFromUrl),
   });
+  
+  // Sync floor với URL khi URL thay đổi (chỉ sync khi URL thay đổi từ bên ngoài, không phải từ user action)
+  useEffect(() => {
+    const currentFloorFromUrl = getFloorValueFromType(floorTypeFromUrl);
+    setForm((prev) => {
+      if (currentFloorFromUrl && currentFloorFromUrl !== prev.floor) {
+        console.log('[Header] Syncing floor from URL:', currentFloorFromUrl, 'previous:', prev.floor);
+        return { ...prev, floor: currentFloorFromUrl };
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams.toString(), floorTypeFromUrl]);
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
@@ -279,20 +313,30 @@ const Header = () => {
               <CustomSelect
                 options={[
                   {
-                    label: '1 Floor',
+                    label: 'Floor 1',
                     value: '1F',
                   },
                   {
-                    label: '2 Floor',
+                    label: 'Floor 2',
                     value: '2F',
                   },
                   {
-                    label: '3 Floor',
+                    label: 'Floor 3',
                     value: '3F',
                   },
                 ]}
                 value={form.floor}
-                onValueChange={(value) => setForm({ ...form, floor: value })}
+                onValueChange={(value) => {
+                  console.log('[Header] Floor changed to:', value);
+                  setForm({ ...form, floor: value });
+                  // Gọi callback để thay đổi URL và reload data
+                  if (onFloorChange) {
+                    console.log('[Header] Calling onFloorChange with:', value);
+                    onFloorChange(value);
+                  } else {
+                    console.warn('[Header] onFloorChange callback is not provided');
+                  }
+                }}
                 className={cn('w-full border-none')}
               />
             </div>
