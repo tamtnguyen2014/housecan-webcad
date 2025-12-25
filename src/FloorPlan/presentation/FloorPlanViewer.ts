@@ -392,6 +392,7 @@ export class FloorPlanViewer {
     // Setup RoomHandler context - chỉ setup một lần khi render
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
+      console.log('[FloorPlanViewer.render] Room entities count:', roomEntities.length);
       if (roomEntities.length > 0) {
         const roomHandler = RoomHandler.getInstance();
         roomHandler.setRenderingContext(
@@ -1169,19 +1170,22 @@ export class FloorPlanViewer {
     if (!this.eventBus.getListenerCount('facility-drawn')) {
       this.eventBus.on('facility-drawn', (payload: any) => {
         console.log('[FACILITY] Event facility-drawn received:', payload);
-        
+
         // Log chi tiết cho stair
         const element = payload?.element;
         const entity = element?.entity || element?.element;
-        if (entity?.category === 'stair' || payload?.elementType?.category === 'stair') {
+        if (
+          entity?.category === 'stair' ||
+          payload?.elementType?.category === 'stair'
+        ) {
           console.log('[STAIR] [FACILITY-DRAWN] Event received for STAIR:', {
             payload: payload,
             element: element,
             entity: entity,
-            hasEntity: !!entity
+            hasEntity: !!entity,
           });
         }
-        
+
         this.handleFacilityDrawn(payload);
       });
     } else {
@@ -1394,14 +1398,16 @@ export class FloorPlanViewer {
     this.selectedStructureType = structureType;
 
     // Check if this is a wall type - sử dụng structureItem.id hoặc structureItem.type
-    const structureId = structureItem?.id?.toString() || structureItem?.type?.toString() || '';
-    const isWall = structureId === '10023' || structureId === String(Category.WALL);
+    const structureId =
+      structureItem?.id?.toString() || structureItem?.type?.toString() || '';
+    const isWall =
+      structureId === '10023' || structureId === String(Category.WALL);
 
     // Disable the other mode first (đảm bảo chỉ 1 mode active)
     // Luôn disable cả 2 helpers trước, rồi enable helper cần dùng
     this.pointHelper?.disable();
     this.dragHelper?.disable();
-    
+
     if (mode === DrawMode.DRAG) {
       // Enable drag helper
       this.dragHelper.enable(createDragStructureConfig(structureItem));
@@ -1411,7 +1417,11 @@ export class FloorPlanViewer {
       // Vì createWall() sẽ được gọi từ callback và cần context để render
       if (isWall) {
         const wallHandler = WallHandler.getInstance();
-        if (!wallHandler.isContextReady() && this.mainLayer && this.groups.furniture) {
+        if (
+          !wallHandler.isContextReady() &&
+          this.mainLayer &&
+          this.groups.furniture
+        ) {
           wallHandler.setRenderingContext(
             this.eventBus,
             this.scale,
@@ -1421,7 +1431,7 @@ export class FloorPlanViewer {
           console.log('[WALL] WallHandler context initialized before drawing');
         }
       }
-      
+
       // Sử dụng createPointWallConfig cho wall, createPointStructureConfig cho các structure khác
       if (isWall) {
         // Sử dụng structureItem để lấy properties (structureItem có thể có thickness, height, etc.)
@@ -1517,7 +1527,7 @@ export class FloorPlanViewer {
       ShapeHandler.getInstance(),
       FloorContainerHandler.getInstance(),
     ];
-    
+
     handlers.forEach((handler) => {
       handler.setEntitiesDraggable(enabled);
     });
@@ -1698,7 +1708,8 @@ export class FloorPlanViewer {
 
     // Payload từ createPointWallConfig có wallEntity và wallData
     const wallEntity = payload.wallEntity || payload.element?.wallEntity;
-    const wallData = payload.wallData || payload.element?.wallData || payload.element;
+    const wallData =
+      payload.wallData || payload.element?.wallData || payload.element;
 
     if (!wallEntity && !wallData) {
       console.warn('[WALL] No wall entity or data in payload');
@@ -1733,15 +1744,16 @@ export class FloorPlanViewer {
       if (!existingWall) {
         wallHandler.addEntity(wallEntity);
         wallHandler.render(wallEntity);
-        console.log('[WALL] Synced wall to WallHandler:', wallEntity.identifier);
+        console.log(
+          '[WALL] Synced wall to WallHandler:',
+          wallEntity.identifier
+        );
       }
     }
 
     // Reload and render để đảm bảo tất cả entities được sync
     const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
-    this.loadData(
-      flattenedData as Parameters<typeof this.loadData>[0]
-    );
+    this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
     this.render(true);
 
     // Disable wall drawing sau khi vẽ xong
@@ -1809,7 +1821,7 @@ export class FloorPlanViewer {
 
     // Convert entity to JSON format (transform đã được revert trong convertEntityToJson)
     const entityData = TypeUtils.convertEntityToJson(entity);
-    
+
     // Log khi convert entity to JSON để debug
     if (category === Category.STAIR) {
       console.log('[FACILITY] STAIR converted to JSON:', {
@@ -1819,7 +1831,7 @@ export class FloorPlanViewer {
         hasAnnotation: !!entityData?.annotation,
         itemType: entityData?.annotation?.item_type,
         dimensions: entityData?.annotation?.dimensions,
-        transform: entityData?.annotation?.transform
+        transform: entityData?.annotation?.transform,
       });
     } else if (category === Category.DOOR || category === Category.OPENING) {
       const entityType = category === Category.DOOR ? 'DOOR' : 'OPENING';
@@ -1830,7 +1842,7 @@ export class FloorPlanViewer {
         hasAnnotation: !!entityData?.annotation,
         itemType: entityData?.annotation?.item_type,
         dimensions: entityData?.annotation?.dimensions,
-        transform: entityData?.annotation?.transform
+        transform: entityData?.annotation?.transform,
       });
     }
 
@@ -1840,36 +1852,43 @@ export class FloorPlanViewer {
       entityId: entity.identifier,
       entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
     });
-    
+
     // Log khi emit facility-created để debug - format giống RoomEntity
     if (category === Category.STAIR) {
-      console.log(`[FloorPlanViewer] [EMIT] facility-created - Stair: ${entity.identifier || entity.name}`, {
-        stairId: entity.identifier,
-        stairName: entity.name,
-        category: category,
-        element_master_id: entityData?.element_master_id,
-        dimensions: entityData?.annotation?.dimensions,
-        transform: entityData?.annotation?.transform,
-        hasAnnotation: !!entityData?.annotation,
-        itemType: entityData?.annotation?.item_type,
-        entityData: entityData
-      });
+      console.log(
+        `[FloorPlanViewer] [EMIT] facility-created - Stair: ${entity.identifier || entity.name}`,
+        {
+          stairId: entity.identifier,
+          stairName: entity.name,
+          category: category,
+          element_master_id: entityData?.element_master_id,
+          dimensions: entityData?.annotation?.dimensions,
+          transform: entityData?.annotation?.transform,
+          hasAnnotation: !!entityData?.annotation,
+          itemType: entityData?.annotation?.item_type,
+          entityData: entityData,
+        }
+      );
     } else if (category === Category.DOOR || category === Category.OPENING) {
       const entityType = category === Category.DOOR ? 'Door' : 'Opening';
       const entityIdKey = category === Category.DOOR ? 'doorId' : 'openingId';
-      const entityNameKey = category === Category.DOOR ? 'doorName' : 'openingName';
-      console.log(`[FloorPlanViewer] [EMIT] facility-created - ${entityType}: ${entity.identifier || entity.name}`, {
-        [entityIdKey]: entity.identifier,
-        [entityNameKey]: entity.name,
-        category: category,
-        element_master_id: entityData?.element_master_id,
-        dimensions: entityData?.annotation?.dimensions,
-        transform: entityData?.annotation?.transform,
-        hasAnnotation: !!entityData?.annotation,
-        itemType: entityData?.annotation?.item_type,
-        parentIdentifier: entityData?.annotation?.parentIdentifier,
-        entityData: entityData
-      });
+      const entityNameKey =
+        category === Category.DOOR ? 'doorName' : 'openingName';
+      console.log(
+        `[FloorPlanViewer] [EMIT] facility-created - ${entityType}: ${entity.identifier || entity.name}`,
+        {
+          [entityIdKey]: entity.identifier,
+          [entityNameKey]: entity.name,
+          category: category,
+          element_master_id: entityData?.element_master_id,
+          dimensions: entityData?.annotation?.dimensions,
+          transform: entityData?.annotation?.transform,
+          hasAnnotation: !!entityData?.annotation,
+          itemType: entityData?.annotation?.item_type,
+          parentIdentifier: entityData?.annotation?.parentIdentifier,
+          entityData: entityData,
+        }
+      );
     }
   }
 

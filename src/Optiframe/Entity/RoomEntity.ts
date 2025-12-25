@@ -157,6 +157,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
       if (transform) {
         this.rotation = MathUtils.getRotationFromMatrix(RoomEntity.globalCorrectionMatrix.toArray()); 
+        console.log('room rotation:', this.rotation);
         this.transform = new THREE.Matrix4().fromArray(transform);
         this.transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(transform, this.rotation));
         // const rotationY = new THREE.Matrix4();
@@ -1006,11 +1007,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
   public addWallsFromJson(items: NewFormatItem[]): void{
     console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);
-    
+    items.forEach(item => {
+      console.log('item transform:', item.annotation.transform);
+    });
     // Clear walls cũ trước khi add mới
     this.wallEntities = [];
     for(let i =0;i<items.length ;i++){
-      const wall: NewFormatItem = items[i];      
+      const wall: NewFormatItem = items[i];            
       const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
       const transform=new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform,rotation));
       const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, -1); 
@@ -1030,7 +1033,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
 
-      wallEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      // Lưu rotation gốc từ room (quan trọng để revert đúng khi save)
+      // KHÔNG tính từ transform sau mirror vì mirror sẽ làm thay đổi rotation
+      wallEntity.rotation = rotation;
       wallEntity.transform=transform;
       const {center, startPoint, endPoint}= wallEntity.calculateWallPoint();
       wallEntity.startPoint=startPoint
@@ -1044,27 +1049,26 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Add vào wallEntities list thay vì entities
       this.wallEntities.push(wallEntity);
     }
-    this.sortWallsByPolygonOrder();
+    this.wallEntities.forEach(wall => {
+      console.log('wall transform:', wall.transform.toArray());
+    });
+    // this.sortWallsByPolygonOrder();
     console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   addFittingsFromJson(items:NewFormatItem[]){
     for(let i =0;i<items.length ;i++){
       const fitting: NewFormatItem = items[i];
       
-      // Extract rotation từ transform gốc TRƯỚC KHI áp dụng room rotation
-      const originalTransform = new THREE.Matrix4().fromArray(
-        fitting.annotation.transform || []
-      );
-      const originalRotation = (Math.atan2(originalTransform.elements[8], originalTransform.elements[10]) * 180) / Math.PI;
-      
       // Apply room rotation to fitting transform
       const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
       const transform = new THREE.Matrix4().fromArray(
         MathUtils.rotateMatrix(fitting.annotation.transform, rotation)
       );
-      
+      console.log('fittingEntity transform 1:', transform.toArray());
+      console.log('fittingEntity transform 2:', fitting.annotation.transform);
       const fittingEntity = new FittingEntity();
       fittingEntity.id = fitting.element_master_id ?? 0;
+      // const item_type = fitting.annotation.item_type == "door" ? Category.DOOR: Category.OPENING;
       fittingEntity.category = Category.FITTING;
       fittingEntity.width = fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[0] : 0;
       fittingEntity.height= 80;
@@ -1073,18 +1077,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       fittingEntity.name = `${this.name}_fitting_${i}`;
       fittingEntity.identifier = `${this.identifier}_fitting_${i}`;
       
-      // Rotation = original rotation + room rotation
-      fittingEntity.rotation = originalRotation;
+      // Lưu rotation gốc từ room (quan trọng để revert đúng khi save)
+      // Transform chỉ được apply room rotation, nên khi save chỉ cần revert room rotation
+      fittingEntity.rotation = rotation;
       fittingEntity.transform = transform;
-      
-      // Lưu original rotation vào attributes để dùng khi revert
-      fittingEntity.attributes = fittingEntity.attributes || {};
-      fittingEntity.attributes.originalRotation = originalRotation;
       
       const categoryId=fitting.element_master_id ? fitting.element_master_id : 10043;
       fittingEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
       fittingEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
-      
       // Extract all properties from NewFormatItem except annotation
       const { annotation, ...attributes } = fitting;
       fittingEntity.attributes = attributes;
@@ -1097,38 +1097,30 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     for(let i =0;i<items.length ;i++){
       const window: NewFormatItem = items[i];
       
-      // Extract rotation từ transform gốc TRƯỚC KHI áp dụng room rotation
-      const originalTransform = new THREE.Matrix4().fromArray(
-        window.annotation.transform || []
-      );
-      const originalRotation = (Math.atan2(originalTransform.elements[8], originalTransform.elements[10]) * 180) / Math.PI;
-      
       // Apply room rotation to window transform
       const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
       const transform = new THREE.Matrix4().fromArray(
         MathUtils.rotateMatrix(window.annotation.transform, rotation)
       );
-      
+      console.log('windowEntity transform 1:', transform.toArray());
+      console.log('windowEntity transform 2:', window.annotation.transform);
       const windowEntity = new WindowEntity();
       windowEntity.category = Category.WINDOW;
       windowEntity.id = window.element_master_id ?? 0;
       windowEntity.width = window.annotation.dimensions ? 100*window.annotation.dimensions[0] : 200;
-      windowEntity.height= 80;
+      windowEntity.height= 10;
       windowEntity.parentIdentifier = this.identifier;
       windowEntity.parent = this;
       windowEntity.name = `${this.name}_window_${i}`;
       windowEntity.identifier = `${this.identifier}_window_${i}`;
       
-      // Rotation = original rotation + room rotation
-      windowEntity.rotation = originalRotation + rotation;
+      // Lưu rotation gốc từ room (quan trọng để revert đúng khi save)
+      // Transform chỉ được apply room rotation, nên khi save chỉ cần revert room rotation
+      windowEntity.rotation = rotation;
       windowEntity.transform = transform;
       
-      // Lưu original rotation vào attributes để dùng khi revert
-      windowEntity.attributes = windowEntity.attributes || {};
-      windowEntity.attributes.originalRotation = originalRotation;
-      
       const categoryId=window.element_master_id ? window.element_master_id : 10043;
-      windowEntity.imagePath = getLocalImageUrl(categoryId,Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
+      windowEntity.imagePath = getLocalImageUrl(categoryId,Category.WINDOW) || "/Icon/master_icon/windows/10043_window.svg";
       windowEntity.center = { x: -100*transform.elements[12], y: -100*transform.elements[14] };
       
       // Extract all properties from NewFormatItem except annotation
@@ -1142,7 +1134,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addItems(items: NewFormatItem[]){
     // Group items by type
     const itemsByType: { [key: string]: NewFormatItem[] } = {};
-    
+    console.log('items:', items);
     items.forEach(item => {
       const itemType = item.annotation?.item_type;
       if (itemType) {

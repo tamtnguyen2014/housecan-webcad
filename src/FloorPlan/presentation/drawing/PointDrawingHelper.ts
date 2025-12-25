@@ -67,7 +67,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     const pos = this.getCanvasPosition(e.evt);
     const minPoints = this.config?.minPoints || 3;
-    
+
     // Preview luôn hiển thị khi di chuyển chuột (trừ khi đã complete)
     // Với wall (minPoints=2): sẽ tự động complete khi đủ 2 điểm nên không cần preview sau đó
     // Với room/polygon (minPoints>=3): preview luôn hiển thị để user thấy polygon sẽ như thế nào
@@ -75,7 +75,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       // Wall mode: không preview nếu đã đủ điểm (vì sẽ tự động complete)
       return;
     }
-    
+
     // Room/polygon mode: luôn preview
     this.updatePreviewLine(pos);
   };
@@ -118,7 +118,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.pointShapes.push(pointCircle);
 
     const minPoints = this.config?.minPoints || 3;
-    
+
     // CHỈ tự động complete cho wall (minPoints = 2)
     // Room và các polygon khác (minPoints >= 3) vẫn cần context menu để complete
     if (minPoints === 2 && this.points.length >= minPoints) {
@@ -126,7 +126,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.completePolygon();
       return;
     }
-    
+
     // Room/polygon mode: KHÔNG tự động complete, chờ context menu
 
     // Update preview line (nếu chưa đủ điểm)
@@ -142,7 +142,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     const minPoints = this.config?.minPoints || 3;
     const previewPoints = [...this.points, currentPos];
-    
+
     // Nếu minPoints = 2 (wall mode), chỉ vẽ line từ điểm đầu đến chuột (không closed)
     // Nếu minPoints > 2 (polygon mode), vẽ polygon với closed = true
     const isLineMode = minPoints === 2;

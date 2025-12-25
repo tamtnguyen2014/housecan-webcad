@@ -105,12 +105,17 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             const object = entity as RoomEntity;
             
             // 1. REVERT TRANSFORM for Rooms
-            // Logic: The loaded transform includes a Global Rotation AND a 180-degree Y-Flip.
-            // We use revertTransformToJsonFormat with default settings (skipFlipSign = false)
-            // to remove both the Rotation and the 180-degree Flip.
-            const transformArray = object.transform 
-                ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation)
-                : new THREE.Matrix4().toArray();
+            // Logic: The loaded transform includes a Global Rotation AND a mirror transformation.
+            // Step 1: Revert mirror (makeScale(-1, 1, 1))
+            // Step 2: Revert rotation
+            let transformToRevert = object.transform ? object.transform.clone() : new THREE.Matrix4();
+            
+            // Revert mirror: RoomEntity.setEntityByItem applies makeScale(-1, 1, 1)
+            const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
+            transformToRevert.premultiply(mirrorMatrix);
+            
+            // Revert rotation
+            const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation);
             
             // Build annotation data
             const annotationData: AnnotationData = {
@@ -156,27 +161,22 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         
         case Category.WALL: {
             const object = entity as WallEntity;
-            
+            console.log('object transform:', object.transform.toArray());
             // 1. PREPARE TRANSFORM
             let transformToRevert = object.transform ? object.transform.clone() : new THREE.Matrix4();
 
             // 2. REVERT MIRROR (Crucial for Scan Data Cycle)
-            // Logic: RoomEntity.addWallsFromJson applies a Mirror (Scale -1, 1, 1).
+            // Logic: RoomEntity.addWallsFromJson applies a Mirror (Scale -1, 1, -1).
             // Current = Mirror * (Rotation * JSON)
             // To get JSON back: We must apply Inverse(Mirror) first.
             // Since Mirror * Mirror = Identity, we premultiply by Mirror again.
-            const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
+            // Note: Must use the SAME mirror matrix as in addWallsFromJson: makeScale(-1, 1, -1)
+            const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, -1);
             transformToRevert.premultiply(mirrorMatrix);
-
+            console.log('transformToRevert:', transformToRevert.toArray());
             // 3. REVERT ROTATION
-            // Logic: We pass 'true' for skipFlipSign because walls do NOT have the 
-            // Room-specific 180-degree flip, they only have the Global Rotation.
-            const transformArray = MathUtils.revertTransformToJsonFormat(
-                transformToRevert, 
-                object.rotation, 
-                true // skipFlipSign: true (Only revert rotation)
-            );
-    
+            const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation);
+            console.log('transformArray:', transformArray);
             const annotationData: AnnotationData = {
                 item_type: 'wall',
                 polygonCorners: [],
@@ -194,7 +194,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
@@ -211,7 +211,6 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         
         case Category.WINDOW: {
             const object = entity as WindowEntity;
-            const originalRotation = object.attributes?.originalRotation ?? null;
             let transformToRevert = object.transform;
     
             // Kiểm tra nếu position khác gốc tọa độ và transform x, y đang là 0,0
@@ -241,12 +240,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
             
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
-            
-            // const transformArray = object.transform 
-            //     ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true, originalRotation)
-            //     : new THREE.Matrix4().toArray();
 
             const annotationData: AnnotationData = {
                 item_type: 'window',
@@ -274,7 +269,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
@@ -288,7 +283,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 annotation: annotationData,
             };
         }
-
+        case Category.FITTING:
         case Category.OPENING:
         case Category.DOOR: {
             const object = entity as FittingEntity;
@@ -322,7 +317,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
             
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
            
             // const transformArray = object.transform 
@@ -357,7 +352,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
@@ -427,7 +422,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
             
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
             // const transformArray = object.transform 
             //     ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
@@ -459,7 +454,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes?.updated_by || null,
                 deleted_at: object.attributes?.deleted_at || null,
                 client_id: object.attributes?.client_id || 0,
-                project_room_id: object.attributes?.project_room_id || object.project_room_id || null,
+                project_room_id: object.attributes?.project_room_id || object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes?.project_drawing2ds_id || null,
                 type: object.attributes?.type || 'existing',
                 category_spec_master_id: object.attributes?.category_spec_master_id || null,
@@ -492,41 +487,11 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         case Category.FITTING: {
             const object = entity as FittingEntity;
             let transformToRevert = object.transform;
-            const originalRotation = object.attributes?.originalRotation ?? null;
-    
-            // Kiểm tra nếu position khác gốc tọa độ và transform x, y đang là 0,0
-            if (object.transform && object.center) {
-                const transformArray = object.transform.toArray();
-                const transformX = transformArray[12];
-                const transformY = transformArray[14];
-                const centerX = object.center.x;
-                const centerY = object.center.y;
-                
-                // Nếu transform x, y = 0,0 và position khác 0,0
-                if (Math.abs(transformX) < 0.001 && Math.abs(transformY) < 0.001 && 
-                    (Math.abs(centerX) > 0.001 || Math.abs(centerY) > 0.001)) {
-                    // Tạo transform mới từ position và rotation
-                    const newTransform = new THREE.Matrix4();
-                    const rotationRad = ((object.rotation || 0) * Math.PI) / 180;
-                    
-                    // Set rotation
-                    newTransform.makeRotationY(rotationRad);
-                    
-                    // Set position (convert từ cm sang m và đảo y)
-                    const position3D = new THREE.Vector3(centerX / 100, 0, -centerY / 100);
-                    newTransform.setPosition(position3D);
-                    
-                    transformToRevert = newTransform;
-                }
-            }
-            
+            console.log('fittingEntity transform 3:', transformToRevert.toArray());
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true, originalRotation)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
-            // const transformArray = object.transform 
-            //     ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
-            //     : new THREE.Matrix4().toArray();
-
+            console.log('fittingEntity transform 4:', transformArray);
             const annotationData: AnnotationData = {
                 item_type: 'fitting',
                 attributes: object.attributes,
@@ -553,7 +518,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
@@ -599,7 +564,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
             
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
             // const transformArray = object.transform 
             //     ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
@@ -631,7 +596,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
@@ -677,7 +642,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
             
             const transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation, true)
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
             // const transformArray = object.transform 
             //     ? MathUtils.revertTransformToJsonFormat(object.transform, object.rotation, true)
@@ -709,7 +674,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes.updated_by || null,
                 deleted_at: object.attributes.deleted_at || null,
                 client_id: object.attributes.client_id || 0,
-                project_room_id: object.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || null,
                 project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
