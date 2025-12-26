@@ -5,10 +5,8 @@
 
 // Export main FloorPlanViewer class
 export { FloorPlanViewer, DrawMode } from './FloorPlan/presentation/FloorPlanViewer';
+export type { CreatedRoomPayload } from './FloorPlan/presentation/FloorPlanViewer';
 export { FloorPlan } from './FloorPlan/domain/models/FloorPlan';
-
-// Export types
-export type { CreatedRoomPayload } from './FloorPlan/presentation/helpers/RoomDrawHelper';
 
 // Export EventBus for UI integration
 export { EventBus } from './FloorPlan/core/EventBus';
@@ -35,8 +33,5 @@ export * from './Optiframe/Interfaces';
 export * from './Optiframe/Properties';
 export * from './Optiframe/Properties/IRemove';
 export * from './Optiframe/Types';
-export { Category, StructureKey, DrawMode as ServiceDrawMode, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeType as ServiceShapeType, ObjectType } from './Services/DataTypes';
-export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem, RoomNameInfo } from './Services/Interfaces';
-export { ROOM_ID_MAP } from './Services/Interfaces';
-export { ServiceAPI } from './Services/API/ServiceAPI';
-export { getLocalImageUrl, getCloudImageUrl } from './Optiframe/Utils/ImageUrlMapper';
+export * from './Services';
+
