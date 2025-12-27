@@ -196,6 +196,9 @@ export class FloorPlanViewer {
     // để Ctrl + click luôn hoạt động, không phụ thuộc vào room color selection mode
     this.eventBus.on('room-ctrl-click', this.handleRoomCtrlClick);
 
+    // Setup event listener for drawing roof boundaries
+    this.eventBus.on('draw-roof-boundaries', this.handleDrawRoofBoundaries);
+
     this.addStageClickListener();
     this.setupResizeObserver();
   }
@@ -789,7 +792,7 @@ export class FloorPlanViewer {
   /**
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
-  setGridUnit(unit: number): void {}
+  setGridUnit(unit: number): void { }
 
   /**
    * Lấy đơn vị đo hiện tại (mm per cell)
@@ -1012,7 +1015,8 @@ export class FloorPlanViewer {
    */
   public enableRoomDrawing(
     mode: DrawMode = DrawMode.DRAG,
-    roomItem?: RoomItem
+    roomItem?: RoomItem,
+    options?: { isOrtho?: boolean }
   ): void {
     if (!roomItem) return;
     // Truyền roomItem trực tiếp (function sẽ tự xử lý cả roomItem và roomType)
@@ -1077,7 +1081,7 @@ export class FloorPlanViewer {
       this.dragHelper.enable(createDragRoomConfig(roomItem));
     } else if (mode === DrawMode.POINT) {
       this.dragHelper?.disable();
-      this.pointHelper.enable(createPointRoomConfig(roomItem));
+      this.pointHelper.enable(createPointRoomConfig(roomItem, options?.isOrtho));
     }
 
     this.currentRoomDrawMode = mode;
@@ -1109,6 +1113,28 @@ export class FloorPlanViewer {
 
     // Không tự động enable selection mode khi tắt vẽ phòng
     // User phải tự toggle button để bật/tắt (giống như Snap button)
+  }
+
+  /**
+   * Enable roof drawing mode
+   * Reuses room drawing logic (polygon) but with specific Roof identity
+   */
+  public enableRoofDrawing(mode: DrawMode): void {
+    // Construct a mock RoomItem for Roof
+    // Cast to any/RoomItem to bypass id: number constraint if needed
+    const roofItem = {
+      id: 'roof', // Requested by user: "id mã là roof"
+      key: 'roof',
+      name_en: 'Roof',
+      name_ja: 'Roof',
+      category: Category.ROOM, // Reuse Room category for polygon drawing logic
+      file_url: '',
+    } as unknown as RoomItem;
+
+    console.log('[ROOF] Enabling roof drawing mode:', mode, roofItem);
+
+    // Reuse enableRoomDrawing with the specific roof item
+    this.enableRoomDrawing(mode, roofItem, { isOrtho: true });
   }
 
   /**
@@ -1169,7 +1195,7 @@ export class FloorPlanViewer {
     if (!this.eventBus.getListenerCount('facility-drawn')) {
       this.eventBus.on('facility-drawn', (payload: any) => {
         console.log('[FACILITY] Event facility-drawn received:', payload);
-        
+
         // Log chi tiết cho stair
         const element = payload?.element;
         const entity = element?.entity || element?.element;
@@ -1181,7 +1207,7 @@ export class FloorPlanViewer {
             hasEntity: !!entity
           });
         }
-        
+
         this.handleFacilityDrawn(payload);
       });
     } else {
@@ -1401,7 +1427,7 @@ export class FloorPlanViewer {
     // Luôn disable cả 2 helpers trước, rồi enable helper cần dùng
     this.pointHelper?.disable();
     this.dragHelper?.disable();
-    
+
     if (mode === DrawMode.DRAG) {
       // Enable drag helper
       this.dragHelper.enable(createDragStructureConfig(structureItem));
@@ -1421,7 +1447,7 @@ export class FloorPlanViewer {
           console.log('[WALL] WallHandler context initialized before drawing');
         }
       }
-      
+
       // Sử dụng createPointWallConfig cho wall, createPointStructureConfig cho các structure khác
       if (isWall) {
         // Sử dụng structureItem để lấy properties (structureItem có thể có thickness, height, etc.)
@@ -1517,7 +1543,7 @@ export class FloorPlanViewer {
       ShapeHandler.getInstance(),
       FloorContainerHandler.getInstance(),
     ];
-    
+
     handlers.forEach((handler) => {
       handler.setEntitiesDraggable(enabled);
     });
@@ -1621,7 +1647,22 @@ export class FloorPlanViewer {
         roomId: result.roomEntity.identifier,
         mode: payload.mode,
         roomData: roomData, // Thêm roomData với format JSON (giống room-dragged)
+        isRoof: (this.selectedRoomType as any)?.id === 'roof',
       });
+
+      // [ROOF] Auto-exit drawing mode and select the new entity if it is a Roof
+      // This allows immediate modification (move/scale) as requested by user
+      if ((this.selectedRoomType as any)?.id === 'roof') {
+        console.log('[ROOF] Auto-exiting drawing mode and selecting new roof');
+        this.disableRoomDrawing();
+
+        // Trigger selection of the new roof
+        this.eventBus.emit('entity-selected', {
+          id: result.roomEntity.identifier,
+          type: 'room', // System treats it as room currently
+          category: Category.ROOM
+        });
+      }
     } else {
       console.error('[ERROR] No roomEntity was added');
     }
@@ -1809,7 +1850,7 @@ export class FloorPlanViewer {
 
     // Convert entity to JSON format (transform đã được revert trong convertEntityToJson)
     const entityData = TypeUtils.convertEntityToJson(entity);
-    
+
     // Log khi convert entity to JSON để debug
     if (category === Category.STAIR) {
       console.log('[FACILITY] STAIR converted to JSON:', {
@@ -1840,7 +1881,7 @@ export class FloorPlanViewer {
       entityId: entity.identifier,
       entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
     });
-    
+
     // Log khi emit facility-created để debug - format giống RoomEntity
     if (category === Category.STAIR) {
       console.log(`[FloorPlanViewer] [EMIT] facility-created - Stair: ${entity.identifier || entity.name}`, {
@@ -2784,6 +2825,168 @@ export class FloorPlanViewer {
 
     return mergedRoom;
   }
+
+  /**
+   * Draw roof boundary lines (blue = original polygon, red = offset polygon with overhang)
+   */
+  private handleDrawRoofBoundaries = (payload: {
+    roofId: string;
+    polygon: Array<{ x: number; y: number }>;
+    overhang: number;
+    style: string;
+  }): void => {
+    console.log('[ROOF] Drawing boundary lines:', payload);
+
+    if (!this.floorPlanGroup || !this.mainLayer) {
+      console.error('[ROOF] Cannot draw boundaries: stage/layers not ready');
+      return;
+    }
+
+    // Helper function to offset polygon - simplified stable version
+    const offsetPolygon = (
+      points: Array<{ x: number; y: number }>,
+      offset: number
+    ): Array<{ x: number; y: number }> => {
+      if (points.length < 3) return points;
+
+      const offsetPoints: Array<{ x: number; y: number }> = [];
+      const n = points.length;
+
+      for (let i = 0; i < n; i++) {
+        const prev = points[(i - 1 + n) % n];
+        const curr = points[i];
+        const next = points[(i + 1) % n];
+
+        // Calculate vectors from current point
+        const v1 = { x: curr.x - prev.x, y: curr.y - prev.y };
+        const v2 = { x: next.x - curr.x, y: next.y - curr.y };
+
+        // Normalize vectors
+        const len1 = Math.sqrt(v1.x * v1.x + v1.y * v1.y);
+        const len2 = Math.sqrt(v2.x * v2.x + v2.y * v2.y);
+
+        if (len1 === 0 || len2 === 0) {
+          offsetPoints.push({ ...curr });
+          continue;
+        }
+
+        v1.x /= len1;
+        v1.y /= len1;
+        v2.x /= len2;
+        v2.y /= len2;
+
+        // Calculate perpendicular normals (rotate 90° left for outward)
+        const n1 = { x: -v1.y, y: v1.x };
+        const n2 = { x: -v2.y, y: v2.x };
+
+        // Average the normals
+        const normal = {
+          x: (n1.x + n2.x) / 2,
+          y: (n1.y + n2.y) / 2,
+        };
+
+        // Normalize the average normal
+        const normalLen = Math.sqrt(normal.x * normal.x + normal.y * normal.y);
+        if (normalLen > 0) {
+          normal.x /= normalLen;
+          normal.y /= normalLen;
+        }
+
+        // Calculate miter length to maintain offset distance
+        // Use dot product to find angle between edges
+        const cosTheta = v1.x * v2.x + v1.y * v2.y;
+        const sinHalfTheta = Math.sqrt((1 - cosTheta) / 2);
+
+        // Limit miter length to prevent extreme values at sharp angles
+        let miterLength = offset;
+        if (sinHalfTheta > 0.1) {
+          miterLength = offset / sinHalfTheta;
+        } else {
+          // For very sharp angles, use a maximum miter length
+          miterLength = Math.min(offset / 0.1, offset * 10);
+        }
+
+        // Apply offset
+        offsetPoints.push({
+          x: curr.x + normal.x * miterLength,
+          y: curr.y + normal.y * miterLength,
+        });
+      }
+
+      return offsetPoints;
+    };
+
+    // Convert overhang: divide by 1000 to get correct scale
+    // 400mm / 1000 = 0.4 units in the polygon coordinate system
+    const overhangConverted = payload.overhang / 1000;
+
+    // Calculate offset polygon with overhang (applied outward)
+    const offsetPoly = offsetPolygon(payload.polygon, overhangConverted);
+
+    // Convert to flat arrays for Konva.Line
+    const originalPoints = payload.polygon.flatMap((p) => [p.x, p.y]);
+    // RedLine uses offset polygon (with overhang applied)
+    const offsetPoints = offsetPoly.flatMap((p) => [p.x, p.y]);
+
+    // Remove existing boundary group for this roof if any
+    const existingBoundaryGroup = this.floorPlanGroup.findOne(
+      `#roof-boundary-${payload.roofId}`
+    );
+    existingBoundaryGroup?.destroy();
+
+    console.log('[ROOF] Original polygon points:', originalPoints);
+    console.log('[ROOF] Offset polygon points:', offsetPoints);
+    console.log('[ROOF] Overhang value:', payload.overhang);
+
+    // Create a group to hold the roof boundary shape
+    const roofBoundaryGroup = new Konva.Group({
+      id: `roof-boundary-${payload.roofId}`,
+      name: 'roof-boundary-group',
+      draggable: true, // Enable dragging
+    });
+
+    // 1. Draw filled shape using RED LINE (offset polygon) as boundary
+    const filledShape = new Konva.Line({
+      points: offsetPoints, // Use offset polygon (red line boundary)
+      fill: 'rgba(255, 23, 68, 0.1)', // Light red/pink fill
+      closed: true,
+      listening: true, // Enable listening for interaction
+    });
+
+    // 2. Draw blue line (original polygon) - inner boundary
+    const blueLine = new Konva.Line({
+      points: originalPoints,
+      stroke: '#00BFFF', // Bright cyan blue
+      strokeWidth: 4 / this.scale,
+      closed: true,
+      listening: true, // Enable listening
+      opacity: 0.8,
+    });
+
+    // 3. Draw red line (offset polygon with overhang) - outer boundary
+    const redLine = new Konva.Line({
+      points: offsetPoints,
+      stroke: '#FF1744', // Bright red
+      strokeWidth: 4 / this.scale,
+      closed: true,
+      listening: true, // Enable listening
+      opacity: 0.9,
+    });
+
+    // Add all shapes to the group (order matters for z-index)
+    roofBoundaryGroup.add(filledShape); // Fill at bottom
+    roofBoundaryGroup.add(blueLine);    // Blue line in middle
+    roofBoundaryGroup.add(redLine);     // Red line on top
+
+    // Add to floor plan group
+    this.floorPlanGroup.add(roofBoundaryGroup);
+
+    // Redraw layer
+    this.mainLayer.batchDraw();
+
+    console.log('[ROOF] Boundary shape drawn successfully - Filled area with Blue (inner) and Red (outer +', payload.overhang, 'mm) boundaries');
+    console.log('[ROOF] If you cannot see the red line, try increasing overhang to 2000mm for testing');
+  };
 
   private restoreSelectedRoomsOriginalColors(excludeRoomId?: string): void {
     if (this.selectedRoomsOriginalColors.size === 0) {

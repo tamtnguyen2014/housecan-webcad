@@ -12,6 +12,7 @@ export interface PointConfig {
   minPoints?: number;
   eventName: string;
   createDataCallback: (points: Point[]) => any;
+  isOrtho?: boolean;
 }
 
 export class PointDrawingHelper extends BaseDrawingHelper {
@@ -43,12 +44,31 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.stage.on('mousedown', this.handleMouseDown);
     this.stage.on('mousemove', this.handleMouseMove);
     this.stage.on('contextmenu', this.handleContextMenu);
+    this.stage.content.addEventListener('contextmenu', this.preventDefaultMenu);
   }
 
   private removeListeners(): void {
     this.stage.off('mousedown', this.handleMouseDown);
     this.stage.off('mousemove', this.handleMouseMove);
     this.stage.off('contextmenu', this.handleContextMenu);
+    this.stage.content.removeEventListener('contextmenu', this.preventDefaultMenu);
+  }
+
+  // Helper to prevent system context menu
+  private preventDefaultMenu = (e: Event) => {
+    e.preventDefault();
+  };
+
+  private getOrthoPosition(currentPos: Point, lastPoint: Point): Point {
+    const dx = Math.abs(currentPos.x - lastPoint.x);
+    const dy = Math.abs(currentPos.y - lastPoint.y);
+
+    // Snap to the axis with the larger delta
+    if (dx > dy) {
+      return { x: currentPos.x, y: lastPoint.y };
+    } else {
+      return { x: lastPoint.x, y: currentPos.y };
+    }
   }
 
   handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>): void => {
@@ -58,16 +78,29 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     if (e.evt.button !== 0) return;
 
     this.stopEvent(e);
-    const pos = this.getCanvasPosition(e.evt);
+    let pos = this.getCanvasPosition(e.evt);
+
+    // Apply ortho constraint if enabled and there are previous points
+    if (this.config?.isOrtho && this.points.length > 0) {
+      const lastPoint = this.points[this.points.length - 1];
+      pos = this.getOrthoPosition(pos, lastPoint);
+    }
+
     this.addPoint(pos);
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (this.points.length === 0) return;
 
-    const pos = this.getCanvasPosition(e.evt);
+    let pos = this.getCanvasPosition(e.evt);
     const minPoints = this.config?.minPoints || 3;
-    
+
+    // Apply ortho constraint if enabled
+    if (this.config?.isOrtho && this.points.length > 0) {
+      const lastPoint = this.points[this.points.length - 1];
+      pos = this.getOrthoPosition(pos, lastPoint);
+    }
+
     // Preview luôn hiển thị khi di chuyển chuột (trừ khi đã complete)
     // Với wall (minPoints=2): sẽ tự động complete khi đủ 2 điểm nên không cần preview sau đó
     // Với room/polygon (minPoints>=3): preview luôn hiển thị để user thấy polygon sẽ như thế nào
@@ -75,7 +108,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       // Wall mode: không preview nếu đã đủ điểm (vì sẽ tự động complete)
       return;
     }
-    
+
     // Room/polygon mode: luôn preview
     this.updatePreviewLine(pos);
   };
@@ -118,7 +151,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.pointShapes.push(pointCircle);
 
     const minPoints = this.config?.minPoints || 3;
-    
+
     // CHỈ tự động complete cho wall (minPoints = 2)
     // Room và các polygon khác (minPoints >= 3) vẫn cần context menu để complete
     if (minPoints === 2 && this.points.length >= minPoints) {
@@ -126,7 +159,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.completePolygon();
       return;
     }
-    
+
     // Room/polygon mode: KHÔNG tự động complete, chờ context menu
 
     // Update preview line (nếu chưa đủ điểm)
@@ -142,7 +175,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     const minPoints = this.config?.minPoints || 3;
     const previewPoints = [...this.points, currentPos];
-    
+
     // Nếu minPoints = 2 (wall mode), chỉ vẽ line từ điểm đầu đến chuột (không closed)
     // Nếu minPoints > 2 (polygon mode), vẽ polygon với closed = true
     const isLineMode = minPoints === 2;

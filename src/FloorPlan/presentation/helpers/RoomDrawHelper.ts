@@ -678,11 +678,13 @@ export function createDragRoomConfig(
  * ✅ Updated: Hỗ trợ cả roomItem (flow mới) và roomType (flow cũ)
  */
 export function createPointRoomConfig(
-  roomItemOrType?: RoomItem | any
+  roomItemOrType?: RoomItem | any,
+  isOrtho?: boolean
 ): PointConfig {
   return {
     minPoints: 3,
     eventName: 'room-drawn',
+    isOrtho,
     createDataCallback: (points: Point[]) => {
       console.log('[PREVIEW POINT] points:', points);
 

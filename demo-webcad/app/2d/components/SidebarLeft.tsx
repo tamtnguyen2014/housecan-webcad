@@ -20,29 +20,36 @@ interface SidebarLeftProps {
   onDrawRoom?: (roomItem: RoomItem | null, drawMode?: DrawMode) => void;
   onDrawStructure?: (structureItem: StructureItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
-   // Add by Long
-   onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
-   // End add
+  // Add by Long
+  onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
+  // End add
+  onDrawRoof?: (mode: DrawMode | null) => void;
+  hasSelectedRoofStyle?: boolean; // Flag to show overhang input after selecting roof style
+  onOverhangChange?: (value: number) => void; // Callback when overhang value changes
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape }: SidebarLeftProps) => {
+const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
   const [roomDrawMode, setRoomDrawMode] = useState<DrawMode>(DrawMode.DRAG); // ✅ State để track draw mode
+  const [roofDrawMode, setRoofDrawMode] = useState<DrawMode>(DrawMode.DRAG);
+  const [isRoofModeActive, setIsRoofModeActive] = useState<boolean>(false);
+  const [roofOverhang, setRoofOverhang] = useState<number>(400); // Overhang value in mm
   const sidebarLeftData = sidebarData;
-   // Add by Long
-   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
+  // Add by Long
+  const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
   //console.log("SIDE DATA", sidebarLeftData)
 
-   // Thêm handler
-   const handleShapeClick = (shape: ShapeItem) => {
+  // Thêm handler
+  const handleShapeClick = (shape: ShapeItem) => {
     const shapeKey = shape.key as FloorPlanShapeType;
     const newShapeType = selectedShapeType === shapeKey ? null : shapeKey;
     setSelectedShapeType(newShapeType);
+    setIsRoofModeActive(false); // Clear roof mode
     // setSelectedRoomType(null);
     // setSelectedFurnitureType(null);
-    
+
     if (onDrawShape) {
       onDrawShape(newShapeType as FloorPlanShapeType | null);
     }
@@ -55,6 +62,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
     setSelectedRoomItem(newRoomItem);
     setSelectedFacilityItem(null); // Clear furniture selection
     setSelectedStructureItem(null); // Clear structure selection
+    setIsRoofModeActive(false); // Clear roof mode
     // Always call callback to notify parent of state change (including deselection)
     // ✅ Pass drawMode khi gọi callback
     if (onDrawRoom) {
@@ -70,7 +78,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
       onDrawRoom(selectedRoomItem, mode);
     }
   };
-  
+
   const handleFacilityClick = (facilityItem: FacilityItem) => {
     console.log('Facility clicked:', facilityItem);
     // Toggle: if already selected, deselect it
@@ -78,6 +86,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
     setSelectedFacilityItem(newFacilityItem);
     setSelectedRoomItem(null); // Clear room selection
     setSelectedStructureItem(null); // Clear structure selection
+    setIsRoofModeActive(false); // Clear roof mode
     // Call callback to notify parent
     if (onDrawFacility) {
       onDrawFacility(newFacilityItem);
@@ -91,8 +100,31 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
     setSelectedStructureItem(newStructureItem);
     setSelectedFacilityItem(null); // Clear facility selection
     setSelectedRoomItem(null); // Clear room selection
+    setIsRoofModeActive(false); // Clear roof mode
     if (onDrawStructure) {
       onDrawStructure(newStructureItem);
+    }
+  };
+
+  const handleRoofModeChange = (mode: DrawMode) => {
+    setIsRoofModeActive(true);
+    setRoofDrawMode(mode);
+
+    // Clear other selections
+    setSelectedRoomItem(null);
+    setSelectedFacilityItem(null);
+    setSelectedStructureItem(null);
+    setSelectedShapeType(null);
+
+    // Disable other drawing modes
+    if (onDrawRoom) onDrawRoom(null);
+    if (onDrawFacility) onDrawFacility(null);
+    if (onDrawStructure) onDrawStructure(null);
+    if (onDrawShape) onDrawShape(null);
+
+    // Call callback with new mode
+    if (onDrawRoof) {
+      onDrawRoof(mode);
     }
   };
 
@@ -106,6 +138,71 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
           )}
           placeholder='Search'
         />
+      </div>
+      {/* Roof Drawing Buttons */}
+      <div className='border-light-grey border-b px-2 py-2'>
+        <div className='flex items-center justify-between mb-1'>
+          <span className='text-sm font-medium pl-1'>Roof</span>
+        </div>
+        <div className='flex gap-1'>
+          <Button
+            size='sm'
+            variant={isRoofModeActive && roofDrawMode === DrawMode.DRAG ? 'default' : 'outline'}
+            className={cn(
+              'flex-1 text-xs',
+              isRoofModeActive && roofDrawMode === DrawMode.DRAG
+                ? 'bg-primary text-white'
+                : 'bg-white text-gray-700 hover:bg-gray-50'
+            )}
+            onClick={() => handleRoofModeChange(DrawMode.DRAG)}
+          >
+            Drag
+          </Button>
+          <Button
+            size='sm'
+            variant={isRoofModeActive && roofDrawMode === DrawMode.POINT ? 'default' : 'outline'}
+            className={cn(
+              'flex-1 text-xs',
+              isRoofModeActive && roofDrawMode === DrawMode.POINT
+                ? 'bg-primary text-white'
+                : 'bg-white text-gray-700 hover:bg-gray-50'
+            )}
+            onClick={() => handleRoofModeChange(DrawMode.POINT)}
+          >
+            Point
+          </Button>
+        </div>
+        {/* Overhang Input - shows only after selecting roof style */}
+        {hasSelectedRoofStyle && (
+          <div className='mt-2'>
+            <label className='text-xs text-gray-600 pl-1 block mb-1'>
+              Overhang (mm)
+            </label>
+            <div className='flex gap-2'>
+              <Input
+                type='number'
+                min={0}
+                max={1000}
+                value={roofOverhang}
+                onChange={(e) => {
+                  const value = parseInt(e.target.value) || 0;
+                  const clampedValue = Math.max(0, Math.min(1000, value));
+                  setRoofOverhang(clampedValue);
+                }}
+                className='h-8 text-sm flex-1'
+              />
+              <Button
+                size='sm'
+                onClick={() => {
+                  onOverhangChange?.(roofOverhang);
+                }}
+                className='h-8 px-3 text-xs'
+              >
+                Change
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
       <ScrollArea className='h-[calc(100vh-21.6rem)]'>
         <div className='px-1 pt-1 pb-2'>
@@ -135,8 +232,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         variant={roomDrawMode === DrawMode.DRAG ? 'default' : 'outline'}
                         className={cn(
                           'flex-1 text-xs',
-                          roomDrawMode === DrawMode.DRAG 
-                            ? 'bg-primary text-white' 
+                          roomDrawMode === DrawMode.DRAG
+                            ? 'bg-primary text-white'
                             : 'bg-white text-gray-700'
                         )}
                         onClick={() => handleDrawModeChange(DrawMode.DRAG)}
@@ -148,8 +245,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         variant={roomDrawMode === DrawMode.POINT ? 'default' : 'outline'}
                         className={cn(
                           'flex-1 text-xs',
-                          roomDrawMode === DrawMode.POINT 
-                            ? 'bg-primary text-white' 
+                          roomDrawMode === DrawMode.POINT
+                            ? 'bg-primary text-white'
                             : 'bg-white text-gray-700'
                         )}
                         onClick={() => handleDrawModeChange(DrawMode.POINT)}
@@ -164,7 +261,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                       let itemKey: string;
                       let itemName: string;
                       let itemFileUrl: string | undefined;
-                      
+
                       if (menu.category === Category.ROOM) {
                         const roomItem = item as RoomItem;
                         itemKey = roomItem.key;
@@ -186,8 +283,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         itemKey = regularItem.key;
                         itemName = regularItem.name_ja || regularItem.name_en;
                         itemFileUrl = regularItem.file_url;
-                      } 
-                      
+                      }
+
                       // Room selection: compare by key for rooms
                       const isRoomSelected = menu.category === Category.ROOM && selectedRoomItem?.id === (item as RoomItem).id;
 
@@ -196,34 +293,34 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
 
                       // Stair selection: compare by id for stairs
                       const isStairSelected = menu.category === Category.STAIR && selectedFacilityItem?.id === (item as FacilityItem).id;
-                      
+
                       // Equipment selection: compare by id for equipment
                       const isEquipmentSelected = menu.category === Category.EQUIPMENT && selectedFacilityItem?.id === (item as FacilityItem).id;
-                      
+
                       // Structure selection: compare by id for structures
                       const isStructureSelected = menu.category === Category.STRUCTURE && selectedStructureItem?.id === (item as StructureItem).id;
-                      
+
                       // Shape selection: compare by key for shapes
                       const isShapeSelected = menu.category === Category.SHAPE && selectedShapeType === (item as ShapeItem).key;
-                      
+
                       // Determine if item is selected based on category
-                      const isSelected = 
+                      const isSelected =
                         menu.category === Category.ROOM ? isRoomSelected :
-                        menu.category === Category.FITTING ? isDoorSelected :
-                        menu.category === Category.STAIR ? isStairSelected :
-                        menu.category === Category.EQUIPMENT ? isEquipmentSelected :
-                        menu.category === Category.STRUCTURE ? isStructureSelected :
-                        menu.category === Category.SHAPE ? isShapeSelected :
-                        false;
-                                        
-                      
+                          menu.category === Category.FITTING ? isDoorSelected :
+                            menu.category === Category.STAIR ? isStairSelected :
+                              menu.category === Category.EQUIPMENT ? isEquipmentSelected :
+                                menu.category === Category.STRUCTURE ? isStructureSelected :
+                                  menu.category === Category.SHAPE ? isShapeSelected :
+                                    false;
+
+
                       return (
                         <Button
                           key={`sidebar-left-${item.id}`}
                           className={cn(
                             'flex h-auto w-full border py-2 text-xs shadow-none hover:border',
-                            isSelected 
-                              ? 'border-primary bg-blue-50' 
+                            isSelected
+                              ? 'border-primary bg-blue-50'
                               : 'border-white bg-white hover:border-primary hover:bg-white'
                           )}
                           variant='default'
