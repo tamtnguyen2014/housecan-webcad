@@ -75,6 +75,8 @@ import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
+import { HipLineController } from '../roof/HipLineController';
+import { RidgeLineCalculator } from '../roof/RidgeLineCalculator';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -137,6 +139,8 @@ export class FloorPlanViewer {
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
+  private hipLineController: HipLineController;
+  private ridgeLineCalculator: RidgeLineCalculator;
   // end add
 
   constructor(container: HTMLElement) {
@@ -157,6 +161,8 @@ export class FloorPlanViewer {
     this.currentScale = 1;
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
+    this.hipLineController = new HipLineController();
+    this.ridgeLineCalculator = new RidgeLineCalculator();
 
     // Debug: Log zoom config
     // console.log('FloorPlanViewer: Zoom config loaded:', {
@@ -2973,10 +2979,61 @@ export class FloorPlanViewer {
       opacity: 0.9,
     });
 
-    // Add all shapes to the group (order matters for z-index)
-    roofBoundaryGroup.add(filledShape); // Fill at bottom
-    roofBoundaryGroup.add(blueLine);    // Blue line in middle
-    roofBoundaryGroup.add(redLine);     // Red line on top
+    // ===== THEO CHUẨN KIẾN TRÚC: VẼ RIDGE TRƯỚC, SAU ĐÓ HIP LINES =====
+
+    // 4. Calculate RIDGE LINE from ORIGINAL polygon (blue boundary)
+    console.log('[ROOF] Step 1: Calculating RIDGE LINE from original polygon');
+    const ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(payload.polygon);
+
+    if (ridgeLine) {
+      console.log(`[ROOF] Ridge line calculated: length=${ridgeLine.length.toFixed(2)} from (${ridgeLine.start.x.toFixed(2)}, ${ridgeLine.start.y.toFixed(2)}) to (${ridgeLine.end.x.toFixed(2)}, ${ridgeLine.end.y.toFixed(2)})`);
+    } else {
+      console.warn('[ROOF] Could not calculate ridge line (polygon not rectangular?)');
+    }
+
+    // 5. Calculate HIP LINES from corners of OFFSET polygon (red boundary)
+    // Hip lines stop at RIDGE or at other HIP lines
+    console.log('[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary)');
+    const hipLines = ridgeLine
+      ? this.hipLineController.calculateHipLinesWithRidge(offsetPoly, ridgeLine)
+      : this.hipLineController.calculateHipLines(offsetPoly);
+    console.log('[ROOF] Hip lines calculated:', hipLines.length, 'lines');
+
+    // ===== Z-INDEX ORDER (bottom to top) =====
+    roofBoundaryGroup.add(filledShape); // 1. Fill at bottom
+    // roofBoundaryGroup.add(blueLine);    // 2. Blue line (commented out by user)
+
+    // 3. Draw RIDGE LINE (if exists) - green solid line
+    if (ridgeLine) {
+      const ridgeLineShape = new Konva.Line({
+        points: [ridgeLine.start.x, ridgeLine.start.y, ridgeLine.end.x, ridgeLine.end.y],
+        stroke: '#00C853', // Green color for ridge
+        strokeWidth: 4 / this.scale,
+        listening: true,
+        opacity: 0.9,
+        name: 'ridge-line',
+      });
+      roofBoundaryGroup.add(ridgeLineShape);
+      console.log('[ROOF] Ridge line drawn (green solid)');
+    }
+
+    // 4. Draw HIP LINES - orange dashed lines
+    hipLines.forEach((hipLine, index) => {
+      const length = this.hipLineController.distance(hipLine.start, hipLine.end);
+      const hipLineShape = new Konva.Line({
+        points: [hipLine.start.x, hipLine.start.y, hipLine.end.x, hipLine.end.y],
+        stroke: '#FF6B00', // Orange color for hip lines
+        strokeWidth: 3 / this.scale,
+        dash: [10 / this.scale, 5 / this.scale], // Dashed line
+        listening: true,
+        opacity: 0.85,
+        name: `hip-line-${index}`,
+      });
+      roofBoundaryGroup.add(hipLineShape);
+      console.log(`[ROOF] Hip line ${index} drawn from (${hipLine.start.x.toFixed(2)}, ${hipLine.start.y.toFixed(2)}) to (${hipLine.end.x.toFixed(2)}, ${hipLine.end.y.toFixed(2)}), length: ${length.toFixed(2)}`);
+    });
+
+    roofBoundaryGroup.add(redLine); // 5. Red boundary on top
 
     // Add to floor plan group
     this.floorPlanGroup.add(roofBoundaryGroup);

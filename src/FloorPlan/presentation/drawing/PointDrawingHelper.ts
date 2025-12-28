@@ -20,13 +20,17 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   private previewShape: Konva.Line | null = null;
   private pointShapes: Konva.Circle[] = [];
   private config: PointConfig | null = null;
+  private cursorShapes: Konva.Shape[] = []; // Custom cursor shapes (crosshair)
 
   enable(config: PointConfig): void {
     this.isEnabled = true;
     this.config = config;
     this.points = [];
 
-    this.setCursor('crosshair');
+    this.points = [];
+
+    // Hide system cursor, use custom cursor
+    this.setCursor('none');
     this.setupListeners();
   }
 
@@ -36,6 +40,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.points = [];
 
     this.clearPreview();
+    this.clearCustomCursor();
     this.restoreCursor();
     this.removeListeners();
   }
@@ -90,8 +95,6 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
-    if (this.points.length === 0) return;
-
     let pos = this.getCanvasPosition(e.evt);
     const minPoints = this.config?.minPoints || 3;
 
@@ -100,6 +103,11 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       const lastPoint = this.points[this.points.length - 1];
       pos = this.getOrthoPosition(pos, lastPoint);
     }
+
+    // Always update custom cursor to snapped position
+    this.updateCustomCursor(pos);
+
+    if (this.points.length === 0) return;
 
     // Preview luôn hiển thị khi di chuyển chuột (trừ khi đã complete)
     // Với wall (minPoints=2): sẽ tự động complete khi đủ 2 điểm nên không cần preview sau đó
@@ -224,5 +232,55 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.previewShape.destroy();
       this.previewShape = null;
     }
+  }
+
+  private updateCustomCursor(pos: Point): void {
+    // Clear old cursor
+    this.clearCustomCursor();
+
+    const size = 15 / this.scale; // Size in local units
+
+    // Draw Crosshair (Plus sign)
+    const hLine = new Konva.Line({
+      points: [pos.x - size, pos.y, pos.x + size, pos.y],
+      stroke: '#000000',
+      strokeWidth: 2 / this.scale,
+      listening: false,
+    });
+
+    const vLine = new Konva.Line({
+      points: [pos.x, pos.y - size, pos.x, pos.y + size],
+      stroke: '#000000',
+      strokeWidth: 2 / this.scale,
+      listening: false,
+    });
+
+    // Add white outline for visibility
+    const hLineBg = new Konva.Line({
+      points: [pos.x - size, pos.y, pos.x + size, pos.y],
+      stroke: '#ffffff',
+      strokeWidth: 4 / this.scale,
+      listening: false,
+    });
+
+    const vLineBg = new Konva.Line({
+      points: [pos.x, pos.y - size, pos.x, pos.y + size],
+      stroke: '#ffffff',
+      strokeWidth: 4 / this.scale,
+      listening: false,
+    });
+
+    this.drawGroup.add(hLineBg);
+    this.drawGroup.add(vLineBg);
+    this.drawGroup.add(hLine);
+    this.drawGroup.add(vLine);
+
+    this.cursorShapes.push(hLineBg, vLineBg, hLine, vLine);
+    this.layer.batchDraw();
+  }
+
+  private clearCustomCursor(): void {
+    this.cursorShapes.forEach(shape => shape.destroy());
+    this.cursorShapes = [];
   }
 }
