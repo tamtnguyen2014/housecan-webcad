@@ -131,40 +131,40 @@ export class EquipmentHandler extends FacilityHandler {
   /**
    * Override setupFacilityEventHandlers để truyền EquipmentEntity cụ thể
    */
-  protected setupFacilityEventHandlers(
-    facilityGroup: Konva.Group,
-    facility: FacilityEntity
-  ): void {
-    const equipmentEntity = facility as EquipmentEntity;
+  // protected setupFacilityEventHandlers(
+  //   facilityGroup: Konva.Group,
+  //   facility: FacilityEntity
+  // ): void {
+  //   const equipmentEntity = facility as EquipmentEntity;
     
-    // Remove existing handlers to avoid duplicates
-    facilityGroup.off('click');
-    facilityGroup.off('dragstart');
-    facilityGroup.off('dragmove');
-    facilityGroup.off('dragend');
-    facilityGroup.off('contextmenu');
+  //   // Remove existing handlers to avoid duplicates
+  //   facilityGroup.off('click');
+  //   facilityGroup.off('dragstart');
+  //   facilityGroup.off('dragmove');
+  //   facilityGroup.off('dragend');
+  //   facilityGroup.off('contextmenu');
 
-    // Attach click handler to group
-    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, equipmentEntity);
-    });
+  //   // Attach click handler to group
+  //   facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+  //     this.handleClick(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, equipmentEntity);
-    });
+  //   facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragStart(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, equipmentEntity);
-    });
+  //   facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragMove(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, equipmentEntity);
-    });
+  //   facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragEnd(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleContextMenu(e, equipmentEntity);
-    });
-  }
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //     this.handleContextMenu(e, equipmentEntity);
+  //   });
+  // }
 
   // ============================================================================
   // Abstract Methods Implementation

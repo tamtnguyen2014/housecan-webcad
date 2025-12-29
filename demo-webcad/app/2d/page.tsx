@@ -1167,6 +1167,142 @@ const Page2D = () => {
       }
     };
 
+    const handleEntityDoubleClick = (payload: { 
+      entityId: string; 
+      entityData: NewFormatItem; 
+      category: Category;
+      parentEntity: NewFormatItem | null;
+    }) => {
+      console.log('Entity Double Click:', payload);      
+      // // Map category to element type
+      // let elementType: string | null = null;
+      // switch (payload.category) {
+      //   case Category.ROOM:
+      //     elementType = 'room';
+      //     setSelectedRoomId(payload.entityId);
+          
+      //     // Log thông tin chu vi khi click vào room (chỉ console.log, không hiển thị alert)
+      //     if (floorPlanRef.current) {
+      //       const roomEntities = floorPlanRef.current.getRoomEntities();
+      //       const roomEntity = roomEntities.find((re) => re.identifier === payload.entityId);
+      //       if (roomEntity) {
+      //         // Đảm bảo dữ liệu chu vi đã được tính toán
+      //         if (!roomEntity.floorPerimeter || !roomEntity.wallPerimeter) {
+      //           roomEntity.updateCalculatedData();
+      //         }
+              
+      //         // Chỉ log ra console, không hiển thị alert
+      //         // floorPerimeter và wallPerimeter giống nhau, chỉ hiển thị Perimeter
+      //         console.log('[ROOM SELECTED] Thông tin chu vi:', {
+      //           roomId: payload.entityId,
+      //           roomName: roomEntity.name,
+      //           Perimeter: roomEntity.wallPerimeter.toFixed(2) + 'm'
+      //         });
+
+      //         // Emit/log thông tin segments nếu có edgeLengths
+      //         if (roomEntity.edgeLengths && roomEntity.edgeLengths.length > 0) {
+      //           const segments = roomEntity.edgeLengths.map(edge => ({
+      //             startPoint: { x: edge.polygon1.x, y: edge.polygon1.y },
+      //             endPoint: { x: edge.polygon2.x, y: edge.polygon2.y },
+      //             length: edge.length
+      //           }));
+      //           const totalSegmentsLength = segments.reduce((sum, seg) => sum + seg.length, 0);
+                
+      //           console.log('[ROOM SELECTED] Thông tin segments:', {
+      //             roomId: payload.entityId,
+      //             roomName: roomEntity.name,
+      //             segmentsCount: segments.length,
+      //             totalSegmentsLength: totalSegmentsLength.toFixed(2) + 'm',
+      //             segments: segments.map(seg => ({
+      //               startPoint: seg.startPoint,
+      //               endPoint: seg.endPoint,
+      //               length: seg.length.toFixed(2) + 'm'
+      //             }))
+      //           });
+
+      //           // Emit event room-segments-changed để handler có thể xử lý
+      //           eventBus.emit('room-segments-changed', {
+      //             roomId: payload.entityId,
+      //             roomName: roomEntity.name,
+      //             segments: segments
+      //           });
+      //         }
+      //       }
+      //     }
+      //     break;
+      //   case Category.FITTING:
+      //   case Category.DOOR:
+      //   case Category.OPENING:
+      //     elementType = 'door';
+      //     // Hiển thị context menu khi click/select door
+      //     if (viewerRef.current) {
+      //       const stage = viewerRef.current.getStage();
+      //       if (stage) {
+      //         const element = stage.findOne(`#${payload.entityId}`);
+      //         let menuX = 0;
+      //         let menuY = 0;
+
+      //         if (element) {
+      //           const box = element.getClientRect();
+      //           menuX = box.x + box.width / 2;
+      //           menuY = box.y + box.height / 2;
+      //         } else {
+      //           // Nếu không tìm thấy element, sử dụng center của viewport
+      //           const container = document.getElementById('2d-container');
+      //           if (container) {
+      //             const rect = container.getBoundingClientRect();
+      //             menuX = rect.left + rect.width / 2;
+      //             menuY = rect.top + rect.height / 2;
+      //           }
+      //         }
+
+      //         setDoorCtxMenu({ 
+      //           visible: true, 
+      //           x: menuX, 
+      //           y: menuY, 
+      //           doorId: payload.entityId 
+      //         });
+      //       }
+      //     }
+      //     break;
+      //   case Category.WINDOW:
+      //     elementType = 'window';
+      //     break;
+      //   case Category.STAIR:
+      //     elementType = 'stair';
+      //     break;
+      //   case Category.OBJECT:
+      //     elementType = 'object';
+      //     break;
+      //   case Category.EQUIPMENT:
+      //     elementType = 'equipment';
+      //     break;
+      //   case Category.ELECTRICAL:
+      //     elementType = 'electrical';
+      //     break;
+      //   case Category.VENTILATION_EQUIPMENT:
+      //     elementType = 'ventilation_equipment';
+      //     break;
+      //   case Category.SHAPE:
+      //     elementType = 'shape';
+      //     break;
+      //   case Category.STRUCTURE:
+      //     elementType = 'structure';
+      //     break;
+      //   default:
+      //     elementType = null;
+      // }
+      
+      // setSelectedElementId(payload.entityId);
+      // setSelectedElementType(elementType);
+      
+      // // Only set selectedRoomId for room, otherwise clear it
+      // if (payload.category !== Category.ROOM) {
+      //   setSelectedRoomId(null);
+      // }
+    };
+
+
     // Listen for selection changes
     type SelectionChangedPayload = { elementId: string | null; elementType: string | null };
     const handleSelectionChanged = (payload: SelectionChangedPayload) => {
@@ -1336,7 +1472,7 @@ const Page2D = () => {
     eventBus.on('selection-changed', handleSelectionChanged);
     // Listen for unified entity-selected event (with entityData converted to JSON)
     eventBus.on('entity-selected', handleEntitySelected);
-    
+    eventBus.on('entity-double-clicked', handleEntityDoubleClick);
     // ✅ Listen for entity container detection (khi vẽ mới hoặc move facility)
     const handleEntityContainerDetected = (payload: {
       id: string;
@@ -1762,6 +1898,7 @@ const Page2D = () => {
       eventBus.off('selection-changed', handleSelectionChanged);
       // Remove listener for unified entity-selected event
       eventBus.off('entity-selected', handleEntitySelected);
+      eventBus.off('entity-double-click', handleEntityDoubleClick);
       eventBus.off('entity-container-detected', handleEntityContainerDetected);
       eventBus.off('room-context-menu', handleRoomContextMenu);
       eventBus.off('rooms-color-changed', handleRoomsColorChanged);
@@ -1967,6 +2104,7 @@ const Page2D = () => {
       ObjectHandler.getInstance().clear();
       WallHandler.getInstance().clear();
       FloorContainerHandler.getInstance().clear();
+      RoomEntity.resetGlobalCorrectionMatrix();
     } catch (error) {
       console.warn('[handleAutoLoad] Error clearing handlers:', error);
     }

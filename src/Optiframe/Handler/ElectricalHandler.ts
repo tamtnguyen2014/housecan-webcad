@@ -131,40 +131,40 @@ export class ElectricalHandler extends FacilityHandler {
   /**
    * Override setupFacilityEventHandlers để truyền ElectricalEntity cụ thể
    */
-  protected setupFacilityEventHandlers(
-    facilityGroup: Konva.Group,
-    facility: FacilityEntity
-  ): void {
-    const electricalEntity = facility as ElectricalEntity;
+  // protected setupFacilityEventHandlers(
+  //   facilityGroup: Konva.Group,
+  //   facility: FacilityEntity
+  // ): void {
+  //   const electricalEntity = facility as ElectricalEntity;
     
-    // Remove existing handlers to avoid duplicates
-    facilityGroup.off('click');
-    facilityGroup.off('dragstart');
-    facilityGroup.off('dragmove');
-    facilityGroup.off('dragend');
-    facilityGroup.off('contextmenu');
+  //   // Remove existing handlers to avoid duplicates
+  //   facilityGroup.off('click');
+  //   facilityGroup.off('dragstart');
+  //   facilityGroup.off('dragmove');
+  //   facilityGroup.off('dragend');
+  //   facilityGroup.off('contextmenu');
 
-    // Attach click handler to group
-    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, electricalEntity);
-    });
+  //   // Attach click handler to group
+  //   facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+  //     this.handleClick(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, electricalEntity);
-    });
+  //   facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragStart(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, electricalEntity);
-    });
+  //   facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragMove(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, electricalEntity);
-    });
+  //   facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragEnd(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleContextMenu(e, electricalEntity);
-    });
-  }
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //     this.handleContextMenu(e, electricalEntity);
+  //   });
+  // }
 
   // ============================================================================
   // Abstract Methods Implementation

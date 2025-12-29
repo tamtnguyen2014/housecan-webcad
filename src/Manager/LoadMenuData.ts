@@ -109,6 +109,37 @@ export class LoadMenuData {
                 break;
             case Category.SHAPE:
                 data = data as Element<ShapeItem>;
+                // Merge với default shape data để có name_ja và name_en từ key
+                if (data.items && Array.isArray(data.items)) {
+                    const shapeKeyToNameMap: { [key: string]: { name_en: string; name_ja: string } } = {
+                        'line': { name_en: 'Line', name_ja: '線' },
+                        'arrow': { name_en: 'Arrow', name_ja: '矢印' },
+                        'rect_stroke': { name_en: 'Rectangle Stroke', name_ja: '長方形（枠線）' },
+                        'rect_fill': { name_en: 'Rectangle Fill', name_ja: '長方形（塗りつぶし）' },
+                        'circle_stroke': { name_en: 'Circle Stroke', name_ja: '円（枠線）' },
+                        'circle_fill': { name_en: 'Circle Fill', name_ja: '円（塗りつぶし）' },
+                        'triangle_stroke': { name_en: 'Triangle Stroke', name_ja: '三角形（枠線）' },
+                        'triangle_fill': { name_en: 'Triangle Fill', name_ja: '三角形（塗りつぶし）' },
+                        'oval_stroke': { name_en: 'Oval Stroke', name_ja: '楕円（枠線）' },
+                        'oval_fill': { name_en: 'Oval Fill', name_ja: '楕円（塗りつぶし）' },
+                        'text': { name_en: 'Text', name_ja: 'テキスト' },
+                        'free_draw': { name_en: 'Free Draw', name_ja: '自由描画' },
+                    };
+                    
+                    data.items = data.items.map((item: ShapeItem) => {
+                        const nameMap = shapeKeyToNameMap[item.key || ''];
+                        // Nếu có key trong map và chưa có name (hoặc name là null/undefined/empty), thì map name
+                        if (nameMap && (!item.name_ja && !item.name_en)) {
+                            return {
+                                ...item,
+                                name_en: nameMap.name_en,
+                                name_ja: nameMap.name_ja,
+                            };
+                        }
+                        // Nếu đã có name thì giữ nguyên
+                        return item;
+                    });
+                }
                 break;
             case Category.STAIR:
                 data = data as Element<StairItem>;

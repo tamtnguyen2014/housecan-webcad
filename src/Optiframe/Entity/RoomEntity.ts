@@ -270,6 +270,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     }
     // Nodes sẽ được build trong drawWalls() khi render
   }
+
+  /**
+   * Reset the shared global correction matrix when switching floors or reloading data.
+   */
+  public static resetGlobalCorrectionMatrix(): void {
+    RoomEntity.globalCorrectionMatrix = null;
+  }
   // ============================================================================
   // Polygon & Geometry
   // ============================================================================
