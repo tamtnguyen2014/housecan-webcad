@@ -28,6 +28,7 @@ export class PillarEntity extends BaseEntity implements IStructure, IGroupEntity
   parent: any | null = null;
   width: number = DEFAULT_PILLAR_SIZE;
   height: number = DEFAULT_PILLAR_SIZE;
+  color: string = PILLAR_FILL_COLOR;
 
   // ============================================================================
   // Constructor & Initialization
