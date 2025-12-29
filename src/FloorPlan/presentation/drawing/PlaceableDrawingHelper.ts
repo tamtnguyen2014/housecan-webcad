@@ -167,28 +167,7 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
       payload
     );
 
-    // Log chi tiết cho stair - thêm null check
-    const isStair =
-      this.config.category === 'stair' ||
-      elementData?.type === 'stair' ||
-      (elementData?.entity && elementData.entity.category === 'stair');
-
-    if (isStair) {
-      console.log('[STAIR] [PLACEABLE] placeElement called for STAIR:', {
-        eventName: this.config.eventName,
-        position: pos,
-        rotation: newRotation,
-        elementData: elementData,
-        payload: payload,
-      });
-    }
-
     this.eventBus.emit(this.config.eventName, payload);
-
-    // Log sau khi emit để confirm
-    if (isStair) {
-      console.log('[STAIR] [PLACEABLE] Event emitted:', this.config.eventName);
-    }
   }
 
   private createPreview(): void {

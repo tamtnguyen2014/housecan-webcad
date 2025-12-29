@@ -4,7 +4,7 @@ import { FittingType } from "../../FloorPlan/types/FittingType";
 import { StairType } from "../../FloorPlan/types/StairType";
 import { RoomType } from "../../FloorPlan/types/RoomData";
 import { StructureType, FacilityType } from "../../FloorPlan/types/FacilityType";
-import { BaseEntity, RoomEntity, WallEntity, WindowEntity, FittingEntity, StairEntity, EquipmentEntity, StructureEntity } from "../Entity";
+import { BaseEntity, RoomEntity, WallEntity, WindowEntity, FittingEntity, StairEntity, EquipmentEntity, StructureEntity, PillarEntity, VentilationEquipmentEntity, ElectricalEntity } from "../Entity";
 import { NewFormatItem, AnnotationData } from "../../FloorPlan/types/Data";
 import * as THREE from 'three';
 import { ShapeData, ShapeType } from "../Types/ShapeTypes";
@@ -81,7 +81,7 @@ export function convertItemToType(item: BaseItem): EntityType {
 
 export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined {
     // Debug log to check category
-    if (!entity.category || entity.category === Category.NONE) {
+    if (!entity.category) {
         console.warn('[convertEntityToJson] Entity has no category or category is NONE:', {
             identifier: entity.identifier,
             category: entity.category,
@@ -284,7 +284,9 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             };
         }
         case Category.FITTING:
+
         case Category.OPENING:
+            
         case Category.DOOR: {
             const object = entity as FittingEntity;
 
@@ -688,7 +690,192 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 annotation: annotationData,
             };
         }      
-        
+        case Category.PILLAR: {
+            const object = entity as PillarEntity;
+            let transformToRevert = object.transform;
+            const transformArray = transformToRevert
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
+                : new THREE.Matrix4().toArray();
+            const annotationData: AnnotationData = {
+                item_type: 'pillar',
+                attributes: object.attributes,
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height
+                    ? [object.width / 100, object.height / 100, 0]
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            const result: NewFormatItem = {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+            
+            // Log converted pillar data for debugging
+            console.log(`[convertEntityToJson] [EMIT] PILLAR converted - Pillar: ${result.annotation.identifier || result.id}`, {
+                pillarId: result.annotation.identifier,
+                pillarName: result.annotation.attributes?.name || result.id,
+                id: result.id,
+                element_master_id: result.element_master_id,
+                dimensions: result.annotation.dimensions,
+                transform: result.annotation.transform,
+                itemType: result.annotation.item_type,
+                parentIdentifier: result.annotation.parentIdentifier,
+                attributes: result.annotation.attributes,
+                fullResult: result
+            });
+            
+            return result;
+        }
+        case Category.VENTILATION_EQUIPMENT: {
+            const object = entity as VentilationEquipmentEntity;
+            let transformToRevert = object.transform;
+            const transformArray = transformToRevert
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
+                : new THREE.Matrix4().toArray();
+            const annotationData: AnnotationData = {
+                item_type: 'ventilation_equipment',
+                attributes: object.attributes,
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height
+                    ? [object.width / 100, object.height / 100, 0]
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            const result: NewFormatItem = {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+            
+            // Log converted ventilation equipment data for debugging
+            console.log(`[convertEntityToJson] [EMIT] VENTILATION_EQUIPMENT converted - Equipment: ${result.annotation.identifier || result.id}`, {
+                equipmentId: result.annotation.identifier,
+                equipmentName: result.annotation.attributes?.name || result.id,
+                id: result.id,
+                element_master_id: result.element_master_id,
+                dimensions: result.annotation.dimensions,
+                transform: result.annotation.transform,
+                itemType: result.annotation.item_type,
+                parentIdentifier: result.annotation.parentIdentifier,
+                attributes: result.annotation.attributes,
+                fullResult: result
+            });
+            
+            return result;
+        }
+        case Category.ELECTRICAL: {
+            const object = entity as ElectricalEntity;
+            let transformToRevert = object.transform;
+            const transformArray = transformToRevert
+                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
+                : new THREE.Matrix4().toArray();
+            const annotationData: AnnotationData = {
+                item_type: 'electrical',
+                attributes: object.attributes,
+                polygonCorners: [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                dimensions: object.width && object.height
+                    ? [object.width / 100, object.height / 100, 0]
+                    : undefined,
+                story: 0,
+                ...(object.attributes.category && { category: object.attributes.category }),
+                ...(object.attributes.completedEdges && { completedEdges: object.attributes.completedEdges }),
+                ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
+                ...(object.attributes.curve && { curve: object.attributes.curve }),
+                ...(object.attributes.sections && { sections: object.attributes.sections }),
+            };
+
+            const result: NewFormatItem = {
+                id: object.attributes.id || object.id,
+                created_at: object.attributes.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes.created_by || null,
+                updated_by: object.attributes.updated_by || null,
+                deleted_at: object.attributes.deleted_at || null,
+                client_id: object.attributes.client_id || 0,
+                project_room_id: object.attributes.project_room_id || null,
+                project_drawing2ds_id: object.attributes.project_drawing2ds_id || null,
+                type: object.attributes.type || 'existing',
+                category_spec_master_id: object.attributes.category_spec_master_id || null,
+                element_master_id: object.attributes.element_master_id || null,
+                specs_id: object.attributes.specs_id || null,
+                room_specs_id: object.attributes.room_specs_id || null,
+                object_type: object.attributes.object_type || null,
+                project: object.attributes.project || 0,
+                location: object.attributes.location || 0,
+                spec_master_id: object.attributes.spec_master_id || null,
+                annotation: annotationData,
+            };
+            
+            // Log converted electrical data for debugging
+            console.log(`[convertEntityToJson] [EMIT] ELECTRICAL converted - Electrical: ${result.annotation.identifier || result.id}`, {
+                electricalId: result.annotation.identifier,
+                electricalName: result.annotation.attributes?.name || result.id,
+                id: result.id,
+                element_master_id: result.element_master_id,
+                dimensions: result.annotation.dimensions,
+                transform: result.annotation.transform,
+                itemType: result.annotation.item_type,
+                parentIdentifier: result.annotation.parentIdentifier,
+                attributes: result.annotation.attributes,
+                fullResult: result
+            });
+            
+            return result;
+        }
         default:
             return undefined;
     }

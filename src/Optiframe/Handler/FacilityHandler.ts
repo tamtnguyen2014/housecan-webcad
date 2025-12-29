@@ -141,7 +141,8 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facilityGroup.off('dragmove');
     facilityGroup.off('dragend');
     facilityGroup.off('contextmenu');
-
+    facilityGroup.off('dblclick');
+    
     // Attach click handler to group
     facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleClick(e, facility);

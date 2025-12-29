@@ -18,8 +18,7 @@ import {
   createPointRoomConfig,
 } from './helpers/RoomDrawHelper';
 import {
-  createDragStructureConfig,
-  createPointStructureConfig,
+  createDragPillarConfig,
   createPointWallConfig,
 } from '../../Optiframe/Utils/CreateConfig';
 // Helpers for placeable unified flow
@@ -41,6 +40,7 @@ import {
   FacilityItem,
   RoomItem,
   StructureItem,
+  StructureKey,
 } from '../../Services';
 import * as TypeUtils from '../../Optiframe/Utils/TypeUtils';
 import { RoomHandler } from '../../Optiframe/Handler/RoomHandler';
@@ -54,6 +54,7 @@ import {
   ObjectHandler,
   WallHandler,
   FacilityHandler,
+  PillarHandler,
 } from '../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -392,7 +393,10 @@ export class FloorPlanViewer {
     // Setup RoomHandler context - chỉ setup một lần khi render
     if (this.floorPlan) {
       const roomEntities = this.floorPlan.getRoomEntities();
-      console.log('[FloorPlanViewer.render] Room entities count:', roomEntities.length);
+      console.log(
+        '[FloorPlanViewer.render] Room entities count:',
+        roomEntities.length
+      );
       if (roomEntities.length > 0) {
         const roomHandler = RoomHandler.getInstance();
         roomHandler.setRenderingContext(
@@ -1380,13 +1384,6 @@ export class FloorPlanViewer {
       );
     }
 
-    // Listen for structure drawn events (only once)
-    if (!this.eventBus.getListenerCount('structure-drawn')) {
-      this.eventBus.on('structure-drawn', (payload: any) => {
-        this.handleStructureDrawn(payload.element);
-      });
-    }
-
     // Listen for wall drawn events (only once)
     if (!this.eventBus.getListenerCount('wall-drawn')) {
       this.eventBus.on('wall-drawn', (payload: any) => {
@@ -1394,45 +1391,78 @@ export class FloorPlanViewer {
       });
     }
 
+    // Listen for pillar drawn events (only once)
+    if (!this.eventBus.getListenerCount('pillar-drawn')) {
+      this.eventBus.on('pillar-drawn', (payload: any) => {
+        this.handleStructureDrawn(payload.element);
+      });
+    }
+
     // Store structure type
     this.selectedStructureType = structureType;
 
-    // Check if this is a wall type - sử dụng structureItem.id hoặc structureItem.type
+    // Check structure type - sử dụng structureItem.id hoặc structureItem.type
     const structureId =
       structureItem?.id?.toString() || structureItem?.type?.toString() || '';
     const isWall =
-      structureId === '10023' || structureId === String(Category.WALL);
+      structureId === '10023' ||
+      structureId === String(Category.WALL) ||
+      structureId === String(StructureKey.WALL);
+    const isPillar =
+      structureId === '10022' ||
+      structureId === String(Category.PILLAR) ||
+      structureId === String(StructureKey.PILLAR);
 
     // Disable the other mode first (đảm bảo chỉ 1 mode active)
     // Luôn disable cả 2 helpers trước, rồi enable helper cần dùng
     this.pointHelper?.disable();
     this.dragHelper?.disable();
 
-    if (mode === DrawMode.DRAG) {
-      // Enable drag helper
-      this.dragHelper.enable(createDragStructureConfig(structureItem));
-      console.log('[STRUCTURE] Enabled DRAG mode');
-    } else if (mode === DrawMode.POINT) {
-      // Setup WallHandler context TRƯỚC KHI enable drawing (quan trọng!)
-      // Vì createWall() sẽ được gọi từ callback và cần context để render
-      if (isWall) {
-        const wallHandler = WallHandler.getInstance();
-        if (
-          !wallHandler.isContextReady() &&
-          this.mainLayer &&
-          this.groups.furniture
-        ) {
-          wallHandler.setRenderingContext(
-            this.eventBus,
-            this.scale,
-            this.groups.furniture,
-            this.mainLayer
-          );
-          console.log('[WALL] WallHandler context initialized before drawing');
-        }
+    // Setup handler context TRƯỚC KHI enable drawing (quan trọng!)
+    if (isWall) {
+      const wallHandler = WallHandler.getInstance();
+      if (
+        !wallHandler.isContextReady() &&
+        this.mainLayer &&
+        this.groups.furniture
+      ) {
+        wallHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+        console.log('[WALL] WallHandler context initialized before drawing');
       }
+    } else if (isPillar) {
+      const pillarHandler = PillarHandler.getInstance();
+      if (
+        !pillarHandler.isContextReady() &&
+        this.mainLayer &&
+        this.groups.furniture
+      ) {
+        pillarHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.furniture,
+          this.mainLayer
+        );
+        console.log(
+          '[PILLAR] PillarHandler context initialized before drawing'
+        );
+      }
+    }
 
-      // Sử dụng createPointWallConfig cho wall, createPointStructureConfig cho các structure khác
+    if (mode === DrawMode.DRAG) {
+      if (isWall) {
+        console.warn(
+          '[WALL] DRAG mode not implemented for wall, use POINT mode'
+        );
+      } else if (isPillar) {
+        this.dragHelper.enable(createDragPillarConfig(structureItem));
+        console.log('[PILLAR] Enabled DRAG mode');
+      }
+    } else if (mode === DrawMode.POINT) {
       if (isWall) {
         // Sử dụng structureItem để lấy properties (structureItem có thể có thickness, height, etc.)
         const wallOptions = {
@@ -1443,9 +1473,10 @@ export class FloorPlanViewer {
         };
         console.log('[WALL] Enabling POINT mode for wall drawing (2 points)');
         this.pointHelper.enable(createPointWallConfig(wallOptions));
-      } else {
-        console.log('[STRUCTURE] Enabling POINT mode for structure');
-        this.pointHelper.enable(createPointStructureConfig(structureItem));
+      } else if (isPillar) {
+        console.warn(
+          '[PILLAR] POINT mode not supported for pillar, use DRAG mode'
+        );
       }
     }
 
