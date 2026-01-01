@@ -598,7 +598,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       x: this.center.x,
       y: this.center.y,
       text: labelText,
-      fontSize: 14 / this.scale,
+      fontSize: 16 / this.scale, // 12pt ~= 16px
       fontFamily: 'Arial',
       fill: '#333',
       align: 'center',
