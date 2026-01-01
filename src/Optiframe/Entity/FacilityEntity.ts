@@ -18,7 +18,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
   parentIdentifier: string = '';
-  project_room_id: number | null = null;
+  project_room_id: string | null = null;
   parent: IEntity | null = null;
   width: number = 0;
   height: number = 0;
@@ -60,7 +60,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     if (this.group && this.group.getParent()) {
       return;
     }
-    
+
     const group = createGroup({
       id: this.id,
       category: this.category,
@@ -116,7 +116,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     const x = targetGroup.x();
     const y = targetGroup.y();
     const rotation = targetGroup.rotation();
-    
+
 
     // Update center position
     this.center = { x, y };

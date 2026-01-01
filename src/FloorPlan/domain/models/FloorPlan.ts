@@ -94,12 +94,12 @@ export class FloorPlan {
             // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
             break;
           default:
-            const roomId = item.project_room_id?.toString();
-            if (roomId != undefined) {
-              if (!roomItems[roomId]) {
-                roomItems[roomId] = [];
+            const groupId = item.project_room_id?.toString();
+            if (groupId != undefined) {
+              if (!roomItems[groupId]) {
+                roomItems[groupId] = [];
               }
-              roomItems[roomId].push(item);
+              roomItems[groupId].push(item);
             } else {
               standaloneItems.push(item);
             }
@@ -108,15 +108,17 @@ export class FloorPlan {
       }
     });
 
-    Object.entries(roomItems).forEach(([roomId, items]) => {
-      const roomIdNumber = +roomId;
-      const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
+    Object.entries(roomItems).forEach(([groupId, items]) => {
+      const entity = plan.entities.items.filter((entity) => {
+        // Sử dụng == để so sánh string và number nếu cần thiết, và check null/undefined
+        const projectRoomId = entity.metaData.project_room_id;
+        return projectRoomId != null && projectRoomId == groupId;
+      });
+      const roomEntity = entity[0] as RoomEntity;
       if (roomEntity) {
         roomEntity.addItems(items);
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
-
-          // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
         });
         roomEntity.wallEntities.forEach((entity) => {
           plan.entities.add(entity);

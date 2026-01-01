@@ -10,6 +10,7 @@ import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { FloorPlanViewer } from '../../FloorPlan/presentation/FloorPlanViewer';
 import { Category } from '../../Services';
+import { RoomEntity } from '../Entity/RoomEntity';
 
 export interface IRemove {
   removeRoom(
@@ -49,7 +50,7 @@ export class RemoveService implements IRemove {
 
     // Lấy thông tin phòng trước khi xóa
     const roomEntity = floorPlan.getEntityByIdentifier(roomId) as any;
-    
+
     if (!roomEntity) {
       console.warn(`[RemoveService] Room with id ${roomId} not found`);
       return false;
@@ -58,6 +59,28 @@ export class RemoveService implements IRemove {
     // Lưu thông tin phòng để emit event sau
     const roomName = roomEntity.name;
     const roomData = convertEntityToJson(roomEntity);
+
+    // [ADD] Restore logic for merged room deletion
+    // Logic này được chuyển từ FloorPlanViewer.deleteSelectedElement sang đây để cover mọi trường hợp xóa (UI, Context Menu, API)
+    if (roomEntity.attributes?.mergedFromRooms) {
+      const originalRoomIds = roomEntity.attributes.mergedFromRooms as string[];
+
+      if (Array.isArray(originalRoomIds)) {
+        originalRoomIds.forEach(id => {
+          // Tìm room entity trong FloorPlan
+          const originalRoom = floorPlan.getEntityByIdentifier(id) as RoomEntity;
+          if (originalRoom && originalRoom.group) {
+            // Restore interactivity (selection only) - User request: don't reset opacity or draggable
+            // Chỉ cho phép select lại, giữ nguyên trạng thái "dimmed" của merged source
+            originalRoom.group.listening(true);
+
+            // Force redraw layer để cập nhật hit graph
+            originalRoom.group.getLayer()?.batchDraw();
+            console.log(`[RemoveService] Restored original room selection: ${id}`);
+          }
+        });
+      }
+    }
 
     // Xóa phòng khỏi RoomHandler (nó sẽ tự xóa khỏi FloorPlan)
     const roomHandler = RoomHandler.getInstance();
@@ -77,12 +100,12 @@ export class RemoveService implements IRemove {
 
     // Log ra console với format: item - remove room - onchange id
     console.log('item - remove room - onchange', roomId);
-    
+
     // Render lại RoomHandler
     if (roomHandler.isContextReady()) {
       roomHandler.renderAll();
     }
-    
+
     // Reload and render viewer
     if (viewer) {
       const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
@@ -138,7 +161,7 @@ export class RemoveService implements IRemove {
         }
       }
     }
-    
+
     // Window và door được quản lý bởi FittingHandler
     if (type === 'window' || type === 'door') {
       const fittingHandler = FittingHandler.getInstance();
@@ -158,7 +181,7 @@ export class RemoveService implements IRemove {
 
     if (success) {
       console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);
-      
+
       // Render lại Handler nếu đã được setup
       if (type === 'stair' || type === 'equipment' || type === 'ventilation_equipment' || type === 'electrical') {
         const stairHandler = StairHandler.getInstance();
@@ -171,7 +194,7 @@ export class RemoveService implements IRemove {
           fittingHandler.renderAll();
         }
       }
-      
+
       // Reload and render viewer
       if (viewer) {
         const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();

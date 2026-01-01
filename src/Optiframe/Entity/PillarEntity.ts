@@ -24,7 +24,7 @@ export class PillarEntity extends BaseEntity implements IStructure, IGroupEntity
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
   parentIdentifier: string = '';
-  project_room_id: number | null = null;
+  project_room_id: string | null = null;
   parent: any | null = null;
   width: number = DEFAULT_PILLAR_SIZE;
   height: number = DEFAULT_PILLAR_SIZE;

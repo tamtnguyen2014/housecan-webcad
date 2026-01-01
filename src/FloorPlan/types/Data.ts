@@ -34,7 +34,7 @@ export interface NewFormatItem {
   updated_by: number | null;
   deleted_at: string | null;
   client_id: number;
-  project_room_id: number | null;
+  project_room_id: string | null;
   project_drawing2ds_id: number | null;
   type: string;
   category_spec_master_id: number | null;
@@ -89,7 +89,7 @@ export interface MetaData {
   updated_by: number | null;
   deleted_at: string | null;
   client_id: number;
-  project_room_id: number | null;
+  project_room_id: string | null;
   project_drawing2ds_id: number | null;
   type: string;
   category_spec_master_id: number | null;

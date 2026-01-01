@@ -1567,8 +1567,13 @@ export class FloorPlanViewer {
   /**
    * Set all room groups to reduced opacity and disable dragging
    */
-  public setRoomGroupsReducedOpacity(): void {
+  /**
+   * Set all room groups opacity and dragging based on enabled state
+   * @param enabled - true to reduce opacity and disable dragging (Existing mode), false to restore
+   */
+  public setRoomGroupsReducedOpacity(enabled: boolean): void {
     const REDUCED_OPACITY = 0.3;
+    const NORMAL_OPACITY = 1;
 
     if (!this.groups.rooms) {
       console.warn('[FloorPlanViewer] Room groups not initialized');
@@ -1580,8 +1585,8 @@ export class FloorPlanViewer {
 
     roomGroups.forEach((group) => {
       if (group instanceof Konva.Group) {
-        group.opacity(REDUCED_OPACITY);
-        group.draggable(false);
+        group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
+        group.draggable(!enabled);
       }
     });
 
@@ -1878,11 +1883,11 @@ export class FloorPlanViewer {
     }
 
     // Emit event for React component
-    this.eventBus.emit('facility-created', {
-      category,
-      entityId: entity.identifier,
-      entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
-    });
+    // this.eventBus.emit('facility-created', {
+    //   category,
+    //   entityId: entity.identifier,
+    //   entityData: entityData, // Thêm entityData với format JSON (giống các event khác)
+    // });
 
     // Log khi emit facility-created để debug - format giống RoomEntity
     if (category === Category.STAIR) {
@@ -1961,6 +1966,36 @@ export class FloorPlanViewer {
 
     switch (this.selectedElementType) {
       case 'room':
+        // Check if deleting a merged room (restore original rooms)
+        const roomToDelete = currentFloorPlan.getEntityByIdentifier(
+          this.selectedElementId
+        ) as RoomEntity;
+
+        if (roomToDelete && roomToDelete.attributes?.mergedFromRooms) {
+          const originalRoomIds = roomToDelete.attributes
+            .mergedFromRooms as string[];
+          console.log(
+            '[DELETE] Deleting merged room, restoring original rooms:',
+            originalRoomIds
+          );
+
+          if (Array.isArray(originalRoomIds)) {
+            originalRoomIds.forEach((id) => {
+              const originalRoom = currentFloorPlan.getEntityByIdentifier(
+                id
+              ) as RoomEntity;
+              if (originalRoom && originalRoom.group) {
+                // Restore interactivity (selection only) - User request: don't reset opacity or draggable
+                originalRoom.group.listening(true);
+
+                // Force redraw layer
+                originalRoom.group.getLayer()?.batchDraw();
+                console.log(`[DELETE] Restored original room selection: ${id}`);
+              }
+            });
+          }
+        }
+
         success = currentFloorPlan.deleteRoom(this.selectedElementId);
         break;
       case 'door':

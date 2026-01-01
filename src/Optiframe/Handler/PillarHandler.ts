@@ -95,7 +95,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
    */
   createFromJson(rawData: any, rotation: number): PillarEntity {
     const pillarEntity = new PillarEntity();
-    
+
     // Deserialize từ rawData
     if (rawData.identifier) {
       pillarEntity.identifier = rawData.identifier;
@@ -119,9 +119,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
     if (rawData.height) {
       pillarEntity.height = rawData.height;
     }
-    if (rawData.color) {
-      pillarEntity.color = rawData.color;
-    }
+
     if (rawData.rotation !== undefined) {
       pillarEntity.rotation = rawData.rotation;
     }
@@ -129,11 +127,11 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
       pillarEntity.parentIdentifier = rawData.parentIdentifier;
     }
     if (rawData.project_room_id !== undefined) {
-      pillarEntity.project_room_id = rawData.project_room_id;
+      pillarEntity.project_room_id = rawData.project_room_id ? rawData.project_room_id.toString() : null;
     }
 
     this.addEntity(pillarEntity);
-    
+
     if (this.isContextReady()) {
       this.render(pillarEntity);
     }
@@ -169,7 +167,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
     const pillarEntity = this.createEntity();
     pillarEntity.category = Category.PILLAR;
     pillarEntity.name = item?.name_ja || item?.name_en || 'Pillar';
-    
+
     // Set properties
     pillarEntity.center = { x: centerX, y: centerY };
     pillarEntity.setSize(size);
@@ -206,7 +204,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
    */
   render(entity: PillarEntity): void {
     super.render(entity);
-    
+
     // Update entity.group reference sau khi render
     setTimeout(() => {
       const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;

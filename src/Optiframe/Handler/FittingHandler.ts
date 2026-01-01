@@ -62,7 +62,7 @@ export class FittingHandler extends FacilityHandler {
   createEntity(): FittingEntity {
     const fittingEntity = new FittingEntity();
     this.addEntity(fittingEntity);
-    this.emitDataChangedEvent(fittingEntity.id, fittingEntity);
+    this.emitDataChangedEvent(fittingEntity.id, fittingEntity, true);
     return fittingEntity;
   }
 
@@ -89,17 +89,18 @@ export class FittingHandler extends FacilityHandler {
       windowEntity.setEntityByItem(item as WindowItem);
       windowEntity.setPosition(position);
       this.addEntity(windowEntity);
+      this.emitDataChangedEvent(windowEntity.id, windowEntity, true);
       return windowEntity;
     }
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
     fittingEntity.setPosition(position);
-    fittingEntity.setRotation(newRotation || 0) ;
+    fittingEntity.setRotation(newRotation || 0);
     this.addEntity(fittingEntity);
-    this.emitDataChangedEvent(fittingEntity.id, fittingEntity);
+    this.emitDataChangedEvent(fittingEntity.id, fittingEntity, true);
     return fittingEntity;
   }
-  
+
   createFromItem(item: FittingItem | WindowItem): FittingEntity | WindowEntity {
     // Nếu là window, tạo WindowEntity
     if (item.category === Category.WINDOW) {
@@ -132,14 +133,14 @@ export class FittingHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -167,7 +168,7 @@ export class FittingHandler extends FacilityHandler {
   //   facility: FacilityEntity
   // ): void {
   //   const fittingEntity = facility as FittingEntity;
-    
+
   //   // Remove existing handlers to avoid duplicates
   //   facilityGroup.off('click');
   //   facilityGroup.off('dragstart');
@@ -212,7 +213,7 @@ export class FittingHandler extends FacilityHandler {
   ): void {
     const fittingEntity = facility as FittingEntity;
     const fittingGroup = e.target as Konva.Group;
-    
+
     if (!fittingEntity) return;
 
     // Sử dụng logic snap to wall chung
@@ -237,10 +238,10 @@ export class FittingHandler extends FacilityHandler {
     const fittingGroup = e.target as Konva.Group;
     const fittingId = fittingEntity.id;
     const fittingIdentifier = fittingEntity.identifier;
-    
+
     if (!fittingEntity) return;
 
-    this.applySnapToWallForGroup(fittingGroup,fittingIdentifier,false)
+    this.applySnapToWallForGroup(fittingGroup, fittingIdentifier, false)
 
     // // Lấy vị trí mới sau khi drag của group
     // let newGroupX = fittingGroup.x();
@@ -270,11 +271,11 @@ export class FittingHandler extends FacilityHandler {
     //         snapPoint.rotation,
     //         fittingGroup
     //       );
-          
+
     //       newGroupX = groupPos.x;
     //       newGroupY = groupPos.y;
     //       newRotation = snapPoint.rotation;
-          
+
     //       fittingGroup.position({ x: newGroupX, y: newGroupY });
     //       fittingGroup.rotation(newRotation);
     //     }
@@ -305,7 +306,9 @@ export class FittingHandler extends FacilityHandler {
     const position = fittingEntity.getPosition();
     const roomEntity = roomHandler?.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;
-
+    if(fittingEntity.isScanData){
+      fittingEntity.isScanData = false
+    }
     this.emitDataChangedEvent(fittingId, fittingEntity);
 
     this.emitMovedEvent(
@@ -332,11 +335,11 @@ export class FittingHandler extends FacilityHandler {
     const currentGroupY = fittingGroup.y();
     // Tìm rect trong group để lấy vị trí local của rect
     let rect = fittingGroup.findOne('.main_rect') as Konva.Rect;
-    
+
     if (!rect) {
       rect = fittingGroup.findOne('.opening-rect') as Konva.Rect;
     }
-    
+
     // Tính vị trí world của rect center
     let rectCenterWorldX = currentGroupX;
     let rectCenterWorldY = currentGroupY;
@@ -345,25 +348,25 @@ export class FittingHandler extends FacilityHandler {
       // Vị trí local của rect center trong group (local coordinate)
       const rectLocalX = rect.x() + rect.width() / 2;
       const rectLocalY = rect.y() + rect.height() / 2;
-      
+
       // Chuyển từ local coordinate sang world coordinate
       let groupScaleX = 0.01;
       let groupScaleY = -0.01;
-      if(!isPreview){
+      if (!isPreview) {
         groupScaleX = fittingGroup.scaleX();
         groupScaleY = fittingGroup.scaleY();
-      }  
+      }
 
       // Tính vị trí world của rect center
       // Áp dụng rotation và scale của group
       const rotationRad = (fittingGroup.rotation() * Math.PI) / 180;
       const cos = Math.cos(rotationRad);
       const sin = Math.sin(rotationRad);
-      
+
       // Rotate local position
       const rotatedX = rectLocalX * cos - rectLocalY * sin;
       const rotatedY = rectLocalX * sin + rectLocalY * cos;
-      
+
       // Apply scale và add to group position
       rectCenterWorldX = currentGroupX + rotatedX * groupScaleX;
       rectCenterWorldY = currentGroupY + rotatedY * groupScaleY;
@@ -379,39 +382,39 @@ export class FittingHandler extends FacilityHandler {
       // Tính vị trí local của rect center
       const rectLocalX = rect.x() + rect.width() / 2;
       const rectLocalY = rect.y() + rect.height() / 2;
-      
+
       // Tính lại rotation và scale
       const newRotationRad = (snapPoint.rotation * Math.PI) / 180;
       const cos = Math.cos(newRotationRad);
       const sin = Math.sin(newRotationRad);
-      
-      const rotatedX  =  - rectLocalX * cos + rectLocalY * sin;
+
+      const rotatedX = - rectLocalX * cos + rectLocalY * sin;
       const rotatedY = rectLocalX * sin + rectLocalY * cos;
-     
+
       // Rotate local position với rotation mới
       // const rotatedX = - rectLocalX * cos + rectLocalY * sin;
       // const rotatedY = rectLocalX * sin + rectLocalY * cos;
 
-      
+
       let groupScaleX = 0.01;
       let groupScaleY = -0.01;
-      if(!isPreview){
+      if (!isPreview) {
         groupScaleX = fittingGroup.scaleX();
         groupScaleY = fittingGroup.scaleY();
-      }  
-    
+      }
+
       // Điều chỉnh vị trí group để rect center nằm tại snap point
       let newGroupX = snapPoint.x - rotatedX * groupScaleX;
       let newGroupY = snapPoint.y - rotatedY * groupScaleY;
-   
-      if(isPreview){
-        newGroupX = newGroupX *100;
-        newGroupY = -newGroupY *100;
+
+      if (isPreview) {
+        newGroupX = newGroupX * 100;
+        newGroupY = -newGroupY * 100;
       }
       fittingGroup.position({ x: newGroupX, y: newGroupY });
-      if(isPreview){
+      if (isPreview) {
         fittingGroup.rotation(-snapPoint.rotation);
-      }else{
+      } else {
         fittingGroup.rotation(snapPoint.rotation);
       }
       fittingGroup.getLayer()?.batchDraw();
@@ -420,8 +423,8 @@ export class FittingHandler extends FacilityHandler {
       fittingGroup.position({ x: snapPoint.x, y: snapPoint.y });
       fittingGroup.rotation(snapPoint.rotation);
       fittingGroup.getLayer()?.batchDraw();
-    }else if(mousePosition && isPreview){
-      fittingGroup.position({ x: mousePosition.x *100, y: -mousePosition.y *100 });
+    } else if (mousePosition && isPreview) {
+      fittingGroup.position({ x: mousePosition.x * 100, y: -mousePosition.y * 100 });
       fittingGroup.rotation(0);
       fittingGroup.getLayer()?.batchDraw();
     }
@@ -433,10 +436,10 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity: FittingEntity
   ): void {
     // Tự động detect room nếu không có roomId
-    
+
     // Set position trước để tính toán snap point
     previewGroup.position(mousePosition);
-    
+
     this.applySnapToWallForGroup(
       previewGroup,
       fittingEntity.parentIdentifier || null,
@@ -444,7 +447,7 @@ export class FittingHandler extends FacilityHandler {
       mousePosition
     );
 
-  
+
   }
 
   protected findTransformerTargetNode(facilityGroup: Konva.Group): Konva.Node | null {
@@ -467,7 +470,7 @@ export class FittingHandler extends FacilityHandler {
       keepRatio: false,
       borderDash: [3, 3],
       rotateEnabled: true,
-      
+
       centeredScaling: false,
       flipEnabled: false,
       enabledAnchors: ['middle-left', 'middle-right'],
@@ -479,7 +482,7 @@ export class FittingHandler extends FacilityHandler {
         return newBox;
       },
     });
-    
+
     let initialLocalOffset = { x: 0, y: 0 };
 
     this.transformer.on('transformstart', () => {
@@ -489,7 +492,7 @@ export class FittingHandler extends FacilityHandler {
 
         const currentRotDeg = rect.rotation();
         const rad = (currentRotDeg * Math.PI) / 180;
-        const cos = Math.cos(-rad); 
+        const cos = Math.cos(-rad);
         const sin = Math.sin(-rad);
 
         const localX = dx * cos - dy * sin;
@@ -499,7 +502,7 @@ export class FittingHandler extends FacilityHandler {
 
         initialLocalOffset = {
           x: localX / safeScaleX,
-          y: localY / safeScaleX 
+          y: localY / safeScaleX
         };
       }
     });
@@ -524,16 +527,16 @@ export class FittingHandler extends FacilityHandler {
 
         image.rotation(currentRotDeg);
         image.scaleX(currentScaleX);
-        image.scaleY(currentScaleX); 
+        image.scaleY(currentScaleX);
       }
-      
+
       rect.getLayer()?.batchDraw();
     });
 
     this.transformer.on('transformend', () => {
       this.handleFittingTransformEnd(targetNode, facilityGroup, fittingEntity);
     });
-    
+
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
     if (layer) {
       layer.add(this.transformer);
@@ -550,9 +553,11 @@ export class FittingHandler extends FacilityHandler {
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity
   ): void {
-    this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
-
+    // Call handleRotate first to update entity transform (rotation)
     this.handleRotate(targetNode, facilityGroup, fittingEntity);
+
+    // Then call handleResizeEnd which emits the event (so payload has updated transform)
+    this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
 
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
     layer?.batchDraw();
@@ -568,46 +573,75 @@ export class FittingHandler extends FacilityHandler {
     if (!rect) return;
 
     const scaleX = rect.scaleX();
+    const scaleY = rect.scaleY();
     if (Math.abs(scaleX) <= 0.001) return;
 
     const fittingIdentifier = facilityGroup.id() || fittingEntity.identifier;
     const fittingId = fittingEntity.id;
     
-    const isSmallCoordSystem = rect.width() < 10;
-    const baseWidth = rect.width();
-    const finalRectWidth = baseWidth * scaleX;
+    // Find entity in data store
+    const fittingInData = this.entities.items.find((f) => f.identifier === fittingIdentifier);
 
-    if (fittingEntity) {
-      let actualWidth: number;
-      if (isSmallCoordSystem) {
-        actualWidth = finalRectWidth * 20; 
-      } else {
-        actualWidth = finalRectWidth;
-      }
-      if ('width' in fittingEntity) {
-        (fittingEntity as any).width = actualWidth;
-      }
+    const isSmallCoordSystem = rect.width() < 10;
+    
+    // Tính tỷ lệ thay đổi (lấy max để đảm bảo resize đồng đều)
+    const scaleFactor = Math.max(Math.abs(scaleX), Math.abs(scaleY));
+    
+    // Lấy dimensions gốc (trước khi resize)
+    const originalWidth = fittingEntity.width;
+    const originalHeight = fittingEntity.height;
+    
+    // In dimensions TRƯỚC khi resize
+    console.log('[FITTING RESIZE] BEFORE - dimensions:', [originalWidth / 100, originalHeight / 100, 0]);
+
+    // Tính dimensions MỚI: cả width và height đều thay đổi cùng tỷ lệ
+    let newWidth = originalWidth * scaleFactor;
+    let newHeight = originalHeight * scaleFactor;
+    
+    if (isSmallCoordSystem) {
+      newWidth = newWidth * 20;
+      newHeight = newHeight * 20;
     }
 
+    // Update BOTH fittingEntity AND fittingInData
+    fittingEntity.width = newWidth;
+    fittingEntity.height = newHeight;
+    
+    if (fittingInData) {
+      fittingInData.width = newWidth;
+      fittingInData.height = newHeight;
+    }
+
+    // In dimensions SAU khi resize
+    console.log('[FITTING RESIZE] AFTER - dimensions:', [newWidth / 100, newHeight / 100, 0]);
+    console.log('[FITTING RESIZE] Scale factor:', scaleFactor);
+
+    // Update visual rect
+    const finalRectWidth = rect.width() * scaleFactor;
+    const finalRectHeight = rect.height() * scaleFactor;
+    
     rect.width(finalRectWidth);
+    rect.height(finalRectHeight);
     rect.scaleX(1);
+    rect.scaleY(1);
 
     if (image) {
-      const newImageWidth = image.width() * scaleX;
-      const newImageHeight = image.height() * scaleX;
+      const newImageWidth = image.width() * scaleFactor;
+      const newImageHeight = image.height() * scaleFactor;
 
       image.width(newImageWidth);
       image.height(newImageHeight);
       image.offsetX(newImageWidth / 2);
       image.offsetY(newImageHeight / 2);
-      
+
       image.scaleX(1);
       image.scaleY(1);
     }
 
-    this.emitDataChangedEvent(fittingId, fittingEntity);
-    
-    this.emitResizedEvent(fittingIdentifier, fittingEntity);
+    // Use fittingInData for emit (it has updated dimensions)
+    const entityToEmit = fittingInData || fittingEntity;
+    this.emitDataChangedEvent(fittingId, entityToEmit);
+    this.emitResizedEvent(fittingIdentifier, entityToEmit);
   }
 
   private handleRotate(
@@ -616,34 +650,34 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity: FittingEntity,
   ) {
     const rect = targetNode as Konva.Rect;
-    
+
     const currentRotation = rect.rotation();
-    
+
     const transformMatrix = fittingEntity.transform;
-    
+
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
-    
+
     if (transformMatrix) {
-        transformMatrix.decompose(position, quaternion, scale);
+      transformMatrix.decompose(position, quaternion, scale);
     } else {
-        position.set(rect.x(), 0, -rect.y());
-        scale.set(1, 1, 1);
+      position.set(rect.x(), 0, -rect.y());
+      scale.set(1, 1, 1);
     }
 
     const newRotationRad = (currentRotation * Math.PI) / 180;
-    
+
     const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0), 
-      newRotationRad 
+      new THREE.Vector3(0, 1, 0),
+      newRotationRad
     );
 
     const newTransform = new THREE.Matrix4();
     newTransform.compose(position, newQuaternion, scale);
-    
+
     fittingEntity.transform.copy(newTransform);
-    
+
   }
 
   protected shouldKeepRatio(): boolean {
@@ -658,6 +692,9 @@ export class FittingHandler extends FacilityHandler {
     e: Konva.KonvaEventObject<PointerEvent>,
     facility: FacilityEntity
   ): void {
+    if (e.evt.button !== 2) {
+      return;
+    }
     const entity = facility as FittingEntity | WindowEntity;
     e.evt.preventDefault();
     e.cancelBubble = true;
@@ -673,7 +710,7 @@ export class FittingHandler extends FacilityHandler {
 
     const entityData = convertEntityToJson(entity);
     const roomEntity = this.getParentEntity(entity);
-    
+
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
       this.eventBus?.emit('window-context-menu', {
@@ -729,7 +766,7 @@ export class FittingHandler extends FacilityHandler {
     const entity = facility as FittingEntity | WindowEntity;
     const entityData = convertEntityToJson(entity);
     const roomEntity = this.getParentEntity(entity);
-    
+
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
       this.eventBus?.emit('window-moved', {
@@ -767,7 +804,7 @@ export class FittingHandler extends FacilityHandler {
     const entityData = convertEntityToJson(entity);
     const width = (entity as any).width || 200;
     const roomEntity = this.getParentEntity(entity);
-    
+
     // Nếu là WindowEntity, emit window events
     if (entity.category === Category.WINDOW) {
       this.eventBus?.emit('window-resized', {

@@ -19,7 +19,7 @@ interface HeaderProps {
 
 const Header = ({ onFloorChange }: HeaderProps) => {
   const searchParams = useSearchParams();
-  
+
   // Convert FloorType từ URL sang format '1F', '2F', '3F'
   const floorTypeFromUrl = searchParams.get('floorType') as FloorType | null;
   const getFloorValueFromType = (floorType: FloorType | null): string => {
@@ -32,13 +32,13 @@ const Header = ({ onFloorChange }: HeaderProps) => {
     };
     return map[floorType] || '1F';
   };
-  
+
   const [form, setForm] = useState({
     gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
     floor: getFloorValueFromType(floorTypeFromUrl),
   });
-  
+
   // Sync floor với URL khi URL thay đổi (chỉ sync khi URL thay đổi từ bên ngoài, không phải từ user action)
   useEffect(() => {
     const currentFloorFromUrl = getFloorValueFromType(floorTypeFromUrl);
@@ -52,6 +52,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams.toString(), floorTypeFromUrl]);
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
+  const [isExistingMode, setIsExistingMode] = useState(false); // Existing mode default OFF
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
   const eventBus = EventBus.getInstance();
@@ -60,10 +61,10 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const normalizeGridSize = (value: string): number => {
     const numValue = parseInt(value) || 0;
     if (numValue <= 0) return 0;
-    
+
     // Làm tròn về bội của 5mm gần nhất
     const roundedValue = Math.round(numValue / 5) * 5;
-    
+
     // Giới hạn trong range 900-1200mm
     const minModule = ViewerConfig.GRID.MIN_MODULE; // 900
     const maxModule = ViewerConfig.GRID.MAX_MODULE; // 1200
@@ -83,7 +84,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const applyGridSize = (value: string) => {
     const normalizedValue = normalizeGridSize(value);
     const defaultSnapSize = '1/2';
-    
+
     if (normalizedValue > 0) {
       setForm((prevForm) => {
         return {
@@ -102,7 +103,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
       // SnapManager will calculate: snapIncrement = gridModule * snapFraction
       eventBus.emit('snap-value-changed', value);
       console.log('Snap value changed to:', value);
-      
+
       return { ...prevForm, snapSize: value };
     });
   };
@@ -111,6 +112,14 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const toggleSnap = () => {
     const newSnapState = !isSnapActive;
     setIsSnapActive(newSnapState);
+  };
+
+  // Toggle Existing mode
+  const toggleExistingMode = () => {
+    const newMode = !isExistingMode;
+    setIsExistingMode(newMode);
+    console.log('[Header] Toggling Existing mode:', newMode);
+    eventBus.emit('existing-mode-toggled', { enabled: newMode });
   };
 
   // Toggle chế độ con trỏ chuột (bình thường <-> selection mode)
@@ -203,15 +212,15 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 )}
                 title={isNormalCursorMode ? 'Chế độ con trỏ chuột bình thường (ON)' : 'Chế độ vẽ phòng (OFF)'}
               >
-                <svg 
-                  width="16" 
-                  height="16" 
-                  viewBox="0 0 16 16" 
-                  fill="none" 
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                 >
-                  <path 
-                    d="M8 4L4 8H7V12H9V8H12L8 4Z" 
+                  <path
+                    d="M8 4L4 8H7V12H9V8H12L8 4Z"
                     fill="currentColor"
                   />
                 </svg>
@@ -275,29 +284,43 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 <span className='font-semibold'>Snap {isSnapActive ? 'ON' : 'OFF'}</span>
               </button>
             </div>
+            {/* Existing Button */}
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={toggleExistingMode}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
+                  isExistingMode
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm'
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+              >
+                <span className='font-semibold'>Existing {isExistingMode ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
             {/* menu edit */}
-             <div className='flex h-full items-center border-r px-3.5'>
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
-                  <span className='ml-2'>Edit</span>
-                </div>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className='w-56' align='start'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem>Lock</DropdownMenuItem>
-                  <DropdownMenuItem>Unlock</DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      console.log('[Header] Merge Rooms clicked');
-                      eventBus.emit('merge-selected-rooms-requested');
-                    }}
-                  >
-                    Merge Rooms
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
+                    <span className='ml-2'>Edit</span>
+                  </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className='w-56' align='start'>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem>Lock</DropdownMenuItem>
+                    <DropdownMenuItem>Unlock</DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        console.log('[Header] Merge Rooms clicked');
+                        eventBus.emit('merge-selected-rooms-requested');
+                      }}
+                    >
+                      Merge Rooms
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <div className='flex h-full items-center'>
