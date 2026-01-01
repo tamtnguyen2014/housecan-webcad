@@ -716,11 +716,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         Math.pow(wall.endPoint.x - wall.startPoint.x, 2) +
         Math.pow(wall.endPoint.y - wall.startPoint.y, 2)
       );
-      const angle = (-Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
+      // [FIX 1] Remove negative sign
+      const angle = (Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
 
       wall.center = { x: centerX, y: centerY };
       wall.length = length;
-      wall.rotation = angle;
+      // [FIX 2] Do NOT update wall.rotation
+      // wall.rotation = angle; 
 
       // Update transform
       const wallTransform = new THREE.Matrix4();
