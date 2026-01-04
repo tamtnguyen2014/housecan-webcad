@@ -771,33 +771,9 @@ const Page3D = () => {
             // HIP Logic with Skeleton Points Triangulation
             console.log('[3D] Rebuilding Hip/Gable roof with calculated heights...');
 
-            // 0. Base Walls (Specific for Hip)
-            for (let i = 0; i < roofPolygon.length; i++) {
-                const p1 = roofPolygon[i];
-                const p2 = roofPolygon[(i + 1) % roofPolygon.length];
-                const dx = p2.x - p1.x;
-                const dy = p2.y - p1.y;
-                const len = Math.sqrt(dx * dx + dy * dy);
-                const angle = Math.atan2(dy, dx);
 
-                const shape = new THREE.Shape();
-                shape.moveTo(0, 0);
-                shape.lineTo(len, 0);
-                shape.lineTo(len, riseHeight);
-                shape.lineTo(0, riseHeight);
-                shape.closePath();
 
-                const geometry = new THREE.ExtrudeGeometry(shape, {
-                    depth: thickness,
-                    bevelEnabled: false
-                });
-                geometry.translate(0, 0, -thickness / 2);
-                const mesh = new THREE.Mesh(geometry, baseMaterial);
-                mesh.position.set(p1.x, 0, -p1.y);
-                mesh.rotation.y = angle;
-                roofGroup.add(mesh);
-            }
-
+            const EPSILON = 0.01;
             // Helper to calc dist to contour
             const getDistToContour = (p: { x: number, y: number }) => {
                 let minD = Infinity;
@@ -809,6 +785,95 @@ const Page3D = () => {
                 }
                 return minD;
             };
+
+            // 0. Base Walls (Seamless Extruded Shape)
+            const getOffsetPolygon = (poly: { x: number, y: number }[], t: number) => {
+                const offsetLines = [];
+                for (let i = 0; i < poly.length; i++) {
+                    const p1 = poly[i];
+                    const p2 = poly[(i + 1) % poly.length];
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const len = Math.sqrt(dx * dx + dy * dy);
+                    if (len < 1e-6) continue;
+                    const nx = -dy / len;
+                    const ny = dx / len;
+                    const ox = t * nx;
+                    const oy = t * ny;
+                    offsetLines.push({ A: nx, B: ny, C: nx * (p1.x + ox) + ny * (p1.y + oy) });
+                }
+                const newPoly = [];
+                for (let i = 0; i < offsetLines.length; i++) {
+                    const l1 = offsetLines[i];
+                    const l2 = offsetLines[(i + 1) % offsetLines.length];
+                    const det = l1.A * l2.B - l2.A * l1.B;
+                    if (Math.abs(det) < 1e-6) { newPoly.push(poly[(i + 1) % poly.length]); continue; }
+                    newPoly.push({ x: (l2.B * l1.C - l1.B * l2.C) / det, y: (l1.A * l2.C - l2.A * l1.C) / det });
+                }
+                return newPoly;
+            };
+
+            const getPolygonArea = (poly: { x: number, y: number }[]) => {
+                let area = 0;
+                for (let i = 0; i < poly.length; i++) {
+                    const j = (i + 1) % poly.length;
+                    area += poly[i].x * poly[j].y;
+                    area -= poly[i].y * poly[j].x;
+                }
+                return Math.abs(area / 2);
+            };
+
+            // Determine correct inward offset
+            const polyArea = getPolygonArea(roofPolygon);
+            const pOff1 = getOffsetPolygon(roofPolygon, thickness);
+            const pOff2 = getOffsetPolygon(roofPolygon, -thickness);
+            const innerPoly = getPolygonArea(pOff1) < polyArea ? pOff1 : pOff2;
+
+            const wallShape = new THREE.Shape();
+            roofPolygon.forEach((p, i) => {
+                if (i === 0) wallShape.moveTo(p.x, -p.y);
+                else wallShape.lineTo(p.x, -p.y);
+            });
+            wallShape.closePath();
+
+            const innerPath = new THREE.Path();
+            innerPoly.forEach((p, i) => {
+                if (i === 0) innerPath.moveTo(p.x, -p.y);
+                else innerPath.lineTo(p.x, -p.y);
+            });
+            innerPath.closePath();
+            wallShape.holes.push(innerPath);
+
+            const wallGeom = new THREE.ExtrudeGeometry(wallShape, {
+                depth: riseHeight,
+                bevelEnabled: false
+            });
+            const wallMesh = new THREE.Mesh(wallGeom, baseMaterial);
+            wallMesh.rotation.x = Math.PI / 2; // Maps Shape XY to World XZ
+            wallMesh.position.y = 0; // Geometry handles height (0 to rise)
+            // If Extrude +Z. Rot X 90 -> -Y_world.
+            // We want Top of wall at riseHeight. Bottom at 0.
+            // If we position at Y=riseHeight, and extrude direction is -Y...
+            // Standard Extrude +Z.
+            // We need geometry to go from Y=0 to Y=riseHeight.
+            // Let's reposition geometry.
+            wallMesh.geometry.translate(0, 0, -riseHeight); // Now Z is -riseHeight to 0
+            wallMesh.geometry.rotateX(Math.PI / 2); // Now Y is 0 to riseHeight
+            // Reset mesh rotation
+            wallMesh.rotation.set(0, 0, 0);
+            // Shape (x, -y). -y maps to -Z? 
+            // Original: Shape X -> World X. Shape Y (-p.y) -> World Z?
+            // Rotate -90 X:
+            // Y_geom (Shape Y) -> Z_world.
+            // Z_geom (Extrude) -> Y_world.
+            // Shape Y is -p.y. We want this to be -Z_world (so p.y matches +Z_world? No, +Z is down in 2D?).
+            // 3D: Z is -p.y.
+            // So ShapeY (-p.y) -> Z_world. Correct.
+            // Z_geom (Extrude) -> +Y_world. (0 to rise). Correct.
+
+            roofGroup.add(wallMesh);
+
+
 
             const points3D: { x: number, y: number, z: number }[] = [];
 
@@ -840,8 +905,8 @@ const Page3D = () => {
 
             // Deduplicate and filter boundary points
             rawPoints.forEach(p => {
-                const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < 10 && Math.abs(pt.y - p.y) < 10);
-                const onBoundary = getDistToContour(p) < 10;
+                const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
+                const onBoundary = getDistToContour(p) < EPSILON;
                 if (!exists && !onBoundary) {
                     processedInternal.push({ x: p.x, y: p.y, z: 0 });
                 }
@@ -858,7 +923,7 @@ const Page3D = () => {
             processedInternal.forEach(p => {
                 const d = getDistToContour(p);
                 // Ratio of distance to max distance determines height relative to peak
-                const ratio = maxDist > 1 ? (d / maxDist) : 0;
+                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
 
                 // Z = EaveHeight + Ratio * RoofHeight
                 // This ensures:
@@ -870,46 +935,133 @@ const Page3D = () => {
                 points3D.push({ x: p.x, y: -p.y, z: p.z });
             });
 
-            // 4. Triangulate
-            const contourForTri = roofPolygon.map((p: any) => ({ x: p.x, y: -p.y }));
-            const triangles = triangulatePoints(points3D, contourForTri);
+            // 4. Mesh Generation (Skeleton-based Topology)
+            const cornerToInternal: (THREE.Vector3 | null)[] = new Array(roofPolygon.length).fill(null);
 
-            // 5. Create Mesh Panels
-            triangles.forEach(tri => {
-                const p0 = points3D[tri[0]];
-                const p1 = points3D[tri[1]];
-                const p2 = points3D[tri[2]];
-                const v0 = new THREE.Vector3(p0.x, p0.z, p0.y);
-                const v1 = new THREE.Vector3(p1.x, p1.z, p1.y);
-                const v2 = new THREE.Vector3(p2.x, p2.z, p2.y);
+            const getZ = (p: { x: number, y: number }) => {
+                const d = getDistToContour(p);
+                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                return riseHeight + ratio * runHeight;
+            };
 
-                const va = new THREE.Vector3().subVectors(v1, v0);
-                const vb = new THREE.Vector3().subVectors(v2, v0);
-                const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
-                if (normal.y < 0) normal.negate();
+            if (hipLines) {
+                hipLines.forEach((l: any) => {
+                    for (let i = 0; i < roofPolygon.length; i++) {
+                        const cp = roofPolygon[i];
+                        const d = Math.sqrt((cp.x - l.start.x) ** 2 + (cp.y - l.start.y) ** 2);
+                        if (d < EPSILON) {
+                            const z = getZ(l.end);
+                            cornerToInternal[i] = new THREE.Vector3(l.end.x, z, -l.end.y);
+                            break;
+                        }
+                    }
+                });
+            }
 
-                const v0_top = v0.clone().add(normal.clone().multiplyScalar(thickness));
-                const v1_top = v1.clone().add(normal.clone().multiplyScalar(thickness));
-                const v2_top = v2.clone().add(normal.clone().multiplyScalar(thickness));
+            const createPanel = (verts: THREE.Vector3[]) => {
+                if (verts.length < 3) return;
+
+                const v0 = verts[0];
+                const v1 = verts[1];
+                const v2 = verts[2];
+
+                // Vertical Extrusion Strategy for Watertight Joints
+                // We offset vertices strictly along Y axis (up) to ensure shared edges match perfectly between panels
+                // Estimating vertical thickness based on typical slope (approx 1.2 correction)
+                const verticalOffset = thickness * 1.2;
+                const topVerts = verts.map(v => new THREE.Vector3(v.x, v.y + verticalOffset, v.z));
 
                 const pos: number[] = [];
-                pos.push(v0_top.x, v0_top.y, v0_top.z, v1_top.x, v1_top.y, v1_top.z, v2_top.x, v2_top.y, v2_top.z);
-                pos.push(v0.x, v0.y, v0.z, v2.x, v2.y, v2.z, v1.x, v1.y, v1.z);
 
-                const addQuad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
-                    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-                    pos.push(c.x, c.y, c.z, d.x, d.y, d.z, a.x, a.y, a.z);
+                // Helper
+                const pushTri = (vArr: THREE.Vector3[], i1: number, i2: number, i3: number) => {
+                    pos.push(vArr[i1].x, vArr[i1].y, vArr[i1].z);
+                    pos.push(vArr[i2].x, vArr[i2].y, vArr[i2].z);
+                    pos.push(vArr[i3].x, vArr[i3].y, vArr[i3].z);
                 };
-                addQuad(v0, v1, v1_top, v0_top);
-                addQuad(v1, v2, v2_top, v1_top);
-                addQuad(v2, v0, v0_top, v2_top);
+
+                // Top & Bottom Faces (Fan Triangulation)
+                for (let i = 1; i < verts.length - 1; i++) {
+                    // Top (CCW)
+                    pushTri(topVerts, 0, i, i + 1);
+                    // Bottom (CW)
+                    pushTri(verts, 0, i + 1, i);
+                }
+
+                // Side Walls (Extrude perimeter)
+                for (let i = 0; i < verts.length; i++) {
+                    const next = (i + 1) % verts.length;
+                    const vc = verts[i];
+                    const vn = verts[next];
+                    const tc = topVerts[i];
+                    const tn = topVerts[next];
+
+                    // Quad: vc, vn, tn, tc
+                    pushTri([vc, vn, tn, tc], 0, 1, 2); // vc, vn, tn
+                    pushTri([vc, vn, tn, tc], 0, 2, 3); // vc, tn, tc
+                }
 
                 const geom = new THREE.BufferGeometry();
                 geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
                 geom.computeVertexNormals();
                 const m = new THREE.Mesh(geom, topMaterial);
                 roofGroup.add(m);
-            });
+            };
+
+            for (let i = 0; i < roofPolygon.length; i++) {
+                const p1_2d = roofPolygon[i];
+                const p2_2d = roofPolygon[(i + 1) % roofPolygon.length];
+                const v1_int = cornerToInternal[i];
+                const v2_int = cornerToInternal[(i + 1) % roofPolygon.length];
+
+                if (v1_int && v2_int) {
+                    const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
+                    const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
+
+                    if (v1_int.distanceTo(v2_int) < EPSILON) {
+                        createPanel([p1, p2, v1_int]);
+                    } else {
+                        // Create a single Quad panel instead of splitting
+                        createPanel([p1, p2, v2_int, v1_int]);
+                    }
+                }
+            }
+
+            // --- VISUALIZATION: Draw Ridge and Hip Lines ---
+            const ridgeMaterial = new THREE.LineBasicMaterial({ color: 0xFF0000, linewidth: 2 });
+            const hipMaterial = new THREE.LineBasicMaterial({ color: 0xFF5722, linewidth: 2 });
+
+            const getPoint3D = (p2d: { x: number, y: number }) => {
+                const d = getDistToContour(p2d);
+                let z = riseHeight;
+                // If internal point (distance > epsilon), calculate height
+                if (d > EPSILON && maxDist > EPSILON) {
+                    z = riseHeight + (d / maxDist) * runHeight;
+                }
+                return new THREE.Vector3(p2d.x, z, -p2d.y);
+            };
+
+            if (ridgeLine && ridgeLine.start && ridgeLine.end) {
+                const p1 = getPoint3D(ridgeLine.start);
+                const p2 = getPoint3D(ridgeLine.end);
+                const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+                const line = new THREE.Line(geom, ridgeMaterial);
+                line.position.y += 0.05; // Lift to avoid z-fighting
+                roofGroup.add(line);
+            }
+
+            if (hipLines) {
+                hipLines.forEach((l: any) => {
+                    if (l.start && l.end) {
+                        const p1 = getPoint3D(l.start);
+                        const p2 = getPoint3D(l.end);
+                        const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+                        const line = new THREE.Line(geom, hipMaterial);
+                        line.position.y += 0.05;
+                        roofGroup.add(line);
+                    }
+                });
+            }
         }
     };
 
