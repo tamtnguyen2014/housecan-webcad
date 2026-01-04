@@ -691,38 +691,90 @@ const Page3D = () => {
                 return heightRatio * runHeight;
             };
 
-            // Merged Walls (Base + Slope)
+            // Seamless Shed Walls
+            const getOffsetPolygonShed = (poly: { x: number, y: number }[], t: number) => {
+                const offsetLines = [];
+                for (let i = 0; i < poly.length; i++) {
+                    const p1 = poly[i];
+                    const p2 = poly[(i + 1) % poly.length];
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const len = Math.sqrt(dx * dx + dy * dy);
+                    if (len < 1e-6) continue;
+                    const nx = -dy / len;
+                    const ny = dx / len;
+                    const ox = t * nx;
+                    const oy = t * ny;
+                    offsetLines.push({ A: nx, B: ny, C: nx * (p1.x + ox) + ny * (p1.y + oy) });
+                }
+                const newPoly = [];
+                for (let i = 0; i < offsetLines.length; i++) {
+                    const l1 = offsetLines[i];
+                    const l2 = offsetLines[(i + 1) % offsetLines.length];
+                    const det = l1.A * l2.B - l2.A * l1.B;
+                    if (Math.abs(det) < 1e-6) { newPoly.push(poly[(i + 1) % poly.length]); continue; }
+                    newPoly.push({ x: (l2.B * l1.C - l1.B * l2.C) / det, y: (l1.A * l2.C - l2.A * l1.C) / det });
+                }
+                return newPoly;
+            };
+
+            const getPolygonAreaShed = (poly: { x: number, y: number }[]) => {
+                let area = 0;
+                for (let i = 0; i < poly.length; i++) {
+                    const j = (i + 1) % poly.length;
+                    area += poly[i].x * poly[j].y;
+                    area -= poly[i].y * poly[j].x;
+                }
+                return Math.abs(area / 2);
+            };
+
+            const polyAreaShed = getPolygonAreaShed(roofPolygon);
+            const pOff1Shed = getOffsetPolygonShed(roofPolygon, thickness);
+            const pOff2Shed = getOffsetPolygonShed(roofPolygon, -thickness);
+            const innerPolyShed = getPolygonAreaShed(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
+
+            const shedWallPos: number[] = [];
+            const pushShedQuad = (v1: any, v2: any, v3: any, v4: any) => {
+                shedWallPos.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
+                shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
+            };
+
             for (let i = 0; i < roofPolygon.length; i++) {
-                const p1 = roofPolygon[i];
-                const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+                const curr = roofPolygon[i];
+                const next = roofPolygon[(i + 1) % roofPolygon.length];
+                const currIn = innerPolyShed[i];
+                const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
 
-                const h1 = getSlopeHeight(p1.x, p1.y) + riseHeight;
-                const h2 = getSlopeHeight(p2.x, p2.y) + riseHeight;
+                const h_out_c = getSlopeHeight(curr.x, curr.y) + riseHeight;
+                const h_out_n = getSlopeHeight(next.x, next.y) + riseHeight;
+                const h_in_c = getSlopeHeight(currIn.x, currIn.y) + riseHeight;
+                const h_in_n = getSlopeHeight(nextIn.x, nextIn.y) + riseHeight;
 
-                const dx = p2.x - p1.x;
-                const dy = p2.y - p1.y;
-                const len = Math.sqrt(dx * dx + dy * dy);
-                const angle = Math.atan2(dy, dx);
+                const v_out_c_bot = { x: curr.x, y: 0, z: -curr.y };
+                const v_out_n_bot = { x: next.x, y: 0, z: -next.y };
+                const v_out_c_top = { x: curr.x, y: h_out_c, z: -curr.y };
+                const v_out_n_top = { x: next.x, y: h_out_n, z: -next.y };
 
-                const shape = new THREE.Shape();
-                shape.moveTo(0, 0);
-                shape.lineTo(len, 0);
-                shape.lineTo(len, h2);
-                shape.lineTo(0, h1);
-                shape.closePath();
+                const v_in_c_bot = { x: currIn.x, y: 0, z: -currIn.y };
+                const v_in_n_bot = { x: nextIn.x, y: 0, z: -nextIn.y };
+                const v_in_c_top = { x: currIn.x, y: h_in_c, z: -currIn.y };
+                const v_in_n_top = { x: nextIn.x, y: h_in_n, z: -nextIn.y };
 
-                const geometry = new THREE.ExtrudeGeometry(shape, {
-                    depth: thickness,
-                    bevelEnabled: false
-                });
-
-                geometry.translate(0, 0, -thickness / 2);
-
-                const mesh = new THREE.Mesh(geometry, baseMaterial);
-                mesh.position.set(p1.x, 0, -p1.y);
-                mesh.rotation.y = angle;
-                roofGroup.add(mesh);
+                // Outer Face (CCW)
+                pushShedQuad(v_out_c_bot, v_out_n_bot, v_out_n_top, v_out_c_top);
+                // Inner Face (CCW on inner points -> Inward Normal)
+                pushShedQuad(v_in_n_bot, v_in_c_bot, v_in_c_top, v_in_n_top);
+                // Top Rim (Up)
+                pushShedQuad(v_out_c_top, v_out_n_top, v_in_n_top, v_in_c_top);
+                // Bottom Rim (Down)
+                pushShedQuad(v_out_n_bot, v_out_c_bot, v_in_c_bot, v_in_n_bot);
             }
+
+            const shedWallGeom = new THREE.BufferGeometry();
+            shedWallGeom.setAttribute('position', new THREE.Float32BufferAttribute(shedWallPos, 3));
+            shedWallGeom.computeVertexNormals();
+            const shedWallMesh = new THREE.Mesh(shedWallGeom, baseMaterial);
+            roofGroup.add(shedWallMesh);
 
             // Top Slab
             const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
