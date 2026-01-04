@@ -26,9 +26,11 @@ interface SidebarLeftProps {
   onDrawRoof?: (mode: DrawMode | null) => void;
   hasSelectedRoofStyle?: boolean; // Flag to show overhang input after selecting roof style
   onOverhangChange?: (value: number) => void; // Callback when overhang value changes
+  onRiseChange?: (value: number) => void;
+  onSlopeChange?: (value: number) => void;
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange }: SidebarLeftProps) => {
+const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange, onRiseChange, onSlopeChange }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
@@ -36,6 +38,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const [roofDrawMode, setRoofDrawMode] = useState<DrawMode>(DrawMode.DRAG);
   const [isRoofModeActive, setIsRoofModeActive] = useState<boolean>(false);
   const [roofOverhang, setRoofOverhang] = useState<number>(400); // Overhang value in mm
+  const [roofRise, setRoofRise] = useState<number>(150); // Rise value in mm - default 150
+  const [roofRun, setRoofRun] = useState<number>(300); // Run value in mm - default 300
   const sidebarLeftData = sidebarData;
   // Add by Long
   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
@@ -174,32 +178,84 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
         </div>
         {/* Overhang Input - shows only after selecting roof style */}
         {hasSelectedRoofStyle && (
-          <div className='mt-2'>
-            <label className='text-xs text-gray-600 pl-1 block mb-1'>
-              Overhang (mm)
-            </label>
-            <div className='flex gap-2'>
-              <Input
-                type='number'
-                min={0}
-                max={1000}
-                value={roofOverhang}
-                onChange={(e) => {
-                  const value = parseInt(e.target.value) || 0;
-                  const clampedValue = Math.max(0, Math.min(1000, value));
-                  setRoofOverhang(clampedValue);
-                }}
-                className='h-8 text-sm flex-1'
-              />
-              <Button
-                size='sm'
-                onClick={() => {
-                  onOverhangChange?.(roofOverhang);
-                }}
-                className='h-8 px-3 text-xs'
-              >
-                Change
-              </Button>
+          <div className='mt-2 space-y-2'>
+            <div>
+              <label className='text-xs text-gray-600 pl-1 block mb-1'>Overhang (mm)</label>
+              <div className='flex gap-2'>
+                <Input
+                  type='number'
+                  min={0}
+                  max={1000}
+                  value={roofOverhang}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value) || 0;
+                    const clampedValue = Math.max(0, Math.min(1000, value));
+                    setRoofOverhang(clampedValue);
+                  }}
+                  className='h-8 text-sm flex-1'
+                />
+                <Button
+                  size='sm'
+                  onClick={() => {
+                    onOverhangChange?.(roofOverhang);
+                  }}
+                  className='h-8 px-3 text-xs'
+                >
+                  Change
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <label className='text-xs text-gray-600 pl-1 block mb-1'>Rise (mm)</label>
+              <div className='flex gap-2'>
+                <Input
+                  type='number'
+                  min={0}
+                  max={10000}
+                  value={roofRise}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value) || 0;
+                    setRoofRise(value);
+                  }}
+                  className='h-8 text-sm flex-1'
+                />
+                <Button
+                  size='sm'
+                  onClick={() => {
+                    onRiseChange?.(roofRise);
+                  }}
+                  className='h-8 px-3 text-xs'
+                >
+                  Change
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <label className='text-xs text-gray-600 pl-1 block mb-1'>Run (mm)</label>
+              <div className='flex gap-2'>
+                <Input
+                  type='number'
+                  min={0}
+                  max={1000}
+                  value={roofRun}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value) || 0;
+                    setRoofRun(value);
+                  }}
+                  className='h-8 text-sm flex-1'
+                />
+                <Button
+                  size='sm'
+                  onClick={() => {
+                    onSlopeChange?.(roofRun);
+                  }}
+                  className='h-8 px-3 text-xs'
+                >
+                  Change
+                </Button>
+              </div>
             </div>
           </div>
         )}

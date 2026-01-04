@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
 import RoofStyleSelector, { RoofStyle } from './components/RoofStyleSelector';
+import ShedRoofDirectionSelector, { ShedRoofDirection } from './components/ShedRoofDirectionSelector';
 import Konva from 'konva';
 import {
   Copy,
@@ -217,10 +218,44 @@ const Page2D = () => {
 
   // Roof Style Modal State
   const [isRoofStyleModalOpen, setIsRoofStyleModalOpen] = useState(false);
+  const [isShedDirectionModalOpen, setIsShedDirectionModalOpen] = useState(false);
   const [currentDrawnRoofId, setCurrentDrawnRoofId] = useState<string | null>(null);
   const [hasSelectedRoofStyle, setHasSelectedRoofStyle] = useState(false); // Track if roof style has been selected
   const [currentRoofPolygon, setCurrentRoofPolygon] = useState<Array<{ x: number, y: number }> | null>(null); // Store roof polygon points
+  const [currentRoofStyle, setCurrentRoofStyle] = useState<RoofStyle | null>(null); // Store selected roof style
+  const [currentShedDirection, setCurrentShedDirection] = useState<'down' | 'up' | 'right' | 'left' | null>(null); // Store shed direction
   const [roofOverhang, setRoofOverhang] = useState<number>(400); // Overhang value (mm)
+  const [roofRise, setRoofRise] = useState<number>(150); // Rise value (mm)
+  const [roofRun, setRoofRun] = useState<number>(300); // Run value (mm)
+
+  // Refs for roof settings to ensure fresh values in event handlers
+  const roofOverhangRef = useRef(roofOverhang);
+  const roofRiseRef = useRef(roofRise);
+  const roofRunRef = useRef(roofRun);
+  const currentRoofStyleRef = useRef(currentRoofStyle);
+  const currentShedDirectionRef = useRef(currentShedDirection);
+  const roofBoundariesDataRef = useRef<any>(null); // Store roof boundaries data from event
+
+  // Sync refs with state
+  useEffect(() => {
+    roofOverhangRef.current = roofOverhang;
+  }, [roofOverhang]);
+
+  useEffect(() => {
+    roofRiseRef.current = roofRise;
+  }, [roofRise]);
+
+  useEffect(() => {
+    roofRunRef.current = roofRun;
+  }, [roofRun]);
+
+  useEffect(() => {
+    currentRoofStyleRef.current = currentRoofStyle;
+  }, [currentRoofStyle]);
+
+  useEffect(() => {
+    currentShedDirectionRef.current = currentShedDirection;
+  }, [currentShedDirection]);
 
 
   // End add
@@ -566,6 +601,249 @@ const Page2D = () => {
     eventBus.on('shape-transformed', handleShapeTransformed);
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
+
+    // Listen for roof boundaries drawn event to capture data for 3D
+    const handleRoofBoundariesDrawn = (data: any) => {
+      console.log('[Page2D] Roof boundaries data received:', data);
+      roofBoundariesDataRef.current = data;
+    };
+    eventBus.on('roof-boundaries-drawn', handleRoofBoundariesDrawn);
+
+    // Add by Long - 3D view request handler
+    const handleRequest3dView = () => {
+      console.log('[Page2D] ========== REQUEST 3D VIEW START ==========');
+      console.log('[Page2D] floorPlanRef.current exists:', !!floorPlanRef.current);
+      console.log('[Page2D] viewerRef.current exists:', !!viewerRef.current);
+
+      if (floorPlanRef.current) {
+        // Get flattened data
+        // note: getFlattenedActiveElementsForViewer might return complex objects. 
+        // For a proper 3D view, we might need to serialize more carefully or use a shared store.
+        // For now, we try to grab what we can.
+
+        try {
+          // Get flattened data
+          const floorPlanData = floorPlanRef.current.getFlattenedActiveElementsForViewer();
+          console.log('[Page2D] Floor plan data extracted:', {
+            hasRooms: !!floorPlanData?.rooms,
+            roomsCount: floorPlanData?.rooms?.length || 0,
+            hasWalls: !!floorPlanData?.walls,
+            wallsCount: floorPlanData?.walls?.length || 0
+          });
+
+          // Extract roof boundary data from viewer if available
+          // Priority: Use ref data (from event) if exists
+          let roofBoundaryData = null;
+          let roofPolygonData: Array<{ x: number; y: number }> | null = null;
+
+          if (roofBoundariesDataRef.current) {
+            // Use data from event (more reliable)
+            const data = roofBoundariesDataRef.current;
+            roofBoundaryData = {
+              redLine: { points: data.offsetPolygon.flatMap((p: any) => [p.x, p.y]), stroke: '#FF1744' },
+              blueLine: { points: data.polygon.flatMap((p: any) => [p.x, p.y]), stroke: '#00BFFF' },
+              ridgeLine: data.ridgeLine ? { points: [data.ridgeLine.start.x, data.ridgeLine.start.y, data.ridgeLine.end.x, data.ridgeLine.end.y], stroke: '#00C853' } : null,
+              hipLines: data.hipLines ? data.hipLines.map((line: any) => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })) : []
+            };
+            roofPolygonData = data.offsetPolygon;
+            console.log('[Page2D] ✅ Using roof data from event ref');
+          } else if (viewerRef.current) {
+            try {
+              // Access the Konva stage to find roof boundary shapes
+              const stage = (viewerRef.current as any).stage;
+              if (!stage) {
+                console.log('[Page2D] No stage found');
+              } else {
+                console.log('[Page2D] Stage found, searching for floor plan group...');
+
+                // Find floor plan group
+                const floorPlanGroup = stage.findOne('.floor-plan');
+                if (!floorPlanGroup) {
+                  console.log('[Page2D] No floor-plan group found');
+                } else {
+                  console.log('[Page2D] Floor plan group found, searching for roof boundary...');
+
+                  // Search for roof boundary group - try multiple approaches
+                  let roofBoundaryGroup = null;
+
+                  // Try 1: Search by name attribute
+                  roofBoundaryGroup = floorPlanGroup.findOne((node: any) => {
+                    const nodeName = node.name ? node.name() : node.attrs?.name;
+                    return nodeName === 'roof-boundary-group';
+                  });
+
+                  // Try 2: Search by ID pattern if name search fails
+                  if (!roofBoundaryGroup) {
+                    roofBoundaryGroup = floorPlanGroup.findOne((node: any) => {
+                      const nodeId = node.id ? node.id() : node.attrs?.id;
+                      return nodeId && typeof nodeId === 'string' && nodeId.startsWith('roof-boundary-');
+                    });
+                  }
+
+                  if (roofBoundaryGroup) {
+                    console.log('[Page2D] Found roof boundary group, extracting data...');
+
+                    // Extract red line (outer boundary with overhang)
+                    const redLine = roofBoundaryGroup.findOne((node: any) =>
+                      node.attrs && node.attrs.stroke === '#FF1744'
+                    );
+
+                    // Extract blue line (inner boundary - original polygon)
+                    const blueLine = roofBoundaryGroup.findOne((node: any) =>
+                      node.attrs && node.attrs.stroke === '#00BFFF'
+                    );
+
+                    // Extract ridge line (green line)
+                    const ridgeLine = roofBoundaryGroup.findOne((node: any) => {
+                      const nodeName = node.name ? node.name() : node.attrs?.name;
+                      return nodeName === 'ridge-line';
+                    });
+
+                    // Extract hip lines (orange dashed lines)
+                    const hipLines: any[] = [];
+                    roofBoundaryGroup.getChildren().forEach((child: any) => {
+                      const childName = child.name ? child.name() : child.attrs?.name;
+                      if (childName && typeof childName === 'string' && childName.startsWith('hip-line-')) {
+                        hipLines.push({
+                          points: child.attrs.points,
+                          stroke: child.attrs.stroke
+                        });
+                      }
+                    });
+
+                    roofBoundaryData = {
+                      redLine: redLine ? {
+                        points: redLine.attrs.points,
+                        stroke: redLine.attrs.stroke
+                      } : null,
+                      blueLine: blueLine ? {
+                        points: blueLine.attrs.points,
+                        stroke: blueLine.attrs.stroke
+                      } : null,
+                      ridgeLine: ridgeLine ? {
+                        points: ridgeLine.attrs.points,
+                        stroke: ridgeLine.attrs.stroke
+                      } : null,
+                      hipLines: hipLines
+                    };
+
+                    // Extract polygon from blueLine (original polygon)
+                    if (blueLine && blueLine.attrs.points && blueLine.attrs.points.length >= 6) {
+                      const blueLinePoints = blueLine.attrs.points;
+                      roofPolygonData = [];
+                      for (let i = 0; i < blueLinePoints.length; i += 2) {
+                        roofPolygonData.push({
+                          x: blueLinePoints[i],
+                          y: blueLinePoints[i + 1]
+                        });
+                      }
+                      console.log('[Page2D] ✅ Extracted roof polygon from blueLine:', roofPolygonData.length, 'points');
+                    }
+
+                    console.log('[Page2D] Extracted roof boundary data:', roofBoundaryData);
+                  } else {
+                    console.log('[Page2D] No roof boundary group found - may not have drawn roof boundaries yet');
+                  }
+                }
+              }
+            } catch (err) {
+              console.error('[Page2D] Error extracting roof boundary data:', err);
+            }
+          }
+
+          // Construct the payload with floor plan data AND roof settings AND roof boundaries
+          // If we have direct roof polygon data but no rooms, create a synthetic room object
+          let finalFloorPlanData = floorPlanData;
+
+          if (roofPolygonData && roofPolygonData.length > 0) {
+            console.log('[Page2D] Creating synthetic roof room from polygon data');
+
+            // Check if floorPlanData has rooms array
+            if (!finalFloorPlanData || !finalFloorPlanData.rooms || finalFloorPlanData.rooms.length === 0) {
+              // Create a minimal floorPlanData with roof room
+              finalFloorPlanData = {
+                rooms: [
+                  {
+                    id: 'roof-direct',
+                    name: 'Roof',
+                    polygon: roofPolygonData,
+                    isRoof: true,
+                    attributes: {
+                      isRoof: true
+                    }
+                  } as any
+                ],
+                walls: finalFloorPlanData?.walls || [],
+                furniture: finalFloorPlanData?.furniture || [],
+                doors: finalFloorPlanData?.doors || [],
+                windows: finalFloorPlanData?.windows || [],
+                openings: finalFloorPlanData?.openings || [],
+                objects: finalFloorPlanData?.objects || []
+              };
+              console.log('[Page2D] ✅ Created synthetic floorPlanData with roof room');
+            } else {
+              // Add roof to existing rooms if not already present
+              const hasRoof = finalFloorPlanData.rooms.some((room: any) => room.isRoof || room.attributes?.isRoof);
+              if (!hasRoof) {
+                finalFloorPlanData.rooms.push({
+                  id: 'roof-direct',
+                  name: 'Roof',
+                  polygon: roofPolygonData,
+                  isRoof: true,
+                  attributes: {
+                    isRoof: true
+                  }
+                } as any);
+                console.log('[Page2D] ✅ Added roof to existing rooms');
+              }
+            }
+          }
+
+          const exportPayload = {
+            floorPlan: finalFloorPlanData,
+            roofSettings: {
+              overhang: roofOverhangRef.current,
+              run: roofRunRef.current,
+              rise: roofRiseRef.current,
+              style: currentRoofStyleRef.current,
+              shedDirection: currentShedDirectionRef.current, // Add shed direction
+              gridUnit: gridUnit // Add grid unit for 3D view
+            },
+            roofBoundaries: roofBoundaryData
+          };
+
+          console.log('[Page2D] Export payload prepared:', {
+            hasFloorPlan: !!exportPayload.floorPlan,
+            roofSettings: exportPayload.roofSettings,
+            hasRoofBoundaries: !!exportPayload.roofBoundaries
+          });
+
+          // Simple cyclic safe stringify
+          const json = JSON.stringify(exportPayload, (key, value) => {
+            if (key === 'parent' || key === 'children') return undefined; // Avoid some circular deps
+            return value;
+          });
+
+          console.log('[Page2D] JSON stringified, length:', json.length);
+
+          sessionStorage.setItem('floorPlanData', json);
+          console.log('[Page2D] ✅ Saved floor plan and roof data to sessionStorage');
+          console.log('[Page2D] Verify saved data:', sessionStorage.getItem('floorPlanData')?.substring(0, 100));
+
+          window.location.href = '/3d';
+        } catch (e) {
+          console.error('[Page2D] ❌ Failed to serialize floor plan data:', e);
+          console.error('[Page2D] Error stack:', (e as Error).stack);
+          // Still navigate but with no data
+          window.location.href = '/3d';
+        }
+      } else {
+        console.warn('[Page2D] ⚠️ No floor plan reference available, navigating without data');
+        window.location.href = '/3d';
+      }
+      console.log('[Page2D] ========== REQUEST 3D VIEW END ==========');
+    };
+    eventBus.on('request-3d-view', handleRequest3dView);
 
     // End add
 
@@ -2446,11 +2724,41 @@ const Page2D = () => {
 
   const handleRoofStyleSelect = (style: RoofStyle) => {
     console.log('[ROOF] Selected style:', style);
+    setCurrentRoofStyle(style);
+    setIsRoofStyleModalOpen(false);
+
+    // If shed roof is selected, show direction selector
+    if (style === 'shed') {
+      setIsShedDirectionModalOpen(true);
+    } else {
+      // For other roof types, apply immediately
+      applyRoofStyle(style, null);
+    }
+  };
+
+  const handleShedDirectionSelect = (direction: ShedRoofDirection) => {
+    console.log('[ROOF] Selected shed direction:', direction);
+    setIsShedDirectionModalOpen(false);
+    if (currentRoofStyle) {
+      applyRoofStyle(currentRoofStyle, direction);
+    }
+  };
+
+  const applyRoofStyle = (style: RoofStyle, shedDirection: ShedRoofDirection | null) => {
+    console.log('[ROOF] Applying roof style:', style, 'with direction:', shedDirection);
+
+    // Save shed direction to state
+    setCurrentShedDirection(shedDirection);
+
     if (currentDrawnRoofId) {
       const eventBus = EventBus.getInstance();
       eventBus.emit('shape-update-property', {
         id: currentDrawnRoofId,
-        properties: { roofType: style, roofStyle: style },
+        properties: {
+          roofType: style,
+          roofStyle: style,
+          shedDirection: shedDirection // Add direction for shed roofs
+        },
         shapeData: {} as any
       });
 
@@ -2461,11 +2769,11 @@ const Page2D = () => {
           roofId: currentDrawnRoofId,
           polygon: currentRoofPolygon,
           overhang: roofOverhang || 400, // Use current overhang or default
-          style: style
+          style: style,
+          shedDirection: shedDirection
         });
       }
     }
-    setIsRoofStyleModalOpen(false);
     // Don't reset currentDrawnRoofId - we need it for overhang updates
     // setCurrentDrawnRoofId(null);
     setHasSelectedRoofStyle(true); // Set flag to show overhang input
@@ -2509,6 +2817,28 @@ const Page2D = () => {
               });
             } else {
               console.warn('[ROOF] Cannot update boundaries - missing roofId or polygon');
+            }
+          }}
+          onRiseChange={(newRise) => {
+            console.log('[ROOF] Rise change triggered:', newRise);
+            setRoofRise(newRise);
+            if (currentDrawnRoofId) {
+              EventBus.getInstance().emit('shape-update-property', {
+                id: currentDrawnRoofId,
+                properties: { rise: newRise },
+                shapeData: {} as any
+              });
+            }
+          }}
+          onSlopeChange={(newRun) => {
+            console.log('[ROOF] Run change triggered:', newRun);
+            setRoofRun(newRun);
+            if (currentDrawnRoofId) {
+              EventBus.getInstance().emit('shape-update-property', {
+                id: currentDrawnRoofId,
+                properties: { run: newRun },
+                shapeData: {} as any
+              });
             }
           }}
         />
@@ -3009,6 +3339,12 @@ const Page2D = () => {
         isOpen={isRoofStyleModalOpen}
         onClose={() => setIsRoofStyleModalOpen(false)}
         onSelect={handleRoofStyleSelect}
+      />
+
+      <ShedRoofDirectionSelector
+        isOpen={isShedDirectionModalOpen}
+        onClose={() => setIsShedDirectionModalOpen(false)}
+        onSelect={handleShedDirectionSelect}
       />
     </div>
   );

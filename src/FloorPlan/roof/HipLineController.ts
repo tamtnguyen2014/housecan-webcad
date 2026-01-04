@@ -51,7 +51,7 @@ export class HipLineController {
         console.log(`[HipLineController] Created ${potentialHipLines.length} potential hip lines`);
 
         // Tìm giao điểm và cắt ngắn hip lines
-        this.hipLines = this.trimHipLinesAtIntersections(potentialHipLines);
+        this.hipLines = this.trimHipLinesAtIntersections(potentialHipLines, vertices);
 
         console.log(`[HipLineController] Final ${this.hipLines.length} trimmed hip lines`);
 
@@ -92,7 +92,7 @@ export class HipLineController {
         console.log(`[HipLineController] Created ${potentialHipLines.length} potential hip lines`);
 
         // Tìm giao điểm và cắt ngắn hip lines (ưu tiên ridge trước, sau đó hip khác)
-        this.hipLines = this.trimHipLinesWithRidge(potentialHipLines, ridgeLine);
+        this.hipLines = this.trimHipLinesWithRidge(potentialHipLines, ridgeLine, vertices);
 
         console.log(`[HipLineController] Final ${this.hipLines.length} trimmed hip lines`);
 
@@ -132,11 +132,27 @@ export class HipLineController {
         v2.x /= len2;
         v2.y /= len2;
 
-        // Tính vector phân giác (bisector)
-        const bisector = {
-            x: v1.x + v2.x,
-            y: v1.y + v2.y
-        };
+        // Tính góc giữa 2 vector để kiểm tra góc vuông
+        const dotProduct = v1.x * v2.x + v1.y * v2.y;
+        // dotProduct gần 0 nghĩa là góc 90 độ (vectors vuông góc)
+        const isRightAngle = Math.abs(dotProduct) < 0.05; // ~87-93 độ
+
+        let bisector: Point;
+
+        if (isRightAngle) {
+            // Nếu là góc vuông, ép buộc bisector là góc 45 độ chuẩn xác
+            // Cộng 2 vector đơn vị sẽ cho vector phân giác của hình vuông -> góc 45 độ
+            bisector = {
+                x: v1.x + v2.x,
+                y: v1.y + v2.y
+            };
+        } else {
+            // Tính vector phân giác (bisector) thông thường
+            bisector = {
+                x: v1.x + v2.x,
+                y: v1.y + v2.y
+            };
+        }
 
         const bisectorLen = Math.sqrt(bisector.x * bisector.x + bisector.y * bisector.y);
 
@@ -176,10 +192,10 @@ export class HipLineController {
     /**
    * Cắt ngắn hip lines tại các giao điểm với nhau
    */
-    private trimHipLinesAtIntersections(hipLines: HipLine[]): HipLine[] {
+    private trimHipLinesAtIntersections(hipLines: HipLine[], polygonVertices: Point[]): HipLine[] {
         const trimmedLines: HipLine[] = [];
         const minDistanceThreshold = 0.0; // Giảm xuống để chấp nhận nhiều giao điểm hơn
-        const defaultLength = 5000; // Độ dài mặc định nếu không tìm thấy giao điểm
+        // const defaultLength = 5000; // REMOVED: Không dùng độ dài cố định nữa
 
         for (let i = 0; i < hipLines.length; i++) {
             const currentLine = hipLines[i];
@@ -187,13 +203,11 @@ export class HipLineController {
             let minDistance = Infinity;
             let intersectionCount = 0;
 
-            // Tìm giao điểm chỉ với các hip lines CHƯA XỬ LÝ (j > i)
-            // Điều này đảm bảo không tìm giao điểm với hip lines đã được trim
+            // Tìm giao điểm với TẤT CẢ các hip lines khác
             for (let j = 0; j < hipLines.length; j++) {
                 if (i === j) continue;
 
-                // CHỈ xét hip lines có index lớn hơn (chưa được xử lý)
-                if (j <= i) continue;
+                // REMOVED: if (j <= i) continue; -> Để check giao điểm với cả lines trước đó
 
                 const otherLine = hipLines[j];
                 const intersection = this.findLineIntersection(
@@ -207,11 +221,11 @@ export class HipLineController {
                     intersectionCount++;
                     const distance = this.distance(currentLine.start, intersection);
 
-                    // Lưu giao điểm gần nhất
-                    if (distance > minDistanceThreshold && distance < minDistance) {
-                        minDistance = distance;
-                        closestIntersection = intersection;
-                    }
+                    // // Lưu giao điểm gần nhất
+                    // if (distance > minDistanceThreshold && distance < minDistance) {
+                    //     minDistance = distance;
+                    //     closestIntersection = intersection;
+                    // }
                 }
             }
 
@@ -226,20 +240,34 @@ export class HipLineController {
                 });
                 console.log(`[HipLineController] Hip line ${i} trimmed at intersection, final length: ${minDistance.toFixed(2)}`);
             } else {
-                // Nếu không có giao điểm hợp lệ, dùng độ dài mặc định
-                console.warn(`[HipLineController] Hip line ${i} has NO valid intersection, using default length ${defaultLength}`);
-                const dx = currentLine.end.x - currentLine.start.x;
-                const dy = currentLine.end.y - currentLine.start.y;
-                const len = Math.sqrt(dx * dx + dy * dy);
+                // Nếu không có giao điểm hợp lệ, tìm giao điểm với cạnh đối diện của polygon
+                const polygonIntersection = this.findClosestPolygonIntersection(currentLine.start, currentLine.end, polygonVertices);
 
-                trimmedLines.push({
-                    start: currentLine.start,
-                    end: {
-                        x: currentLine.start.x + (dx / len) * defaultLength,
-                        y: currentLine.start.y + (dy / len) * defaultLength
-                    },
-                    angle: currentLine.angle
-                });
+                if (polygonIntersection) {
+                    const dist = this.distance(currentLine.start, polygonIntersection);
+                    trimmedLines.push({
+                        start: currentLine.start,
+                        end: polygonIntersection,
+                        angle: currentLine.angle
+                    });
+                    console.log(`[HipLineController] Hip line ${i} clipped to polygon at distance ${dist.toFixed(2)}`);
+                } else {
+                    // Fallback cực đoan nếu không tìm thấy cả cạnh polygon (hiếm khi xảy ra)
+                    const defaultLength = 5000;
+                    const dx = currentLine.end.x - currentLine.start.x;
+                    const dy = currentLine.end.y - currentLine.start.y;
+                    const len = Math.sqrt(dx * dx + dy * dy);
+
+                    trimmedLines.push({
+                        start: currentLine.start,
+                        end: {
+                            x: currentLine.start.x + (dx / len) * defaultLength,
+                            y: currentLine.start.y + (dy / len) * defaultLength
+                        },
+                        angle: currentLine.angle
+                    });
+                    console.warn(`[HipLineController] Hip line ${i} fallback to max length`);
+                }
             }
         }
 
@@ -252,11 +280,12 @@ export class HipLineController {
      */
     private trimHipLinesWithRidge(
         hipLines: HipLine[],
-        ridgeLine: { start: Point; end: Point } | null
+        ridgeLine: { start: Point; end: Point } | null,
+        polygonVertices: Point[]
     ): HipLine[] {
         const trimmedLines: HipLine[] = [];
         const minDistanceThreshold = 0.0;
-        const defaultLength = 5000;
+        // const defaultLength = 5000;
 
         for (let i = 0; i < hipLines.length; i++) {
             const currentLine = hipLines[i];
@@ -287,7 +316,8 @@ export class HipLineController {
             // ƯU TIÊN 2: Nếu không gặp ridge, tìm giao điểm với hip lines khác
             if (!closestIntersection) {
                 for (let j = 0; j < hipLines.length; j++) {
-                    if (i === j || j <= i) continue;
+                    if (i === j) continue;
+                    // REMOVED: if (j <= i) continue; -> Check toàn bộ các cặp
 
                     const otherLine = hipLines[j];
                     const intersection = this.findLineIntersection(
@@ -308,7 +338,7 @@ export class HipLineController {
                 }
             }
 
-            // Cắt ngắn hoặc dùng default length
+            // Cắt ngắn hoặc dùng CLIP TO POLYGON
             if (closestIntersection && minDistance !== Infinity) {
                 trimmedLines.push({
                     start: currentLine.start,
@@ -317,19 +347,33 @@ export class HipLineController {
                 });
                 console.log(`[HipLineController] Hip line ${i} trimmed at ${intersectionType}, length: ${minDistance.toFixed(2)}`);
             } else {
-                console.warn(`[HipLineController] Hip line ${i} has NO intersection, using default length ${defaultLength}`);
-                const dx = currentLine.end.x - currentLine.start.x;
-                const dy = currentLine.end.y - currentLine.start.y;
-                const len = Math.sqrt(dx * dx + dy * dy);
+                // Nếu không có giao điểm hợp lệ, tìm giao điểm với cạnh đối diện của polygon
+                const polygonIntersection = this.findClosestPolygonIntersection(currentLine.start, currentLine.end, polygonVertices);
 
-                trimmedLines.push({
-                    start: currentLine.start,
-                    end: {
-                        x: currentLine.start.x + (dx / len) * defaultLength,
-                        y: currentLine.start.y + (dy / len) * defaultLength
-                    },
-                    angle: currentLine.angle
-                });
+                if (polygonIntersection) {
+                    const dist = this.distance(currentLine.start, polygonIntersection);
+                    trimmedLines.push({
+                        start: currentLine.start,
+                        end: polygonIntersection,
+                        angle: currentLine.angle
+                    });
+                    console.log(`[HipLineController] Hip line ${i} clipped to polygon at distance ${dist.toFixed(2)}`);
+                } else {
+                    console.warn(`[HipLineController] Hip line ${i} has NO intersection, fallback to default`);
+                    const defaultLength = 5000;
+                    const dx = currentLine.end.x - currentLine.start.x;
+                    const dy = currentLine.end.y - currentLine.start.y;
+                    const len = Math.sqrt(dx * dx + dy * dy);
+
+                    trimmedLines.push({
+                        start: currentLine.start,
+                        end: {
+                            x: currentLine.start.x + (dx / len) * defaultLength,
+                            y: currentLine.start.y + (dy / len) * defaultLength
+                        },
+                        angle: currentLine.angle
+                    });
+                }
             }
         }
 
@@ -372,6 +416,72 @@ export class HipLineController {
         }
 
         return null;
+    }
+
+    /**
+     * Tìm giao điểm của tia (p1->p2) và đoạn thẳng (p3-p4)
+     * t >= 0 (tia), 0 <= u <= 1 (đoạn thẳng)
+     */
+    private findRaySegmentIntersection(
+        p1: Point,
+        p2: Point,
+        p3: Point,
+        p4: Point
+    ): Point | null {
+        const x1 = p1.x, y1 = p1.y;
+        const x2 = p2.x, y2 = p2.y;
+        const x3 = p3.x, y3 = p3.y;
+        const x4 = p4.x, y4 = p4.y;
+
+        const denominator = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+
+        if (Math.abs(denominator) < 0.0001) {
+            return null;
+        }
+
+        const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denominator;
+        const u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denominator;
+
+        // t >= 0 (ray direction), 0 <= u <= 1 (segment bounds)
+        if (t >= 0 && u >= 0 && u <= 1) {
+            return {
+                x: x1 + t * (x2 - x1),
+                y: y1 + t * (y2 - y1)
+            };
+        }
+
+        return null;
+    }
+
+    /**
+     * Tìm giao điểm gần nhất của tia hip line với các cạnh của polygon
+     * (Không tính cạnh kề với điểm bắt đầu)
+     */
+    private findClosestPolygonIntersection(rayStart: Point, rayEnd: Point, polygon: Point[]): Point | null {
+        let closestPoint: Point | null = null;
+        let minDist = Infinity;
+
+        for (let i = 0; i < polygon.length; i++) {
+            const p1 = polygon[i];
+            const p2 = polygon[(i + 1) % polygon.length];
+
+            // Bỏ qua các cạnh chứa điểm bắt đầu của ray (cạnh kề)
+            // Dùng threshold nhỏ để so sánh
+            if (this.distance(rayStart, p1) < 0.1 || this.distance(rayStart, p2) < 0.1) {
+                continue;
+            }
+
+            const intersection = this.findRaySegmentIntersection(rayStart, rayEnd, p1, p2);
+            if (intersection) {
+                const dist = this.distance(rayStart, intersection);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestPoint = intersection;
+                }
+            }
+        }
+
+        return closestPoint;
     }
 
     /**

@@ -9,7 +9,7 @@ export type RoofStyle = 'hip-gable' | 'shed' | 'flat' | 'snow-retaining';
 interface RoofStyleSelectorProps {
     isOpen: boolean;
     onClose: () => void;
-    onSelect: (style: RoofStyle, overhang: number) => void;
+    onSelect: (style: RoofStyle) => void;
 }
 
 const RoofStyleSelector = ({ isOpen, onClose, onSelect }: RoofStyleSelectorProps) => {
@@ -58,7 +58,7 @@ const RoofStyleSelector = ({ isOpen, onClose, onSelect }: RoofStyleSelectorProps
                             <div
                                 key={style.id}
                                 className="flex flex-col items-center cursor-pointer group"
-                                onClick={() => onSelect(style.id, overhang)}
+                                onClick={() => onSelect(style.id)}
                             >
                                 <div className="w-48 h-32 mb-4 transition-transform group-hover:scale-105 border border-gray-100 rounded-md overflow-hidden">
                                     <img

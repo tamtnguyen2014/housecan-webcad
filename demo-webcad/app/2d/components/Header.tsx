@@ -26,10 +26,10 @@ const Header = () => {
   const normalizeGridSize = (value: string): number => {
     const numValue = parseInt(value) || 0;
     if (numValue <= 0) return 0;
-    
+
     // Làm tròn về bội của 5mm gần nhất
     const roundedValue = Math.round(numValue / 5) * 5;
-    
+
     // Giới hạn trong range 900-1200mm
     const minModule = ViewerConfig.GRID.MIN_MODULE; // 900
     const maxModule = ViewerConfig.GRID.MAX_MODULE; // 1200
@@ -49,7 +49,7 @@ const Header = () => {
   const applyGridSize = (value: string) => {
     const normalizedValue = normalizeGridSize(value);
     const defaultSnapSize = '1/2';
-    
+
     if (normalizedValue > 0) {
       setForm((prevForm) => {
         return {
@@ -68,7 +68,7 @@ const Header = () => {
       // SnapManager will calculate: snapIncrement = gridModule * snapFraction
       eventBus.emit('snap-value-changed', value);
       console.log('Snap value changed to:', value);
-      
+
       return { ...prevForm, snapSize: value };
     });
   };
@@ -169,15 +169,15 @@ const Header = () => {
                 )}
                 title={isNormalCursorMode ? 'Chế độ con trỏ chuột bình thường (ON)' : 'Chế độ vẽ phòng (OFF)'}
               >
-                <svg 
-                  width="16" 
-                  height="16" 
-                  viewBox="0 0 16 16" 
-                  fill="none" 
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                 >
-                  <path 
-                    d="M8 4L4 8H7V12H9V8H12L8 4Z" 
+                  <path
+                    d="M8 4L4 8H7V12H9V8H12L8 4Z"
                     fill="currentColor"
                   />
                 </svg>
@@ -242,36 +242,43 @@ const Header = () => {
               </button>
             </div>
             {/* menu edit */}
-             <div className='flex h-full items-center border-r px-3.5'>
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
-                  <span className='ml-2'>Edit</span>
-                </div>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className='w-56' align='start'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem>Lock</DropdownMenuItem>
-                  <DropdownMenuItem>Unlock</DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      console.log('[Header] Merge Rooms clicked');
-                      eventBus.emit('merge-selected-rooms-requested');
-                    }}
-                  >
-                    Merge Rooms
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
+                    <span className='ml-2'>Edit</span>
+                  </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className='w-56' align='start'>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem>Lock</DropdownMenuItem>
+                    <DropdownMenuItem>Unlock</DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        console.log('[Header] Merge Rooms clicked');
+                        eventBus.emit('merge-selected-rooms-requested');
+                      }}
+                    >
+                      Merge Rooms
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <div className='flex h-full items-center'>
             <div className='mr-2 flex items-center gap-1'>
-              <div className='text-primary hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-[#D1DBF0] font-bold hover:bg-[#D1DBF0]'>
+              <div
+                className='text-primary hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-[#D1DBF0] font-bold hover:bg-[#D1DBF0]'
+              >
                 2D
               </div>
-              <div className='text-foreground hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md hover:bg-[#D1DBF0] hover:font-bold'>
+              <div
+                className='text-foreground hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md hover:bg-[#D1DBF0] hover:font-bold'
+                onClick={() => {
+                  eventBus.emit('request-3d-view');
+                }}
+              >
                 3D
               </div>
             </div>
