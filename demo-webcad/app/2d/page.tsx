@@ -56,8 +56,10 @@ import {
   StructureItem,
   ShapeItem,
   removeService,
-  FloorType
+  FloorType,
 } from '../../../src';
+import { updateRoomIdMapFromMenu } from '../../../src/Optiframe/Utils/RoomIdMap';
+import { updateImageUrlMapFromMenu } from '../../../src/Optiframe/Utils/ImageUrlMapper';
 
 type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -112,28 +114,204 @@ const Page2D = () => {
     roomId: null,
   });
   const [selectedRoomsForMerge, setSelectedRoomsForMerge] = useState<string[]>([]);
-  // [ADD] Context menu state for Door right-click
-  const [doorCtxMenu, setDoorCtxMenu] = useState<{ visible: boolean; x: number; y: number; doorId: string | null }>({
+  // [ADD] Unified Context menu state for Door/Stair/Equipment/Electrical right-click
+  type ElementCtxMenuType = 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window';
+  const [elementCtxMenu, setElementCtxMenu] = useState<{
+    visible: boolean;
+    x: number;
+    y: number;
+    elementId: string | null;
+    elementType: ElementCtxMenuType | null;
+  }>({
     visible: false,
     x: 0,
     y: 0,
-    doorId: null,
+    elementId: null,
+    elementType: null,
   });
-  // [ADD] Context menu state for Stair right-click
-  const [stairCtxMenu, setStairCtxMenu] = useState<{ visible: boolean; x: number; y: number; stairId: string | null }>({
-    visible: false,
-    x: 0,
-    y: 0,
-    stairId: null,
-  });
-  // [ADD] Context menu state for Equipment (BIM/Pillar/Wall) right-click
-  const [equipmentCtxMenu, setEquipmentCtxMenu] = useState<{ visible: boolean; x: number; y: number; equipmentId: string | null; equipmentType: string | null }>({
-    visible: false,
-    x: 0,
-    y: 0,
-    equipmentId: null,
-    equipmentType: null,
-  });
+
+  // Helper function to get display name for element type
+  const getElementDisplayName = (type: ElementCtxMenuType | null): string => {
+    if (!type) return 'Element';
+    const displayNames: Record<ElementCtxMenuType, string> = {
+      door: 'Door',
+      stair: 'Stair',
+      bim: 'BIM',
+      pillar: 'Pillar',
+      wall: 'Wall',
+      equipment: 'Equipment',
+      ventilation_equipment: 'Ventilation Equipment',
+      electrical: 'Electrical',
+      window: 'Window',
+    };
+    return displayNames[type] || type.charAt(0).toUpperCase() + type.slice(1);
+  };
+
+  // Helper interface for facility handler operations
+  interface FacilityHandlerLike {
+    getEntity(id: string): { 
+      identifier: string; 
+      id: number; 
+      name: string; 
+      category: Category;
+      imagePath: string;
+      width: number;
+      height: number;
+      attributes: Record<string, unknown>;
+      center: { x: number; y: number };
+      rotation: number | null;
+    } | null;
+    createFromPosition(position: { x: number; y: number }, item: FacilityItem): { identifier: string; rotation: number | null } | null;
+    render(entity: unknown): void;
+  }
+
+  // Helper function to get handler for element type
+  const getHandlerForType = (type: ElementCtxMenuType | null): FacilityHandlerLike | null => {
+    if (!type) return null;
+    switch (type) {
+      case 'door':
+      case 'window':
+        return FittingHandler.getInstance() as unknown as FacilityHandlerLike;
+      case 'stair':
+        return StairHandler.getInstance() as unknown as FacilityHandlerLike;
+      case 'equipment':
+        return EquipmentHandler.getInstance() as unknown as FacilityHandlerLike;
+      case 'ventilation_equipment':
+        return VentilationEquipmentHandler.getInstance() as unknown as FacilityHandlerLike;
+      case 'electrical':
+        return ElectricalHandler.getInstance() as unknown as FacilityHandlerLike;
+      case 'bim':
+      case 'pillar':
+      case 'wall':
+        return EquipmentHandler.getInstance() as unknown as FacilityHandlerLike;
+      default:
+        return null;
+    }
+  };
+
+  // Helper function to find Konva group by element ID from stage
+  const findKonvaGroupById = (elementId: string | null): Konva.Group | null => {
+    if (!elementId || !viewerRef.current) return null;
+    const stage = viewerRef.current.getStage();
+    if (!stage) return null;
+    return stage.findOne(`#${elementId}`) as Konva.Group | null;
+  };
+
+  // Unified context menu action handlers
+  const handleElementCtxDuplicate = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    
+    const handler = getHandlerForType(elementCtxMenu.elementType);
+    if (!handler) {
+      console.warn('[handleElementCtxDuplicate] No handler for type:', elementCtxMenu.elementType);
+      setElementCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Get original entity from handler
+    const originalEntity = handler.getEntity(elementCtxMenu.elementId);
+    if (!originalEntity) {
+      console.warn('[handleElementCtxDuplicate] Entity not found:', elementCtxMenu.elementId);
+      setElementCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Create new entity with copied data
+    const newPosition = {
+      x: originalEntity.center.x + 50,
+      y: originalEntity.center.y + 50,
+    };
+
+    // Create FacilityItem from original entity
+    const facilityItem: FacilityItem = {
+      id: originalEntity.id,
+      key: `${originalEntity.id}_${originalEntity.category}`,
+      name_ja: originalEntity.name,
+      name_en: originalEntity.name,
+      category: originalEntity.category,
+      file_url: originalEntity.imagePath,
+      width: originalEntity.width || 100,
+      height: originalEntity.height || 100,
+      attributes: originalEntity.attributes || {},
+    };
+
+    // Create new entity via handler
+    const newEntity = handler.createFromPosition(newPosition, facilityItem);
+    if (newEntity) {
+      // Copy rotation if exists
+      if (originalEntity.rotation !== null && originalEntity.rotation !== undefined) {
+        newEntity.rotation = originalEntity.rotation;
+      }
+      // Render the new entity
+      handler.render(newEntity);
+      console.log('[handleElementCtxDuplicate] Created new entity:', elementCtxMenu.elementType, originalEntity.identifier, '->', newEntity.identifier);
+    } else {
+      console.warn('[handleElementCtxDuplicate] Failed to create entity');
+    }
+    
+    setElementCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleElementCtxBringToFront = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    
+    const group = findKonvaGroupById(elementCtxMenu.elementId);
+    if (group) {
+      group.moveToTop();
+      group.getLayer()?.batchDraw();
+      console.log('[handleElementCtxBringToFront] Brought to front:', elementCtxMenu.elementType, elementCtxMenu.elementId);
+    } else {
+      console.warn('[handleElementCtxBringToFront] Group not found:', elementCtxMenu.elementId);
+    }
+    
+    setElementCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleElementCtxSendToBack = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    
+    const group = findKonvaGroupById(elementCtxMenu.elementId);
+    if (group) {
+      group.moveToBottom();
+      group.getLayer()?.batchDraw();
+      console.log('[handleElementCtxSendToBack] Sent to back:', elementCtxMenu.elementType, elementCtxMenu.elementId);
+    } else {
+      console.warn('[handleElementCtxSendToBack] Group not found:', elementCtxMenu.elementId);
+    }
+    
+    setElementCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleElementCtxRotate = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    
+    const group = findKonvaGroupById(elementCtxMenu.elementId);
+    if (group) {
+      // Rotate 90 degrees
+      const currentRotation = group.rotation() || 0;
+      group.rotation((currentRotation + 90) % 360);
+      group.getLayer()?.batchDraw();
+      console.log('[handleElementCtxRotate] Rotated:', elementCtxMenu.elementType, elementCtxMenu.elementId, 'to', (currentRotation + 90) % 360);
+      
+      // Also update entity rotation if handler exists
+      const handler = getHandlerForType(elementCtxMenu.elementType);
+      if (handler) {
+        const entity = handler.getEntity(elementCtxMenu.elementId);
+        if (entity && 'rotation' in entity) {
+          (entity as { rotation: number | null }).rotation = (currentRotation + 90) % 360;
+        }
+      }
+    } else {
+      console.warn('[handleElementCtxRotate] Group not found:', elementCtxMenu.elementId);
+    }
+    
+    setElementCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  const handleElementCtxDelete = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    handleDeleteElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
+  };
 
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
@@ -178,6 +356,18 @@ const Page2D = () => {
           const fileName = `${category.toLowerCase()}_menu.json`;
           //console.log(`Loading menu data from ${menuDataUrl + fileName} for category ${category}`);
           const element = await ServiceAPI.getInstance().loadJsonmMenuData(menuDataUrl + fileName, category);
+
+          // [ADD] Dynamic update room colors mapping
+          if (category === Category.ROOM && element && element.items) {
+            console.log('[Page2D] Updating dynamic room colors from fetched menu data');
+            updateRoomIdMapFromMenu(element.items);
+          }
+
+          // [ADD] Dynamic update image URL mapping
+          if (element && element.items) {
+            // console.log(`[Page2D] Updating image URLs for category ${category}`);
+            updateImageUrlMapFromMenu(category, element.items);
+          }
 
           if (element && element.items) {
             const categoryIndex = updatedData.findIndex(cat => cat.category === category);
@@ -511,6 +701,25 @@ const Page2D = () => {
         console.warn(`[Page2D] Failed to update room geometry for room: ${payload.roomId}`);
       }
     };
+
+    // [ADD] Handle Room Node Dragged (Vertex manipulation)
+    const handleRoomNodeDragged = (payload: {
+      roomId: string;
+      nodeId: string;
+      polygonIndex: number;
+      newPosition: { x: number; y: number };
+      newPolygon: { x: number; y: number }[];
+      newCenter: { x: number; y: number };
+      data: NewFormatItem;
+    }) => {
+      console.log('[Page2D] [ONCHANGE] room-node-dragged received', {
+        roomId: payload.roomId,
+        nodeId: payload.nodeId,
+        polygonIndex: payload.polygonIndex
+      });
+      console.log('payload node drag', payload);
+    };
+    eventBus.on('room-node-dragged', handleRoomNodeDragged);
 
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
       setCurrentZoom(event.scale);
@@ -1047,11 +1256,12 @@ const Page2D = () => {
           }
         }
 
-        setDoorCtxMenu({
+        setElementCtxMenu({
           visible: true,
           x: menuX,
           y: menuY,
-          doorId: payload.id
+          elementId: payload.id,
+          elementType: 'door'
         });
       }
     };
@@ -1364,10 +1574,8 @@ const Page2D = () => {
     // [ADD] Global click to hide context menu
     const handleGlobalClick = () => {
       setRoomCtxMenu((s) => ({ ...s, visible: false }));
-      setDoorCtxMenu((s) => ({ ...s, visible: false }));
-      setStairCtxMenu((s) => ({ ...s, visible: false }));
-      setEquipmentCtxMenu((s) => ({ ...s, visible: false }));
-      setShapeCtxMenu((s) => ({ ...s, visible: false })); // Thêm dòng này
+      setElementCtxMenu((s) => ({ ...s, visible: false }));
+      setShapeCtxMenu((s) => ({ ...s, visible: false }));
     };
 
     eventBus.on('grid-module-changed', handleGridModuleChanged);
@@ -1552,77 +1760,103 @@ const Page2D = () => {
 
       setSelectedElementId(payload.openingId);
       setSelectedElementType('door');
-      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.openingId });
+      setElementCtxMenu({ visible: true, x: payload.left, y: payload.top, elementId: payload.openingId, elementType: 'door' });
     };
-    eventBus.on('opening-context-menu', handleDoorContextMenu);//TODO
+    eventBus.on('opening-context-menu', handleDoorContextMenu);
 
-    // [ADD] Show fitting (door/window) context menu on right-click
-    const handleFittingContextMenu = (payload: { fittingId: string; fittingData: unknown; top: number; left: number }) => {
+    // [ADD] Unified element context menu handler
+    // Gom tất cả các context menu handlers thành một handler duy nhất
+    type ContextMenuPayload = {
+      // Common fields
+      top: number;
+      left: number;
+      // Optional ID fields - use the one that exists
+      fittingId?: string;
+      fittingData?: unknown;
+      windowId?: string;
+      windowData?: unknown;
+      stairId?: string;
+      stairData?: unknown;
+      equipmentId?: string;
+      equipmentData?: unknown;
+      ventilationEquipmentId?: string;
+      ventilationEquipmentData?: unknown;
+      electricalId?: string;
+      electricalData?: unknown;
+      roomEntity?: unknown;
+      // For furniture-context-menu
+      id?: string;
+      type?: string;
+      furnitureData?: unknown;
+    };
+
+    const showElementContextMenu = (elementId: string, elementType: ElementCtxMenuType, x: number, y: number) => {
+      console.log(`[CONTEXT MENU] Showing menu for ${elementType}:`, elementId);
+      setSelectedElementId(elementId);
+      setSelectedElementType(elementType);
+      setElementCtxMenu({ visible: true, x, y, elementId, elementType });
+    };
+
+    // Fitting (door/window)
+    const handleFittingContextMenu = (payload: ContextMenuPayload) => {
       const fittingData = payload.fittingData as any;
       const category = fittingData?.category || 'fitting';
-
-      // Determine if it's a door or window based on category
       const isWindow = category === 'window' || category === Category.WINDOW;
-      const elementType = isWindow ? 'window' : 'door';
-
-      console.log('[FITTING] Fitting context menu:', {
-        fittingId: payload.fittingId,
-        category: category,
-        elementType: elementType,
-        data: fittingData,
-        demandedBy: isWindow ? 'window-context-menu' : 'door-context-menu',
-        type: fittingData?.type,
-        dimensions: {
-          width: fittingData?.width,
-          height: fittingData?.height,
-        }
-      });
-
-      setSelectedElementId(payload.fittingId);
-      setSelectedElementType(elementType);
-      setDoorCtxMenu({ visible: true, x: payload.left, y: payload.top, doorId: payload.fittingId });
+      const elementType: ElementCtxMenuType = isWindow ? 'window' : 'door';
+      if (payload.fittingId) {
+        showElementContextMenu(payload.fittingId, elementType, payload.left, payload.top);
+      }
     };
     eventBus.on('fitting-context-menu', handleFittingContextMenu);
 
-    // [ADD] Show stair context menu on right-click
-    const handleStairContextMenu = (payload: { stairId: string; stairData: unknown; top: number; left: number }) => {
-      console.log('[STAIR] Stair context menu:', {
-        stairId: payload.stairId,
-        data: payload.stairData,
-      });
-
-      setSelectedElementId(payload.stairId);
-      setSelectedElementType('stair');
-      setStairCtxMenu({ visible: true, x: payload.left, y: payload.top, stairId: payload.stairId });
-    };
-    eventBus.on('stair-context-menu', handleStairContextMenu);//TODO
-
-    // [ADD] (lý do thay đổi: thêm context menu handler cho equipment - BIM/Pillar/Wall)
-    // Chức năng: hiển thị context menu khi right-click vào equipment (bim, pillar, wall)
-    // Lý do: cung cấp menu ngữ cảnh để thực hiện các hành động như duplicate, bring/send, delete
-    const handleEquipmentContextMenu = (payload: { id: string; type: string; furnitureData: unknown; top: number; left: number }) => {
-      // Chỉ xử lý cho bim, pillar, wall
-      if (payload.type !== 'bim' && payload.type !== 'pillar' && payload.type !== 'wall') {
-        return;
+    // Window
+    const handleWindowContextMenu = (payload: ContextMenuPayload) => {
+      if (payload.windowId) {
+        showElementContextMenu(payload.windowId, 'window', payload.left, payload.top);
       }
-
-      console.log('[EQUIPMENT] Equipment context menu:', {
-        id: payload.id,
-        type: payload.type,
-        data: payload.furnitureData,
-      });
-
-      setSelectedElementId(payload.id);
-      setSelectedElementType(payload.type);
-      setEquipmentCtxMenu({
-        visible: true,
-        x: payload.left,
-        y: payload.top,
-        equipmentId: payload.id,
-        equipmentType: payload.type,
-      });
     };
-    eventBus.on('furniture-context-menu', handleEquipmentContextMenu);//TODO
+    eventBus.on('window-context-menu', handleWindowContextMenu);
+
+    // Stair
+    const handleStairContextMenu = (payload: ContextMenuPayload) => {
+      if (payload.stairId) {
+        showElementContextMenu(payload.stairId, 'stair', payload.left, payload.top);
+      }
+    };
+    eventBus.on('stair-context-menu', handleStairContextMenu);
+
+    // Furniture (bim, pillar, wall from old system)
+    const handleFurnitureContextMenu = (payload: ContextMenuPayload) => {
+      const validTypes = ['bim', 'pillar', 'wall', 'equipment', 'ventilation_equipment'];
+      if (payload.id && payload.type && validTypes.includes(payload.type)) {
+        showElementContextMenu(payload.id, payload.type as ElementCtxMenuType, payload.left, payload.top);
+      }
+    };
+    eventBus.on('furniture-context-menu', handleFurnitureContextMenu);
+
+    // Equipment (from EquipmentHandler)
+    const handleEquipmentContextMenuDirect = (payload: ContextMenuPayload) => {
+      if (payload.equipmentId) {
+        showElementContextMenu(payload.equipmentId, 'equipment', payload.left, payload.top);
+      }
+    };
+    eventBus.on('equipment-context-menu', handleEquipmentContextMenuDirect);
+
+    // Ventilation Equipment
+    const handleVentilationEquipmentContextMenu = (payload: ContextMenuPayload) => {
+      if (payload.ventilationEquipmentId) {
+        showElementContextMenu(payload.ventilationEquipmentId, 'ventilation_equipment', payload.left, payload.top);
+      }
+    };
+    eventBus.on('ventilation-equipment-context-menu', handleVentilationEquipmentContextMenu);
+
+    // Electrical
+    const handleElectricalContextMenu = (payload: ContextMenuPayload) => {
+      if (payload.electricalId) {
+        showElementContextMenu(payload.electricalId, 'electrical', payload.left, payload.top);
+      }
+    };
+    eventBus.on('electrical-context-menu', handleElectricalContextMenu);
 
     // [ADD] (lý do thay đổi: xử lý duplicate equipment - BIM/Pillar/Wall)
     // Chức năng: thêm equipment đã duplicate vào FloorPlan model
@@ -1908,8 +2142,12 @@ const Page2D = () => {
       eventBus.off('clear-all-other-selections', handleClearAllOtherSelections);
       eventBus.off('opening-context-menu', handleDoorContextMenu);
       eventBus.off('fitting-context-menu', handleFittingContextMenu);
+      eventBus.off('window-context-menu', handleWindowContextMenu);
       eventBus.off('stair-context-menu', handleStairContextMenu);
-      eventBus.off('furniture-context-menu', handleEquipmentContextMenu);
+      eventBus.off('furniture-context-menu', handleFurnitureContextMenu);
+      eventBus.off('equipment-context-menu', handleEquipmentContextMenuDirect);
+      eventBus.off('ventilation-equipment-context-menu', handleVentilationEquipmentContextMenu);
+      eventBus.off('electrical-context-menu', handleElectricalContextMenu);
       eventBus.off('equipment-duplicated', handleEquipmentDuplicated);
       eventBus.off('stair-duplicated', handleStairDuplicated);
       eventBus.off('opening-duplicated', handleOpeningDuplicated);
@@ -1943,6 +2181,8 @@ const Page2D = () => {
       // eventBus.off('room-floor-perimeter-changed', handleRoomFloorPerimeterChanged);
       // segments wall
       eventBus.off('room-segments-changed', handleRoomSegmentsChanged);
+      // Room Node Dragged
+      eventBus.off('room-node-dragged', handleRoomNodeDragged);
       // end chu vi phòng
       // End add
       window.removeEventListener('click', handleGlobalClick);
@@ -2424,6 +2664,129 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
+  // ============================================================================
+  // Wall Entity Handlers - Add Wall Mode / Remove Wall Mode
+  // ============================================================================
+
+  /**
+   * Add Wall Mode - Kích hoạt chế độ hiện tường
+   * Hover vào tường để thấy tường với màu xanh lá
+   * Click vào tường nào thì tường đó mới hiện lại, các tường khác giữ nguyên
+   */
+  const handlesetTrueWallEntity = (roomId: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan) {
+      console.warn('[handlesetTrueWallEntity] No floor plan available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Tìm room entity
+    const roomEntity = currentFloorPlan.getRoomEntities().find(r => r.identifier === roomId);
+    if (!roomEntity) {
+      console.warn('[handlesetTrueWallEntity] Room not found:', roomId);
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Set wall edit mode để xử lý click events
+    setWallEditMode('add');
+    wallEditModeRef.current = 'add';
+
+    // Setup events cho các walls
+    const walls = roomEntity.wallEntities || [];
+    walls.forEach(wall => {
+      // Sử dụng konvaLine (được tạo trong RoomEntity.drawWalls)
+      if (wall.konvaLine) {
+        // Remove existing listeners để tránh duplicate
+        wall.konvaLine.off('mouseenter.wallHover');
+        wall.konvaLine.off('mouseleave.wallHover');
+        wall.konvaLine.off('click.removeWall');
+        wall.konvaLine.off('click.addWall');
+
+        // Setup hover events
+        wall.konvaLine.on('mouseenter.wallHover', () => {
+          wall.onHoverEnter();
+        });
+        
+        wall.konvaLine.on('mouseleave.wallHover', () => {
+          wall.onHoverLeave();
+        });
+
+        // Setup click event để hiện wall khi click
+        wall.konvaLine.on('click.addWall', () => {
+          if (wallEditModeRef.current === 'add') {
+            wall.setVisible(true);
+            console.log('[handlesetTrueWallEntity] Wall shown:', wall.identifier);
+          }
+        });
+      }
+    });
+
+    console.log(`[handlesetTrueWallEntity] Add wall mode activated for room:`, roomId, `with ${walls.length} walls`);
+
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
+  /**
+   * Remove Wall Mode - Kích hoạt chế độ ẩn tường
+   * Khi click vào tường, set isVisible = false cho wall đó
+   */
+  const handlesetfallWallEntity = (roomId: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan) {
+      console.warn('[handlesetfallWallEntity] No floor plan available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Tìm room entity
+    const roomEntity = currentFloorPlan.getRoomEntities().find(r => r.identifier === roomId);
+    if (!roomEntity) {
+      console.warn('[handlesetfallWallEntity] Room not found:', roomId);
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Set wall edit mode để xử lý click events
+    setWallEditMode('remove');
+    wallEditModeRef.current = 'remove';
+
+    // Setup events cho các walls
+    // Walls được render trong RoomEntity.drawWalls() nên dùng wall.konvaLine
+    const walls = roomEntity.wallEntities || [];
+    walls.forEach(wall => {
+      // Sử dụng konvaLine (được tạo trong RoomEntity.drawWalls)
+      if (wall.konvaLine) {
+        // Remove existing listeners để tránh duplicate
+        wall.konvaLine.off('mouseenter.wallHover');
+        wall.konvaLine.off('mouseleave.wallHover');
+        wall.konvaLine.off('click.removeWall');
+
+        // Setup hover events
+        wall.konvaLine.on('mouseenter.wallHover', () => {
+          wall.onHoverEnter();
+        });
+        
+        wall.konvaLine.on('mouseleave.wallHover', () => {
+          wall.onHoverLeave();
+        });
+
+        // Setup click event để ẩn wall khi click
+        wall.konvaLine.on('click.removeWall', () => {
+          if (wallEditModeRef.current === 'remove') {
+            wall.setVisible(false);
+            console.log('[handlesetfallWallEntity] Wall hidden:', wall.identifier);
+          }
+        });
+      }
+    });
+
+    console.log(`[handlesetfallWallEntity] Remove wall mode activated for room:`, roomId, `with ${walls.length} walls`);
+    
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
+
 
   // Helper: Handle delete door/stair/equipment
   const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
@@ -2748,6 +3111,11 @@ const Page2D = () => {
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxDuplicate(roomCtxMenu.roomId!)}>Duplicate</button>
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxBringToFront(roomCtxMenu.roomId!)}>Bring to Front</button>
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handleCtxSendToBack(roomCtxMenu.roomId!)}>Send to Back</button>
+                {/* Added wall and delete options */}
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handlesetTrueWallEntity(roomCtxMenu.roomId!)}>Add Wall Mode</button>
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handlesetfallWallEntity(roomCtxMenu.roomId!)}>Remove Wall Mode</button>
+
+                
                 {isRoomSelected && (
                   <>
                     <div className='border-t my-1'></div>
@@ -2761,38 +3129,30 @@ const Page2D = () => {
               </div>
             );
           })()}
-          {doorCtxMenu.visible && doorCtxMenu.doorId && (
+          {/* Unified Element Context Menu for Door/Stair/Equipment/Electrical/Window */}
+          {elementCtxMenu.visible && elementCtxMenu.elementId && elementCtxMenu.elementType && (
             <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
-              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Door ID: {doorCtxMenu.doorId}</div>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-duplicate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Door</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-bring-to-front', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-send-to-back', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Send to Back</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('opening-rotate', { openingId: doorCtxMenu.doorId! }); setDoorCtxMenu((s) => ({ ...s, visible: false })); }}>Rotate</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(doorCtxMenu.doorId!, 'door', () => setDoorCtxMenu((s) => ({ ...s, visible: false })))}>Delete Door</button>
-            </div>
-          )}
-          {stairCtxMenu.visible && stairCtxMenu.stairId && (
-            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: stairCtxMenu.y, left: stairCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
-              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Stair ID: {stairCtxMenu.stairId}</div>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-duplicate', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Duplicate Stair</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('stair-bring-to-front', { stairId: stairCtxMenu.stairId! }); setStairCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(stairCtxMenu.stairId!, 'stair', () => setStairCtxMenu((s) => ({ ...s, visible: false })))}>Delete Stair</button>
-            </div>
-          )}
-          {equipmentCtxMenu.visible && equipmentCtxMenu.equipmentId && equipmentCtxMenu.equipmentType && (
-            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
-              style={{ top: equipmentCtxMenu.y, left: equipmentCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
+              style={{ top: elementCtxMenu.y, left: elementCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
               <div className='px-3 py-2 text-xs text-gray-500 border-b'>
-                {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)} ID: {equipmentCtxMenu.equipmentId}
+                {getElementDisplayName(elementCtxMenu.elementType)} ID: {elementCtxMenu.elementId}
               </div>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-duplicate', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>
-                Duplicate {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={handleElementCtxDuplicate}>
+                Duplicate {getElementDisplayName(elementCtxMenu.elementType)}
               </button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => { EventBus.getInstance().emit('equipment-bring-to-front', { equipmentId: equipmentCtxMenu.equipmentId!, equipmentType: equipmentCtxMenu.equipmentType! }); setEquipmentCtxMenu((s) => ({ ...s, visible: false })); }}>Bring to Front</button>
-              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={() => handleDeleteElement(equipmentCtxMenu.equipmentId!, equipmentCtxMenu.equipmentType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', () => setEquipmentCtxMenu((s) => ({ ...s, visible: false })))}>
-                Delete {equipmentCtxMenu.equipmentType.charAt(0).toUpperCase() + equipmentCtxMenu.equipmentType.slice(1)}
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={handleElementCtxBringToFront}>
+                Bring to Front
+              </button>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={handleElementCtxSendToBack}>
+                Send to Back
+              </button>
+              {/* Rotate only for door type */}
+              {elementCtxMenu.elementType === 'door' && (
+                <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={handleElementCtxRotate}>
+                  Rotate
+                </button>
+              )}
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={handleElementCtxDelete}>
+                Delete {getElementDisplayName(elementCtxMenu.elementType)}
               </button>
             </div>
           )}
@@ -2962,6 +3322,22 @@ const Page2D = () => {
               </div>
               <button
                 onClick={() => {
+                  // Cleanup all wall events trước khi exit
+                  const currentFloorPlan = floorPlanRef.current;
+                  if (currentFloorPlan) {
+                    const roomEntities = currentFloorPlan.getRoomEntities();
+                    roomEntities.forEach(room => {
+                      const walls = room.wallEntities || [];
+                      walls.forEach(wall => {
+                        if (wall.konvaLine) {
+                          wall.konvaLine.off('mouseenter.wallHover');
+                          wall.konvaLine.off('mouseleave.wallHover');
+                          wall.konvaLine.off('click.removeWall');
+                          wall.konvaLine.off('click.addWall');
+                        }
+                      });
+                    });
+                  }
                   setWallEditMode(null);
                   wallEditModeRef.current = null;
                 }}

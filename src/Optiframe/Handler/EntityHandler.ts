@@ -144,6 +144,36 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   }
 
   /**
+   * Remove entity from collection and destroy its Konva group
+   * @param identifier - Entity identifier to remove
+   * @returns true if entity was found and removed
+   */
+  removeEntity(identifier: string): boolean {
+    const entity = this.entities.getByIdentifier(identifier);
+    if (!entity) {
+      console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
+      return false;
+    }
+
+    // Destroy Konva group if exists
+    const entityWithGroup = entity as any;
+    if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
+      entityWithGroup.group.destroy();
+    }
+
+    // Remove from collection
+    this.entities.remove(entity);
+    
+    // Redraw layer
+    if (this.konvaLayer) {
+      this.konvaLayer.batchDraw();
+    }
+
+    console.log(`[EntityHandler] Entity removed:`, identifier);
+    return true;
+  }
+
+  /**
    * Destroy transformer - helper method chung cho tất cả handlers
    */
   protected destroyTransformer(): void {

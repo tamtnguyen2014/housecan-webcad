@@ -185,8 +185,20 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             transformToRevert.premultiply(mirrorMatrix);
             console.log('transformToRevert:', transformToRevert.toArray());
             // 3. REVERT ROTATION
-            const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation);
-            console.log('transformArray:', transformArray);
+            // Fix: Use Parent Room's rotation instead of Wall's rotation
+            // The loading logic (addWallsFromJson) applies the ROOM's rotation to the JSON transform.
+            // Therefore, to get the JSON back, we must revert the ROOM's rotation.
+            let rotationToRevert = 0;
+            if (object.parent && object.parent instanceof RoomEntity) {
+                rotationToRevert = object.parent.rotation || 0;
+            } else {
+                console.warn('[convertEntityToJson] Wall has no parent Room or parent is not RoomEntity, using 0 rotation', {
+                    wallId: object.identifier,
+                    parentId: object.parentIdentifier
+                });
+            }
+
+            const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, rotationToRevert);
             const annotationData: AnnotationData = {
                 item_type: 'wall',
                 polygonCorners: [],
@@ -371,7 +383,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 type: object.attributes.type || 'existing',
                 category_spec_master_id: object.attributes.category_spec_master_id || null,
                 element_master_id: object.attributes.element_master_id || object.id || null,
-                specs_id: object.attributes.specs_id || null,   
+                specs_id: object.attributes.specs_id || null,
                 room_specs_id: object.attributes.room_specs_id || null,
                 object_type: object.attributes.object_type || null,
                 project: object.attributes.project || 0,

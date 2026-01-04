@@ -5,6 +5,9 @@
 import { RoomHandler } from '../Handler/RoomHandler';
 import { StairHandler } from '../Handler/StairHandler';
 import { FittingHandler } from '../Handler/FittingHandler';
+import { EquipmentHandler } from '../Handler/EquipmentHandler';
+import { ElectricalHandler } from '../Handler/ElectricalHandler';
+import { VentilationEquipmentHandler } from '../Handler/VentilationEquipmentHandler';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
@@ -137,70 +140,54 @@ export class RemoveService implements IRemove {
 
     let success = false;
 
-    // Helper function to delete from equipment array
-    const deleteFromArray = (array: any[], elementId: string): boolean => {
-      const index = array.findIndex(
-        (item: any) => item.identifier === elementId || item.id === elementId
-      );
-      if (index > -1) {
-        array.splice(index, 1);
-        return true;
-      }
-      return false;
-    };
+    // 1. Xóa entity từ FloorPlan trước
+    const entityInFloorPlan = floorPlan.getEntityByIdentifier(id);
+    if (entityInFloorPlan) {
+      floorPlan.removeEntity(entityInFloorPlan);
+      console.log(`[RemoveService] Entity removed from FloorPlan: ${id}`);
+    }
 
-    // Xóa khỏi Konva canvas trước (nếu Handler đã được setup)
-    // Equipment, ventilation_equipment, electrical, stair được quản lý bởi StairHandler
-    if (type === 'stair' || type === 'equipment' || type === 'ventilation_equipment' || type === 'electrical') {
+    // 2. Xóa entity từ handler tương ứng (bao gồm cả Konva group và entities collection)
+    if (type === 'stair') {
       const stairHandler = StairHandler.getInstance();
       if (stairHandler.isContextReady()) {
-        const entity = stairHandler.getEntity(id);
-        if (entity && entity.group) {
-          // Xóa khỏi Konva canvas
-          entity.group.destroy();
-        }
+        success = stairHandler.removeEntity(id);
       }
-    }
-
-    // Window và door được quản lý bởi FittingHandler
-    if (type === 'window' || type === 'door') {
+    } else if (type === 'equipment') {
+      const equipmentHandler = EquipmentHandler.getInstance();
+      if (equipmentHandler.isContextReady()) {
+        success = equipmentHandler.removeEntity(id);
+      }
+    } else if (type === 'ventilation_equipment') {
+      const ventilationHandler = VentilationEquipmentHandler.getInstance();
+      if (ventilationHandler.isContextReady()) {
+        success = ventilationHandler.removeEntity(id);
+      }
+    } else if (type === 'electrical') {
+      const electricalHandler = ElectricalHandler.getInstance();
+      if (electricalHandler.isContextReady()) {
+        success = electricalHandler.removeEntity(id);
+      }
+    } else if (type === 'window' || type === 'door') {
       const fittingHandler = FittingHandler.getInstance();
       if (fittingHandler.isContextReady()) {
-        const entity = fittingHandler.getEntity(id);
-        if (entity && entity.group) {
-          // Xóa khỏi Konva canvas
-          entity.group.destroy();
-        }
+        success = fittingHandler.removeEntity(id);
       }
     }
 
-    // Delete based on element type từ FloorPlan entities
-    // Tất cả đã được quản lý trong entities, không cần các methods cũ nữa
-    // TODO: Implement delete từ entities collection
-    success = true;
+    // Coi như thành công nếu đã xóa từ FloorPlan
+    if (entityInFloorPlan) {
+      success = true;
+    }
 
     if (success) {
-      console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);
+      console.log(`[${type.toUpperCase()}] ${type} deleted successfully:`, id);
 
-      // Render lại Handler nếu đã được setup
-      if (type === 'stair' || type === 'equipment' || type === 'ventilation_equipment' || type === 'electrical') {
-        const stairHandler = StairHandler.getInstance();
-        if (stairHandler.isContextReady()) {
-          stairHandler.renderAll();
-        }
-      } else if (type === 'window' || type === 'door') {
-        const fittingHandler = FittingHandler.getInstance();
-        if (fittingHandler.isContextReady()) {
-          fittingHandler.renderAll();
-        }
-      }
-
-      // Reload and render viewer
-      if (viewer) {
-        const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
-        viewer.loadData(flattenedData as Parameters<typeof viewer.loadData>[0]);
-        viewer.render(true);
-      }
+      // Không cần gọi viewer.loadData() và viewer.render() vì điều đó sẽ tạo lại entity
+      // Handler đã xóa visual (Konva group) và entity đã bị xóa khỏi FloorPlan
+      // Chỉ cần redraw layer đã được thực hiện trong removeEntity()
+    } else {
+      console.warn(`[${type.toUpperCase()}] Failed to delete ${type}:`, id);
     }
 
     return success;

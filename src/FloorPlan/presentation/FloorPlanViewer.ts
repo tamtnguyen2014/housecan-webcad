@@ -794,7 +794,12 @@ export class FloorPlanViewer {
   /**
    * Cập nhật đơn vị đo của lưới (mm per cell)
    */
-  setGridUnit(unit: number): void {}
+  setGridUnit(unit: number): void {
+    if (this.gridHelper) {
+      const newUnit = this.gridHelper.setGridUnit(unit);
+      console.log('[FloorPlanViewer] Grid unit changed to:', newUnit, 'mm');
+    }
+  }
 
   /**
    * Lấy đơn vị đo hiện tại (mm per cell)

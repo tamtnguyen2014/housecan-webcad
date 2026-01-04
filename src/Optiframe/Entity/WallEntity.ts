@@ -10,6 +10,7 @@ import * as THREE from 'three';
 export const WALL_COLOR = '#4a5568';
 export const WALL_NODE_COLOR = '#ef4444';
 export const WALL_NODE_STROKE_COLOR = '#ffffff';
+export const WALL_HOVER_COLOR = '#22c55e'; // Màu xanh lá khi hover
 export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
   wallType: WallType = WallType.INTERNAL;
   center: Point2D = { x: 0, y: 0 };
@@ -27,6 +28,15 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
   nodeRadius: number = 5;
   scale: number = 100;
   height: number = 0;
+  
+  // Visibility state - true: hiển thị, false: ẩn
+  isVisible: boolean = true;
+  // Hover state - để theo dõi trạng thái hover
+  private isHovered: boolean = false;
+  // Lưu màu gốc khi hover
+  private originalColor: string = WALL_COLOR;
+  // Reference đến Konva.Line được tạo trong RoomEntity.drawWalls()
+  konvaLine: Konva.Line | null = null;
 
   // ============================================================================
   // Constructor & Initialization
@@ -138,6 +148,33 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     })
     this.group.add(startNode)
     this.group.add(endNode)
+
+    // Apply visibility state
+    this.group.opacity(this.isVisible ? 1 : 0);
+
+    // Setup default hover events
+    this.setupHoverEvents();
+  }
+
+  /**
+   * Setup hover events cho wall group
+   * Được gọi sau khi tạo group hoặc khi cần reset events
+   */
+  setupHoverEvents(): void {
+    if (!this.group) return;
+
+    // Remove existing listeners để tránh duplicate
+    this.group.off('mouseenter');
+    this.group.off('mouseleave');
+
+    // Add hover events
+    this.group.on('mouseenter', () => {
+      this.onHoverEnter();
+    });
+
+    this.group.on('mouseleave', () => {
+      this.onHoverLeave();
+    });
   }
 
   // ============================================================================
@@ -185,4 +222,150 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
       endPoint: { x: endPointX, y: endPointY },
     }
   }
+
+  // ============================================================================
+  // Hover Wall - Hiện tường với màu xanh lá khi đưa chuột vào
+  // ============================================================================
+
+  /**
+   * Xử lý khi hover vào tường
+   * Tường sẽ hiển thị với màu xanh lá bất kể trạng thái visible
+   */
+  onHoverEnter(): void {
+    if (this.isHovered) return; // Đã hover rồi thì không làm gì
+    
+    this.isHovered = true;
+    this.originalColor = this.color;
+    
+    // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
+    if (this.konvaLine) {
+      this.konvaLine.stroke(WALL_HOVER_COLOR);
+      this.konvaLine.opacity(1);
+      this.konvaLine.getLayer()?.batchDraw();
+      console.log('[WallEntity.onHoverEnter] Wall hover activated:', this.identifier);
+      return;
+    }
+    
+    // Xử lý cho group (WallEntity riêng biệt)
+    if (this.group) {
+      // Lưu lại opacity hiện tại và set opacity = 1 để luôn hiện khi hover
+      const wallLine = this.group.findOne(`.${this.identifier}_wall_line`) as Konva.Line;
+      if (wallLine) {
+        wallLine.stroke(WALL_HOVER_COLOR);
+        wallLine.opacity(1);
+      }
+      
+      // Hiện các nodes khi hover
+      const startNode = this.group.findOne(`#${this.identifier}_wall_node_start`) as Konva.Rect;
+      const endNode = this.group.findOne(`#${this.identifier}_wall_node_end`) as Konva.Rect;
+      if (startNode) {
+        startNode.fill(WALL_HOVER_COLOR);
+        startNode.opacity(1);
+      }
+      if (endNode) {
+        endNode.fill(WALL_HOVER_COLOR);
+        endNode.opacity(1);
+      }
+      
+      // Set opacity cho group để luôn hiện khi hover
+      this.group.opacity(1);
+      this.group.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
+   * Xử lý khi hover ra khỏi tường
+   * Trả lại trạng thái hiển thị ban đầu dựa trên isVisible
+   */
+  onHoverLeave(): void {
+    if (!this.isHovered) return;
+    
+    this.isHovered = false;
+    
+    // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
+    if (this.konvaLine) {
+      this.konvaLine.stroke(this.originalColor || this.color);
+      this.konvaLine.opacity(this.isVisible ? 1 : 0);
+      this.konvaLine.getLayer()?.batchDraw();
+      console.log('[WallEntity.onHoverLeave] Wall hover deactivated:', this.identifier, 'visible:', this.isVisible);
+      return;
+    }
+    
+    // Xử lý cho group (WallEntity riêng biệt)
+    if (this.group) {
+      const wallLine = this.group.findOne(`.${this.identifier}_wall_line`) as Konva.Line;
+      if (wallLine) {
+        wallLine.stroke(this.originalColor || this.color);
+        wallLine.opacity(this.isVisible ? 1 : 0);
+      }
+      
+      const startNode = this.group.findOne(`#${this.identifier}_wall_node_start`) as Konva.Rect;
+      const endNode = this.group.findOne(`#${this.identifier}_wall_node_end`) as Konva.Rect;
+      if (startNode) {
+        startNode.fill('#666666');
+        startNode.opacity(this.isVisible ? 1 : 0);
+      }
+      if (endNode) {
+        endNode.fill('#666666');
+        endNode.opacity(this.isVisible ? 1 : 0);
+      }
+      
+      // Restore opacity based on visibility
+      this.group.opacity(this.isVisible ? 1 : 0);
+      this.group.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
+   * Kiểm tra xem tường có đang được hover không
+   */
+  getIsHovered(): boolean {
+    return this.isHovered;
+  }
+
+  // ============================================================================
+  // Change WallEntity - Điều khiển hiển thị/ẩn tường
+  // ============================================================================
+
+  /**
+   * Set trạng thái hiển thị của tường
+   * @param visible - true: hiển thị, false: ẩn
+   */
+  setVisible(visible: boolean): void {
+    this.isVisible = visible;
+    console.log('[WallEntity.setVisible] Setting visibility:', this.identifier, 'visible:', visible);
+    
+    // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
+    if (this.konvaLine && !this.isHovered) {
+      this.konvaLine.opacity(visible ? 1 : 0);
+      this.konvaLine.getLayer()?.batchDraw();
+      console.log('[WallEntity.setVisible] Updated konvaLine opacity:', visible ? 1 : 0);
+      return;
+    }
+    
+    // Xử lý cho group (WallEntity riêng biệt)
+    if (this.group && !this.isHovered) {
+      // Chỉ thay đổi opacity nếu không đang hover
+      this.group.opacity(visible ? 1 : 0);
+      this.group.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
+   * Toggle trạng thái hiển thị
+   * @returns Trạng thái mới sau khi toggle
+   */
+  toggleVisible(): boolean {
+    this.setVisible(!this.isVisible);
+    return this.isVisible;
+  }
+
+  /**
+   * Lấy trạng thái hiển thị hiện tại
+   */
+  getIsVisible(): boolean {
+    return this.isVisible;
+  }
+
+
 }

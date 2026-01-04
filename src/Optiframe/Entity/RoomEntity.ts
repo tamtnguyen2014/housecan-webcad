@@ -121,6 +121,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.metaData.project_room_id = item.project_room_id ? item.project_room_id.toString() : null;
       this.isScanData = true;
       console.log('item.element_master_id: ', item.element_master_id);
+
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
         const roomInfo = ROOM_ID_MAP[item.element_master_id];
         this.name = item.annotation.sections?.[0]?.label || 'Room';
@@ -745,7 +746,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
     let wallLines: Konva.Line[] = [];
     walls.forEach((wall, index) => {
-      console.log(`[RoomEntity.drawWalls] Processing wall ${index}: thickness=${wall.thickness}, scale=${wall.scale || 'undefined'}`);
+      console.log(`[RoomEntity.drawWalls] Processing wall ${index}: thickness=${wall.thickness}, scale=${wall.scale || 'undefined'}, isVisible=${wall.isVisible}`);
       const startPoint = wall.startPoint;
       const endPoint = wall.endPoint;
 
@@ -765,9 +766,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         listening: true,
         name: `${wall.identifier}_wall_line`,
         id: wall.identifier,
+        opacity: wall.isVisible ? 1 : 0, // Respect wall visibility
         // Không set strokeScaleEnabled (mặc định = true) để Konva tự động scale theo stage zoom
         // Giống như RoomRenderer để đảm bảo wall tự động to lên khi zoom in
       });
+
+      // Lưu reference konvaLine vào WallEntity để có thể xử lý hover/visibility
+      wall.konvaLine = wallLine;
+      // Lưu màu gốc từ room
+      wall.color = this.wallColor;
 
       wallLines.push(wallLine);
     });

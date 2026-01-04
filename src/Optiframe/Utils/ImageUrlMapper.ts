@@ -246,13 +246,13 @@ const CLOUD_URL_MAP: Record<string, Record<number, string>> = {
  */
 export function getCloudImageUrl(id: string | number, category: Category): string | null {
   const itemId = typeof id === 'string' ? parseInt(id, 10) : id;
-  
+
   try {
     const categoryMap = CLOUD_URL_MAP[category];
     if (!categoryMap) {
       return null;
     }
-    
+
     const cloudUrl = categoryMap[itemId];
     return cloudUrl || null;
   } catch (error) {
@@ -270,12 +270,12 @@ export function getCloudImageUrl(id: string | number, category: Category): strin
  * @returns URL local, cloud URL từ mapping, fallbackUrl, hoặc null nếu không tìm thấy
  */
 export function getLocalImageUrl(
-  id: string | number, 
+  id: string | number,
   category: Category,
   fallbackUrl?: string
 ): string | null {
   const itemId = typeof id === 'string' ? parseInt(id, 10) : id;
-  
+
   try {
     // Ưu tiên 1: Local URL từ mapping
     const categoryMap = IMAGE_URL_MAP[category];
@@ -285,13 +285,13 @@ export function getLocalImageUrl(
         return localUrl;
       }
     }
-    
+
     // Ưu tiên 2: Cloud URL từ mapping
     const cloudUrl = getCloudImageUrl(itemId, category);
     if (cloudUrl) {
       return cloudUrl;
     }
-    
+
     // Ưu tiên 3: Fallback URL (từ parameter)
     return fallbackUrl || null;
   } catch (error) {
@@ -300,3 +300,42 @@ export function getLocalImageUrl(
   }
 }
 
+
+/**
+ * Update mapping URLs dynamically from fetched menu data
+ * @param category - Category of the menu items
+ * @param menuItems - List of menu items
+ */
+export const updateImageUrlMapFromMenu = (category: Category, menuItems: any[]) => {
+  if (!Array.isArray(menuItems)) {
+    console.warn('[ImageUrlMapper] Invalid menu items for image update');
+    return;
+  }
+
+  // Ensure category maps exist
+  if (!IMAGE_URL_MAP[category]) IMAGE_URL_MAP[category] = {};
+  if (!CLOUD_URL_MAP[category]) CLOUD_URL_MAP[category] = {};
+
+  let updateCount = 0;
+  menuItems.forEach(item => {
+    if (item.id) {
+      const itemId = typeof item.id === 'string' ? parseInt(item.id, 10) : item.id;
+
+      // Update Cloud URL from file_url if available
+      if (item.file_url) {
+        CLOUD_URL_MAP[category][itemId] = item.file_url;
+        updateCount++;
+      }
+
+      // Logic to map local URL can also be added if we have a pattern, 
+      // but typically menu JSON only provides cloud file_url.
+      // However, we preserve the hardcoded local map as Priority 1 
+      // unless we want to override it. 
+      // For now, we mainly update CLOUD_URL_MAP to reflect new data from JSON.
+    }
+  });
+
+  if (updateCount > 0) {
+    console.log(`[ImageUrlMapper] Updated ${updateCount} URLs for category ${category}`);
+  }
+}

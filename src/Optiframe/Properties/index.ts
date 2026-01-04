@@ -14,3 +14,7 @@ export type { IRemove } from './IRemove';
 export type { IResize } from './IResize';
 export type { IRotate } from './IRotate';
 
+// Export services for bring to front and send to back
+export { roomBringToFrontService, RoomBringToFrontService } from './IBringtofront';
+export { roomSendToBackService, RoomSendToBackService } from './ISenttoback';
+
