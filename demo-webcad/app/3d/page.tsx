@@ -16,8 +16,7 @@ const Page3D = () => {
     const [runValue, setRunValue] = useState<number>(0);
     const [riseValue, setRiseValue] = useState<number>(0);
     const sceneRef = useRef<THREE.Scene | null>(null);
-    const boundaryMeshRef = useRef<THREE.Mesh | null>(null); // Slope mesh
-    const baseMeshRef = useRef<THREE.Mesh | null>(null); // Base/Rise mesh
+    const roofGroupRef = useRef<THREE.Group | null>(null); // Group to hold all roof parts
     const wireframeRef = useRef<THREE.LineSegments | null>(null);
     const roofDataRef = useRef<any>(null);
     const roofPolygonRef = useRef<any[]>([]);
@@ -307,24 +306,26 @@ const Page3D = () => {
             return;
         }
 
-        // Remove old meshes
-        if (boundaryMeshRef.current) {
-            sceneRef.current.remove(boundaryMeshRef.current);
-            boundaryMeshRef.current = null;
-        }
-        if (baseMeshRef.current) {
-            sceneRef.current.remove(baseMeshRef.current);
-            baseMeshRef.current = null;
+        // Cleanup
+        if (roofGroupRef.current) {
+            sceneRef.current.remove(roofGroupRef.current);
+            roofGroupRef.current = null;
         }
         if (wireframeRef.current) {
             sceneRef.current.remove(wireframeRef.current);
             wireframeRef.current = null;
         }
 
+        const roofGroup = new THREE.Group();
+        roofGroup.position.y = 3;
+        sceneRef.current.add(roofGroup);
+        roofGroupRef.current = roofGroup;
+
         // const roofData = roofDataRef.current; // Don't use ref for dynamic values
         const roofPolygon = roofPolygonRef.current;
         const runHeight = currentRun / 1000;
-        const riseHeight = currentRise / 1000; // Add rise height
+        const riseHeight = currentRise / 1000;
+        const thickness = 0.1; // 100mm
 
         // Calculate bounding box
         let minX = Infinity, maxX = -Infinity;
@@ -339,95 +340,176 @@ const Page3D = () => {
         const width = maxX - minX;
         const depth = maxY - minY;
 
-        // Helper to create geometry from bottom/top vertices
-        const createGeometry = (bottomVs: THREE.Vector3[], topVs: THREE.Vector3[]) => {
+        // Helper calculations
+        const getSlopeHeight = (x: number, y: number) => {
+            let heightRatio = 0;
+            switch (newDirection) {
+                case 'up': heightRatio = (y - minY) / depth; break;
+                case 'down': heightRatio = (maxY - y) / depth; break;
+                case 'right': heightRatio = (x - minX) / width; break;
+                case 'left': heightRatio = (maxX - x) / width; break;
+            }
+            return heightRatio * runHeight;
+        };
+
+        // Materials
+        const baseMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2196F3, // Blue
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+        const slopeMaterial = new THREE.MeshStandardMaterial({
+            color: 0x4CAF50, // Green
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+        const topMaterial = new THREE.MeshStandardMaterial({
+            color: 0x333333, // Dark Grey
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+
+        // 1. BASE WALLS (RISE) - Blue
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const p1 = roofPolygon[i];
+            const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y; // 2D Y is 3D -Z
+            const len = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx); // Note: 3D Z is -2D Y
+
+            // Vertical Wall Shape
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            shape.lineTo(len, 0);
+            shape.lineTo(len, riseHeight);
+            shape.lineTo(0, riseHeight);
+            shape.closePath();
+
+            const geometry = new THREE.ExtrudeGeometry(shape, {
+                depth: thickness,
+                bevelEnabled: false
+            });
+
+            // Center the wall thickness
+            geometry.translate(0, 0, -thickness / 2);
+
+            const mesh = new THREE.Mesh(geometry, baseMaterial);
+
+            // Transform to position
+            mesh.position.set(p1.x, 0, -p1.y); // Start at P1
+            mesh.rotation.y = angle; // Rotate around Y axis
+
+            roofGroup.add(mesh);
+        }
+
+        // 2. SLOPE WALLS (GABLE ENDS) - Green
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const p1 = roofPolygon[i];
+            const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+
+            const h1 = getSlopeHeight(p1.x, p1.y);
+            const h2 = getSlopeHeight(p2.x, p2.y);
+
+            // Skip if wall has no height (flat part of wedge)
+            if (h1 < 0.001 && h2 < 0.001) continue;
+
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx);
+
+            // Trapezoid Shape
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            shape.lineTo(len, 0);
+            shape.lineTo(len, h2);
+            shape.lineTo(0, h1);
+            shape.closePath();
+
+            const geometry = new THREE.ExtrudeGeometry(shape, {
+                depth: thickness,
+                bevelEnabled: false
+            });
+
+            geometry.translate(0, 0, -thickness / 2);
+
+            const mesh = new THREE.Mesh(geometry, slopeMaterial);
+
+            // Position on top of Base Walls
+            mesh.position.set(p1.x, riseHeight, -p1.y);
+            mesh.rotation.y = angle;
+
+            roofGroup.add(mesh);
+        }
+
+        // 3. TOP SLAB - Green
+        // Create volume mesh for the top slab
+
+        // Calculate Normal
+        // Take 3 points to determine plane
+        const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
+        const pb = { x: maxX, y: minY, h: getSlopeHeight(maxX, minY) + riseHeight };
+        const pc = { x: minX, y: maxY, h: getSlopeHeight(minX, maxY) + riseHeight };
+
+        const va = new THREE.Vector3(pb.x - pa.x, pb.h - pa.h, -(pb.y - pa.y));
+        const vb = new THREE.Vector3(pc.x - pa.x, pc.h - pa.h, -(pc.y - pa.y));
+        const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
+
+        // Ensure normal points UP
+        if (normal.y < 0) normal.negate();
+
+        // Build Custom Geometry
+        const bottomVs: THREE.Vector3[] = [];
+        const topVs: THREE.Vector3[] = [];
+
+        roofPolygon.forEach((p: { x: number; y: number }) => {
+            const h = getSlopeHeight(p.x, p.y) + riseHeight;
+            const vBottom = new THREE.Vector3(p.x, h, -p.y);
+            // Extrude along normal
+            const vTop = vBottom.clone().add(normal.clone().multiplyScalar(thickness));
+
+            bottomVs.push(vBottom);
+            topVs.push(vTop);
+        });
+
+        // Use same geometry helper logic
+        const createGeometry = (b: THREE.Vector3[], t: THREE.Vector3[]) => {
             const positions: number[] = [];
             const indices: number[] = [];
-
-            bottomVs.forEach(v => positions.push(v.x, v.y, v.z));
-            topVs.forEach(v => positions.push(v.x, v.y, v.z));
-
-            const n = roofPolygon.length;
+            b.forEach(v => positions.push(v.x, v.y, v.z));
+            t.forEach(v => positions.push(v.x, v.y, v.z));
+            const n = b.length;
+            // Sides
+            for (let i = 0; i < n; i++) {
+                const next = (i + 1) % n;
+                // indices.push(i, next, n + i); // CCW check needed?
+                // indices.push(next, n + next, n + i);
+                // Standard order
+                indices.push(i, next, n + i);     // Bottom-Left, Bottom-Right, Top-Left
+                indices.push(next, n + next, n + i); // Bottom-Right, Top-Right, Top-Left
+            }
             // Top face
             for (let i = 1; i < n - 1; i++) indices.push(n, n + i, n + i + 1);
             // Bottom face
             for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
-            // Side faces
-            for (let i = 0; i < n; i++) {
-                const next = (i + 1) % n;
-                indices.push(i, next, n + i);
-                indices.push(next, n + next, n + i);
-            }
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setIndex(indices);
-            geometry.computeVertexNormals();
-            return geometry;
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            g.setIndex(indices);
+            g.computeVertexNormals();
+            return g;
         };
 
-        // 1. CREATE BASE MESH (RISE)
-        // Bottom: 0, Top: riseHeight
-        const baseBottom: THREE.Vector3[] = [];
-        const baseTop: THREE.Vector3[] = [];
-        roofPolygon.forEach((p: { x: number; y: number }) => {
-            baseBottom.push(new THREE.Vector3(p.x, 0, -p.y));
-            baseTop.push(new THREE.Vector3(p.x, riseHeight, -p.y));
-        });
-        const baseGeometry = createGeometry(baseBottom, baseTop);
-        const baseMaterial = new THREE.MeshStandardMaterial({
-            color: 0x2196F3, // Blue for Base
-            transparent: true,
-            opacity: 0.6,
-            side: THREE.DoubleSide
-        });
-        const baseMesh = new THREE.Mesh(baseGeometry, baseMaterial);
-        baseMesh.position.y = 3;
-        sceneRef.current.add(baseMesh);
-        baseMeshRef.current = baseMesh;
+        const slabGeometry = createGeometry(bottomVs, topVs);
+        const slabMesh = new THREE.Mesh(slabGeometry, topMaterial);
+        roofGroup.add(slabMesh);
 
-        // 2. CREATE SLOPE MESH (RUN)
-        // Bottom: riseHeight, Top: riseHeight + slope
-        const slopeBottom: THREE.Vector3[] = [];
-        const slopeTop: THREE.Vector3[] = [];
-        roofPolygon.forEach((p: { x: number; y: number }) => {
-            // Slope bottom starts where base ends
-            slopeBottom.push(new THREE.Vector3(p.x, riseHeight, -p.y));
-
-            let heightRatio = 0;
-            switch (newDirection) {
-                case 'up': heightRatio = (p.y - minY) / depth; break;
-                case 'down': heightRatio = (maxY - p.y) / depth; break;
-                case 'right': heightRatio = (p.x - minX) / width; break;
-                case 'left': heightRatio = (maxX - p.x) / width; break;
-            }
-            const slopeHeight = heightRatio * runHeight;
-            // Slope top
-            slopeTop.push(new THREE.Vector3(p.x, riseHeight + slopeHeight, -p.y));
-        });
-        const slopeGeometry = createGeometry(slopeBottom, slopeTop);
-        const slopeMaterial = new THREE.MeshStandardMaterial({
-            color: 0x4CAF50, // Green for Slope (original)
-            transparent: true,
-            opacity: 0.6,
-            side: THREE.DoubleSide
-        });
-        const boundaryMesh = new THREE.Mesh(slopeGeometry, slopeMaterial);
-        boundaryMesh.position.y = 3;
-        sceneRef.current.add(boundaryMesh);
-        boundaryMeshRef.current = boundaryMesh;
-
-
-        // 3. WIREFRAME (Combine logic or adding to one?)
-        // Let's add wireframe to the Slope mesh for now as it's the efficient one
-        const edges = new THREE.EdgesGeometry(slopeGeometry);
-        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
-        const wireframe = new THREE.LineSegments(edges, lineMaterial);
-        wireframe.position.y = 3;
-        sceneRef.current.add(wireframe);
-        wireframeRef.current = wireframe;
-
-        console.log('[3D] ✅ Shed roof rebuilt with separated Base (Blue) and Slope (Green)');
+        console.log('[3D] ✅ Shed roof rebuilt with decomposed, thickened panels');
     };
 
     // Listen for shed direction changes
