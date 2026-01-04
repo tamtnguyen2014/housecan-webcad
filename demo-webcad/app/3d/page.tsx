@@ -1,5 +1,87 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+// --- Geometric Helpers ---
+const distToSegmentSquared = (p: { x: number, y: number }, v: { x: number, y: number }, w: { x: number, y: number }) => {
+    const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+    if (l2 === 0) return (p.x - v.x) ** 2 + (p.y - v.y) ** 2;
+    let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return (p.x - (v.x + t * (w.x - v.x))) ** 2 + (p.y - (v.y + t * (w.y - v.y))) ** 2;
+};
+
+const distToSegment = (p: { x: number, y: number }, v: { x: number, y: number }, w: { x: number, y: number }) => {
+    return Math.sqrt(distToSegmentSquared(p, v, w));
+};
+
+const isInside = (p: { x: number, y: number }, polygon: any[]) => {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i].x, yi = polygon[i].y;
+        const xj = polygon[j].x, yj = polygon[j].y;
+        const intersect = ((yi > p.y) !== (yj > p.y)) &&
+            (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi);
+        if (intersect) inside = !inside;
+    }
+    return inside;
+};
+
+const getCentroid = (p1: any, p2: any, p3: any) => ({
+    x: (p1.x + p2.x + p3.x) / 3,
+    y: (p1.y + p2.y + p3.y) / 3
+});
+
+// Brute-force Delaunay (O(N^4)) - sufficient for N < 100
+const triangulatePoints = (points: { x: number, y: number, z: number }[], polygonBoundary: any[]) => {
+    const triangles: number[][] = [];
+    const n = points.length;
+    if (n < 3) return [];
+
+    const pointInCircle = (p: any, a: any, b: any, c: any) => {
+        const ax = a.x - p.x, ay = a.y - p.y;
+        const bx = b.x - p.x, by = b.y - p.y;
+        const cx = c.x - p.x, cy = c.y - p.y;
+        return ((ax * ax + ay * ay) * (bx * cy - cx * by) -
+            (bx * bx + by * by) * (ax * cy - cx * ay) +
+            (cx * cx + cy * cy) * (ax * by - bx * ay)) > 0.000001;
+    };
+
+    for (let i = 0; i < n - 2; i++) {
+        for (let j = i + 1; j < n - 1; j++) {
+            for (let k = j + 1; k < n; k++) {
+                const p1 = points[i], p2 = points[j], p3 = points[k];
+                // Check winding/collinear
+                const cp = (p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x);
+                if (Math.abs(cp) < 1e-4) continue;
+
+                // Check circumcircle
+                let isDelaunay = true;
+                for (let m = 0; m < n; m++) {
+                    if (m === i || m === j || m === k) continue;
+                    // Orientation depends on winding. If det > 0 means inside circumcircle of CCW triangle
+                    // We assume CCW p1,p2,p3 if cp > 0
+                    if (cp > 0) {
+                        if (pointInCircle(points[m], p1, p2, p3)) { isDelaunay = false; break; }
+                    } else {
+                        if (pointInCircle(points[m], p1, p3, p2)) { isDelaunay = false; break; }
+                    }
+                }
+
+                if (isDelaunay) {
+                    // Check if triangle centroid is inside polygon (handle concave shapes)
+                    const centroid = getCentroid(p1, p2, p3);
+                    if (isInside(centroid, polygonBoundary)) {
+                        // Ensure output is CCW
+                        if (cp > 0) triangles.push([i, j, k]);
+                        else triangles.push([i, k, j]);
+                    }
+                }
+            }
+        }
+    }
+    return triangles;
+};
+
+// --- End Helpers ---
 import * as THREE from 'three';
 // @ts-ignore
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
@@ -15,6 +97,7 @@ const Page3D = () => {
     const [shedDirection, setShedDirection] = useState<'up' | 'down' | 'left' | 'right'>('up');
     const [runValue, setRunValue] = useState<number>(0);
     const [riseValue, setRiseValue] = useState<number>(0);
+    const [roofStyle, setRoofStyle] = useState<string>('shed');
     const sceneRef = useRef<THREE.Scene | null>(null);
     const roofGroupRef = useRef<THREE.Group | null>(null); // Group to hold all roof parts
     const wireframeRef = useRef<THREE.LineSegments | null>(null);
@@ -257,6 +340,7 @@ const Page3D = () => {
                 setShedDirection(roofData.shedDirection || 'up');
                 setRunValue(roofData.run || 300);
                 setRiseValue(roofData.rise || 100);
+                setRoofStyle(roofData.style || 'shed');
 
                 console.log('[3D] Data initialized. Waiting for rebuildShedRoof...');
                 // ============ END INIT ============
@@ -296,7 +380,8 @@ const Page3D = () => {
     }, []);
 
     // Rebuild shed roof when direction changes
-    const rebuildShedRoof = (
+    /*
+    const rebuildRoof_OLD = (
         newDirection: 'up' | 'down' | 'left' | 'right',
         currentRun: number,
         currentRise: number
@@ -526,13 +611,314 @@ const Page3D = () => {
 
         console.log('[3D] ✅ Shed roof rebuilt with decomposed, thickened panels');
     };
+    */
 
-    // Listen for shed direction changes
+    const rebuildRoof = (
+        style: string,
+        newDirection: string,
+        currentRun: number,
+        currentRise: number
+    ) => {
+        if (!sceneRef.current || !roofDataRef.current || !roofPolygonRef.current || roofPolygonRef.current.length === 0) {
+            return;
+        }
+
+        // Cleanup
+        if (roofGroupRef.current) {
+            sceneRef.current.remove(roofGroupRef.current);
+            roofGroupRef.current = null;
+        }
+        if (wireframeRef.current) {
+            sceneRef.current.remove(wireframeRef.current);
+            wireframeRef.current = null;
+        }
+
+        const roofGroup = new THREE.Group();
+        roofGroup.position.y = 3;
+        sceneRef.current.add(roofGroup);
+        roofGroupRef.current = roofGroup;
+
+        const roofPolygon = roofPolygonRef.current;
+        const runHeight = currentRun / 1000;
+        const riseHeight = currentRise / 1000;
+        const thickness = 0.1; // 100mm
+
+        // Calculate bounding box
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        roofPolygon.forEach((p: { x: number; y: number }) => {
+            minX = Math.min(minX, p.x);
+            maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y);
+            maxY = Math.max(maxY, p.y);
+        });
+
+        const width = maxX - minX;
+        const depth = maxY - minY;
+
+        // Materials
+        const baseMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2196F3, // Blue
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+        const slopeMaterial = new THREE.MeshStandardMaterial({
+            color: 0x4CAF50, // Green
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+        const topMaterial = new THREE.MeshStandardMaterial({
+            color: 0x333333, // Dark Grey
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide
+        });
+
+        // Base Walls logic moved to specific styles based on requirement
+
+        // 2. ROOF TOP
+        if (style === 'shed') {
+            const getSlopeHeight = (x: number, y: number) => {
+                let heightRatio = 0;
+                switch (newDirection) {
+                    case 'up': heightRatio = (y - minY) / depth; break;
+                    case 'down': heightRatio = (maxY - y) / depth; break;
+                    case 'right': heightRatio = (x - minX) / width; break;
+                    case 'left': heightRatio = (maxX - x) / width; break;
+                }
+                return heightRatio * runHeight;
+            };
+
+            // Merged Walls (Base + Slope)
+            for (let i = 0; i < roofPolygon.length; i++) {
+                const p1 = roofPolygon[i];
+                const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+
+                const h1 = getSlopeHeight(p1.x, p1.y) + riseHeight;
+                const h2 = getSlopeHeight(p2.x, p2.y) + riseHeight;
+
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const angle = Math.atan2(dy, dx);
+
+                const shape = new THREE.Shape();
+                shape.moveTo(0, 0);
+                shape.lineTo(len, 0);
+                shape.lineTo(len, h2);
+                shape.lineTo(0, h1);
+                shape.closePath();
+
+                const geometry = new THREE.ExtrudeGeometry(shape, {
+                    depth: thickness,
+                    bevelEnabled: false
+                });
+
+                geometry.translate(0, 0, -thickness / 2);
+
+                const mesh = new THREE.Mesh(geometry, baseMaterial);
+                mesh.position.set(p1.x, 0, -p1.y);
+                mesh.rotation.y = angle;
+                roofGroup.add(mesh);
+            }
+
+            // Top Slab
+            const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
+            const pb = { x: maxX, y: minY, h: getSlopeHeight(maxX, minY) + riseHeight };
+            const pc = { x: minX, y: maxY, h: getSlopeHeight(minX, maxY) + riseHeight };
+            const va = new THREE.Vector3(pb.x - pa.x, pb.h - pa.h, -(pb.y - pa.y));
+            const vb = new THREE.Vector3(pc.x - pa.x, pc.h - pa.h, -(pc.y - pa.y));
+            const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
+            if (normal.y < 0) normal.negate();
+
+            const bottomVs: THREE.Vector3[] = [];
+            const topVs: THREE.Vector3[] = [];
+            roofPolygon.forEach((p: { x: number; y: number }) => {
+                const h = getSlopeHeight(p.x, p.y) + riseHeight;
+                const vBottom = new THREE.Vector3(p.x, h, -p.y);
+                const vTop = vBottom.clone().add(normal.clone().multiplyScalar(thickness));
+                bottomVs.push(vBottom);
+                topVs.push(vTop);
+            });
+
+            const positions: number[] = [];
+            const indices: number[] = [];
+            bottomVs.forEach(v => positions.push(v.x, v.y, v.z));
+            topVs.forEach(v => positions.push(v.x, v.y, v.z));
+            const n = bottomVs.length;
+
+            for (let i = 0; i < n; i++) {
+                const next = (i + 1) % n;
+                indices.push(i, next, n + i);
+                indices.push(next, n + next, n + i);
+            }
+            const contour: THREE.Vector2[] = [];
+            roofPolygon.forEach((p: any) => contour.push(new THREE.Vector2(p.x, p.y)));
+            const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+            triangles.forEach(face => indices.push(n + face[0], n + face[1], n + face[2]));
+            triangles.forEach(face => indices.push(face[0], face[2], face[1]));
+
+            const slabGeometry = new THREE.BufferGeometry();
+            slabGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            slabGeometry.setIndex(indices);
+            slabGeometry.computeVertexNormals();
+            const slabMesh = new THREE.Mesh(slabGeometry, topMaterial);
+            roofGroup.add(slabMesh);
+
+        } else if (style === 'hip-gable' || style === 'hip') {
+            // HIP Logic with Skeleton Points Triangulation
+            console.log('[3D] Rebuilding Hip/Gable roof with calculated heights...');
+
+            // 0. Base Walls (Specific for Hip)
+            for (let i = 0; i < roofPolygon.length; i++) {
+                const p1 = roofPolygon[i];
+                const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const angle = Math.atan2(dy, dx);
+
+                const shape = new THREE.Shape();
+                shape.moveTo(0, 0);
+                shape.lineTo(len, 0);
+                shape.lineTo(len, riseHeight);
+                shape.lineTo(0, riseHeight);
+                shape.closePath();
+
+                const geometry = new THREE.ExtrudeGeometry(shape, {
+                    depth: thickness,
+                    bevelEnabled: false
+                });
+                geometry.translate(0, 0, -thickness / 2);
+                const mesh = new THREE.Mesh(geometry, baseMaterial);
+                mesh.position.set(p1.x, 0, -p1.y);
+                mesh.rotation.y = angle;
+                roofGroup.add(mesh);
+            }
+
+            // Helper to calc dist to contour
+            const getDistToContour = (p: { x: number, y: number }) => {
+                let minD = Infinity;
+                for (let i = 0; i < roofPolygon.length; i++) {
+                    const p1 = roofPolygon[i];
+                    const p2 = roofPolygon[(i + 1) % roofPolygon.length];
+                    const d = distToSegment(p, p1, p2);
+                    if (d < minD) minD = d;
+                }
+                return minD;
+            };
+
+            const points3D: { x: number, y: number, z: number }[] = [];
+
+            // 1. Boundary Points (Height = rise)
+            roofPolygon.forEach((p: { x: number; y: number }) => {
+                points3D.push({ x: p.x, y: -p.y, z: riseHeight });
+            });
+
+            // 2. Ridge & Hip Internal Points
+            const ridgeLine = roofDataRef.current.ridgeLine;
+            const hipLines = roofDataRef.current.hipLines || [];
+
+            // Collect potential internal points
+            const rawPoints: { x: number, y: number }[] = [];
+
+            if (ridgeLine && ridgeLine.start && ridgeLine.end) {
+                rawPoints.push(ridgeLine.start, ridgeLine.end);
+            }
+            if (hipLines) {
+                hipLines.forEach((l: any) => {
+                    // Hip end is the intersection (internal)
+                    if (l.end) rawPoints.push(l.end);
+                    // Hip start is usually on contour, but add if potentially internal
+                    if (l.start) rawPoints.push(l.start);
+                });
+            }
+
+            const processedInternal: { x: number, y: number, z: number }[] = [];
+
+            // Deduplicate and filter boundary points
+            rawPoints.forEach(p => {
+                const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < 10 && Math.abs(pt.y - p.y) < 10);
+                const onBoundary = getDistToContour(p) < 10;
+                if (!exists && !onBoundary) {
+                    processedInternal.push({ x: p.x, y: p.y, z: 0 });
+                }
+            });
+
+            // 3. Calculate Heights (Z) based on Distance to Contour (Slope Logic)
+            let maxDist = 0;
+            processedInternal.forEach(p => {
+                const d = getDistToContour(p);
+                if (d > maxDist) maxDist = d;
+            });
+
+            // Assign Z
+            processedInternal.forEach(p => {
+                const d = getDistToContour(p);
+                // Ratio of distance to max distance determines height relative to peak
+                const ratio = maxDist > 1 ? (d / maxDist) : 0;
+
+                // Z = EaveHeight + Ratio * RoofHeight
+                // This ensures:
+                // - Points far from edge (Ridge) are high
+                // - Points closer to edge (Valleys/Hips lower down) are lower
+                p.z = riseHeight + ratio * runHeight;
+
+                // Push to 3D points
+                points3D.push({ x: p.x, y: -p.y, z: p.z });
+            });
+
+            // 4. Triangulate
+            const contourForTri = roofPolygon.map((p: any) => ({ x: p.x, y: -p.y }));
+            const triangles = triangulatePoints(points3D, contourForTri);
+
+            // 5. Create Mesh Panels
+            triangles.forEach(tri => {
+                const p0 = points3D[tri[0]];
+                const p1 = points3D[tri[1]];
+                const p2 = points3D[tri[2]];
+                const v0 = new THREE.Vector3(p0.x, p0.z, p0.y);
+                const v1 = new THREE.Vector3(p1.x, p1.z, p1.y);
+                const v2 = new THREE.Vector3(p2.x, p2.z, p2.y);
+
+                const va = new THREE.Vector3().subVectors(v1, v0);
+                const vb = new THREE.Vector3().subVectors(v2, v0);
+                const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
+                if (normal.y < 0) normal.negate();
+
+                const v0_top = v0.clone().add(normal.clone().multiplyScalar(thickness));
+                const v1_top = v1.clone().add(normal.clone().multiplyScalar(thickness));
+                const v2_top = v2.clone().add(normal.clone().multiplyScalar(thickness));
+
+                const pos: number[] = [];
+                pos.push(v0_top.x, v0_top.y, v0_top.z, v1_top.x, v1_top.y, v1_top.z, v2_top.x, v2_top.y, v2_top.z);
+                pos.push(v0.x, v0.y, v0.z, v2.x, v2.y, v2.z, v1.x, v1.y, v1.z);
+
+                const addQuad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
+                    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+                    pos.push(c.x, c.y, c.z, d.x, d.y, d.z, a.x, a.y, a.z);
+                };
+                addQuad(v0, v1, v1_top, v0_top);
+                addQuad(v1, v2, v2_top, v1_top);
+                addQuad(v2, v0, v0_top, v2_top);
+
+                const geom = new THREE.BufferGeometry();
+                geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                geom.computeVertexNormals();
+                const m = new THREE.Mesh(geom, topMaterial);
+                roofGroup.add(m);
+            });
+        }
+    };
+
+    // Listen for updates
     useEffect(() => {
         if (dataLoaded) {
-            rebuildShedRoof(shedDirection, runValue, riseValue);
+            rebuildRoof(roofStyle, shedDirection, runValue, riseValue);
         }
-    }, [shedDirection, runValue, riseValue, dataLoaded]);
+    }, [shedDirection, runValue, riseValue, roofStyle, dataLoaded]);
 
     return (
         <div className="relative w-full h-screen">

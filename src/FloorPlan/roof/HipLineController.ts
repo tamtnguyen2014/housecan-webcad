@@ -194,53 +194,62 @@ export class HipLineController {
    */
     private trimHipLinesAtIntersections(hipLines: HipLine[], polygonVertices: Point[]): HipLine[] {
         const trimmedLines: HipLine[] = [];
-        const minDistanceThreshold = 0.0; // Giảm xuống để chấp nhận nhiều giao điểm hơn
-        // const defaultLength = 5000; // REMOVED: Không dùng độ dài cố định nữa
+        // const minDistanceThreshold = 0.0; 
 
         for (let i = 0; i < hipLines.length; i++) {
             const currentLine = hipLines[i];
             let closestIntersection: Point | null = null;
             let minDistance = Infinity;
-            let intersectionCount = 0;
 
-            // Tìm giao điểm với TẤT CẢ các hip lines khác
-            for (let j = 0; j < hipLines.length; j++) {
-                if (i === j) continue;
+            // Theo yêu cầu: Tìm giao điểm với đường phân giác kế tiếp (Next)
+            const nextIndex = (i + 1) % hipLines.length;
+            const nextLine = hipLines[nextIndex];
 
-                // REMOVED: if (j <= i) continue; -> Để check giao điểm với cả lines trước đó
+            const intersectNext = this.findLineIntersection(
+                currentLine.start,
+                currentLine.end,
+                nextLine.start,
+                nextLine.end
+            );
 
-                const otherLine = hipLines[j];
-                const intersection = this.findLineIntersection(
-                    currentLine.start,
-                    currentLine.end,
-                    otherLine.start,
-                    otherLine.end
-                );
-
-                if (intersection) {
-                    intersectionCount++;
-                    const distance = this.distance(currentLine.start, intersection);
-
-                    // // Lưu giao điểm gần nhất
-                    // if (distance > minDistanceThreshold && distance < minDistance) {
-                    //     minDistance = distance;
-                    //     closestIntersection = intersection;
-                    // }
+            if (intersectNext) {
+                const distance = this.distance(currentLine.start, intersectNext);
+                // Basic validation needed? Assuming forward intersection
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestIntersection = intersectNext;
                 }
             }
 
-            console.log(`[HipLineController] Hip line ${i}: found ${intersectionCount} intersections, closest at distance ${minDistance.toFixed(2)}`);
+            // Cũng nên check đường phía trước (Prev) để đảm bảo tính đóng của hình học
+            const prevIndex = (i - 1 + hipLines.length) % hipLines.length;
+            const prevLine = hipLines[prevIndex];
 
-            // Nếu tìm thấy giao điểm hợp lệ, cắt ngắn hip line
+            const intersectPrev = this.findLineIntersection(
+                currentLine.start,
+                currentLine.end,
+                prevLine.start,
+                prevLine.end
+            );
+
+            if (intersectPrev) {
+                const distance = this.distance(currentLine.start, intersectPrev);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestIntersection = intersectPrev;
+                }
+            }
+
+            // Nếu tìm thấy giao điểm (với Next hoặc Prev), cắt ngắn line
             if (closestIntersection && minDistance !== Infinity) {
                 trimmedLines.push({
                     start: currentLine.start,
                     end: closestIntersection,
                     angle: currentLine.angle
                 });
-                console.log(`[HipLineController] Hip line ${i} trimmed at intersection, final length: ${minDistance.toFixed(2)}`);
+                console.log(`[HipLineController] Hip line ${i} trimmed at neighbor intersection`);
             } else {
-                // Nếu không có giao điểm hợp lệ, tìm giao điểm với cạnh đối diện của polygon
+                // Logic cũ: Fallback tìm giao điểm với Polygon
                 const polygonIntersection = this.findClosestPolygonIntersection(currentLine.start, currentLine.end, polygonVertices);
 
                 if (polygonIntersection) {
@@ -252,7 +261,7 @@ export class HipLineController {
                     });
                     console.log(`[HipLineController] Hip line ${i} clipped to polygon at distance ${dist.toFixed(2)}`);
                 } else {
-                    // Fallback cực đoan nếu không tìm thấy cả cạnh polygon (hiếm khi xảy ra)
+                    // Fallback cực đoan
                     const defaultLength = 5000;
                     const dx = currentLine.end.x - currentLine.start.x;
                     const dy = currentLine.end.y - currentLine.start.y;
