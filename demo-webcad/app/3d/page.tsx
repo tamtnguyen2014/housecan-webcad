@@ -484,19 +484,34 @@ const Page3D = () => {
             b.forEach(v => positions.push(v.x, v.y, v.z));
             t.forEach(v => positions.push(v.x, v.y, v.z));
             const n = b.length;
-            // Sides
+
+            // Sides (Quad strip)
             for (let i = 0; i < n; i++) {
                 const next = (i + 1) % n;
-                // indices.push(i, next, n + i); // CCW check needed?
-                // indices.push(next, n + next, n + i);
-                // Standard order
                 indices.push(i, next, n + i);     // Bottom-Left, Bottom-Right, Top-Left
                 indices.push(next, n + next, n + i); // Bottom-Right, Top-Right, Top-Left
             }
-            // Top face
-            for (let i = 1; i < n - 1; i++) indices.push(n, n + i, n + i + 1);
-            // Bottom face
-            for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
+
+            // Triangulate Top & Bottom Faces to handle non-convex shapes correctly
+            const contour: THREE.Vector2[] = [];
+            roofPolygon.forEach(p => contour.push(new THREE.Vector2(p.x, p.y)));
+
+            // Calculate triangulation
+            const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+
+            // Add Top Face indices
+            triangles.forEach(face => {
+                // ShapeUtils returns [i0, i1, i2] indices relative to contour
+                // For Top Face, offset by n
+                // Ensure Counter-Clockwise winding for Top
+                indices.push(n + face[0], n + face[1], n + face[2]);
+            });
+
+            // Add Bottom Face indices
+            triangles.forEach(face => {
+                // Reverse order for Bottom Face to point down
+                indices.push(face[0], face[2], face[1]);
+            });
 
             const g = new THREE.BufferGeometry();
             g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
