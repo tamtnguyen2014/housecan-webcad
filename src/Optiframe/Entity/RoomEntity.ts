@@ -156,7 +156,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.attributes = attributes;
 
       // Check if item is scan data
-      if (item.type === 'scan') {
+      const isScanData = item.annotation.isScanData;
+      if (isScanData === undefined || isScanData === true) {
         // Đọc transform từ item.annotation trực tiếp
         const transform = item.annotation?.transform;
         if (RoomEntity.globalCorrectionMatrix == null) {
@@ -1112,15 +1113,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
         Math.PI;
       // Apply room rotation to fitting transform
-      if (fitting.type === "scan") {
-        const isScanData = fitting.annotation.isScanData;
+      const isScanData = fitting.annotation.isScanData;
 
-        if (isScanData === undefined || isScanData === true) {
-          rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-          transform = new THREE.Matrix4().fromArray(
-            MathUtils.rotateMatrix(fitting.annotation.transform, rotation)
-          );
-        } 
+      if (isScanData === undefined || isScanData === true) {
+        rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(fitting.annotation.transform, rotation)
+        );
       }
       // console.log('fittingEntity transform 1:', transform.toArray());
       // console.log('fittingEntity transform 2:', fitting.annotation.transform);
@@ -1162,14 +1161,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = fitting.element_master_id ? fitting.element_master_id : 10043;
       fittingEntity.imagePath = getLocalImageUrl(categoryId, Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
-      if (fitting.type === "scan") {
-        const isScanData = fitting.annotation.isScanData;
-        if (isScanData === undefined || isScanData === true ) {
-          fittingEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
-        } else if (isScanData === false){
-          fittingEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
-        }
-      } else {
+      if (isScanData === undefined || isScanData === true ) {
+        fittingEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
+      } else if (isScanData === false){
         fittingEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       }
       // Extract all properties from NewFormatItem except annotation
@@ -1191,16 +1185,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
         Math.PI;
 
-      if (window.type === "scan") {
-        const isScanData = window.annotation.isScanData;
+      const isScanData = window.annotation.isScanData;
 
-        if (isScanData === undefined || isScanData === true) {
-          rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-          transform = new THREE.Matrix4().fromArray(
-            MathUtils.rotateMatrix(window.annotation.transform, rotation)
-          );
-        } 
-      }
+      if (isScanData === undefined || isScanData === true) {
+        rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(window.annotation.transform, rotation)
+        );
+      } 
       console.log('windowEntity transform 1:', transform.toArray());
       console.log('windowEntity transform 2:', window.annotation.transform);
       const windowEntity = new WindowEntity();
@@ -1220,14 +1212,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = window.element_master_id ? window.element_master_id : 10043;
       windowEntity.imagePath = getLocalImageUrl(categoryId, Category.WINDOW) || "/Icon/master_icon/windows/10043_window.svg";
-      if (window.type === "scan") {
-        const isScanData = window.annotation.isScanData;
-        if (isScanData === undefined || isScanData === true) {
-          windowEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
-        } else if (isScanData === false){
-          windowEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
-        }
-      } else {
+      if (isScanData === undefined || isScanData === true) {
+        windowEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
+      } else if (isScanData === false){
         windowEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       }
 
