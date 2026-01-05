@@ -94,12 +94,12 @@ export class FloorPlan {
             // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
             break;
           default:
-            const roomId = item.project_room_id?.toString();
-            if (roomId != undefined) {
-              if (!roomItems[roomId]) {
-                roomItems[roomId] = [];
+            const groupId = item.project_room_id?.toString();
+            if (groupId != undefined) {
+              if (!roomItems[groupId]) {
+                roomItems[groupId] = [];
               }
-              roomItems[roomId].push(item);
+              roomItems[groupId].push(item);
             } else {
               standaloneItems.push(item);
             }
@@ -108,15 +108,17 @@ export class FloorPlan {
       }
     });
 
-    Object.entries(roomItems).forEach(([roomId, items]) => {
-      const roomIdNumber = +roomId;
-      const roomEntity = plan.entities.getById(roomIdNumber) as RoomEntity;
+    Object.entries(roomItems).forEach(([groupId, items]) => {
+      const entity = plan.entities.items.filter((entity) => {
+        // Sử dụng == để so sánh string và number nếu cần thiết, và check null/undefined
+        const projectRoomId = entity.metaData.project_room_id;
+        return projectRoomId != null && projectRoomId == groupId;
+      });
+      const roomEntity = entity[0] as RoomEntity;
       if (roomEntity) {
         roomEntity.addItems(items);
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
-
-          // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
         });
         roomEntity.wallEntities.forEach((entity) => {
           plan.entities.add(entity);
@@ -584,8 +586,30 @@ export class FloorPlan {
     return false;
   }
   public removeWall(wallId: string): boolean {
-    const wallEntity = this.getEntityByIdentifier(wallId) as WallEntity;
-    this.removeEntity(wallEntity);
+    // Tìm wall trong FloorPlan entities hoặc trong RoomEntity.wallEntities
+    let wallEntity = this.getEntityByIdentifier(wallId) as WallEntity | null;
+
+    // Nếu không tìm thấy trong FloorPlan entities, tìm trong room wallEntities
+    if (!wallEntity) {
+      const roomEntities = this.getRoomEntities();
+      for (const room of roomEntities) {
+        const wall = room.wallEntities.find((w) => w.identifier === wallId);
+        if (wall) {
+          wallEntity = wall;
+          break;
+        }
+      }
+    }
+
+    if (!wallEntity) {
+      console.warn('[FloorPlan.removeWall] Wall not found:', wallId);
+      return false;
+    }
+
+    // Set isVisible = false thay vì remove khỏi collection
+    // Điều này cho phép wall được restore lại khi addWall
+    wallEntity.setVisible(false);
+
     this.eventBus.emit('wall-deleted', {
       identifier: wallId,
       name: wallEntity.name,
@@ -596,8 +620,29 @@ export class FloorPlan {
   }
 
   public addWall(wallId: string): boolean {
-    const wallEntity = this.getEntityByIdentifier(wallId) as WallEntity;
-    this.addEntity(wallEntity);
+    // Tìm wall trong FloorPlan entities hoặc trong RoomEntity.wallEntities
+    let wallEntity = this.getEntityByIdentifier(wallId) as WallEntity | null;
+
+    // Nếu không tìm thấy trong FloorPlan entities, tìm trong room wallEntities
+    if (!wallEntity) {
+      const roomEntities = this.getRoomEntities();
+      for (const room of roomEntities) {
+        const wall = room.wallEntities.find((w) => w.identifier === wallId);
+        if (wall) {
+          wallEntity = wall;
+          break;
+        }
+      }
+    }
+
+    if (!wallEntity) {
+      console.warn('[FloorPlan.addWall] Wall not found:', wallId);
+      return false;
+    }
+
+    // Set isVisible = true để restore wall
+    wallEntity.setVisible(true);
+
     this.eventBus.emit('wall-added', {
       identifier: wallId,
       name: wallEntity.name,

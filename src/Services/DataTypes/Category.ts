@@ -13,7 +13,8 @@ export enum Category {
     WALL = "wall",
     DOOR = "door",
     OPENING = "opening",
-    FLOOR_CONTAINER = "floor_container"
+    FLOOR_CONTAINER = "floor_container",
+    PILLAR = "pillar"
 }
 
 export enum RoomKey {
@@ -172,7 +173,7 @@ export enum StructureKey {
     WALL = 10023,
 }
 
-export enum ShapeType {
+export enum ShapeKey {
     "20000_shape" = 20000,
     "20001_shape" = 20001,
     "20002_shape" = 20002,
@@ -187,6 +188,6 @@ export enum ShapeType {
     "20011_shape" = 20011,
 }
 
-export enum ObjectType {
+export enum ObjectKey {
     "20020_object" = 20020,
 }

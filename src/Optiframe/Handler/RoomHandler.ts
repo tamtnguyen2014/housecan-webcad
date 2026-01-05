@@ -11,6 +11,7 @@ import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { SnapManager } from '../../FloorPlan/utils/SnapManager';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
 import { roomDuplicateService } from '../Properties/IDuplicate';
+import { v4 as uuidv4 } from 'uuid';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -111,14 +112,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -133,18 +134,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   clearSelection(): void {
     // Clear selectedIds
     this.selectedIds.clear();
-    
+
     // Destroy transformer
     this.destroyTransformer();
-    
+
     // Batch draw để update UI
     this.konvaLayer?.batchDraw();
-    
+
     // Emit event để notify UI
     this.eventBus?.emit('entity-deselected', {
       entityId: null,
     });
-    
+
     // Emit room-specific event for backward compatibility
     this.eventBus?.emit('room-selection-changed', []);
   }
@@ -180,14 +181,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Gọi entity.render() với drawWalls = true để đảm bảo walls được vẽ
     const entityGroup = entity.render(this.scale, true);
     console.log(`[RoomHandler.render] END - Room: ${entity.identifier}, entityGroup: ${entityGroup ? 'created' : 'null'}`);
-    
+
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
-      
+
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
       }
-      
+
       this.konvaLayer?.batchDraw();
     }
 
@@ -196,7 +197,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       if (entityGroup) {
         entity.group = entityGroup;
         this.setupRoomEventHandlers(entityGroup, entity);
-        
+
         // Kiểm tra và cập nhật dữ liệu tính toán nếu thiếu
         if (!entity.floorPerimeter || entity.floorPerimeter === 0 || !entity.wallPerimeter || entity.wallPerimeter === 0 || !entity.edgeLengths || entity.edgeLengths.length === 0) {
           console.log(`[RoomHandler.render] Room ${entity.identifier} missing calculated data, updating...`);
@@ -235,16 +236,33 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomItem = item as RoomItem;
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(roomItem);
-    
+
     // console.log(`[RoomHandler.createFromPolygon] Before setPolygon - Room: ${roomEntity.identifier || roomEntity.name}`, {
     //   polygonPoints: polygon.length,
     //   hasWalls: roomEntity.wallEntities.length > 0
     // });
-    
+
     roomEntity.setPolygon(polygon, false, roomEntity.transform, roomEntity.transform);
 
+    // Assign new UUID for project_room_id and mark as existing (user-drawn)
+    // Assign new UUID for project_room_id and mark as existing (user-drawn)
+    if (!roomEntity.metaData.project_room_id) {
+      const projectRoomId = uuidv4();
+      roomEntity.metaData.project_room_id = projectRoomId;
+
+      // Ensure attributes exists
+      if (!roomEntity.attributes) {
+        roomEntity.attributes = {};
+      }
+      // Mark as 'existing' so RoomEntity.setEntityByItem knows it's not 'scan' data
+      roomEntity.attributes.type = 'existing';
+      roomEntity.attributes.id = projectRoomId;
+      // Also explicitly set project_room_id in attributes for consistency (though metaData is primary)
+      roomEntity.attributes.project_room_id = projectRoomId;
+    }
+
     this.entities.add(roomEntity);
-    
+
     // Kiểm tra dữ liệu sau khi setPolygon
     // console.log(`[RoomHandler.createFromPolygon] After setPolygon - Room: ${roomEntity.identifier || roomEntity.name}`, {
     //   perimeter: roomEntity.perimeter,
@@ -254,7 +272,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     //   hasPerimeter: roomEntity.perimeter > 0,
     //   hasEdgeLengths: roomEntity.edgeLengths.length > 0
     // });
-    
+
     // console.log('roomEntity', roomEntity);
     return roomEntity;
   }
@@ -284,7 +302,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         { x: pointX, y: pointY },
         transformedPolygon
       );
-      console.log('point', {x: pointX, y: pointY}, '\n',
+      console.log('point', { x: pointX, y: pointY }, '\n',
         'transformedPolygon', transformedPolygon, '\n',
         'room Entity', roomEntity.identifier, '\n',
         'isInside', isInside,
@@ -311,7 +329,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
-  
+
 
   // ============================================================================
   // Room Interaction Events
@@ -351,6 +369,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.handleRoomContextMenu(e, room);
     });
 
+    // [ADD] Mousedown handler for immediate selection
+    containerGroup.off('mousedown');
+    containerGroup.on('mousedown', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleRoomMouseDown(e, room);
+    });
+
     // Setup node event handlers
     this.setupNodeEventHandlers(containerGroup, room);
   }
@@ -368,11 +392,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   ): void {
     // Tìm tất cả nodes có class 'room-node'
     const nodes = containerGroup.find('.room-node');
-    
+
     nodes.forEach((node) => {
       const rect = node as Konva.Rect;
       const nodeId = rect.id();
-      
+
       if (!nodeId) {
         console.warn('[RoomHandler.setupNodeEventHandlers] Node has no id');
         return;
@@ -417,14 +441,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     nodeId: string
   ): void {
     const node = room.getNodeById(nodeId);
-    
+
     if (!node) {
       console.warn(`[RoomHandler.handleNodeClick] Node not found: ${nodeId}`);
       return;
     }
 
     // Lấy các walls liên quan
-    const relatedWalls = room.wallEntities.filter(wall => 
+    const relatedWalls = room.wallEntities.filter(wall =>
       node.wallIds.includes(wall.identifier)
     );
 
@@ -449,6 +473,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const node = room.getNodeById(nodeId);
     if (!node) {
       console.warn(`[RoomHandler.handleNodeDragStart] Node not found: ${nodeId}`);
+      return;
+    }
+
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
       return;
     }
 
@@ -499,12 +528,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Convert world position về local coordinates
     const localPoint = MathUtils.applyInverseTransform(currentPosition, room.transform);
-    
+
     // Update polygon point với local coordinates (chỉ update nếu polygonIndex hợp lệ)
     if (polygonIndex > -1) {
       room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
     }
-    
+
     // Update node point
     node.point = { x: currentPosition.x, y: currentPosition.y };
 
@@ -557,7 +586,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (polygonIndex > -1) {
       room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
     }
-    
+
     // Update node point
     node.point = { x: newPosition.x, y: newPosition.y };
 
@@ -579,7 +608,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     this.konvaLayer?.batchDraw();
-    
+
     // Cập nhật các dữ liệu tính toán sau khi drag node
     room.updateCalculatedData();
 
@@ -614,14 +643,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private _findPolygonPointIndex(room: RoomEntity, nodePoint: Point2D): number {
     const tolerance = 0.1;
     const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
-    
+
     for (let i = 0; i < worldPolygon.length; i++) {
       const distance = MathUtils.calculateDistance(nodePoint, worldPolygon[i]);
       if (distance <= tolerance) {
         return i;
       }
     }
-    
+
     return -1;
   }
 
@@ -648,7 +677,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const newNodePoint = node.point; // Vị trí mới của node (đã được update)
 
     // Loop qua tất cả walls liên quan đến node này
-    
+
     for (const wallId of node.wallIds) {
       const wall = room.wallEntities.find(w => w.identifier === wallId);
       if (!wall) {
@@ -660,7 +689,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // So sánh với initialPoint (vị trí ban đầu) để xác định node match với startPoint hay endPoint
       const distanceToStart = MathUtils.calculateDistance(initialPoint, wall.startPoint);
       const distanceToEnd = MathUtils.calculateDistance(initialPoint, wall.endPoint);
-      
+
       // Debug log để hiểu vấn đề
       if (distanceToStart > tolerance && distanceToEnd > tolerance) {
         console.warn(`[RoomHandler._updateConnectedWalls] Node point does not match wall endpoints for wall: ${wallId}`, {
@@ -672,7 +701,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           tolerance
         });
       }
-      let wallUpdated=false;
+      let wallUpdated = false;
       if (distanceToStart <= tolerance) {
         // Node match với startPoint → update startPoint với vị trí mới
         wall.startPoint = { ...newNodePoint };
@@ -684,19 +713,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         // Có thể node này không phải endpoint của wall này (ví dụ: internal wall chỉ match 1 điểm)
         continue;
       }
-      wallUpdated=true;
+      wallUpdated = true;
       // Recalculate wall properties
       const centerX = (wall.startPoint.x + wall.endPoint.x) / 2;
       const centerY = (wall.startPoint.y + wall.endPoint.y) / 2;
       const length = Math.sqrt(
-        Math.pow(wall.endPoint.x - wall.startPoint.x, 2) + 
+        Math.pow(wall.endPoint.x - wall.startPoint.x, 2) +
         Math.pow(wall.endPoint.y - wall.startPoint.y, 2)
       );
-      const angle = (-Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
+      // [FIX 1] Remove negative sign
+      const angle = (Math.atan2(wall.endPoint.y - wall.startPoint.y, wall.endPoint.x - wall.startPoint.x) * 180) / Math.PI;
 
       wall.center = { x: centerX, y: centerY };
       wall.length = length;
-      wall.rotation = angle;
+      // [FIX 2] Do NOT update wall.rotation
+      // wall.rotation = angle; 
 
       // Update transform
       const wallTransform = new THREE.Matrix4();
@@ -707,7 +738,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Sau khi update wall, update lại initialPoint trong dragState để các walls khác có thể so sánh với vị trí mới
       // Nhưng chỉ update nếu wall được update thành công (không skip)
       // Điều này đảm bảo các walls khác có thể so sánh với vị trí mới của node
-      
+
 
       // Update Konva wall line real-time
       const wallLine = room.group.findOne(`#${wallId}`) as Konva.Line;
@@ -722,7 +753,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         console.warn(`[RoomHandler._updateConnectedWalls] Wall line not found for wallId: ${wallId}`);
         // Debug: list all wall IDs in group
         const allWalls = room.group.find('Line');
-        console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`, 
+        console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`,
           allWalls.map(w => ({ id: w.id(), name: w.name() }))
         );
       }
@@ -770,20 +801,80 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     };
   }
 
+  /**
+   * Handle room mousedown event
+   * Select room immediately when pressed (if not already selected)
+   * This fixes the issue where transformer doesn't appear during drag
+   */
+  private handleRoomMouseDown(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    room: RoomEntity
+  ): void {
+    // Nếu đang ở cluster mode hoặc có phím Ctrl/Meta thì để click handler xử lý
+    // (vì logic toggle/multi-select phức tạp hơn)
+    if (this.roomClusterMode || e.evt.ctrlKey || e.evt.metaKey || !this.selectionEnabled) {
+      return;
+    }
+
+    // Chỉ xử lý Left Click (button 0)
+    if (e.evt.button !== 0) {
+      return;
+    }
+
+    e.cancelBubble = true;
+
+    // Nếu room chưa được select thì select ngay lập tức
+    if (!this.selectedIds.has(room.identifier)) {
+      // Clear selection cũ
+      this.selectedIds.clear();
+      this.selectedIds.add(room.identifier);
+      this.clearRotationControl(room.identifier);
+
+      // Emit event để clear selection của tất cả handlers khác
+      this.eventBus?.emit('clear-all-other-selections', {
+        handlerId: this.constructor.name,
+        excludeHandler: this.constructor.name,
+      });
+
+      // Emit events giống handleRoomClick
+      const roomData = convertEntityToJson(room);
+      this.eventBus?.emit('entity-selected', {
+        entityId: room.identifier,
+        entityData: roomData,
+        category: room.category,
+        parentEntity: null,
+      });
+
+      // Select ngay lập tức và hiện transformer
+      this.updateTransformer(room);
+
+      this.konvaLayer?.batchDraw();
+    }
+  }
+
   private handleRoomClick(
     e: Konva.KonvaEventObject<MouseEvent>,
     room: RoomEntity
   ): void {
     e.cancelBubble = true;
-    
+
+    if (!this.selectionEnabled) {
+      return;
+    }
+
     if (this.roomClusterMode) {
       this._handleRoomClusterClick(room);
       return;
     }
-    
+
     // Xử lý Ctrl + click để select room (giống như drag selection)
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
-    
+    console.log("walls of the room")
+    room.wallEntities.forEach(wall => {
+      const { startPoint, endPoint, center, transform } = wall;
+      const array: number[] = transform.toArray()
+      console.log(startPoint, endPoint, center, array)
+    })
     if (isCtrlPressed) {
       // Ctrl + click: toggle room vào selectedRoomsForMerge (giống như drag selection)
       this.eventBus?.emit('room-ctrl-click', {
@@ -792,13 +883,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
       return;
     }
-    
+
     // If clicking on already selected room (and it's the only one selected), do nothing
     // Transformer should remain visible
     if (this.selectedIds.has(room.identifier) && this.selectedIds.size === 1) {
       return;
     }
-    
+
     if (this.selectedIds.has(room.identifier)) {
       this.selectedIds.delete(room.identifier);
       this.destroyTransformer();
@@ -808,13 +899,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
       this.clearRotationControl(room.identifier);
-      
+
       // Emit event để clear selection của tất cả handlers khác
       this.eventBus?.emit('clear-all-other-selections', {
         handlerId: this.constructor.name,
         excludeHandler: this.constructor.name,
       });
-      
+
       // Emit unified entity-selected event
       const roomData = convertEntityToJson(room);
       this.eventBus?.emit('entity-selected', {
@@ -823,7 +914,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         category: room.category,
         parentEntity: null, // Room không có parent entity
       });
-      
+
       this.updateTransformer(room);
     }
     // Comment out debug logs
@@ -846,7 +937,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     e.cancelBubble = true;
-    
+
     // Emit entity-double-clicked event with entity info
     // But don't change selection state or clear transformer
     const roomData = convertEntityToJson(room);
@@ -863,7 +954,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     const isMergedRoom = room.attributes?.isMergedRoom === true;
-    
+
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
+
     if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
@@ -880,7 +976,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomId = group.id();
     const room = this.entities.items.find(r => r.identifier === roomId);
     const isMergedRoom = room?.attributes?.isMergedRoom === true;
-    
+
     if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
@@ -896,7 +992,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     const isMergedRoom = room.attributes?.isMergedRoom === true;
-    
+
     if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();
       e.cancelBubble = true;
@@ -907,7 +1003,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
       return;
     }
-    
+
     const deltaX = e.target.x();
     const deltaY = e.target.y();
 
@@ -915,7 +1011,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (Math.abs(deltaX) < 0.01 && Math.abs(deltaY) < 0.01) {
       return;
     }
-    
+
     const currentTransform = room.transform.toArray();
     currentTransform[12] += deltaX;
     currentTransform[14] += deltaY;  // Negate because transform matrix uses negated Y
@@ -945,17 +1041,17 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const konvaGroup = e.target as Konva.Group;
     konvaGroup.position({ x: 0, y: 0 });
     konvaGroup.destroyChildren();
-    
+
     room.group = konvaGroup;
     room.render(this.scale, true);
     this.setupRoomEventHandlers(konvaGroup, room);
-    
+
     this.konvaLayer?.batchDraw();
     this.transformer?.forceUpdate()
-    
+
     // Log để test room drag
     const roomData = convertEntityToJson(room);
-    const wallsData = walls && walls.length > 0 
+    const wallsData = walls && walls.length > 0
       ? walls.map(wall => convertEntityToJson(wall)).filter((item): item is NewFormatItem => item !== undefined)
       : [];
     console.log('[handleRoomDragEnd] Room dragged:', {
@@ -971,7 +1067,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         transform: w.transform ? w.transform.toArray() : null
       })) || []
     });
-    
+
     this.eventBus?.emit('room-dragged', {
       roomData: roomData,
       wallsData: wallsData,
@@ -987,7 +1083,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       roomId: room.identifier,
       top: e.evt.clientY,
       left: e.evt.clientX,
-      roomData:convertEntityToJson(room),
+      roomData: convertEntityToJson(room),
     });
   }
   private updateTransformer(room: RoomEntity): void {
@@ -995,16 +1091,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.destroyTransformer();
       return;
     }
-    
+
     this.destroyTransformer();
-    
+
     if (!room.group) {
       console.warn('[ROOM TRANSFORMER] Room group not found');
       return;
     }
-    
+
     (room.group as any)._initialRotation = room.group.rotation() || 0;
-    
+
     this.transformer = new Konva.Transformer({
       nodes: [room.group],
       keepRatio: false,
@@ -1031,7 +1127,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       anchorStroke: '#FFFFFF',
       anchorStrokeWidth: 2,
     });
-    
+
     room.group.on('transform', () => {
       if (!room.group) return;
       const scaleX = room.group.scaleX();
@@ -1044,7 +1140,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           y: 1 / scaleY
         });
       });
-      
+
       // Counter-scale text labels to maintain their size during resize
       const textNodes = room.group.find('Text');
       textNodes.forEach((textNode) => {
@@ -1055,12 +1151,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
     });
     room.group.off('transformend');
-    
+
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
-      
+
       this.handleRoomResizeEnd(e, room);
     });
-    
+
     const layer = this.konvaLayer;
     if (layer) {
       layer.add(this.transformer);
@@ -1082,36 +1178,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     try {
-      
-      const transform = konvaGroup.getTransform();
-
-      const walls = room.wallEntities;
-      
-      walls.forEach(wall => {
-        const newStart = transform.point(wall.startPoint);
-        const newEnd = transform.point(wall.endPoint);
-
-        wall.startPoint = newStart;
-        wall.endPoint = newEnd;
-        
-        wall.center = {
-          x: (newStart.x + newEnd.x) / 2,
-          y: (newStart.y + newEnd.y) / 2
-        };
-        
-        wall.length = Math.sqrt(
-          Math.pow(newEnd.x - newStart.x, 2) + Math.pow(newEnd.y - newStart.y, 2)
-        );
-
-        const angleDeg = (-Math.atan2(newEnd.y - newStart.y, newEnd.x - newStart.x) * 180) / Math.PI;
-        
-        const wallTransform = new THREE.Matrix4();
-        wallTransform.makeRotationY((angleDeg * Math.PI) / 180);
-        wallTransform.setPosition(wall.center.x, 0, -wall.center.y);
-        
-        wall.transform = wallTransform;
-      });
-
       const transformData = this.captureTransformData(konvaGroup, room);
       if (!transformData) return;
 
@@ -1133,11 +1199,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       const currentTransformData = MathUtils.extractTransformData(room.transform.toArray());
       const newTotalRotation = currentTransformData.rotation + rotationDelta;
-      
+
       const rad = (newTotalRotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-      
+
       const oldTransform = room.transform;
       const newTransform = this.updateRoomTransform(room, newCenter, rotationDelta);
       const newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
@@ -1148,7 +1214,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       this.resetKonvaTransforms(konvaGroup, room);
       konvaGroup.destroyChildren();
-      
+
       room.group = konvaGroup;
       const drawWalls = true;
       room.render(this.scale, drawWalls);
@@ -1181,7 +1247,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.roomsBeingUpdated.delete(room.identifier);
     }
   }
-  
+
   private captureTransformData(
     konvaGroup: Konva.Group,
     room: RoomEntity
@@ -1193,7 +1259,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     groupPos: { x: number; y: number };
     roomShape: Konva.Line;
   } | null {
-    
+
     const roomShape = konvaGroup.findOne(`#${room.identifier}_${ROOM_NAME}`) as Konva.Line;
     console.log("konvaGroup when resize:", konvaGroup)
     if (!roomShape) return null;
@@ -1223,7 +1289,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   ): Point2D[] {
     const shapePoints = roomShape.points();
     const newWorldPoints: Point2D[] = [];
-    
+
     const rotationRad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rotationRad);
     const sin = Math.sin(rotationRad);
@@ -1231,13 +1297,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     for (let i = 0; i < shapePoints.length; i += 2) {
       const localX = shapePoints[i];
       const localY = shapePoints[i + 1];
-      
+
       const scaledX = localX * scaleX;
       const scaledY = localY * scaleY;
-      
+
       const rotatedX = scaledX * cos - scaledY * sin;
       const rotatedY = scaledX * sin + scaledY * cos;
-      
+
       newWorldPoints.push({
         x: groupPos.x + rotatedX,
         y: groupPos.y + rotatedY,
@@ -1338,7 +1404,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.clearRoomClusterSelection();
       this._updateRoomsTransformEnabled(true);
     }
-    
+
     this._reRenderAllRooms();
   }
 
@@ -1348,16 +1414,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   private _reRenderAllRooms(): void {
     const drawWalls = true;
-    
+
     this.entities.items.forEach((room) => {
       if (room.group) {
         const position = room.group.position();
         const rotation = room.group.rotation();
         const scaleX = room.group.scaleX();
         const scaleY = room.group.scaleY();
-        
+
         room.render(this.scale, drawWalls);
-        
+
         if (room.group) {
           room.group.position(position);
           room.group.rotation(rotation);
@@ -1366,7 +1432,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         }
       }
     });
-    
+
     this.konvaLayer?.batchDraw();
   }
 
@@ -1379,12 +1445,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           room.group.off('transform.clusterMode');
           room.group.off('transformend.clusterMode');
           room.group.draggable(true);
-          
+
           const isMergedRoom = room.attributes?.isMergedRoom === true;
         } else {
           (room.group as any)._preventTransform = true;
           room.group.draggable(false);
-          
+
           if ((room.group as any)._initialRotation === undefined) {
             (room.group as any)._initialRotation = room.group.rotation() || 0;
           }
@@ -1394,7 +1460,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           if ((room.group as any)._initialScaleY === undefined) {
             (room.group as any)._initialScaleY = room.group.scaleY() || 1;
           }
-          
+
           room.group.on('transformstart.clusterMode', (e: Konva.KonvaEventObject<Event>) => {
             e.cancelBubble = true;
             const group = e.target as Konva.Group;
@@ -1402,7 +1468,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
             (group as any)._beforeTransformScaleX = group.scaleX();
             (group as any)._beforeTransformScaleY = group.scaleY();
           });
-          
+
           room.group.on('transform.clusterMode', (e: Konva.KonvaEventObject<Event>) => {
             e.cancelBubble = true;
             const group = e.target as Konva.Group;
@@ -1412,7 +1478,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
               group.scaleY((group as any)._beforeTransformScaleY || (group as any)._initialScaleY || 1);
             }
           });
-          
+
           room.group.on('transformend.clusterMode', (e: Konva.KonvaEventObject<Event>) => {
             e.cancelBubble = true;
             const group = e.target as Konva.Group;
@@ -1430,15 +1496,15 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   public clearRoomClusterSelection(): void {
     this.selectedRoomCluster.clear();
-    
+
     this.selectedRooms.clear();
     this.selectedRoomGroups.clear();
-    
+
     this.firstSelectedRoomId = null;
     this.cachedPolygonCorners = null;
-    
+
     this._destroyPreviewShape();
-    
+
     const layer = this.konvaGroup?.getLayer();
     if (layer) {
       layer.batchDraw();
@@ -1451,9 +1517,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this._deselectRoomFromCluster(room);
       return;
     }
-    
+
     const hasCachedPolygon = this.cachedPolygonCorners && this.cachedPolygonCorners.length > 0;
-    
+
     if (!hasCachedPolygon) {
       const roomPolygon = room.getPolygonPoints();
       if (!roomPolygon || roomPolygon.length === 0) {
@@ -1463,7 +1529,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         });
         return;
       }
-      
+
       this.cachedPolygonCorners = [...roomPolygon];
       this._selectRoomForCluster(room);
       this.firstSelectedRoomId = room.identifier;
@@ -1474,13 +1540,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         console.warn('[RoomCluster] Cannot get polygon points from new room group, cannot check adjacency');
         return;
       }
-      
+
       const isAdjacent = MathUtils.arePolygonsAdjacent(
         this.cachedPolygonCorners!,
         newRoomPolygon,
         this.ADJACENCY_THRESHOLD
       );
-      
+
       if (isAdjacent) {
         this._mergeRoomIntoCache(newRoomPolygon);
         this._selectRoomForCluster(room);
@@ -1516,7 +1582,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Sử dụng logic merge polygons giống như trong cluster mode
     if (this.selectedRooms.size > 0) {
       const allPolygons: Point2D[][] = [];
-      
+
       // Lấy polygon từ tất cả selected rooms
       this.selectedRooms.forEach((room) => {
         if (room.polygon && room.polygon.length > 0) {
@@ -1547,9 +1613,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (this.selectedRooms.has(room.identifier)) {
       return;
     }
-    
+
     this.selectedRooms.set(room.identifier, room);
-    
+
     const roomGroup = this.konvaGroup?.findOne(`#${room.identifier}`) as Konva.Group | undefined;
     if (roomGroup) {
       this.selectedRoomGroups.set(room.identifier, roomGroup);
@@ -1559,7 +1625,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private _deselectRoomFromCluster(room: RoomEntity): void {
     this.selectedRooms.delete(room.identifier);
     this.selectedRoomGroups.delete(room.identifier);
-    
+
     if (this.firstSelectedRoomId === room.identifier) {
       this.firstSelectedRoomId = null;
       this.cachedPolygonCorners = null;
@@ -1578,21 +1644,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.cachedPolygonCorners,
       newRoomPolygon,
       this.ADJACENCY_THRESHOLD
-    );       
+    );
     if (mergedPolygon.length < 3) {
       console.warn('[RoomCluster] Merged polygon has less than 3 points, cannot create valid polygon');
       return;
     }
-    
+
     this.cachedPolygonCorners = [...mergedPolygon];
     console.log('cachedPolygonCorners after merge', this.cachedPolygonCorners);
-    console.log('newRoomPolygon after merge', newRoomPolygon); 
+    console.log('newRoomPolygon after merge', newRoomPolygon);
     this._updatePreviewShape();
   }
 
   private _updatePreviewShape(): void {
     this._destroyPreviewShape();
-    
+
     if (!this.cachedPolygonCorners || this.cachedPolygonCorners.length < 3) {
       console.warn('[RoomCluster] Cannot update preview shape: cachedPolygonCorners is invalid', {
         hasCache: !!this.cachedPolygonCorners,
@@ -1600,14 +1666,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
       return;
     }
-    
+
     if (!this.konvaLayer) {
       console.warn('[RoomCluster] Cannot update preview shape: konvaLayer is not set');
       return;
     }
-    
+
     const flatPoints = this.cachedPolygonCorners.flatMap((p) => [p.x, p.y]);
-    
+
     this.previewShape = new Konva.Line({
       points: flatPoints,
       fill: this.CLUSTER_MODE_BACKGROUND_COLOR,
@@ -1619,7 +1685,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       visible: true,
       name: 'room_cluster_preview_shape',
     });
-    
+
     if (this.konvaGroup) {
       this.konvaGroup.add(this.previewShape);
       this.previewShape.moveToTop();
@@ -1660,7 +1726,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
       return null;
     }
-    
+
     if (this.selectedRooms.size > 2) {
       console.warn('[RoomCluster] Cannot create merged room: only 2 rooms allowed for merge');
       this.eventBus?.emit('room-merge-failed', {
@@ -1680,7 +1746,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Kiểm tra các phòng có liên kết với nhau không (adjacent)
     const roomArray = Array.from(this.selectedRooms.values());
     const roomPolygons: Point2D[][] = [];
-    
+
     // Lấy polygon của tất cả các phòng đã chọn
     for (const room of roomArray) {
       const polygon = room.getPolygonPoints();
@@ -1696,7 +1762,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Tạo graph để kiểm tra: tất cả phòng phải liên kết với nhau (connected graph)
       // Nếu có phòng nào không liên kết với bất kỳ phòng nào khác thì không thể merge
       const adjacencyMatrix: boolean[][] = [];
-      
+
       for (let i = 0; i < roomPolygons.length; i++) {
         adjacencyMatrix[i] = [];
         for (let j = 0; j < roomPolygons.length; j++) {
@@ -1746,7 +1812,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const REDUCED_OPACITY = 0.3;
     this.selectedRooms.forEach((room, roomId) => {
       const roomGroup = this.selectedRoomGroups.get(roomId);
-      
+
       if (room.isScanData) {
         if (roomGroup) {
           roomGroup.opacity(REDUCED_OPACITY);
@@ -1761,7 +1827,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
             console.error('[RoomCluster] Error destroying Konva group:', error);
           }
         }
-        
+
         if (this.konvaGroup) {
           const allChildren = this.konvaGroup.getChildren();
           for (let i = allChildren.length - 1; i >= 0; i--) {
@@ -1769,10 +1835,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
             if (child instanceof Konva.Group) {
               const childId = child.id();
               const childName = child.name();
-              
-              if (childId === roomId || 
-                  childName === `${roomId}_room_group` ||
-                  (childName && childName.includes(roomId))) {
+
+              if (childId === roomId ||
+                childName === `${roomId}_room_group` ||
+                (childName && childName.includes(roomId))) {
                 try {
                   child.remove();
                   child.destroy();
@@ -1783,13 +1849,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
             }
           }
         }
-        
+
         this.entities.remove(room);
-        
+
         if (this.floorPlan) {
           this.floorPlan.removeEntity(room);
         }
-        
+
         room.group = null;
       }
     });
@@ -1799,14 +1865,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Đảm bảo merged room luôn tạo walls từ polygon (không phải scan data)
     mergedRoom.isScanData = false;
-    
+
     mergedRoom.setPolygon(this.cachedPolygonCorners, false, mergedRoom.transform, mergedRoom.transform);
-    
+
     // Luôn lưu thông tin các phòng đã merge vào attributes (cho cả JSON và non-JSON rooms)
     if (!mergedRoom.attributes) {
       mergedRoom.attributes = {};
     }
-    
+
     // Lấy dữ liệu từ phòng được chọn đầu tiên (firstRoom) để áp dụng vào mergedRoom
     // Đảm bảo mergedRoom có đầy đủ thông tin từ room_menu.json của phòng đầu tiên
     if (firstRoom.attributes) {
@@ -1818,48 +1884,48 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       mergedRoom.attributes.background_color = firstRoom.attributes.background_color || firstRoom.backgroundColor;
       mergedRoom.attributes.wall_color = firstRoom.attributes.wall_color || firstRoom.wallColor;
       mergedRoom.attributes.file_url = firstRoom.attributes.file_url || firstRoom.imagePath;
-      
+
       // Copy các thuộc tính khác nếu có
       if (firstRoom.attributes.category) {
         mergedRoom.attributes.category = firstRoom.attributes.category;
       }
     }
-    
+
     // Đảm bảo các properties của RoomEntity cũng được cập nhật từ firstRoom
     // Ưu tiên lấy từ attributes (room_menu.json), nếu không có thì lấy từ property
     mergedRoom.id = firstRoom.id;
     mergedRoom.name = firstRoom.attributes?.name_ja || firstRoom.attributes?.name_en || firstRoom.name;
-    
+
     // Lấy màu background từ firstRoom - ưu tiên từ attributes (room_menu.json)
     // Nếu firstRoom đang có màu selection (cyan #b3e5fc), cần lấy màu gốc từ attributes hoặc từ original colors
     let firstRoomBgColor = firstRoom.attributes?.background_color || firstRoom.backgroundColor;
-    
+
     // Nếu màu hiện tại là màu selection, không dùng nó
     if (firstRoomBgColor === '#b3e5fc') {
       // Lấy màu từ attributes nếu có, nếu không thì dùng màu mặc định
       firstRoomBgColor = firstRoom.attributes?.background_color || '#E8E8E8';
     }
-    
+
     mergedRoom.backgroundColor = firstRoomBgColor || '#E8E8E8'; // Fallback màu mặc định
     mergedRoom.attributes.background_color = mergedRoom.backgroundColor; // Đảm bảo sync với attributes
-    
+
     console.log('[RoomHandler] Setting merged room background color:', {
       fromFirstRoomAttributes: firstRoom.attributes?.background_color,
       fromFirstRoomProperty: firstRoom.backgroundColor,
       finalColor: mergedRoom.backgroundColor,
     });
-    
+
     // Lấy màu wall từ firstRoom
     const firstRoomWallColor = firstRoom.attributes?.wall_color || firstRoom.wallColor;
     mergedRoom.wallColor = firstRoomWallColor || '#B4B4B4'; // Fallback màu mặc định
     mergedRoom.attributes.wall_color = mergedRoom.wallColor; // Đảm bảo sync với attributes
-    
+
     mergedRoom.imagePath = firstRoom.attributes?.file_url || firstRoom.imagePath;
-    
+
     // Lưu danh sách các phòng đã merge (chỉ lưu 1 trường để tránh trùng lặp)
     const mergedRoomIds = Array.from(this.selectedRooms.keys());
     mergedRoom.attributes.mergedFromRooms = mergedRoomIds;
-    
+
     // Log thông tin merge
     console.log('[RoomHandler] Merging selected rooms:', mergedRoomIds);
     console.log('[RoomHandler] First room data (from room_menu.json):', {
@@ -1881,13 +1947,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       file_url: mergedRoom.attributes.file_url,
       mergedFromRooms: mergedRoom.attributes.mergedFromRooms,
     });
-    
+
     this.entities.add(mergedRoom);
-    
+
     if (this.floorPlan) {
       this.floorPlan.entities.add(mergedRoom);
     }
-    
+
     this.render(mergedRoom);
 
     const mergedRoomGroup = mergedRoom.group;
@@ -1959,7 +2025,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Merge non-JSON rooms (isScanData: false) - vẫn cần emit event để lưu oldRoomData
       const allSelectedRooms = Array.from(this.selectedRooms.values());
       mergedRoom.attributes.mergeCase = 'case2'; // Hoặc có thể là case khác tùy logic
-      
+
       // Convert sang NewFormatItem để lưu oldRoomData
       const mergedRoomItem = convertEntityToJson(mergedRoom);
       const oldRoomItems = allSelectedRooms
@@ -1987,7 +2053,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.firstSelectedRoomId = null;
     this.selectedRoomCluster.clear();
     this.cachedPolygonCorners = null;
-    
+
     this._destroyPreviewShape();
 
     return mergedRoom;
@@ -2074,7 +2140,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Kiểm tra tất cả phòng đều là JSON (isScanData=true)
     const allJsonRooms = Array.from(this.selectedRooms.values())
       .filter(room => room.isScanData);
-    
+
     if (allJsonRooms.length === 0) {
       console.warn('[RoomHandler] Cannot merge: no JSON rooms selected');
       return null;
@@ -2144,7 +2210,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Tính diện tích phòng mới
     const newArea = this._calculatePolygonArea(newRoom.polygon);
-    
+
     // Tính tổng diện tích các phòng cũ
     const oldTotalArea = oldRooms.reduce((sum, room) => {
       return sum + this._calculatePolygonArea(room.polygon);
@@ -2209,7 +2275,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
    */
   private _calculatePolygonArea(polygon: Point2D[]): number {
     if (polygon.length < 3) return 0;
-    
+
     let area = 0;
     for (let i = 0; i < polygon.length; i++) {
       const j = (i + 1) % polygon.length;
@@ -2274,7 +2340,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Remove room từ entities
     this.entities.remove(room);
-    
+
     // Remove từ FloorPlan nếu có
     if (this.floorPlan) {
       this.floorPlan.removeEntity(room);
@@ -2352,7 +2418,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     if (roomsWithoutData.length > 0) {
       console.warn(`[RoomHandler.checkAllRoomsCalculatedData] Found ${roomsWithoutData.length} rooms without calculated data:`, roomsWithoutData);
-      
+
       // Cập nhật lại dữ liệu cho các rooms thiếu
       roomsWithoutData.forEach((roomInfo) => {
         const room = this.entities.getByIdentifier(roomInfo.identifier);

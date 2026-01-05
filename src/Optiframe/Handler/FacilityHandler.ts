@@ -4,7 +4,7 @@ import { FacilityEntity, RoomEntity } from '../Entity';
 import { Point2D, MathUtils } from '../Utils';
 import Konva from 'konva';
 import * as THREE from 'three';
-import { BaseItem, FacilityItem } from '../../Services';
+import { BaseItem, FacilityItem, Category } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
@@ -36,14 +36,14 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -62,9 +62,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   /**
    * Override render để attach event handlers cho facility entity
    */
-  render(entity: FacilityEntity): void {
+  render(entity: FacilityEntity, callback?: () => void): void {
     // Gọi parent render để thực hiện render cơ bản
-    super.render(entity);
+    super.render(entity, callback);
 
     // Attach event handlers cho facility group sau khi đã được add vào konvaGroup
     // Sử dụng setTimeout để đảm bảo group đã được add vào konvaGroup
@@ -84,7 +84,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           return false;
         }) as Konva.Group;
       }
-      
+
       if (entityGroup) {
         // Update entity.group reference
         entity.group = entityGroup;
@@ -96,7 +96,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         entityGroup.moveToTop();
         this.setupFacilityEventHandlers(entityGroup, entity);
         this.attachContainmentHandlers(entityGroup, entity);
-        
+
         setTimeout(() => {
           // Lấy position từ entity để detect containment khi render
           const position = entity.getPosition();
@@ -141,6 +141,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facilityGroup.off('dragmove');
     facilityGroup.off('dragend');
     facilityGroup.off('contextmenu');
+    facilityGroup.off('dblclick');
+    facilityGroup.off('mousedown');
+
+    // Attach click handler to group
+    facilityGroup.on('mousedown', (e: Konva.KonvaEventObject<MouseEvent>) => {
+      this.handleMouseDown(e, facility);
+    });
 
     // Attach click handler to group
     facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -172,6 +179,55 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   }
 
   /**
+   * Handle mousedown event
+   * Select facility immediately when pressed (if not already selected)
+   * This fixes the issue where transformer doesn't appear during drag
+   */
+  protected handleMouseDown(
+    e: Konva.KonvaEventObject<MouseEvent>,
+    facility: FacilityEntity
+  ): void {
+    // Nếu có phím Ctrl/Meta thì để click handler xử lý (multi-select)
+    if (e.evt.ctrlKey || e.evt.metaKey) {
+      return;
+    }
+
+    // Chỉ xử lý Left Click (button 0)
+    if (e.evt.button !== 0) {
+      return;
+    }
+
+    if (!this.selectionEnabled) {
+      return;
+    }
+
+    e.cancelBubble = true;
+
+    const { identifier } = facility;
+
+    // Nếu facility chưa được select thì select ngay lập tức
+    if (!this.selectedIds.has(identifier)) {
+      // Clear selection của handler này trước
+      this.clearSelection();
+
+      // Emit event để clear selection của tất cả handlers khác
+      this.eventBus?.emit('clear-all-other-selections', {
+        handlerId: this.constructor.name,
+        excludeHandler: this.constructor.name,
+      });
+
+      this.selectedIds.add(identifier);
+      const facilityData = convertEntityToJson(facility);
+      this.emitSelectedEvent(identifier, facilityData);
+
+      // Select ngay lập tức và hiện transformer
+      this._updateTransformer();
+
+      this.konvaGroup?.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
    * Handle click event
    * Các class con có thể override để thêm logic riêng
    */
@@ -180,6 +236,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facility: FacilityEntity
   ): void {
     e.cancelBubble = true;
+
+    if (!this.selectionEnabled) {
+      return;
+    }
 
     const { identifier } = facility;
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
@@ -190,12 +250,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       if (this.selectedIds.has(identifier) && this.selectedIds.size === 1) {
         return;
       }
-      
+
       // Clear selection của handler này trước
       if (this.selectedIds.size !== 1 || !this.selectedIds.has(identifier)) {
         this.clearSelection();
       }
-      
+
       // Emit event để clear selection của tất cả handlers khác
       // Chỉ emit khi không có Ctrl pressed (single select mode)
       this.eventBus?.emit('clear-all-other-selections', {
@@ -203,7 +263,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         excludeHandler: this.constructor.name,
       });
     }
-    
+
     if (this.selectedIds.has(identifier)) {
       // Only deselect if Ctrl is pressed (multi-select mode)
       if (isCtrlPressed) {
@@ -215,7 +275,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       const facilityData = convertEntityToJson(facility);
       this.emitSelectedEvent(identifier, facilityData);
     }
-    
+
     // Update transformer
     this._updateTransformer();
   }
@@ -229,13 +289,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facility: FacilityEntity
   ): void {
     e.cancelBubble = true;
-    
+
     // Emit entity-double-clicked event with entity info
     // But don't change selection state or clear transformer
     const facilityData = convertEntityToJson(facility);
     const parentEntity = this.getParentEntity(facility);
     const parentEntityJson = parentEntity ? convertEntityToJson(parentEntity) : null;
-    
+
     this.eventBus?.emit('entity-double-clicked', {
       entityId: facility.identifier,
       entityData: facilityData,
@@ -252,6 +312,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     facility: FacilityEntity
   ): void {
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
     const facilityGroup = e.target as Konva.Group;
     facilityGroup.setAttr('startPos', { x: facilityGroup.x(), y: facilityGroup.y() });
   }
@@ -269,7 +333,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (mousePoint) {
       this.detectEntityContainment(mousePoint, facility);
     }
-    
+
   }
 
   /**
@@ -283,7 +347,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     const facilityGroup = e.target as Konva.Group;
     const facilityId = facilityGroup.id() || facility.identifier;
     const facilityEntity = this.entities.items.find((f) => f.identifier === facilityId);
-    
+
     if (!facilityEntity) return;
 
     // Update transform và rotation từ group
@@ -301,7 +365,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (!roomHandler) {
       return;
     }
-    
+
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
     const nextContainerId = roomEntity?.identifier ?? null;
     // Emit event để notify outside
@@ -327,16 +391,16 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (this.selectedIds.size > 0) {
       // Clear selectedIds
       this.selectedIds.clear();
-      
+
       // Destroy transformer
       this.destroyTransformer();
-      
+
       // Batch draw để update UI
       this.konvaLayer?.batchDraw();
-      
+
       // Emit facility-specific deselected event
       this.emitDeselectedEvent(null);
-      
+
       // Emit generic entity-deselected event
       this.eventBus?.emit('entity-deselected', {
         entityId: null,
@@ -382,7 +446,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
       if (facilityGroup) {
         const targetNode = this.findTransformerTargetNode(facilityGroup);
-        
+
         if (targetNode) {
           this.createTransformer(targetNode, facilityGroup, facilityExists);
         } else {
@@ -394,7 +458,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
               id: child.id(),
             })),
           });
-          
+
           // Retry after a short delay in case image is still loading
           setTimeout(() => {
             if (this.selectedIds.has(facilityId)) {
@@ -427,12 +491,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     // Tìm image trong facility group bằng name 'facility-image'
     let targetNode: Konva.Image | Konva.Rect | null = null;
     targetNode = facilityGroup.findOne((node: Konva.Node) => node.name() === 'facility-image') as Konva.Image | null;
-    
+
     // Fallback: tìm bất kỳ Image node nào
     if (!targetNode) {
       targetNode = facilityGroup.findOne('Image') as Konva.Image | null;
     }
-    
+
     // Fallback: tìm bất kỳ Rect hoặc Image nào trong children (recursive search)
     if (!targetNode) {
       const children = facilityGroup.getChildren();
@@ -449,7 +513,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
         return false;
       });
-      
+
       if (found) {
         if (found instanceof Konva.Rect || found instanceof Konva.Image) {
           targetNode = found;
@@ -458,7 +522,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
       }
     }
-    
+
     return targetNode;
   }
 
@@ -483,7 +547,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     this.transformer.on('transformend', () => {
       this.handleTransformEnd(targetNode, facilityGroup, facility);
     });
-    
+
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
     if (layer) {
       layer.add(this.transformer);
@@ -504,7 +568,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facilityGroup: Konva.Group,
     facility: FacilityEntity
   ): void {
-    const facilityId = facility.id ;
+    const facilityId = facility.id;
     const facilityIdentifier = facility.identifier;
     const facilityInData = this.entities.items.find((f) => f.identifier === facilityIdentifier);
     if (!facilityInData) {
@@ -515,17 +579,30 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (targetNode instanceof Konva.Rect || targetNode instanceof Konva.Image) {
       const newWidth = targetNode.width() * targetNode.scaleX();
       const newHeight = targetNode.height() * targetNode.scaleY();
-      
-      if (facilityInData && 'width' in facilityInData) {
-        (facilityInData as any).width = newWidth;
-      }
-      if (facilityInData && 'height' in facilityInData) {
-        (facilityInData as any).height = newHeight;
-      }
-      
+
+      console.log('[FACILITY TRANSFORM] New dimensions:', {
+        facilityId: facilityId,
+        facilityIdentifier: facilityIdentifier,
+        newWidth,
+        newHeight,
+      });
+
+      // Update BOTH facilityInData AND facility (they are different references!)
+      facilityInData.width = newWidth;
+      facilityInData.height = newHeight;
+      facility.width = newWidth;
+      facility.height = newHeight;
+
+      console.log('[FACILITY TRANSFORM] After update:', {
+        'facility.width': facility.width,
+        'facility.height': facility.height,
+        'facilityInData.width': facilityInData.width,
+        'facilityInData.height': facilityInData.height,
+      });
+
       targetNode.scaleX(1);
       targetNode.scaleY(1);
-      
+
       if (targetNode instanceof Konva.Rect) {
         targetNode.width(newWidth);
         targetNode.height(newHeight);
@@ -534,7 +611,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         targetNode.height(newHeight);
       }
     }
-    this.emitDataChangedEvent(facilityId, facility);
+
+    //Use facilityInData (which has updated dimensions)
+    this.emitDataChangedEvent(facilityId, facilityInData);
     // Emit resized event
     this.emitResizedEvent(facilityIdentifier, facilityInData);
 
@@ -564,7 +643,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (!roomHandler) {
       return null;
     }
-    
+
     const rooms = (roomHandler as any).entities?.items;
     if (!rooms) {
       return null;
@@ -583,28 +662,28 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
       // Nếu room là scan data (load từ JSON), sử dụng transform từ roomEntity.transform
       // Nếu room là vẽ mới (isScanData = false), sử dụng transform từ Konva group (transform mới nhất từ drag event)
-      
+
       // let roomTransform = roomEntity.transform;
-      
+
       // if (roomEntity.isScanData) {
-        // Room load từ JSON: sử dụng transform từ roomEntity.transform trực tiếp
-        // Không cần lấy từ Konva group vì transform đã được set đúng từ JSON
-        // roomTransform = roomEntity.transform;
+      // Room load từ JSON: sử dụng transform từ roomEntity.transform trực tiếp
+      // Không cần lấy từ Konva group vì transform đã được set đúng từ JSON
+      // roomTransform = roomEntity.transform;
       // } else if (roomEntity.group) {
       //   // Room vẽ mới: lấy transform từ Konva group - đây là transform mới nhất khi room move
       //   const roomGroup = roomEntity.group as Konva.Group;
       //   const groupPos = roomGroup.position();
- 
+
       //   const groupRotation = roomGroup.rotation();
-        // Tạo transform matrix từ Konva group transform
-        // Sử dụng cùng cách tạo transform như trong RoomHandler để đảm bảo nhất quán
-        // const newTransform = new THREE.Matrix4();
-        // newTransform.makeRotationY((groupRotation * Math.PI) / 180);
-        // newTransform.setPosition(groupPos.x, 0, -groupPos.y);
-        // roomTransform = newTransform;
-        // roomTransform.setPosition(groupPos.x, 0, -groupPos.y);
+      // Tạo transform matrix từ Konva group transform
+      // Sử dụng cùng cách tạo transform như trong RoomHandler để đảm bảo nhất quán
+      // const newTransform = new THREE.Matrix4();
+      // newTransform.makeRotationY((groupRotation * Math.PI) / 180);
+      // newTransform.setPosition(groupPos.x, 0, -groupPos.y);
+      // roomTransform = newTransform;
+      // roomTransform.setPosition(groupPos.x, 0, -groupPos.y);
       // }
-      
+
       // Extract transform data từ transform matrix
       // let transformData = MathUtils.extractTransformData(
       //   roomTransform.toArray ? roomTransform.toArray() : roomTransform
@@ -644,9 +723,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
       // Long fix fitting move when room move
       const transformedPolygon = MathUtils.applyTransform(
-            roomPolygon,
-            transformData || []
-          );
+        roomPolygon,
+        transformData || []
+      );
       // End fix
 
       for (let i = 0; i < transformedPolygon.length; i++) {
@@ -727,9 +806,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     const localPos = transform.point(pointer);
 
     // Chia cho scale để convert từ pixels sang meters (để so sánh với room polygon)
-    return { 
-      x: localPos.x / this.scale, 
-      y: -localPos.y / this.scale 
+    return {
+      x: localPos.x / this.scale,
+      y: -localPos.y / this.scale
     };
   }
 
@@ -747,20 +826,20 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (!roomHandler) {
       return;
     }
-    
+
     const roomEntity = roomHandler.findRoomContainingPoint(mousePoint.x, mousePoint.y);
-    
+
     const nextContainerId = roomEntity?.identifier ?? null;
     // Check previous container directly from entity.parentIdentifier
-    const previousContainerId = (entity && 'parentIdentifier' in entity) 
+    const previousContainerId = (entity && 'parentIdentifier' in entity)
       ? ((entity as any).parentIdentifier || null)
       : null;
-    
+
     // Skip if container hasn't changed
     if (previousContainerId === nextContainerId) {
       return;
     }
-    
+
     // Update parentIdentifier
     if (entity && 'parentIdentifier' in entity) {
       (entity as any).parentIdentifier = nextContainerId || '';
@@ -768,7 +847,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (entity && roomEntity) {
       (entity as any).project_room_id = roomEntity.id || null;
     }
-    
+
     if (this.eventBus && roomEntity) {
       const roomMetadata = this.extractRoomMetadata(roomEntity);
       console.log('Container detected:', roomMetadata);
@@ -808,7 +887,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     const entityJson = entity ? convertEntityToJson(entity) : facilityData;
     const parentEntity = entity && entity instanceof FacilityEntity ? this.getParentEntity(entity) : null;
     const parentEntityJson = parentEntity ? convertEntityToJson(parentEntity) : null;
-    
+
     // Emit unified entity-selected event
     this.eventBus?.emit('entity-selected', {
       entityId: identifier,
@@ -837,11 +916,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     roomId: string | null
   ): void;
 
-  protected emitDataChangedEvent(facilityId: number, facility: FacilityEntity): void {
+  protected emitDataChangedEvent(facilityId: number, facility: FacilityEntity, isCreated: boolean = false): void {
     const facilityData = convertEntityToJson(facility);
     const payload = {
       facilityId: facilityId,
       facilityData: facilityData,
+      isCreated: isCreated,
     }
 
     this.eventBus?.emit('facility-data-changed', payload);

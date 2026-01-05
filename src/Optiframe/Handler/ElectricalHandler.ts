@@ -71,10 +71,10 @@ export class ElectricalHandler extends FacilityHandler {
     electricalEntity.setEntityByItem(item as ElectricalItem);
     electricalEntity.setPosition(position);
     this.addEntity(electricalEntity);
-    this.emitDataChangedEvent(electricalEntity.id, electricalEntity);
+    this.emitDataChangedEvent(electricalEntity.id, electricalEntity, true);
     return electricalEntity;
   }
-  
+
   createFromItem(item: ElectricalItem): ElectricalEntity {
     const electricalEntity = new ElectricalEntity();
     electricalEntity.setEntityByItem(item as ElectricalItem);
@@ -101,14 +101,14 @@ export class ElectricalHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -131,40 +131,40 @@ export class ElectricalHandler extends FacilityHandler {
   /**
    * Override setupFacilityEventHandlers để truyền ElectricalEntity cụ thể
    */
-  protected setupFacilityEventHandlers(
-    facilityGroup: Konva.Group,
-    facility: FacilityEntity
-  ): void {
-    const electricalEntity = facility as ElectricalEntity;
-    
-    // Remove existing handlers to avoid duplicates
-    facilityGroup.off('click');
-    facilityGroup.off('dragstart');
-    facilityGroup.off('dragmove');
-    facilityGroup.off('dragend');
-    facilityGroup.off('contextmenu');
+  // protected setupFacilityEventHandlers(
+  //   facilityGroup: Konva.Group,
+  //   facility: FacilityEntity
+  // ): void {
+  //   const electricalEntity = facility as ElectricalEntity;
 
-    // Attach click handler to group
-    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, electricalEntity);
-    });
+  //   // Remove existing handlers to avoid duplicates
+  //   facilityGroup.off('click');
+  //   facilityGroup.off('dragstart');
+  //   facilityGroup.off('dragmove');
+  //   facilityGroup.off('dragend');
+  //   facilityGroup.off('contextmenu');
 
-    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, electricalEntity);
-    });
+  //   // Attach click handler to group
+  //   facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+  //     this.handleClick(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, electricalEntity);
-    });
+  //   facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragStart(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, electricalEntity);
-    });
+  //   facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragMove(e, electricalEntity);
+  //   });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleContextMenu(e, electricalEntity);
-    });
-  }
+  //   facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragEnd(e, electricalEntity);
+  //   });
+
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //     this.handleContextMenu(e, electricalEntity);
+  //   });
+  // }
 
   // ============================================================================
   // Abstract Methods Implementation
@@ -189,7 +189,7 @@ export class ElectricalHandler extends FacilityHandler {
 
     const electricalData = convertEntityToJson(electricalEntity);
     const roomEntity = this.getParentEntity(electricalEntity);
-    
+
     this.eventBus?.emit('electrical-context-menu', {
       electricalId: electricalEntity.identifier || electricalEntity.id,
       electricalData: electricalData,
@@ -218,7 +218,7 @@ export class ElectricalHandler extends FacilityHandler {
     const electricalEntity = facility as ElectricalEntity;
     const electricalData = convertEntityToJson(electricalEntity);
     const roomEntity = this.getParentEntity(electricalEntity);
-    
+
     this.eventBus?.emit('electrical-moved', {
       id: facilityId,
       x,
@@ -234,7 +234,7 @@ export class ElectricalHandler extends FacilityHandler {
     const electricalEntity = facility as ElectricalEntity;
     const electricalData = convertEntityToJson(electricalEntity);
     const roomEntity = this.getParentEntity(electricalEntity);
-    
+
     this.eventBus?.emit('electrical-resized', {
       id: facilityId,
       electrical: electricalData,

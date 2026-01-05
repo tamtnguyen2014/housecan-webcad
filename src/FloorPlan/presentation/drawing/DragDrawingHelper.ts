@@ -13,6 +13,7 @@ export interface DragConfig {
   minHeight?: number;
   eventName: string;
   createDataCallback: (points: { startPos: Point; endPos: Point }) => any;
+  forceSquarePreview?: boolean; // Nếu true, preview sẽ luôn là hình vuông (lấy max của width và height)
 }
 
 export class DragDrawingHelper extends BaseDrawingHelper {
@@ -109,26 +110,41 @@ export class DragDrawingHelper extends BaseDrawingHelper {
   }
 
   private updatePreviewRect(startPos: Point, currentPos: Point): void {
-    if (!this.previewRect) return;
+    if (!this.previewRect || !this.config) return;
 
     const width = currentPos.x - startPos.x;
     const height = currentPos.y - startPos.y;
 
-    this.previewRect.width(Math.abs(width));
-    this.previewRect.height(Math.abs(height));
+    let previewWidth = Math.abs(width);
+    let previewHeight = Math.abs(height);
 
-    // Adjust position to maintain top-left corner
-    if (width < 0) {
-      this.previewRect.x(currentPos.x);
+    // Nếu forceSquarePreview = true, lấy max của width và height để tạo hình vuông
+    if (this.config.forceSquarePreview) {
+      const size = Math.max(previewWidth, previewHeight);
+      previewWidth = size;
+      previewHeight = size;
+
+      // Với square preview, luôn bắt đầu từ startPos và mở rộng về phía mouse
+      // nhưng size luôn là max của |width| và |height|
+      this.previewRect.x(startPos.x + (width < 0 ? -size : 0));
+      this.previewRect.y(startPos.y + (height < 0 ? -size : 0));
     } else {
-      this.previewRect.x(startPos.x);
+      // Rectangle preview: giữ nguyên logic cũ
+      if (width < 0) {
+        this.previewRect.x(currentPos.x);
+      } else {
+        this.previewRect.x(startPos.x);
+      }
+
+      if (height < 0) {
+        this.previewRect.y(currentPos.y);
+      } else {
+        this.previewRect.y(startPos.y);
+      }
     }
 
-    if (height < 0) {
-      this.previewRect.y(currentPos.y);
-    } else {
-      this.previewRect.y(startPos.y);
-    }
+    this.previewRect.width(previewWidth);
+    this.previewRect.height(previewHeight);
 
     this.layer.batchDraw();
   }

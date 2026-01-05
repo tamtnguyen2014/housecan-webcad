@@ -131,14 +131,36 @@ export interface MetaData {
   updated_by: number | null;
   deleted_at: string | null;
   client_id: number;
-  project_room_id: number | null;
+  project_room_id: string | null;
   project_drawing2ds_id: number | null;
   type: string;
   category_spec_master_id: number | null;
   element_master_id: number | null;
   specs_id: number | null;
   room_specs_id: number | null;
+  spec_master_id: number | null;
   object_type: string | null;
   project: number;
   location: number;
 }
+
+export const DEFAULT_METADATA: MetaData = {
+  id: 0,
+  created_at: '',
+  updated_at: '',
+  created_by: null,
+  updated_by: null,
+  deleted_at: null,
+  client_id: 0,
+  project_room_id: null,
+  project_drawing2ds_id: null,
+  type: '',
+  category_spec_master_id: null,
+  element_master_id: null,
+  specs_id: null,
+  room_specs_id: null,
+  object_type: null,
+  spec_master_id: null,
+  project: 0,
+  location: 0,
+};

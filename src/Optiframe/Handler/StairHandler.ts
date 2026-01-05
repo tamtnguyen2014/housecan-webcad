@@ -69,7 +69,7 @@ export class StairHandler extends FacilityHandler {
     stairEntity.setEntityByItem(item as StairItem);
     stairEntity.setPosition(position);
     this.addEntity(stairEntity);
-    this.emitDataChangedEvent(stairEntity.id, stairEntity);
+    this.emitDataChangedEvent(stairEntity.id, stairEntity, true);
     return stairEntity;
   }
 
@@ -99,14 +99,14 @@ export class StairHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -129,43 +129,43 @@ export class StairHandler extends FacilityHandler {
   /**
    * Override setupFacilityEventHandlers để truyền StairEntity cụ thể
    */
-  protected setupFacilityEventHandlers(
-    facilityGroup: Konva.Group,
-    facility: FacilityEntity
-  ): void {
-    const stairEntity = facility as StairEntity;
-    
-    // Remove existing handlers to avoid duplicates
-    facilityGroup.off('click');
-    facilityGroup.off('dragstart');
-    facilityGroup.off('dragmove');
-    facilityGroup.off('dragend');
-    facilityGroup.off('contextmenu');
+  // protected setupFacilityEventHandlers(
+  //   facilityGroup: Konva.Group,
+  //   facility: FacilityEntity
+  // ): void {
+  //   const stairEntity = facility as StairEntity;
 
-    // Attach click handler to group
-    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, stairEntity);
-    });
+  //   // Remove existing handlers to avoid duplicates
+  //   facilityGroup.off('click');
+  //   facilityGroup.off('dragstart');
+  //   facilityGroup.off('dragmove');
+  //   facilityGroup.off('dragend');
+  //   facilityGroup.off('contextmenu');
 
-    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, stairEntity);
-    });
+  //   // Attach click handler to group
+  //   facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+  //     this.handleClick(e, stairEntity);
+  //   });
 
-    // Override dragmove
-    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, stairEntity);
-      
-    });
+  //   facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragStart(e, stairEntity);
+  //   });
 
-    // Override dragend
-    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, stairEntity);
-    });
+  //   // Override dragmove
+  //   facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragMove(e, stairEntity);
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleContextMenu(e, stairEntity);
-    });
-  }
+  //   });
+
+  //   // Override dragend
+  //   facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragEnd(e, stairEntity);
+  //   });
+
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //     this.handleContextMenu(e, stairEntity);
+  //   });
+  // }
 
   // ============================================================================
   // Override Transformer Methods
@@ -185,7 +185,7 @@ export class StairHandler extends FacilityHandler {
       targetNodeType: targetNode.className,
       targetNodeName: targetNode.name(),
     });
-    
+
     // Gọi parent để tạo transformer với config mặc định
     super.createTransformer(targetNode, facilityGroup, facility);
   }
@@ -216,7 +216,7 @@ export class StairHandler extends FacilityHandler {
 
     const stairData = convertEntityToJson(stairEntity);
     const roomEntity = this.getParentEntity(stairEntity);
-    
+
     this.eventBus?.emit('stair-context-menu', {
       stairId: stairEntity.identifier || stairEntity.id,
       stairData: stairData,
@@ -250,7 +250,7 @@ export class StairHandler extends FacilityHandler {
   ): void {
     const stairEntity = facility as StairEntity;
     const roomEntity = this.getParentEntity(stairEntity);
-    
+
     this.eventBus?.emit('stair-moved', {
       id: facilityId,
       x,
@@ -268,7 +268,7 @@ export class StairHandler extends FacilityHandler {
   protected emitResizedEvent(facilityId: string, facility: FacilityEntity): void {
     const stairEntity = facility as StairEntity;
     const roomEntity = this.getParentEntity(stairEntity);
-    
+
     this.eventBus?.emit('stair-resized', {
       id: facilityId,
       stair: convertEntityToJson(stairEntity),

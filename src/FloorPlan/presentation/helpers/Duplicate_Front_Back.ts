@@ -541,7 +541,7 @@ export function duplicateFittingFromFurniture(
 
   // Nếu có doorGroup từ Konva, lấy width/height thực tế từ Konva
   if (doorGroup) {
-    const rect = doorGroup.findOne('.opening-rect') as Konva.Rect;
+    const rect = doorGroup.findOne('.main_rect') as Konva.Rect;
     if (rect) {
       currentWidth = rect.width();
       currentHeight = rect.height();

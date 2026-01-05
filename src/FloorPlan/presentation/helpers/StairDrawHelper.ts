@@ -234,15 +234,15 @@ export class StairDrawHelper {
       width: this.stairType.width,
       height: this.stairType.height,
     };
-    
+
     console.log('[StairDrawHelper] [EMIT] stair-created event:', {
       stairId: stairData?.identifier || stairData?.id,
       stairName: stairData?.name,
       width: payload.width,
       height: payload.height,
-      stairData: stairData
+      stairData: stairData,
     });
-    
+
     this.eventBus.emit('stair-created', payload);
   }
 

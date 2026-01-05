@@ -289,7 +289,7 @@ export class RotationHelper {
     let arc: Konva.Arc | null = null;
 
     if (furniture.type === 'door') {
-      rect = furnitureGroup.findOne('.opening-rect') as Konva.Rect;
+      rect = furnitureGroup.findOne('.main_rect') as Konva.Rect;
       arc = furnitureGroup.findOne('.opening-arc') as Konva.Arc;
 
       if (!arc) {

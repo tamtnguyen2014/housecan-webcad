@@ -38,3 +38,23 @@ export const ROOM_ID_MAP: Record<number, RoomNameInfo> = {
   10021: { name_en: "Doma Earthen Floor", name_ja: "土間", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
 };
 
+export const updateRoomIdMapFromMenu = (menuItems: any[]) => {
+  if (!Array.isArray(menuItems)) {
+    console.warn('[updateRoomIdMapFromMenu] Invalid menu items');
+    return;
+  }
+
+  menuItems.forEach(item => {
+    if (item.id) {
+      ROOM_ID_MAP[item.id] = {
+        name_en: item.name_en,
+        name_ja: item.name_ja,
+        wall_color: item.wall_color,
+        background_color: item.background_color
+      };
+    }
+  });
+  console.log('[RoomIdMap] Updated dynamic room colors from menu JSON', Object.keys(ROOM_ID_MAP).length);
+}
+
+

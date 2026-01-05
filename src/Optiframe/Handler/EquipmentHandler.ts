@@ -71,10 +71,10 @@ export class EquipmentHandler extends FacilityHandler {
     equipmentEntity.setEntityByItem(item as EquipmentItem);
     equipmentEntity.setPosition(position);
     this.addEntity(equipmentEntity);
-    this.emitDataChangedEvent(equipmentEntity.id, equipmentEntity);
+    this.emitDataChangedEvent(equipmentEntity.id, equipmentEntity, true);
     return equipmentEntity;
   }
-  
+
   createFromItem(item: EquipmentItem): EquipmentEntity {
     const equipmentEntity = new EquipmentEntity();
     equipmentEntity.setEntityByItem(item as EquipmentItem);
@@ -101,14 +101,14 @@ export class EquipmentHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -131,40 +131,40 @@ export class EquipmentHandler extends FacilityHandler {
   /**
    * Override setupFacilityEventHandlers để truyền EquipmentEntity cụ thể
    */
-  protected setupFacilityEventHandlers(
-    facilityGroup: Konva.Group,
-    facility: FacilityEntity
-  ): void {
-    const equipmentEntity = facility as EquipmentEntity;
-    
-    // Remove existing handlers to avoid duplicates
-    facilityGroup.off('click');
-    facilityGroup.off('dragstart');
-    facilityGroup.off('dragmove');
-    facilityGroup.off('dragend');
-    facilityGroup.off('contextmenu');
+  // protected setupFacilityEventHandlers(
+  //   facilityGroup: Konva.Group,
+  //   facility: FacilityEntity
+  // ): void {
+  //   const equipmentEntity = facility as EquipmentEntity;
 
-    // Attach click handler to group
-    facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
-      this.handleClick(e, equipmentEntity);
-    });
+  //   // Remove existing handlers to avoid duplicates
+  //   facilityGroup.off('click');
+  //   facilityGroup.off('dragstart');
+  //   facilityGroup.off('dragmove');
+  //   facilityGroup.off('dragend');
+  //   facilityGroup.off('contextmenu');
 
-    facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragStart(e, equipmentEntity);
-    });
+  //   // Attach click handler to group
+  //   facilityGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
+  //     this.handleClick(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragMove(e, equipmentEntity);
-    });
+  //   facilityGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragStart(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.handleDragEnd(e, equipmentEntity);
-    });
+  //   facilityGroup.on('dragmove', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragMove(e, equipmentEntity);
+  //   });
 
-    facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
-      this.handleContextMenu(e, equipmentEntity);
-    });
-  }
+  //   facilityGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
+  //     this.handleDragEnd(e, equipmentEntity);
+  //   });
+
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //     this.handleContextMenu(e, equipmentEntity);
+  //   });
+  // }
 
   // ============================================================================
   // Abstract Methods Implementation
@@ -192,7 +192,7 @@ export class EquipmentHandler extends FacilityHandler {
 
     const equipmentData = convertEntityToJson(equipmentEntity);
     const roomEntity = this.getParentEntity(equipmentEntity);
-    
+
     this.eventBus?.emit('equipment-context-menu', {
       equipmentId: equipmentEntity.identifier || equipmentEntity.id,
       equipmentData: equipmentData,
@@ -227,7 +227,7 @@ export class EquipmentHandler extends FacilityHandler {
     const equipmentEntity = facility as EquipmentEntity;
     const equipmentData = convertEntityToJson(equipmentEntity);
     const roomEntity = this.getParentEntity(equipmentEntity);
-    
+
     this.eventBus?.emit('equipment-moved', {
       id: facilityId,
       x,
@@ -246,7 +246,7 @@ export class EquipmentHandler extends FacilityHandler {
     const equipmentEntity = facility as EquipmentEntity;
     const equipmentData = convertEntityToJson(equipmentEntity);
     const roomEntity = this.getParentEntity(equipmentEntity);
-    
+
     this.eventBus?.emit('equipment-resized', {
       id: facilityId,
       equipment: equipmentData,

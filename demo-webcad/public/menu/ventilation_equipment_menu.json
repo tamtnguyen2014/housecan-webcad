@@ -5,55 +5,43 @@
     "items": [
         {
             "id": 10134,
-            "category": "ventilation_equipment",
             "key": "10134_ventilation_equipment",
+            "category": "ventilation_equipment",
             "name_en": "Wall Exhaust Fan φ100",
             "name_ja": "壁排気ファンφ100",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg",
-            "width": 100,
-            "height": 100,
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "file_url": "/Icon/ALL_ICON/10134.svg",
+            "width": 50,
+            "height": 38
         },
         {
             "id": 10135,
-            "category": "ventilation_equipment",
             "key": "10135_ventilation_equipment",
+            "category": "ventilation_equipment",
             "name_en": "Range Hood Exhaust φ150",
             "name_ja": "レンジフード排気φ150",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg",
-            "width": 100,
-            "height": 100,
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "file_url": "/Icon/ALL_ICON/10135.svg",
+            "width": 50,
+            "height": 38
         },
         {
             "id": 10136,
-            "category": "ventilation_equipment",
             "key": "10136_ventilation_equipment",
+            "category": "ventilation_equipment",
             "name_en": "Ceiling Exhaust Fan",
             "name_ja": "天井排気ファン",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg",
-            "width": 100,
-            "height": 100,
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "file_url": "/Icon/ALL_ICON/10136.svg",
+            "width": 50,
+            "height": 50
         },
         {
             "id": 10137,
-            "category": "ventilation_equipment",
             "key": "10137_ventilation_equipment",
+            "category": "ventilation_equipment",
             "name_en": "Heat Exchanger",
             "name_ja": "全熱交換器",
-            "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg",
-            "width": 100,
-            "height": 100,
-            "attributes": {
-                "example_key": "example_value"
-            }
+            "file_url": "/Icon/ALL_ICON/10137.svg",
+            "width": 50,
+            "height": 25
         }
     ]
 }

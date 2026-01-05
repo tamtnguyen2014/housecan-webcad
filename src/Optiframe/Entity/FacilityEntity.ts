@@ -18,7 +18,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
   transform: THREE.Matrix4 = new THREE.Matrix4();
   rotation: number | null = null;
   parentIdentifier: string = '';
-  project_room_id: number | null = null;
+  project_room_id: string | null = null;
   parent: IEntity | null = null;
   width: number = 0;
   height: number = 0;
@@ -50,17 +50,16 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
    * - Nếu group đã tồn tại và đã được add vào parent, reuse và update position
    * - Nếu chưa có, tạo group mới sử dụng createGroup từ DrawingHelper
    */
-  createGroup(scale: number): void {
+  createGroup(scale: number, callback?: () => void): void {
     const width = this.width || 200;
     const height = this.height || 300;
-
     // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse group
     // Không cần update position vì position đã được update khi drag (trong dragend handler)
     // Nếu position thay đổi từ bên ngoài, sẽ tạo group mới
     if (this.group && this.group.getParent()) {
       return;
     }
-    
+
     const group = createGroup({
       id: this.id,
       category: this.category,
@@ -74,7 +73,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
       listening: true,
       draggable: true,
       rotate: this.rotation || 0,
-    });
+    }, callback);
 
     this.group = group;
   }
@@ -83,8 +82,8 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
    * Render facility entity và trả về Konva.Group
    * - Gọi createGroup() để tạo hoặc reuse group
    */
-  render(scale: number): Konva.Group | null {
-    this.createGroup(scale);
+  render(scale: number, callback?: () => void): Konva.Group | null {
+    this.createGroup(scale, callback);
     return this.group;
   }
 
@@ -116,7 +115,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     const x = targetGroup.x();
     const y = targetGroup.y();
     const rotation = targetGroup.rotation();
-    
+
 
     // Update center position
     this.center = { x, y };
