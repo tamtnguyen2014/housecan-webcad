@@ -2813,7 +2813,8 @@ const Page2D = () => {
                 roofId: currentDrawnRoofId,
                 polygon: currentRoofPolygon,
                 overhang: newOverhang,
-                style: 'updated' // Indicate this is an update
+                style: currentRoofStyleRef.current || 'hip',
+                shedDirection: currentShedDirectionRef.current
               });
             } else {
               console.warn('[ROOF] Cannot update boundaries - missing roofId or polygon');
