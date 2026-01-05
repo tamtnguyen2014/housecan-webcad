@@ -25,6 +25,7 @@ export interface AnnotationData {
   parentIdentifier?: string | null;
   story?: number;
   attributes?: any;
+  isScanData?: boolean;
 }
 export interface NewFormatItem {
   id: number;

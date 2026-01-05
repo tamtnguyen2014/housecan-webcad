@@ -99,18 +99,18 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         });
         return undefined;
     }
-
+    
     switch (entity.category) {
         case Category.ROOM: {
             const object = entity as RoomEntity;
-
+            
             // 1. REVERT TRANSFORM for Rooms
             // Logic: The loaded transform includes a Global Rotation AND a mirror transformation.
             // Step 1: Revert mirror (makeScale(-1, 1, 1))
             // Step 2: Revert rotation
             // 1. REVERT TRANSFORM for Rooms
             let transformArray: number[];
-            if (object.attributes.type === 'scan') {
+            if (object.isScanData) {
                 // Logic: The loaded transform includes a Global Rotation AND a mirror transformation.
                 // Step 1: Revert mirror (makeScale(-1, 1, 1))
                 // Step 2: Revert rotation
@@ -143,6 +143,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes.curve && { curve: object.attributes.curve }),
                 ...(object.attributes.dimensions && { dimensions: object.attributes.dimensions }),
+                isScanData: object.isScanData 
             };
 
             const newFormatItem: NewFormatItem = {
@@ -206,6 +207,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 identifier: object.identifier,
                 parentIdentifier: object.parentIdentifier || null,
                 dimensions: [object.length, object.thickness, object.height],
+                isScanData: object.isScanData
             };
 
             return {
@@ -280,9 +282,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
             
             let transformArray: number[] = transformToRevert.toArray();
-            if (!(entity as BaseEntity).isScanData){
-                object.attributes.type = 'existing'
-            }else{
+            if ((entity as BaseEntity).isScanData){
                 transformArray = transformToRevert
                 ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
@@ -307,6 +307,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes?.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes?.curve && { curve: object.attributes.curve }),
                 ...(object.attributes?.sections && { sections: object.attributes.sections }),
+                isScanData: object.isScanData
             };
 
             const result: NewFormatItem = {
@@ -367,6 +368,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes.curve && { curve: object.attributes.curve }),
                 ...(object.attributes.sections && { sections: object.attributes.sections }),
+                isScanData: object.isScanData
             };
 
             const result: NewFormatItem = {
@@ -519,6 +521,7 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
         category: {
             shape: shapeAttributes
         } as any,
+        isScanData: false,
     };
 
     // 5. Build NewFormatItem
