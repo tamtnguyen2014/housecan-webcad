@@ -56,7 +56,10 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.stage.off('mousedown', this.handleMouseDown);
     this.stage.off('mousemove', this.handleMouseMove);
     this.stage.off('contextmenu', this.handleContextMenu);
-    this.stage.content.removeEventListener('contextmenu', this.preventDefaultMenu);
+    this.stage.content.removeEventListener(
+      'contextmenu',
+      this.preventDefaultMenu
+    );
   }
 
   // Helper to prevent system context menu
@@ -80,7 +83,11 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
   // Calculate snap position to align with start point (p0)
   // Ensures perpendicular or collinear closing relative to first segment (p0-p1)
-  private getClosingGuideSnap(currentPos: Point, p0: Point, p1: Point): Point | null {
+  private getClosingGuideSnap(
+    currentPos: Point,
+    p0: Point,
+    p1: Point
+  ): Point | null {
     const dx = currentPos.x - p0.x;
     const dy = currentPos.y - p0.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -95,7 +102,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     const angleCurrent = Math.atan2(dy, dx); // radians
 
     // Difference in angles
-    let angleDiff = (angleCurrent - angle1) * 180 / Math.PI;
+    let angleDiff = ((angleCurrent - angle1) * 180) / Math.PI;
     // Normalize to -180 to 180
     while (angleDiff > 180) angleDiff -= 360;
     while (angleDiff < -180) angleDiff += 360;
@@ -105,8 +112,8 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     // Check 0 or 180 (Collinear)
     const isCollinear =
-      (Math.abs(angleDiff) <= TOLERANCE) ||
-      (Math.abs(Math.abs(angleDiff) - 180) <= TOLERANCE);
+      Math.abs(angleDiff) <= TOLERANCE ||
+      Math.abs(Math.abs(angleDiff) - 180) <= TOLERANCE;
 
     // Check 90 or -90 (Perpendicular)
     const isPerpendicular = Math.abs(Math.abs(angleDiff) - 90) <= TOLERANCE;
@@ -116,17 +123,20 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       // Which ideal line? The one defined by p0 and the target angle.
 
       // Let's project currentPos onto the lines defined by p0 and standard orthogonal axes relative to v1.
-      // But simplifying: 
-      // If we are close to perpendicular/collinear alignment relative to p0-p1, 
+      // But simplifying:
+      // If we are close to perpendicular/collinear alignment relative to p0-p1,
       // we snap to the line passing through p0 with that alignment.
 
       // Calculate projected point:
       // We want to snap 'currentPos' to a line passing through p0 with specific angle.
       // Which angle?
       let targetAngle = angle1; // default collinear 0
-      if (Math.abs(Math.abs(angleDiff) - 180) <= TOLERANCE) targetAngle = angle1 + Math.PI;
-      else if (Math.abs(angleDiff - 90) <= TOLERANCE) targetAngle = angle1 + Math.PI / 2;
-      else if (Math.abs(angleDiff + 90) <= TOLERANCE) targetAngle = angle1 - Math.PI / 2;
+      if (Math.abs(Math.abs(angleDiff) - 180) <= TOLERANCE)
+        targetAngle = angle1 + Math.PI;
+      else if (Math.abs(angleDiff - 90) <= TOLERANCE)
+        targetAngle = angle1 + Math.PI / 2;
+      else if (Math.abs(angleDiff + 90) <= TOLERANCE)
+        targetAngle = angle1 - Math.PI / 2;
 
       // Now we have targetAngle. Snap currentPos to the line (p0, targetAngle)
       // Line equation: P = p0 + t * (cos(targetAngle), sin(targetAngle))
@@ -141,7 +151,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
       return {
         x: p0.x + t * vx,
-        y: p0.y + t * vy
+        y: p0.y + t * vy,
       };
     }
 
@@ -164,7 +174,11 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
       // Also apply guide snap logic on click to ensure what you see is what you get
       if (this.points.length >= 2) {
-        const guideSnap = this.getClosingGuideSnap(pos, this.points[0], this.points[1]);
+        const guideSnap = this.getClosingGuideSnap(
+          pos,
+          this.points[0],
+          this.points[1]
+        );
         if (guideSnap) {
           pos = guideSnap;
         }
@@ -189,7 +203,11 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     // 2. Check Guide Snap (relative to p0)
     // Prioritize this if valid, as it helps closing the polygon correctly
     if (this.config?.isOrtho && this.points.length >= 2) {
-      const guideSnap = this.getClosingGuideSnap(pos, this.points[0], this.points[1]);
+      const guideSnap = this.getClosingGuideSnap(
+        pos,
+        this.points[0],
+        this.points[1]
+      );
       if (guideSnap) {
         // If guide snap is found, use it.
         // Note: Guide snap makes the vector (pn-p0) valid.
@@ -338,14 +356,21 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       const isCollinear = Math.abs(crossProd) < EPSILON;
 
       console.log('[PointDrawingHelper] Check closing geometry:', {
-        p0, p1, pn,
-        v1: A, v2: B,
-        dotProd, crossProd,
-        isPerpendicular, isCollinear
+        p0,
+        p1,
+        pn,
+        v1: A,
+        v2: B,
+        dotProd,
+        crossProd,
+        isPerpendicular,
+        isCollinear,
       });
 
       if (!isPerpendicular && !isCollinear) {
-        console.warn('[PointDrawingHelper] Cannot complete: Closing segment must be 90 or 180 degrees to the first segment.');
+        console.warn(
+          '[PointDrawingHelper] Cannot complete: Closing segment must be 90 or 180 degrees to the first segment.'
+        );
         // Optional: Provide visual feedback (e.g. flash cursor red)
         return;
       }
@@ -421,7 +446,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   }
 
   private clearCustomCursor(): void {
-    this.cursorShapes.forEach(shape => shape.destroy());
+    this.cursorShapes.forEach((shape) => shape.destroy());
     this.cursorShapes = [];
   }
 }

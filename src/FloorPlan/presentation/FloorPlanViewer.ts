@@ -1097,7 +1097,9 @@ export class FloorPlanViewer {
       this.dragHelper.enable(createDragRoomConfig(roomItem));
     } else if (mode === DrawMode.POINT) {
       this.dragHelper?.disable();
-      this.pointHelper.enable(createPointRoomConfig(roomItem, options?.isOrtho));
+      this.pointHelper.enable(
+        createPointRoomConfig(roomItem, options?.isOrtho)
+      );
     }
 
     this.currentRoomDrawMode = mode;
@@ -1717,7 +1719,7 @@ export class FloorPlanViewer {
         this.eventBus.emit('entity-selected', {
           id: result.roomEntity.identifier,
           type: 'room', // System treats it as room currently
-          category: Category.ROOM
+          category: Category.ROOM,
         });
       }
     } else {
@@ -3080,24 +3082,37 @@ export class FloorPlanViewer {
 
     if (isHipGable) {
       // 4. Calculate RIDGE LINE from ORIGINAL polygon (blue boundary)
-      console.log('[ROOF] Step 1: Calculating RIDGE LINE from original polygon (hip-gable style)');
+      console.log(
+        '[ROOF] Step 1: Calculating RIDGE LINE from original polygon (hip-gable style)'
+      );
       ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(payload.polygon);
 
       if (ridgeLine) {
-        console.log(`[ROOF] Ridge line calculated: length=${ridgeLine.length.toFixed(2)} from (${ridgeLine.start.x.toFixed(2)}, ${ridgeLine.start.y.toFixed(2)}) to (${ridgeLine.end.x.toFixed(2)}, ${ridgeLine.end.y.toFixed(2)})`);
+        console.log(
+          `[ROOF] Ridge line calculated: length=${ridgeLine.length.toFixed(2)} from (${ridgeLine.start.x.toFixed(2)}, ${ridgeLine.start.y.toFixed(2)}) to (${ridgeLine.end.x.toFixed(2)}, ${ridgeLine.end.y.toFixed(2)})`
+        );
       } else {
-        console.warn('[ROOF] Could not calculate ridge line (polygon not rectangular?)');
+        console.warn(
+          '[ROOF] Could not calculate ridge line (polygon not rectangular?)'
+        );
       }
 
       // 5. Calculate HIP LINES from corners of OFFSET polygon (red boundary)
       // Hip lines stop at RIDGE or at other HIP lines
-      console.log('[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary, hip-gable style)');
+      console.log(
+        '[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary, hip-gable style)'
+      );
       hipLines = ridgeLine
-        ? this.hipLineController.calculateHipLinesWithRidge(offsetPoly, ridgeLine)
+        ? this.hipLineController.calculateHipLinesWithRidge(
+            offsetPoly,
+            ridgeLine
+          )
         : this.hipLineController.calculateHipLines(offsetPoly);
       console.log('[ROOF] Hip lines calculated:', hipLines.length, 'lines');
     } else {
-      console.log(`[ROOF] Skipping hip/ridge calculations - roof style is "${payload.style}", not "hip-gable"`);
+      console.log(
+        `[ROOF] Skipping hip/ridge calculations - roof style is "${payload.style}", not "hip-gable"`
+      );
     }
 
     // ===== Z-INDEX ORDER (bottom to top) =====
@@ -3107,7 +3122,12 @@ export class FloorPlanViewer {
     // 3. Draw RIDGE LINE (if exists and style is hip-gable) - green solid line
     if (isHipGable && ridgeLine) {
       const ridgeLineShape = new Konva.Line({
-        points: [ridgeLine.start.x, ridgeLine.start.y, ridgeLine.end.x, ridgeLine.end.y],
+        points: [
+          ridgeLine.start.x,
+          ridgeLine.start.y,
+          ridgeLine.end.x,
+          ridgeLine.end.y,
+        ],
         stroke: '#00C853', // Green color for ridge
         strokeWidth: 4 / this.scale,
         listening: true,
@@ -3121,9 +3141,17 @@ export class FloorPlanViewer {
     // 4. Draw HIP LINES (only for hip-gable style) - orange dashed lines
     if (isHipGable && hipLines.length > 0) {
       hipLines.forEach((hipLine, index) => {
-        const length = this.hipLineController.distance(hipLine.start, hipLine.end);
+        const length = this.hipLineController.distance(
+          hipLine.start,
+          hipLine.end
+        );
         const hipLineShape = new Konva.Line({
-          points: [hipLine.start.x, hipLine.start.y, hipLine.end.x, hipLine.end.y],
+          points: [
+            hipLine.start.x,
+            hipLine.start.y,
+            hipLine.end.x,
+            hipLine.end.y,
+          ],
           stroke: '#FF6B00', // Orange color for hip lines
           strokeWidth: 3 / this.scale,
           dash: [10 / this.scale, 5 / this.scale], // Dashed line
@@ -3132,17 +3160,23 @@ export class FloorPlanViewer {
           name: `hip-line-${index}`,
         });
         roofBoundaryGroup.add(hipLineShape);
-        console.log(`[ROOF] Hip line ${index} drawn from (${hipLine.start.x.toFixed(2)}, ${hipLine.start.y.toFixed(2)}) to (${hipLine.end.x.toFixed(2)}, ${hipLine.end.y.toFixed(2)}), length: ${length.toFixed(2)}`);
+        console.log(
+          `[ROOF] Hip line ${index} drawn from (${hipLine.start.x.toFixed(2)}, ${hipLine.start.y.toFixed(2)}) to (${hipLine.end.x.toFixed(2)}, ${hipLine.end.y.toFixed(2)}), length: ${length.toFixed(2)}`
+        );
       });
     }
 
     // 5. Draw directional arrow for SHED ROOF
     if (payload.style === 'shed' && payload.shedDirection) {
-      console.log('[ROOF] Drawing shed roof direction arrow:', payload.shedDirection);
+      console.log(
+        '[ROOF] Drawing shed roof direction arrow:',
+        payload.shedDirection
+      );
 
       // Calculate the center of the polygon
-      let centerX = 0, centerY = 0;
-      payload.polygon.forEach(p => {
+      let centerX = 0,
+        centerY = 0;
+      payload.polygon.forEach((p) => {
         centerX += p.x;
         centerY += p.y;
       });
@@ -3159,25 +3193,33 @@ export class FloorPlanViewer {
 
       if (payload.shedDirection === 'down') {
         // Find top edge (smallest Y values)
-        let topEdgePoints = [...payload.polygon].sort((a, b) => a.y - b.y).slice(0, 2);
+        let topEdgePoints = [...payload.polygon]
+          .sort((a, b) => a.y - b.y)
+          .slice(0, 2);
         arrowX = (topEdgePoints[0].x + topEdgePoints[1].x) / 2;
         arrowY = (topEdgePoints[0].y + topEdgePoints[1].y) / 2;
         rotation = 90; // Arrow points down
       } else if (payload.shedDirection === 'up') {
         // Find bottom edge (largest Y values)
-        let bottomEdgePoints = [...payload.polygon].sort((a, b) => b.y - a.y).slice(0, 2);
+        let bottomEdgePoints = [...payload.polygon]
+          .sort((a, b) => b.y - a.y)
+          .slice(0, 2);
         arrowX = (bottomEdgePoints[0].x + bottomEdgePoints[1].x) / 2;
         arrowY = (bottomEdgePoints[0].y + bottomEdgePoints[1].y) / 2;
         rotation = -90; // Arrow points up
       } else if (payload.shedDirection === 'right') {
         // Find left edge (smallest X values)
-        let leftEdgePoints = [...payload.polygon].sort((a, b) => a.x - b.x).slice(0, 2);
+        let leftEdgePoints = [...payload.polygon]
+          .sort((a, b) => a.x - b.x)
+          .slice(0, 2);
         arrowX = (leftEdgePoints[0].x + leftEdgePoints[1].x) / 2;
         arrowY = (leftEdgePoints[0].y + leftEdgePoints[1].y) / 2;
         rotation = 0; // Arrow points right
       } else if (payload.shedDirection === 'left') {
         // Find right edge (largest X values)
-        let rightEdgePoints = [...payload.polygon].sort((a, b) => b.x - a.x).slice(0, 2);
+        let rightEdgePoints = [...payload.polygon]
+          .sort((a, b) => b.x - a.x)
+          .slice(0, 2);
         arrowX = (rightEdgePoints[0].x + rightEdgePoints[1].x) / 2;
         arrowY = (rightEdgePoints[0].y + rightEdgePoints[1].y) / 2;
         rotation = 180; // Arrow points left
@@ -3199,7 +3241,9 @@ export class FloorPlanViewer {
       });
 
       roofBoundaryGroup.add(arrow);
-      console.log(`[ROOF] Shed roof arrow drawn at (${arrowX.toFixed(2)}, ${arrowY.toFixed(2)}) with rotation ${rotation}°`);
+      console.log(
+        `[ROOF] Shed roof arrow drawn at (${arrowX.toFixed(2)}, ${arrowY.toFixed(2)}) with rotation ${rotation}°`
+      );
     }
 
     roofBoundaryGroup.add(redLine); // 6. Red boundary on top
@@ -3210,8 +3254,14 @@ export class FloorPlanViewer {
     // Redraw layer
     this.mainLayer.batchDraw();
 
-    console.log('[ROOF] Boundary shape drawn successfully - Filled area with Blue (inner) and Red (outer +', payload.overhang, 'mm) boundaries');
-    console.log('[ROOF] If you cannot see the red line, try increasing overhang to 2000mm for testing');
+    console.log(
+      '[ROOF] Boundary shape drawn successfully - Filled area with Blue (inner) and Red (outer +',
+      payload.overhang,
+      'mm) boundaries'
+    );
+    console.log(
+      '[ROOF] If you cannot see the red line, try increasing overhang to 2000mm for testing'
+    );
 
     // Emit event with roof boundary data for 3D transfer
     this.eventBus.emit('roof-boundaries-drawn', {
@@ -3222,7 +3272,7 @@ export class FloorPlanViewer {
       style: payload.style,
       shedDirection: payload.shedDirection,
       ridgeLine: ridgeLine,
-      hipLines: hipLines
+      hipLines: hipLines,
     });
   };
 
