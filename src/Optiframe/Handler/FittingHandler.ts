@@ -48,7 +48,9 @@ export class FittingHandler extends FacilityHandler {
   }
 
   render(entity: FittingEntity): void {
-    super.render(entity);
+    super.render(entity, () => {
+      this.applySnapToWallForGroup(entity.group ?? new Konva.Group(), entity.parentIdentifier || null, false);
+    });
     // const fittingGroup = entity.group;
     // if (fittingGroup) {
     //   this.applySnapToWallForGroup(fittingGroup, entity.parentIdentifier || null, false);
@@ -932,6 +934,6 @@ export class FittingHandler extends FacilityHandler {
   renderAll(entities?: (FittingEntity | WindowEntity)[]): void {
     super.renderAll(entities);
     // Apply snap to all fitting entities after rendering
-    this.applySnapToAll();
+    // this.applySnapToAll();
   }
 }

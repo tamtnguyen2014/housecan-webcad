@@ -62,9 +62,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   /**
    * Override render để attach event handlers cho facility entity
    */
-  render(entity: FacilityEntity): void {
+  render(entity: FacilityEntity, callback?: () => void): void {
     // Gọi parent render để thực hiện render cơ bản
-    super.render(entity);
+    super.render(entity, callback);
 
     // Attach event handlers cho facility group sau khi đã được add vào konvaGroup
     // Sử dụng setTimeout để đảm bảo group đã được add vào konvaGroup
@@ -196,6 +196,11 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (e.evt.button !== 0) {
       return;
     }
+
+    if (!this.selectionEnabled) {
+      return;
+    }
+
     e.cancelBubble = true;
 
     const { identifier } = facility;
@@ -231,6 +236,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facility: FacilityEntity
   ): void {
     e.cancelBubble = true;
+
+    if (!this.selectionEnabled) {
+      return;
+    }
 
     const { identifier } = facility;
     const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
@@ -303,6 +312,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     facility: FacilityEntity
   ): void {
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
     const facilityGroup = e.target as Konva.Group;
     facilityGroup.setAttr('startPos', { x: facilityGroup.x(), y: facilityGroup.y() });
   }
@@ -566,7 +579,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     if (targetNode instanceof Konva.Rect || targetNode instanceof Konva.Image) {
       const newWidth = targetNode.width() * targetNode.scaleX();
       const newHeight = targetNode.height() * targetNode.scaleY();
-      
+
       console.log('[FACILITY TRANSFORM] New dimensions:', {
         facilityId: facilityId,
         facilityIdentifier: facilityIdentifier,
@@ -598,7 +611,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         targetNode.height(newHeight);
       }
     }
-    
+
     //Use facilityInData (which has updated dimensions)
     this.emitDataChangedEvent(facilityId, facilityInData);
     // Emit resized event

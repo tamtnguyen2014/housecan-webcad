@@ -247,8 +247,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             let transformToRevert = object.transform;
-            const x = transformToRevert.elements[12]
-            const y = transformToRevert.elements[14]
+            
             // Kiểm tra nếu position khác gốc tọa độ và transform x, y đang là 0,0
             if (object.transform && object.center) {
                 const transformArray = object.transform.toArray();
@@ -273,20 +272,20 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
                     transformToRevert = newTransform;
                 }
-                transformToRevert.elements[0] = 1
-                transformToRevert.elements[2] = 0
-                transformToRevert.elements[8] = 0
-                transformToRevert.elements[10] = 1
+                // transformToRevert.elements[0] = 1
+                // transformToRevert.elements[2] = 0
+                // transformToRevert.elements[8] = 0
+                // transformToRevert.elements[10] = 1
             }
 
-            let transformArray = transformToRevert
+            
+            let transformArray: number[] = transformToRevert.toArray();
+            if (!(entity as BaseEntity).isScanData){
+                object.attributes.type = 'existing'
+            }else{
+                transformArray = transformToRevert
                 ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
                 : new THREE.Matrix4().toArray();
-
-            if (!(entity as BaseEntity).isScanData){
-                transformArray[12] = x
-                transformArray[14] = y
-                object.attributes.type = 'existing'
             }
 
             // Handle dimensions: Use unified format [w, h, 0] for all types

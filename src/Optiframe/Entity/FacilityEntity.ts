@@ -50,10 +50,9 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
    * - Nếu group đã tồn tại và đã được add vào parent, reuse và update position
    * - Nếu chưa có, tạo group mới sử dụng createGroup từ DrawingHelper
    */
-  createGroup(scale: number): void {
+  createGroup(scale: number, callback?: () => void): void {
     const width = this.width || 200;
     const height = this.height || 300;
-
     // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse group
     // Không cần update position vì position đã được update khi drag (trong dragend handler)
     // Nếu position thay đổi từ bên ngoài, sẽ tạo group mới
@@ -74,7 +73,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
       listening: true,
       draggable: true,
       rotate: this.rotation || 0,
-    });
+    }, callback);
 
     this.group = group;
   }
@@ -83,8 +82,8 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
    * Render facility entity và trả về Konva.Group
    * - Gọi createGroup() để tạo hoặc reuse group
    */
-  render(scale: number): Konva.Group | null {
-    this.createGroup(scale);
+  render(scale: number, callback?: () => void): Konva.Group | null {
+    this.createGroup(scale, callback);
     return this.group;
   }
 

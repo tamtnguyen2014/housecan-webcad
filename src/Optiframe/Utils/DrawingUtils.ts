@@ -210,7 +210,8 @@ export function loadAndParseSVG(
   options: {
     id: string;
     category: Category;
-  }
+  },
+  callback?: () => void
 ): void {
   if (!svgUrl || !svgUrl.endsWith('.svg')) {
     return;
@@ -306,6 +307,11 @@ export function loadAndParseSVG(
               );
             });
         }
+      }
+    })
+    .then(() => {
+      if (callback) {
+        callback();
       }
     })
     .catch((err) => {

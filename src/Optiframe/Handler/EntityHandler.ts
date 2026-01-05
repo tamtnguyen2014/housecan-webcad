@@ -17,6 +17,11 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     new EntityCollection<TEntity>();
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
+  protected selectionEnabled: boolean = true;
+
+  public setSelectionEnabled(enabled: boolean): void {
+    this.selectionEnabled = enabled;
+  }
 
   // ============================================================================
   // Rendering Context Setup
@@ -91,24 +96,24 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   /**
    * Render entity lên Konva
    */
-  render(entity: TEntity): void {
+  render(entity: TEntity, callback?: () => void): void {
     if (!this.isContextReady() || !this.validate(entity)) {
       console.warn(`[EntityHandler] Cannot render entity: context not ready or invalid entity`);
       return;
     }
 
-    const entityGroup = (entity as any).render(this.scale);
-    
+    const entityGroup = (entity as any).render(this.scale, callback);
+
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
-      
+
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
         console.log(`[EntityHandler] Added entity group to konvaGroup:`, entity.identifier);
       } else {
         console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
-      
+
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
@@ -163,7 +168,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
     // Remove from collection
     this.entities.remove(entity);
-    
+
     // Redraw layer
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
@@ -201,7 +206,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         entityWithGroup.group.draggable(enabled);
       }
     });
-    
+
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
     }

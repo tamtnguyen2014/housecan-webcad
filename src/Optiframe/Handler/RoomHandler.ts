@@ -476,6 +476,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
 
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
+
     // Tìm polygon index từ node point ban đầu
     const polygonIndex = this._findPolygonPointIndex(room, node.point);
     if (polygonIndex === -1) {
@@ -807,7 +812,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   ): void {
     // Nếu đang ở cluster mode hoặc có phím Ctrl/Meta thì để click handler xử lý
     // (vì logic toggle/multi-select phức tạp hơn)
-    if (this.roomClusterMode || e.evt.ctrlKey || e.evt.metaKey) {
+    if (this.roomClusterMode || e.evt.ctrlKey || e.evt.metaKey || !this.selectionEnabled) {
       return;
     }
 
@@ -852,6 +857,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     e.cancelBubble = true;
+
+    if (!this.selectionEnabled) {
+      return;
+    }
 
     if (this.roomClusterMode) {
       this._handleRoomClusterClick(room);
@@ -945,6 +954,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room: RoomEntity
   ): void {
     const isMergedRoom = room.attributes?.isMergedRoom === true;
+
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
 
     if (this.roomClusterMode && !isMergedRoom) {
       e.evt.preventDefault();

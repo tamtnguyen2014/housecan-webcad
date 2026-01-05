@@ -130,7 +130,8 @@ export interface WallGroupOptions {
 
 export function addFittingGroup(
   group: Konva.Group,
-  options: FittingGroupOptions
+  options: FittingGroupOptions,
+  callback?: () => void
 ): Konva.Group {
   const { category, width, height, imagePath, id } = options;
   // Kiểm tra imagePath trước khi vào switch
@@ -215,10 +216,16 @@ export function addFittingGroup(
       }
 
       // Fetch and parse SVG after image is loaded (for calculating rect position)
-      loadAndParseSVG(imagePath, group, imageNodeDimensions, {
-        id: id.toString() || '',
-        category,
-      });
+      loadAndParseSVG(
+        imagePath,
+        group,
+        imageNodeDimensions,
+        {
+          id: id.toString() || '',
+          category,
+        },
+        callback
+      );
     };
     img.onerror = (error) => {
       console.warn(
@@ -271,10 +278,16 @@ export function addFittingGroup(
           }
 
           // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
-          loadAndParseSVG(localUrl, group, imageNodeDimensions, {
-            id: id.toString() || '',
-            category,
-          });
+          loadAndParseSVG(
+            localUrl,
+            group,
+            imageNodeDimensions,
+            {
+              id: id.toString() || '',
+              category,
+            },
+            callback
+          );
         };
         fallbackImg.onerror = (fallbackError) => {
           console.error(
@@ -891,21 +904,24 @@ export function addWallNodeHandlers(
 
 // ========= UNIFIED GROUP CREATOR =========
 
-export function createGroup(options: {
-  id: number;
-  category: Category;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  scale?: number;
-  imagePath?: string;
-  identifier: string;
-  listening?: boolean;
-  draggable?: boolean;
-  attachNodeHandlers?: boolean;
-  rotate?: number; // Góc quay ban đầu, mặc định = 0
-}): Konva.Group {
+export function createGroup(
+  options: {
+    id: number;
+    category: Category;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    scale?: number;
+    imagePath?: string;
+    identifier: string;
+    listening?: boolean;
+    draggable?: boolean;
+    attachNodeHandlers?: boolean;
+    rotate?: number; // Góc quay ban đầu, mặc định = 0
+  },
+  callback?: () => void
+): Konva.Group {
   const {
     id,
     category,
@@ -991,7 +1007,7 @@ export function createGroup(options: {
 
     group.setAttr('name', 'window-group');
     // Window cũng là opening, dùng addFittingGroup để xử lý image đúng cách
-    return addFittingGroup(group, options);
+    return addFittingGroup(group, options, callback);
   }
   // Kiểm tra FITTING bằng cả category và id (FittingKey)
   if (mappedCategory === Category.FITTING || isFittingKey(id)) {
@@ -1001,7 +1017,7 @@ export function createGroup(options: {
       id,
       isFittingKey: isFittingKey(id),
     });
-    return addFittingGroup(group, options);
+    return addFittingGroup(group, options, callback);
   }
   // Kiểm tra STRUCTURE (WALL/PILLAR)
   else if (

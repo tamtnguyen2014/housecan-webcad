@@ -2,11 +2,7 @@
   {
     "id": 2574,
     "created_at": "2025-12-18T13:46:53.877368+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.882Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.612Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.333Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -26,53 +22,53 @@
       "item_type": "room",
       "polygonCorners": [
         [
-          -10.115274565342139,
-          -3.598394400000031,
+          -3.0972853,
+          -3.617631,
           0
         ],
         [
-          -10.115274447139065,
-          3.2065320000000237,
+          -3.097285,
+          3.1872954,
           0
         ],
         [
-          -9.72775771557158,
-          3.206532600000024,
+          -2.9358375,
+          3.187296,
           0
         ],
         [
-          -9.727757750230554,
-          3.5983935000000273,
+          -2.9358375,
+          3.5791569,
           0
         ],
         [
-          -0.8027356257942705,
-          3.598394400000028,
+          0.78251165,
+          3.5791578,
           0
         ],
         [
-          -0.8027355917285147,
-          3.2132406000000255,
+          0.78251165,
+          3.194004,
           0
         ],
         [
-          0.271320564714226,
-          3.213240600000026,
+          1.2299857,
+          3.194004,
           0
         ],
         [
-          0.2713205410542353,
-          3.480744900000028,
+          1.2299857,
+          3.4615083,
           0
         ],
         [
-          8.920503648652733,
-          3.4807454000000293,
+          4.8334146,
+          3.4615088,
           0
         ],
         [
-          10.115274422387301,
-          -3.5983934000000275,
+          5.3311806,
+          -3.61763,
           0
         ]
       ],
@@ -89,29 +85,21 @@
         1,
         0,
         0,
-        -7.3939739366609745,
-        0,
-        -9.054732870499327,
+        -1.8921932000000001,
+        -1.5198541,
+        -4.547306500000001,
         0.99999994
       ],
       "referenceOriginTransform": null,
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "parentIdentifier": null,
-      "story": null
+      "story": 0
     }
   },
   {
     "id": 2579,
     "created_at": "2025-12-18T13:46:53.879987+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.887Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.616Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.333Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -131,32 +119,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        0.7752624513885517,
+        0.7752439400000002,
         0,
-        0.6316392415509138,
+        0.6316620000000001,
         0,
         0,
         1,
         0,
         0,
-        -0.6316392415509138,
+        -0.631662,
         0,
-        0.7752624513885517,
+        0.77524406,
         0,
-        -5.149763549612805,
-        0,
-        -11.845790020083175,
-        1
+        -0.4912972499999997,
+        -0.15124679,
+        -8.050273,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_0",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_0",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_0",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        20.230548573365372,
+        8.409203,
         12,
         0
       ]
@@ -165,11 +148,7 @@
   {
     "id": 2580,
     "created_at": "2025-12-18T13:46:53.880918+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.892Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.616Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -189,32 +168,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.752115870389406,
+        0.575575,
         0,
-        0.6590308926813571,
+        -0.8177488400000001,
         0,
         0,
         1,
         0,
         0,
-        -0.6590308926813571,
+        0.8177488999999999,
         0,
-        -0.752115870389406,
+        0.57557505,
         0,
-        -14.740988898430466,
-        0,
-        -15.105693012227446,
-        1
+        -5.788333999999999,
+        -0.15124679,
+        -7.8114567,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_1",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_1",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_1",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        7.179254145023506,
+        7.0796866,
         12,
         0
       ]
@@ -223,11 +197,7 @@
   {
     "id": 2581,
     "created_at": "2025-12-18T13:46:53.881232+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.895Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.617Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -247,32 +217,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.7752569910961327,
+        -0.775257,
         0,
-        -0.6316459433547966,
+        -0.6316458600000001,
         0,
         0,
         1,
         0,
         0,
-        0.6316459433547966,
+        0.63164586,
         0,
-        -0.7752569910961327,
+        -0.7752571,
         0,
-        -13.155585168172106,
-        0,
-        -9.259249582570602,
-        1
+        -6.4289875,
+        -0.15124679,
+        -3.7787085000000005,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_2",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_2",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_2",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        8.649182930445088,
+        3.6034286,
         12,
         0
       ]
@@ -281,11 +246,7 @@
   {
     "id": 2582,
     "created_at": "2025-12-18T13:46:53.881548+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.898Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.617Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -305,32 +266,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.7752569666144318,
+        -0.7752571000000001,
         0,
-        -0.6316459734026568,
+        -0.6316457400000001,
         0,
         0,
         1,
         0,
         0,
-        0.6316459734026568,
+        0.6316457400000001,
         0,
-        -0.7752569666144318,
+        -0.7752571000000001,
         0,
-        -9.217613406995772,
-        0,
-        -6.395812565787897,
-        1
+        -4.689774500000001,
+        -0.15124679,
+        -2.7067251000000003,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_3",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_3",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_3",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        1.0740561344438202,
+        0.44747406,
         12,
         0
       ]
@@ -339,11 +295,7 @@
   {
     "id": 2583,
     "created_at": "2025-12-18T13:46:53.881828+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.902Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.618Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -363,32 +315,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.631645970642049,
+        0.6316458600000001,
         0,
-        0.7752569688636561,
+        -0.77525705,
         0,
         0,
         1,
         0,
         0,
-        -0.7752569688636561,
+        0.775257,
         0,
-        -0.631645970642049,
+        0.6316458600000001,
         0,
-        -8.922918482772822,
-        0,
-        -5.9073038777239555,
-        1
+        -4.637961,
+        -0.15124679,
+        -2.4161057,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_4",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_4",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_4",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        0.3851538219705688,
+        0.38515413,
         12,
         0
       ]
@@ -397,11 +344,7 @@
   {
     "id": 2584,
     "created_at": "2025-12-18T13:46:53.882105+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.906Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.618Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -421,32 +364,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        0.6316457686758914,
+        -0.6316460000000002,
         0,
-        -0.7752571334169344,
+        0.775257,
         0,
         0,
         1,
         0,
         0,
-        0.7752571334169344,
+        -0.775257,
         0,
-        0.6316457686758914,
+        -0.6316460000000002,
         0,
-        -9.718431701351228,
-        0,
-        -6.6313314406630255,
-        1
+        -4.947711999999999,
+        -0.15124679,
+        -2.7443552,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_5",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_5",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_5",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        0.26750431525941476,
+        0.26750442,
         12,
         0
       ]
@@ -455,11 +393,7 @@
   {
     "id": 2585,
     "created_at": "2025-12-18T13:46:53.882410+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.910Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.619Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -479,32 +413,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.7752560893784124,
+        -0.7752592,
         0,
-        -0.6316470500854817,
+        -0.6316431,
         0,
         0,
         1,
         0,
         0,
-        0.6316470500854817,
+        0.6316432,
         0,
-        -0.7752560893784124,
+        -0.77525926,
         0,
-        -1.706131856860459,
-        0,
-        -0.22862978251103128,
-        1
+        -1.5738057999999997,
+        -0.15124679,
+        -0.12081622999999986,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_6",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_6",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_6",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        0.5135069365365273,
+        0.21393763,
         12,
         0
       ]
@@ -513,11 +442,7 @@
   {
     "id": 2586,
     "created_at": "2025-12-18T13:46:53.882690+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.913Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.619Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -537,32 +462,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        0.6316451863073759,
+        -0.6316462000000002,
         0,
-        -0.7752576079050888,
+        0.7752567500000002,
         0,
         0,
         1,
         0,
         0,
-        0.7752576079050888,
+        -0.7752567500000002,
         0,
-        0.6316451863073759,
+        -0.6316462000000002,
         0,
-        -2.0152773895048677,
-        0,
-        -0.2556805569388927,
-        1
+        -1.7668296,
+        -0.15124679,
+        -0.05325603500000009,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_7",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_7",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_7",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        0.39186092235316666,
+        0.34859747,
         12,
         0
       ]
@@ -571,11 +491,7 @@
   {
     "id": 2587,
     "created_at": "2025-12-18T13:46:53.882967+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.917Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.620Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -595,32 +511,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.7752569368450202,
+        -0.7752572000000001,
         0,
-        -0.6316460099404384,
+        -0.6316457,
         0,
         0,
         1,
         0,
         0,
-        0.6316460099404384,
+        0.6316457,
         0,
-        -0.7752569368450202,
+        -0.77525723,
         0,
-        -5.584966208465029,
-        0,
-        -2.9392810717110276,
-        1
+        -3.3182633,
+        -0.15124679,
+        -1.0924695,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_8",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_8",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_8",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        8.925021941633117,
+        3.7183492,
         12,
         0
       ]
@@ -629,11 +540,7 @@
   {
     "id": 2588,
     "created_at": "2025-12-18T13:46:53.883244+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.920Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.620Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -653,32 +560,27 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        0.6509852937639167,
+        -0.6234680999999999,
         0,
-        -0.759090341990403,
+        0.7818488,
         0,
         0,
         1,
         0,
         0,
-        0.759090341990403,
+        -0.7818487000000001,
         0,
-        0.6509852937639167,
+        -0.6234681,
         0,
-        0.5835567369610233,
-        0,
-        -2.7687534508653933,
-        1
+        0.63870835,
+        -0.15124679,
+        -2.7238183,
+        0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_wall_9",
-      "parentIdentifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_wall_9",
-      "parentIdentifier": "1a9424d6-cb88-4779-9d48-2d3950411198",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_wall_9",
+      "parentIdentifier": "24417d6d-2c99-419b-9798-c470f4efb1ee",
       "dimensions": [
-        6.833212474618146,
+        6.8314185,
         12,
         0.016938021
       ]
@@ -687,11 +589,7 @@
   {
     "id": 2589,
     "created_at": "2025-12-18T13:46:53.883584+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.921Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.621Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -716,13 +614,8 @@
           0
         ],
         [
-<<<<<<< HEAD
           -5.3362722,
           3.4817448,
-=======
-          -11.057138638940266,
-          6.757806608694877,
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
           0
         ],
         [
@@ -775,11 +668,7 @@
         0.99999994
       ],
       "referenceOriginTransform": null,
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "parentIdentifier": null,
       "story": 0
     }
@@ -787,11 +676,7 @@
   {
     "id": 2595,
     "created_at": "2025-12-18T13:46:53.885822+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.924Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.621Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -828,13 +713,8 @@
         -3.2382553000000005,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_0",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_0",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_0",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         7.3279476,
         12,
@@ -845,11 +725,7 @@
   {
     "id": 2596,
     "created_at": "2025-12-18T13:46:53.886186+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.928Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.622Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -886,13 +762,8 @@
         1.0555217,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_1",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_1",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_1",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         3.6026046,
         12,
@@ -903,11 +774,7 @@
   {
     "id": 2597,
     "created_at": "2025-12-18T13:46:53.886815+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.932Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.622Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -944,13 +811,8 @@
         2.1584408,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_2",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_2",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_2",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         0.45858115,
         12,
@@ -961,11 +823,7 @@
   {
     "id": 2598,
     "created_at": "2025-12-18T13:46:53.887190+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.935Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.623Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1002,13 +860,8 @@
         2.0908100000000003,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_3",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_3",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_3",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         0.18645875,
         12,
@@ -1019,11 +872,7 @@
   {
     "id": 2599,
     "created_at": "2025-12-18T13:46:53.887549+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.938Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.624Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1060,13 +909,8 @@
         2.4647205000000003,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_4",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_4",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_4",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         0.41910368,
         12,
@@ -1077,11 +921,7 @@
   {
     "id": 2600,
     "created_at": "2025-12-18T13:46:53.887907+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.941Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.624Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1101,21 +941,14 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-<<<<<<< HEAD
         -0.7881825,
         0,
         -0.61544144,
-=======
-        -0.5318971579701379,
-        0,
-        -0.8468089591775056,
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
         0,
         0,
         1,
         0,
         0,
-<<<<<<< HEAD
         0.61544144,
         0,
         -0.78818256,
@@ -1125,25 +958,10 @@
         3.6570299,
         0.99999994
       ],
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_5",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_5",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         3.3379104,
-=======
-        0.8468089591775056,
-        0,
-        -0.5318971579701379,
-        0,
-        4.1284938587821385,
-        0,
-        6.7085265858441545,
-        1
-      ],
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_5",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
-      "dimensions": [
-        9.632965918495339,
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
         12,
         0
       ]
@@ -1152,11 +970,7 @@
   {
     "id": 2601,
     "created_at": "2025-12-18T13:46:53.888301+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.945Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.625Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1193,13 +1007,8 @@
         -2.7732334000000005,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_6",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_6",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_6",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         6.957824,
         12,
@@ -1210,11 +1019,7 @@
   {
     "id": 2602,
     "created_at": "2025-12-18T13:46:53.888668+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.951Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.626Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1234,21 +1039,14 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-<<<<<<< HEAD
         -0.61544126,
         0,
         0.7881828500000001,
-=======
-        -0.16201279440105076,
-        0,
-        0.9867886574390501,
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
         0,
         0,
         1,
         0,
         0,
-<<<<<<< HEAD
         -0.78818274,
         0,
         -0.61544126,
@@ -1258,25 +1056,10 @@
         1.8504398000000002,
         0.99999994
       ],
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_wall_7",
-      "parentIdentifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b",
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_wall_7",
+      "parentIdentifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad",
       "dimensions": [
         7.1905503,
-=======
-        -0.9867886574390501,
-        0,
-        -0.16201279440105076,
-        0,
-        7.656615575486397,
-        0,
-        4.9019367274397965,
-        1
-      ],
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_wall_7",
-      "parentIdentifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46",
-      "dimensions": [
-        11.928047076046928,
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
         12,
         0
       ]
@@ -1285,11 +1068,7 @@
   {
     "id": 2576,
     "created_at": "2025-12-18T13:46:53.878670+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.953Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.626Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1333,28 +1112,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        0.6234681599999999,
         0,
-        -0.6316459129374316,
+        -0.7818487999999999,
         0,
         0,
         0.99999994,
         0,
         0,
-        0.6316459129374316,
+        0.7818487000000001,
         0,
-        -0.7752570158788882,
+        0.6234681,
         0,
         -0.85059285,
         -0.4426757,
         -0.8561871,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_fitting_0",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_fitting_0",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         0.99819666,
@@ -1367,11 +1142,7 @@
   {
     "id": 2577,
     "created_at": "2025-12-18T13:46:53.879055+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.958Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.627Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.334Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1415,28 +1186,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        0.7752437600000001,
         0,
-        -0.6316459129374316,
+        0.6316621,
         0,
         0,
         1.0000001,
         0,
         0,
-        0.6316459129374316,
+        -0.63166213,
         0,
-        -0.7752570158788882,
+        0.77524394,
         0,
         -2.080897,
         -0.046239495,
         -9.345466000000002,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_window_0",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_window_0",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_window_0",
       "parentIdentifier": null,
       "dimensions": [
         2.3516934,
@@ -1449,11 +1216,7 @@
   {
     "id": 2578,
     "created_at": "2025-12-18T13:46:53.879563+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.961Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.628Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.335Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1497,28 +1260,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        0.775244,
         0,
-        -0.6316459129374316,
+        0.6316619,
         0,
         0,
         1,
         0,
         0,
-        0.6316459129374316,
+        -0.6316619,
         0,
-        -0.7752570158788882,
+        0.7752441,
         0,
         1.1715757999999998,
         -0.0556736,
         -6.6953783,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "2c3376fd-6933-42f0-9cb6-98a4c7a066c7_window_1",
-=======
-      "identifier": "1a9424d6-cb88-4779-9d48-2d3950411198_window_1",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "24417d6d-2c99-419b-9798-c470f4efb1ee_window_1",
       "parentIdentifier": null,
       "dimensions": [
         2.3140655,
@@ -1531,18 +1290,14 @@
   {
     "id": 2591,
     "created_at": "2025-12-18T13:46:53.884247+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.963Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.628Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.335Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
     "client_id": 2,
     "project_room_id": "230",
     "project_drawing2ds_id": null,
-    "type": "scan",
+    "type": "existing",
     "category_spec_master_id": null,
     "element_master_id": 10043,
     "specs_id": null,
@@ -1565,7 +1320,7 @@
         "project_room_id": 230,
         "project_drawing2ds_id": null,
         "plan_id": null,
-        "type": "scan",
+        "type": "existing",
         "category_spec_master_id": null,
         "spec_master_id": null,
         "element_master_id": 10043,
@@ -1579,28 +1334,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        -0.999785112428378,
         0,
-        -0.6316459129374316,
+        0.020726829621604603,
         0,
         0,
         1,
         0,
         0,
-        0.6316459129374316,
+        -0.02072686752035935,
         0,
-        -0.7752570158788882,
+        -0.9997851589437989,
         0,
-        4.318269,
-        -0.24871886,
-        -4.3444777000000006,
+        11.597297129184621,
+        0,
+        4.232403098172484,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_fitting_0",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_fitting_0",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         2.460098,
@@ -1613,11 +1364,7 @@
   {
     "id": 2592,
     "created_at": "2025-12-18T13:46:53.884562+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.965Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.629Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.335Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1661,28 +1408,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        0.7881827000000001,
         0,
-        -0.6316459129374316,
+        0.6154414000000001,
         0,
         0,
         0.99999994,
         0,
         0,
-        0.6316459129374316,
+        -0.6154414000000001,
         0,
-        -0.7752570158788882,
+        0.7881827000000001,
         0,
         7.265560000000001,
         -0.2569493,
         -2.043126,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_fitting_1",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_fitting_1",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_fitting_1",
       "parentIdentifier": null,
       "dimensions": [
         2.0336816,
@@ -1695,11 +1438,7 @@
   {
     "id": 2593,
     "created_at": "2025-12-18T13:46:53.884845+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.966Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.629Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.335Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1743,28 +1482,24 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        0.6234681999999999,
         0,
-        -0.6316459129374316,
+        -0.7818488,
         0,
         0,
         0.99999994,
         0,
         0,
-        0.6316459129374316,
+        0.7818486700000001,
         0,
-        -0.7752570158788882,
+        0.62346816,
         0,
         -0.8811087600000003,
         -0.4426757,
         -0.8179192500000001,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_fitting_2",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_fitting_2",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_fitting_2",
       "parentIdentifier": null,
       "dimensions": [
         1.0394303,
@@ -1777,11 +1512,7 @@
   {
     "id": 2594,
     "created_at": "2025-12-18T13:46:53.885129+09:00",
-<<<<<<< HEAD
-    "updated_at": "2025-12-31T15:47:08.967Z",
-=======
-    "updated_at": "2026-01-01T03:53:59.629Z",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+    "updated_at": "2026-01-05T02:25:26.335Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1825,32 +1556,246 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7752570158788882,
+        -0.7881825,
         0,
-        -0.6316459129374316,
+        -0.61544144,
         0,
         0,
         1,
         0,
         0,
-        0.6316459129374316,
+        0.61544144,
         0,
-        -0.7752570158788882,
+        -0.78818256,
         0,
         2.8908699000000007,
         0.31788504,
         3.6639073000000004,
         0.99999994
       ],
-<<<<<<< HEAD
-      "identifier": "8f4b08fe-b9e6-4414-bf17-e862acd2681b_window_0",
-=======
-      "identifier": "c2b36189-36dc-4eaf-b09a-18d0f14aaa46_window_0",
->>>>>>> 1c6b323d35708a974c692b7ffa7275b0d46de7b1
+      "identifier": "60803e8d-05b3-4ed1-96de-b42b9614d9ad_window_0",
       "parentIdentifier": null,
       "dimensions": [
         3.2112472,
         0.1,
+        0
+      ],
+      "story": 0
+    }
+  },
+  {
+    "id": "76adc30f-7202-43ae-9aa0-1492a02e69a5",
+    "created_at": "2026-01-05T02:25:26.335Z",
+    "updated_at": "2026-01-05T02:25:26.335Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": null,
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10043,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "width": 780,
+        "height": 2000,
+        "type": "existing"
+      },
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -2.1278120595792984,
+        0,
+        -5.757428009063793,
+        1
+      ],
+      "identifier": "82630446-7b14-4f26-b6c2-7637f3d20213",
+      "parentIdentifier": null,
+      "dimensions": [
+        1.9999999999999971,
+        1.1799999999999984,
+        0
+      ],
+      "story": 0
+    }
+  },
+  {
+    "id": "b5a54a0c-bca2-47e7-9562-14923e4322cf",
+    "created_at": "2026-01-05T02:25:26.335Z",
+    "updated_at": "2026-01-05T02:25:26.335Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": null,
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10043,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "width": 780,
+        "height": 2000,
+        "type": "existing"
+      },
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        7.553308381300753,
+        0,
+        -5.2174226592028585,
+        1
+      ],
+      "identifier": "103c84cd-127e-4258-b335-54779620491b",
+      "parentIdentifier": null,
+      "dimensions": [
+        2,
+        1.18,
+        0
+      ],
+      "story": 0
+    }
+  },
+  {
+    "id": "979fdb40-61fb-4a1d-93e8-4876678808c1",
+    "created_at": "2026-01-05T02:25:26.335Z",
+    "updated_at": "2026-01-05T02:25:26.335Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": null,
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10044,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "width": 1240,
+        "height": 2000,
+        "type": "existing"
+      },
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -11.110622173576198,
+        0,
+        -3.2479913832394485,
+        1
+      ],
+      "identifier": "35ef6090-3cbe-4987-8e05-71ee48149efe",
+      "parentIdentifier": null,
+      "dimensions": [
+        2,
+        0.99,
+        0
+      ],
+      "story": 0
+    }
+  },
+  {
+    "id": "e1164772-b474-4ab4-a783-cf3174bba650",
+    "created_at": "2026-01-05T02:25:26.335Z",
+    "updated_at": "2026-01-05T02:25:26.335Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": null,
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10027,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "stair",
+      "attributes": {
+        "type": "existing"
+      },
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        15.710842654435751,
+        0,
+        -2.5173959098981813,
+        1
+      ],
+      "identifier": "89fea9bd-0b9c-4c2c-9a42-3a16fd70da30",
+      "parentIdentifier": null,
+      "dimensions": [
+        2,
+        2,
         0
       ],
       "story": 0

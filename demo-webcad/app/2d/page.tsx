@@ -149,10 +149,10 @@ const Page2D = () => {
 
   // Helper interface for facility handler operations
   interface FacilityHandlerLike {
-    getEntity(id: string): { 
-      identifier: string; 
-      id: number; 
-      name: string; 
+    getEntity(id: string): {
+      identifier: string;
+      id: number;
+      name: string;
       category: Category;
       imagePath: string;
       width: number;
@@ -200,7 +200,7 @@ const Page2D = () => {
   // Unified context menu action handlers
   const handleElementCtxDuplicate = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
-    
+
     const handler = getHandlerForType(elementCtxMenu.elementType);
     if (!handler) {
       console.warn('[handleElementCtxDuplicate] No handler for type:', elementCtxMenu.elementType);
@@ -248,13 +248,13 @@ const Page2D = () => {
     } else {
       console.warn('[handleElementCtxDuplicate] Failed to create entity');
     }
-    
+
     setElementCtxMenu((s) => ({ ...s, visible: false }));
   };
 
   const handleElementCtxBringToFront = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
-    
+
     const group = findKonvaGroupById(elementCtxMenu.elementId);
     if (group) {
       group.moveToTop();
@@ -263,13 +263,13 @@ const Page2D = () => {
     } else {
       console.warn('[handleElementCtxBringToFront] Group not found:', elementCtxMenu.elementId);
     }
-    
+
     setElementCtxMenu((s) => ({ ...s, visible: false }));
   };
 
   const handleElementCtxSendToBack = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
-    
+
     const group = findKonvaGroupById(elementCtxMenu.elementId);
     if (group) {
       group.moveToBottom();
@@ -278,13 +278,13 @@ const Page2D = () => {
     } else {
       console.warn('[handleElementCtxSendToBack] Group not found:', elementCtxMenu.elementId);
     }
-    
+
     setElementCtxMenu((s) => ({ ...s, visible: false }));
   };
 
   const handleElementCtxRotate = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
-    
+
     const group = findKonvaGroupById(elementCtxMenu.elementId);
     if (group) {
       // Rotate 90 degrees
@@ -292,7 +292,7 @@ const Page2D = () => {
       group.rotation((currentRotation + 90) % 360);
       group.getLayer()?.batchDraw();
       console.log('[handleElementCtxRotate] Rotated:', elementCtxMenu.elementType, elementCtxMenu.elementId, 'to', (currentRotation + 90) % 360);
-      
+
       // Also update entity rotation if handler exists
       const handler = getHandlerForType(elementCtxMenu.elementType);
       if (handler) {
@@ -304,7 +304,7 @@ const Page2D = () => {
     } else {
       console.warn('[handleElementCtxRotate] Group not found:', elementCtxMenu.elementId);
     }
-    
+
     setElementCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -728,6 +728,7 @@ const Page2D = () => {
     // Add by Long
     const handleShapeCreated = (payload: any) => {
       console.log('Shape created:', payload);
+      setAllHandlersSelection(true);
       // Update floor plan state if needed
     };
 
@@ -871,6 +872,7 @@ const Page2D = () => {
     };
     const handleRoomCreated = (payload: any) => {
       console.log('Room created:', payload);
+      setAllHandlersSelection(true);
 
       // Select room if roomId is provided
       if (payload.roomId) {
@@ -901,6 +903,7 @@ const Page2D = () => {
     // Handle structure (wall/pillar) creation
     const handleStructureCreated = (payload: any) => {
       console.log('Structure created:', payload);
+      setAllHandlersSelection(true);
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
@@ -993,6 +996,10 @@ const Page2D = () => {
 
     const handleFacilityDataChanged = (payload: any) => {
       console.log('Facility data changed:', payload);
+      // Re-enable selection if a new facility was created
+      if (payload.isCreated) {
+        setAllHandlersSelection(true);
+      }
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
     // const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
@@ -1939,6 +1946,7 @@ const Page2D = () => {
       height: number;
     }) => {
       console.log('[STAIR] Stair created:', payload);
+      setAllHandlersSelection(true);
 
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
@@ -2493,14 +2501,31 @@ const Page2D = () => {
     }
   };
 
+  // Helper to enable/disable selection for all handlers
+  const setAllHandlersSelection = (enabled: boolean) => {
+    RoomHandler.getInstance().setSelectionEnabled(enabled);
+    FittingHandler.getInstance().setSelectionEnabled(enabled);
+    StairHandler.getInstance().setSelectionEnabled(enabled);
+    EquipmentHandler.getInstance().setSelectionEnabled(enabled);
+    ElectricalHandler.getInstance().setSelectionEnabled(enabled);
+    VentilationEquipmentHandler.getInstance().setSelectionEnabled(enabled);
+    ObjectHandler.getInstance().setSelectionEnabled(enabled);
+    WallHandler.getInstance().setSelectionEnabled(enabled);
+    FloorContainerHandler.getInstance().setSelectionEnabled(enabled);
+  };
+
   // Handle room drawing from sidebar
   const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
     console.log('Draw room:', roomItem, 'drawMode:', drawMode);
     if (viewerRef.current) {
       if (roomItem) {
+        // Disable selection when drawing starts
+        setAllHandlersSelection(false);
         // Enable drawing mode with room type object và drawMode đã chọn
         viewerRef.current.enableRoomDrawing(drawMode, roomItem);
       } else {
+        // Enable selection when drawing ends
+        setAllHandlersSelection(true);
         // Disable drawing mode when deselected
         viewerRef.current.disableRoomDrawing();
       }
@@ -2511,6 +2536,8 @@ const Page2D = () => {
     console.log('Draw structure:', structureItem);
     if (viewerRef.current) {
       if (structureItem) {
+        // Disable selection when drawing starts
+        setAllHandlersSelection(false);
         // Wall (id = 10023) sử dụng POINT mode (click 2 điểm)
         // Các structure khác (pillar, etc.) sử dụng DRAG mode
         const structureId = structureItem?.id?.toString() || structureItem?.type?.toString() || '';
@@ -2518,6 +2545,8 @@ const Page2D = () => {
         const drawMode = isWall ? DrawMode.POINT : DrawMode.DRAG;
         viewerRef.current.enableStructureDrawing(drawMode, structureItem);
       } else {
+        // Enable selection when drawing ends
+        setAllHandlersSelection(true);
         viewerRef.current.disableStructureDrawing();
       }
     }
@@ -2527,8 +2556,12 @@ const Page2D = () => {
     console.log('Draw facility:', facilityItem);
     if (viewerRef.current) {
       if (facilityItem) {
+        // Disable selection when drawing starts
+        setAllHandlersSelection(false);
         viewerRef.current.enableFacilityDrawing(facilityItem);
       } else {
+        // Enable selection when drawing ends
+        setAllHandlersSelection(true);
         viewerRef.current.disableFacilityDrawing();
       }
     }
@@ -2708,7 +2741,7 @@ const Page2D = () => {
         wall.konvaLine.on('mouseenter.wallHover', () => {
           wall.onHoverEnter();
         });
-        
+
         wall.konvaLine.on('mouseleave.wallHover', () => {
           wall.onHoverLeave();
         });
@@ -2767,7 +2800,7 @@ const Page2D = () => {
         wall.konvaLine.on('mouseenter.wallHover', () => {
           wall.onHoverEnter();
         });
-        
+
         wall.konvaLine.on('mouseleave.wallHover', () => {
           wall.onHoverLeave();
         });
@@ -2783,7 +2816,7 @@ const Page2D = () => {
     });
 
     console.log(`[handlesetfallWallEntity] Remove wall mode activated for room:`, roomId, `with ${walls.length} walls`);
-    
+
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
@@ -3115,7 +3148,7 @@ const Page2D = () => {
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handlesetTrueWallEntity(roomCtxMenu.roomId!)}>Add Wall Mode</button>
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={() => handlesetfallWallEntity(roomCtxMenu.roomId!)}>Remove Wall Mode</button>
 
-                
+
                 {isRoomSelected && (
                   <>
                     <div className='border-t my-1'></div>
