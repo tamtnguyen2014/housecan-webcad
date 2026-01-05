@@ -819,7 +819,7 @@ const Page3D = () => {
             const slabMesh = new THREE.Mesh(slabGeometry, topMaterial);
             roofGroup.add(slabMesh);
 
-        } else if (style === 'hip-gable' || style === 'hip') {
+        } else if (style === 'hip' || style === 'gable') {
             // HIP Logic with Skeleton Points Triangulation
             console.log('[3D] Rebuilding Hip/Gable roof with calculated heights...');
 
@@ -955,11 +955,21 @@ const Page3D = () => {
 
             const processedInternal: { x: number, y: number, z: number }[] = [];
 
-            // Deduplicate and filter boundary points
+            // Deduplicate and filter boundary points, BUT keep Ridge points
             rawPoints.forEach(p => {
                 const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
                 const onBoundary = getDistToContour(p) < EPSILON;
-                if (!exists && !onBoundary) {
+
+                // Keep point if it is NOT on boundary, OR if it is a Ridge Point (for Gable)
+                // We identify ridge points by comparing with checking if they are the start/end of the ridge line
+                let isRidgePoint = false;
+                if (ridgeLine) {
+                    const dStart = Math.sqrt(Math.pow(p.x - ridgeLine.start.x, 2) + Math.pow(p.y - ridgeLine.start.y, 2));
+                    const dEnd = Math.sqrt(Math.pow(p.x - ridgeLine.end.x, 2) + Math.pow(p.y - ridgeLine.end.y, 2));
+                    if (dStart < EPSILON || dEnd < EPSILON) isRidgePoint = true;
+                }
+
+                if (!exists && (!onBoundary || isRidgePoint)) {
                     processedInternal.push({ x: p.x, y: p.y, z: 0 });
                 }
             });
@@ -973,15 +983,24 @@ const Page3D = () => {
 
             // Assign Z
             processedInternal.forEach(p => {
-                const d = getDistToContour(p);
-                // Ratio of distance to max distance determines height relative to peak
-                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                let isRidgePoint = false;
+                if (ridgeLine) {
+                    const dStart = Math.sqrt(Math.pow(p.x - ridgeLine.start.x, 2) + Math.pow(p.y - ridgeLine.start.y, 2));
+                    const dEnd = Math.sqrt(Math.pow(p.x - ridgeLine.end.x, 2) + Math.pow(p.y - ridgeLine.end.y, 2));
+                    if (dStart < EPSILON || dEnd < EPSILON) isRidgePoint = true;
+                }
 
-                // Z = EaveHeight + Ratio * RoofHeight
-                // This ensures:
-                // - Points far from edge (Ridge) are high
-                // - Points closer to edge (Valleys/Hips lower down) are lower
-                p.z = riseHeight + ratio * runHeight;
+                if (isRidgePoint) {
+                    // Ridge points are ALWAYS at max height
+                    p.z = riseHeight + runHeight;
+                } else {
+                    const d = getDistToContour(p);
+                    // Ratio of distance to max distance determines height relative to peak
+                    // For Hip, this works. For complex shapes, 'maxDist' might be local.
+                    // Ideally we project to closest hip/ridge line, but this approximation holds for simple rectangles.
+                    const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                    p.z = riseHeight + ratio * runHeight;
+                }
 
                 // Push to 3D points
                 points3D.push({ x: p.x, y: -p.y, z: p.z });
@@ -996,7 +1015,13 @@ const Page3D = () => {
                 return riseHeight + ratio * runHeight;
             };
 
-            if (hipLines) {
+            // Calculate Ridge Z for Gable (max height)
+            const ridgeZ = riseHeight + runHeight;
+            const ridgeStart3D = ridgeLine ? new THREE.Vector3(ridgeLine.start.x, ridgeZ, -ridgeLine.start.y) : null;
+            const ridgeEnd3D = ridgeLine ? new THREE.Vector3(ridgeLine.end.x, ridgeZ, -ridgeLine.end.y) : null;
+
+            if (hipLines && hipLines.length > 0) {
+                // HIP ROOF Logic: Map corners to hip line ends (which are on the ridge)
                 hipLines.forEach((l: any) => {
                     for (let i = 0; i < roofPolygon.length; i++) {
                         const cp = roofPolygon[i];
@@ -1008,6 +1033,31 @@ const Page3D = () => {
                         }
                     }
                 });
+            } else if (style === 'gable' && ridgeLine) {
+                // GABLE ROOF Logic: Map corners to nearest Ridge Endpoint
+                // For a Rectangular Gable:
+                // 2 corners map to Ridge Start -> Triangle Panel (Gable End)
+                // 2 corners map to Ridge End -> Triangle Panel (Gable End)
+                // Then adjacent pairs map to [Start, End] -> Quad Panel (Side Slope)
+
+                for (let i = 0; i < roofPolygon.length; i++) {
+                    const cp = roofPolygon[i];
+                    if (!ridgeStart3D || !ridgeEnd3D) continue; // Should not happen
+
+                    // Check distance to ridge endpoints
+                    // Note: ridge endpoints are ON the boundary (midpoints of short edges)
+                    // But corners are the vertices.
+                    // We match corner to the ridge endpoint that is on the SAME short edge.
+                    // Distance check is sufficient: Map to closest ridge endpoint.
+                    const dStart = Math.sqrt((cp.x - ridgeLine.start.x) ** 2 + (cp.y - ridgeLine.start.y) ** 2);
+                    const dEnd = Math.sqrt((cp.x - ridgeLine.end.x) ** 2 + (cp.y - ridgeLine.end.y) ** 2);
+
+                    if (dStart <= dEnd) {
+                        cornerToInternal[i] = ridgeStart3D;
+                    } else {
+                        cornerToInternal[i] = ridgeEnd3D;
+                    }
+                }
             }
 
             const createPanel = (verts: THREE.Vector3[]) => {
@@ -1016,6 +1066,18 @@ const Page3D = () => {
                 const v0 = verts[0];
                 const v1 = verts[1];
                 const v2 = verts[2];
+
+                // Check if degenerate (collinear or zero area)
+                // Simple loose bounding box check or verify 3 distinct points
+                let distinct = 0;
+                for (let i = 0; i < verts.length; i++) {
+                    let isUnique = true;
+                    for (let j = 0; j < i; j++) {
+                        if (verts[i].distanceTo(verts[j]) < EPSILON) { isUnique = false; break; }
+                    }
+                    if (isUnique) distinct++;
+                }
+                if (distinct < 3) return;
 
                 // Vertical Extrusion Strategy for Watertight Joints
                 // We offset vertices strictly along Y axis (up) to ensure shared edges match perfectly between panels
@@ -1071,9 +1133,30 @@ const Page3D = () => {
                     const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
 
                     if (v1_int.distanceTo(v2_int) < EPSILON) {
-                        createPanel([p1, p2, v1_int]);
+                        // Both corners map to SAME internal point -> Gable End Triangle
+                        // Use a single-layer WALL mesh (baseMaterial) to fill the gap
+                        // This avoids the Z-fighting/overlap of the thick roof panel
+
+                        const geom = new THREE.BufferGeometry();
+                        const vertices = new Float32Array([
+                            p1.x, p1.y, p1.z,
+                            p2.x, p2.y, p2.z,
+                            v1_int.x, v1_int.y, v1_int.z,
+
+                            // Reverse winding for double-sided visibility
+                            p1.x, p1.y, p1.z,
+                            v1_int.x, v1_int.y, v1_int.z,
+                            p2.x, p2.y, p2.z
+                        ]);
+                        geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                        geom.computeVertexNormals();
+
+                        const gableWall = new THREE.Mesh(geom, baseMaterial);
+                        roofGroup.add(gableWall);
+
                     } else {
-                        // Create a single Quad panel instead of splitting
+                        // Corners map to DIFFERENT internal points -> Quad Panel
+                        // For Gable, this is the Side Slope (Rectangular Plane)
                         createPanel([p1, p2, v2_int, v1_int]);
                     }
                 }

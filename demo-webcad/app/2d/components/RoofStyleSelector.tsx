@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-export type RoofStyle = 'hip-gable' | 'shed' | 'flat' | 'snow-retaining';
+export type RoofStyle = 'hip' | 'gable' | 'shed' | 'flat' | 'snow-retaining';
 
 interface RoofStyleSelectorProps {
     isOpen: boolean;
@@ -19,9 +19,14 @@ const RoofStyleSelector = ({ isOpen, onClose, onSelect }: RoofStyleSelectorProps
 
     const styles: { id: RoofStyle; label: string; imageSrc: string }[] = [
         {
-            id: 'hip-gable',
-            label: 'Hip or Gable',
+            id: 'hip',
+            label: 'Hip',
             imageSrc: '/Roof_Icon/HipOrGable.avif',
+        },
+        {
+            id: 'gable',
+            label: 'Gable',
+            imageSrc: '/Roof_Icon/gable-roof.webp',
         },
         {
             id: 'shed',
@@ -73,9 +78,7 @@ const RoofStyleSelector = ({ isOpen, onClose, onSelect }: RoofStyleSelectorProps
                             </div>
                         ))}
                     </div>
-                    <div className="mt-6 text-center text-sm font-medium text-gray-800">
-                        *To create a gable roof, select Hip or Gable then input the open side.
-                    </div>
+
                 </div>
             </div>
         </div>

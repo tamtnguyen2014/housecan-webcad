@@ -34,7 +34,7 @@ export interface RoofData {
     overhang: number; // mm
     run: number; // mm
     rise: number; // mm
-    style: 'hip-gable' | 'shed' | 'gable' | 'flat';
+    style: 'shed' | 'gable' | 'flat' | 'hip';
     shedDirection?: 'down' | 'up' | 'right' | 'left';
     ridgeLine?: RidgeLine;
     hipLines?: HipLine[];
@@ -311,9 +311,9 @@ export class RoofGeometryBuilder {
     }
 
     /**
-     * Tạo 3D mesh cho hip-gable roof (mái 4 mặt)
+     * Tạo 3D mesh cho hip roof (mái 4 mặt)
      */
-    private buildHipGableRoof(data: RoofData): THREE.Group {
+    private buildHipRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
         const polygon = data.offsetPolygon || data.polygon;
 
@@ -468,10 +468,16 @@ export class RoofGeometryBuilder {
                 return this.buildFlatRoof(data);
             case 'shed':
                 return this.buildShedRoof(data);
+            // Both gable and hip-gable use complex geometry with ridge/hip lines if available
+            // If strictly gable with no hips, it might fall back to buildGableRoof logic inside buildHipGableRoof or we can explicit mapping
             case 'gable':
+                // Check if we have hip lines. If yes, it's a complex gable (or hip).
+                if (data.hipLines && data.hipLines.length > 0) {
+                    return this.buildHipRoof(data);
+                }
                 return this.buildGableRoof(data);
-            case 'hip-gable':
-                return this.buildHipGableRoof(data);
+            case 'hip':
+                return this.buildHipRoof(data);
             default:
                 console.warn('[3D] Unknown roof style:', data.style);
                 return this.buildFlatRoof(data);

@@ -1,4 +1,4 @@
-import { Point } from '../domain/Point';
+import { Point } from '../types';
 
 /**
  * Ridge Line (đường nóc mái)
@@ -18,7 +18,8 @@ export interface RidgeLine {
 export class RidgeLineCalculator {
 
     /**
-     * Tính ridge line cho polygon hình chữ nhật
+     * Tính ridge line cho polygon hình chữ nhật (Hip Roof)
+     * Công thức: Ridge = L - W
      * @param polygon Các đỉnh của polygon (đã có overhang)
      * @returns Ridge line hoặc null nếu không phải hình chữ nhật
      */
@@ -37,7 +38,8 @@ export class RidgeLineCalculator {
 
         const { length, width, orientation } = dimensions;
 
-        // Tính độ dài ridge theo công thức: Ridge = L - W
+        // Tính độ dài ridge theo công thức: Ridge = L - W (cho Hip Roof)
+        // Nếu là Gable (mái chữ A), ridge sẽ bằng L
         const ridgeLength = length - width;
 
         if (ridgeLength <= 0) {
@@ -45,11 +47,30 @@ export class RidgeLineCalculator {
             return null;
         }
 
-        // Tính vị trí ridge line
-        // Ridge nằm ở giữa, song song với chiều dài
-        // Cách mép ngắn một khoảng = width/2
-
         return this.createRidgeLine(polygon, ridgeLength, orientation);
+    }
+
+    /**
+     * Tính ridge line cho Gable Roof (Mái chữ A)
+     * Công thức: Ridge = Length + 2 * Overhang (kéo dài hết mái ra cả phần overhang)
+     */
+    public calculateGableRidgeLine(polygon: Point[], overhang: number = 0): RidgeLine | null {
+        // Kiểm tra polygon có phải hình chữ nhật không
+        if (polygon.length !== 4) {
+            console.warn('[RidgeLineCalculator] Only supports rectangular polygons (4 vertices)');
+            return null;
+        }
+
+        // Tìm chiều dài và chiều rộng của polygon
+        const dimensions = this.getPolygonDimensions(polygon);
+        if (!dimensions) {
+            return null;
+        }
+
+        const { length, orientation } = dimensions;
+
+        // Đối với Gable, Ridge dài bằng chiều dài mái (Length) cộng thêm phần overhang hai đầu
+        return this.createRidgeLine(polygon, length + (2 * overhang), orientation);
     }
 
     /**
