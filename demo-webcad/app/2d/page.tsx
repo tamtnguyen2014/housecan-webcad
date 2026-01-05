@@ -58,8 +58,8 @@ import {
   removeService,
   FloorType,
 } from '../../../src';
-import { updateRoomIdMapFromMenu } from '../../../src/Optiframe/Utils/RoomIdMap';
-import { updateImageUrlMapFromMenu } from '../../../src/Optiframe/Utils/ImageUrlMapper';
+import { updateRoomIdMapFromMenu, ROOM_ID_MAP } from '../../../src/Optiframe/Utils/RoomIdMap';
+import { updateImageUrlMapFromMenu, getLocalImageUrl } from '../../../src/Optiframe/Utils/ImageUrlMapper';
 
 type FurnitureType = FittingType | StairType | EquipmentType;
 import { cn } from '../../lib/utils';
@@ -361,12 +361,81 @@ const Page2D = () => {
           if (category === Category.ROOM && element && element.items) {
             console.log('[Page2D] Updating dynamic room colors from fetched menu data');
             updateRoomIdMapFromMenu(element.items);
+
+            // [FIX] Update existing rooms with new colors
+            const currentFloorPlan = floorPlanRef.current;
+            if (currentFloorPlan) {
+              const rooms = currentFloorPlan.getRoomEntities();
+              let hasChanges = false;
+
+              rooms.forEach(room => {
+                // Check if room has an ID that maps to formatting rules
+                // room.id comes from element_master_id for scan data
+                const mapping = ROOM_ID_MAP[room.id as number];
+                if (mapping) {
+                  let changed = false;
+                  if (mapping.wall_color && room.wallColor !== mapping.wall_color) {
+                    room.wallColor = mapping.wall_color;
+                    changed = true;
+                  }
+                  if (mapping.background_color && room.backgroundColor !== mapping.background_color) {
+                    room.backgroundColor = mapping.background_color;
+                    changed = true;
+                  }
+                  if (changed) {
+                    hasChanges = true;
+                  }
+                }
+              });
+
+              if (hasChanges && viewerRef.current) {
+                viewerRef.current.render(true); // Force re-render
+                console.log('[Page2D] Updated existing rooms with new colors from menu');
+              }
+            }
           }
 
           // [ADD] Dynamic update image URL mapping
           if (element && element.items) {
             // console.log(`[Page2D] Updating image URLs for category ${category}`);
             updateImageUrlMapFromMenu(category, element.items);
+
+            // [ADD] Update existing facility entities (imagePath)
+            const currentFloorPlan = floorPlanRef.current;
+            if (currentFloorPlan) {
+              const allEntities = currentFloorPlan.entities.items;
+              let hasEntityChanges = false;
+
+              // Map for faster lookup keys = item.id (numeric)
+              const itemMap = new Map();
+              element.items.forEach((item: any) => {
+                if (item.id) itemMap.set(Number(item.id), item);
+              });
+
+              allEntities.forEach((entity: any) => {
+                // Match category
+                // entity.category is typically string matching Category or Category enum
+                if (entity.category === category) {
+                  const item = itemMap.get(Number(entity.id));
+                  if (item) {
+                    // Resolve new image path using the updated maps
+                    const newImagePath = getLocalImageUrl(entity.id, category, item.file_url);
+
+                    // Check if imagePath property exists and is different
+                    if (newImagePath && (entity as any).imagePath !== undefined && (entity as any).imagePath !== newImagePath) {
+                      (entity as any).imagePath = newImagePath;
+                      hasEntityChanges = true;
+                      console.log(`[Page2D] Updated imagePath for entity ${entity.identifier} (${entity.id})`);
+                    }
+                  }
+                }
+              });
+
+              if (hasEntityChanges && viewerRef.current) {
+                console.log(`[Page2D] Render triggered by entity updates for category ${category}`);
+                viewerRef.current.render(true);
+              }
+            }
           }
 
           if (element && element.items) {
