@@ -1,4 +1,4 @@
-import { Point } from '../domain/Point';
+import { Point } from '../utils/MathUtils';
 
 /**
  * Đại diện cho một hip line trong hệ thống mái

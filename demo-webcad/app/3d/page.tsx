@@ -87,6 +87,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import Link from 'next/link';
 import { RoofGeometryBuilder, RoofData } from './utils/roofGeometryBuilder';
+import CameraControls from './components/CameraControls';
+import * as CameraUtils from './utils/cameraUtils';
 
 const Page3D = () => {
     const mountRef = useRef<HTMLDivElement>(null);
@@ -99,10 +101,17 @@ const Page3D = () => {
     const [riseValue, setRiseValue] = useState<number>(0);
     const [roofStyle, setRoofStyle] = useState<string>('shed');
     const sceneRef = useRef<THREE.Scene | null>(null);
+    const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+    const orthographicCameraRef = useRef<THREE.OrthographicCamera | null>(null);
+    const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+    const controlsRef = useRef<any>(null);
     const roofGroupRef = useRef<THREE.Group | null>(null); // Group to hold all roof parts
     const wireframeRef = useRef<THREE.LineSegments | null>(null);
     const roofDataRef = useRef<any>(null);
     const roofPolygonRef = useRef<any[]>([]);
+    const [currentView, setCurrentView] = useState<CameraUtils.CameraViewType>('perspective');
+    const [currentCameraType, setCurrentCameraType] = useState<CameraUtils.CameraType>('perspective');
+    const activeCameraRef = useRef<THREE.PerspectiveCamera | THREE.OrthographicCamera | null>(null);
 
     useEffect(() => {
         if (!mountRef.current) return;
@@ -203,23 +212,27 @@ const Page3D = () => {
         scene.background = new THREE.Color(0xf0f0f0);
         sceneRef.current = scene; // Store scene ref for updates
 
-        const camera = new THREE.PerspectiveCamera(
-            75,
-            window.innerWidth / window.innerHeight,
-            0.1,
-            10000
-        );
-        camera.position.set(0, 50, 80);
-        camera.lookAt(0, 0, 0);
+        // Create cameras using utility functions
+        const aspect = window.innerWidth / window.innerHeight;
+        const camera = CameraUtils.createPerspectiveCamera(aspect);
+        cameraRef.current = camera; // Save camera to ref
+
+        const orthographicCamera = CameraUtils.createOrthographicCamera(aspect);
+        orthographicCameraRef.current = orthographicCamera;
+
+        // Set initial active camera
+        activeCameraRef.current = camera;
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(window.devicePixelRatio);
         mountRef.current.appendChild(renderer.domElement);
+        rendererRef.current = renderer; // Save renderer to ref
 
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
+        controlsRef.current = controls; // Save controls to ref
 
         // Add lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -293,9 +306,6 @@ const Page3D = () => {
 
             if (roofPolygon && roofPolygon.length >= 3) {
 
-
-                const roofBuilder = new RoofGeometryBuilder(1); // Scale 10 (100x from 0.1)
-
                 // Prepare roof data
                 const roofData: RoofData = {
                     polygon: roofPolygon,
@@ -324,11 +334,8 @@ const Page3D = () => {
 
                 }
 
-
-
-
-                // Build 3D roof geometry
-                const roofMesh = roofBuilder.buildRoof(roofData);
+                // // Build 3D roof geometry
+                // const roofMesh = roofBuilder.buildRoof(roofData);
                 // scene.add(roofMesh);
 
                 // ============ INIT DATA REFS ============
@@ -357,15 +364,21 @@ const Page3D = () => {
         const animate = () => {
             requestAnimationFrame(animate);
             controls.update();
-            renderer.render(scene, camera);
+            // Use active camera from ref (can be perspective or orthographic)
+            const currentCamera = activeCameraRef.current || camera;
+            renderer.render(scene, currentCamera);
         };
 
         animate();
 
         const handleResize = () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+            if (cameraRef.current && orthographicCameraRef.current && rendererRef.current) {
+                CameraUtils.handleCameraResize(
+                    cameraRef.current,
+                    orthographicCameraRef.current,
+                    rendererRef.current
+                );
+            }
         };
 
         window.addEventListener('resize', handleResize);
@@ -1321,6 +1334,22 @@ const Page3D = () => {
         }
     };
 
+    // Camera view switching functions
+    const switchCameraView = (view: CameraUtils.CameraViewType) => {
+        if (!cameraRef.current || !orthographicCameraRef.current || !controlsRef.current) return;
+
+        const result = CameraUtils.switchCameraView(
+            view,
+            cameraRef.current,
+            orthographicCameraRef.current,
+            controlsRef.current
+        );
+
+        setCurrentView(view);
+        setCurrentCameraType(result.cameraType);
+        activeCameraRef.current = result.activeCamera;
+    };
+
     // Listen for updates
     useEffect(() => {
         if (dataLoaded) {
@@ -1330,9 +1359,20 @@ const Page3D = () => {
 
     return (
         <div className="relative w-full h-screen">
+            {/* Camera Views Control - Top Center */}
+            <CameraControls
+                currentView={currentView}
+                currentCameraType={currentCameraType}
+                onViewChange={switchCameraView}
+            />
+
+            {/* Left Panel - Back to 2D */}
             <div className="absolute top-4 left-4 z-10 flex flex-col gap-2">
                 <Link href="/2d" className="bg-white p-2 rounded shadow hover:bg-gray-100 font-bold text-center">
                     Back to 2D
+                </Link>
+                <Link href="/3d-2d-view" className="bg-blue-600 text-white p-2 rounded shadow hover:bg-blue-700 font-bold text-center">
+                    📐 View 2D Outline
                 </Link>
 
                 {/* Shed Direction Control */}

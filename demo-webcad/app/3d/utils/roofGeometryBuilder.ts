@@ -468,17 +468,10 @@ export class RoofGeometryBuilder {
                 return this.buildFlatRoof(data);
             case 'shed':
                 return this.buildShedRoof(data);
-            // Both gable and hip-gable use complex geometry with ridge/hip lines if available
-            // If strictly gable with no hips, it might fall back to buildGableRoof logic inside buildHipGableRoof or we can explicit mapping
             case 'gable':
-                // // Check if we have hip lines. If yes, it's a complex gable (or hip).
-                // if (data.hipLines && data.hipLines.length > 0) {
-                //     return this.buildHipRoof(data);
-                // }
                 return this.buildGableRoof(data);
             case 'hip':
-                // return this.buildHipRoof(data);
-                console.log('[3D] Building hip roof');
+                return this.buildHipRoof(data);
             default:
                 console.warn('[3D] Unknown roof style:', data.style);
                 return this.buildFlatRoof(data);
