@@ -777,8 +777,8 @@ const Page3D = () => {
                 pushShedQuad(v_out_c_bot, v_out_n_bot, v_out_n_top, v_out_c_top);
                 // Inner Face (CCW on inner points -> Inward Normal)
                 pushShedQuad(v_in_n_bot, v_in_c_bot, v_in_c_top, v_in_n_top);
-                // Top Rim (Up)
-                pushShedQuad(v_out_c_top, v_out_n_top, v_in_n_top, v_in_c_top);
+                // Top Rim (Up) - Removed to prevent Z-fighting with Top Slab
+                // pushShedQuad(v_out_c_top, v_out_n_top, v_in_n_top, v_in_c_top);
                 // Bottom Rim (Down)
                 pushShedQuad(v_out_n_bot, v_out_c_bot, v_in_c_bot, v_in_n_bot);
             }
