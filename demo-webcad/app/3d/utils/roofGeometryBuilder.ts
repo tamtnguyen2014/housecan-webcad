@@ -41,77 +41,146 @@ export interface RoofData {
 }
 
 export class RoofGeometryBuilder {
-    private scale: number = 0.1; // Scale down for better viewing in 3D
+    private thickness: number = 0.1; // 100mm default thickness
+    private materials: {
+        base: THREE.MeshStandardMaterial;
+        slope: THREE.MeshStandardMaterial;
+        top: THREE.MeshStandardMaterial;
+        ridgeLine: THREE.LineBasicMaterial;
+        hipLine: THREE.LineBasicMaterial;
+    };
 
-    constructor(scale?: number) {
-        if (scale) this.scale = scale;
+    constructor() {
+        this.materials = {
+            base: new THREE.MeshStandardMaterial({
+                color: 0x2196F3, // Blue
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+            }),
+            slope: new THREE.MeshStandardMaterial({
+                color: 0x4CAF50, // Green
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+            }),
+            top: new THREE.MeshStandardMaterial({
+                color: 0x333333, // Dark Grey
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+            }),
+            ridgeLine: new THREE.LineBasicMaterial({ color: 0xFF0000, linewidth: 2 }),
+            hipLine: new THREE.LineBasicMaterial({ color: 0xFF5722, linewidth: 2 })
+        };
     }
 
     /**
-     * Tính toán slope (độ dốc) từ run và rise
+     * Main method: Build 3D roof từ data
      */
-    private calculateSlope(run: number, rise: number): number {
-        if (run === 0) return 0;
-        return rise / run;
+    public buildRoof(data: RoofData): THREE.Group {
+        console.log('[3D Builder] Building roof style:', data.style);
+        switch (data.style) {
+            case 'flat':
+                return this.buildFlatRoof(data);
+            case 'shed':
+            // return this.buildShedRoof(data);
+            case 'gable':
+                return this.buildGableRoof(data);
+            case 'hip':
+                return this.buildHipRoof(data);
+            default:
+                console.warn('[3D Builder] Unknown style, defaulting to flat');
+                return this.buildFlatRoof(data);
+        }
     }
 
+    // --- BUILDERS ---
+
     /**
-     * Tạo 3D mesh cho flat roof (mái phẳng)
+     * Creates the base walls (shape under the roof)
      */
+    private buildBaseWalls(polygon: Point2D[], riseHeight: number, thickness: number): THREE.Mesh {
+        const polyArea = this.getPolygonArea(polygon);
+        const pOff1 = this.getOffsetPolygon(polygon, thickness);
+        const pOff2 = this.getOffsetPolygon(polygon, -thickness);
+        const innerPoly = this.getPolygonArea(pOff1) < polyArea ? pOff1 : pOff2;
+
+        const wallShape = new THREE.Shape();
+        polygon.forEach((p, i) => {
+            if (i === 0) wallShape.moveTo(p.x, -p.y);
+            else wallShape.lineTo(p.x, -p.y);
+        });
+        wallShape.closePath();
+
+        const innerPath = new THREE.Path();
+        innerPoly.forEach((p, i) => {
+            if (i === 0) innerPath.moveTo(p.x, -p.y);
+            else innerPath.lineTo(p.x, -p.y);
+        });
+        innerPath.closePath();
+        wallShape.holes.push(innerPath);
+
+        const wallGeom = new THREE.ExtrudeGeometry(wallShape, { depth: riseHeight, bevelEnabled: false });
+        // Transform to match 3D world coords
+        const wallMesh = new THREE.Mesh(wallGeom, this.materials.base);
+        wallMesh.rotation.x = Math.PI / 2;
+        wallMesh.geometry.translate(0, 0, -riseHeight);
+        wallMesh.geometry.rotateX(Math.PI / 2);
+        wallMesh.rotation.set(0, 0, 0); // Cleanup rotation
+        return wallMesh;
+    }
+
     private buildFlatRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
         const polygon = data.offsetPolygon || data.polygon;
+        const thickness = this.thickness;
+        const riseHeight = data.rise / 1000;
 
-        // Create base vertices at ground level (y = 0)
-        const baseVertices = polygon.map(p => new THREE.Vector3(
-            p.x * this.scale,
-            0,
-            -p.y * this.scale
-        ));
-
-        // Create flat surface
-        if (baseVertices.length >= 3) {
-            const shape = new THREE.Shape();
-            shape.moveTo(baseVertices[0].x, baseVertices[0].z);
-            for (let i = 1; i < baseVertices.length; i++) {
-                shape.lineTo(baseVertices[i].x, baseVertices[i].z);
-            }
-
-            const geometry = new THREE.ShapeGeometry(shape);
-            const material = new THREE.MeshStandardMaterial({
-                color: 0x8b4513,
-                side: THREE.DoubleSide,
-                transparent: false,
-                opacity: 1
-            });
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.rotation.x = -Math.PI / 2;
-            mesh.position.y = 0.1; // Slightly above ground
-            group.add(mesh);
-
-            // Add outline
-            const outlineGeometry = new THREE.BufferGeometry().setFromPoints(baseVertices);
-            const outlineMaterial = new THREE.LineBasicMaterial({ color: 0xff0000, linewidth: 2 });
-            const outline = new THREE.LineLoop(outlineGeometry, outlineMaterial);
-            outline.position.y = 0.2;
-            group.add(outline);
+        // Add Base Walls
+        if (riseHeight > 0) {
+            const walls = this.buildBaseWalls(polygon, riseHeight, thickness);
+            group.add(walls);
         }
+
+        // Simple extrusion for flat roof
+        const shape = new THREE.Shape();
+        polygon.forEach((p, i) => {
+            if (i === 0) shape.moveTo(p.x, -p.y);
+            else shape.lineTo(p.x, -p.y);
+        });
+        shape.closePath();
+
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+            depth: thickness,
+            bevelEnabled: false
+        });
+
+        // Rotate to horizontal (XZ plane)
+        geometry.rotateX(Math.PI / 2);
+
+        // Lift slightly to sit on top of walls (assuming walls at 0 to rise? No, flat roof usually sits on top plate)
+        // For visualization consistency with other roofs, we might want to put it at 'rise' height 
+        // OR just at 0 if the 'rise' param controls its height. 
+        // In the context of this app, 'rise' seems to be the wall height/base height.
+        const elevation = data.rise / 1000;
+        geometry.translate(0, elevation, 0);
+
+        const mesh = new THREE.Mesh(geometry, this.materials.top);
+        group.add(mesh);
 
         return group;
     }
 
-    /**
-     * Tạo 3D mesh cho shed roof (mái đổ)
-     * Một cạnh cao, một cạnh thấp
-     */
     private buildShedRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
-        const polygon = data.offsetPolygon || data.polygon;
-        const slope = this.calculateSlope(data.run, data.rise);
+        const polygon = data.polygon;
+        // Units in page.tsx were mm / 1000 => meters. 
+        const runHeight = data.run / 1000;
+        const riseHeight = data.rise / 1000;
+        const thickness = this.thickness;
 
-        console.log('[3D] Building shed roof, slope:', slope, 'direction:', data.shedDirection);
-
-        // Tính bounding box để xác định hướng
+        // Bounding Box
         let minX = Infinity, maxX = -Infinity;
         let minY = Infinity, maxY = -Infinity;
         polygon.forEach(p => {
@@ -120,397 +189,553 @@ export class RoofGeometryBuilder {
             minY = Math.min(minY, p.y);
             maxY = Math.max(maxY, p.y);
         });
-
         const width = maxX - minX;
         const depth = maxY - minY;
 
-        // Tạo vertices với độ cao dựa trên shed direction
-        const vertices: THREE.Vector3[] = [];
-
-        polygon.forEach(p => {
-            let height = 0;
-
-            switch (data.shedDirection) {
-                case 'down':
-                    // Cao ở phía trên (minY), thấp ở phía dưới (maxY)
-                    height = ((maxY - p.y) / depth) * data.rise * this.scale;
-                    break;
-                case 'up':
-                    // Thấp ở phía trên (minY), cao ở phía dưới (maxY)
-                    height = ((p.y - minY) / depth) * data.rise * this.scale;
-                    break;
-                case 'right':
-                    // Cao ở phía trái (minX), thấp ở phía phải (maxX)
-                    height = ((maxX - p.x) / width) * data.rise * this.scale;
-                    break;
-                case 'left':
-                    // Thấp ở phía trái (minX), cao ở phía phải (maxX)
-                    height = ((p.x - minX) / width) * data.rise * this.scale;
-                    break;
-                default:
-                    height = 0;
+        const getSlopeHeight = (x: number, y: number) => {
+            let heightRatio = 0;
+            switch (data.shedDirection || 'up') {
+                case 'up': heightRatio = (y - minY) / depth; break;
+                case 'down': heightRatio = (maxY - y) / depth; break;
+                case 'right': heightRatio = (x - minX) / width; break;
+                case 'left': heightRatio = (maxX - x) / width; break;
             }
+            return heightRatio * runHeight;
+        };
 
-            vertices.push(new THREE.Vector3(
-                p.x * this.scale,
-                height,
-                -p.y * this.scale
-            ));
+        const polyAreaShed = this.getPolygonArea(polygon);
+        const pOff1Shed = this.getOffsetPolygon(polygon, thickness);
+        const pOff2Shed = this.getOffsetPolygon(polygon, -thickness);
+        const innerPolyShed = this.getPolygonArea(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
+
+        const shedWallPos: number[] = [];
+        const pushShedQuad = (v1: any, v2: any, v3: any, v4: any) => {
+            shedWallPos.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
+            shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
+        };
+
+        for (let i = 0; i < polygon.length; i++) {
+            const curr = polygon[i];
+            const next = polygon[(i + 1) % polygon.length];
+            const currIn = innerPolyShed[i];
+            const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
+
+            const h_out_c = getSlopeHeight(curr.x, curr.y) + riseHeight;
+            const h_out_n = getSlopeHeight(next.x, next.y) + riseHeight;
+            const h_in_c = getSlopeHeight(currIn.x, currIn.y) + riseHeight;
+            const h_in_n = getSlopeHeight(nextIn.x, nextIn.y) + riseHeight;
+
+            const v_out_c_bot = { x: curr.x, y: 0, z: -curr.y };
+            const v_out_n_bot = { x: next.x, y: 0, z: -next.y };
+            const v_out_c_top = { x: curr.x, y: h_out_c, z: -curr.y };
+            const v_out_n_top = { x: next.x, y: h_out_n, z: -next.y };
+
+            const v_in_c_bot = { x: currIn.x, y: 0, z: -currIn.y };
+            const v_in_n_bot = { x: nextIn.x, y: 0, z: -nextIn.y };
+            const v_in_c_top = { x: currIn.x, y: h_in_c, z: -currIn.y };
+            const v_in_n_top = { x: nextIn.x, y: h_in_n, z: -nextIn.y };
+
+            // Outer Face
+            pushShedQuad(v_out_c_bot, v_out_n_bot, v_out_n_top, v_out_c_top);
+            // Inner Face
+            pushShedQuad(v_in_n_bot, v_in_c_bot, v_in_c_top, v_in_n_top);
+            // Bottom Rim
+            pushShedQuad(v_out_n_bot, v_out_c_bot, v_in_c_bot, v_in_n_bot);
+        }
+
+        const shedWallGeom = new THREE.BufferGeometry();
+        shedWallGeom.setAttribute('position', new THREE.Float32BufferAttribute(shedWallPos, 3));
+        shedWallGeom.computeVertexNormals();
+        const shedWallMesh = new THREE.Mesh(shedWallGeom, this.materials.base);
+        group.add(shedWallMesh);
+
+        // Top Slab
+        const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
+        const pb = { x: maxX, y: minY, h: getSlopeHeight(maxX, minY) + riseHeight };
+        const pc = { x: minX, y: maxY, h: getSlopeHeight(minX, maxY) + riseHeight };
+        const va = new THREE.Vector3(pb.x - pa.x, pb.h - pa.h, -(pb.y - pa.y));
+        const vb = new THREE.Vector3(pc.x - pa.x, pc.h - pa.h, -(pc.y - pa.y));
+        const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
+        if (normal.y < 0) normal.negate();
+
+        const bottomVs: THREE.Vector3[] = [];
+        const topVs: THREE.Vector3[] = [];
+        polygon.forEach(p => {
+            const h = getSlopeHeight(p.x, p.y) + riseHeight;
+            const vBottom = new THREE.Vector3(p.x, h, -p.y);
+            const vTop = vBottom.clone().add(normal.clone().multiplyScalar(thickness));
+            bottomVs.push(vBottom);
+            topVs.push(vTop);
         });
 
-        console.log('[3D] Shed roof vertices sample:', vertices.slice(0, 2));
+        const slabGeometry = this.createSlabGeometry(bottomVs, topVs, polygon);
+        const slabMesh = new THREE.Mesh(slabGeometry, this.materials.top);
+        group.add(slabMesh);
 
-        // Create roof surface
-        if (vertices.length >= 3) {
-            // Tạo geometry từ vertices
-            const positions: number[] = [];
-            const indices: number[] = [];
+        return group;
+    }
 
-            // Add base vertices (ground level)
-            polygon.forEach(p => {
-                positions.push(p.x * this.scale, 0, -p.y * this.scale);
-            });
+    private buildHipRoof(data: RoofData): THREE.Group {
+        const group = new THREE.Group();
+        const polygon = data.polygon;
+        const runHeight = data.run / 1000;
+        const riseHeight = data.rise / 1000;
+        const thickness = this.thickness;
+        const EPSILON = 0.01;
 
-            // Add top vertices (with height)
-            vertices.forEach(v => {
-                positions.push(v.x, v.y, v.z);
-            });
+        // Base Walls
+        const wallMesh = this.buildBaseWalls(polygon, riseHeight, thickness);
+        group.add(wallMesh);
 
-            const n = polygon.length;
+        // Skeleton / Topology Calculation
+        const ridgeLine = data.ridgeLine;
+        const hipLines = data.hipLines || [];
+        const rawPoints: Point2D[] = [];
+        if (ridgeLine && ridgeLine.start && ridgeLine.end) rawPoints.push(ridgeLine.start, ridgeLine.end);
+        hipLines.forEach(l => {
+            if (l.end) rawPoints.push(l.end);
+            if (l.start) rawPoints.push(l.start);
+        });
 
-            // Create top face (triangulate)
-            for (let i = 1; i < n - 1; i++) {
-                indices.push(n, n + i, n + i + 1);
+        const processedInternal: Point3D[] = [];
+        rawPoints.forEach(p => {
+            const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
+            const onBoundary = this.getDistToContour(p, polygon) < EPSILON;
+            if (!exists && !onBoundary) {
+                processedInternal.push({ x: p.x, y: p.y, z: 0 });
+            }
+        });
+
+        let maxDist = 0;
+        processedInternal.forEach(p => {
+            const d = this.getDistToContour(p, polygon);
+            if (d > maxDist) maxDist = d;
+        });
+
+        processedInternal.forEach(p => {
+            const d = this.getDistToContour(p, polygon);
+            const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+            p.z = riseHeight + ratio * runHeight;
+        });
+
+        // Corner Mapping
+        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(polygon.length).fill(null);
+        const getZ = (p: Point2D) => {
+            const d = this.getDistToContour(p, polygon);
+            const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+            return riseHeight + ratio * runHeight;
+        };
+
+        hipLines.forEach(l => {
+            for (let i = 0; i < polygon.length; i++) {
+                const cp = polygon[i];
+                const d = Math.sqrt((cp.x - l.start.x) ** 2 + (cp.y - l.start.y) ** 2);
+                if (d < EPSILON) {
+                    const z = getZ(l.end);
+                    cornerToInternal[i] = new THREE.Vector3(l.end.x, z, -l.end.y);
+                    break;
+                }
+            }
+        });
+
+        // Panel Generation
+        for (let i = 0; i < polygon.length; i++) {
+            const p1_2d = polygon[i];
+            const p2_2d = polygon[(i + 1) % polygon.length];
+            const v1_int = cornerToInternal[i];
+            const v2_int = cornerToInternal[(i + 1) % polygon.length];
+
+            if (v1_int && v2_int) {
+                const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
+                const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
+
+                if (v1_int.distanceTo(v2_int) < EPSILON) {
+                    // Triangle Panel
+                    this.createPanel([p1, p2, v1_int], group, thickness);
+                } else {
+                    // Quad Panel
+                    this.createPanel([p1, p2, v2_int, v1_int], group, thickness);
+                }
+            }
+        }
+
+        // Visualize Lines
+        this.addDebugLines(group, ridgeLine, hipLines, polygon, riseHeight, runHeight, maxDist, EPSILON);
+
+        return group;
+    }
+
+    private buildGableRoof(data: RoofData): THREE.Group {
+        const group = new THREE.Group();
+        const polygon = data.polygon;
+        const runHeight = data.run / 1000;
+        const riseHeight = data.rise / 1000;
+        const thickness = this.thickness;
+        const EPSILON = 0.01;
+
+        // Base Walls
+        const wallMesh = this.buildBaseWalls(polygon, riseHeight, thickness);
+        group.add(wallMesh);
+
+        // Gable Specific Topology
+        const ridgeLine = data.ridgeLine;
+        const rawPoints: Point2D[] = [];
+        if (ridgeLine) rawPoints.push(ridgeLine.start, ridgeLine.end);
+
+        const processedInternal: Point3D[] = [];
+        rawPoints.forEach(p => {
+            const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
+            const onBoundary = this.getDistToContour(p, polygon) < EPSILON;
+
+            // For Gable, ridge ends ARE on boundary likely, but needed as internal reference
+            // Wait, logic in page.tsx says: if (dStart < EPSILON) isRidgePoint = true;
+            // AND "if (!exists && (!onBoundary || isRidgePoint))"
+            let isRidgePoint = false;
+            if (ridgeLine) {
+                const dStart = Math.sqrt((p.x - ridgeLine.start.x) ** 2 + (p.y - ridgeLine.start.y) ** 2);
+                const dEnd = Math.sqrt((p.x - ridgeLine.end.x) ** 2 + (p.y - ridgeLine.end.y) ** 2);
+                if (dStart < EPSILON || dEnd < EPSILON) isRidgePoint = true;
             }
 
-            // Create side faces
-            for (let i = 0; i < n; i++) {
-                const next = (i + 1) % n;
-                // Two triangles per side
-                indices.push(i, next, n + i);
-                indices.push(next, n + next, n + i);
+            if (!exists && (!onBoundary || isRidgePoint)) {
+                processedInternal.push({ x: p.x, y: p.y, z: 0 });
+            }
+        });
+
+        let maxDist = 0;
+        processedInternal.forEach(p => { const d = this.getDistToContour(p, polygon); if (d > maxDist) maxDist = d; });
+
+        // Calculate heights
+        processedInternal.forEach(p => {
+            // If ridge point, it's at TOP height
+            let isRidgePoint = false;
+            if (ridgeLine) {
+                const dStart = Math.sqrt((p.x - ridgeLine.start.x) ** 2 + (p.y - ridgeLine.start.y) ** 2);
+                const dEnd = Math.sqrt((p.x - ridgeLine.end.x) ** 2 + (p.y - ridgeLine.end.y) ** 2);
+                if (dStart < EPSILON || dEnd < EPSILON) isRidgePoint = true;
             }
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setIndex(indices);
-            geometry.computeVertexNormals();
+            if (isRidgePoint) {
+                p.z = riseHeight + runHeight; // Top of gable
+            } else {
+                const d = this.getDistToContour(p, polygon);
+                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                p.z = riseHeight + ratio * runHeight;
+            }
+        });
 
-            const material = new THREE.MeshStandardMaterial({
-                color: 0xa0522d,
-                side: THREE.DoubleSide,
-            });
+        // Corner Mapping
+        // For Gable, we map corners to ridge ends if they are close
+        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(polygon.length).fill(null);
+        const ridgeZ = riseHeight + runHeight;
+        const ridgeStart3D = ridgeLine ? new THREE.Vector3(ridgeLine.start.x, ridgeZ, -ridgeLine.start.y) : null;
+        const ridgeEnd3D = ridgeLine ? new THREE.Vector3(ridgeLine.end.x, ridgeZ, -ridgeLine.end.y) : null;
 
-            const mesh = new THREE.Mesh(geometry, material);
-            group.add(mesh);
+        if (ridgeLine && ridgeStart3D && ridgeEnd3D) {
+            for (let i = 0; i < polygon.length; i++) {
+                const cp = polygon[i];
+                // Simple logic: map to closest ridge end
+                const dStart = Math.sqrt((cp.x - ridgeLine.start.x) ** 2 + (cp.y - ridgeLine.start.y) ** 2);
+                const dEnd = Math.sqrt((cp.x - ridgeLine.end.x) ** 2 + (cp.y - ridgeLine.end.y) ** 2);
 
-            // Add wireframe
-            const wireframe = new THREE.WireframeGeometry(geometry);
-            const line = new THREE.LineSegments(wireframe, new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 1 }));
+                // Gable usually implies 2 sides map to start, 2 sides map to end (for a rectangle)
+                if (dStart <= dEnd) cornerToInternal[i] = ridgeStart3D;
+                else cornerToInternal[i] = ridgeEnd3D;
+            }
+        }
+
+        // Panel Gen
+        for (let i = 0; i < polygon.length; i++) {
+            const p1_2d = polygon[i];
+            const p2_2d = polygon[(i + 1) % polygon.length];
+            const v1_int = cornerToInternal[i];
+            const v2_int = cornerToInternal[(i + 1) % polygon.length];
+
+            if (v1_int && v2_int) {
+                const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
+                const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
+
+                if (v1_int.distanceTo(v2_int) < EPSILON) {
+                    // Gable Ends (Green Walls) Logic
+                    // In page.tsx: "const w = new THREE.Mesh(geom, baseMaterial);"
+                    // This creates the vertical gable walls filling the gap
+                    const geom = new THREE.BufferGeometry();
+                    const vertices = new Float32Array([
+                        p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, v1_int.x, v1_int.y, v1_int.z,
+                        p1.x, p1.y, p1.z, v1_int.x, v1_int.y, v1_int.z, p2.x, p2.y, p2.z
+                    ]);
+                    geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                    geom.computeVertexNormals();
+                    const w = new THREE.Mesh(geom, this.materials.base); // Using base material for gable walls
+                    group.add(w);
+                } else {
+                    // Sloped Roof Panels
+                    this.createPanel([p1, p2, v2_int, v1_int], group, thickness);
+                }
+            }
+        }
+
+        // Add Ridge Line
+        if (ridgeLine && ridgeStart3D && ridgeEnd3D) {
+            const geom = new THREE.BufferGeometry().setFromPoints([ridgeStart3D, ridgeEnd3D]);
+            const line = new THREE.Line(geom, this.materials.ridgeLine);
+            line.position.y += 0.05;
             group.add(line);
         }
 
         return group;
     }
 
-    /**
-     * Tạo 3D mesh cho gable roof (mái 2 mặt đối xứng)
-     * Ridge line ở giữa, 2 bên dốc xuống
-     */
-    private buildGableRoof(data: RoofData): THREE.Group {
-        const group = new THREE.Group();
-        const polygon = data.offsetPolygon || data.polygon;
+    // --- HELPERS ---
 
-        // Nếu có ridge line, sử dụng nó để tính độ cao
-        if (data.ridgeLine) {
-            const ridgeHeight = data.rise * this.scale;
-
-            // Tạo vertices với độ cao dựa trên khoảng cách đến ridge line
-            const vertices: THREE.Vector3[] = [];
-
-            polygon.forEach(p => {
-                // Tính khoảng cách từ điểm đến ridge line
-                const dist = this.distanceToLineSegment(
-                    p,
-                    data.ridgeLine!.start,
-                    data.ridgeLine!.end
-                );
-
-                // Độ cao giảm dần theo khoảng cách
-                const height = Math.max(0, ridgeHeight - (dist * this.scale * this.calculateSlope(data.run, data.rise)));
-
-                vertices.push(new THREE.Vector3(
-                    p.x * this.scale,
-                    height,
-                    -p.y * this.scale
-                ));
-            });
-
-            // Create roof surface (similar to shed roof logic)
-            const positions: number[] = [];
-            const indices: number[] = [];
-
-            polygon.forEach(p => {
-                positions.push(p.x * this.scale, 0, -p.y * this.scale);
-            });
-
-            vertices.forEach(v => {
-                positions.push(v.x, v.y, v.z);
-            });
-
-            const n = polygon.length;
-
-            for (let i = 1; i < n - 1; i++) {
-                indices.push(n, n + i, n + i + 1);
-            }
-
-            for (let i = 0; i < n; i++) {
-                const next = (i + 1) % n;
-                indices.push(i, next, n + i);
-                indices.push(next, n + next, n + i);
-            }
-
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setIndex(indices);
-            geometry.computeVertexNormals();
-
-            const material = new THREE.MeshStandardMaterial({
-                color: 0xa0522d,
-                side: THREE.DoubleSide,
-            });
-
-            const mesh = new THREE.Mesh(geometry, material);
-            group.add(mesh);
-
-            // Draw ridge line in 3D
-            const ridgeVertices = [
-                new THREE.Vector3(
-                    data.ridgeLine.start.x * this.scale,
-                    ridgeHeight,
-                    -data.ridgeLine.start.y * this.scale
-                ),
-                new THREE.Vector3(
-                    data.ridgeLine.end.x * this.scale,
-                    ridgeHeight,
-                    -data.ridgeLine.end.y * this.scale
-                )
-            ];
-
-            const ridgeGeometry = new THREE.BufferGeometry().setFromPoints(ridgeVertices);
-            const ridgeMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 3 });
-            const ridgeLine = new THREE.Line(ridgeGeometry, ridgeMaterial);
-            group.add(ridgeLine);
-        } else {
-            // Fallback to simple peaked roof
-            console.warn('[3D] No ridge line data, using flat roof instead');
-            return this.buildFlatRoof(data);
+    private getPolygonArea(poly: Point2D[]) {
+        let area = 0;
+        for (let i = 0; i < poly.length; i++) {
+            const j = (i + 1) % poly.length;
+            area += poly[i].x * poly[j].y;
+            area -= poly[i].y * poly[j].x;
         }
-
-        return group;
+        return Math.abs(area / 2);
     }
 
-    /**
-     * Tạo 3D mesh cho hip roof (mái 4 mặt)
-     */
-    private buildHipRoof(data: RoofData): THREE.Group {
-        const group = new THREE.Group();
-        const polygon = data.offsetPolygon || data.polygon;
+    private getOffsetPolygon(poly: Point2D[], t: number) {
+        const offsetLines = [];
+        for (let i = 0; i < poly.length; i++) {
+            const p1 = poly[i];
+            const p2 = poly[(i + 1) % poly.length];
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            if (len < 1e-6) continue;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const ox = t * nx;
+            const oy = t * ny;
+            offsetLines.push({ A: nx, B: ny, C: nx * (p1.x + ox) + ny * (p1.y + oy) });
+        }
+        const newPoly = [];
+        for (let i = 0; i < offsetLines.length; i++) {
+            const l1 = offsetLines[i];
+            const l2 = offsetLines[(i + 1) % offsetLines.length];
+            const det = l1.A * l2.B - l2.A * l1.B;
+            if (Math.abs(det) < 1e-6) { newPoly.push(poly[(i + 1) % poly.length]); continue; }
+            newPoly.push({ x: (l2.B * l1.C - l1.B * l2.C) / det, y: (l1.A * l2.C - l2.A * l1.C) / det });
+        }
+        return newPoly;
+    }
 
-        // Similar to gable but with hip lines
-        if (data.ridgeLine && data.hipLines) {
-            const ridgeHeight = data.rise * this.scale;
-            const slope = this.calculateSlope(data.run, data.rise);
+    private getDistToContour(p: Point2D | Point3D, polygon: Point2D[]): number {
+        let minD = Infinity;
+        for (let i = 0; i < polygon.length; i++) {
+            const p1 = polygon[i];
+            const p2 = polygon[(i + 1) % polygon.length];
+            const d = this.distToSegment(p, p1, p2);
+            if (d < minD) minD = d;
+        }
+        return minD;
+    }
 
-            const vertices: THREE.Vector3[] = [];
+    private distToSegment(p: { x: number, y: number }, v: Point2D, w: Point2D) {
+        const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+        if (l2 === 0) return (p.x - v.x) ** 2 + (p.y - v.y) ** 2; // Squared dist
+        // Actually distToSegmentSquared logic in page.tsx, let's just implement sqrt here
+        return Math.sqrt(this.distToSegmentSquared(p, v, w));
+    }
 
-            polygon.forEach(p => {
-                // Calculate height based on distance to ridge line
-                let height = ridgeHeight;
+    private distToSegmentSquared(p: { x: number, y: number }, v: Point2D, w: Point2D) {
+        const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+        if (l2 === 0) return (p.x - v.x) ** 2 + (p.y - v.y) ** 2;
+        let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return (p.x - (v.x + t * (w.x - v.x))) ** 2 + (p.y - (v.y + t * (w.y - v.y))) ** 2;
+    }
 
-                // Find minimum distance to ridge or hip lines
-                const distToRidge = this.distanceToLineSegment(
-                    p,
-                    data.ridgeLine!.start,
-                    data.ridgeLine!.end
-                );
+    private createPanel(verts: THREE.Vector3[], group: THREE.Group, thickness: number) {
+        if (verts.length < 3) return;
+        const verticalOffset = thickness * 1.2;
+        const topVerts = verts.map(v => new THREE.Vector3(v.x, v.y + verticalOffset, v.z));
+        const pos: number[] = [];
 
-                let minDist = distToRidge;
+        const pushTri = (vArr: THREE.Vector3[], i1: number, i2: number, i3: number) => {
+            pos.push(vArr[i1].x, vArr[i1].y, vArr[i1].z);
+            pos.push(vArr[i2].x, vArr[i2].y, vArr[i2].z);
+            pos.push(vArr[i3].x, vArr[i3].y, vArr[i3].z);
+        };
 
-                // Check distance to hip lines
-                if (data.hipLines) {
-                    data.hipLines.forEach(hipLine => {
-                        const distToHip = this.distanceToLineSegment(p, hipLine.start, hipLine.end);
-                        minDist = Math.min(minDist, distToHip);
-                    });
+        // Top Faces
+        for (let i = 1; i < verts.length - 1; i++) {
+            pushTri(topVerts, 0, i, i + 1); // CCW
+        }
+        // Bottom Faces
+        for (let i = 1; i < verts.length - 1; i++) {
+            pushTri(verts, 0, i + 1, i); // CW
+        }
+        // Side Faces
+        for (let i = 0; i < verts.length; i++) {
+            const next = (i + 1) % verts.length;
+            const vc = verts[i];
+            const vn = verts[next];
+            const tc = topVerts[i];
+            const tn = topVerts[next];
+            pushTri([vc, vn, tn, tc], 0, 1, 2);
+            pushTri([vc, vn, tn, tc], 0, 2, 3);
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geom.computeVertexNormals();
+        const m = new THREE.Mesh(geom, this.materials.top);
+        group.add(m);
+    }
+
+    private createSlabGeometry(bottomVs: THREE.Vector3[], topVs: THREE.Vector3[], polygon: Point2D[]) {
+        const positions: number[] = [];
+        const indices: number[] = [];
+        bottomVs.forEach(v => positions.push(v.x, v.y, v.z));
+        topVs.forEach(v => positions.push(v.x, v.y, v.z));
+        const n = bottomVs.length;
+
+        // Sides
+        for (let i = 0; i < n; i++) {
+            const next = (i + 1) % n;
+            indices.push(i, next, n + i);
+            indices.push(next, n + next, n + i);
+        }
+
+        // Top/Bottom caps
+        const contour: THREE.Vector2[] = [];
+        polygon.forEach(p => contour.push(new THREE.Vector2(p.x, p.y)));
+        const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+
+        // Top (offset by n)
+        triangles.forEach(face => indices.push(n + face[0], n + face[1], n + face[2]));
+        // Bottom (reverse)
+        triangles.forEach(face => indices.push(face[0], face[2], face[1]));
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        return geom;
+    }
+
+    private addDebugLines(group: THREE.Group, ridgeLine: RidgeLine | undefined, hipLines: HipLine[] | undefined, polygon: Point2D[], riseHeight: number, runHeight: number, maxDist: number, epsilon: number) {
+        const getPoint3D = (p2d: Point2D) => {
+            const d = this.getDistToContour(p2d, polygon);
+            let z = riseHeight;
+            if (d > epsilon && maxDist > epsilon) {
+                z = riseHeight + (d / maxDist) * runHeight;
+            }
+            return new THREE.Vector3(p2d.x, z, -p2d.y);
+        };
+
+        if (ridgeLine && ridgeLine.start && ridgeLine.end) {
+            const p1 = getPoint3D(ridgeLine.start);
+            const p2 = getPoint3D(ridgeLine.end);
+            const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const line = new THREE.Line(geom, this.materials.ridgeLine);
+            line.position.y += 0.05;
+            group.add(line);
+        }
+
+        if (hipLines) {
+            hipLines.forEach(l => {
+                if (l.start && l.end) {
+                    const p1 = getPoint3D(l.start);
+                    const p2 = getPoint3D(l.end);
+                    const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+                    const line = new THREE.Line(geom, this.materials.hipLine);
+                    line.position.y += 0.05;
+                    group.add(line);
                 }
-
-                // Height decreases with distance
-                height = Math.max(0, ridgeHeight - (minDist * this.scale * slope));
-
-                vertices.push(new THREE.Vector3(
-                    p.x * this.scale,
-                    height,
-                    -p.y * this.scale
-                ));
             });
-
-            // Create geometry
-            const positions: number[] = [];
-            const indices: number[] = [];
-
-            polygon.forEach(p => {
-                positions.push(p.x * this.scale, 0, -p.y * this.scale);
-            });
-
-            vertices.forEach(v => {
-                positions.push(v.x, v.y, v.z);
-            });
-
-            const n = polygon.length;
-
-            for (let i = 1; i < n - 1; i++) {
-                indices.push(n, n + i, n + i + 1);
-            }
-
-            for (let i = 0; i < n; i++) {
-                const next = (i + 1) % n;
-                indices.push(i, next, n + i);
-                indices.push(next, n + next, n + i);
-            }
-
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setIndex(indices);
-            geometry.computeVertexNormals();
-
-            const material = new THREE.MeshStandardMaterial({
-                color: 0xa0522d,
-                side: THREE.DoubleSide,
-            });
-
-            const mesh = new THREE.Mesh(geometry, material);
-            group.add(mesh);
-
-            // Draw ridge line
-            const ridgeVertices = [
-                new THREE.Vector3(
-                    data.ridgeLine.start.x * this.scale,
-                    ridgeHeight,
-                    -data.ridgeLine.start.y * this.scale
-                ),
-                new THREE.Vector3(
-                    data.ridgeLine.end.x * this.scale,
-                    ridgeHeight,
-                    -data.ridgeLine.end.y * this.scale
-                )
-            ];
-
-            const ridgeGeometry = new THREE.BufferGeometry().setFromPoints(ridgeVertices);
-            const ridgeMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 3 });
-            const ridgeLine = new THREE.Line(ridgeGeometry, ridgeMaterial);
-            group.add(ridgeLine);
-
-            // Draw hip lines
-            if (data.hipLines) {
-                data.hipLines.forEach(hipLine => {
-                    // Calculate heights for hip line endpoints
-                    const startDist = this.distanceToLineSegment(
-                        hipLine.start,
-                        data.ridgeLine!.start,
-                        data.ridgeLine!.end
-                    );
-                    const endDist = this.distanceToLineSegment(
-                        hipLine.end,
-                        data.ridgeLine!.start,
-                        data.ridgeLine!.end
-                    );
-
-                    const startHeight = Math.max(0, ridgeHeight - (startDist * this.scale * slope));
-                    const endHeight = Math.max(0, ridgeHeight - (endDist * this.scale * slope));
-
-                    const hipVertices = [
-                        new THREE.Vector3(
-                            hipLine.start.x * this.scale,
-                            startHeight,
-                            -hipLine.start.y * this.scale
-                        ),
-                        new THREE.Vector3(
-                            hipLine.end.x * this.scale,
-                            endHeight,
-                            -hipLine.end.y * this.scale
-                        )
-                    ];
-
-                    const hipGeometry = new THREE.BufferGeometry().setFromPoints(hipVertices);
-                    const hipMaterial = new THREE.LineBasicMaterial({ color: 0xff6b00, linewidth: 2 });
-                    const hipLineObj = new THREE.Line(hipGeometry, hipMaterial);
-                    group.add(hipLineObj);
-                });
-            }
-        } else {
-            console.warn('[3D] No ridge/hip line data, using flat roof instead');
-            return this.buildFlatRoof(data);
-        }
-
-        return group;
-    }
-
-    /**
-     * Main method: Build 3D roof từ data
-     */
-    public buildRoof(data: RoofData): THREE.Group {
-        console.log('[3D] Building roof with style:', data.style);
-        console.log('[3D] Rise:', data.rise, 'Run:', data.run);
-
-        switch (data.style) {
-            case 'flat':
-                return this.buildFlatRoof(data);
-            case 'shed':
-                return this.buildShedRoof(data);
-            case 'gable':
-                return this.buildGableRoof(data);
-            case 'hip':
-                return this.buildHipRoof(data);
-            default:
-                console.warn('[3D] Unknown roof style:', data.style);
-                return this.buildFlatRoof(data);
         }
     }
 
-    /**
-     * Helper: Tính khoảng cách từ điểm đến đoạn thẳng
-     */
-    private distanceToLineSegment(point: Point2D, lineStart: Point2D, lineEnd: Point2D): number {
-        const A = point.x - lineStart.x;
-        const B = point.y - lineStart.y;
-        const C = lineEnd.x - lineStart.x;
-        const D = lineEnd.y - lineStart.y;
+    // --- GEOMETRY HELPERS (Moved from page.tsx) ---
 
-        const dot = A * C + B * D;
-        const lenSq = C * C + D * D;
-        let param = -1;
-
-        if (lenSq !== 0) {
-            param = dot / lenSq;
+    private isInside(p: { x: number, y: number }, polygon: any[]) {
+        let inside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+            const xi = polygon[i].x, yi = polygon[i].y;
+            const xj = polygon[j].x, yj = polygon[j].y;
+            const intersect = ((yi > p.y) !== (yj > p.y)) &&
+                (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
         }
+        return inside;
+    }
 
-        let xx, yy;
+    private getCentroid(p1: any, p2: any, p3: any) {
+        return {
+            x: (p1.x + p2.x + p3.x) / 3,
+            y: (p1.y + p2.y + p3.y) / 3
+        };
+    }
 
-        if (param < 0) {
-            xx = lineStart.x;
-            yy = lineStart.y;
-        } else if (param > 1) {
-            xx = lineEnd.x;
-            yy = lineEnd.y;
-        } else {
-            xx = lineStart.x + param * C;
-            yy = lineStart.y + param * D;
+    private pointInCircle(p: any, a: any, b: any, c: any) {
+        const ax = a.x - p.x, ay = a.y - p.y;
+        const bx = b.x - p.x, by = b.y - p.y;
+        const cx = c.x - p.x, cy = c.y - p.y;
+        return ((ax * ax + ay * ay) * (bx * cy - cx * by) -
+            (bx * bx + by * by) * (ax * cy - cx * ay) +
+            (cx * cx + cy * cy) * (ax * by - bx * ay)) > 0.000001;
+    }
+
+    // Brute-force Delaunay (O(N^4)) - ported from page.tsx
+    // Might be needed for more complex non-convex roof polygons if fan triangulation fails
+    private triangulatePoints(points: { x: number, y: number, z: number }[], polygonBoundary: any[]) {
+        const triangles: number[][] = [];
+        const n = points.length;
+        if (n < 3) return [];
+
+        for (let i = 0; i < n - 2; i++) {
+            for (let j = i + 1; j < n - 1; j++) {
+                for (let k = j + 1; k < n; k++) {
+                    const p1 = points[i], p2 = points[j], p3 = points[k];
+                    const cp = (p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x);
+                    if (Math.abs(cp) < 1e-4) continue;
+
+                    let isDelaunay = true;
+                    for (let m = 0; m < n; m++) {
+                        if (m === i || m === j || m === k) continue;
+                        if (cp > 0) {
+                            if (this.pointInCircle(points[m], p1, p2, p3)) { isDelaunay = false; break; }
+                        } else {
+                            if (this.pointInCircle(points[m], p1, p3, p2)) { isDelaunay = false; break; }
+                        }
+                    }
+
+                    if (isDelaunay) {
+                        const centroid = this.getCentroid(p1, p2, p3);
+                        if (this.isInside(centroid, polygonBoundary)) {
+                            if (cp > 0) triangles.push([i, j, k]);
+                            else triangles.push([i, k, j]);
+                        }
+                    }
+                }
+            }
         }
-
-        const dx = point.x - xx;
-        const dy = point.y - yy;
-
-        return Math.sqrt(dx * dx + dy * dy);
+        return triangles;
     }
 }
+
+
+export interface Point3D {
+    x: number;
+    y: number;
+    z: number;
+}
+
+export interface RidgeLine {
+    start: Point2D;
+    end: Point2D;
+    length: number;
+}
+
+export interface HipLine {
+    start: Point2D;
+    end: Point2D;
+    angle: number;
+}
+
