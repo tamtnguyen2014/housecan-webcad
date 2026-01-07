@@ -49,7 +49,7 @@ export class FittingHandler extends FacilityHandler {
 
   render(entity: FittingEntity): void {
     super.render(entity, () => {
-     // this.applySnapToWallForGroup(entity.group ?? new Konva.Group(), entity.parentIdentifier || null, false);
+      // this.applySnapToWallForGroup(entity.group ?? new Konva.Group(), entity.parentIdentifier || null, false);
     });
     // const fittingGroup = entity.group;
     // if (fittingGroup) {
@@ -505,23 +505,26 @@ export class FittingHandler extends FacilityHandler {
         const localX = dx * cos - dy * sin;
         const localY = dx * sin + dy * cos;
         const scaleX = rect.scaleX();
+        const scaleY = rect.scaleY();
         const safeScaleX = Math.abs(scaleX) < 0.001 ? 1 : scaleX;
+        const safeScaleY = Math.abs(scaleY) < 0.001 ? 1 : scaleY;
 
         initialLocalOffset = {
           x: localX / safeScaleX,
-          y: localY / safeScaleX
+          y: localY / safeScaleY
         };
       }
     });
 
     this.transformer.on('transform', () => {
       const currentScaleX = rect.scaleX();
+      const currentScaleY = rect.scaleY();
       const currentRotDeg = rect.rotation();
       const rad = (currentRotDeg * Math.PI) / 180;
 
       if (image) {
         const scaledLocalX = initialLocalOffset.x * currentScaleX;
-        const scaledLocalY = initialLocalOffset.y * currentScaleX;
+        const scaledLocalY = initialLocalOffset.y * currentScaleY;
 
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
@@ -534,7 +537,7 @@ export class FittingHandler extends FacilityHandler {
 
         image.rotation(currentRotDeg);
         image.scaleX(currentScaleX);
-        image.scaleY(currentScaleX);
+        // image.scaleY(rect.scaleY());
       }
 
       rect.getLayer()?.batchDraw();
@@ -591,21 +594,21 @@ export class FittingHandler extends FacilityHandler {
 
     const isSmallCoordSystem = rect.width() < 10;
 
-    // Tính tỷ lệ thay đổi (lấy max để đảm bảo resize đồng đều)
-    const scaleFactor = Math.max(Math.abs(scaleX), Math.abs(scaleY));
+    // Tính tỷ lệ thay đổi (chỉ lấy scaleX vì chỉ thay đổi width)
+    const scaleFactor = Math.abs(scaleX);
     // Lấy dimensions gốc (trước khi resize)
     const originalWidth = fittingEntity.width;
     const originalHeight = fittingEntity.height;
     // In dimensions TRƯỚC khi resize
     console.log('[FITTING RESIZE] BEFORE - dimensions:', [originalWidth / 100, originalHeight / 100, 0]);
 
-    // Tính dimensions MỚI: cả width và height đều thay đổi cùng tỷ lệ
+    // Tính dimensions MỚI: chỉ thay đổi width
     let newWidth = originalWidth * scaleFactor;
-    let newHeight = originalHeight * scaleFactor;
+    let newHeight = originalHeight;
 
     if (isSmallCoordSystem) {
       newWidth = newWidth * 20;
-      newHeight = newHeight * 20;
+      // newHeight = newHeight;
     }
 
     // Update BOTH fittingEntity AND fittingInData
@@ -623,7 +626,7 @@ export class FittingHandler extends FacilityHandler {
 
     // Update visual rect
     const finalRectWidth = rect.width() * scaleFactor;
-    const finalRectHeight = rect.height() * scaleFactor;
+    const finalRectHeight = rect.height();
 
     rect.width(finalRectWidth);
     rect.height(finalRectHeight);
@@ -632,7 +635,7 @@ export class FittingHandler extends FacilityHandler {
 
     if (image) {
       const newImageWidth = image.width() * scaleFactor;
-      const newImageHeight = image.height() * scaleFactor;
+      const newImageHeight = image.height();
 
       image.width(newImageWidth);
       image.height(newImageHeight);
