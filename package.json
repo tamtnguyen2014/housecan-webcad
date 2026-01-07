@@ -42,6 +42,7 @@
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-typescript": "^11.1.6",
     "@types/jest": "^30.0.0",
+    "@types/minimatch": "^5.1.2",
     "@types/node": "^24.9.1",
     "@types/three": "^0.158.0",
     "jest": "^30.2.0",
