@@ -2,6 +2,8 @@ import { IFitting } from "../Interfaces";
 import { FittingItem } from "../../Services";
 import { FacilityEntity } from "./FacilityEntity";
 import { Point2D } from "../Utils";
+import Konva from "konva";
+import * as THREE from 'three';
 
 /**
  * FittingEntity

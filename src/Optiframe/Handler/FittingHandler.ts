@@ -652,7 +652,7 @@ export class FittingHandler extends FacilityHandler {
     this.emitResizedEvent(fittingIdentifier, entityToEmit);
   }
 
-  private handleRotate(
+  protected handleRotate(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
     fittingEntity: FittingEntity,

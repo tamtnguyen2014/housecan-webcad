@@ -587,6 +587,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         newHeight,
       });
 
+      // Update rotation first
+      this.handleRotate(targetNode, facilityGroup, facility);
+
       // Update BOTH facilityInData AND facility (they are different references!)
       facilityInData.width = newWidth;
       facilityInData.height = newHeight;
@@ -618,6 +621,55 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     this.emitResizedEvent(facilityIdentifier, facilityInData);
 
     targetNode.getLayer()?.batchDraw();
+  }
+
+  protected handleRotate(
+    targetNode: Konva.Node,
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity,
+  ) {
+    const rect = targetNode as Konva.Rect;
+
+    const groupRotation = facilityGroup.rotation();
+    const rectRotation = rect.rotation();
+
+    // Calculate total rotation and normalize to -180 -> 180
+    let totalRotation = (-groupRotation + rectRotation) % 360;
+    if (totalRotation > 180) {
+      totalRotation -= 360;
+    } else if (totalRotation <= -180) {
+      totalRotation += 360;
+    }
+
+    const transformMatrix = facility.transform;
+
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+
+    if (transformMatrix) {
+      transformMatrix.decompose(position, quaternion, scale);
+    } else {
+      position.set(rect.x(), 0, -rect.y());
+      scale.set(1, 1, 1);
+    }
+
+    // Convert to radians and handle coordinate system difference (negate for ThreeJS Y-axis if needed to match base)
+    // Assuming consistency with FacilityEntity is desired:
+    // const newRotationRad = (currentRotation * Math.PI) / 180;
+    const newRotationRad = THREE.MathUtils.degToRad(totalRotation);
+
+    const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      newRotationRad
+    );
+
+    const newTransform = new THREE.Matrix4();
+    newTransform.compose(position, newQuaternion, scale);
+
+    facility.transform.copy(newTransform);
+
+    facility.rotation = totalRotation;
   }
 
   /**

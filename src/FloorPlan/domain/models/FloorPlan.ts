@@ -364,6 +364,18 @@ export class FloorPlan {
       y: -100 * transform.elements[14],
     };
 
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
     return entity;
   }
 
@@ -398,6 +410,18 @@ export class FloorPlan {
       x: 100 * transform.elements[12],
       y: -100 * transform.elements[14],
     };
+
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
 
     return entity;
   }
@@ -434,6 +458,18 @@ export class FloorPlan {
       y: -100 * transform.elements[14],
     };
 
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
     return entity;
   }
 
@@ -469,6 +505,18 @@ export class FloorPlan {
       y: -100 * transform.elements[14],
     };
 
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
     return entity;
   }
 
@@ -503,6 +551,18 @@ export class FloorPlan {
       x: 100 * transform.elements[12],
       y: -100 * transform.elements[14],
     };
+
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
 
     return entity;
   }
@@ -542,6 +602,18 @@ export class FloorPlan {
       y: -100 * transform.elements[14],
     };
 
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
     return entity;
   }
 
@@ -577,6 +649,18 @@ export class FloorPlan {
       y: -100 * transform.elements[14],
     };
 
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
     return entity;
   }
 
@@ -611,6 +695,18 @@ export class FloorPlan {
       x: 100 * transform.elements[12],
       y: -100 * transform.elements[14],
     };
+
+    // Set identifier from annotation or generate new one
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
 
     return entity;
   }
