@@ -119,7 +119,14 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.id = item.element_master_id || 0;
       this.object_id = item.id.toString() || '';
       this.metaData.project_room_id = item.project_room_id ? item.project_room_id.toString() : null;
-      this.isScanData = true;
+      // Check if item is scan data from annotation (default to true for backward compatibility)
+      this.isScanData = item.annotation.isScanData !== false;
+
+      // Restore identifier from annotation if available
+      if (item.annotation.identifier) {
+        this.identifier = item.annotation.identifier;
+      }
+
       console.log('item.element_master_id: ', item.element_master_id);
 
       if (item.element_master_id != null && ROOM_ID_MAP[item.element_master_id]) {
@@ -155,9 +162,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const { annotation, ...attributes } = item;
       this.attributes = attributes;
 
-      // Check if item is scan data
-      const isScanData = item.annotation.isScanData;
-      if (isScanData === undefined || isScanData === true) {
+      // Check if item is scan data and apply appropriate transform
+      if (this.isScanData) {
         // Đọc transform từ item.annotation trực tiếp
         const transform = item.annotation?.transform;
         if (RoomEntity.globalCorrectionMatrix == null) {
@@ -367,11 +373,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         wallPerimeter: this.wallPerimeter
       };
 
-      // Emit chu vi floor (floorPerimeter)
+      // Emit chu vi floor (perimeter)
       const floorPerimeterPayload = {
         roomId: this.identifier,
         roomName: this.name,
-        floorPerimeter: this.floorPerimeter
+        perimeter: this.floorPerimeter
       };
 
       console.log(`[RoomEntity] [EMIT] room-wall-perimeter-changed - Room: ${this.identifier || this.name}`, {
@@ -735,19 +741,19 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   private drawWalls(): void {
-    console.log(`[RoomEntity.drawWalls] START - Room: ${this.identifier}`);
+    // console.log(`[RoomEntity.drawWalls] START - Room: ${this.identifier}`);
     const walls = this.wallEntities;
 
-    console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}, this.scale: ${this.scale}`);
+    // console.log(`[RoomEntity.drawWalls] Room: ${this.identifier}, Walls count: ${walls.length}, isScanData: ${this.isScanData}, this.scale: ${this.scale}`);
 
     if (walls.length === 0) {
-      console.warn(`[RoomEntity.drawWalls] No walls to draw for room: ${this.identifier}`);
+      // console.warn(`[RoomEntity.drawWalls] No walls to draw for room: ${this.identifier}`);
       return;
     }
 
     let wallLines: Konva.Line[] = [];
     walls.forEach((wall, index) => {
-      console.log(`[RoomEntity.drawWalls] Processing wall ${index}: thickness=${wall.thickness}, scale=${wall.scale || 'undefined'}, isVisible=${wall.isVisible}`);
+      // console.log(`[RoomEntity.drawWalls] Processing wall ${index}: thickness=${wall.thickness}, scale=${wall.scale || 'undefined'}, isVisible=${wall.isVisible}`);
       const startPoint = wall.startPoint;
       const endPoint = wall.endPoint;
 
@@ -757,7 +763,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Sử dụng wall.scale thay vì this.scale để đảm bảo thickness đúng cho cả wall từ JSON và wall vẽ mới
       const wallScale = wall.scale || this.scale;
       const wallThickness = wall.thickness / wallScale;
-      console.log('wallThickness: ', wallThickness);
+      // console.log('wallThickness: ', wallThickness);
       let wallLine = new Konva.Line({
         points: [startPoint.x, startPoint.y, endPoint.x, endPoint.y],
         stroke: this.wallColor,
@@ -1027,6 +1033,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // Set basic properties (using world coordinates)
       wallEntity.wallType = WallType.EXTERNAL;
+      wallEntity.isScanData = this.isScanData; // Inherit isScanData from parent room
       wallEntity.startPoint = { x: start.x, y: start.y };
       wallEntity.endPoint = { x: end.x, y: end.y };
       wallEntity.center = { x: centerX, y: centerY };
@@ -1061,18 +1068,35 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     this.wallEntities = [];
     for (let i = 0; i < items.length; i++) {
       const wall: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform, rotation));
-      const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, -1);
-      transform.premultiply(mirrorMatrix);
+
+      // Check if wall is scan data
+      const isScanData = wall.annotation.isScanData !== false;
+
+      let transform: THREE.Matrix4;
+      let rotation: number;
+
+      if (isScanData) {
+        // Scan data: Apply room rotation and mirror
+        rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform, rotation));
+        const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, -1);
+        transform.premultiply(mirrorMatrix);
+      } else {
+        // User data: Transform is already correct, just load it
+        transform = new THREE.Matrix4().fromArray(wall.annotation.transform);
+        rotation = MathUtils.getRotationFromMatrix(wall.annotation.transform);
+      }
 
       const wallEntity = new WallEntity();
       wallEntity.wallType = WallType.EXTERNAL;
+      wallEntity.isScanData = isScanData;
       wallEntity.length = wall.annotation.dimensions ? wall.annotation.dimensions[0] : 0;
       wallEntity.thickness = WALL_THICKNESS;
       wallEntity.height = wall.annotation.dimensions ? wall.annotation.dimensions[2] : 0;
       wallEntity.color = this.wallColor || WALL_COLOR;
       wallEntity.scale = this.scale;
+      // Load isVisible from JSON, default to true if not present
+      wallEntity.isVisible = wall.annotation.isVisible !== undefined ? wall.annotation.isVisible : true;
 
       wallEntity.parentIdentifier = this.identifier;
       wallEntity.parent = this;
@@ -1116,10 +1140,11 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const isScanData = fitting.annotation.isScanData;
 
       if (isScanData === undefined || isScanData === true) {
-        rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(
-          MathUtils.rotateMatrix(fitting.annotation.transform, rotation)
+          MathUtils.rotateMatrix(fitting.annotation.transform, roomRotation)
         );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
       }
       // console.log('fittingEntity transform 1:', transform.toArray());
       // console.log('fittingEntity transform 2:', fitting.annotation.transform);
@@ -1161,9 +1186,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = fitting.element_master_id ? fitting.element_master_id : 10043;
       fittingEntity.imagePath = getLocalImageUrl(categoryId, Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
-      if (isScanData === undefined || isScanData === true ) {
+      if (isScanData === undefined || isScanData === true) {
         fittingEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
-      } else if (isScanData === false){
+      } else if (isScanData === false) {
         fittingEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       }
       // Extract all properties from NewFormatItem except annotation
@@ -1172,7 +1197,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       fittingEntity.object_id = fitting.id.toString() || '';
       fittingEntity.metaData.project_room_id = fitting.project_room_id ? fitting.project_room_id.toString() : null;
-      fittingEntity.isScanData = true;
+      fittingEntity.object_id = fitting.id.toString() || '';
+      fittingEntity.metaData.project_room_id = fitting.project_room_id ? fitting.project_room_id.toString() : null;
+      fittingEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(fittingEntity);
     }
   }
@@ -1188,11 +1215,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const isScanData = window.annotation.isScanData;
 
       if (isScanData === undefined || isScanData === true) {
-        rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(
-          MathUtils.rotateMatrix(window.annotation.transform, rotation)
+          MathUtils.rotateMatrix(window.annotation.transform, roomRotation)
         );
-      } 
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
       console.log('windowEntity transform 1:', transform.toArray());
       console.log('windowEntity transform 2:', window.annotation.transform);
       const windowEntity = new WindowEntity();
@@ -1214,7 +1242,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       windowEntity.imagePath = getLocalImageUrl(categoryId, Category.WINDOW) || "/Icon/master_icon/windows/10043_window.svg";
       if (isScanData === undefined || isScanData === true) {
         windowEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
-      } else if (isScanData === false){
+      } else if (isScanData === false) {
         windowEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
       }
 
@@ -1224,7 +1252,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       windowEntity.object_id = window.id.toString() || '';
       windowEntity.metaData.project_room_id = window.project_room_id ? window.project_room_id.toString() : null;
-      windowEntity.isScanData = true;
+      windowEntity.object_id = window.id.toString() || '';
+      windowEntity.metaData.project_room_id = window.project_room_id ? window.project_room_id.toString() : null;
+      windowEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(windowEntity);
     }
 
@@ -1292,8 +1322,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addStairsFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const stair: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(stair.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(stair.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = stair.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(stair.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const stairEntity = new StairEntity();
       stairEntity.category = Category.STAIR;
@@ -1304,7 +1344,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       stairEntity.parent = this;
       stairEntity.name = `${this.name}_stair_${i}`;
       stairEntity.identifier = `${this.identifier}_stair_${i}`;
-      stairEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      stairEntity.rotation = rotation;
       stairEntity.transform = transform;
 
       const categoryId = stair.element_master_id ? stair.element_master_id : 10025;
@@ -1318,6 +1358,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       stairEntity.object_id = stair.id.toString() || '';
       stairEntity.metaData.project_room_id = stair.project_room_id ? stair.project_room_id.toString() : null;
+      stairEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(stairEntity);
     }
   }
@@ -1328,8 +1369,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addEquipmentsFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const equipment: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(equipment.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(equipment.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = equipment.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(equipment.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const equipmentEntity = new EquipmentEntity();
       equipmentEntity.category = Category.EQUIPMENT;
@@ -1340,7 +1391,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       equipmentEntity.parent = this;
       equipmentEntity.name = `${this.name}_equipment_${i}`;
       equipmentEntity.identifier = `${this.identifier}_equipment_${i}`;
-      equipmentEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      equipmentEntity.rotation = rotation;
       equipmentEntity.transform = transform;
 
       const categoryId = equipment.element_master_id ? equipment.element_master_id : 10060;
@@ -1354,6 +1405,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       equipmentEntity.object_id = equipment.id.toString() || '';
       equipmentEntity.metaData.project_room_id = equipment.project_room_id ? equipment.project_room_id.toString() : null;
+      equipmentEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(equipmentEntity);
     }
   }
@@ -1364,8 +1416,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addElectricalsFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const electrical: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(electrical.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(electrical.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = electrical.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(electrical.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const electricalEntity = new ElectricalEntity();
       electricalEntity.category = Category.ELECTRICAL;
@@ -1376,9 +1438,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       electricalEntity.parent = this;
       electricalEntity.name = `${this.name}_electrical_${i}`;
       electricalEntity.identifier = `${this.identifier}_electrical_${i}`;
-      electricalEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      electricalEntity.rotation = rotation;
       electricalEntity.transform = transform;
-
+      electricalEntity.isScanData = isScanData ? isScanData : true;
       const categoryId = electrical.element_master_id ? electrical.element_master_id : 10080;
       electricalEntity.imagePath = getLocalImageUrl(categoryId, Category.ELECTRICAL) || "/Icon/master_icon/electrical/10080_electrical.svg";
 
@@ -1390,6 +1452,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       electricalEntity.object_id = electrical.id.toString() || '';
       electricalEntity.metaData.project_room_id = electrical.project_room_id ? electrical.project_room_id.toString() : null;
+      // electricalEntity.isScanData = isScanData ? isScanData : true; // Already added by user, ensuring consistency
+      electricalEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(electricalEntity);
     }
   }
@@ -1400,8 +1464,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addVentilationEquipmentsFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const ventilation: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(ventilation.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(ventilation.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = ventilation.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(ventilation.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const ventilationEntity = new VentilationEquipmentEntity();
       ventilationEntity.category = Category.VENTILATION_EQUIPMENT;
@@ -1412,7 +1486,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       ventilationEntity.parent = this;
       ventilationEntity.name = `${this.name}_ventilation_${i}`;
       ventilationEntity.identifier = `${this.identifier}_ventilation_${i}`;
-      ventilationEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      ventilationEntity.rotation = rotation;
       ventilationEntity.transform = transform;
 
       const categoryId = ventilation.element_master_id ? ventilation.element_master_id : 10070;
@@ -1426,6 +1500,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       ventilationEntity.object_id = ventilation.id.toString() || '';
       ventilationEntity.metaData.project_room_id = ventilation.project_room_id ? ventilation.project_room_id.toString() : null;
+      ventilationEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(ventilationEntity);
     }
   }
@@ -1436,8 +1511,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addObjectsFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const object: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(object.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(object.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = object.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(object.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const objectEntity = new ObjectEntity();
       objectEntity.category = Category.OBJECT;
@@ -1448,7 +1533,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       objectEntity.parent = this;
       objectEntity.name = `${this.name}_object_${i}`;
       objectEntity.identifier = `${this.identifier}_object_${i}`;
-      objectEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      objectEntity.rotation = rotation;
       objectEntity.transform = transform;
 
       const categoryId = object.element_master_id ? object.element_master_id : 10090;
@@ -1461,6 +1546,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       objectEntity.object_id = object.id.toString() || '';
       objectEntity.metaData.project_room_id = object.project_room_id ? object.project_room_id.toString() : null;
+      objectEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(objectEntity);
     }
   }
@@ -1471,8 +1557,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   addStructuresFromJson(items: NewFormatItem[]): void {
     for (let i = 0; i < items.length; i++) {
       const structure: NewFormatItem = items[i];
-      const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
-      const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(structure.annotation.transform, rotation));
+      let transform = new THREE.Matrix4().fromArray(structure.annotation.transform);
+      let rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+
+      const isScanData = structure.annotation.isScanData;
+
+      if (isScanData === undefined || isScanData === true) {
+        const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+        transform = new THREE.Matrix4().fromArray(
+          MathUtils.rotateMatrix(structure.annotation.transform, roomRotation)
+        );
+        rotation = -(Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      }
 
       const structureEntity = new StructureEntity();
       structureEntity.category = Category.STRUCTURE;
@@ -1483,7 +1579,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       structureEntity.parent = this;
       structureEntity.name = `${this.name}_structure_${i}`;
       structureEntity.identifier = `${this.identifier}_structure_${i}`;
-      structureEntity.rotation = (Math.atan2(transform.elements[8], transform.elements[10]) * 180) / Math.PI;
+      structureEntity.rotation = rotation;
       structureEntity.transform = transform;
 
       const categoryId = structure.element_master_id ? structure.element_master_id : 10100;
@@ -1498,6 +1594,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       structureEntity.object_id = structure.id.toString() || '';
       structureEntity.metaData.project_room_id = structure.project_room_id ? structure.project_room_id.toString() : null;
+      structureEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(structureEntity);
     }
   }

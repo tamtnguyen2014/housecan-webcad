@@ -267,6 +267,9 @@ export class RoomDuplicateService implements IDuplicate {
     duplicatedRoom.render(scale, true);
     renderCallback(duplicatedRoom);
     
+    // Cập nhật các dữ liệu tính toán sau khi duplicate
+    duplicatedRoom.updateCalculatedData();
+    
     if (duplicatedRoom.group) {
       duplicatedRoom.group.destroyChildren();
       if (duplicatedRoom.attributes?.background_color) {
@@ -403,6 +406,9 @@ export class RoomDuplicateService implements IDuplicate {
     
     duplicatedRoom.render(scale, true);
     renderCallback(duplicatedRoom);
+    
+    // Cập nhật các dữ liệu tính toán sau khi duplicate
+    duplicatedRoom.updateCalculatedData();
     
     if (duplicatedRoom.group) {
       duplicatedRoom.group.destroyChildren();

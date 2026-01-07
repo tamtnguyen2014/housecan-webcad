@@ -2,7 +2,7 @@
   {
     "id": 2574,
     "created_at": "2025-12-18T13:46:53.877368+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.488Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -85,22 +85,176 @@
         1,
         0,
         0,
-        -1.8921932000000001,
+        -8.99881735873919,
         -1.5198541,
-        -4.547306500000001,
+        -3.412949305718686,
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "parentIdentifier": null,
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "areaSquareMeters": 58.17789079575781,
+      "perimeter": 31.305228748826067,
+      "walls": [
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_0",
+          "wallType": "external",
+          "startPoint": {
+            "x": -14.46335333022614,
+            "y": 0.5625030915670859
+          },
+          "endPoint": {
+            "x": -6.054150332019968,
+            "y": 0.5623293983552795
+          },
+          "length": 8.409203,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_1",
+          "wallType": "external",
+          "startPoint": {
+            "x": -13.965585992243453,
+            "y": -6.499662449960074
+          },
+          "endPoint": {
+            "x": -14.463352797938581,
+            "y": 0.5625036880862133
+          },
+          "length": 7.0796866,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_2",
+          "wallType": "external",
+          "startPoint": {
+            "x": -10.362157297277609,
+            "y": -6.49966171146774
+          },
+          "endPoint": {
+            "x": -13.965585897277592,
+            "y": -6.499662050820157
+          },
+          "length": 3.6034286,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_3",
+          "wallType": "external",
+          "startPoint": {
+            "x": -9.914683553573063,
+            "y": -6.232157707837152
+          },
+          "endPoint": {
+            "x": -10.362157613573057,
+            "y": -6.232157791606857
+          },
+          "length": 0.44747406,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_4",
+          "wallType": "external",
+          "startPoint": {
+            "x": -9.91468324197862,
+            "y": -6.617311758012534
+          },
+          "endPoint": {
+            "x": -9.914683253922359,
+            "y": -6.2321576280125335
+          },
+          "length": 0.38515413,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_5",
+          "wallType": "external",
+          "startPoint": {
+            "x": -10.362157328605512,
+            "y": -6.232157708357079
+          },
+          "endPoint": {
+            "x": -10.362157349343981,
+            "y": -6.499662128357079
+          },
+          "length": 0.26750442,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_6",
+          "wallType": "external",
+          "startPoint": {
+            "x": -5.982396403675551,
+            "y": -6.268712472810427
+          },
+          "endPoint": {
+            "x": -6.196334033674225,
+            "y": -6.268713226023554
+          },
+          "length": 0.21393763,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_7",
+          "wallType": "external",
+          "startPoint": {
+            "x": -6.196334084745819,
+            "y": -6.268713323954552
+          },
+          "endPoint": {
+            "x": -6.196334220869154,
+            "y": -6.617310793954525
+          },
+          "length": 0.34859747,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_8",
+          "wallType": "external",
+          "startPoint": {
+            "x": -6.196334351240308,
+            "y": -6.617310726650056
+          },
+          "endPoint": {
+            "x": -9.914683551240142,
+            "y": -6.617311843381697
+          },
+          "length": 3.7183492,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        },
+        {
+          "id": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_9",
+          "wallType": "external",
+          "startPoint": {
+            "x": -6.054150683344549,
+            "y": 0.562329115501063
+          },
+          "endPoint": {
+            "x": -5.982396756733947,
+            "y": -6.268712539778035
+          },
+          "length": 6.8314185,
+          "thickness": 12,
+          "parentRoomId": "a89e2caf-a0ac-44e4-b386-15867bed827a"
+        }
+      ]
     }
   },
   {
     "id": 2579,
     "created_at": "2025-12-18T13:46:53.879987+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -132,25 +286,26 @@
         0,
         0.77524406,
         0,
-        -0.4912972499999997,
+        -7.5979214087391895,
         -0.15124679,
-        -8.050273,
+        -6.915915805718685,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_0",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_0",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         8.409203,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2580,
     "created_at": "2025-12-18T13:46:53.880918+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -182,25 +337,26 @@
         0,
         0.57557505,
         0,
-        -5.788333999999999,
+        -12.89495815873919,
         -0.15124679,
-        -7.8114567,
+        -6.677099505718684,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_1",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_1",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         7.0796866,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2581,
     "created_at": "2025-12-18T13:46:53.881232+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -232,25 +388,26 @@
         0,
         -0.7752571,
         0,
-        -6.4289875,
+        -13.53561165873919,
         -0.15124679,
-        -3.7787085000000005,
+        -2.6443513057186854,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_2",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_2",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         3.6034286,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2582,
     "created_at": "2025-12-18T13:46:53.881548+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -282,25 +439,26 @@
         0,
         -0.7752571000000001,
         0,
-        -4.689774500000001,
+        -11.796398658739191,
         -0.15124679,
-        -2.7067251000000003,
+        -1.5723679057186848,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_3",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_3",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         0.44747406,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2583,
     "created_at": "2025-12-18T13:46:53.881828+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -332,25 +490,26 @@
         0,
         0.6316458600000001,
         0,
-        -4.637961,
+        -11.74458515873919,
         -0.15124679,
-        -2.4161057,
+        -1.2817485057186842,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_4",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_4",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         0.38515413,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2584,
     "created_at": "2025-12-18T13:46:53.882105+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -382,25 +541,26 @@
         0,
         -0.6316460000000002,
         0,
-        -4.947711999999999,
+        -12.05433615873919,
         -0.15124679,
-        -2.7443552,
+        -1.6099980057186842,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_5",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_5",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         0.26750442,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2585,
     "created_at": "2025-12-18T13:46:53.882410+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -432,25 +592,26 @@
         0,
         -0.77525926,
         0,
-        -1.5738057999999997,
+        -8.680429958739191,
         -0.15124679,
-        -0.12081622999999986,
+        1.0135409642813156,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_6",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_6",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         0.21393763,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2586,
     "created_at": "2025-12-18T13:46:53.882690+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -482,25 +643,26 @@
         0,
         -0.6316462000000002,
         0,
-        -1.7668296,
+        -8.87345375873919,
         -0.15124679,
-        -0.05325603500000009,
+        1.0811011592813151,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_7",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_7",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         0.34859747,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2587,
     "created_at": "2025-12-18T13:46:53.882967+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -532,25 +694,26 @@
         0,
         -0.77525723,
         0,
-        -3.3182633,
+        -10.424887458739189,
         -0.15124679,
-        -1.0924695,
+        0.041887694281316,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_8",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_8",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         3.7183492,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2588,
     "created_at": "2025-12-18T13:46:53.883244+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -582,25 +745,26 @@
         0,
         -0.6234681,
         0,
-        0.63870835,
+        -6.467915808739191,
         -0.15124679,
-        -2.7238183,
+        -1.589461105718685,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_wall_9",
-      "parentIdentifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_wall_9",
+      "parentIdentifier": "a89e2caf-a0ac-44e4-b386-15867bed827a",
       "dimensions": [
         6.8314185,
         12,
         0.016938021
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2589,
     "created_at": "2025-12-18T13:46:53.883584+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -673,22 +837,146 @@
         1,
         0,
         0,
-        2.1343563,
+        7.633485866829373,
         -1.531846,
-        -1.3442387999999998,
+        5.811763159098166,
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "parentIdentifier": null,
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "areaSquareMeters": 51.84314578238355,
+      "perimeter": 29.501593086838987,
+      "walls": [
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_0",
+          "wallType": "external",
+          "startPoint": {
+            "x": 7.520767655084113,
+            "y": 3.982778489235227
+          },
+          "endPoint": {
+            "x": 14.847141015138106,
+            "y": 4.134664688203098
+          },
+          "length": 7.3279476,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_1",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.195689829329906,
+            "y": -2.9004363534896216
+          },
+          "endPoint": {
+            "x": 7.593849960487179,
+            "y": -2.9746621115266114
+          },
+          "length": 3.6026046,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_2",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.650301693090999,
+            "y": -2.704512172084941
+          },
+          "endPoint": {
+            "x": 11.191819069475457,
+            "y": -2.7140176956334434
+          },
+          "length": 0.45858115,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_3",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.191819585010524,
+            "y": -2.7140178320678103
+          },
+          "endPoint": {
+            "x": 11.1956899159593,
+            "y": -2.9004364094411756
+          },
+          "length": 0.18645875,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_4",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.658987883333179,
+            "y": -3.1235258466575697
+          },
+          "endPoint": {
+            "x": 11.650301769850934,
+            "y": -2.7045121881425804
+          },
+          "length": 0.41910368,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_5",
+          "wallType": "external",
+          "startPoint": {
+            "x": 14.996181374110693,
+            "y": -3.0543411691164657
+          },
+          "endPoint": {
+            "x": 11.658988048477168,
+            "y": -3.123526035779779
+          },
+          "length": 3.3379104,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_6",
+          "wallType": "external",
+          "startPoint": {
+            "x": 7.593849944519569,
+            "y": -2.9746620135494806
+          },
+          "endPoint": {
+            "x": 7.520767338433665,
+            "y": 3.9827781585011337
+          },
+          "length": 6.957824,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        },
+        {
+          "id": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_7",
+          "wallType": "external",
+          "startPoint": {
+            "x": 14.847140075145802,
+            "y": 4.134664214711548
+          },
+          "endPoint": {
+            "x": 14.996180422799094,
+            "y": -3.0543413209381134
+          },
+          "length": 7.1905503,
+          "thickness": 12,
+          "parentRoomId": "cee84a56-e6f3-4ee6-99a1-943ae78badfa"
+        }
+      ]
     }
   },
   {
     "id": 2595,
     "created_at": "2025-12-18T13:46:53.885822+09:00",
-    "updated_at": "2026-01-05T07:38:17.544Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -720,25 +1008,26 @@
         0,
         0.7881826000000001,
         0,
-        5.7349844,
+        11.234113966829373,
         -0.15124679,
-        -3.2382553000000005,
+        3.917746659098164,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_0",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_0",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         7.3279476,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2596,
     "created_at": "2025-12-18T13:46:53.886186+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -770,25 +1059,26 @@
         0,
         -0.7881065,
         0,
-        -0.07125926000000005,
+        5.427870306829371,
         -0.15124679,
-        1.0555217,
+        8.211523659098164,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_1",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_1",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         3.6026046,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2597,
     "created_at": "2025-12-18T13:46:53.886815+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -820,25 +1110,26 @@
         0,
         -0.7881833000000001,
         0,
-        1.6438315,
+        7.142961066829372,
         -0.15124679,
-        2.1584408,
+        9.314442759098165,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_2",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_2",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         0.45858115,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2598,
     "created_at": "2025-12-18T13:46:53.887190+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -870,25 +1161,26 @@
         0,
         -0.6154178000000001,
         0,
-        1.4057338000000001,
+        6.904863366829372,
         -0.15124679,
-        2.0908100000000003,
+        9.246811959098164,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_3",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_3",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         0.18645875,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2599,
     "created_at": "2025-12-18T13:46:53.887549+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -920,25 +1212,26 @@
         0,
         0.6154427,
         0,
-        1.6955874000000004,
+        7.194716966829373,
         -0.15124679,
-        2.4647205000000003,
+        9.620722459098165,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_4",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_4",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         0.41910368,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2600,
     "created_at": "2025-12-18T13:46:53.887907+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -970,25 +1263,26 @@
         0,
         -0.78818256,
         0,
-        2.8820617000000004,
+        8.381191266829372,
         -0.15124679,
-        3.6570299,
+        10.813031859098166,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_5",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_5",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         3.3379104,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2601,
     "created_at": "2025-12-18T13:46:53.888301+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1020,25 +1314,26 @@
         0,
         0.62346804,
         0,
-        0.6781132000000002,
+        6.177242766829371,
         -0.15124679,
-        -2.7732334000000005,
+        4.382768559098165,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_6",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_6",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         6.957824,
         12,
         0.016938021
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2602,
     "created_at": "2025-12-18T13:46:53.888668+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1070,25 +1365,26 @@
         0,
         -0.61544126,
         0,
-        6.410183,
+        11.909312566829371,
         -0.15124679,
-        1.8504398000000002,
+        9.006441759098164,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_wall_7",
-      "parentIdentifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_wall_7",
+      "parentIdentifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa",
       "dimensions": [
         7.1905503,
         12,
         0
       ],
-      "isScanData": false
+      "isScanData": true,
+      "isVisible": true
     }
   },
   {
     "id": 2576,
     "created_at": "2025-12-18T13:46:53.878670+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1149,7 +1445,7 @@
         -0.8561871,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_fitting_0",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         0.99819666,
@@ -1163,7 +1459,7 @@
   {
     "id": 2577,
     "created_at": "2025-12-18T13:46:53.879055+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1224,7 +1520,7 @@
         -9.345466000000002,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_window_0",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_window_0",
       "parentIdentifier": null,
       "dimensions": [
         2.3516934,
@@ -1238,7 +1534,7 @@
   {
     "id": 2578,
     "created_at": "2025-12-18T13:46:53.879563+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1299,7 +1595,7 @@
         -6.6953783,
         0.99999994
       ],
-      "identifier": "4af49821-f640-4f91-95b1-83dd2c28cbbc_window_1",
+      "identifier": "a89e2caf-a0ac-44e4-b386-15867bed827a_window_1",
       "parentIdentifier": null,
       "dimensions": [
         2.3140655,
@@ -1313,7 +1609,7 @@
   {
     "id": 2591,
     "created_at": "2025-12-18T13:46:53.884247+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1357,28 +1653,28 @@
       },
       "polygonCorners": [],
       "transform": [
-        0.752453036358761,
+        -0.9406264585736971,
         0,
-        0.6586458081351984,
+        -0.3394432764552748,
         0,
         0,
         1,
         0,
         0,
-        -0.6586458392831864,
+        0.33944329250787086,
         0,
-        0.7524530719429823,
+        -0.9406265030568189,
         0,
-        -3.733788683750022,
-        0,
-        7.723334246432973,
+        0.6035967556494977,
+        -0.24871886,
+        6.095703782068785,
         1
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_fitting_0",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
-        2.4600979999999995,
-        0.7999999999999998,
+        2.4600980000000034,
+        0.8000000000000012,
         0
       ],
       "story": 0,
@@ -1388,7 +1684,7 @@
   {
     "id": 2592,
     "created_at": "2025-12-18T13:46:53.884562+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1432,28 +1728,28 @@
       },
       "polygonCorners": [],
       "transform": [
-        0.7613044419251539,
+        -0.9822799888264088,
         0,
-        -0.648394657687955,
+        -0.1874196066702742,
         0,
         0,
         0.99999994,
         0,
         0,
-        0.648394657687955,
+        0.1874196066702742,
         0,
-        0.7613044419251539,
+        -0.9822799888264088,
         0,
-        4.734224103025786,
-        0,
-        8.08672614437247,
+        4.342144176772813,
+        -0.2569493,
+        6.173209045026255,
         1
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_fitting_1",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_fitting_1",
       "parentIdentifier": null,
       "dimensions": [
-        2.0336815999999995,
-        0.7999999999999998,
+        2.0336816000000013,
+        0.8000000000000006,
         0
       ],
       "story": 0,
@@ -1463,7 +1759,7 @@
   {
     "id": 2593,
     "created_at": "2025-12-18T13:46:53.884845+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1524,7 +1820,7 @@
         -0.8179192500000001,
         0.99999994
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_fitting_2",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_fitting_2",
       "parentIdentifier": null,
       "dimensions": [
         1.0394303,
@@ -1538,7 +1834,7 @@
   {
     "id": 2594,
     "created_at": "2025-12-18T13:46:53.885129+09:00",
-    "updated_at": "2026-01-05T07:38:17.545Z",
+    "updated_at": "2026-01-07T02:53:04.489Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1582,32 +1878,32 @@
       },
       "polygonCorners": [],
       "transform": [
-        -0.7881825,
+        0.9671793355449342,
         0,
-        -0.61544144,
+        -0.25409437669964935,
         0,
         0,
         1,
         0,
         0,
-        0.61544144,
+        0.25409438871601614,
         0,
-        -0.78818256,
+        0.9671793812837727,
         0,
-        2.8908699000000007,
+        4.55545924339472,
         0.31788504,
-        3.6639073000000004,
-        0.99999994
+        -1.0144636826860327,
+        1
       ],
-      "identifier": "e1defa9b-0b9e-4ad6-a4e9-06884c498aff_window_0",
+      "identifier": "cee84a56-e6f3-4ee6-99a1-943ae78badfa_window_0",
       "parentIdentifier": null,
       "dimensions": [
-        3.2112472,
-        0.1,
+        3.211247200000001,
+        0.10000000000000003,
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": false
     }
   }
 ]

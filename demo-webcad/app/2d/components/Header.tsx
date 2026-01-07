@@ -53,6 +53,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   }, [searchParams.toString(), floorTypeFromUrl]);
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
   const [isExistingMode, setIsExistingMode] = useState(false); // Existing mode default OFF
+  const [isBlockingMode, setIsBlockingMode] = useState(false);
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
   const eventBus = EventBus.getInstance();
@@ -121,7 +122,15 @@ const Header = ({ onFloorChange }: HeaderProps) => {
     console.log('[Header] Toggling Existing mode:', newMode);
     eventBus.emit('existing-mode-toggled', { enabled: newMode });
   };
-
+  const toggleBlockingMode = () => {
+    const newMode = !isBlockingMode;
+    setIsBlockingMode(newMode);
+    console.log('[Header] Toggling Blocking mode:', newMode);
+    eventBus.emit('blocking-mode-toggled', { enabled: newMode });
+  };
+  const getAngle = () => {
+    eventBus.emit('get-angles');
+  };
   // Toggle chế độ con trỏ chuột (bình thường <-> selection mode)
   const toggleNormalCursorMode = () => {
     console.log('[Header] Toggling normal cursor mode');
@@ -296,6 +305,29 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 )}
               >
                 <span className='font-semibold'>Existing {isExistingMode ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={toggleBlockingMode}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
+                  isBlockingMode
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm'
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+              >
+                <span className='font-semibold'>Blocking {isBlockingMode ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={getAngle}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+              >
+                <span className='font-semibold'>Get Angles</span>
               </button>
             </div>
             {/* menu edit */}

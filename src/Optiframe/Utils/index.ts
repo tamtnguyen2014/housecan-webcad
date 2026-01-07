@@ -9,6 +9,7 @@ export { convertItemToType, convertEntityToJson } from './TypeUtils';
 export {
   parseSVGText,
   updateRectFromSVGData,
+  calculateImageFromRectData,
   loadAndParseSVG,
   handleNodeDrag,
   handleNodeDragEnd,

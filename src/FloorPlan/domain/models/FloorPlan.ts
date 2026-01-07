@@ -65,7 +65,26 @@ export class FloorPlan {
     this.version = null;
     this.eventBus = EventBus.getInstance();
   }
-  static fromJson(items: NewFormatItem[]): FloorPlan {
+  /**
+   * Type guard to check if item is a merged room format
+   */
+  private static isMergedRoomFormat(
+    item: any
+  ): item is { roomData: NewFormatItem; oldRoomData: NewFormatItem[] } {
+    return (
+      item &&
+      typeof item === 'object' &&
+      'roomData' in item &&
+      'oldRoomData' in item
+    );
+  }
+
+  static fromJson(
+    items: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[]
+  ): FloorPlan {
     const plan = new FloorPlan();
 
     // FloorContainer sẽ được tạo riêng khi cần (không tạo mặc định)
@@ -83,12 +102,65 @@ export class FloorPlan {
     const objectHandler = ObjectHandler.getInstance();
     const wallHandler = WallHandler.getInstance();
 
-    items.forEach((item) => {
+    items.forEach((rawItem) => {
+      // Handle merged room format: { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+      let item: NewFormatItem;
+      let isMergedRoom = false;
+      let oldRoomData: NewFormatItem[] | null = null;
+
+      if (FloorPlan.isMergedRoomFormat(rawItem)) {
+        // Extract roomData from merged room format
+        item = rawItem.roomData;
+        isMergedRoom = true;
+        oldRoomData = rawItem.oldRoomData;
+        console.log('[FloorPlan.fromJson] Processing merged room:', {
+          roomId: item.annotation?.identifier,
+          oldRoomCount: oldRoomData?.length,
+        });
+      } else {
+        item = rawItem as NewFormatItem;
+      }
+
       if (item.annotation) {
         switch (item.annotation.item_type) {
           case Category.ROOM:
             const roomEntity = new RoomEntity();
             roomEntity.setEntityByItem(item);
+
+            // Restore merged room attributes if this is a merged room
+            if (isMergedRoom && oldRoomData) {
+              if (!roomEntity.attributes) {
+                roomEntity.attributes = {};
+              }
+              roomEntity.attributes.isMergedRoom = true;
+              roomEntity.attributes.oldRoomData = oldRoomData;
+              roomEntity.attributes.mergeCase = 'case2'; // Assume case2 for loaded merged rooms
+              console.log(
+                '[FloorPlan.fromJson] Restored merged room attributes:',
+                {
+                  roomId: roomEntity.identifier,
+                  oldRoomCount: oldRoomData.length,
+                }
+              );
+            }
+
+            // For user-drawn rooms (isScanData = false), recreate walls from polygon
+            // since they won't have walls from JSON items (no project_room_id matching)
+            if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
+              roomEntity.addExternalWalls();
+              console.log(
+                '[FloorPlan.fromJson] Recreated walls for user-drawn room:',
+                {
+                  roomId: roomEntity.identifier,
+                  wallCount: roomEntity.wallEntities.length,
+                }
+              );
+              // Add walls to entities collection
+              roomEntity.wallEntities.forEach((wall) => {
+                plan.entities.add(wall);
+              });
+            }
+
             plan.entities.add(roomEntity);
             roomHandler.addEntity(roomEntity);
             // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
@@ -111,11 +183,16 @@ export class FloorPlan {
     Object.entries(roomItems).forEach(([groupId, items]) => {
       const entity = plan.entities.items.filter((entity) => {
         // Sử dụng == để so sánh string và number nếu cần thiết, và check null/undefined
+        // Also check that entity is a RoomEntity (category = ROOM)
         const projectRoomId = entity.metaData.project_room_id;
-        return projectRoomId != null && projectRoomId == groupId;
+        return (
+          projectRoomId != null &&
+          projectRoomId == groupId &&
+          entity.category === Category.ROOM
+        );
       });
       const roomEntity = entity[0] as RoomEntity;
-      if (roomEntity) {
+      if (roomEntity && typeof roomEntity.addItems === 'function') {
         roomEntity.addItems(items);
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
@@ -123,6 +200,15 @@ export class FloorPlan {
         roomEntity.wallEntities.forEach((entity) => {
           plan.entities.add(entity);
         });
+      } else if (entity[0]) {
+        console.warn(
+          '[FloorPlan.fromJson] Entity found but not a valid RoomEntity:',
+          {
+            groupId,
+            entityCategory: entity[0].category,
+            entityIdentifier: entity[0].identifier,
+          }
+        );
       }
     });
 

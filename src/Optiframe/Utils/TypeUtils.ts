@@ -99,11 +99,11 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
         });
         return undefined;
     }
-    
+
     switch (entity.category) {
         case Category.ROOM: {
             const object = entity as RoomEntity;
-            
+
             // 1. REVERT TRANSFORM for Rooms
             // Logic: The loaded transform includes a Global Rotation AND a mirror transformation.
             // Step 1: Revert mirror (makeScale(-1, 1, 1))
@@ -128,6 +128,17 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             // Build annotation data
+            // Build walls info for room annotation
+            const wallsInfo = object.wallEntities?.map(wall => ({
+                id: wall.identifier,
+                wallType: wall.wallType || 'external',
+                startPoint: { x: wall.startPoint.x, y: wall.startPoint.y },
+                endPoint: { x: wall.endPoint.x, y: wall.endPoint.y },
+                length: wall.length || 0,
+                thickness: wall.thickness || 0,
+                parentRoomId: entity.identifier
+            })) || [];
+
             const annotationData: AnnotationData = {
                 item_type: 'room',
                 polygonCorners: object.polygon.map(p => [p.x, p.y, 0]),
@@ -135,7 +146,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 referenceOriginTransform: object.attributes.referenceOriginTransform || null,
                 identifier: entity.identifier,
                 parentIdentifier: object.parentIdentifier || null,
-                story: object.story ? parseInt(object.story) : 0,
+                story: object.story && !isNaN(parseInt(object.story)) ? parseInt(object.story) : 0,
                 // Spread existing attributes to preserve scan data properties
                 ...(object.attributes.sections && { sections: object.attributes.sections }),
                 ...(object.attributes.category && { category: object.attributes.category }),
@@ -143,7 +154,12 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes.curve && { curve: object.attributes.curve }),
                 ...(object.attributes.dimensions && { dimensions: object.attributes.dimensions }),
-                isScanData: object.isScanData 
+                isScanData: object.isScanData,
+                // Thêm diện tích và chu vi phòng
+                areaSquareMeters: object.areaSquareMeters || 0,
+                perimeter: object.floorPerimeter || 0,
+                // Thêm thông tin walls
+                walls: wallsInfo
             };
 
             const newFormatItem: NewFormatItem = {
@@ -207,7 +223,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 identifier: object.identifier,
                 parentIdentifier: object.parentIdentifier || null,
                 dimensions: [object.length, object.thickness, object.height],
-                isScanData: object.isScanData
+                isScanData: object.isScanData,
+                isVisible: object.isVisible !== undefined ? object.isVisible : true
             };
 
             return {
@@ -249,7 +266,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             let transformToRevert = object.transform;
-            
+
             // Kiểm tra nếu position khác gốc tọa độ và transform x, y đang là 0,0
             if (object.transform && object.center) {
                 const transformArray = object.transform.toArray();
@@ -280,12 +297,19 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 // transformToRevert.elements[10] = 1
             }
 
-            
+
             let transformArray: number[] = transformToRevert.toArray();
-            if ((entity as BaseEntity).isScanData){
+            if ((entity as BaseEntity).isScanData) {
+                let rotationToRevert = object.rotation;
+                // If isScanData, the rotation applied during loading (and thus to be reverted) was the Room's rotation.
+                // We must retrieve it from the parent if possible.
+                if (object.parent && object.parent instanceof RoomEntity && object.parent.rotation !== null) {
+                    rotationToRevert = object.parent.rotation;
+                }
+
                 transformArray = transformToRevert
-                ? MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation)
-                : new THREE.Matrix4().toArray();
+                    ? MathUtils.revertTransformToJsonFormat(transformToRevert, rotationToRevert)
+                    : new THREE.Matrix4().toArray();
             }
 
             // Handle dimensions: Use unified format [w, h, 0] for all types

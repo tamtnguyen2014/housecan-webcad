@@ -10,6 +10,18 @@ export interface AnnotationSection {
   label: string;
   story: number;
 }
+
+// Thông tin tường trong annotation
+export interface AnnotationWallInfo {
+  id: string; // Wall identifier
+  wallType: string; // 'external' | 'internal'
+  startPoint: { x: number; y: number };
+  endPoint: { x: number; y: number };
+  length: number;
+  thickness: number;
+  parentRoomId: string; // Room identifier
+}
+
 export interface AnnotationData {
   item_type: string;
   polygonCorners: number[][];
@@ -26,6 +38,10 @@ export interface AnnotationData {
   story?: number;
   attributes?: any;
   isScanData?: boolean;
+  isVisible?: boolean; // Wall visibility state (used for hide/show walls)
+  areaSquareMeters?: number; // Diện tích phòng (m²)
+  perimeter?: number; // Chu vi phòng (m)
+  walls?: AnnotationWallInfo[]; // Danh sách tường của phòng
 }
 export interface NewFormatItem {
   id: number;

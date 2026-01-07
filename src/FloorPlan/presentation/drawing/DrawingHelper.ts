@@ -31,6 +31,8 @@ import { FacilityType } from '../../types/FacilityType';
 import {
   Point2D,
   loadAndParseSVG,
+  calculateImageFromRectData,
+  parseSVGText,
   handleNodeDrag,
   handleNodeDragEnd,
   isFittingKey,
@@ -134,235 +136,131 @@ export function addFittingGroup(
   callback?: () => void
 ): Konva.Group {
   const { category, width, height, imagePath, id } = options;
-  // Kiểm tra imagePath trước khi vào switch
-  if (imagePath) {
-    // Kích thước imageNode trong Konva (có thể thay đổi)
-    // Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước gốc của image khi load
-    // Nhưng nếu width và height > 0, sử dụng chúng (đã được resize)
-    let imageNodeWidth = width;
-    let imageNodeHeight = height;
-    let useImageNaturalSize = false;
 
-    // Nếu width hoặc height là 0 hoặc undefined, sẽ sử dụng kích thước tự nhiên của image
-    if (!width || width <= 0 || !height || height <= 0) {
-      useImageNaturalSize = true;
-    }
+  // 1. Draw main_rect immediately based on JSON data
+  // Assuming width/height from JSON are the target dimensions for the rect
+  const rectWidth = width && width > 0 ? width : 100;
 
-    const imageNodeX = useImageNaturalSize ? 0 : -imageNodeWidth / 2;
-    const imageNodeY = useImageNaturalSize ? 0 : -imageNodeHeight / 2;
+  // Use a smaller default height (thickness) if not provided.
+  // CRITICAL: For FITTINGS/DOORS, force height to 10 (wall thickness) because JSON data often has large values
+  // that represent physical depth/height rather than 2D plan thickness.
+  let rectHeight = height && height > 0 ? height : 10;
 
-    // Tạo imageNodeDimensions với giá trị ban đầu (có thể thay đổi sau khi image load)
-    const imageNodeDimensions: ImageNodeDimensions = {
-      x: imageNodeX,
-      y: imageNodeY,
-      width: imageNodeWidth,
-      height: imageNodeHeight,
-    };
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      // Nếu cần sử dụng kích thước tự nhiên của image, lấy từ img.naturalWidth và img.naturalHeight
-      if (useImageNaturalSize) {
-        imageNodeWidth = img.naturalWidth;
-        imageNodeHeight = img.naturalHeight;
-        // Cập nhật lại imageNodeDimensions với kích thước thực tế
-        imageNodeDimensions.width = imageNodeWidth;
-        imageNodeDimensions.height = imageNodeHeight;
-        imageNodeDimensions.x = -imageNodeWidth / 2;
-        imageNodeDimensions.y = -imageNodeHeight / 2;
-      }
-
-      console.log(
-        '[FITTING] addFittingGroup: Creating imageNode with dimensions',
-        {
-          width: imageNodeDimensions.width,
-          height: imageNodeDimensions.height,
-          x: imageNodeDimensions.x,
-          y: imageNodeDimensions.y,
-          useImageNaturalSize,
-          optionsWidth: width,
-          optionsHeight: height,
-        }
-      );
-      const halfWidth = imageNodeDimensions.width / 2;
-      const halfHeight = imageNodeDimensions.height / 2;
-      const imageNode = new Konva.Image({
-        image: img,
-        x: imageNodeDimensions.x + halfWidth,
-        y: imageNodeDimensions.y + halfHeight,
-        offsetX: halfWidth,
-        offsetY: halfHeight,
-        width: imageNodeDimensions.width,
-        height: imageNodeDimensions.height,
-      });
-      group.add(imageNode);
-      console.log(
-        '[FITTING] addFittingGroup: Image loaded successfully',
-        imagePath,
-        {
-          width: imageNodeDimensions.width,
-          height: imageNodeDimensions.height,
-          useImageNaturalSize,
-          optionsWidth: width,
-          optionsHeight: height,
-          naturalWidth: img.naturalWidth,
-          naturalHeight: img.naturalHeight,
-        }
-      );
-      const layer = group.getLayer();
-      if (layer) {
-        layer.batchDraw();
-      }
-
-      // Fetch and parse SVG after image is loaded (for calculating rect position)
-      loadAndParseSVG(
-        imagePath,
-        group,
-        imageNodeDimensions,
-        {
-          id: id.toString() || '',
-          category,
-        },
-        callback
-      );
-    };
-    img.onerror = (error) => {
-      console.warn(
-        '[FITTING] addFittingGroup: Failed to load image (CORS?), trying local URL',
-        imagePath,
-        error
-      );
-
-      // Thử lấy local URL từ LeftSidebarData, fallback về imagePath (cloud URL) nếu không có local
-      const localUrl = getLocalImageUrl(id || '', category, imagePath);
-      if (localUrl && localUrl !== imagePath) {
-        console.log('[FITTING] addFittingGroup: Trying local URL', localUrl);
-        const fallbackImg = new Image();
-        fallbackImg.crossOrigin = 'anonymous';
-        fallbackImg.onload = () => {
-          // Nếu cần sử dụng kích thước tự nhiên của image, lấy từ fallbackImg.naturalWidth và fallbackImg.naturalHeight
-          if (useImageNaturalSize) {
-            imageNodeWidth = fallbackImg.naturalWidth;
-            imageNodeHeight = fallbackImg.naturalHeight;
-            // Cập nhật lại imageNodeDimensions với kích thước thực tế
-            imageNodeDimensions.width = imageNodeWidth;
-            imageNodeDimensions.height = imageNodeHeight;
-            imageNodeDimensions.x = -imageNodeWidth / 2;
-            imageNodeDimensions.y = -imageNodeHeight / 2;
-          }
-          const halfWidth = imageNodeDimensions.width / 2;
-          const halfHeight = imageNodeDimensions.height / 2;
-          const imageNode = new Konva.Image({
-            image: fallbackImg,
-            x: imageNodeDimensions.x + halfWidth,
-            y: imageNodeDimensions.y + halfHeight,
-            offsetX: halfWidth,
-            offsetY: halfHeight,
-            width: imageNodeDimensions.width,
-            height: imageNodeDimensions.height,
-          });
-          group.add(imageNode);
-          console.log(
-            '[FITTING] addFittingGroup: Local image loaded successfully',
-            localUrl,
-            {
-              width: imageNodeDimensions.width,
-              height: imageNodeDimensions.height,
-              useImageNaturalSize,
-            }
-          );
-          const layer = group.getLayer();
-          if (layer) {
-            layer.batchDraw();
-          }
-
-          // Fetch and parse SVG after fallback image is loaded (for calculating rect position)
-          loadAndParseSVG(
-            localUrl,
-            group,
-            imageNodeDimensions,
-            {
-              id: id.toString() || '',
-              category,
-            },
-            callback
-          );
-        };
-        fallbackImg.onerror = (fallbackError) => {
-          console.error(
-            '[FITTING] addFittingGroup: Failed to load local image',
-            localUrl,
-            fallbackError
-          );
-          const placeholder = new Konva.Rect({
-            x: imageNodeX,
-            y: imageNodeY,
-            width: imageNodeWidth,
-            height: imageNodeHeight,
-            stroke: '#dc2626',
-            strokeWidth: 2,
-            fill: '#fee2e2',
-            opacity: 0.5,
-          });
-          group.add(placeholder);
-          const errorText = new Konva.Text({
-            x: imageNodeX,
-            y: imageNodeY,
-            width: imageNodeWidth,
-            height: imageNodeHeight,
-            text: 'Image\nFailed',
-            fontSize: 12,
-            fontFamily: 'Arial',
-            fill: '#dc2626',
-            align: 'center',
-            verticalAlign: 'middle',
-          });
-          group.add(errorText);
-          const layer = group.getLayer();
-          if (layer) {
-            layer.batchDraw();
-          }
-        };
-        fallbackImg.src = localUrl;
-      } else {
-        console.error(
-          '[FITTING] addFittingGroup: No local URL found or same as original',
-          imagePath
-        );
-        const placeholder = new Konva.Rect({
-          x: imageNodeX,
-          y: imageNodeY,
-          width: imageNodeWidth,
-          height: imageNodeHeight,
-          stroke: '#dc2626',
-          strokeWidth: 2,
-          fill: '#fee2e2',
-          opacity: 0.5,
-        });
-        group.add(placeholder);
-        const errorText = new Konva.Text({
-          x: imageNodeX,
-          y: imageNodeY,
-          width: imageNodeWidth,
-          height: imageNodeHeight,
-          text: 'Image\nFailed',
-          fontSize: 12,
-          fontFamily: 'Arial',
-          fill: '#dc2626',
-          align: 'center',
-          verticalAlign: 'middle',
-        });
-        group.add(errorText);
-        const layer = group.getLayer();
-        if (layer) {
-          layer.batchDraw();
-        }
-      }
-    };
-    img.src = imagePath;
+  if (
+    category === Category.FITTING ||
+    (category as any) === 'door' ||
+    (category as any) === 'opening'
+  ) {
+    rectHeight = 10;
   }
-  console.log('[FITTING] addFittingGroup: group', group);
+  const rectX = -rectWidth / 2;
+  const rectY = -rectHeight / 2;
+
+  const rect = new Konva.Rect({
+    x: rectX,
+    y: rectY,
+    width: rectWidth,
+    height: rectHeight,
+    stroke: '#9ca3af',
+    strokeWidth: 2,
+    listening: true,
+    name: 'main_rect',
+  });
+  group.add(rect);
+
+  // 2. Load Image/SVG and attach to rect
+  if (imagePath) {
+    const attachImage = (url: string, svgData?: any) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        let imageX = rectX;
+        let imageY = rectY;
+        let imageW = rectWidth;
+        let imageH = rectHeight;
+
+        if (svgData) {
+          const imageData = calculateImageFromRectData(
+            { x: rectX, y: rectY, width: rectWidth, height: rectHeight },
+            svgData
+          );
+          imageX = imageData.x;
+          imageY = imageData.y;
+          imageW = imageData.width;
+          imageH = imageData.height;
+        }
+
+        const imageNode = new Konva.Image({
+          image: img,
+          x: imageX + imageW / 2,
+          y: imageY + imageH / 2,
+          width: imageW,
+          height: imageH,
+          offsetX: imageW / 2,
+          offsetY: imageH / 2,
+          name: 'fitting-image',
+        });
+
+        // Add image BEHIND the rect
+        group.add(imageNode);
+        imageNode.moveToBottom();
+
+        // Re-draw
+        group.getLayer()?.batchDraw();
+
+        console.log('[FITTING] addFittingGroup: Image loaded and attached', {
+          url,
+          svgData: !!svgData,
+        });
+
+        if (callback) callback();
+      };
+      img.onerror = (err) => {
+        console.warn('[FITTING] Failed to load image object', url, err);
+      };
+      img.src = url;
+    };
+
+    const tryLoad = (url: string, isFallback: boolean) => {
+      // If SVG, fetch text first to parse coordinates
+      if (url.endsWith('.svg')) {
+        fetch(url, { mode: 'cors', credentials: 'omit' })
+          .then((res) => {
+            if (!res.ok) throw new Error(`Status ${res.status}`);
+            return res.text();
+          })
+          .then((svgText) => {
+            const svgData = parseSVGText(svgText, url);
+            attachImage(url, svgData);
+          })
+          .catch((err) => {
+            console.warn(`[FITTING] Failed to fetch SVG text: ${url}`, err);
+            if (!isFallback) {
+              // Try fallback
+              const localUrl = getLocalImageUrl(id || '', category, imagePath);
+              if (localUrl && localUrl !== url) {
+                console.log('[FITTING] Trying fallback local URL', localUrl);
+                tryLoad(localUrl, true);
+              }
+            } else {
+              // Last resort: try to load as plain image purely (maybe fetch failed but img tag works? unlikely for local)
+              // Or just give up on SVG parsing and fit to rect
+              console.log(
+                '[FITTING] Fallback failed or no fallback. Trying to load as plain image fit to rect.',
+                url
+              );
+              attachImage(url);
+            }
+          });
+      } else {
+        // Not SVG, just load and fit
+        attachImage(url);
+      }
+    };
+
+    tryLoad(imagePath, false);
+  }
+
   return group;
 }
 

@@ -49,7 +49,7 @@ export class FittingHandler extends FacilityHandler {
 
   render(entity: FittingEntity): void {
     super.render(entity, () => {
-      this.applySnapToWallForGroup(entity.group ?? new Konva.Group(), entity.parentIdentifier || null, false);
+     // this.applySnapToWallForGroup(entity.group ?? new Konva.Group(), entity.parentIdentifier || null, false);
     });
     // const fittingGroup = entity.group;
     // if (fittingGroup) {
@@ -307,8 +307,13 @@ export class FittingHandler extends FacilityHandler {
     const roomHandler = RoomHandler.getInstance();
     const position = fittingEntity.getPosition();
     const roomEntity = roomHandler?.findRoomContainingPoint(position.x, position.y);
+    if (roomEntity) {
+      fittingEntity.project_room_id = roomEntity.attributes.project_room_id
+      fittingEntity.attributes.project_room_id = roomEntity.attributes.project_room_id
+      fittingEntity.parentIdentifier = roomEntity.identifier
+    }
     const nextContainerId = roomEntity?.identifier ?? null;
-    if(fittingEntity.isScanData){
+    if (fittingEntity.isScanData) {
       fittingEntity.isScanData = false
     }
     this.emitDataChangedEvent(fittingId, fittingEntity);
@@ -580,26 +585,24 @@ export class FittingHandler extends FacilityHandler {
 
     const fittingIdentifier = facilityGroup.id() || fittingEntity.identifier;
     const fittingId = fittingEntity.id;
-    
+
     // Find entity in data store
     const fittingInData = this.entities.items.find((f) => f.identifier === fittingIdentifier);
 
     const isSmallCoordSystem = rect.width() < 10;
-    
+
     // Tính tỷ lệ thay đổi (lấy max để đảm bảo resize đồng đều)
     const scaleFactor = Math.max(Math.abs(scaleX), Math.abs(scaleY));
-    
     // Lấy dimensions gốc (trước khi resize)
     const originalWidth = fittingEntity.width;
     const originalHeight = fittingEntity.height;
-    
     // In dimensions TRƯỚC khi resize
     console.log('[FITTING RESIZE] BEFORE - dimensions:', [originalWidth / 100, originalHeight / 100, 0]);
 
     // Tính dimensions MỚI: cả width và height đều thay đổi cùng tỷ lệ
     let newWidth = originalWidth * scaleFactor;
     let newHeight = originalHeight * scaleFactor;
-    
+
     if (isSmallCoordSystem) {
       newWidth = newWidth * 20;
       newHeight = newHeight * 20;
@@ -608,7 +611,7 @@ export class FittingHandler extends FacilityHandler {
     // Update BOTH fittingEntity AND fittingInData
     fittingEntity.width = newWidth;
     fittingEntity.height = newHeight;
-    
+
     if (fittingInData) {
       fittingInData.width = newWidth;
       fittingInData.height = newHeight;
@@ -621,7 +624,7 @@ export class FittingHandler extends FacilityHandler {
     // Update visual rect
     const finalRectWidth = rect.width() * scaleFactor;
     const finalRectHeight = rect.height() * scaleFactor;
-    
+
     rect.width(finalRectWidth);
     rect.height(finalRectHeight);
     rect.scaleX(1);
@@ -653,8 +656,23 @@ export class FittingHandler extends FacilityHandler {
   ) {
     const rect = targetNode as Konva.Rect;
 
-    const currentRotation = rect.rotation();
+    const groupRotation = facilityGroup.rotation();
+    const rectRotation = rect.rotation();
 
+    // Calculate total rotation and normalize to -180 -> 180
+    let totalRotation = (-groupRotation + rectRotation) % 360;
+    if (totalRotation > 180) {
+      totalRotation -= 360;
+    } else if (totalRotation <= -180) {
+      totalRotation += 360;
+    }
+
+
+    if (fittingEntity.isScanData) {
+      fittingEntity.isScanData = false
+      fittingEntity.transform.elements[12] = facilityGroup.x()
+      fittingEntity.transform.elements[14] = facilityGroup.y()
+    }
     const transformMatrix = fittingEntity.transform;
 
     const position = new THREE.Vector3();
@@ -668,7 +686,10 @@ export class FittingHandler extends FacilityHandler {
       scale.set(1, 1, 1);
     }
 
-    const newRotationRad = (currentRotation * Math.PI) / 180;
+    // Convert to radians and handle coordinate system difference (negate for ThreeJS Y-axis if needed to match base)
+    // Assuming consistency with FacilityEntity is desired:
+    // const newRotationRad = (currentRotation * Math.PI) / 180;
+    const newRotationRad = THREE.MathUtils.degToRad(totalRotation);
 
     const newQuaternion = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(0, 1, 0),
@@ -680,6 +701,7 @@ export class FittingHandler extends FacilityHandler {
 
     fittingEntity.transform.copy(newTransform);
 
+    fittingEntity.rotation = totalRotation;
   }
 
   protected shouldKeepRatio(): boolean {

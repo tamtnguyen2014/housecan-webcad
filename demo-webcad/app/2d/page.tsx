@@ -349,7 +349,7 @@ const Page2D = () => {
       console.log("SIDEBAR DATA (1)", sidebarData)
       // Start with default data
       const updatedData = [...sidebarData];
-      console.log("UPDATED DATA (1)", updatedData)
+      // console.log("UPDATED DATA (1)", updatedData)
       // Load data for each category
       for (const category of categories) {
         try {
@@ -536,6 +536,68 @@ const Page2D = () => {
 
     const eventBus = EventBus.getInstance();
 
+    // Helper function to get comprehensive room information
+    const getRoomInfo = (roomId: string, additionalInfo: Record<string, any> = {}) => {
+      const roomInfo: any = { roomId, ...additionalInfo };
+      
+      const roomHandler = RoomHandler.getInstance();
+      if (roomHandler) {
+        const roomEntity = roomHandler.getEntity(roomId);
+        if (roomEntity) {
+          roomInfo.roomName = roomEntity.name;
+          roomInfo.polygon = roomEntity.polygon;
+          // Convert walls to simple format with all fields
+          roomInfo.walls = roomEntity.wallEntities.map(wall => ({
+            id: wall.identifier,
+            type: wall.wallType || 'existing',
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length?.toFixed(2),
+          }));
+          roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
+          roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
+          roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
+          
+          // Add segments info (same format as room-segments-changed)
+          if (roomEntity.edgeLengths && roomEntity.edgeLengths.length > 0) {
+            roomInfo.segments = roomEntity.edgeLengths.map(edge => ({
+              startPoint: { x: edge.polygon1.x, y: edge.polygon1.y },
+              endPoint: { x: edge.polygon2.x, y: edge.polygon2.y },
+              length: edge.length?.toFixed(2)
+            }));
+            roomInfo.segmentsCount = roomInfo.segments.length;
+            roomInfo.totalSegmentsLength = roomInfo.segments.reduce((sum: number, seg: any) => sum + parseFloat(seg.length || 0), 0).toFixed(2);
+          }
+          
+          // Add annotationData (same format as room-segments-changed)
+          roomInfo.annotationData = {
+            areaSquareMeters: roomEntity.areaSquareMeters,
+            identifier: roomEntity.identifier,
+            isScanData: roomEntity.isScanData || false,
+            item_type: 'room',
+            parentIdentifier: roomEntity.parentIdentifier || null,
+            perimeter: roomEntity.floorPerimeter,
+            polygonCorners: roomEntity.polygon?.map(p => [p.x, p.y, 0]) || [],
+            referenceOriginTransform: null,
+            story: roomEntity.story || 0,
+            transform: roomEntity.transform ? roomEntity.transform.toArray() : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+            walls: roomEntity.wallEntities.map(wall => ({
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length?.toFixed(2),
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId: wall.parentIdentifier || roomId,
+            })),
+          };
+        }
+      }
+      
+      return roomInfo;
+    };
 
     // Listen for grid module changes from Header
     const handleGridModuleChanged = (module: number) => {
@@ -586,12 +648,25 @@ const Page2D = () => {
       }
     };
     eventBus.on('existing-mode-toggled', handleExistingModeToggled);
-
+    const handleBlockingModeToggled = (payload: { enabled: boolean }) => {
+      console.log('[Page2D] Blocking mode toggled from Header:', payload.enabled);
+      if (viewerRef.current) {
+        viewerRef.current.setObjectsBlockingMode(payload.enabled);
+      }
+    };
+    eventBus.on('blocking-mode-toggled', handleBlockingModeToggled);
+    const handleGetAngles = () => {
+      if (viewerRef.current) {
+        const angles = viewerRef.current.calculateConvexConcaveAngle();
+        console.log("Angles of rooms:", angles)
+      }
+    };
+    eventBus.on('get-angles', handleGetAngles);
     // Handler gộp cho tất cả room merge cases (case1, case2, case3)
     const handleRoomMerged = (payload: {
-      case: 'case1' | 'case2' | 'case3'; // Phân biệt loại merge
-      roomData: any; // NewFormatItem - phòng mới
-      oldRoomData: any[]; // Array NewFormatItem - các phòng cũ
+      case: 'case1' | 'case2' | 'case3';
+      roomData: any;
+      oldRoomData: any[];
     }) => {
       const caseLabels: Record<string, string> = {
         case1: 'Duplicate JSON room',
@@ -599,15 +674,15 @@ const Page2D = () => {
         case3: 'Oversize detected'
       };
 
-      console.log(`[Page2D] Room merged (${caseLabels[payload.case] || payload.case}):`, {
+      const newRoomId = payload.roomData?.annotation?.identifier;
+      const roomInfo = getRoomInfo(newRoomId, {
         case: payload.case,
-        newRoomId: payload.roomData?.annotation?.identifier,
-        newRoomName: payload.roomData?.annotation?.attributes?.name,
+        caseLabel: caseLabels[payload.case] || payload.case,
         oldRoomCount: payload.oldRoomData?.length || 0,
-        oldRoomIds: payload.oldRoomData?.map((r: any) => r?.annotation?.identifier),
-        roomData: payload.roomData,
-        oldRoomData: payload.oldRoomData
+        oldRoomIds: payload.oldRoomData?.map((r: any) => r?.annotation?.identifier)
       });
+
+      console.log(`[Page2D] [ONCHANGE] room-merged`, roomInfo);
 
       // Lưu thông tin merge vào room entity để có thể lấy lại khi save
       if (payload.roomData?.annotation?.identifier && floorPlanRef.current) {
@@ -668,7 +743,11 @@ const Page2D = () => {
       roomsRemaining: number;
       roomData: NewFormatItem;
     }) => {
-      console.log("this is room deleted:", event)
+      const roomInfo = getRoomInfo(event.roomId, {
+        roomsRemaining: event.roomsRemaining
+      });
+
+      console.log("[Page2D] [ONCHANGE] room-deleted", roomInfo);
       setSelectedRoomId(null);
     };
     //  originalRoomId: roomEntity.identifier,
@@ -687,7 +766,13 @@ const Page2D = () => {
       timestamp: number,
       roomData: NewFormatItem;
     }) => {
+      const roomInfo = getRoomInfo(event.newRoomId, {
+        originalRoomId: event.originalRoomId,
+        originalRoomName: event.originalRoomName,
+        offset: event.offset
+      });
 
+      console.log('[Page2D] [ONCHANGE] room-duplicated', roomInfo);
       setSelectedRoomId(event.newRoomId);
     };
 
@@ -706,14 +791,15 @@ const Page2D = () => {
     };
     const handleRoomDragged = (payload: { roomData: NewFormatItem, wallsData: NewFormatItem[] }) => {
       const roomId = payload.roomData.annotation?.identifier;
-      console.log('[Page2D] [ONCHANGE] room-dragged received', {
-        roomId: roomId,
-      });
+      if (!roomId) {
+        console.warn('[Page2D] No room ID found in dragged payload');
+        return;
+      }
+      
+      const roomInfo = getRoomInfo(roomId);
+      console.log('[Page2D] [ONCHANGE] room-dragged', roomInfo);
 
-      const currentFloorPlan = floorPlanRef.current;
-      if (!currentFloorPlan || !viewerRef.current) return;
-
-      // Lấy room ID từ annotation.identifier
+      if (!viewerRef.current) return;
       if (!roomId) {
         console.warn('[Page2D] No room ID found in dragged payload');
         return;
@@ -721,13 +807,14 @@ const Page2D = () => {
 
       // RoomHandler đã cập nhật transform và walls rồi, chỉ cần reload viewer
       // Reload data từ FloorPlan model và render lại
-      const updatedFlattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+      const floorPlan = floorPlanRef.current;
+      if (!floorPlan) return;
+      
+      const updatedFlattenedData = floorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current.loadData(
         updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
       );
       viewerRef.current.render(true);
-
-      console.log('[Page2D] Room dragged and viewer updated');
     };
     const handleRoomResized = (payload: {
       roomId: string;
@@ -735,16 +822,24 @@ const Page2D = () => {
       newCenter: { x: number; y: number };
       newTransform: number[];
       data: NewFormatItem;
-      floorPerimeter: number;
+      perimeter: number;
       wallPerimeter: number;
       area: number;
       edgeLengths: Array<{ polygon1: { x: number; y: number }; polygon2: { x: number; y: number }; length: number }>;
     }) => {
-      console.log('[Page2D] [ONCHANGE] room-resized received', {
-        roomId: payload.roomId,
-        area: payload.area,
-        Perimeter: payload.wallPerimeter.toFixed(2) + 'm',
+      const roomInfo = getRoomInfo(payload.roomId, {
+        newPolygon: payload.newPolygon,
+        payloadArea: payload.area?.toFixed(2),
+        payloadPerimeter: payload.perimeter?.toFixed(2),
+        payloadWallPerimeter: payload.wallPerimeter?.toFixed(2),
+        payloadEdgeLengths: payload.edgeLengths?.map(edge => ({
+          from: edge.polygon1,
+          to: edge.polygon2,
+          length: edge.length?.toFixed(2)
+        }))
       });
+      
+      console.log('[Page2D] [ONCHANGE] room-resized', roomInfo);
 
       const currentFloorPlan = floorPlanRef.current;
       if (!currentFloorPlan || !viewerRef.current) return;
@@ -764,8 +859,6 @@ const Page2D = () => {
           updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
         );
         viewerRef.current.render(true);
-
-        console.log('[Page2D] Room resized and viewer updated');
       } else {
         console.warn(`[Page2D] Failed to update room geometry for room: ${payload.roomId}`);
       }
@@ -774,19 +867,61 @@ const Page2D = () => {
     // [ADD] Handle Room Node Dragged (Vertex manipulation)
     const handleRoomNodeDragged = (payload: {
       roomId: string;
+      roomName: string;
       nodeId: string;
       polygonIndex: number;
       newPosition: { x: number; y: number };
       newPolygon: { x: number; y: number }[];
       newCenter: { x: number; y: number };
       data: NewFormatItem;
+      // Wall data
+      walls: Array<{
+        id: string;
+        startPoint: { x: number; y: number };
+        endPoint: { x: number; y: number };
+        length: number;
+        thickness?: number;
+        height?: number;
+        isVisible?: boolean;
+        parentRoomId?: string;
+      }>;
+      wallsCount: number;
+      // Perimeter and area data
+      area: number;
+      perimeter: number;
+      wallPerimeter: number;
+      // Edge lengths (segments)
+      edgeLengths: Array<{
+        startPoint: { x: number; y: number };
+        endPoint: { x: number; y: number };
+        length: number;
+      }>;
     }) => {
-      console.log('[Page2D] [ONCHANGE] room-node-dragged received', {
+      // Log comprehensive room node drag info with walls, perimeter, and area
+      console.log('[Page2D] [ONCHANGE] room-node-dragged', {
         roomId: payload.roomId,
+        roomName: payload.roomName,
         nodeId: payload.nodeId,
-        polygonIndex: payload.polygonIndex
+        polygonIndex: payload.polygonIndex,
+        newPosition: payload.newPosition,
+        newPolygon: payload.newPolygon,
+        newCenter: payload.newCenter,
+        // Wall data
+        walls: payload.walls,
+        wallsCount: payload.wallsCount,
+        // Perimeter and area data
+        area: payload.area?.toFixed(2),
+        perimeter: payload.perimeter?.toFixed(2),
+        wallPerimeter: payload.wallPerimeter?.toFixed(2),
+        // Edge lengths (segments)
+        edgeLengths: payload.edgeLengths?.map(edge => ({
+          startPoint: edge.startPoint,
+          endPoint: edge.endPoint,
+          length: edge.length?.toFixed(2)
+        })),
+        // Full data for reference
+        data: payload.data
       });
-      console.log('payload node drag', payload);
     };
     eventBus.on('room-node-dragged', handleRoomNodeDragged);
 
@@ -798,6 +933,7 @@ const Page2D = () => {
     const handleShapeCreated = (payload: any) => {
       console.log('Shape created:', payload);
       setAllHandlersSelection(true);
+      eventBus.emit('drawing-mode-reset');
       // Update floor plan state if needed
     };
 
@@ -940,8 +1076,13 @@ const Page2D = () => {
       }
     };
     const handleRoomCreated = (payload: any) => {
-      console.log('Room created:', payload);
+      const roomInfo = getRoomInfo(payload.roomId, {
+        category: payload.category
+      });
+
+      console.log('[Page2D] [ONCHANGE] room-created', roomInfo);
       setAllHandlersSelection(true);
+      eventBus.emit('drawing-mode-reset');
 
       // Select room if roomId is provided
       if (payload.roomId) {
@@ -955,7 +1096,7 @@ const Page2D = () => {
       if (currentFloorPlan && payload.roomEntity) {
         const roomEntity = payload.roomEntity as RoomEntity;
         if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
-          console.log(`[handleRoomCreated] Adding ${roomEntity.wallEntities.length} walls to FloorPlan for room ${payload.roomId}`);
+          // console.log(`[handleRoomCreated] Adding ${roomEntity.wallEntities.length} walls to FloorPlan for room ${payload.roomId}`);
           roomEntity.wallEntities.forEach(wall => {
             // Check if wall is already in the collection (avoid duplicates)
             if (!currentFloorPlan.entities.getByIdentifier(wall.identifier)) {
@@ -973,6 +1114,7 @@ const Page2D = () => {
     const handleStructureCreated = (payload: any) => {
       console.log('Structure created:', payload);
       setAllHandlersSelection(true);
+      eventBus.emit('drawing-mode-reset');
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
 
@@ -1068,6 +1210,7 @@ const Page2D = () => {
       // Re-enable selection if a new facility was created
       if (payload.isCreated) {
         setAllHandlersSelection(true);
+        eventBus.emit('drawing-mode-reset');
       }
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
@@ -1401,7 +1544,9 @@ const Page2D = () => {
                 eventBus.emit('room-segments-changed', {
                   roomId: payload.entityId,
                   roomName: roomEntity.name,
-                  segments: segments
+                  segments: segments,
+                  area: roomEntity.areaSquareMeters,
+                  perimeter: roomEntity.floorPerimeter
                 });
               }
             }
@@ -1685,36 +1830,76 @@ const Page2D = () => {
     }) => {
       // Tính tổng độ dài các segment
       const totalSegmentsLength = payload.segments.reduce((sum, seg) => sum + seg.length, 0);
-
-      console.log('[Page2D] [ONCHANGE] room-wall-perimeter-changed received', {
+      
+      // Lấy thông tin room từ viewer
+      let roomInfo: any = {
         roomId: payload.roomId,
         roomName: payload.roomName,
         segmentsCount: payload.segments.length,
-        totalSegmentsLength: totalSegmentsLength.toFixed(2) + 'm',
-        Perimeter: payload.wallPerimeter.toFixed(2) + 'm',
+        totalSegmentsLength: totalSegmentsLength.toFixed(2),
+        wallPerimeter: payload.wallPerimeter.toFixed(2),
         segments: payload.segments.map(seg => ({
           startPoint: seg.startPoint,
           endPoint: seg.endPoint,
-          length: seg.length.toFixed(2) + 'm'
+          length: seg.length.toFixed(2)
         }))
-      });
+      };
+      
+      // Lấy RoomHandler instance trực tiếp
+      const roomHandler = RoomHandler.getInstance();
+      if (roomHandler) {
+        const roomEntity = roomHandler.getEntity(payload.roomId);
+        if (roomEntity) {
+          roomInfo.polygon = roomEntity.polygon;
+          roomInfo.walls = roomEntity.wallEntities.map(wall => ({
+            id: wall.identifier,
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length?.toFixed(2)
+          }));
+          roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
+          roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
+        }
+      }
+      
+      console.log('[Page2D] [ONCHANGE] room-wall-perimeter-changed', roomInfo);
     };
 
-    // Handler cho chu vi floor (floorPerimeter)
+    // Handler cho chu vi floor (perimeter)
     const handleRoomFloorPerimeterChanged = (payload: {
       roomId: string;
       roomName: string;
-      floorPerimeter: number;
+      perimeter: number;
     }) => {
-      console.log('[Page2D] [ONCHANGE] room-floor-perimeter-changed received', {
+      // Lấy thông tin room từ viewer
+      let roomInfo: any = {
         roomId: payload.roomId,
         roomName: payload.roomName,
-        Perimeter: payload.floorPerimeter.toFixed(2) + 'm'
-      });
+        perimeter: payload.perimeter.toFixed(2)
+      };
+      
+      // Lấy RoomHandler instance trực tiếp
+      const roomHandler = RoomHandler.getInstance();
+      if (roomHandler) {
+        const roomEntity = roomHandler.getEntity(payload.roomId);
+        if (roomEntity) {
+          roomInfo.polygon = roomEntity.polygon;
+          roomInfo.walls = roomEntity.wallEntities.map(wall => ({
+            id: wall.identifier,
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length?.toFixed(2)
+          }));
+          roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
+          roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
+        }
+      }
+      
+      console.log('[Page2D] [ONCHANGE] room-floor-perimeter-changed', roomInfo);
     };
-
     eventBus.on('room-wall-perimeter-changed', handleRoomWallPerimeterChanged);
     eventBus.on('room-floor-perimeter-changed', handleRoomFloorPerimeterChanged);
+
 
     // Handler cho room-segments-changed (nếu có event này được emit)
     const handleRoomSegmentsChanged = (payload: {
@@ -1725,21 +1910,49 @@ const Page2D = () => {
         endPoint: { x: number; y: number };
         length: number;
       }>;
+      area?: number;
+      perimeter?: number;
     }) => {
       // Tính tổng độ dài các segment
       const totalSegmentsLength = payload.segments.reduce((sum, seg) => sum + seg.length, 0);
-
-      console.log('[Page2D] [ONCHANGE] room-segments-changed received', {
+      
+      // Lấy thông tin room từ viewer
+      let roomInfo: any = {
         roomId: payload.roomId,
         roomName: payload.roomName,
         segmentsCount: payload.segments.length,
-        totalSegmentsLength: totalSegmentsLength.toFixed(2) + 'm',
+        totalSegmentsLength: totalSegmentsLength.toFixed(2),
         segments: payload.segments.map(seg => ({
           startPoint: seg.startPoint,
           endPoint: seg.endPoint,
-          length: seg.length.toFixed(2) + 'm'
+          length: seg.length.toFixed(2)
         }))
-      });
+      };
+      
+      // Lấy RoomHandler instance trực tiếp
+      const roomHandler = RoomHandler.getInstance();
+      if (roomHandler) {
+        const roomEntity = roomHandler.getEntity(payload.roomId);
+        if (roomEntity) {
+          roomInfo.polygon = roomEntity.polygon;
+          roomInfo.walls = roomEntity.wallEntities.map(wall => ({
+            id: wall.identifier,
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length?.toFixed(2)
+          }));
+          roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
+          roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
+          roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
+          // Thêm annotationData với diện tích và chu vi
+          const roomJson = convertEntityToJson(roomEntity);
+          if (roomJson) {
+            roomInfo.annotationData = roomJson.annotation;
+          }
+        }
+      }
+      
+      console.log('[Page2D] [ONCHANGE] room-segments-changed', roomInfo);
     };
     eventBus.on('room-segments-changed', handleRoomSegmentsChanged);
 
@@ -2583,6 +2796,23 @@ const Page2D = () => {
     FloorContainerHandler.getInstance().setSelectionEnabled(enabled);
   };
 
+  // Helper to clear selection for all handlers
+  const clearAllSelections = () => {
+    RoomHandler.getInstance().clearSelection();
+    FittingHandler.getInstance().clearSelection();
+    StairHandler.getInstance().clearSelection();
+    EquipmentHandler.getInstance().clearSelection();
+    ElectricalHandler.getInstance().clearSelection();
+    VentilationEquipmentHandler.getInstance().clearSelection();
+    ObjectHandler.getInstance().clearSelection();
+    WallHandler.getInstance().clearSelection();
+    FloorContainerHandler.getInstance().clearSelection();
+
+    setSelectedRoomId(null);
+    setSelectedElementId(null);
+    setSelectedElementType(null);
+  };
+
   // Handle room drawing from sidebar
   const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
     console.log('Draw room:', roomItem, 'drawMode:', drawMode);
@@ -2657,8 +2887,27 @@ const Page2D = () => {
     // Gọi RoomHandler để duplicate phòng
     const roomHandler = RoomHandler.getInstance();
     if (!roomHandler.isContextReady()) {
-      console.warn('[handleDuplicate] RoomHandler context not ready');
-      return;
+      // Try to set up context from viewer if available
+      if (viewerRef.current) {
+        const eventBus = EventBus.getInstance();
+        const roomsGroup = viewerRef.current.getRoomsGroup?.();
+        const mainLayer = viewerRef.current.getMainLayer?.();
+        const scale = viewerRef.current.getScale?.() || 100;
+        
+        if (roomsGroup && mainLayer) {
+          console.log('[handleDuplicate] Setting up RoomHandler context from viewer');
+          roomHandler.setRenderingContext(eventBus, scale, roomsGroup, mainLayer);
+        } else {
+          console.warn('[handleDuplicate] RoomHandler context not ready and cannot setup from viewer', {
+            hasRoomsGroup: !!roomsGroup,
+            hasMainLayer: !!mainLayer,
+          });
+          return;
+        }
+      } else {
+        console.warn('[handleDuplicate] RoomHandler context not ready and viewer not available');
+        return;
+      }
     }
 
     // Kiểm tra xem phòng có phải JSON room không để quyết định dùng method nào
@@ -3184,19 +3433,23 @@ const Page2D = () => {
 
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
-      <Header onFloorChange={handleFloorChange} />
+      <div onClick={clearAllSelections}>
+        <Header onFloorChange={handleFloorChange} />
+      </div>
       <div
         className={cn(
           'relative grid h-[calc(100dvh-4rem)] min-h-[40rem] overflow-hidden transition-all duration-500 grid-cols-[24rem_1fr]'
         )}
       >
-        <SidebarLeft
-          sidebarData={sidebarData}
-          onDrawRoom={handleDrawRoom}
-          onDrawFacility={handleDrawFacility}
-          onDrawStructure={handleDrawStructure}
-          onDrawShape={handleDrawShape}
-        />
+        <div onClick={clearAllSelections}>
+          <SidebarLeft
+            sidebarData={sidebarData}
+            onDrawRoom={handleDrawRoom}
+            onDrawFacility={handleDrawFacility}
+            onDrawStructure={handleDrawStructure}
+            onDrawShape={handleDrawShape}
+          />
+        </div>
         <div className='relative h-[inherit]'>
           {/* Context Menus */}
           {roomCtxMenu.visible && roomCtxMenu.roomId && (() => {
@@ -3491,7 +3744,10 @@ const Page2D = () => {
             id='2d-container'
             className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
           ></div>
-          <div className='absolute bottom-7 flex h-0 w-full items-center justify-between'>
+          <div
+            className='absolute bottom-7 flex h-0 w-full items-center justify-between'
+            onClick={clearAllSelections}
+          >
             <div className='flex flex-1 justify-start gap-2 pl-2'>
               <div className='custom-shadow flex w-fit gap-1 rounded-md bg-white p-1'>
                 <div className='size-8 flex items-center justify-center hover:bg-[#D1DBF0] rounded-md'>
@@ -3565,18 +3821,26 @@ const Page2D = () => {
                         'size-8 flex items-center justify-center rounded-md cursor-pointer',
                         wallEditMode === 'add'
                           ? 'bg-blue-500 text-white hover:bg-blue-600'
-                          : 'hover:bg-[#D1DBF0]'
+                          : selectedRoomId
+                            ? 'hover:bg-[#D1DBF0]'
+                            : 'opacity-50 cursor-not-allowed'
                       )}
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleAddWall(e);
+                        if (wallEditMode === 'add') {
+                          // Exit mode
+                          setWallEditMode(null);
+                          wallEditModeRef.current = null;
+                        } else if (selectedRoomId) {
+                          handlesetTrueWallEntity(selectedRoomId);
+                        }
                       }}
                     >
                       <SquarePlus className='size-4' />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    {wallEditMode === 'add' ? 'Exit Add Wall Mode' : 'Add Wall Mode (Click to activate)'}
+                    {wallEditMode === 'add' ? 'Exit Add Wall Mode' : 'Add Wall Mode (Click to activate)'} {!selectedRoomId && !wallEditMode && '(Select a room)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -3586,18 +3850,26 @@ const Page2D = () => {
                         'size-8 flex items-center justify-center rounded-md cursor-pointer',
                         wallEditMode === 'remove'
                           ? 'bg-red-500 text-white hover:bg-red-600'
-                          : 'hover:bg-[#D1DBF0]'
+                          : selectedRoomId
+                            ? 'hover:bg-[#D1DBF0]'
+                            : 'opacity-50 cursor-not-allowed'
                       )}
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDeleteWall(e);
+                        if (wallEditMode === 'remove') {
+                          // Exit mode
+                          setWallEditMode(null);
+                          wallEditModeRef.current = null;
+                        } else if (selectedRoomId) {
+                          handlesetfallWallEntity(selectedRoomId);
+                        }
                       }}
                     >
                       <SquareMinus className='size-4' />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    {wallEditMode === 'remove' ? 'Exit Remove Wall Mode' : 'Remove Wall Mode (Click to activate)'}
+                    {wallEditMode === 'remove' ? 'Exit Remove Wall Mode' : 'Remove Wall Mode (Click to activate)'} {!selectedRoomId && !wallEditMode && '(Select a room)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

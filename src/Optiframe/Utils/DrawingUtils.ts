@@ -13,31 +13,24 @@ import { IMetaData } from '../Properties/IMetaData';
 
 // ========= SVG PARSING TYPES =========
 
-export interface SVGViewBoxData {
+// Common interface for rectangular dimensions
+export interface IRectDimensions {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface SVGRectData {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export interface SVGViewBoxData extends IRectDimensions { }
+
+export interface SVGRectData extends IRectDimensions { }
 
 export interface SVGData {
   viewBox: SVGViewBoxData;
   mainRect: SVGRectData;
 }
 
-export interface ImageNodeDimensions {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export interface ImageNodeDimensions extends IRectDimensions { }
 
 // ========= SVG PARSING FUNCTIONS =========
 
@@ -198,6 +191,38 @@ export function updateRectFromSVGData(
   }
 
   return true;
+}
+
+/**
+ * Calculate image position and dimensions based on target rect and SVG data
+ * (Reverse of updateRectFromSVGData)
+ */
+export function calculateImageFromRectData(
+  targetRect: SVGRectData,
+  svgData: SVGData
+): SVGRectData {
+  const { viewBox, mainRect } = svgData;
+
+  // Calculate scale factors (Target / Source)
+  const sX = targetRect.width / mainRect.width;
+  const sY = targetRect.height / mainRect.height;
+
+  // Calculate Image Dimensions
+  const imageWidth = viewBox.width * sX;
+  const imageHeight = viewBox.height * sY;
+
+  // Calculate Image Position
+  // Formula: rectX = (mainRect.x - viewBox.x) * sX + imageX
+  // => imageX = rectX - (mainRect.x - viewBox.x) * sX
+  const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
+  const imageY = targetRect.y - (mainRect.y - viewBox.y) * sY;
+
+  return {
+    x: imageX,
+    y: imageY,
+    width: imageWidth,
+    height: imageHeight
+  };
 }
 
 /**

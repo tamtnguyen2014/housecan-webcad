@@ -23,6 +23,12 @@ export interface Point3D extends IPoint {
   z: number;
 }
 
+export interface VertexInfo {
+    index: number;
+    point: Point2D;
+    angleDegrees: number;
+    type: 'convex' | 'concave'; // Convex <= 180, Concave > 180
+}
 export interface TransformData {
   posX: number;
   posY: number;

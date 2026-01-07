@@ -51,8 +51,18 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
    * - Nếu chưa có, tạo group mới sử dụng createGroup từ DrawingHelper
    */
   createGroup(scale: number, callback?: () => void): void {
-    const width = this.width || 200;
-    const height = this.height || 300;
+    // Customize default dimensions based on category
+    let defaultWidth = 200;
+    let defaultHeight = 300;
+
+    // For Fitting/Window, default height (thickness) should be small (like wall thickness)
+    if (this.category === 'fitting' || this.category === 'window' || (this.category as any) === 'door') {
+      defaultWidth = 100;
+      defaultHeight = 10; // Default wall thickness
+    }
+
+    const width = this.width || defaultWidth;
+    const height = this.height || defaultHeight;
     // ✅ Nếu group đã tồn tại và đã được add vào parent, reuse group
     // Không cần update position vì position đã được update khi drag (trong dragend handler)
     // Nếu position thay đổi từ bên ngoài, sẽ tạo group mới
@@ -114,16 +124,37 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     // Lấy vị trí và rotation từ group
     const x = targetGroup.x();
     const y = targetGroup.y();
-    const rotation = targetGroup.rotation();
-
-
+    const groupRotation = targetGroup.rotation();
+    const rect = targetGroup.findOne('.main_rect') as Konva.Rect;
+    let rotation = (-groupRotation + rect.rotation()) % 360;
+    if (rotation > 180) {
+      rotation -= 360;
+    } else if (rotation <= -180) {
+      rotation += 360;
+    }
     // Update center position
     this.center = { x, y };
 
     // Update transform if exists
     if (this.transform) {
       const position = new THREE.Vector3(x, 0, y);
-      if (typeof this.transform.setPosition === 'function') {
+
+      if (typeof this.transform.compose === 'function' && typeof this.transform.decompose === 'function') {
+        const scale = new THREE.Vector3();
+        const tempPos = new THREE.Vector3();
+        const tempQuat = new THREE.Quaternion();
+
+        // Decompose to get current scale
+        this.transform.decompose(tempPos, tempQuat, scale);
+
+        // Convert rotation (degrees) to quaternion (Y-axis)
+        // Konva rotation is in degrees. -rotation for CCW Y-axis rotation logic
+        const radian = THREE.MathUtils.degToRad(rotation);
+        const quaternion = new THREE.Quaternion();
+        quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), radian);
+
+        this.transform.compose(position, quaternion, scale);
+      } else if (typeof this.transform.setPosition === 'function') {
         this.transform.setPosition(position);
       } else if (Array.isArray(this.transform)) {
         this.transform[12] = x;

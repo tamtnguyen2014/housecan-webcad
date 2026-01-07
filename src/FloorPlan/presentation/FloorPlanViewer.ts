@@ -11,6 +11,7 @@ import { FittingType, StairType, EquipmentType, FacilityType } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
 import { FittingItem } from '../../Services';
 import { FloorPlanData } from '../types';
+import { RoomAngleInfo } from '../types';
 import {
   DrawMode,
   CreatedRoomPayload,
@@ -32,7 +33,12 @@ import { RoomColorSelectionHelper } from './drawing/RoomColorSelectionHelper';
 import { createGroup } from './drawing/DrawingHelper';
 import { createFacilityConfig } from '../../Optiframe/Utils/CreateConfig';
 import { FloorPlan } from '../domain/models/FloorPlan';
-import { MathUtils } from '../../Optiframe/Utils/MathUtils';
+import {
+  MathUtils,
+  Point2D,
+  Point3D,
+  VertexInfo,
+} from '../../Optiframe/Utils/MathUtils';
 import { StairDrawHelper } from './helpers/StairDrawHelper';
 import { RoomDrawHelper } from './helpers/RoomDrawHelper';
 import {
@@ -73,7 +79,7 @@ import { FloorContainerEntity } from '../../Optiframe/Entity/FloorContainerEntit
 // Add by Long
 import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
-import { FurnitureData } from '../types/Data';
+import { FurnitureData, NewFormatItem } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
 // End add
@@ -1064,6 +1070,11 @@ export class FloorPlanViewer {
     // Listen for room drawn events (only once)
     if (!this.eventBus.getListenerCount('room-drawn')) {
       this.eventBus.on('room-drawn', (payload: any) => {
+        console.log('[FloorPlanViewer] room-drawn event received:', {
+          hasElement: !!payload.element,
+          hasRoomEntity: !!payload.element?.roomEntity,
+          payloadKeys: Object.keys(payload),
+        });
         // DragDrawingHelper wraps payload in { element: ..., elementType: ... }
         // So we need to extract the actual payload from payload.element
         const actualPayload = payload.element || payload;
@@ -1596,14 +1607,218 @@ export class FloorPlanViewer {
     });
 
     // Redraw the layer to apply changes
-    this.groups.rooms.getLayer()?.batchDraw();
+    this.mainLayer?.batchDraw();
+  }
+  public setObjectsBlockingMode(enabled: boolean): void {
+    const handlers = [
+      RoomHandler.getInstance(),
+      FittingHandler.getInstance(),
+      StairHandler.getInstance(),
+      EquipmentHandler.getInstance(),
+      ElectricalHandler.getInstance(),
+      VentilationEquipmentHandler.getInstance(),
+      ObjectHandler.getInstance(),
+      WallHandler.getInstance(),
+      ShapeHandler.getInstance(),
+      FloorContainerHandler.getInstance(),
+    ];
+
+    handlers.forEach((handler) => {
+      // Set draggable for all entities in each handler
+      handler.setEntitiesDraggable(!enabled);
+      const entities = (handler as any).entities?.items || [];
+      entities.forEach((entity: any) => {
+        if (entity.group) {
+          if (enabled) {
+            // Blocking mode: disable drag, keep click
+            entity.group.draggable(false);
+            entity.group.listening(false); // Keep listening for click
+
+            // Remove hover effects
+            entity.group.off('mouseenter mouseleave dragmove');
+          } else {
+            // Normal mode: restore all events
+            entity.group.draggable(true);
+            entity.group.listening(true);
+          }
+        }
+      });
+    });
+
+    // Also disable the groups as a fallback
+    Object.values(this.groups).forEach((group) => {
+      group.draggable(!enabled);
+      group.listening(!enabled);
+    });
+
+    this.mainLayer?.batchDraw();
+  }
+  public calculateConvexConcaveAngle(): Map<string, RoomAngleInfo> {
+    const roomAngleMap = new Map<string, RoomAngleInfo>();
+
+    const rooms = this.floorPlan?.entities.getByCategory(Category.ROOM);
+
+    if (!rooms || rooms.length === 0) {
+      console.warn('[calculateConvexConcaveAngle] No rooms found');
+      return roomAngleMap;
+    }
+
+    rooms.forEach((room) => {
+      const roomEntity = room as RoomEntity;
+
+      // Option 1: Use local polygon (no transform applied)
+      // const localPoints: Point3D[] = roomEntity.polygon.map(p => ({
+      //   x: p.x,
+      //   y: p.y,
+      //   z: 0
+      // }));
+
+      // Option 2: Use world polygon (with transform applied)
+      // If room has been moved/rotated, use this instead
+      const worldPolygon = MathUtils.applyTransform(
+        roomEntity.polygon,
+        roomEntity.transform
+      );
+      const worldPoints: Point3D[] = worldPolygon.map((p) => ({
+        x: p.x,
+        y: p.y,
+        z: 0,
+      }));
+
+      // Choose which points to use
+      const pointsToAnalyze = worldPoints; // or localPoints
+
+      if (pointsToAnalyze.length < 3) {
+        console.warn(`[Room ${roomEntity.identifier}] Not enough points`);
+        return;
+      }
+
+      try {
+        const vertexInfo = this.calculatePolygonAngles(pointsToAnalyze);
+
+        // Calculate convex and concave counts
+        const convexVertices = vertexInfo.filter((v) => v.type === 'convex');
+        const concaveVertices = vertexInfo.filter((v) => v.type === 'concave');
+
+        // Create room angle info object
+        const roomAngleInfo: RoomAngleInfo = {
+          roomId: roomEntity.identifier,
+          roomName: roomEntity.name || roomEntity.attributes?.name,
+          totalVertices: vertexInfo.length,
+          convexCount: convexVertices.length,
+          concaveCount: concaveVertices.length,
+          vertices: vertexInfo,
+        };
+
+        // Add to map
+        roomAngleMap.set(roomEntity.identifier, roomAngleInfo);
+      } catch (error) {
+        console.error(`[Room ${roomEntity.identifier}] Error:`, error);
+      }
+    });
+
+    return roomAngleMap;
   }
 
+  private calculatePolygonAngles(points: Point3D[]): VertexInfo[] {
+    // 1. Convert to 2D Points (ignoring Z)
+    const polygon: Point2D[] = points.map((p) => ({ x: p.x, y: p.y }));
+    const n = polygon.length;
+
+    if (n < 3) throw new Error('A polygon must have at least 3 points.');
+
+    // 2. Detect Winding Order using Signed Area
+    // Area > 0 usually implies CCW (depending on coord system), < 0 implies CW.
+    // We strictly use this to normalize orientation later.
+    let signedArea = 0;
+    for (let i = 0; i < n; i++) {
+      const p1 = polygon[i];
+      const p2 = polygon[(i + 1) % n];
+      signedArea += (p2.x - p1.x) * (p2.y + p1.y);
+    }
+
+    // In standard math (Y up), SignedArea < 0 is CCW.
+    // However, we just need consistency. We will calculate angles
+    // and verify their sum equals (n-2)*180.
+    const isClockwise = signedArea > 0;
+
+    const results: VertexInfo[] = [];
+    let angleSum = 0;
+
+    // 3. Calculate Angles
+    for (let i = 0; i < n; i++) {
+      const p_curr = polygon[i];
+      // Handle wrapping for prev/next points
+      const p_prev = polygon[(i - 1 + n) % n];
+      const p_next = polygon[(i + 1) % n];
+
+      // Create vectors relative to current point
+      // Vector pointing to Previous
+      const v1 = { x: p_prev.x - p_curr.x, y: p_prev.y - p_curr.y };
+      // Vector pointing to Next
+      const v2 = { x: p_next.x - p_curr.x, y: p_next.y - p_curr.y };
+
+      // Calculate angles using atan2 (returns -PI to PI)
+      const ang1 = Math.atan2(v1.y, v1.x);
+      const ang2 = Math.atan2(v2.y, v2.x);
+
+      // Calculate the difference (sweep)
+      let angleRad = ang2 - ang1;
+
+      // Normalize to [0, 2PI]
+      if (angleRad < 0) angleRad += 2 * Math.PI;
+
+      // Convert to degrees
+      let angleDeg = angleRad * (180 / Math.PI);
+
+      // 4. Winding Correction
+      // If the polygon is Clockwise, the standard sweep (Counter-Clockwise)
+      // calculates the EXTERIOR angle. We need to flip it.
+      // If it is CCW, the sweep is correct (Interior).
+      if (isClockwise) {
+        angleDeg = 360 - angleDeg;
+      }
+
+      results.push({
+        index: i,
+        point: p_curr,
+        // Round to 2 decimal places for cleanliness
+        angleDegrees: Math.round(angleDeg * 100) / 100,
+        type: angleDeg <= 180 ? 'convex' : 'concave',
+      });
+
+      angleSum += angleDeg;
+    }
+
+    // 5. Final Safety Check (Geometry Verification)
+    // The sum of interior angles must equal (n - 2) * 180.
+    // If we calculated exterior angles by mistake (due to coordinate system ambiguity),
+    // the sum would be (n + 2) * 180. In that case, we flip all results.
+    const expectedSum = (n - 2) * 180;
+
+    // Allow small floating point margin of error (e.g., 1.0 degree total)
+    if (Math.abs(angleSum - expectedSum) > 1.0) {
+      // We actually calculated the exterior angles; invert them.
+      results.forEach((r) => {
+        r.angleDegrees = 360 - r.angleDegrees;
+        r.type = r.angleDegrees <= 180 ? 'convex' : 'concave';
+      });
+    }
+
+    return results;
+  }
   /**
    * Handle room drawn event
    * Refactored to follow Shape Flow pattern: handle logic here instead of in Page2D
    */
   private handleRoomDrawn(payload: CreatedRoomPayload): void {
+    console.log('[FloorPlanViewer] handleRoomDrawn called with payload:', {
+      hasRoomEntity: !!payload.roomEntity,
+      mode: payload.mode,
+      hasPolygon: !!payload.polygon,
+      hasRawRoomData: !!payload.rawRoomData,
+    });
+
     if (!this.floorPlan) {
       console.warn('FloorPlan not initialized');
       return;
@@ -1666,12 +1881,36 @@ export class FloorPlanViewer {
       // Convert roomEntity to JSON format (transform đã được revert trong convertEntityToJson)
       const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
 
+      // Convert wallEntities to simple format for easier processing (giống room-dragged)
+      const walls = result.roomEntity.wallEntities || [];
+      const wallsData =
+        walls.length > 0
+          ? walls.map((wall) => ({
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
+          : [];
+
       // Emit event for React component
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
         mode: payload.mode,
         roomData: roomData, // Thêm roomData với format JSON (giống room-dragged)
+        wallsData: wallsData, // Thêm wallsData với format đơn giản (giống room-dragged)
+        wallsCount: walls.length,
+        roomTransform: result.roomEntity.transform
+          ? result.roomEntity.transform.toArray()
+          : null,
+        roomRotation: result.roomEntity.rotation,
       });
     } else {
       console.error('[ERROR] No roomEntity was added');

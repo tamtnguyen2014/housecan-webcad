@@ -21,6 +21,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
   public setSelectionEnabled(enabled: boolean): void {
     this.selectionEnabled = enabled;
+    if (!enabled) {
+      this.clearSelection();
+    }
   }
 
   // ============================================================================
@@ -109,9 +112,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
-        console.log(`[EntityHandler] Added entity group to konvaGroup:`, entity.identifier);
+        // console.log(`[EntityHandler] Added entity group to konvaGroup:`, entity.identifier);
       } else {
-        console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
+        // console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
 
       this.konvaLayer?.batchDraw();
@@ -145,6 +148,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   }
 
   clear(): void {
+    this.clearSelection();
     this.entities.clear();
   }
 
@@ -183,8 +187,12 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    */
   protected destroyTransformer(): void {
     if (this.transformer) {
+      const layer = this.transformer.getLayer();
       this.transformer.destroy();
       this.transformer = null;
+      if (layer) {
+        layer.batchDraw();
+      }
     }
   }
 
