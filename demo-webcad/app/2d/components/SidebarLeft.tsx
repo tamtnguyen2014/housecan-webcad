@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from '../constants/DataTypes';
 import { Category } from '../constants/DataEnum';
 
@@ -28,9 +28,12 @@ interface SidebarLeftProps {
   onOverhangChange?: (value: number) => void; // Callback when overhang value changes
   onRiseChange?: (value: number) => void;
   onSlopeChange?: (value: number) => void;
+  currentOverhang?: number;
+  currentRise?: number;
+  currentRun?: number;
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange, onRiseChange, onSlopeChange }: SidebarLeftProps) => {
+const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange, onRiseChange, onSlopeChange, currentOverhang, currentRise, currentRun }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
@@ -40,6 +43,26 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const [roofOverhang, setRoofOverhang] = useState<number>(400); // Overhang value in mm
   const [roofRise, setRoofRise] = useState<number>(150); // Rise value in mm - default 150
   const [roofRun, setRoofRun] = useState<number>(300); // Run value in mm - default 300
+
+  // Sync state with props
+  useEffect(() => {
+    if (currentOverhang !== undefined) {
+      setRoofOverhang(currentOverhang);
+    }
+  }, [currentOverhang]);
+
+  useEffect(() => {
+    if (currentRise !== undefined) {
+      setRoofRise(currentRise);
+    }
+  }, [currentRise]);
+
+  useEffect(() => {
+    if (currentRun !== undefined) {
+      setRoofRun(currentRun);
+    }
+  }, [currentRun]);
+
   const sidebarLeftData = sidebarData;
   // Add by Long
   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);

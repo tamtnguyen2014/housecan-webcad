@@ -2727,6 +2727,21 @@ const Page2D = () => {
     setCurrentRoofStyle(style);
     setIsRoofStyleModalOpen(false);
 
+    // If flat roof is selected, set Run to 0
+    if (style === 'flat') {
+      console.log('[ROOF] Flat style selected, setting Run to 0');
+      setRoofRun(0);
+
+      // Update the run property on the current roof if it exists
+      if (currentDrawnRoofId) {
+        EventBus.getInstance().emit('shape-update-property', {
+          id: currentDrawnRoofId,
+          properties: { run: 0 },
+          shapeData: {} as any
+        });
+      }
+    }
+
     // If shed roof is selected, show direction selector
     if (style === 'shed') {
       setIsShedDirectionModalOpen(true);
@@ -2842,6 +2857,9 @@ const Page2D = () => {
               });
             }
           }}
+          currentRun={roofRun}
+          currentRise={roofRise}
+          currentOverhang={roofOverhang}
         />
         <div className='relative h-[inherit]'>
           {/* Context Menus */}
