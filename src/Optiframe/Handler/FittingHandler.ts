@@ -197,7 +197,7 @@ export class FittingHandler extends FacilityHandler {
   //     this.handleDragEnd(e, fittingEntity);
   //   });
 
-  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<PointerEvent>) => {
+  //   facilityGroup.on('contextmenu', (e: Konva.KonvaEventObject<MouseEvent>) => {
   //     this.handleContextMenu(e, fittingEntity);
   //   });
   // }
@@ -691,7 +691,7 @@ export class FittingHandler extends FacilityHandler {
   }
 
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     if (e.evt.button !== 2) {
