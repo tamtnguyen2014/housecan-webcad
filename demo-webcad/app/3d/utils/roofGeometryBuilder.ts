@@ -34,7 +34,7 @@ export interface RoofData {
     overhang: number; // mm
     run: number; // mm
     rise: number; // mm
-    style: 'shed' | 'gable' | 'flat' | 'hip';
+    style: 'shed' | 'gable' | 'flat' | 'hip' | 'irimoya';
     shedDirection?: 'down' | 'up' | 'right' | 'left';
     ridgeLine?: RidgeLine;
     hipLines?: HipLine[];
@@ -88,6 +88,9 @@ export class RoofGeometryBuilder {
             case 'gable':
                 return this.buildGableRoof(data);
             case 'hip':
+                return this.buildHipRoof(data);
+            case 'irimoya':
+                console.log('[3D Builder] Irimoya style selected, using Hip roof approximation');
                 return this.buildHipRoof(data);
             default:
                 console.warn('[3D Builder] Unknown style, defaulting to flat');
