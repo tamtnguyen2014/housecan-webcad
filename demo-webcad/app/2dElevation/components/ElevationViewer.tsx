@@ -23,7 +23,7 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
         const { lines, width: modelWidth, height: modelHeight } = result;
 
         // Auto-fit Logic
-        const padding = 40;
+        const padding = 80;
         const availW = container.clientWidth;
         const availH = 300; // Fixed height per view
 
@@ -95,13 +95,70 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
             const botY = transformY(0) + 20;
             ctx.fillText(`${Math.round(modelWidth)}mm`, midX, botY);
 
-            // Height Label
-            const midY = transformY(modelHeight / 2);
-            const leftX = transformX(0) - 10;
+            // Height Label (Split: Rise & Run)
+            const rise = data.settings.rise;
+            const run = data.settings.run;
+
+            const xDim = transformX(0) - 30; // 30px to left of model
+            const y0 = transformY(0);
+            const yRise = transformY(rise);
+            const yTop = transformY(rise + run);
+
+            // Ticks (Horizontal lines)
+            ctx.beginPath();
+            ctx.moveTo(xDim - 5, y0); ctx.lineTo(xDim + 5, y0);
+            ctx.moveTo(xDim - 5, yRise); ctx.lineTo(xDim + 5, yRise);
+            ctx.moveTo(xDim - 5, yTop); ctx.lineTo(xDim + 5, yTop);
+            ctx.stroke();
+
+            // Vertical Dimension Lines
+            ctx.beginPath();
+            ctx.moveTo(xDim, y0); ctx.lineTo(xDim, yTop);
+            ctx.stroke();
+
+            // Labels
             ctx.save();
-            ctx.translate(leftX, midY);
+            ctx.fillStyle = '#666';
+            ctx.font = '10px monospace';
+
+            // Rise Label
+            const midYRise = transformY(rise / 2);
+            ctx.translate(xDim - 20, midYRise);
             ctx.rotate(-Math.PI / 2);
-            ctx.fillText(`${Math.round(modelHeight)}mm`, 0, 0);
+            ctx.fillText(`${Math.round(rise)}mm`, 0, 0);
+            ctx.restore();
+
+            // Run Label
+            ctx.save();
+            const midYRun = transformY(rise + run / 2);
+            ctx.translate(xDim - 20, midYRun);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(`${Math.round(run)}mm`, 0, 0);
+            ctx.restore();
+
+            // Thickness Label (Right Side)
+            const thickness = ElevationGenerator.ROOF_THICKNESS;
+            const xDimRight = transformX(modelWidth) + 30;
+            const yRiseThick = transformY(rise);
+            const yTopThick = transformY(rise + thickness);
+
+            // Ticks
+            ctx.beginPath();
+            ctx.moveTo(xDimRight - 5, yRiseThick); ctx.lineTo(xDimRight + 5, yRiseThick);
+            ctx.moveTo(xDimRight - 5, yTopThick); ctx.lineTo(xDimRight + 5, yTopThick);
+            ctx.stroke();
+
+            // Line
+            ctx.beginPath();
+            ctx.moveTo(xDimRight, yRiseThick); ctx.lineTo(xDimRight, yTopThick);
+            ctx.stroke();
+
+            // Label
+            ctx.save();
+            const midYThick = transformY(rise + thickness / 2);
+            ctx.translate(xDimRight + 20, midYThick);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(`${thickness}mm`, 0, 0); // Just value, or "Thick: 150mm"
             ctx.restore();
         };
 

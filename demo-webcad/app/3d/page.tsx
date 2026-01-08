@@ -353,6 +353,21 @@ const Page3D = () => {
             sceneRef.current.add(roofGroup);
             roofGroupRef.current = roofGroup;
             console.log(`[3D] Roof rebuilt successfully (Style: ${style})`);
+
+            // Update debug info to reflect current state
+            setDebugInfo((prev: any) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    roof: {
+                        ...prev.roof,
+                        style: style,
+                        shedDirection: newDirection,
+                        run: currentRun,
+                        rise: currentRise
+                    }
+                };
+            });
         } catch (error) {
             console.error('[3D] Error building roof:', error);
         }
@@ -379,6 +394,29 @@ const Page3D = () => {
     useEffect(() => {
         if (dataLoaded) {
             rebuildRoof(roofStyle, shedDirection, runValue, riseValue);
+
+            // Sync changes to Session Storage so 2D Elevation view sees the updates
+            try {
+                const stored = sessionStorage.getItem('floorPlanData');
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+
+                    // Initialize if missing
+                    if (!parsed.roofSettings) parsed.roofSettings = {};
+
+                    // Update with current 3D state
+                    parsed.roofSettings.style = roofStyle;
+                    parsed.roofSettings.shedDirection = shedDirection;
+                    parsed.roofSettings.run = runValue;
+                    parsed.roofSettings.rise = riseValue;
+                    // Note: Overhang is not currently editable in 3D but preserved in storage
+
+                    sessionStorage.setItem('floorPlanData', JSON.stringify(parsed));
+                    // console.log('[3D] Auto-saved settings to sessionStorage');
+                }
+            } catch (e) {
+                console.error('[3D] Error syncing to session storage:', e);
+            }
         }
     }, [shedDirection, runValue, riseValue, roofStyle, dataLoaded]);
 

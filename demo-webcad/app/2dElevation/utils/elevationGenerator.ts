@@ -15,6 +15,8 @@ export interface ElevationData {
 }
 
 export class ElevationGenerator {
+    public static readonly ROOF_THICKNESS = 150; // Visual thickness of roof slab
+
     /**
      * Generates line drawing paths for different elevations
      */
@@ -77,6 +79,15 @@ export class ElevationGenerator {
             this.generateGableRoof(lines, viewWidth, wallHeight, roofHeight, view);
         }
         // TODO: Hip
+
+        // Construction lines for visualize Run/Rise
+        // 1. Rise Level (Base Line) - dashed
+        lines.push({ x1: -viewWidth * 0.1, y1: wallHeight, x2: viewWidth * 1.1, y2: wallHeight, type: 'hidden' });
+
+        // // 2. Run Box (Bounding Box of the roof part) - dashed
+        lines.push({ x1: 0, y1: wallHeight, x2: 0, y2: wallHeight + roofHeight, type: 'hidden' });
+        lines.push({ x1: viewWidth, y1: wallHeight, x2: viewWidth, y2: wallHeight + roofHeight, type: 'hidden' });
+        lines.push({ x1: 0, y1: wallHeight + roofHeight, x2: viewWidth, y2: wallHeight + roofHeight, type: 'hidden' });
 
         return { lines, width: viewWidth, height: wallHeight + roofHeight };
     }
@@ -144,7 +155,7 @@ export class ElevationGenerator {
             else if (direction === 'left') highInView = 'near'; // High East (Here)
         }
 
-        const THICKNESS = 150; // Visual thickness of roof slab
+        const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
 
         // --- DRAWING LOGIC ---
         // 1. Calculate Roof Line Endpoints
@@ -308,18 +319,39 @@ export class ElevationGenerator {
         // Simple Gable assumption: Peak runs Left-Right or Front-Back?
         // Usually long-axis. Let's assume Ridge is horizontal (Left-Right) for Front View.
 
+        const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
+        const mid = width / 2;
+        const slope = roofH / mid;
+        const angle = Math.atan(slope);
+        const vOffset = THICKNESS / Math.cos(angle); // Vertical offset for perpendicular thickness
+
         if (view === 'front' || view === 'back') {
-            // Triangle Top
-            const mid = width / 2;
             const peakH = wallBaseH + roofH;
+
+            // Bottom Surface (Structure)
             lines.push({ x1: 0, y1: wallBaseH, x2: mid, y2: peakH, type: 'outline' });
             lines.push({ x1: mid, y1: peakH, x2: width, y2: wallBaseH, type: 'outline' });
+
+            // Top Surface (Finish)
+            lines.push({ x1: 0, y1: wallBaseH + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
+            lines.push({ x1: mid, y1: peakH + vOffset, x2: width, y2: wallBaseH + vOffset, type: 'outline' });
+
+            // Fascia Ends
+            lines.push({ x1: 0, y1: wallBaseH, x2: 0, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: width, y1: wallBaseH, x2: width, y2: wallBaseH + vOffset, type: 'outline' });
+
         } else {
             // Rectangular Side
             const peakH = wallBaseH + roofH;
-            lines.push({ x1: 0, y1: wallBaseH, x2: 0, y2: peakH, type: 'outline' });
-            lines.push({ x1: width, y1: wallBaseH, x2: width, y2: peakH, type: 'outline' });
-            lines.push({ x1: 0, y1: peakH, x2: width, y2: peakH, type: 'outline' });
+            const topH = peakH + vOffset;
+
+            // Outline Box
+            lines.push({ x1: 0, y1: wallBaseH, x2: 0, y2: topH, type: 'outline' });
+            lines.push({ x1: width, y1: wallBaseH, x2: width, y2: topH, type: 'outline' });
+            lines.push({ x1: 0, y1: topH, x2: width, y2: topH, type: 'outline' });
+
+            // Fascia Line Detail (Eave thickness visible on side)
+            lines.push({ x1: 0, y1: wallBaseH + vOffset, x2: width, y2: wallBaseH + vOffset, type: 'detail' });
         }
     }
 }

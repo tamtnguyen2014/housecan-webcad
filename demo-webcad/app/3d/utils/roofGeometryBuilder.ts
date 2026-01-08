@@ -84,14 +84,14 @@ export class RoofGeometryBuilder {
             case 'flat':
                 return this.buildFlatRoof(data);
             case 'shed':
-            // return this.buildShedRoof(data);
+                return this.buildShedRoof(data);
             case 'gable':
                 return this.buildGableRoof(data);
             case 'hip':
                 return this.buildHipRoof(data);
             case 'irimoya':
                 console.log('[3D Builder] Irimoya style selected, using Hip roof approximation');
-                return this.buildHipRoof(data);
+                return this.buildirimoyaRoof(data);
             default:
                 console.warn('[3D Builder] Unknown style, defaulting to flat');
                 return this.buildFlatRoof(data);
@@ -176,6 +176,109 @@ export class RoofGeometryBuilder {
     }
 
     private buildShedRoof(data: RoofData): THREE.Group {
+        const group = new THREE.Group();
+        const polygon = data.polygon;
+        // Units in page.tsx were mm / 1000 => meters. 
+        const runHeight = data.run / 1000;
+        const riseHeight = data.rise / 1000;
+        const thickness = this.thickness;
+
+        // Bounding Box
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        polygon.forEach(p => {
+            minX = Math.min(minX, p.x);
+            maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y);
+            maxY = Math.max(maxY, p.y);
+        });
+        const width = maxX - minX;
+        const depth = maxY - minY;
+
+        const getSlopeHeight = (x: number, y: number) => {
+            let heightRatio = 0;
+            switch (data.shedDirection || 'up') {
+                case 'up': heightRatio = (y - minY) / depth; break;
+                case 'down': heightRatio = (maxY - y) / depth; break;
+                case 'right': heightRatio = (x - minX) / width; break;
+                case 'left': heightRatio = (maxX - x) / width; break;
+            }
+            return heightRatio * runHeight;
+        };
+
+        const polyAreaShed = this.getPolygonArea(polygon);
+        const pOff1Shed = this.getOffsetPolygon(polygon, thickness);
+        const pOff2Shed = this.getOffsetPolygon(polygon, -thickness);
+        const innerPolyShed = this.getPolygonArea(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
+
+        const shedWallPos: number[] = [];
+        const pushShedQuad = (v1: any, v2: any, v3: any, v4: any) => {
+            shedWallPos.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
+            shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
+        };
+
+        for (let i = 0; i < polygon.length; i++) {
+            const curr = polygon[i];
+            const next = polygon[(i + 1) % polygon.length];
+            const currIn = innerPolyShed[i];
+            const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
+
+            const h_out_c = getSlopeHeight(curr.x, curr.y) + riseHeight;
+            const h_out_n = getSlopeHeight(next.x, next.y) + riseHeight;
+            const h_in_c = getSlopeHeight(currIn.x, currIn.y) + riseHeight;
+            const h_in_n = getSlopeHeight(nextIn.x, nextIn.y) + riseHeight;
+
+            const v_out_c_bot = { x: curr.x, y: 0, z: -curr.y };
+            const v_out_n_bot = { x: next.x, y: 0, z: -next.y };
+            const v_out_c_top = { x: curr.x, y: h_out_c, z: -curr.y };
+            const v_out_n_top = { x: next.x, y: h_out_n, z: -next.y };
+
+            const v_in_c_bot = { x: currIn.x, y: 0, z: -currIn.y };
+            const v_in_n_bot = { x: nextIn.x, y: 0, z: -nextIn.y };
+            const v_in_c_top = { x: currIn.x, y: h_in_c, z: -currIn.y };
+            const v_in_n_top = { x: nextIn.x, y: h_in_n, z: -nextIn.y };
+
+            // Outer Face
+            pushShedQuad(v_out_c_bot, v_out_n_bot, v_out_n_top, v_out_c_top);
+            // Inner Face
+            pushShedQuad(v_in_n_bot, v_in_c_bot, v_in_c_top, v_in_n_top);
+            // Bottom Rim
+            pushShedQuad(v_out_n_bot, v_out_c_bot, v_in_c_bot, v_in_n_bot);
+        }
+
+        const shedWallGeom = new THREE.BufferGeometry();
+        shedWallGeom.setAttribute('position', new THREE.Float32BufferAttribute(shedWallPos, 3));
+        shedWallGeom.computeVertexNormals();
+        const shedWallMesh = new THREE.Mesh(shedWallGeom, this.materials.base);
+        group.add(shedWallMesh);
+
+        // Top Slab
+        const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
+        const pb = { x: maxX, y: minY, h: getSlopeHeight(maxX, minY) + riseHeight };
+        const pc = { x: minX, y: maxY, h: getSlopeHeight(minX, maxY) + riseHeight };
+        const va = new THREE.Vector3(pb.x - pa.x, pb.h - pa.h, -(pb.y - pa.y));
+        const vb = new THREE.Vector3(pc.x - pa.x, pc.h - pa.h, -(pc.y - pa.y));
+        const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
+        if (normal.y < 0) normal.negate();
+
+        const bottomVs: THREE.Vector3[] = [];
+        const topVs: THREE.Vector3[] = [];
+        polygon.forEach(p => {
+            const h = getSlopeHeight(p.x, p.y) + riseHeight;
+            const vBottom = new THREE.Vector3(p.x, h, -p.y);
+            const vTop = vBottom.clone().add(normal.clone().multiplyScalar(thickness));
+            bottomVs.push(vBottom);
+            topVs.push(vTop);
+        });
+
+        const slabGeometry = this.createSlabGeometry(bottomVs, topVs, polygon);
+        const slabMesh = new THREE.Mesh(slabGeometry, this.materials.top);
+        group.add(slabMesh);
+
+        return group;
+    }
+
+    private buildirimoyaRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
         const polygon = data.polygon;
         // Units in page.tsx were mm / 1000 => meters. 
