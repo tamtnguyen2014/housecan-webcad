@@ -431,7 +431,7 @@ const Page3D = () => {
 
             {/* Left Panel - Back to 2D */}
             <div className="absolute top-4 left-4 z-10 flex flex-col gap-2">
-                <Link href="/2d" className="bg-white p-2 rounded shadow hover:bg-gray-100 font-bold text-center">
+                <Link href="/2dRoof" className="bg-white p-2 rounded shadow hover:bg-gray-100 font-bold text-center">
                     Back to 2D
                 </Link>
                 <Link href="/2dElevation" className="bg-blue-600 text-white p-2 rounded shadow hover:bg-blue-700 font-bold text-center">
