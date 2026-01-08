@@ -2588,6 +2588,16 @@ export class FloorPlanViewer {
   }
 
   /**
+   * Get floor plan group (Konva.Group) - dùng cho InspectionIconLayer và các layer bổ sung
+   */
+  getFloorPlanGroup(): Konva.Group {
+    if (!this.floorPlanGroup) {
+      throw new Error('Floor plan group not initialized');
+    }
+    return this.floorPlanGroup;
+  }
+
+  /**
    * Enable/disable chế độ chọn cụm phòng
    */
   public enableRoomClusterMode(enabled: boolean): void {

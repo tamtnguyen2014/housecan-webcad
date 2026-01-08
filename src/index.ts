@@ -8,6 +8,18 @@ export { FloorPlanViewer, DrawMode } from './FloorPlan/presentation/FloorPlanVie
 export type { CreatedRoomPayload } from './FloorPlan/presentation/FloorPlanViewer';
 export { FloorPlan } from './FloorPlan/domain/models/FloorPlan';
 
+// Export InspectionIconLayer for inspection data visualization
+export { InspectionIconLayer } from './FloorPlan/presentation/layers';
+export type { InspectionIconLayerConfig } from './FloorPlan/presentation/layers';
+export type {
+  InspectionData,
+  InspectionApiResponse,
+  InspectionIconAnnotation,
+  InspectionResultChecklistItem,
+  ParsedInspectionIcon,
+} from './FloorPlan/types/InspectionData';
+export { parseAnnotation, extractIconAnnotations } from './FloorPlan/types/InspectionData';
+
 // Export EventBus for UI integration
 export { EventBus } from './FloorPlan/core/EventBus';
 export type {
