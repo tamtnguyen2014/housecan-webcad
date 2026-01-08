@@ -223,8 +223,9 @@ const Page2D = () => {
     };
 
     // Create FacilityItem from original entity
+    // Keep the same id (element_master_id) from original, handler will create new identifier (UUID)
     const facilityItem: FacilityItem = {
-      id: originalEntity.id,
+      id: originalEntity.id, // Keep element_master_id (number like 10025)
       key: `${originalEntity.id}_${originalEntity.category}`,
       name_ja: originalEntity.name,
       name_en: originalEntity.name,
@@ -242,8 +243,25 @@ const Page2D = () => {
       if (originalEntity.rotation !== null && originalEntity.rotation !== undefined) {
         newEntity.rotation = originalEntity.rotation;
       }
-      // Render the new entity
+      
+      // Add entity to FloorPlan model
+      const currentFloorPlan = floorPlanRef.current;
+      if (currentFloorPlan) {
+        currentFloorPlan.addEntityFromPayload(newEntity as any);
+      }
+      
+      // Render the new entity (handler already manages entity in its internal collection)
       handler.render(newEntity);
+      
+      // Reload viewer to ensure entity is displayed correctly and can be selected
+      if (currentFloorPlan && viewerRef.current) {
+        const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+        viewerRef.current.loadData(
+          flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+        );
+        viewerRef.current.render(true);
+      }
+      
       console.log('[handleElementCtxDuplicate] Created new entity:', elementCtxMenu.elementType, originalEntity.identifier, '->', newEntity.identifier);
     } else {
       console.warn('[handleElementCtxDuplicate] Failed to create entity');
@@ -3501,11 +3519,11 @@ const Page2D = () => {
                 Send to Back
               </button>
               {/* Rotate only for door type */}
-              {elementCtxMenu.elementType === 'door' && (
+              {/* {elementCtxMenu.elementType === 'door' && (
                 <button className='w-full text-left px-3 py-2 hover:bg-gray-100' onClick={handleElementCtxRotate}>
                   Rotate
                 </button>
-              )}
+              )} */}
               <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={handleElementCtxDelete}>
                 Delete {getElementDisplayName(elementCtxMenu.elementType)}
               </button>

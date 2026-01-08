@@ -124,8 +124,16 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     // Lấy vị trí và rotation từ group
     const x = targetGroup.x();
     const y = targetGroup.y();
-    const rotation = targetGroup.rotation();
-    
+    let rotation = targetGroup.rotation();
+    const imageGroup = targetGroup.findOne('.facility-image') as Konva.Rect;
+    if (imageGroup){
+      rotation = (-rotation + imageGroup.rotation()) % 360;
+      if (rotation > 180) {
+        rotation -= 360;
+      } else if (rotation <= -180) {
+        rotation += 360;
+      }
+    }
     // Update center position
     this.center = { x, y };
 
@@ -143,7 +151,11 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
 
         // Convert rotation (degrees) to quaternion (Y-axis)
         // Konva rotation is in degrees. -rotation for CCW Y-axis rotation logic
-        const radian = THREE.MathUtils.degToRad(-rotation);
+        let radian = THREE.MathUtils.degToRad(-rotation);
+        if(imageGroup){
+          radian = THREE.MathUtils.degToRad(rotation);
+        }
+        
         const quaternion = new THREE.Quaternion();
         quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), radian);
 

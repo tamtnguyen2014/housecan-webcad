@@ -353,8 +353,16 @@ export class FittingHandler extends FacilityHandler {
 
     if (rect) {
       // Vị trí local của rect center trong group (local coordinate)
-      const rectLocalX = rect.x() + rect.width() / 2;
-      const rectLocalY = rect.y() + rect.height() / 2;
+      const r = rect.rotation();
+      const rRad = (r * Math.PI) / 180;
+      const rCos = Math.cos(rRad);
+      const rSin = Math.sin(rRad);
+
+      const halfWidth = (rect.width() * rect.scaleX()) / 2;
+      const halfHeight = (rect.height() * rect.scaleY()) / 2;
+
+      const rectLocalX = rect.x() + (halfWidth * rCos - halfHeight * rSin);
+      const rectLocalY = rect.y() + (halfWidth * rSin + halfHeight * rCos);
 
       // Chuyển từ local coordinate sang world coordinate
       let groupScaleX = 0.01;
@@ -387,11 +395,19 @@ export class FittingHandler extends FacilityHandler {
     );
     if (snapPoint && rect) {
       // Tính vị trí local của rect center
-      const rectLocalX = rect.x() + rect.width() / 2;
-      const rectLocalY = rect.y() + rect.height() / 2;
+      const r = rect.rotation();
+      const rRad = (r * Math.PI) / 180;
+      const rCos = Math.cos(rRad);
+      const rSin = Math.sin(rRad);
 
+      const halfWidth = (rect.width() * rect.scaleX()) / 2;
+      const halfHeight = (rect.height() * rect.scaleY()) / 2;
+
+      const rectLocalX = rect.x() + (halfWidth * rCos - halfHeight * rSin);
+      const rectLocalY = rect.y() + (halfWidth * rSin + halfHeight * rCos);
+      const totalRotation = snapPoint.rotation + rect.rotation()
       // Tính lại rotation và scale
-      const newRotationRad = (snapPoint.rotation * Math.PI) / 180;
+      const newRotationRad = (totalRotation * Math.PI) / 180;
       const cos = Math.cos(newRotationRad);
       const sin = Math.sin(newRotationRad);
 
@@ -411,8 +427,8 @@ export class FittingHandler extends FacilityHandler {
       }
 
       // Điều chỉnh vị trí group để rect center nằm tại snap point
-      let newGroupX = snapPoint.x - rotatedX * groupScaleX;
-      let newGroupY = snapPoint.y - rotatedY * groupScaleY;
+      let newGroupX = snapPoint.x //- rotatedX * groupScaleX;
+      let newGroupY = snapPoint.y //- rotatedY * groupScaleY;
 
       if (isPreview) {
         newGroupX = newGroupX * 100;
@@ -422,7 +438,7 @@ export class FittingHandler extends FacilityHandler {
       if (isPreview) {
         fittingGroup.rotation(-snapPoint.rotation);
       } else {
-        fittingGroup.rotation(snapPoint.rotation);
+        fittingGroup.rotation(totalRotation);
       }
       fittingGroup.getLayer()?.batchDraw();
     } else if (snapPoint) {
