@@ -17,6 +17,9 @@ import {
   Redo,
   Layers,
   Save,
+  Eye,
+  EyeOff,
+  MapPin,
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -57,6 +60,7 @@ import {
   ShapeItem,
   removeService,
   FloorType,
+  InspectionIconLayer,
 } from '../../../src';
 import {
   updateRoomIdMapFromMenu,
@@ -115,6 +119,11 @@ const Page2D = () => {
     null
   );
   const roomHandlerInitializedRef = useRef<boolean>(false);
+
+  // [ADD] InspectionIconLayer state and ref
+  const inspectionLayerRef = useRef<InspectionIconLayer | null>(null);
+  const [inspectionIconsVisible, setInspectionIconsVisible] =
+    useState<boolean>(true);
 
   // [ADD] Context menu state for Room right-click
   const [roomCtxMenu, setRoomCtxMenu] = useState<{
@@ -3139,12 +3148,47 @@ const Page2D = () => {
     viewerRef.current.updateData(
       flattenedData as Parameters<typeof viewerRef.current.updateData>[0]
     );
+
+    // [ADD] Initialize and load InspectionIconLayer
+    try {
+      // Destroy old inspection layer if exists
+      if (inspectionLayerRef.current) {
+        inspectionLayerRef.current.destroy();
+        inspectionLayerRef.current = null;
+      }
+
+      // Create new InspectionIconLayer
+      const floorPlanGroup = viewerRef.current.getFloorPlanGroup();
+      const scale = viewerRef.current.getScale();
+
+      inspectionLayerRef.current = new InspectionIconLayer({
+        parentGroup: floorPlanGroup,
+        scale: scale,
+        visible: inspectionIconsVisible,
+      });
+
+      // Load inspection data
+      await inspectionLayerRef.current.loadDataFromUrl(
+        '/assets/data-inspection/data-inspection.json'
+      );
+
+      // Render inspection icons
+      inspectionLayerRef.current.render();
+
+      console.log(
+        '[handleAutoLoad] InspectionIconLayer initialized with',
+        inspectionLayerRef.current.getIconCount(),
+        'icons'
+      );
+    } catch (error) {
+      console.warn('[handleAutoLoad] Failed to load inspection icons:', error);
+    }
   };
   const loadScanData = async (jsonPath: string) => {
     try {
       let testurl = '/assets/Scan_1/DATA_JSON_FORMAT.json';
       // nếu muốn test thì đổi jsonPath thành testurl
-      const response = await fetch(jsonPath);
+      const response = await fetch('/assets/data-inspection/floor.json');
       const data = await response.json();
       return data;
     } catch (error) {
@@ -3166,6 +3210,18 @@ const Page2D = () => {
       viewerRef.current.zoomOut();
       const currentZoomData = viewerRef.current.getZoom();
       setCurrentZoom(currentZoomData);
+    }
+  };
+
+  // [ADD] Toggle inspection icons visibility
+  const toggleInspectionIcons = () => {
+    if (inspectionLayerRef.current) {
+      inspectionLayerRef.current.toggle();
+      setInspectionIconsVisible(!inspectionIconsVisible);
+      console.log(
+        '[toggleInspectionIcons] Visibility:',
+        !inspectionIconsVisible
+      );
     }
   };
 
@@ -4510,6 +4566,30 @@ const Page2D = () => {
                     {roomClusterMode
                       ? 'Exit Room Cluster Mode'
                       : 'Room Cluster Mode (Click to activate)'}
+                  </TooltipContent>
+                </Tooltip>
+                {/* [ADD] Toggle Inspection Icons */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        inspectionIconsVisible
+                          ? 'bg-amber-500 text-white hover:bg-amber-600'
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleInspectionIcons();
+                      }}
+                    >
+                      <MapPin className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {inspectionIconsVisible
+                      ? 'Hide Inspection Icons'
+                      : 'Show Inspection Icons'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
