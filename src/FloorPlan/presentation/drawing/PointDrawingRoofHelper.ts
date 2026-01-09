@@ -298,14 +298,15 @@ export class PointDrawingRoofHelper {
         let modelPoints: Point[] = [];
 
         if (this.floorPlanGroup) {
-            // Use floorPlanGroup transform to invert
-            // We want to transform from Screen(Stage) -> Model(Local of floorPlanGroup)
-            // floorPlanGroup.getAbsoluteTransform() maps Model -> Screen
-            const transform = this.floorPlanGroup.getAbsoluteTransform().copy();
+            // Use floorPlanGroup relative transform (relative to mainLayer/Stage)
+            // We want to transform from Screen/Layer (where 'p' is) -> Model (Local of floorPlanGroup)
+            // 'p' is already in Stage/Layer coordinates (getCanvasPosition does stage.getAbsoluteTransform().invert())
+            // So we only need to invert the floorPlanGroup's OWN transform, not the absolute one.
+            const transform = this.floorPlanGroup.getTransform().copy();
             transform.invert();
 
             modelPoints = this.points.map(p => transform.point(p));
-            console.log('[PointDrawingRoofHelper] Converted points using floorPlanGroup:', modelPoints);
+            console.log('[PointDrawingRoofHelper] Converted points using floorPlanGroup relative transform:', modelPoints);
         } else {
             // Fallback manual conversion (not recommended if group moving)
             // Assuming simple scale down and Y flip

@@ -17,4 +17,7 @@ export { ElectricalEntity } from './ElectricalEntity';
 export { VentilationEquipmentEntity } from './VentilationEquipmentEntity';
 export { WindowEntity } from './WindowEntity';
 export { StructureEntity } from './StructureEntity';
+export { RoofEntity } from './RoofEntity';
+export { RoofBoundaryEntity } from './RoofBoundaryEntity';
+
 

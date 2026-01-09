@@ -76,7 +76,10 @@ import { FurnitureData } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
 import { HipLineController } from '../roof/HipLineController';
+import { RoofEntity } from '../../Optiframe/Entity/RoofEntity';
+import { RoofBoundaryEntity, RoofBoundaryData } from '../../Optiframe/Entity/RoofBoundaryEntity';
 import { RidgeLineCalculator } from '../roof/RidgeLineCalculator';
+import { PointDrawingRoofHelper } from './drawing/PointDrawingRoofHelper';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -93,6 +96,7 @@ interface Groups {
   AIDetect: Konva.Group;
   // Add by Long
   shapes: Konva.Group;
+  roofs: Konva.Group; // New group for roofs
   // End add
 }
 
@@ -141,7 +145,10 @@ export class FloorPlanViewer {
   private shapeHelper: ShapeDrawingHelper | null = null;
   private hipLineController: HipLineController;
   private ridgeLineCalculator: RidgeLineCalculator;
+  private pointRoofHelper: PointDrawingRoofHelper | null = null;
+  private currentRoofDrawMode: DrawMode = DrawMode.NONE;
   // end add
+
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -244,6 +251,7 @@ export class FloorPlanViewer {
       AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
       // Add by Long
       shapes: new Konva.Group({ name: 'shapesGroup' }),
+      roofs: new Konva.Group({ name: 'roofsGroup' }),
       // End add
     };
 
@@ -258,6 +266,7 @@ export class FloorPlanViewer {
     this.aiDetectGroup.add(this.groups.AIDetect);
     // Add by Long
     this.floorPlanGroup.add(this.groups.shapes);
+    this.floorPlanGroup.add(this.groups.roofs);
     // End add
 
     // Dimension group được thêm vào mainLayer (không bị scaleY = -1)
@@ -610,6 +619,27 @@ export class FloorPlanViewer {
         shapeHandler.renderAll();
       }
 
+      // Render Roofs
+      if (this.groups.roofs) {
+        this.groups.roofs.destroyChildren(); // Clear old roofs
+
+        // Render RoofEntities
+        const roofEntities = this.floorPlan.getEntitiesByCategory(Category.ROOF);
+        roofEntities.forEach(entity => {
+          const roofEntity = entity as RoofEntity;
+          const group = roofEntity.render(this.scale);
+          if (group) this.groups.roofs.add(group);
+        });
+
+        // Render RoofBoundaryEntities
+        const roofBoundaryEntities = this.floorPlan.getEntitiesByCategory(Category.ROOF_BOUNDARY);
+        roofBoundaryEntities.forEach(entity => {
+          const boundaryEntity = entity as RoofBoundaryEntity;
+          const group = boundaryEntity.render(this.scale);
+          if (group) this.groups.roofs.add(group);
+        });
+      }
+
       // Setup FloorContainerHandler context (nếu chưa setup)
       const floorContainerHandler = FloorContainerHandler.getInstance();
       if (
@@ -951,6 +981,7 @@ export class FloorPlanViewer {
     this.dimensionHelper = null;
     this.dragHelper = null;
     this.pointHelper = null;
+    this.pointRoofHelper = null;
 
     // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
@@ -1123,24 +1154,123 @@ export class FloorPlanViewer {
 
   /**
    * Enable roof drawing mode
-   * Reuses room drawing logic (polygon) but with specific Roof identity
+   * Uses dedicated PointDrawingRoofHelper
    */
   public enableRoofDrawing(mode: DrawMode): void {
-    // Construct a mock RoomItem for Roof
-    // Cast to any/RoomItem to bypass id: number constraint if needed
-    const roofItem = {
-      id: 'roof', // Requested by user: "id mã là roof"
-      key: 'roof',
-      name_en: 'Roof',
-      name_ja: 'Roof',
-      category: Category.ROOM, // Reuse Room category for polygon drawing logic
-      file_url: '',
-    } as unknown as RoomItem;
+    console.log('[ROOF] Enabling dedicated roof drawing mode:', mode);
 
-    console.log('[ROOF] Enabling roof drawing mode:', mode, roofItem);
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
+      console.error('Cannot initialize roof drawing: stage/layers not ready');
+      return;
+    }
 
-    // Reuse enableRoomDrawing with the specific roof item
-    this.enableRoomDrawing(mode, roofItem, { isOrtho: true });
+    // Lazy initialize helper
+    if (!this.pointRoofHelper) {
+      this.pointRoofHelper = new PointDrawingRoofHelper(
+        this.stage,
+        this.mainLayer,
+        this.eventBus,
+        this.scale,
+        this.floorPlanGroup
+      );
+    }
+
+    // Listen for roof drawn events (only once)
+    if (!this.eventBus.getListenerCount('roof-drawn-point')) {
+      this.eventBus.on('roof-drawn-point', (payload: any) => {
+        this.handleRoofDrawn(payload);
+      });
+    }
+
+    // Disable other drawing modes
+    this.disableRoomDrawing();
+    this.disableStructureDrawing();
+    this.disableFacilityDrawing();
+
+    this.currentRoofDrawMode = mode;
+
+    // Enable helper based on mode (currently only POINT supported for dedicated helper, 
+    // but we can extend or fallback for other modes if needed)
+    if (mode === DrawMode.POINT) {
+      this.pointRoofHelper!.enable({
+        eventName: 'roof-drawn-point',
+        minPoints: 3,
+        isOrtho: true,
+        createDataCallback: (points: { x: number; y: number }[]) => {
+          console.log('[ROOF] createDataCallback triggered with points:', points);
+          // We return the raw points or basic structure, handleRoofDrawn will do the rest
+          return {
+            polygon: points
+          };
+        }
+      });
+    } else {
+      // Fallback or handle drag mode if PointDrawingRoofHelper supports it later
+      // For now, if user selected drag, we might still rely on room drag or implement drag for roof
+      console.warn('[ROOF] Drag mode not yet implemented in dedicated PointDrawingRoofHelper, switching to Point mode or falling back');
+      // Option: fallback to room drawing for drag if absolutely needed, 
+      // but user request implies they want separation.
+    }
+
+    // Disable stage dragging
+    if (this.stage) {
+      this.stage.draggable(false);
+    }
+    this.setAllEntitiesDraggable(false);
+  }
+
+  public disableRoofDrawing(): void {
+    if (this.pointRoofHelper) {
+      this.pointRoofHelper.disable();
+    }
+    this.currentRoofDrawMode = DrawMode.NONE;
+
+    // Re-enable stage dragging
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+    this.setAllEntitiesDraggable(true);
+  }
+
+  private handleRoofDrawn(payload: any): void {
+    console.log('[ROOF] handleRoofDrawn', payload);
+
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
+
+    const points = payload.element?.polygon || payload.polygon;
+    if (!points || points.length < 3) return;
+
+    // Transform points to Point2D
+    const polygon2D = points.map((p: any) => ({ x: p.x, y: p.y }));
+
+    // Create RoofEntity
+    const roofEntity = new RoofEntity();
+    roofEntity.setPolygon(polygon2D);
+
+    // Ensure attributes exist and set isRoof
+    if (!roofEntity.attributes) roofEntity.attributes = {};
+    roofEntity.attributes.isRoof = true;
+
+    console.log('[ROOF] Created Roof Entity:', roofEntity);
+
+    // Add to floor plan
+    this.floorPlan.entities.add(roofEntity);
+
+    // Render to update view
+    this.render(true);
+
+    // Emit event so Page2D knows (using room-created for compatibility)
+    this.eventBus.emit('room-created', {
+      roomId: roofEntity.identifier,
+      roomEntity: roofEntity,
+      isRoof: true
+    });
+
+    // Automatically exit roof drawing mode after drawing one roof
+    this.disableRoofDrawing();
   }
 
   /**
@@ -2935,65 +3065,36 @@ export class FloorPlanViewer {
     // RedLine uses offset polygon (with overhang applied)
     const offsetPoints = offsetPoly.flatMap((p) => [p.x, p.y]);
 
-    // Remove existing boundary group for this roof if any
-    const existingBoundaryGroup = this.floorPlanGroup.findOne(
-      `#roof-boundary-${payload.roofId}`
-    );
-    existingBoundaryGroup?.destroy();
+    // Remove existing boundary entity for this roof
+    let existingBoundary: RoofBoundaryEntity | null = null;
+    if (this.floorPlan) {
+      this.floorPlan.entities.forEach(e => {
+        if (e instanceof RoofBoundaryEntity && e.data?.roofId === payload.roofId) {
+          existingBoundary = e;
+        }
+      });
+      if (existingBoundary) {
+        this.floorPlan.entities.remove(existingBoundary);
+      }
+    }
 
     console.log('[ROOF] Original polygon points:', originalPoints);
     console.log('[ROOF] Offset polygon points:', offsetPoints);
     console.log('[ROOF] Overhang value:', payload.overhang);
 
-    // Create a group to hold the roof boundary shape
-    const roofBoundaryGroup = new Konva.Group({
-      id: `roof-boundary-${payload.roofId}`,
-      name: 'roof-boundary-group',
-      draggable: true, // Enable dragging
-    });
-
-    // 1. Draw filled shape using RED LINE (offset polygon) as boundary
-    const filledShape = new Konva.Line({
-      points: offsetPoints, // Use offset polygon (red line boundary)
-      fill: 'rgba(255, 23, 68, 0.1)', // Light red/pink fill
-      closed: true,
-      listening: true, // Enable listening for interaction
-    });
-
-    // 2. Draw blue line (original polygon) - inner boundary
-    const blueLine = new Konva.Line({
-      points: originalPoints,
-      stroke: '#00BFFF', // Bright cyan blue
-      strokeWidth: 4 / this.scale,
-      closed: true,
-      listening: true, // Enable listening
-      opacity: 0.8,
-    });
-
-    // 3. Draw red line (offset polygon with overhang) - outer boundary
-    const redLine = new Konva.Line({
-      points: offsetPoints,
-      stroke: '#FF1744', // Bright red
-      strokeWidth: 4 / this.scale,
-      closed: true,
-      listening: true, // Enable listening
-      opacity: 0.9,
-    });
 
     // ===== THEO CHUẨN KIẾN TRÚC: VẼ RIDGE TRƯỚC, SAU ĐÓ HIP LINES =====
     // ONLY for "hip-gable" roof style
 
-    // Check if roof style is "hip-gable" before calculating ridge and hip lines
     const isHipGable = payload.style === 'hip' || payload.style === 'gable';
-    let ridgeLine: { start: Point; end: Point; length: number } | null = null;
-    let hipLines: Array<{ start: Point; end: Point; angle: number }> = [];
+    let ridgeLine: { start: { x: number, y: number }; end: { x: number, y: number }; length: number } | null = null;
+    let hipLines: Array<{ start: { x: number, y: number }; end: { x: number, y: number }; angle: number }> = [];
 
     if (isHipGable) {
       if (payload.style === 'gable') {
         // GABLE ROOF: Ridge runs full length, NO hip lines
         console.log('[ROOF] Step 1: Calculating GABLE RIDGE LINE (full length)');
         ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(payload.polygon, overhangConverted);
-        // Gable roof does not have hip lines (the ends are vertical walls)
         hipLines = [];
       } else {
         // HIP ROOF: Ridge is shorter (L-W), has hip lines
@@ -3007,7 +3108,6 @@ export class FloorPlanViewer {
         }
 
         // 5. Calculate HIP LINES from corners of OFFSET polygon (red boundary)
-        // Hip lines stop at RIDGE or at other HIP lines
         console.log('[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary, hip-gable style)');
         hipLines = ridgeLine
           ? this.hipLineController.calculateHipLinesWithRidge(offsetPoly, ridgeLine)
@@ -3018,118 +3118,63 @@ export class FloorPlanViewer {
       console.log(`[ROOF] Skipping hip/ridge calculations - roof style is "${payload.style}", not "hip-gable"`);
     }
 
-    // ===== Z-INDEX ORDER (bottom to top) =====
-    roofBoundaryGroup.add(filledShape); // 1. Fill at bottom
-    // roofBoundaryGroup.add(blueLine);    // 2. Blue line (commented out by user)
-
-    // 3. Draw RIDGE LINE (if exists and style is hip-gable) - green solid line
-    if (isHipGable && ridgeLine) {
-      const ridgeLineShape = new Konva.Line({
-        points: [ridgeLine.start.x, ridgeLine.start.y, ridgeLine.end.x, ridgeLine.end.y],
-        stroke: '#00C853', // Green color for ridge
-        strokeWidth: 4 / this.scale,
-        listening: true,
-        opacity: 0.9,
-        name: 'ridge-line',
-      });
-      roofBoundaryGroup.add(ridgeLineShape);
-      console.log('[ROOF] Ridge line drawn (green solid)');
-    }
-
-    // 4. Draw HIP LINES (only for hip-gable style) - orange dashed lines
-    if (isHipGable && hipLines.length > 0) {
-      hipLines.forEach((hipLine, index) => {
-        const length = this.hipLineController.distance(hipLine.start, hipLine.end);
-        const hipLineShape = new Konva.Line({
-          points: [hipLine.start.x, hipLine.start.y, hipLine.end.x, hipLine.end.y],
-          stroke: '#FF6B00', // Orange color for hip lines
-          strokeWidth: 3 / this.scale,
-          dash: [10 / this.scale, 5 / this.scale], // Dashed line
-          listening: true,
-          opacity: 0.85,
-          name: `hip-line-${index}`,
-        });
-        roofBoundaryGroup.add(hipLineShape);
-        console.log(`[ROOF] Hip line ${index} drawn from (${hipLine.start.x.toFixed(2)}, ${hipLine.start.y.toFixed(2)}) to (${hipLine.end.x.toFixed(2)}, ${hipLine.end.y.toFixed(2)}), length: ${length.toFixed(2)}`);
-      });
-    }
-
-    // 5. Draw directional arrow for SHED ROOF
+    // Shed Roof Arrow Logic
+    let shedArrow = null;
     if (payload.style === 'shed' && payload.shedDirection) {
       console.log('[ROOF] Drawing shed roof direction arrow:', payload.shedDirection);
 
-      // Calculate the center of the polygon
       let centerX = 0, centerY = 0;
-      payload.polygon.forEach(p => {
-        centerX += p.x;
-        centerY += p.y;
-      });
+      payload.polygon.forEach(p => { centerX += p.x; centerY += p.y; });
       centerX /= payload.polygon.length;
       centerY /= payload.polygon.length;
 
-      // Calculate arrow position and direction based on selected direction
       let arrowX = centerX;
       let arrowY = centerY;
-      let rotation = 0; // Rotation in degrees
-
-      // Find the appropriate edge midpoint based on direction
-      const n = payload.polygon.length;
+      let rotation = 0;
 
       if (payload.shedDirection === 'down') {
-        // Find top edge (smallest Y values)
-        let topEdgePoints = [...payload.polygon].sort((a, b) => a.y - b.y).slice(0, 2);
-        arrowX = (topEdgePoints[0].x + topEdgePoints[1].x) / 2;
-        arrowY = (topEdgePoints[0].y + topEdgePoints[1].y) / 2;
-        rotation = 90; // Arrow points down
+        let pts = [...payload.polygon].sort((a, b) => a.y - b.y).slice(0, 2);
+        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 90;
       } else if (payload.shedDirection === 'up') {
-        // Find bottom edge (largest Y values)
-        let bottomEdgePoints = [...payload.polygon].sort((a, b) => b.y - a.y).slice(0, 2);
-        arrowX = (bottomEdgePoints[0].x + bottomEdgePoints[1].x) / 2;
-        arrowY = (bottomEdgePoints[0].y + bottomEdgePoints[1].y) / 2;
-        rotation = -90; // Arrow points up
+        let pts = [...payload.polygon].sort((a, b) => b.y - a.y).slice(0, 2);
+        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = -90;
       } else if (payload.shedDirection === 'right') {
-        // Find left edge (smallest X values)
-        let leftEdgePoints = [...payload.polygon].sort((a, b) => a.x - b.x).slice(0, 2);
-        arrowX = (leftEdgePoints[0].x + leftEdgePoints[1].x) / 2;
-        arrowY = (leftEdgePoints[0].y + leftEdgePoints[1].y) / 2;
-        rotation = 0; // Arrow points right
+        let pts = [...payload.polygon].sort((a, b) => a.x - b.x).slice(0, 2);
+        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 0;
       } else if (payload.shedDirection === 'left') {
-        // Find right edge (largest X values)
-        let rightEdgePoints = [...payload.polygon].sort((a, b) => b.x - a.x).slice(0, 2);
-        arrowX = (rightEdgePoints[0].x + rightEdgePoints[1].x) / 2;
-        arrowY = (rightEdgePoints[0].y + rightEdgePoints[1].y) / 2;
-        rotation = 180; // Arrow points left
+        let pts = [...payload.polygon].sort((a, b) => b.x - a.x).slice(0, 2);
+        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 180;
       }
 
-      // Draw arrow using Konva.Arrow
-      const arrow = new Konva.Arrow({
+      shedArrow = {
         x: arrowX,
         y: arrowY,
-        points: [0, 0, 0.4, 0], // Arrow length (scaled to polygon size)
-        pointerLength: 0.1,
-        pointerWidth: 0.1,
-        fill: '#1976D2', // Blue color
-        stroke: '#1976D2',
-        strokeWidth: 3 / this.scale,
         rotation: rotation,
-        listening: true,
-        name: 'shed-direction-arrow',
-      });
-
-      roofBoundaryGroup.add(arrow);
-      console.log(`[ROOF] Shed roof arrow drawn at (${arrowX.toFixed(2)}, ${arrowY.toFixed(2)}) with rotation ${rotation}°`);
+        points: [0, 0, 0.4, 0]
+      };
     }
 
-    roofBoundaryGroup.add(redLine); // 6. Red boundary on top
+    // Create RoofBoundaryEntity
+    const boundaryData: RoofBoundaryData = {
+      roofId: payload.roofId,
+      redLine: { points: offsetPoints, stroke: '#FF1744' },
+      blueLine: { points: originalPoints, stroke: '#00BFFF' },
+      ridgeLine: ridgeLine ? { points: [ridgeLine.start.x, ridgeLine.start.y, ridgeLine.end.x, ridgeLine.end.y], stroke: '#00C853' } : null,
+      hipLines: hipLines.map(line => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })),
+      shedArrow: shedArrow
+    };
 
-    // Add to floor plan group
-    this.floorPlanGroup.add(roofBoundaryGroup);
+    const boundaryEntity = new RoofBoundaryEntity(boundaryData);
+    if (this.floorPlan) {
+      this.floorPlan.entities.add(boundaryEntity);
+    } else {
+      console.warn('[ROOF] FloorPlan not initialized, cannot add boundary entity');
+    }
 
-    // Redraw layer
-    this.mainLayer.batchDraw();
+    // Initial Render
+    this.render(true);
 
-    console.log('[ROOF] Boundary shape drawn successfully - Filled area with Blue (inner) and Red (outer +', payload.overhang, 'mm) boundaries');
-    console.log('[ROOF] If you cannot see the red line, try increasing overhang to 2000mm for testing');
+    console.log('[ROOF] Boundary Entity created and rendered');
 
     // Emit event with roof boundary data for 3D transfer
     this.eventBus.emit('roof-boundaries-drawn', {
