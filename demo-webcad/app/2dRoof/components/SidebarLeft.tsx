@@ -214,7 +214,7 @@ const SidebarLeft = ({
             )}
             onClick={() => handleRoofModeChange(DrawMode.DRAG)}
           >
-            Drag
+            Draw
           </Button>
           <Button
             size='sm'

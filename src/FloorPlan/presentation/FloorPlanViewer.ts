@@ -147,6 +147,7 @@ export class FloorPlanViewer {
   private hipLineController: HipLineController;
   private ridgeLineCalculator: RidgeLineCalculator;
   private pointRoofHelper: PointDrawingRoofHelper | null = null;
+  private roofDragHelper: DragDrawingHelper | null = null;
   private currentRoofDrawMode: DrawMode = DrawMode.NONE;
   // end add
 
@@ -1209,12 +1210,43 @@ export class FloorPlanViewer {
           };
         }
       });
+    } else if (mode === DrawMode.DRAG) {
+      // Initialize roofDragHelper if needed
+      if (!this.roofDragHelper) {
+        this.roofDragHelper = new DragDrawingHelper(
+          this.stage,
+          this.roofLayer!,
+          this.floorPlanGroup,
+          this.eventBus,
+          this.scale
+        );
+      }
+
+      // Listen for roof drawn events (drag)
+      if (!this.eventBus.getListenerCount('roof-drawn-drag')) {
+        this.eventBus.on('roof-drawn-drag', (payload: any) => {
+          this.handleRoofDrawn(payload);
+        });
+      }
+
+      this.roofDragHelper.enable({
+        eventName: 'roof-drawn-drag',
+        createDataCallback: (points: { startPos: Point; endPos: Point }) => {
+          const { startPos, endPos } = points;
+          // Create 4 points polygon for rectangle
+          return {
+            polygon: [
+              { x: startPos.x, y: startPos.y },
+              { x: endPos.x, y: startPos.y },
+              { x: endPos.x, y: endPos.y },
+              { x: startPos.x, y: endPos.y }
+            ]
+          };
+        }
+      });
     } else {
       // Fallback or handle drag mode if PointDrawingRoofHelper supports it later
-      // For now, if user selected drag, we might still rely on room drag or implement drag for roof
-      console.warn('[ROOF] Drag mode not yet implemented in dedicated PointDrawingRoofHelper, switching to Point mode or falling back');
-      // Option: fallback to room drawing for drag if absolutely needed, 
-      // but user request implies they want separation.
+      console.warn('[ROOF] Unknown mode:', mode);
     }
 
     // Disable stage dragging
@@ -1227,6 +1259,9 @@ export class FloorPlanViewer {
   public disableRoofDrawing(): void {
     if (this.pointRoofHelper) {
       this.pointRoofHelper.disable();
+    }
+    if (this.roofDragHelper) {
+      this.roofDragHelper.disable();
     }
     this.currentRoofDrawMode = DrawMode.NONE;
 
@@ -3123,7 +3158,7 @@ export class FloorPlanViewer {
     // ===== THEO CHUẨN KIẾN TRÚC: VẼ RIDGE TRƯỚC, SAU ĐÓ HIP LINES =====
     // ONLY for "hip-gable" roof style
 
-    const isHipGable = payload.style === 'hip' || payload.style === 'gable';
+    const isHipGable = payload.style === 'hip' || payload.style === 'gable' || payload.style === 'irimoya';
     let ridgeLine: { start: { x: number, y: number }; end: { x: number, y: number }; length: number } | null = null;
     let hipLines: Array<{ start: { x: number, y: number }; end: { x: number, y: number }; angle: number }> = [];
 

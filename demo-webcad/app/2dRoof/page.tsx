@@ -2264,7 +2264,11 @@ const Page2D = () => {
 
   // Handle room drawing from sidebar
   const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
-    console.log('Draw room:', roomItem, 'drawMode:', drawMode);
+    if (roomItem) {
+      console.log('Draw room:', roomItem, 'drawMode:', drawMode);
+    } else {
+      console.log('Draw room: null (Clearing room selection)');
+    }
     if (viewerRef.current) {
       if (roomItem) {
         // Enable drawing mode with room type object và drawMode đã chọn
