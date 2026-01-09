@@ -139,10 +139,13 @@ export class RoofGeometryBuilder {
         const polygon = data.offsetPolygon || data.polygon;
         const thickness = this.thickness;
         const riseHeight = data.rise / 1000;
+        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Add Base Walls
+        // Add Base Walls - use inner polygon (subtract overhang)
         if (riseHeight > 0) {
-            const walls = this.buildBaseWalls(polygon, riseHeight, thickness);
+            // Create inner polygon by offsetting inward by overhang amount
+            const innerWallPolygon = this.getOffsetPolygon(data.polygon, -overhangInMeters);
+            const walls = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
             group.add(walls);
         }
 
@@ -182,11 +185,15 @@ export class RoofGeometryBuilder {
         const runHeight = data.run / 1000;
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
+        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Bounding Box
+        // Create inner polygon for walls (subtract overhang)
+        const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
+
+        // Bounding Box - use inner wall polygon for proper measurements
         let minX = Infinity, maxX = -Infinity;
         let minY = Infinity, maxY = -Infinity;
-        polygon.forEach(p => {
+        innerWallPolygon.forEach(p => {
             minX = Math.min(minX, p.x);
             maxX = Math.max(maxX, p.x);
             minY = Math.min(minY, p.y);
@@ -206,9 +213,10 @@ export class RoofGeometryBuilder {
             return heightRatio * runHeight;
         };
 
-        const polyAreaShed = this.getPolygonArea(polygon);
-        const pOff1Shed = this.getOffsetPolygon(polygon, thickness);
-        const pOff2Shed = this.getOffsetPolygon(polygon, -thickness);
+        // Use inner wall polygon for wall construction
+        const polyAreaShed = this.getPolygonArea(innerWallPolygon);
+        const pOff1Shed = this.getOffsetPolygon(innerWallPolygon, thickness);
+        const pOff2Shed = this.getOffsetPolygon(innerWallPolygon, -thickness);
         const innerPolyShed = this.getPolygonArea(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
 
         const shedWallPos: number[] = [];
@@ -217,9 +225,9 @@ export class RoofGeometryBuilder {
             shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
         };
 
-        for (let i = 0; i < polygon.length; i++) {
-            const curr = polygon[i];
-            const next = polygon[(i + 1) % polygon.length];
+        for (let i = 0; i < innerWallPolygon.length; i++) {
+            const curr = innerWallPolygon[i];
+            const next = innerWallPolygon[(i + 1) % innerWallPolygon.length];
             const currIn = innerPolyShed[i];
             const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
 
@@ -263,6 +271,7 @@ export class RoofGeometryBuilder {
 
         const bottomVs: THREE.Vector3[] = [];
         const topVs: THREE.Vector3[] = [];
+        // Use original polygon for roof top surface (with overhang)
         polygon.forEach(p => {
             const h = getSlopeHeight(p.x, p.y) + riseHeight;
             const vBottom = new THREE.Vector3(p.x, h, -p.y);
@@ -285,11 +294,15 @@ export class RoofGeometryBuilder {
         const runHeight = data.run / 1000;
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
+        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Bounding Box
+        // Create inner polygon for walls (subtract overhang)
+        const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
+
+        // Bounding Box - use inner wall polygon for proper measurements
         let minX = Infinity, maxX = -Infinity;
         let minY = Infinity, maxY = -Infinity;
-        polygon.forEach(p => {
+        innerWallPolygon.forEach(p => {
             minX = Math.min(minX, p.x);
             maxX = Math.max(maxX, p.x);
             minY = Math.min(minY, p.y);
@@ -309,9 +322,10 @@ export class RoofGeometryBuilder {
             return heightRatio * runHeight;
         };
 
-        const polyAreaShed = this.getPolygonArea(polygon);
-        const pOff1Shed = this.getOffsetPolygon(polygon, thickness);
-        const pOff2Shed = this.getOffsetPolygon(polygon, -thickness);
+        // Use inner wall polygon for wall construction
+        const polyAreaShed = this.getPolygonArea(innerWallPolygon);
+        const pOff1Shed = this.getOffsetPolygon(innerWallPolygon, thickness);
+        const pOff2Shed = this.getOffsetPolygon(innerWallPolygon, -thickness);
         const innerPolyShed = this.getPolygonArea(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
 
         const shedWallPos: number[] = [];
@@ -320,9 +334,9 @@ export class RoofGeometryBuilder {
             shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
         };
 
-        for (let i = 0; i < polygon.length; i++) {
-            const curr = polygon[i];
-            const next = polygon[(i + 1) % polygon.length];
+        for (let i = 0; i < innerWallPolygon.length; i++) {
+            const curr = innerWallPolygon[i];
+            const next = innerWallPolygon[(i + 1) % innerWallPolygon.length];
             const currIn = innerPolyShed[i];
             const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
 
@@ -366,6 +380,7 @@ export class RoofGeometryBuilder {
 
         const bottomVs: THREE.Vector3[] = [];
         const topVs: THREE.Vector3[] = [];
+        // Use original polygon for roof top surface (with overhang)
         polygon.forEach(p => {
             const h = getSlopeHeight(p.x, p.y) + riseHeight;
             const vBottom = new THREE.Vector3(p.x, h, -p.y);
@@ -388,9 +403,11 @@ export class RoofGeometryBuilder {
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
         const EPSILON = 0.01;
+        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Base Walls
-        const wallMesh = this.buildBaseWalls(polygon, riseHeight, thickness);
+        // Base Walls - use inner polygon (subtract overhang)
+        const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
+        const wallMesh = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
         group.add(wallMesh);
 
         // Skeleton / Topology Calculation
@@ -478,9 +495,11 @@ export class RoofGeometryBuilder {
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
         const EPSILON = 0.01;
+        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Base Walls
-        const wallMesh = this.buildBaseWalls(polygon, riseHeight, thickness);
+        // Base Walls - use inner polygon (subtract overhang)
+        const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
+        const wallMesh = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
         group.add(wallMesh);
 
         // Gable Specific Topology
