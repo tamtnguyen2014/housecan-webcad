@@ -71,10 +71,10 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     ventilationEquipmentEntity.setEntityByItem(item as VentilationItem);
     ventilationEquipmentEntity.setPosition(position);
     this.addEntity(ventilationEquipmentEntity);
-    this.emitDataChangedEvent(ventilationEquipmentEntity.id, ventilationEquipmentEntity);
+    this.emitDataChangedEvent(ventilationEquipmentEntity.id, ventilationEquipmentEntity, true);
     return ventilationEquipmentEntity;
   }
-  
+
   createFromItem(item: VentilationItem): VentilationEquipmentEntity {
     const ventilationEquipmentEntity = new VentilationEquipmentEntity();
     ventilationEquipmentEntity.setEntityByItem(item as VentilationItem);
@@ -101,14 +101,14 @@ export class VentilationEquipmentHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -136,7 +136,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
   //   facility: FacilityEntity
   // ): void {
   //   const ventilationEquipmentEntity = facility as VentilationEquipmentEntity;
-    
+
   //   // Remove existing handlers to avoid duplicates
   //   facilityGroup.off('click');
   //   facilityGroup.off('dragstart');
@@ -189,7 +189,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
 
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
     const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
-    
+
     this.eventBus?.emit('ventilation-equipment-context-menu', {
       ventilationEquipmentId: ventilationEquipmentEntity.identifier || ventilationEquipmentEntity.id,
       ventilationEquipmentData: ventilationEquipmentData,
@@ -218,7 +218,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     const ventilationEquipmentEntity = facility as VentilationEquipmentEntity;
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
     const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
-    
+
     this.eventBus?.emit('ventilation-equipment-moved', {
       id: facilityId,
       x,
@@ -234,7 +234,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
     const ventilationEquipmentEntity = facility as VentilationEquipmentEntity;
     const ventilationEquipmentData = convertEntityToJson(ventilationEquipmentEntity);
     const roomEntity = this.getParentEntity(ventilationEquipmentEntity);
-    
+
     this.eventBus?.emit('ventilation-equipment-resized', {
       id: facilityId,
       ventilationEquipment: ventilationEquipmentData,

@@ -144,9 +144,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   };
 
   private placeElement(pos: Point, newRotation: number): void {
-    if (!this.config) return;
+    const config = this.config;
+    if (!config) return;
 
-    const elementData = this.config.createDataCallback(pos, newRotation);
+    const elementData = config.createDataCallback(pos, newRotation);
 
     // Validate elementData
     if (!elementData) {
@@ -158,16 +159,16 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
 
     const payload = {
       element: elementData,
-      elementType: this.config,
+      elementType: config,
     };
 
     console.log(
       '[FACILITY] PlaceableDrawingHelper emitting event:',
-      this.config.eventName,
+      config.eventName,
       payload
     );
 
-    this.eventBus.emit(this.config.eventName, payload);
+    this.eventBus.emit(config.eventName, payload);
   }
 
   private createPreview(): void {

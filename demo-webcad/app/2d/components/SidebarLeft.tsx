@@ -8,21 +8,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Element, BaseItem, RoomItem, StairItem, FittingItem, FacilityItem, StructureItem, ShapeItem } from '../constants/DataTypes';
 import { Category } from '../constants/DataEnum';
 
 import { ShapeType as FloorPlanShapeType } from '../../../../src/FloorPlan/types/ShapeData';
 import { DrawMode } from '../../../../src/FloorPlan/presentation/helpers/RoomDrawHelper';
+import { EventBus } from '../../../../src';
 
 interface SidebarLeftProps {
   sidebarData: Element<BaseItem>[];
   onDrawRoom?: (roomItem: RoomItem | null, drawMode?: DrawMode) => void;
   onDrawStructure?: (structureItem: StructureItem | null) => void;
   onDrawFacility?: (facilityItem: FacilityItem | null) => void;
-   // Add by Long
-   onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
-   // End add
+  // Add by Long
+  onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
+  // End add
 }
 
 const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape }: SidebarLeftProps) => {
@@ -31,18 +32,39 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
   const [roomDrawMode, setRoomDrawMode] = useState<DrawMode>(DrawMode.DRAG); // ✅ State để track draw mode
   const sidebarLeftData = sidebarData;
-   // Add by Long
-   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
+  // Add by Long
+  const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
   //console.log("SIDE DATA", sidebarLeftData)
 
-   // Thêm handler
-   const handleShapeClick = (shape: ShapeItem) => {
+  useEffect(() => {
+    const handleDrawingModeReset = () => {
+      setSelectedRoomItem(null);
+      setSelectedFacilityItem(null);
+      setSelectedStructureItem(null);
+      setSelectedShapeType(null);
+
+      if (onDrawRoom) onDrawRoom(null, roomDrawMode);
+      if (onDrawFacility) onDrawFacility(null);
+      if (onDrawStructure) onDrawStructure(null);
+      if (onDrawShape) onDrawShape(null);
+    };
+
+    const eventBus = EventBus.getInstance();
+    eventBus.on('drawing-mode-reset', handleDrawingModeReset);
+
+    return () => {
+      eventBus.off('drawing-mode-reset', handleDrawingModeReset);
+    };
+  }, [onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, roomDrawMode]);
+
+  // Thêm handler
+  const handleShapeClick = (shape: ShapeItem) => {
     const shapeKey = shape.key as FloorPlanShapeType;
     const newShapeType = selectedShapeType === shapeKey ? null : shapeKey;
     setSelectedShapeType(newShapeType);
     // setSelectedRoomType(null);
     // setSelectedFurnitureType(null);
-    
+
     if (onDrawShape) {
       onDrawShape(newShapeType as FloorPlanShapeType | null);
     }
@@ -70,7 +92,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
       onDrawRoom(selectedRoomItem, mode);
     }
   };
-  
+
   const handleFacilityClick = (facilityItem: FacilityItem) => {
     console.log('Facility clicked:', facilityItem);
     // Toggle: if already selected, deselect it
@@ -135,8 +157,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         variant={roomDrawMode === DrawMode.DRAG ? 'default' : 'outline'}
                         className={cn(
                           'flex-1 text-xs',
-                          roomDrawMode === DrawMode.DRAG 
-                            ? 'bg-primary text-white' 
+                          roomDrawMode === DrawMode.DRAG
+                            ? 'bg-primary text-white'
                             : 'bg-white text-gray-700'
                         )}
                         onClick={() => handleDrawModeChange(DrawMode.DRAG)}
@@ -148,8 +170,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         variant={roomDrawMode === DrawMode.POINT ? 'default' : 'outline'}
                         className={cn(
                           'flex-1 text-xs',
-                          roomDrawMode === DrawMode.POINT 
-                            ? 'bg-primary text-white' 
+                          roomDrawMode === DrawMode.POINT
+                            ? 'bg-primary text-white'
                             : 'bg-white text-gray-700'
                         )}
                         onClick={() => handleDrawModeChange(DrawMode.POINT)}
@@ -164,7 +186,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                       let itemKey: string;
                       let itemName: string;
                       let itemFileUrl: string | undefined;
-                      
+
                       if (menu.category === Category.ROOM) {
                         const roomItem = item as RoomItem;
                         itemKey = roomItem.key;
@@ -186,8 +208,8 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                         itemKey = regularItem.key;
                         itemName = regularItem.name_ja || regularItem.name_en;
                         itemFileUrl = regularItem.file_url;
-                      } 
-                      
+                      }
+
                       // Room selection: compare by key for rooms
                       const isRoomSelected = menu.category === Category.ROOM && selectedRoomItem?.id === (item as RoomItem).id;
 
@@ -196,34 +218,34 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
 
                       // Stair selection: compare by id for stairs
                       const isStairSelected = menu.category === Category.STAIR && selectedFacilityItem?.id === (item as FacilityItem).id;
-                      
+
                       // Equipment selection: compare by id for equipment
                       const isEquipmentSelected = menu.category === Category.EQUIPMENT && selectedFacilityItem?.id === (item as FacilityItem).id;
-                      
+
                       // Structure selection: compare by id for structures
                       const isStructureSelected = menu.category === Category.STRUCTURE && selectedStructureItem?.id === (item as StructureItem).id;
-                      
+
                       // Shape selection: compare by key for shapes
                       const isShapeSelected = menu.category === Category.SHAPE && selectedShapeType === (item as ShapeItem).key;
-                      
+
                       // Determine if item is selected based on category
-                      const isSelected = 
+                      const isSelected =
                         menu.category === Category.ROOM ? isRoomSelected :
-                        menu.category === Category.FITTING ? isDoorSelected :
-                        menu.category === Category.STAIR ? isStairSelected :
-                        menu.category === Category.EQUIPMENT ? isEquipmentSelected :
-                        menu.category === Category.STRUCTURE ? isStructureSelected :
-                        menu.category === Category.SHAPE ? isShapeSelected :
-                        false;
-                                        
-                      
+                          menu.category === Category.FITTING ? isDoorSelected :
+                            menu.category === Category.STAIR ? isStairSelected :
+                              menu.category === Category.EQUIPMENT ? isEquipmentSelected :
+                                menu.category === Category.STRUCTURE ? isStructureSelected :
+                                  menu.category === Category.SHAPE ? isShapeSelected :
+                                    false;
+
+
                       return (
                         <Button
                           key={`sidebar-left-${item.id}`}
                           className={cn(
                             'flex h-auto w-full border py-2 text-xs shadow-none hover:border',
-                            isSelected 
-                              ? 'border-primary bg-blue-50' 
+                            isSelected
+                              ? 'border-primary bg-blue-50'
                               : 'border-white bg-white hover:border-primary hover:bg-white'
                           )}
                           variant='default'

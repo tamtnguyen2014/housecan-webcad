@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { IBaseData } from './Data';
 import { EntityType } from './EntityType';
 import { MetaData } from './Data';
+import { VertexInfo } from '../../Optiframe/Utils/MathUtils';
 export interface RoomType extends EntityType {
   id: string; // ID from menu JSON (e.g., '10017' from room_menu.json)
   key?: string; // Room type key (e.g., '10011_room')
@@ -111,4 +112,13 @@ export interface RoomContextMenuPayload {
   top: number;
   left: number;
   data: RoomData;
+}
+
+export interface RoomAngleInfo {
+  roomId: string;
+  roomName?: string;
+  totalVertices: number;
+  convexCount: number;
+  concaveCount: number;
+  vertices: VertexInfo[];
 }

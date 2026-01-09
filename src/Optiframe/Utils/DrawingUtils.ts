@@ -13,31 +13,24 @@ import { IMetaData } from '../Properties/IMetaData';
 
 // ========= SVG PARSING TYPES =========
 
-export interface SVGViewBoxData {
+// Common interface for rectangular dimensions
+export interface IRectDimensions {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface SVGRectData {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export interface SVGViewBoxData extends IRectDimensions { }
+
+export interface SVGRectData extends IRectDimensions { }
 
 export interface SVGData {
   viewBox: SVGViewBoxData;
   mainRect: SVGRectData;
 }
 
-export interface ImageNodeDimensions {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export interface ImageNodeDimensions extends IRectDimensions { }
 
 // ========= SVG PARSING FUNCTIONS =========
 
@@ -201,6 +194,38 @@ export function updateRectFromSVGData(
 }
 
 /**
+ * Calculate image position and dimensions based on target rect and SVG data
+ * (Reverse of updateRectFromSVGData)
+ */
+export function calculateImageFromRectData(
+  targetRect: SVGRectData,
+  svgData: SVGData
+): SVGRectData {
+  const { viewBox, mainRect } = svgData;
+
+  // Calculate scale factors (Target / Source)
+  const sX = targetRect.width / mainRect.width;
+  const sY = targetRect.height / mainRect.height;
+
+  // Calculate Image Dimensions
+  const imageWidth = viewBox.width * sX;
+  const imageHeight = viewBox.height * sY;
+
+  // Calculate Image Position
+  // Formula: rectX = (mainRect.x - viewBox.x) * sX + imageX
+  // => imageX = rectX - (mainRect.x - viewBox.x) * sX
+  const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
+  const imageY = targetRect.y - (mainRect.y - viewBox.y) * sY;
+
+  return {
+    x: imageX,
+    y: imageY,
+    width: imageWidth,
+    height: imageHeight
+  };
+}
+
+/**
  * Load and parse SVG from URL, then update rect in group
  */
 export function loadAndParseSVG(
@@ -210,7 +235,8 @@ export function loadAndParseSVG(
   options: {
     id: string;
     category: Category;
-  }
+  },
+  callback?: () => void
 ): void {
   if (!svgUrl || !svgUrl.endsWith('.svg')) {
     return;
@@ -306,6 +332,11 @@ export function loadAndParseSVG(
               );
             });
         }
+      }
+    })
+    .then(() => {
+      if (callback) {
+        callback();
       }
     })
     .catch((err) => {
@@ -593,12 +624,12 @@ export function createRectangle(data: RectangleData, scale: number = 1): Konva.R
     cornerRadius: data.cornerRadius || 0, // No division by scale
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present (these are additional transforms)
   if (data.scaleX !== undefined) rect.scaleX(data.scaleX);
   if (data.scaleY !== undefined) rect.scaleY(data.scaleY);
   if (data.rotation !== undefined) rect.rotation(data.rotation);
-  
+
   return rect;
 }
 
@@ -617,12 +648,12 @@ export function createCircle(data: CircleData, scale: number = 1): Konva.Circle 
     strokeWidth: data.strokeWidth || 2, // No division by scale
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) circle.scaleX(data.scaleX);
   if (data.scaleY !== undefined) circle.scaleY(data.scaleY);
   if (data.rotation !== undefined) circle.rotation(data.rotation);
-  
+
   return circle;
 }
 
@@ -642,12 +673,12 @@ export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
     strokeWidth: data.strokeWidth || 2, // No division by scale
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) ellipse.scaleX(data.scaleX);
   if (data.scaleY !== undefined) ellipse.scaleY(data.scaleY);
   if (data.rotation !== undefined) ellipse.rotation(data.rotation);
-  
+
   return ellipse;
 }
 
@@ -668,12 +699,12 @@ export function createTriangle(data: TriangleData, scale: number = 1): Konva.Lin
     lineJoin: 'round',
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) line.scaleX(data.scaleX);
   if (data.scaleY !== undefined) line.scaleY(data.scaleY);
   if (data.rotation !== undefined) line.rotation(data.rotation);
-  
+
   return line;
 }
 
@@ -693,12 +724,12 @@ export function createLine(data: LineData, scale: number = 1): Konva.Line {
     lineJoin: 'round',
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) line.scaleX(data.scaleX);
   if (data.scaleY !== undefined) line.scaleY(data.scaleY);
   if (data.rotation !== undefined) line.rotation(data.rotation);
-  
+
   return line;
 }
 
@@ -721,12 +752,12 @@ export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
     lineJoin: 'round',
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) arrow.scaleX(data.scaleX);
   if (data.scaleY !== undefined) arrow.scaleY(data.scaleY);
   if (data.rotation !== undefined) arrow.rotation(data.rotation);
-  
+
   return arrow;
 }
 
@@ -749,10 +780,10 @@ export function createText(data: TextData, scale: number = 1): Konva.Text {
     scaleX: data.scaleX !== undefined ? data.scaleX : 1,
     scaleY: data.scaleY !== undefined ? data.scaleY : 1,
   });
-  
+
   // Apply rotation if present
   if (data.rotation !== undefined) text.rotation(data.rotation);
-  
+
   return text;
 }
 
@@ -773,12 +804,12 @@ export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Lin
     tension: 0.5, // Smooth the line
     opacity: 1, // Ensure full opacity for clear visibility
   });
-  
+
   // Apply shape-specific scale and rotation if present
   if (data.scaleX !== undefined) line.scaleX(data.scaleX);
   if (data.scaleY !== undefined) line.scaleY(data.scaleY);
   if (data.rotation !== undefined) line.rotation(data.rotation);
-  
+
   return line;
 }
 
@@ -937,7 +968,7 @@ export function initMetaData(id: number): IMetaData {
       updated_by: null,
       deleted_at: null,
       client_id: 2,
-      project_room_id: 40,
+      project_room_id: "40",
       project_drawing2ds_id: null,
       type: 'existing',
       category_spec_master_id: null,
