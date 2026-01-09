@@ -3074,13 +3074,20 @@ export class FloorPlanViewer {
       return;
     }
 
-    // Update RoofEntity to persist state
+    // Update RoofEntity to persist state and use current polygon
+    let currentPolygon = payload.polygon;
+
     if (this.floorPlan) {
       const roofEntity = this.floorPlan.getEntitiesByCategory(Category.ROOF).find(e => e.identifier === payload.roofId) as RoofEntity;
       if (roofEntity) {
         roofEntity.roofStyle = payload.style;
         roofEntity.overhang = payload.overhang;
         roofEntity.shedDirection = payload.shedDirection;
+
+        // Use the current polygon from the entity (which might have been moved)
+        if (roofEntity.polygon && roofEntity.polygon.length > 0) {
+          currentPolygon = roofEntity.polygon;
+        }
       }
     }
 
@@ -3163,10 +3170,10 @@ export class FloorPlanViewer {
     const overhangConverted = payload.overhang / 1000;
 
     // Calculate offset polygon with overhang (applied outward)
-    const offsetPoly = offsetPolygon(payload.polygon, overhangConverted);
+    const offsetPoly = offsetPolygon(currentPolygon, overhangConverted);
 
     // Convert to flat arrays for Konva.Line
-    const originalPoints = payload.polygon.flatMap((p) => [p.x, p.y]);
+    const originalPoints = currentPolygon.flatMap((p) => [p.x, p.y]);
     // RedLine uses offset polygon (with overhang applied)
     const offsetPoints = offsetPoly.flatMap((p) => [p.x, p.y]);
 
@@ -3190,7 +3197,7 @@ export class FloorPlanViewer {
     // Calculate Geometry using Controller
     const geometry = this.roofGeometryController.calculateGeometry(
       payload.style,
-      payload.polygon,
+      currentPolygon,
       offsetPoly,
       overhangConverted,
       payload.shedDirection
@@ -3221,7 +3228,7 @@ export class FloorPlanViewer {
     // Emit event with roof boundary data for 3D transfer
     this.eventBus.emit('roof-boundaries-drawn', {
       roofId: payload.roofId,
-      polygon: payload.polygon, // Original polygon (blue line)
+      polygon: currentPolygon, // Original polygon (blue line)
       offsetPolygon: offsetPoly, // Offset polygon with overhang (red line)
       overhang: payload.overhang,
       style: payload.style,
