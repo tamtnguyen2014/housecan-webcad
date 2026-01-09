@@ -1,0 +1,35 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g opacity="0.1">
+<rect x="5" y="90" width="510" height="340" stroke="black" stroke-width="3"/>
+<rect x="13" y="98" width="494" height="324" stroke="black" stroke-width="3"/>
+<line x1="178.5" y1="98" x2="178.5" y2="422" stroke="black" stroke-width="3"/>
+<line x1="344.5" y1="98" x2="344.5" y2="422" stroke="black" stroke-width="3"/>
+<path d="M190.716 255.999C192.768 255.999 194.432 257.664 194.432 259.718C194.432 261.772 192.768 263.438 190.716 263.438C188.664 263.438 187 261.772 187 259.718C187 257.664 188.664 255.999 190.716 255.999Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<rect x="194" y="260.999" width="3" height="16" transform="rotate(-90 194 260.999)" fill="black"/>
+<path d="M356.716 255.999C358.768 255.999 360.432 257.664 360.432 259.719C360.432 261.773 358.768 263.438 356.716 263.438C354.664 263.438 353 261.773 353 259.719C353 257.664 354.664 255.999 356.716 255.999Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<rect x="360" y="261" width="3" height="16" transform="rotate(-90 360 261)" fill="black"/>
+<path d="M165.716 255.999C167.768 255.999 169.432 257.664 169.432 259.718C169.432 261.772 167.768 263.438 165.716 263.438C163.664 263.438 162 261.772 162 259.718C162 257.664 163.664 255.999 165.716 255.999Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<rect x="146" y="260.999" width="3" height="16" transform="rotate(-90 146 260.999)" fill="black"/>
+<line y1="-0.5" x2="145.597" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 149.875 246.959)" stroke="black"/>
+<line y1="-0.5" x2="63.9886" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 103.316 283.025)" stroke="black"/>
+<line y1="-0.5" x2="81.2636" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 87.4629 124)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 71.9688 131.685)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 162 152.386)" stroke="black"/>
+<line x1="159.807" y1="374.208" x2="144.244" y2="389.771" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 162 363.081)" stroke="black"/>
+<line y1="-0.5" x2="145.597" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 315.875 246.959)" stroke="black"/>
+<line y1="-0.5" x2="63.9886" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 269.316 283.025)" stroke="black"/>
+<line y1="-0.5" x2="81.2636" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 253.463 124)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 237.969 131.685)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 328 152.386)" stroke="black"/>
+<line x1="325.807" y1="374.208" x2="310.244" y2="389.771" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 328 363.081)" stroke="black"/>
+<line y1="-0.5" x2="145.597" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 480.875 246.959)" stroke="black"/>
+<line y1="-0.5" x2="63.9886" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 434.316 283.025)" stroke="black"/>
+<line y1="-0.5" x2="81.2636" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 418.463 124)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 402.969 131.685)" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 493 152.386)" stroke="black"/>
+<line x1="490.807" y1="374.208" x2="475.244" y2="389.771" stroke="black"/>
+<line y1="-0.5" x2="47.6195" y2="-0.5" transform="matrix(-0.707107 0.707107 0.707107 0.707107 493 363.081)" stroke="black"/>
+</g>
+</svg>

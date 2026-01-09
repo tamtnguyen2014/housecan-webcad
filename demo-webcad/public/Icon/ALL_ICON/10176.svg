@@ -1,0 +1,32 @@
+<svg width="520" height="520" viewBox="0 0 520 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_396_768)">
+<path d="M194.832 97.5H476.832C489.258 97.5 499.332 107.574 499.332 120V422.5H172.332V120C172.332 107.574 182.406 97.5 194.832 97.5Z" stroke="black" stroke-width="3"/>
+<path d="M170.832 216L500.832 216" stroke="black" stroke-width="3"/>
+<circle cx="460.332" cy="248.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="459.332" cy="340.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="398.332" cy="248.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="397.332" cy="340.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="430.332" cy="294.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="429.332" cy="386.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="336.332" cy="248.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="335.332" cy="340.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="368.332" cy="294.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="367.332" cy="386.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="274.332" cy="248.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="273.332" cy="340.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="306.332" cy="294.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="305.332" cy="386.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="212.332" cy="248.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="211.332" cy="340.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="244.332" cy="294.5" r="12" stroke="black" stroke-width="3"/>
+<circle cx="243.332" cy="386.5" r="12" stroke="black" stroke-width="3"/>
+<path d="M75.0772 95.7549V343.909" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M125.908 343.908C125.908 394.737 75.0762 411.681 75.0762 411.681C75.0762 411.681 24.2443 394.737 24.2443 343.908L24.2443 310.02H125.908C125.908 310.02 125.908 326.961 125.908 343.908Z" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M49.668 96.4141L100.497 96.4141" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<defs>
+<clipPath id="clip0_396_768">
+<rect width="520" height="520" fill="white"/>
+</clipPath>
+</defs>
+</svg>
