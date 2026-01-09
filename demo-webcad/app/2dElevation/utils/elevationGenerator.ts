@@ -98,8 +98,14 @@ export class ElevationGenerator {
             this.generateShedRoof(lines, wallWidth, wallHeight, roofHeight, shedDirection || 'up', view, overhang, wallOffset);
         } else if (style === 'gable') {
             this.generateGableRoof(lines, wallWidth, wallHeight, roofHeight, view, overhang, wallOffset);
+        } else if (style === 'hip') {
+            // Hip roof has sloped surfaces on ALL sides (not just front/back like Gable)
+            // Ridge direction depends on building shape
+            this.generateHipRoof(lines, wallWidth, wallHeight, roofHeight, view, width, depth, overhang, wallOffset);
+        } else if (style === 'flat') {
+            // Flat roof - simple rectangular box on top
+            this.generateFlatRoof(lines, wallWidth, wallHeight, roofHeight, overhang, wallOffset);
         }
-        // TODO: Hip
 
         // Construction lines for visualize Run/Rise
         // 1. Rise Level (Base Line) - dashed
@@ -424,5 +430,99 @@ export class ElevationGenerator {
             // Fascia Line Detail (Eave thickness visible on side)
             lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'detail' });
         }
+    }
+
+    private static generateHipRoof(lines: any[], wallWidth: number, wallBaseH: number, roofH: number, view: string, buildingWidth: number, buildingDepth: number, overhang: number = 400, wallOffset: number = 0) {
+        // Hip roof has sloped surfaces on ALL four sides
+        // Ridge line runs along the LONGER axis of the building:
+        // - If width > depth: Ridge runs left-right → front/back views show ridge line
+        // - If depth > width: Ridge runs front-back → left/right views show ridge line
+
+        const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
+        const mid = wallOffset + wallWidth / 2; // Center of wall
+        const slope = roofH / (wallWidth / 2);
+        const angle = Math.atan(slope);
+        const vOffset = THICKNESS / Math.cos(angle); // Vertical offset for perpendicular thickness
+
+        const peakH = wallBaseH + roofH;
+        const xLeftRoof = wallOffset - overhang;
+        const xRightRoof = wallOffset + wallWidth + overhang;
+
+        // Determine if this view shows ridge line or single peak
+        // Ridge runs along longer axis
+        const ridgeRunsLeftRight = buildingWidth >= buildingDepth;
+        const showRidgeLine = ridgeRunsLeftRight
+            ? (view === 'front' || view === 'back')  // Looking perpendicular to ridge
+            : (view === 'left' || view === 'right');  // Looking perpendicular to ridge
+
+        if (showRidgeLine) {
+            // Views perpendicular to ridge: Show ridge line (trapezoidal shape)
+
+            // Hip roof has a horizontal ridge line at the top
+            // Ridge line length is approximately 40% of wall width
+            const ridgeLength = wallWidth * 0.4;
+            const ridgeLeft = mid - ridgeLength / 2;
+            const ridgeRight = mid + ridgeLength / 2;
+
+            // Left slope - from left edge to ridge start
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: ridgeLeft, y2: peakH, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: ridgeLeft, y2: peakH + vOffset, type: 'outline' });
+
+            // Ridge line (horizontal line at peak)
+            lines.push({ x1: ridgeLeft, y1: peakH, x2: ridgeRight, y2: peakH, type: 'outline' });
+            lines.push({ x1: ridgeLeft, y1: peakH + vOffset, x2: ridgeRight, y2: peakH + vOffset, type: 'outline' });
+
+            // Right slope - from ridge end to right edge
+            lines.push({ x1: ridgeRight, y1: peakH, x2: xRightRoof, y2: wallBaseH, type: 'outline' });
+            lines.push({ x1: ridgeRight, y1: peakH + vOffset, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+
+
+            // Fascia Ends
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+
+            // Ridge line ends (vertical connections)
+            lines.push({ x1: ridgeLeft, y1: peakH, x2: ridgeLeft, y2: peakH + vOffset, type: 'outline' });
+            lines.push({ x1: ridgeRight, y1: peakH, x2: ridgeRight, y2: peakH + vOffset, type: 'outline' });
+
+        } else {
+            // Views parallel to ridge: Show single peak (triangular shape)
+            // No ridge line visible from this angle
+
+            // Left slope
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: mid, y2: peakH, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
+
+            // Right slope
+            lines.push({ x1: mid, y1: peakH, x2: xRightRoof, y2: wallBaseH, type: 'outline' });
+            lines.push({ x1: mid, y1: peakH + vOffset, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+
+            // Fascia Ends
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+        }
+    }
+
+    private static generateFlatRoof(lines: any[], wallWidth: number, wallBaseH: number, roofH: number, overhang: number = 400, wallOffset: number = 0) {
+        const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
+        const xLeftRoof = wallOffset - overhang;
+        const xRightRoof = wallOffset + wallWidth + overhang;
+
+        // Flat roof sits at the eave height (wallBaseH)
+        // It's just a horizontal box with thickness
+        const roofBottom = wallBaseH;
+        const roofTop = wallBaseH + THICKNESS;
+
+        // Top line (roof surface)
+        lines.push({ x1: xLeftRoof, y1: roofTop, x2: xRightRoof, y2: roofTop, type: 'outline' });
+
+        // Bottom line (underside)
+        lines.push({ x1: xLeftRoof, y1: roofBottom, x2: xRightRoof, y2: roofBottom, type: 'outline' });
+
+        // Left edge
+        lines.push({ x1: xLeftRoof, y1: roofBottom, x2: xLeftRoof, y2: roofTop, type: 'outline' });
+
+        // Right edge
+        lines.push({ x1: xRightRoof, y1: roofBottom, x2: xRightRoof, y2: roofTop, type: 'outline' });
     }
 }
