@@ -3,6 +3,21 @@ export interface Point {
     y: number;
 }
 
+export interface DimensionLine {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    offset: number; // Offset from the measured element
+}
+
+export interface Label {
+    x: number;
+    y: number;
+    text: string;
+    size?: number;
+}
+
 export interface ElevationData {
     settings: {
         style: 'shed' | 'gable' | 'hip' | 'flat';
@@ -21,7 +36,7 @@ export class ElevationGenerator {
      * Generates line drawing paths for different elevations
      */
     static generateElevationPaths(data: ElevationData, view: 'front' | 'back' | 'left' | 'right') {
-        const { style, rise, run, shedDirection } = data.settings;
+        const { style, rise, run, shedDirection, overhang = 400 } = data.settings;
         // Convert polygon from meters (3D grid units) to millimeters to match rise/run
         const polygon = data.polygon.map(p => ({ x: p.x * 1000, y: p.y * 1000 }));
 
@@ -36,6 +51,8 @@ export class ElevationGenerator {
         // Let's return logical coordinates in mm, let the viewer handle scaling
 
         const lines: { x1: number, y1: number, x2: number, y2: number, type: 'outline' | 'detail' | 'hidden' }[] = [];
+        const dimensions: DimensionLine[] = [];
+        const labels: Label[] = [];
 
         // Base Box (House Walls)
         // For elevation, X is horizontal, Y is vertical (height)
@@ -60,23 +77,27 @@ export class ElevationGenerator {
                 break;
         }
 
-        // 1. Draw Ground Line
+        // Calculate wall dimensions (subtract overhang from each side)
+        const wallWidth = viewWidth - (2 * overhang);
+        const wallOffset = overhang; // Walls start at overhang offset
+
+        // 1. Draw Ground Line (full width with overhang)
         lines.push({ x1: -viewWidth * 0.1, y1: groundY, x2: viewWidth * 1.1, y2: groundY, type: 'outline' });
 
-        // 2. Draw Main Walls (Rectangle)
+        // 2. Draw Main Walls (Rectangle) - walls are inset by overhang
         // Shed draws its own custom walls due to slope.
         if (style !== 'shed') {
-            lines.push({ x1: 0, y1: groundY, x2: 0, y2: wallHeight, type: 'outline' }); // Left Wall
-            lines.push({ x1: viewWidth, y1: groundY, x2: viewWidth, y2: wallHeight, type: 'outline' }); // Right Wall
-            lines.push({ x1: 0, y1: groundY, x2: viewWidth, y2: groundY, type: 'outline' }); // Bottom
-            lines.push({ x1: 0, y1: wallHeight, x2: viewWidth, y2: wallHeight, type: 'detail' }); // Top of wall / Eave line
+            lines.push({ x1: wallOffset, y1: groundY, x2: wallOffset, y2: wallHeight, type: 'outline' }); // Left Wall
+            lines.push({ x1: wallOffset + wallWidth, y1: groundY, x2: wallOffset + wallWidth, y2: wallHeight, type: 'outline' }); // Right Wall
+            lines.push({ x1: wallOffset, y1: groundY, x2: wallOffset + wallWidth, y2: groundY, type: 'outline' }); // Bottom
+            lines.push({ x1: wallOffset, y1: wallHeight, x2: wallOffset + wallWidth, y2: wallHeight, type: 'detail' }); // Top of wall / Eave line
         }
 
         // 3. Draw Roof based on Style
         if (style === 'shed') {
-            this.generateShedRoof(lines, viewWidth, wallHeight, roofHeight, shedDirection || 'up', view, data.settings.overhang || 400);
+            this.generateShedRoof(lines, wallWidth, wallHeight, roofHeight, shedDirection || 'up', view, overhang, wallOffset);
         } else if (style === 'gable') {
-            this.generateGableRoof(lines, viewWidth, wallHeight, roofHeight, view);
+            this.generateGableRoof(lines, wallWidth, wallHeight, roofHeight, view, overhang, wallOffset);
         }
         // TODO: Hip
 
@@ -89,7 +110,48 @@ export class ElevationGenerator {
         lines.push({ x1: viewWidth, y1: wallHeight, x2: viewWidth, y2: wallHeight + roofHeight, type: 'hidden' });
         lines.push({ x1: 0, y1: wallHeight + roofHeight, x2: viewWidth, y2: wallHeight + roofHeight, type: 'hidden' });
 
-        return { lines, width: viewWidth, height: wallHeight + roofHeight };
+        // ═══════════════════════════════════════════════════════════════
+        // 4. OVERHANG DIMENSION LINES & LABELS
+        // Creates horizontal dimension lines below ground showing the 
+        // distance the roof extends beyond the walls on each side
+        // ═══════════════════════════════════════════════════════════════
+        const dimensionOffset = -500; // Position below ground line (negative Y)
+
+        // Left overhang dimension
+        if (overhang > 0) {
+            dimensions.push({
+                x1: 0,
+                y1: groundY,
+                x2: wallOffset,
+                y2: groundY,
+                offset: dimensionOffset
+            });
+
+            labels.push({
+                x: wallOffset / 2,
+                y: groundY + dimensionOffset - 500,
+                text: `${overhang}mm`,
+                size: 200
+            });
+
+            // Right overhang dimension
+            dimensions.push({
+                x1: wallOffset + wallWidth,
+                y1: groundY,
+                x2: viewWidth,
+                y2: groundY,
+                offset: dimensionOffset
+            });
+
+            labels.push({
+                x: wallOffset + wallWidth + (overhang / 2),
+                y: groundY + dimensionOffset - 500,
+                text: `${overhang}mm`,
+                size: 200
+            });
+        }
+
+        return { lines, dimensions, labels, width: viewWidth, height: wallHeight + roofHeight };
     }
 
     private static getBounds(polygon: Point[]) {
@@ -105,12 +167,13 @@ export class ElevationGenerator {
 
     private static generateShedRoof(
         lines: any[],
-        width: number,
+        wallWidth: number,
         wallBaseH: number,
         roofH: number,
         direction: string,
         view: string,
-        overhang: number = 0
+        overhang: number = 0,
+        wallOffset: number = 0
     ) {
         // Architectural Mapping
         // View: 'front' (South), 'back' (North), 'left' (West), 'right' (East)
@@ -168,10 +231,12 @@ export class ElevationGenerator {
         // Extra Height at overhang = Slope * overhang.
 
         // Coordinates
-        const xLeftWall = 0;
-        const xRightWall = width;
-        const xLeftRoof = -overhang;
-        const xRightRoof = width + overhang;
+        // Walls are inset by overhang
+        const xLeftWall = wallOffset;
+        const xRightWall = wallOffset + wallWidth;
+        // Roof extends with overhang from wall edges
+        const xLeftRoof = wallOffset - overhang;
+        const xRightRoof = wallOffset + wallWidth + overhang;
 
         let yLeftWallTop = wallBaseH;
         let yRightWallTop = wallBaseH;
@@ -183,7 +248,7 @@ export class ElevationGenerator {
             yLeftWallTop += roofH;
             yRightWallTop += 0;
 
-            const slope = roofH / width; // vertical / horizontal
+            const slope = roofH / wallWidth; // vertical / horizontal
             const extraH = slope * overhang;
 
             yLeftRoofTop = yLeftWallTop + extraH;
@@ -194,7 +259,7 @@ export class ElevationGenerator {
             yLeftWallTop += 0;
             yRightWallTop += roofH;
 
-            const slope = roofH / width;
+            const slope = roofH / wallWidth;
             const extraH = slope * overhang;
 
             yLeftRoofTop = yLeftWallTop - extraH;
@@ -250,12 +315,12 @@ export class ElevationGenerator {
             // slopeBot = (yRightRoofBot - yLeftRoofBot) / (xRightRoof - xLeftRoof)
             // yAt0 = yLeftRoofBot + slopeBot * (0 - xLeftRoof)
             const slopeBot = (yRightRoofBot - yLeftRoofBot) / (xRightRoof - xLeftRoof);
-            const yWallLeftLimit = yLeftRoofBot + slopeBot * (0 - xLeftRoof);
-            const yWallRightLimit = yLeftRoofBot + slopeBot * (width - xLeftRoof);
+            const yWallLeftLimit = yLeftRoofBot + slopeBot * (xLeftWall - xLeftRoof);
+            const yWallRightLimit = yLeftRoofBot + slopeBot * (xRightWall - xLeftRoof);
 
-            addLine(0, 0, 0, Math.min(yLeftWallTop, yWallLeftLimit));
-            addLine(width, 0, width, Math.min(yRightWallTop, yWallRightLimit));
-            addLine(0, 0, width, 0); // Ground
+            addLine(xLeftWall, 0, xLeftWall, Math.min(yLeftWallTop, yWallLeftLimit));
+            addLine(xRightWall, 0, xRightWall, Math.min(yRightWallTop, yWallRightLimit));
+            addLine(xLeftWall, 0, xRightWall, 0); // Ground
 
         } else if (highInView === 'near') {
             // Front View (High Wall)
@@ -271,19 +336,19 @@ export class ElevationGenerator {
 
             // Wall
             // Wall goes up to Roof Bottom
-            addLine(0, 0, 0, yLeftRoofTop - THICKNESS);
-            addLine(width, 0, width, yRightRoofTop - THICKNESS);
-            addLine(0, 0, width, 0);
+            addLine(xLeftWall, 0, xLeftWall, yLeftRoofTop - THICKNESS);
+            addLine(xRightWall, 0, xRightWall, yRightRoofTop - THICKNESS);
+            addLine(xLeftWall, 0, xRightWall, 0);
 
         } else if (highInView === 'far') {
             // Back View (Low Wall visible, High Roof background)
             // We see the roof surface sloping up away from us.
 
             // Wall Rect (Foreground)
-            addLine(0, 0, 0, wallBaseH);
-            addLine(width, 0, width, wallBaseH);
-            addLine(0, wallBaseH, width, wallBaseH); // Wall Top (Eave)
-            addLine(0, 0, width, 0);
+            addLine(xLeftWall, 0, xLeftWall, wallBaseH);
+            addLine(xRightWall, 0, xRightWall, wallBaseH);
+            addLine(xLeftWall, wallBaseH, xRightWall, wallBaseH); // Wall Top (Eave)
+            addLine(xLeftWall, 0, xRightWall, 0);
 
             // Roof (Background)
             // Roof Top Edge (Ridge)
@@ -305,7 +370,7 @@ export class ElevationGenerator {
 
                 // Clip hatch to roof surface
                 // Bottom is wallBaseH (or eave line). Top is Ridge.
-                if (x >= 0 && x <= width) {
+                if (x >= xLeftWall && x <= xRightWall) {
                     addLine(x, wallBaseH, x, yLeftRoofTop, 'detail');
                 } else {
                     // Overhang area
@@ -315,43 +380,49 @@ export class ElevationGenerator {
         }
     }
 
-    private static generateGableRoof(lines: any[], width: number, wallBaseH: number, roofH: number, view: string) {
+    private static generateGableRoof(lines: any[], wallWidth: number, wallBaseH: number, roofH: number, view: string, overhang: number = 400, wallOffset: number = 0) {
         // Simple Gable assumption: Peak runs Left-Right or Front-Back?
         // Usually long-axis. Let's assume Ridge is horizontal (Left-Right) for Front View.
 
         const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
-        const mid = width / 2;
-        const slope = roofH / mid;
+        // Calculate roof dimensions with overhang
+        const roofWidth = wallWidth + (2 * overhang);
+        const mid = wallOffset + wallWidth / 2; // Peak is at center of wall
+        const slope = roofH / (wallWidth / 2);
         const angle = Math.atan(slope);
         const vOffset = THICKNESS / Math.cos(angle); // Vertical offset for perpendicular thickness
 
         if (view === 'front' || view === 'back') {
             const peakH = wallBaseH + roofH;
+            const xLeftRoof = wallOffset - overhang;
+            const xRightRoof = wallOffset + wallWidth + overhang;
 
-            // Bottom Surface (Structure)
-            lines.push({ x1: 0, y1: wallBaseH, x2: mid, y2: peakH, type: 'outline' });
-            lines.push({ x1: mid, y1: peakH, x2: width, y2: wallBaseH, type: 'outline' });
+            // Bottom Surface (Structure) - extends with overhang
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: mid, y2: peakH, type: 'outline' });
+            lines.push({ x1: mid, y1: peakH, x2: xRightRoof, y2: wallBaseH, type: 'outline' });
 
             // Top Surface (Finish)
-            lines.push({ x1: 0, y1: wallBaseH + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
-            lines.push({ x1: mid, y1: peakH + vOffset, x2: width, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
+            lines.push({ x1: mid, y1: peakH + vOffset, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
 
             // Fascia Ends
-            lines.push({ x1: 0, y1: wallBaseH, x2: 0, y2: wallBaseH + vOffset, type: 'outline' });
-            lines.push({ x1: width, y1: wallBaseH, x2: width, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
 
         } else {
-            // Rectangular Side
+            // Rectangular Side - roof extends with overhang
             const peakH = wallBaseH + roofH;
             const topH = peakH + vOffset;
+            const xLeftRoof = wallOffset - overhang;
+            const xRightRoof = wallOffset + wallWidth + overhang;
 
             // Outline Box
-            lines.push({ x1: 0, y1: wallBaseH, x2: 0, y2: topH, type: 'outline' });
-            lines.push({ x1: width, y1: wallBaseH, x2: width, y2: topH, type: 'outline' });
-            lines.push({ x1: 0, y1: topH, x2: width, y2: topH, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: topH, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: topH, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: topH, x2: xRightRoof, y2: topH, type: 'outline' });
 
             // Fascia Line Detail (Eave thickness visible on side)
-            lines.push({ x1: 0, y1: wallBaseH + vOffset, x2: width, y2: wallBaseH + vOffset, type: 'detail' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'detail' });
         }
     }
 }

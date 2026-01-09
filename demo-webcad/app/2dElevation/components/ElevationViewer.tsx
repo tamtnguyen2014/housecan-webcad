@@ -18,9 +18,9 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        // Generate lines
+        // Generate lines, dimensions, and labels
         const result = ElevationGenerator.generateElevationPaths(data, view);
-        const { lines, width: modelWidth, height: modelHeight } = result;
+        const { lines, dimensions = [], labels = [], width: modelWidth, height: modelHeight } = result;
 
         // Auto-fit Logic
         const padding = 80;
@@ -46,6 +46,37 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
 
         // Draw Function
         const draw = () => {
+            /**
+             * ╔═══════════════════════════════════════════════════════════════╗
+             * ║          2D ELEVATION VIEW - DIMENSION LAYOUT                 ║
+             * ╠═══════════════════════════════════════════════════════════════╣
+             * ║                                                               ║
+             * ║                        │◄─── RUN ───►│                        ║
+             * ║                        │             │                        ║
+             * ║                     ┌──┴─────────────┴──┐                     ║
+             * ║          ▲          │     ROOF TOP      │                     ║
+             * ║          │          │                   │                     ║
+             * ║          │          ├───────────────────┤                     ║
+             * ║         RUN         │                   │                     ║
+             * ║          │          │                   │                     ║
+             * ║          ▼          │                   │                     ║
+             * ║         ─┼──────────┼───────────────────┼─────── Eave Line   ║
+             * ║          ▲          │                   │                     ║
+             * ║          │          │                   │                     ║
+             * ║         RISE        │      WALLS        │                     ║
+             * ║          │          │                   │                     ║
+             * ║          ▼          │                   │                     ║
+             * ║         ─┴──────────┴───────────────────┴─────── Ground      ║
+             * ║                     │                   │                     ║
+             * ║          ◄─OVERHANG─┤                   ├─OVERHANG─►         ║
+             * ║                                                               ║
+             * ║  Measurements:                                                ║
+             * ║  • OVERHANG: Horizontal distance roof extends beyond walls   ║
+             * ║  • RISE: Vertical wall height (ground to eave)               ║
+             * ║  • RUN: Vertical roof slope height (eave to peak)            ║
+             * ║                                                               ║
+             * ╚═══════════════════════════════════════════════════════════════╝
+             */
             // Clear
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -85,6 +116,77 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
                 ctx.stroke();
             });
 
+            // ═══════════════════════════════════════════════════════════════
+            // OVERHANG DIMENSIONS (Horizontal - Below Ground Line)
+            // Shows the roof overhang distance on left and right sides
+            // ═══════════════════════════════════════════════════════════════
+            if (dimensions && dimensions.length > 0) {
+                ctx.setLineDash([3, 3]);
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 1;
+                ctx.fillStyle = '#333';
+
+                dimensions.forEach(dim => {
+                    const y = transformY(dim.y1 + dim.offset);
+                    const x1 = transformX(dim.x1);
+                    const x2 = transformX(dim.x2);
+
+                    // Draw dimension line
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y);
+                    ctx.lineTo(x2, y);
+                    ctx.stroke();
+
+                    // Draw vertical ticks at endpoints
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(x1, transformY(dim.y1));
+                    ctx.lineTo(x1, y - 5);
+                    ctx.moveTo(x2, transformY(dim.y2));
+                    ctx.lineTo(x2, y - 5);
+                    ctx.stroke();
+
+                    // Draw arrow endpoints
+                    const arrowSize = 5;
+                    // Left arrow
+                    ctx.beginPath();
+                    ctx.moveTo(x1 + arrowSize, y - arrowSize);
+                    ctx.lineTo(x1, y);
+                    ctx.lineTo(x1 + arrowSize, y + arrowSize);
+                    ctx.fill();
+
+                    // Right arrow
+                    ctx.beginPath();
+                    ctx.moveTo(x2 - arrowSize, y - arrowSize);
+                    ctx.lineTo(x2, y);
+                    ctx.lineTo(x2 - arrowSize, y + arrowSize);
+                    ctx.fill();
+
+                    ctx.setLineDash([3, 3]);
+                });
+            }
+
+            // ═══════════════════════════════════════════════════════════════
+            // OVERHANG LABELS
+            // Text labels showing overhang measurements
+            // ═══════════════════════════════════════════════════════════════
+            if (labels && labels.length > 0) {
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#666';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '10px monospace'; // Match rise/run label font
+
+                labels.forEach(label => {
+                    const x = transformX(label.x);
+                    const y = transformY(label.y);
+                    ctx.fillText(label.text, x, y);
+                });
+            }
+
+            // Reset line dash
+            ctx.setLineDash([]);
+
             // Add Dimensions
             ctx.fillStyle = '#666';
             ctx.font = '12px monospace';
@@ -95,7 +197,11 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
             const botY = transformY(0) + 20;
             ctx.fillText(`${Math.round(modelWidth)}mm`, midX, botY);
 
-            // Height Label (Split: Rise & Run)
+            // ═══════════════════════════════════════════════════════════════
+            // RISE & RUN DIMENSIONS (Vertical - Left Side)
+            // Rise: Wall height (base wall height)
+            // Run: Roof slope height (additional height from eave to peak)
+            // ═══════════════════════════════════════════════════════════════
             const rise = data.settings.rise;
             const run = data.settings.run;
 
@@ -116,19 +222,53 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
             ctx.moveTo(xDim, y0); ctx.lineTo(xDim, yTop);
             ctx.stroke();
 
+            // Arrow endpoints for dimension lines
+            ctx.fillStyle = '#333';
+            const arrowSize = 5;
+
+            // Bottom arrow (at ground level - y0)
+            ctx.beginPath();
+            ctx.moveTo(xDim - arrowSize, y0 - arrowSize);
+            ctx.lineTo(xDim, y0);
+            ctx.lineTo(xDim + arrowSize, y0 - arrowSize);
+            ctx.fill();
+
+            // Middle arrow (at eave/rise level - yRise) - pointing up for RISE
+            ctx.beginPath();
+            ctx.moveTo(xDim - arrowSize, yRise - arrowSize);
+            ctx.lineTo(xDim, yRise);
+            ctx.lineTo(xDim + arrowSize, yRise - arrowSize);
+            ctx.fill();
+
+            // Middle arrow (at eave/rise level - yRise) - pointing down for RUN
+            ctx.beginPath();
+            ctx.moveTo(xDim - arrowSize, yRise + arrowSize);
+            ctx.lineTo(xDim, yRise);
+            ctx.lineTo(xDim + arrowSize, yRise + arrowSize);
+            ctx.fill();
+
+            // Top arrow (at peak level - yTop)
+            ctx.beginPath();
+            ctx.moveTo(xDim - arrowSize, yTop + arrowSize);
+            ctx.lineTo(xDim, yTop);
+            ctx.lineTo(xDim + arrowSize, yTop + arrowSize);
+            ctx.fill();
+
             // Labels
             ctx.save();
             ctx.fillStyle = '#666';
             ctx.font = '10px monospace';
 
-            // Rise Label
+            // ─── RISE LABEL ───
+            // Wall height dimension label
             const midYRise = transformY(rise / 2);
             ctx.translate(xDim - 20, midYRise);
             ctx.rotate(-Math.PI / 2);
             ctx.fillText(`${Math.round(rise)}mm`, 0, 0);
             ctx.restore();
 
-            // Run Label
+            // ─── RUN LABEL ───
+            // Roof slope height dimension label
             ctx.save();
             const midYRun = transformY(rise + run / 2);
             ctx.translate(xDim - 20, midYRun);
@@ -152,6 +292,22 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
             ctx.beginPath();
             ctx.moveTo(xDimRight, yRiseThick); ctx.lineTo(xDimRight, yTopThick);
             ctx.stroke();
+
+            // Arrow endpoints for thickness dimension
+            ctx.fillStyle = '#333';
+            // Bottom arrow (at eave level)
+            ctx.beginPath();
+            ctx.moveTo(xDimRight - arrowSize, yRiseThick - arrowSize);
+            ctx.lineTo(xDimRight, yRiseThick);
+            ctx.lineTo(xDimRight + arrowSize, yRiseThick - arrowSize);
+            ctx.fill();
+
+            // Top arrow (at roof top)
+            ctx.beginPath();
+            ctx.moveTo(xDimRight - arrowSize, yTopThick + arrowSize);
+            ctx.lineTo(xDimRight, yTopThick);
+            ctx.lineTo(xDimRight + arrowSize, yTopThick + arrowSize);
+            ctx.fill();
 
             // Label
             ctx.save();
