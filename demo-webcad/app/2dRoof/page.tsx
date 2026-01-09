@@ -128,6 +128,15 @@ const Page2D = () => {
     equipmentType: null,
   });
 
+  const [isRoofVisible, setIsRoofVisible] = useState(true);
+
+  const handleToggleRoofVisibility = (visible: boolean) => {
+    setIsRoofVisible(visible);
+    if (viewerRef.current) {
+      viewerRef.current.toggleRoofVisibility(visible);
+    }
+  };
+
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
     visible: false,
@@ -2162,6 +2171,10 @@ const Page2D = () => {
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
     const viewerInstance = viewerRef?.current;
     viewerInstance.setGridUnit(gridUnit);
+
+    // Set initial roof visibility based on component state
+    viewerInstance.toggleRoofVisibility(isRoofVisible);
+
     handleAutoLoad();
   };
   const handleAutoLoad = async () => {
@@ -2860,6 +2873,8 @@ const Page2D = () => {
           currentRun={roofRun}
           currentRise={roofRise}
           currentOverhang={roofOverhang}
+          isRoofVisible={isRoofVisible}
+          onToggleRoofVisibility={handleToggleRoofVisibility}
         />
         <div className='relative h-[inherit]'>
           {/* Context Menus */}

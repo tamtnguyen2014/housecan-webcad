@@ -132,6 +132,7 @@ export class FloorPlanViewer {
   private currentScale: number;
   private scale: number;
   private mainLayer: Konva.Layer | null;
+  private roofLayer: Konva.Layer | null; // Dedicated layer for roof controls/drawing
   private nodeMoveListener: (() => void) | null = null; // ← THÊM MỚI: Lưu reference của listener
   private resizeObserver: ResizeObserver | null = null; // ← THÊM MỚI: ResizeObserver
   private stairHelper: StairDrawHelper | null = null;
@@ -168,6 +169,7 @@ export class FloorPlanViewer {
     this.currentScale = 1;
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
+    this.roofLayer = null;
     this.hipLineController = new HipLineController();
     this.ridgeLineCalculator = new RidgeLineCalculator();
 
@@ -229,6 +231,9 @@ export class FloorPlanViewer {
     this.eventManager = new EventManager(this.stage);
     this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
     this.stage.add(this.mainLayer);
+
+    this.roofLayer = new Konva.Layer({ name: 'roofLayer' });
+    this.stage.add(this.roofLayer);
 
     this.floorPlanGroup = new Konva.Group({
       name: 'floorPlanGroup',
@@ -1168,7 +1173,7 @@ export class FloorPlanViewer {
     if (!this.pointRoofHelper) {
       this.pointRoofHelper = new PointDrawingRoofHelper(
         this.stage,
-        this.mainLayer,
+        this.roofLayer!, // Use dedicated roof layer
         this.eventBus,
         this.scale,
         this.floorPlanGroup
@@ -1651,6 +1656,38 @@ export class FloorPlanViewer {
    */
   public isDrawing(): boolean {
     return this.currentRoomDrawMode !== DrawMode.NONE;
+  }
+
+
+  public toggleRoofVisibility(visible: boolean): void {
+    console.log('[FloorPlanViewer] toggleRoofVisibility:', visible);
+
+    // Toggle visibility of the drawn roofs group
+    if (this.groups.roofs) {
+      this.groups.roofs.visible(visible);
+    }
+
+    // Toggle visibility of the roof drawing layer
+    if (this.roofLayer) {
+      this.roofLayer.visible(visible);
+    }
+
+    // Toggle listening (interaction) for other groups
+    const isInteractive = !visible;
+
+    if (this.groups.rooms) this.groups.rooms.listening(isInteractive);
+    if (this.groups.walls) this.groups.walls.listening(isInteractive);
+    if (this.groups.doors) this.groups.doors.listening(isInteractive);
+    if (this.groups.windows) this.groups.windows.listening(isInteractive);
+    if (this.groups.openings) this.groups.openings.listening(isInteractive);
+    if (this.groups.furniture) this.groups.furniture.listening(isInteractive);
+    if (this.groups.facility) this.groups.facility.listening(isInteractive);
+    if (this.groups.dimension) this.groups.dimension.listening(isInteractive);
+    if (this.groups.shapes) this.groups.shapes.listening(isInteractive);
+
+    // Redraw
+    this.mainLayer?.batchDraw();
+    this.roofLayer?.batchDraw();
   }
 
   /**

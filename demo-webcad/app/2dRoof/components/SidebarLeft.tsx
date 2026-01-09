@@ -31,9 +31,27 @@ interface SidebarLeftProps {
   currentOverhang?: number;
   currentRise?: number;
   currentRun?: number;
+  isRoofVisible?: boolean;
+  onToggleRoofVisibility?: (visible: boolean) => void;
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawRoof, hasSelectedRoofStyle, onOverhangChange, onRiseChange, onSlopeChange, currentOverhang, currentRise, currentRun }: SidebarLeftProps) => {
+const SidebarLeft = ({
+  sidebarData,
+  onDrawRoom,
+  onDrawFacility,
+  onDrawStructure,
+  onDrawShape,
+  onDrawRoof,
+  hasSelectedRoofStyle,
+  onOverhangChange,
+  onRiseChange,
+  onSlopeChange,
+  currentOverhang,
+  currentRise,
+  currentRun,
+  isRoofVisible = true,
+  onToggleRoofVisibility
+}: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
@@ -154,6 +172,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
       onDrawRoof(mode);
     }
   };
+  // ... existing state ...
 
   return (
     <div className='border-light-grey relative border-r'>
@@ -169,7 +188,19 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
       {/* Roof Drawing Buttons */}
       <div className='border-light-grey border-b px-2 py-2'>
         <div className='flex items-center justify-between mb-1'>
-          <span className='text-sm font-medium pl-1'>Roof</span>
+          <div className="flex items-center gap-2 w-full">
+            <span className='text-sm font-medium pl-1 flex-1'>Roof</span>
+            {onToggleRoofVisibility && (
+              <input
+                type="checkbox"
+                id="roof-visibility"
+                checked={isRoofVisible}
+                onChange={(e) => onToggleRoofVisibility(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                style={{ opacity: 1, pointerEvents: 'auto' }}
+              />
+            )}
+          </div>
         </div>
         <div className='flex gap-1'>
           <Button
