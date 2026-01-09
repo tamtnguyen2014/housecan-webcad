@@ -56,7 +56,7 @@ export class RoofBoundaryEntity extends BaseEntity implements IGroupEntity {
                 points: data.redLine.points,
                 fill: 'rgba(255, 23, 68, 0.1)',
                 closed: true,
-                listening: true, // catch events
+                listening: false, // Don't block events to underlying RoofEntity
                 name: 'roof-fill'
             });
             group.add(filledShape);

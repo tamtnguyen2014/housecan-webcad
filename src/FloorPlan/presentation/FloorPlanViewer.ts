@@ -54,6 +54,7 @@ import {
   ObjectHandler,
   WallHandler,
   FacilityHandler,
+  RoofHandler, // Added
 } from '../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -211,6 +212,21 @@ export class FloorPlanViewer {
 
     // Setup event listener for drawing roof boundaries
     this.eventBus.on('draw-roof-boundaries', this.handleDrawRoofBoundaries);
+
+    // Listen for roof movement to update boundaries
+    this.eventBus.on('roof-moved', (payload: { roofId: string, newPolygon: any[] }) => {
+      if (!this.floorPlan) return;
+      const roofEntity = this.floorPlan.getEntitiesByCategory(Category.ROOF).find(e => e.identifier === payload.roofId) as RoofEntity;
+      if (roofEntity) {
+        this.handleDrawRoofBoundaries({
+          roofId: roofEntity.identifier,
+          polygon: roofEntity.polygon,
+          overhang: roofEntity.overhang,
+          style: roofEntity.roofStyle,
+          shedDirection: roofEntity.shedDirection
+        });
+      }
+    });
 
     this.addStageClickListener();
     this.setupResizeObserver();
@@ -626,15 +642,25 @@ export class FloorPlanViewer {
       if (this.groups.roofs) {
         this.groups.roofs.destroyChildren(); // Clear old roofs
 
-        // Render RoofEntities
-        const roofEntities = this.floorPlan.getEntitiesByCategory(Category.ROOF);
-        roofEntities.forEach(entity => {
-          const roofEntity = entity as RoofEntity;
-          const group = roofEntity.render(this.scale);
-          if (group) this.groups.roofs.add(group);
-        });
+        const roofHandler = RoofHandler.getInstance();
+        if (this.mainLayer && this.groups.roofs) {
+          roofHandler.setRenderingContext(
+            this.eventBus,
+            this.scale,
+            this.groups.roofs,
+            this.mainLayer // Use mainLayer for Transformer/Events
+          );
+          roofHandler.clear();
 
-        // Render RoofBoundaryEntities
+          const roofEntities = this.floorPlan.getEntitiesByCategory(Category.ROOF);
+          roofEntities.forEach(entity => {
+            roofHandler.addEntity(entity as RoofEntity);
+          });
+
+          roofHandler.renderAll();
+        }
+
+        // Render RoofBoundaryEntities (Manual for now, or create RoofBoundaryHandler later)
         const roofBoundaryEntities = this.floorPlan.getEntitiesByCategory(Category.ROOF_BOUNDARY);
         roofBoundaryEntities.forEach(entity => {
           const boundaryEntity = entity as RoofBoundaryEntity;
@@ -3046,6 +3072,16 @@ export class FloorPlanViewer {
     if (!this.floorPlanGroup || !this.mainLayer) {
       console.error('[ROOF] Cannot draw boundaries: stage/layers not ready');
       return;
+    }
+
+    // Update RoofEntity to persist state
+    if (this.floorPlan) {
+      const roofEntity = this.floorPlan.getEntitiesByCategory(Category.ROOF).find(e => e.identifier === payload.roofId) as RoofEntity;
+      if (roofEntity) {
+        roofEntity.roofStyle = payload.style;
+        roofEntity.overhang = payload.overhang;
+        roofEntity.shedDirection = payload.shedDirection;
+      }
     }
 
     // Helper function to offset polygon - simplified stable version

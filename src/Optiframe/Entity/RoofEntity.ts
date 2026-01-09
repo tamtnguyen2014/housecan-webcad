@@ -18,6 +18,7 @@ export class RoofEntity extends BaseEntity implements IGroupEntity {
     roofStyle: string = 'flat';
     overhang: number = 0;
     pitch: number = 0;
+    shedDirection?: 'down' | 'up' | 'right' | 'left';
 
     constructor() {
         super();
