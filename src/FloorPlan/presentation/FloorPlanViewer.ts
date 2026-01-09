@@ -75,11 +75,10 @@ import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
-import { HipLineController } from '../roof/HipLineController';
 import { RoofEntity } from '../../Optiframe/Entity/RoofEntity';
 import { RoofBoundaryEntity, RoofBoundaryData } from '../../Optiframe/Entity/RoofBoundaryEntity';
-import { RidgeLineCalculator } from '../roof/RidgeLineCalculator';
 import { PointDrawingRoofHelper } from './drawing/PointDrawingRoofHelper';
+import { RoofGeometryController } from '../roof/RoofGeometryController';
 // End add
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
@@ -144,8 +143,7 @@ export class FloorPlanViewer {
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
-  private hipLineController: HipLineController;
-  private ridgeLineCalculator: RidgeLineCalculator;
+  private roofGeometryController: RoofGeometryController;
   private pointRoofHelper: PointDrawingRoofHelper | null = null;
   private roofDragHelper: DragDrawingHelper | null = null;
   private currentRoofDrawMode: DrawMode = DrawMode.NONE;
@@ -171,8 +169,7 @@ export class FloorPlanViewer {
     this.scale = METERS_TO_PIXELS;
     this.mainLayer = null;
     this.roofLayer = null;
-    this.hipLineController = new HipLineController();
-    this.ridgeLineCalculator = new RidgeLineCalculator();
+    this.roofGeometryController = new RoofGeometryController();
 
     // Debug: Log zoom config
     // console.log('FloorPlanViewer: Zoom config loaded:', {
@@ -3154,86 +3151,23 @@ export class FloorPlanViewer {
     console.log('[ROOF] Offset polygon points:', offsetPoints);
     console.log('[ROOF] Overhang value:', payload.overhang);
 
-
-    // ===== THEO CHUẨN KIẾN TRÚC: VẼ RIDGE TRƯỚC, SAU ĐÓ HIP LINES =====
-    // ONLY for "hip-gable" roof style
-
-    const isHipGable = payload.style === 'hip' || payload.style === 'gable' || payload.style === 'irimoya';
-    let ridgeLine: { start: { x: number, y: number }; end: { x: number, y: number }; length: number } | null = null;
-    let hipLines: Array<{ start: { x: number, y: number }; end: { x: number, y: number }; angle: number }> = [];
-
-    if (isHipGable) {
-      if (payload.style === 'gable') {
-        // GABLE ROOF: Ridge runs full length, NO hip lines
-        console.log('[ROOF] Step 1: Calculating GABLE RIDGE LINE (full length)');
-        ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(payload.polygon, overhangConverted);
-        hipLines = [];
-      } else {
-        // HIP ROOF: Ridge is shorter (L-W), has hip lines
-        console.log('[ROOF] Step 1: Calculating HIP RIDGE LINE (shortened)');
-        ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(payload.polygon);
-
-        if (ridgeLine) {
-          console.log(`[ROOF] Ridge line calculated: length=${ridgeLine.length.toFixed(2)} from (${ridgeLine.start.x.toFixed(2)}, ${ridgeLine.start.y.toFixed(2)}) to (${ridgeLine.end.x.toFixed(2)}, ${ridgeLine.end.y.toFixed(2)})`);
-        } else {
-          console.warn('[ROOF] Could not calculate ridge line (polygon not rectangular?)');
-        }
-
-        // 5. Calculate HIP LINES from corners of OFFSET polygon (red boundary)
-        console.log('[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary, hip-gable style)');
-        hipLines = ridgeLine
-          ? this.hipLineController.calculateHipLinesWithRidge(offsetPoly, ridgeLine)
-          : this.hipLineController.calculateHipLines(offsetPoly);
-        console.log('[ROOF] Hip lines calculated:', hipLines.length, 'lines');
-      }
-    } else {
-      console.log(`[ROOF] Skipping hip/ridge calculations - roof style is "${payload.style}", not "hip-gable"`);
-    }
-
-    // Shed Roof Arrow Logic
-    let shedArrow = null;
-    if (payload.style === 'shed' && payload.shedDirection) {
-      console.log('[ROOF] Drawing shed roof direction arrow:', payload.shedDirection);
-
-      let centerX = 0, centerY = 0;
-      payload.polygon.forEach(p => { centerX += p.x; centerY += p.y; });
-      centerX /= payload.polygon.length;
-      centerY /= payload.polygon.length;
-
-      let arrowX = centerX;
-      let arrowY = centerY;
-      let rotation = 0;
-
-      if (payload.shedDirection === 'down') {
-        let pts = [...payload.polygon].sort((a, b) => a.y - b.y).slice(0, 2);
-        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 90;
-      } else if (payload.shedDirection === 'up') {
-        let pts = [...payload.polygon].sort((a, b) => b.y - a.y).slice(0, 2);
-        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = -90;
-      } else if (payload.shedDirection === 'right') {
-        let pts = [...payload.polygon].sort((a, b) => a.x - b.x).slice(0, 2);
-        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 0;
-      } else if (payload.shedDirection === 'left') {
-        let pts = [...payload.polygon].sort((a, b) => b.x - a.x).slice(0, 2);
-        arrowX = (pts[0].x + pts[1].x) / 2; arrowY = (pts[0].y + pts[1].y) / 2; rotation = 180;
-      }
-
-      shedArrow = {
-        x: arrowX,
-        y: arrowY,
-        rotation: rotation,
-        points: [0, 0, 0.4, 0]
-      };
-    }
+    // Calculate Geometry using Controller
+    const geometry = this.roofGeometryController.calculateGeometry(
+      payload.style,
+      payload.polygon,
+      offsetPoly,
+      overhangConverted,
+      payload.shedDirection
+    );
 
     // Create RoofBoundaryEntity
     const boundaryData: RoofBoundaryData = {
       roofId: payload.roofId,
       redLine: { points: offsetPoints, stroke: '#FF1744' },
       blueLine: { points: originalPoints, stroke: '#00BFFF' },
-      ridgeLine: ridgeLine ? { points: [ridgeLine.start.x, ridgeLine.start.y, ridgeLine.end.x, ridgeLine.end.y], stroke: '#00C853' } : null,
-      hipLines: hipLines.map(line => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })),
-      shedArrow: shedArrow
+      ridgeLine: geometry.ridgeLine ? { points: [geometry.ridgeLine.start.x, geometry.ridgeLine.start.y, geometry.ridgeLine.end.x, geometry.ridgeLine.end.y], stroke: '#00C853' } : null,
+      hipLines: geometry.hipLines.map(line => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })),
+      shedArrow: geometry.shedArrow
     };
 
     const boundaryEntity = new RoofBoundaryEntity(boundaryData);
@@ -3256,8 +3190,8 @@ export class FloorPlanViewer {
       overhang: payload.overhang,
       style: payload.style,
       shedDirection: payload.shedDirection,
-      ridgeLine: ridgeLine,
-      hipLines: hipLines
+      ridgeLine: geometry.ridgeLine,
+      hipLines: geometry.hipLines
     });
   };
 
