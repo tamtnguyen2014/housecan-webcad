@@ -230,6 +230,21 @@ const SidebarLeft = ({
             Point
           </Button>
         </div>
+        <div className='mt-1'>
+          <Button
+            size='sm'
+            variant={isRoofModeActive && roofDrawMode === DrawMode.CUT ? 'default' : 'outline'}
+            className={cn(
+              'w-full text-xs',
+              isRoofModeActive && roofDrawMode === DrawMode.CUT
+                ? 'bg-primary text-white'
+                : 'bg-white text-gray-700 hover:bg-gray-50'
+            )}
+            onClick={() => handleRoofModeChange(DrawMode.CUT)}
+          >
+            Roof cut
+          </Button>
+        </div>
         {/* Overhang Input - shows only after selecting roof style */}
         {hasSelectedRoofStyle && (
           <div className='mt-2 space-y-2'>

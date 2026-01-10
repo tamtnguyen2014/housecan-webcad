@@ -18,6 +18,7 @@ export enum DrawMode {
   NONE = 'none',
   DRAG = 'drag', // Kéo thả - vẽ rectangle
   POINT = 'point', // Chấm điểm - vẽ polygon
+  CUT = 'cut', // Cắt mái
 }
 
 export interface RoomDrawConfig {

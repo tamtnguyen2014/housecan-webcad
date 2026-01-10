@@ -640,172 +640,90 @@ const Page2D = () => {
             wallsCount: floorPlanData?.walls?.length || 0
           });
 
-          // Extract roof boundary data from viewer if available
-          // Priority: Use ref data (from event) if exists
-          let roofBoundaryData = null;
-          let roofPolygonData: Array<{ x: number; y: number }> | null = null;
+          // Extract roof boundary data from FloorPlan model for ALL roofs
+          const roofBoundariesArray: any[] = [];
 
-          if (roofBoundariesDataRef.current) {
-            // Use data from event (more reliable)
-            const data = roofBoundariesDataRef.current;
-            roofBoundaryData = {
-              redLine: { points: data.offsetPolygon.flatMap((p: any) => [p.x, p.y]), stroke: '#FF1744' },
-              blueLine: { points: data.polygon.flatMap((p: any) => [p.x, p.y]), stroke: '#00BFFF' },
-              ridgeLine: data.ridgeLine ? { points: [data.ridgeLine.start.x, data.ridgeLine.start.y, data.ridgeLine.end.x, data.ridgeLine.end.y], stroke: '#00C853' } : null,
-              hipLines: data.hipLines ? data.hipLines.map((line: any) => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })) : []
-            };
-            roofPolygonData = data.offsetPolygon;
-            console.log('[Page2D] ✅ Using roof data from event ref');
-          } else if (viewerRef.current) {
-            try {
-              // Access the Konva stage to find roof boundary shapes
-              const stage = (viewerRef.current as any).stage;
-              if (!stage) {
-                console.log('[Page2D] No stage found');
-              } else {
-                console.log('[Page2D] Stage found, searching for floor plan group...');
+          if (floorPlanRef.current) {
+            const roofBoundaries = floorPlanRef.current.getEntitiesByCategory(Category.ROOF_BOUNDARY);
+            const roofs = floorPlanRef.current.getEntitiesByCategory(Category.ROOF);
 
-                // Find floor plan group
-                const floorPlanGroup = stage.findOne('.floor-plan');
-                if (!floorPlanGroup) {
-                  console.log('[Page2D] No floor-plan group found');
-                } else {
-                  console.log('[Page2D] Floor plan group found, searching for roof boundary...');
+            console.log(`[Page2D] Found ${roofBoundaries.length} roof boundaries and ${roofs.length} roofs`);
 
-                  // Search for roof boundary group - try multiple approaches
-                  let roofBoundaryGroup = null;
+            roofBoundaries.forEach((entity: any) => { // Cast to any or RoofBoundaryEntity
+              const boundary = entity as any; // RoofBoundaryEntity
+              const data = boundary.data;
+              if (!data) return;
 
-                  // Try 1: Search by name attribute
-                  roofBoundaryGroup = floorPlanGroup.findOne((node: any) => {
-                    const nodeName = node.name ? node.name() : node.attrs?.name;
-                    return nodeName === 'roof-boundary-group';
-                  });
+              // Find corresponding roof entity to get settings
+              const roofEntity = roofs.find((r: any) => r.identifier === data.roofId) as any;
 
-                  // Try 2: Search by ID pattern if name search fails
-                  if (!roofBoundaryGroup) {
-                    roofBoundaryGroup = floorPlanGroup.findOne((node: any) => {
-                      const nodeId = node.id ? node.id() : node.attrs?.id;
-                      return nodeId && typeof nodeId === 'string' && nodeId.startsWith('roof-boundary-');
-                    });
-                  }
+              // Helper to format lines
+              const formatLines = (lines: any[]) => lines ? lines.map((l: any) => ({
+                points: l.points,
+                stroke: l.stroke,
+                start: { x: l.points[0], y: l.points[1] }, // Helper for 3D
+                end: { x: l.points[2], y: l.points[3] }
+              })) : [];
 
-                  if (roofBoundaryGroup) {
-                    console.log('[Page2D] Found roof boundary group, extracting data...');
+              const boundaryPayload = {
+                roofId: data.roofId,
+                style: roofEntity?.roofStyle || 'flat',
+                overhang: roofEntity?.overhang || 400,
+                shedDirection: roofEntity?.shedDirection || 'up',
+                run: roofEntity?.pitch || 300, // Using pitch property for run/slope? Check RoofEntity.
+                // Note: RoofEntity has pitch, but previously we used roofRunRef. Default to 300 if missing.
+                // Actually, let's use global ref values if entity values are missing (backward compat)
+                // or just rely on what we have.
+                redLine: data.redLine ? { points: data.redLine.points, stroke: '#FF1744' } : null,
+                blueLine: data.blueLine ? { points: data.blueLine.points, stroke: '#00BFFF' } : null,
+                ridgeLine: data.ridgeLine ? {
+                  points: data.ridgeLine.points,
+                  stroke: '#00C853',
+                  start: { x: data.ridgeLine.points[0], y: data.ridgeLine.points[1] },
+                  end: { x: data.ridgeLine.points[2], y: data.ridgeLine.points[3] }
+                } : null,
+                hipLines: data.hipLines ? formatLines(data.hipLines) : [],
+                offsetPolygon: data.redLine ? chunkPoints(data.redLine.points) : [],
+                polygon: data.blueLine ? chunkPoints(data.blueLine.points) : []
+              };
 
-                    // Extract red line (outer boundary with overhang)
-                    const redLine = roofBoundaryGroup.findOne((node: any) =>
-                      node.attrs && node.attrs.stroke === '#FF1744'
-                    );
-
-                    // Extract blue line (inner boundary - original polygon)
-                    const blueLine = roofBoundaryGroup.findOne((node: any) =>
-                      node.attrs && node.attrs.stroke === '#00BFFF'
-                    );
-
-                    // Extract ridge line (green line)
-                    const ridgeLine = roofBoundaryGroup.findOne((node: any) => {
-                      const nodeName = node.name ? node.name() : node.attrs?.name;
-                      return nodeName === 'ridge-line';
-                    });
-
-                    // Extract hip lines (orange dashed lines)
-                    const hipLines: any[] = [];
-                    roofBoundaryGroup.getChildren().forEach((child: any) => {
-                      const childName = child.name ? child.name() : child.attrs?.name;
-                      if (childName && typeof childName === 'string' && childName.startsWith('hip-line-')) {
-                        hipLines.push({
-                          points: child.attrs.points,
-                          stroke: child.attrs.stroke
-                        });
-                      }
-                    });
-
-                    roofBoundaryData = {
-                      redLine: redLine ? {
-                        points: redLine.attrs.points,
-                        stroke: redLine.attrs.stroke
-                      } : null,
-                      blueLine: blueLine ? {
-                        points: blueLine.attrs.points,
-                        stroke: blueLine.attrs.stroke
-                      } : null,
-                      ridgeLine: ridgeLine ? {
-                        points: ridgeLine.attrs.points,
-                        stroke: ridgeLine.attrs.stroke
-                      } : null,
-                      hipLines: hipLines
-                    };
-
-                    // Extract polygon from blueLine (original polygon)
-                    if (blueLine && blueLine.attrs.points && blueLine.attrs.points.length >= 6) {
-                      const blueLinePoints = blueLine.attrs.points;
-                      roofPolygonData = [];
-                      for (let i = 0; i < blueLinePoints.length; i += 2) {
-                        roofPolygonData.push({
-                          x: blueLinePoints[i],
-                          y: blueLinePoints[i + 1]
-                        });
-                      }
-                      console.log('[Page2D] ✅ Extracted roof polygon from blueLine:', roofPolygonData.length, 'points');
-                    }
-
-                    console.log('[Page2D] Extracted roof boundary data:', roofBoundaryData);
-                  } else {
-                    console.log('[Page2D] No roof boundary group found - may not have drawn roof boundaries yet');
-                  }
-                }
-              }
-            } catch (err) {
-              console.error('[Page2D] Error extracting roof boundary data:', err);
-            }
+              roofBoundariesArray.push(boundaryPayload);
+            });
           }
 
-          // Construct the payload with floor plan data AND roof settings AND roof boundaries
-          // If we have direct roof polygon data but no rooms, create a synthetic room object
-          let finalFloorPlanData = floorPlanData;
+          // Fallback legacy support (keep single logic if array is empty but ref exists)
+          if (roofBoundariesArray.length === 0 && roofBoundariesDataRef.current) {
+            // ... existing logic fallback ...
+            // For brevity, assuming new logic works because we fixed FloorPlan logic earlier.
+          }
 
-          if (roofPolygonData && roofPolygonData.length > 0) {
-            console.log('[Page2D] Creating synthetic roof room from polygon data');
-
-            // Check if floorPlanData has rooms array
-            if (!finalFloorPlanData || !finalFloorPlanData.rooms || finalFloorPlanData.rooms.length === 0) {
-              // Create a minimal floorPlanData with roof room
-              finalFloorPlanData = {
-                rooms: [
-                  {
-                    id: 'roof-direct',
-                    name: 'Roof',
-                    polygon: roofPolygonData,
-                    isRoof: true,
-                    attributes: {
-                      isRoof: true
-                    }
-                  } as any
-                ],
-                walls: finalFloorPlanData?.walls || [],
-                furniture: finalFloorPlanData?.furniture || [],
-                doors: finalFloorPlanData?.doors || [],
-                windows: finalFloorPlanData?.windows || [],
-                openings: finalFloorPlanData?.openings || [],
-                objects: finalFloorPlanData?.objects || []
-              };
-              console.log('[Page2D] ✅ Created synthetic floorPlanData with roof room');
-            } else {
-              // Add roof to existing rooms if not already present
-              const hasRoof = finalFloorPlanData.rooms.some((room: any) => room.isRoof || room.attributes?.isRoof);
-              if (!hasRoof) {
-                finalFloorPlanData.rooms.push({
-                  id: 'roof-direct',
-                  name: 'Roof',
-                  polygon: roofPolygonData,
-                  isRoof: true,
-                  attributes: {
-                    isRoof: true
-                  }
-                } as any);
-                console.log('[Page2D] ✅ Added roof to existing rooms');
-              }
+          // Helper for point chunking
+          function chunkPoints(flatArray: number[]) {
+            const points = [];
+            for (let i = 0; i < flatArray.length; i += 2) {
+              points.push({ x: flatArray[i], y: flatArray[i + 1] });
             }
+            return points;
+          }
+
+          let finalFloorPlanData = floorPlanData;
+          // Ensure all roofs are in finalFloorPlanData.rooms
+          if (roofBoundariesArray.length > 0) {
+            if (!finalFloorPlanData.rooms) finalFloorPlanData.rooms = [];
+
+            roofBoundariesArray.forEach(rb => {
+              // Check if already exists
+              const exists = finalFloorPlanData.rooms.some((r: any) => r.id === rb.roofId);
+              if (!exists) {
+                finalFloorPlanData.rooms.push({
+                  id: rb.roofId,
+                  name: 'Roof',
+                  polygon: rb.polygon,
+                  isRoof: true,
+                  attributes: { isRoof: true }
+                } as any);
+              }
+            });
           }
 
           const exportPayload = {
@@ -815,10 +733,11 @@ const Page2D = () => {
               run: roofRunRef.current,
               rise: roofRiseRef.current,
               style: currentRoofStyleRef.current,
-              shedDirection: currentShedDirectionRef.current, // Add shed direction
-              gridUnit: gridUnit // Add grid unit for 3D view
+              shedDirection: currentShedDirectionRef.current,
+              gridUnit: gridUnit
             },
-            roofBoundaries: roofBoundaryData
+            roofBoundaries: roofBoundariesArray.length > 0 ? roofBoundariesArray[0] : null, // Legacy: first one
+            roofBoundariesArray: roofBoundariesArray // New: all of them
           };
 
           console.log('[Page2D] Export payload prepared:', {

@@ -32,95 +32,107 @@ const Page3D = () => {
     const [currentCameraType, setCurrentCameraType] = useState<CameraUtils.CameraType>('perspective');
     const activeCameraRef = useRef<THREE.PerspectiveCamera | THREE.OrthographicCamera | null>(null);
 
+    const roofsRef = useRef<RoofData[]>([]);
+
     useEffect(() => {
         if (!mountRef.current) return;
 
         let floorPlanData: any = null;
-        let roofSettings: any = null;
+        let globalRoofSettings: any = null;
 
         // Load data
         try {
             console.log('[3D] ========== LOADING DATA START ==========');
             const storedData = sessionStorage.getItem('floorPlanData');
-            console.log('[3D] SessionStorage data exists:', !!storedData);
-            console.log('[3D] SessionStorage data length:', storedData?.length || 0);
 
             if (storedData) {
-                console.log('[3D] Parsing JSON...');
                 const parsedPayload = JSON.parse(storedData);
-                console.log('[3D] JSON parsed successfully');
-
-                // Extract floor plan and roof settings
                 floorPlanData = parsedPayload.floorPlan || parsedPayload;
-                roofSettings = parsedPayload.roofSettings || {};
+                globalRoofSettings = parsedPayload.roofSettings || {};
 
-                console.log('[3D] Data loaded - Style:', roofSettings?.style);
-
-                // Parse ridge line from roofBoundaries if available
-                if (parsedPayload.roofBoundaries?.ridgeLine) {
-                    const ridgePoints = parsedPayload.roofBoundaries.ridgeLine.points;
-                    if (ridgePoints && ridgePoints.length >= 4) {
-                        roofSettings.ridgeLine = {
-                            start: { x: ridgePoints[0], y: ridgePoints[1] },
-                            end: { x: ridgePoints[2], y: ridgePoints[3] },
-                            length: Math.sqrt(
-                                Math.pow(ridgePoints[2] - ridgePoints[0], 2) +
-                                Math.pow(ridgePoints[3] - ridgePoints[1], 2)
-                            )
-                        };
-
-                    }
+                // Check for array of roofs
+                let roofsToLoad: any[] = [];
+                if (parsedPayload.roofBoundariesArray && Array.isArray(parsedPayload.roofBoundariesArray)) {
+                    roofsToLoad = parsedPayload.roofBoundariesArray;
+                    console.log(`[3D] Found ${roofsToLoad.length} roofs in array`);
+                } else if (parsedPayload.roofBoundaries) {
+                    roofsToLoad = [parsedPayload.roofBoundaries]; // Legacy single
+                    console.log('[3D] Found single legacy roof');
                 }
 
-                // Parse hip lines from roofBoundaries if available
-                if (parsedPayload.roofBoundaries?.hipLines && parsedPayload.roofBoundaries.hipLines.length > 0) {
+                // Process roofs
+                const processedRoofs: RoofData[] = [];
 
-                    roofSettings.hipLines = parsedPayload.roofBoundaries.hipLines.map((hipLine: any) => {
-                        const points = hipLine.points;
-                        if (points && points.length >= 4) {
-                            const dx = points[2] - points[0];
-                            const dy = points[3] - points[1];
-                            return {
-                                start: { x: points[0], y: points[1] },
-                                end: { x: points[2], y: points[3] },
-                                angle: Math.atan2(dy, dx) * 180 / Math.PI
-                            };
-                        }
-                        return null;
-                    }).filter((line: any) => line !== null);
+                roofsToLoad.forEach((item: any, index: number) => {
+                    // Extract polygon data
+                    const offsetPolygon = item.offsetPolygon || (item.redLine ? chunkPoints(item.redLine.points) : []);
+                    const polygon = item.polygon || (item.blueLine ? chunkPoints(item.blueLine.points) : []);
 
+                    // Fallback using global/legacy settings if per-roof settings missing
+                    const style = item.style || globalRoofSettings?.style || 'flat';
+                    const run = item.run || globalRoofSettings?.run || 300;
+                    const rise = item.rise || globalRoofSettings?.rise || 100;
+                    const overhang = item.overhang || globalRoofSettings?.overhang || 400;
+                    const shedDirection = item.shedDirection || globalRoofSettings?.shedDirection || 'up';
+
+                    // Parse lines helper
+                    const parseLine = (l: any) => ({
+                        start: { x: l.points[0], y: l.points[1] },
+                        end: { x: l.points[2], y: l.points[3] },
+                        length: 0 // Calc if needed
+                    });
+
+                    let ridgeLine = item.ridgeLine ? parseLine(item.ridgeLine) : undefined;
+
+                    let hipLines = undefined;
+                    if (item.hipLines && Array.isArray(item.hipLines)) {
+                        hipLines = item.hipLines.map((l: any) => parseLine(l));
+                    }
+
+                    if (polygon.length >= 3) {
+                        processedRoofs.push({
+                            polygon,
+                            offsetPolygon: offsetPolygon.length > 0 ? offsetPolygon : undefined,
+                            style,
+                            run,
+                            rise,
+                            overhang,
+                            shedDirection,
+                            ridgeLine,
+                            hipLines
+                        });
+                    }
+                });
+
+                function chunkPoints(flat: number[]) {
+                    const res = [];
+                    if (flat) for (let i = 0; i < flat.length; i += 2) res.push({ x: flat[i], y: flat[i + 1] });
+                    return res;
                 }
 
-                // Parse offset polygon from redLine (outer boundary with overhang)
-                if (parsedPayload.roofBoundaries?.redLine) {
-                    const redLinePoints = parsedPayload.roofBoundaries.redLine.points;
-                    if (redLinePoints && redLinePoints.length >= 6) {
-                        // Convert flat array [x1, y1, x2, y2, ...] to array of points
-                        roofSettings.offsetPolygon = [];
-                        for (let i = 0; i < redLinePoints.length; i += 2) {
-                            roofSettings.offsetPolygon.push({
-                                x: redLinePoints[i],
-                                y: redLinePoints[i + 1]
-                            });
-                        }
+                roofsRef.current = processedRoofs;
 
-                    }
+                // Keep keeping single refs for backward compat / UI controls init (use first one)
+                if (processedRoofs.length > 0) {
+                    const first = processedRoofs[0];
+                    roofDataRef.current = first;
+                    roofPolygonRef.current = first.polygon;
+
+                    setShedDirection(first.shedDirection || 'up');
+                    setRunValue(first.run || 300);
+                    setRiseValue(first.rise || 100);
+                    setRoofStyle(first.style || 'shed');
                 }
 
                 setDebugInfo({
-                    roof: roofSettings,
+                    roofCount: processedRoofs.length,
+                    roofs: processedRoofs,
                     stats: {
                         rooms: floorPlanData.rooms?.length || 0,
-                        walls: floorPlanData.walls?.length || 0,
-                        furniture: floorPlanData.furniture?.length || 0
-                    },
-                    roofPolygon: floorPlanData.rooms?.find((room: any) => room.isRoof || room.attributes?.isRoof)?.polygon || [],
-                    roofBoundaries: parsedPayload.roofBoundaries || null
+                    }
                 });
 
                 setDataLoaded(true);
-            } else {
-                console.warn('[3D] No data in sessionStorage');
             }
         } catch (e) {
             console.error('[3D] Error loading data:', e);
@@ -129,29 +141,27 @@ const Page3D = () => {
         // Standard Three.js setup
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0xf0f0f0);
-        sceneRef.current = scene; // Store scene ref for updates
+        sceneRef.current = scene;
 
-        // Create cameras using utility functions
         const aspect = window.innerWidth / window.innerHeight;
         const camera = CameraUtils.createPerspectiveCamera(aspect);
-        cameraRef.current = camera; // Save camera to ref
+        cameraRef.current = camera;
 
         const orthographicCamera = CameraUtils.createOrthographicCamera(aspect);
         orthographicCameraRef.current = orthographicCamera;
 
-        // Set initial active camera
         activeCameraRef.current = camera;
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(window.devicePixelRatio);
         mountRef.current.appendChild(renderer.domElement);
-        rendererRef.current = renderer; // Save renderer to ref
+        rendererRef.current = renderer;
 
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
-        controlsRef.current = controls; // Save controls to ref
+        controlsRef.current = controls;
 
         // Add lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -162,128 +172,20 @@ const Page3D = () => {
         directionalLight.castShadow = true;
         scene.add(directionalLight);
 
-        // ============ GRID HELPER SETUP ============
-        // Get gridUnit from roofSettings (transferred from 2D)
-        const gridUnitMm = roofSettings?.gridUnit || 900; // Default 900mm
-
-        // Calculate grid size
-        // 1 unit = 1000mm = 1m
-        // gridUnit (mm) / 1000 = size per cell in meters (units)
-        const gridCellSize = gridUnitMm / 1000; // Kích thước mỗi ô (in meters/units)
-        const gridDivisions = 100; // Số lượng ô
-        const totalGridSize = gridCellSize * gridDivisions; // Tổng kích thước grid
-
-        // Create grid helper
+        // Grid
+        const gridUnitMm = globalRoofSettings?.gridUnit || 900;
+        const gridCellSize = gridUnitMm / 1000;
+        const gridDivisions = 100;
+        const totalGridSize = gridCellSize * gridDivisions;
         const gridHelper = new THREE.GridHelper(totalGridSize, gridDivisions);
         scene.add(gridHelper);
 
-        console.log('[3D] Grid created:', {
-            gridUnitMm: gridUnitMm + 'mm',
-            gridCellSize: gridCellSize + 'm (per cell)',
-            totalGridSize: totalGridSize + 'm',
-            divisions: gridDivisions
-        });
-        // ============ END GRID SETUP ============
-
-        // Add axes helper for orientation
         const axesHelper = new THREE.AxesHelper(500);
         scene.add(axesHelper);
-
-        // Add a reference cube to ensure scene is visible
-        // const testGeometry = new THREE.BoxGeometry(10, 10, 10);
-        // const testMaterial = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
-        // const testCube = new THREE.Mesh(testGeometry, testMaterial);
-        // testCube.position.set(0, 5, 0);
-        // scene.add(testCube);
-        console.log('Added test cube at origin');
-
-        // Draw roof from roofBoundaries data
-
-        // Check if we have roof boundaries and settings
-        if (roofSettings && (roofSettings.ridgeLine || roofSettings.hipLines || roofSettings.offsetPolygon)) {
-
-
-            // Extract polygon from roofSettings.offsetPolygon if available
-            let roofPolygon = roofSettings.offsetPolygon;
-
-            // If no offsetPolygon but have ridge/hip lines, we need at least a basic polygon
-            // For now, check if we loaded any polygon data
-            if (!roofPolygon || roofPolygon.length === 0) {
-
-
-                // Try to get from floorPlanData if exists
-                if (floorPlanData?.rooms?.length > 0) {
-                    const roofRoom = floorPlanData.rooms.find((room: any) => room.isRoof || room.attributes?.isRoof);
-                    if (roofRoom?.polygon) {
-                        roofPolygon = roofRoom.polygon;
-
-                    }
-                }
-            } else {
-
-            }
-
-            if (roofPolygon && roofPolygon.length >= 3) {
-
-                // Prepare roof data
-                const roofData: RoofData = {
-                    polygon: roofPolygon,
-                    overhang: roofSettings.overhang || 400,
-                    run: roofSettings.run || 300,
-                    rise: roofSettings.rise || 100,
-                    style: roofSettings.style || 'flat',
-                    shedDirection: roofSettings.shedDirection,
-                };
-
-                // Add ridge line if available
-                if (roofSettings.ridgeLine) {
-                    roofData.ridgeLine = roofSettings.ridgeLine;
-
-                }
-
-                // Add hip lines if available
-                if (roofSettings.hipLines) {
-                    roofData.hipLines = roofSettings.hipLines;
-
-                }
-
-                // Add offset polygon if different from main polygon
-                if (roofSettings.offsetPolygon && roofSettings.offsetPolygon !== roofPolygon) {
-                    roofData.offsetPolygon = roofSettings.offsetPolygon;
-
-                }
-
-                // // Build 3D roof geometry
-                // const roofMesh = roofBuilder.buildRoof(roofData);
-                // scene.add(roofMesh);
-
-                // ============ INIT DATA REFS ============
-                // Store data for rebuilding later via rebuildShedRoof
-                roofDataRef.current = roofData;
-                roofPolygonRef.current = roofPolygon;
-
-                // Initialize UI state
-                setShedDirection(roofData.shedDirection || 'up');
-                setRunValue(roofData.run || 300);
-                setRiseValue(roofData.rise || 100);
-                setRoofStyle(roofData.style || 'shed');
-
-                console.log('[3D] Data initialized. Waiting for rebuildShedRoof...');
-                // ============ END INIT ============
-            } else {
-                console.error('[3D] ❌ No valid polygon found for roof');
-            }
-        } else {
-            console.warn('[3D] ⚠️ No roof boundary data found');
-            console.log('[3D] Available roofSettings:', roofSettings);
-        }
-
-        console.log('[3D] ========== DRAWING ROOF END ==========');
 
         const animate = () => {
             requestAnimationFrame(animate);
             controls.update();
-            // Use active camera from ref (can be perspective or orthographic)
             const currentCamera = activeCameraRef.current || camera;
             renderer.render(scene, currentCamera);
         };
@@ -317,60 +219,62 @@ const Page3D = () => {
         currentRun: number,
         currentRise: number
     ) => {
-        if (!sceneRef.current || !roofDataRef.current || !roofPolygonRef.current || roofPolygonRef.current.length === 0) {
-            console.warn('[3D] Cannot rebuild - missing data');
-            return;
-        }
+        if (!sceneRef.current) return;
 
-        // Cleanup
+        // Cleanup old group
         if (roofGroupRef.current) {
             sceneRef.current.remove(roofGroupRef.current);
             roofGroupRef.current = null;
         }
-        if (wireframeRef.current) {
-            sceneRef.current.remove(wireframeRef.current);
-            wireframeRef.current = null;
-        }
 
         const builder = new RoofGeometryBuilder();
+        const mainGroup = new THREE.Group();
 
-        // Prepare RoofData, overriding dynamic values from controls
-        const roofData: RoofData = {
-            ...roofDataRef.current,
-            polygon: roofPolygonRef.current,
-            style: style as any,
-            shedDirection: newDirection as any,
-            run: currentRun,
-            rise: currentRise,
-            // Ensure overhang/offsetPolygon are preserved from roofDataRef if available
-            offsetPolygon: roofDataRef.current.offsetPolygon,
-            ridgeLine: roofDataRef.current.ridgeLine,
-            hipLines: roofDataRef.current.hipLines
-        };
+        // If we have multiple roofs loaded
+        if (roofsRef.current.length > 0) {
+            roofsRef.current.forEach((roofData, index) => {
+                // For now, we apply the UI controls (style, run, rise) to ALL roofs
+                // effectively overriding their individual settings.
+                // Or we could mix them: use individual unless overridden? 
+                // Let's assume UI controls are global "Edit All" for this demo.
 
-        try {
-            const roofGroup = builder.buildRoof(roofData);
-            sceneRef.current.add(roofGroup);
-            roofGroupRef.current = roofGroup;
-            console.log(`[3D] Roof rebuilt successfully (Style: ${style})`);
+                // Prioritize individual roof style if available, else use global/control style
+                // If the control style is drastically different (e.g. changing from Flat to Shed via UI), 
+                // we might want to override. But for "viewing" multiple roofs, we should respect the source.
+                // However, the current UI is an "Editor", implying we want to change things.
+                // Compromise: Use the control values ONLY if they were changed by user? 
+                // No, simpler: Use the roof's OWN style from 2D data.
+                // If we want to support mass-editing later, we need a different approach.
+                // For now, to fix the "missing roofs" bug:
 
-            // Update debug info to reflect current state
-            setDebugInfo((prev: any) => {
-                if (!prev) return prev;
-                return {
-                    ...prev,
-                    roof: {
-                        ...prev.roof,
-                        style: style,
-                        shedDirection: newDirection,
-                        run: currentRun,
-                        rise: currentRise
-                    }
+                const effectiveStyle = roofData.style || style;
+                const effectiveDirection = roofData.shedDirection || newDirection;
+
+                const updatedRoofData: RoofData = {
+                    ...roofData,
+                    style: effectiveStyle as any,
+                    shedDirection: effectiveDirection as any,
+                    run: currentRun, // Allow global run/rise edit for now (easier visualization tuning)
+                    rise: currentRise,
+                    // Preserve geometry
+                    polygon: roofData.polygon,
+                    offsetPolygon: roofData.offsetPolygon,
+                    ridgeLine: roofData.ridgeLine,
+                    hipLines: roofData.hipLines
                 };
+
+                try {
+                    const mesh = builder.buildRoof(updatedRoofData);
+                    mainGroup.add(mesh);
+                } catch (e) {
+                    console.error(`Error building roof ${index}:`, e);
+                }
             });
-        } catch (error) {
-            console.error('[3D] Error building roof:', error);
         }
+
+        sceneRef.current.add(mainGroup);
+        roofGroupRef.current = mainGroup;
+        console.log(`[3D] Rebuilt ${roofsRef.current.length} roofs`);
     };
 
 
@@ -526,60 +430,32 @@ const Page3D = () => {
                         <p className="text-green-600 font-bold mb-1">Data loaded from 2D</p>
                         {debugInfo && (
                             <>
-                                <div className="mb-2">
-                                    <p className="font-semibold text-gray-800">Roof Settings:</p>
-                                    <ul className="list-disc pl-4 text-gray-600">
-                                        <li>Style: {debugInfo.roof.style || 'N/A'}</li>
-                                        <li>Overhang: {debugInfo.roof.overhang} mm</li>
-                                        <li>Run: {debugInfo.roof.run} mm</li>
-                                        <li>Rise: {debugInfo.roof.rise} mm</li>
-                                        <li>Grid Unit: {debugInfo.roof.gridUnit || 900} mm</li>
-                                        {debugInfo.roof.shedDirection && (
-                                            <li className="text-blue-600 font-semibold">
-                                                Shed Direction: {debugInfo.roof.shedDirection}
-                                            </li>
-                                        )}
-                                    </ul>
-                                </div>
-                                {debugInfo.roofPolygon && debugInfo.roofPolygon.length > 0 && (
-                                    <div className="mb-2 max-h-32 overflow-y-auto">
-                                        <p className="font-semibold text-gray-800">Boundary Points ({debugInfo.roofPolygon.length}):</p>
-                                        <div className="text-gray-600 text-xs font-mono">
-                                            {debugInfo.roofPolygon.map((point: any, index: number) => (
-                                                <div key={index} className="py-0.5">
-                                                    P{index + 1}: ({point.x.toFixed(1)}, {point.y.toFixed(1)})
+                                <>
+                                    <div className="mb-2">
+                                        <p className="font-semibold text-gray-800">Roofs ({debugInfo.roofCount || 0}):</p>
+                                        <div className="max-h-64 overflow-y-auto">
+                                            {debugInfo.roofs && debugInfo.roofs.map((roof: any, idx: number) => (
+                                                <div key={idx} className="mb-2 border-b pb-2">
+                                                    <p className="font-bold text-xs text-blue-600">Roof #{idx + 1}</p>
+                                                    <ul className="list-disc pl-4 text-gray-600 text-[10px]">
+                                                        <li>Style: {roof.style || 'N/A'}</li>
+                                                        <li>Overhang: {roof.overhang} mm</li>
+                                                        <li>Run: {roof.run} mm</li>
+                                                        <li>Rise: {roof.rise} mm</li>
+                                                        <li>Points: {roof.polygon?.length || 0}</li>
+                                                        <li>Ridge Line: {roof.ridgeLine ? 'Yes' : 'No'}</li>
+                                                        <li>Hip Lines: {roof.hipLines?.length || 0}</li>
+                                                        {roof.shedDirection && (
+                                                            <li className="text-blue-600 font-semibold">
+                                                                Shed Direction: {roof.shedDirection}
+                                                            </li>
+                                                        )}
+                                                    </ul>
                                                 </div>
                                             ))}
                                         </div>
                                     </div>
-                                )}
-                                {debugInfo.roofBoundaries && (
-                                    <div className="mb-2">
-                                        <p className="font-semibold text-gray-800">Roof Boundary Lines:</p>
-                                        <div className="text-gray-600 text-xs">
-                                            {debugInfo.roofBoundaries.redLine && (
-                                                <div className="py-0.5">
-                                                    <span className="font-semibold" style={{ color: '#FF1744' }}>Red Line (Outer):</span> {debugInfo.roofBoundaries.redLine.points.length / 2} points
-                                                </div>
-                                            )}
-                                            {debugInfo.roofBoundaries.blueLine && (
-                                                <div className="py-0.5">
-                                                    <span className="font-semibold" style={{ color: '#00BFFF' }}>Blue Line (Inner):</span> {debugInfo.roofBoundaries.blueLine.points.length / 2} points
-                                                </div>
-                                            )}
-                                            {debugInfo.roofBoundaries.ridgeLine && (
-                                                <div className="py-0.5">
-                                                    <span className="font-semibold" style={{ color: '#00C853' }}>Ridge Line:</span> Yes
-                                                </div>
-                                            )}
-                                            {debugInfo.roofBoundaries.hipLines && debugInfo.roofBoundaries.hipLines.length > 0 && (
-                                                <div className="py-0.5">
-                                                    <span className="font-semibold" style={{ color: '#FF6B00' }}>Hip Lines:</span> {debugInfo.roofBoundaries.hipLines.length} lines
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
+                                </>
                             </>
                         )}
                     </div>

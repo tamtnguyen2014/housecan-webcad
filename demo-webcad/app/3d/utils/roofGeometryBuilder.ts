@@ -289,125 +289,155 @@ export class RoofGeometryBuilder {
 
     private buildirimoyaRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
-        const polygon = data.polygon;
-        // Units in page.tsx were mm / 1000 => meters. 
+        const polygon = data.polygon; // Blue (Inner) - for walls
+        const roofPolygon = data.offsetPolygon || data.polygon; // Red (Outer) - for roof surface
+
         const runHeight = data.run / 1000;
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
-        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
+        const overhangInMeters = data.overhang / 1000;
 
-        // Create inner polygon for walls (subtract overhang)
+        // 1. Base Walls (Standard)
         const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
+        const wallMesh = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
+        group.add(wallMesh);
 
-        // Bounding Box - use inner wall polygon for proper measurements
-        let minX = Infinity, maxX = -Infinity;
-        let minY = Infinity, maxY = -Infinity;
-        innerWallPolygon.forEach(p => {
-            minX = Math.min(minX, p.x);
-            maxX = Math.max(maxX, p.x);
-            minY = Math.min(minY, p.y);
-            maxY = Math.max(maxY, p.y);
-        });
-        const width = maxX - minX;
-        const depth = maxY - minY;
-
-        const getSlopeHeight = (x: number, y: number) => {
-            let heightRatio = 0;
-            switch (data.shedDirection || 'up') {
-                case 'up': heightRatio = (y - minY) / depth; break;
-                case 'down': heightRatio = (maxY - y) / depth; break;
-                case 'right': heightRatio = (x - minX) / width; break;
-                case 'left': heightRatio = (maxX - x) / width; break;
-            }
-            return heightRatio * runHeight;
-        };
-
-        // Use inner wall polygon for wall construction
-        const polyAreaShed = this.getPolygonArea(innerWallPolygon);
-        const pOff1Shed = this.getOffsetPolygon(innerWallPolygon, thickness);
-        const pOff2Shed = this.getOffsetPolygon(innerWallPolygon, -thickness);
-        const innerPolyShed = this.getPolygonArea(pOff1Shed) < polyAreaShed ? pOff1Shed : pOff2Shed;
-
-        const shedWallPos: number[] = [];
-        const pushShedQuad = (v1: any, v2: any, v3: any, v4: any) => {
-            shedWallPos.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
-            shedWallPos.push(v1.x, v1.y, v1.z, v3.x, v3.y, v3.z, v4.x, v4.y, v4.z);
-        };
-
-        for (let i = 0; i < innerWallPolygon.length; i++) {
-            const curr = innerWallPolygon[i];
-            const next = innerWallPolygon[(i + 1) % innerWallPolygon.length];
-            const currIn = innerPolyShed[i];
-            const nextIn = innerPolyShed[(i + 1) % innerPolyShed.length];
-
-            const h_out_c = getSlopeHeight(curr.x, curr.y) + riseHeight;
-            const h_out_n = getSlopeHeight(next.x, next.y) + riseHeight;
-            const h_in_c = getSlopeHeight(currIn.x, currIn.y) + riseHeight;
-            const h_in_n = getSlopeHeight(nextIn.x, nextIn.y) + riseHeight;
-
-            const v_out_c_bot = { x: curr.x, y: 0, z: -curr.y };
-            const v_out_n_bot = { x: next.x, y: 0, z: -next.y };
-            const v_out_c_top = { x: curr.x, y: h_out_c, z: -curr.y };
-            const v_out_n_top = { x: next.x, y: h_out_n, z: -next.y };
-
-            const v_in_c_bot = { x: currIn.x, y: 0, z: -currIn.y };
-            const v_in_n_bot = { x: nextIn.x, y: 0, z: -nextIn.y };
-            const v_in_c_top = { x: currIn.x, y: h_in_c, z: -currIn.y };
-            const v_in_n_top = { x: nextIn.x, y: h_in_n, z: -nextIn.y };
-
-            // Outer Face
-            pushShedQuad(v_out_c_bot, v_out_n_bot, v_out_n_top, v_out_c_top);
-            // Inner Face
-            pushShedQuad(v_in_n_bot, v_in_c_bot, v_in_c_top, v_in_n_top);
-            // Bottom Rim
-            pushShedQuad(v_out_n_bot, v_out_c_bot, v_in_c_bot, v_in_n_bot);
+        // 2. Irimoya Construction
+        const ridgeLine = data.ridgeLine;
+        if (!ridgeLine) {
+            console.warn('[Irimoya] No ridge line found, falling back to flat');
+            return this.buildFlatRoof(data);
         }
 
-        const shedWallGeom = new THREE.BufferGeometry();
-        shedWallGeom.setAttribute('position', new THREE.Float32BufferAttribute(shedWallPos, 3));
-        shedWallGeom.computeVertexNormals();
-        const shedWallMesh = new THREE.Mesh(shedWallGeom, this.materials.base);
-        group.add(shedWallMesh);
+        // Determine Orientation and Dimensions
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        roofPolygon.forEach(p => {
+            minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        });
+        const width = maxX - minX;
+        const length = maxY - minY;
+        const isHorizontalRidge = Math.abs(ridgeLine.start.y - ridgeLine.end.y) < 0.1;
+        const roofWidth = isHorizontalRidge ? length : width; // Dimension perpendicular to ridge
+        const roofHalfWidth = roofWidth / 2;
 
-        // Top Slab
-        const pa = { x: minX, y: minY, h: getSlopeHeight(minX, minY) + riseHeight };
-        const pb = { x: maxX, y: minY, h: getSlopeHeight(maxX, minY) + riseHeight };
-        const pc = { x: minX, y: maxY, h: getSlopeHeight(minX, maxY) + riseHeight };
-        const va = new THREE.Vector3(pb.x - pa.x, pb.h - pa.h, -(pb.y - pa.y));
-        const vb = new THREE.Vector3(pc.x - pa.x, pc.h - pa.h, -(pc.y - pa.y));
-        const normal = new THREE.Vector3().crossVectors(va, vb).normalize();
-        if (normal.y < 0) normal.negate();
+        // Inset configuration (Procedural based on Height/Slope)
+        // We define the "Skirt Height" as a ratio of the total roof rise.
+        const skirtRatio = 0.5; // Standard Irimoya proportion
+        const inset = roofHalfWidth * skirtRatio;
 
-        const bottomVs: THREE.Vector3[] = [];
-        const topVs: THREE.Vector3[] = [];
-        // Use original polygon for roof top surface (with overhang)
-        polygon.forEach(p => {
-            const h = getSlopeHeight(p.x, p.y) + riseHeight;
-            const vBottom = new THREE.Vector3(p.x, h, -p.y);
-            const vTop = vBottom.clone().add(normal.clone().multiplyScalar(thickness));
-            bottomVs.push(vBottom);
-            topVs.push(vTop);
+        // Clone and Inset Ridge Points
+        const rStart = { ...ridgeLine.start };
+        const rEnd = { ...ridgeLine.end };
+
+        if (isHorizontalRidge) {
+            if (rStart.x < rEnd.x) { rStart.x += inset; rEnd.x -= inset; }
+            else { rStart.x -= inset; rEnd.x += inset; }
+        } else {
+            if (rStart.y < rEnd.y) { rStart.y += inset; rEnd.y -= inset; }
+            else { rStart.y -= inset; rEnd.y += inset; }
+        }
+
+        const ridgeZ = riseHeight + runHeight;
+        // Re-calculate skirt top height explicitly from inset (back-verification)
+        const skirtTopZ = riseHeight + runHeight * (inset / roofHalfWidth);
+
+        // Calculate Half-Width at Gable Base Line (Horizontal width of the gable triangle base)
+        const drop = (riseHeight + runHeight) - skirtTopZ;
+        const slope = runHeight / roofHalfWidth;
+        const halfWidthAtGable = drop / slope;
+
+        // Vector calculations for Gable Base
+        const rStart3D = new THREE.Vector3(rStart.x, ridgeZ, -rStart.y);
+        const rEnd3D = new THREE.Vector3(rEnd.x, ridgeZ, -rEnd.y);
+
+        const dir = new THREE.Vector2(rEnd.x - rStart.x, rEnd.y - rStart.y).normalize();
+        const perp = new THREE.Vector2(-dir.y, dir.x); // Perpendicular to ridge
+
+        // The 4 Corners of the Gable Base (Inner Rectangle at Skirt Top)
+        const gStartLeft = new THREE.Vector3(rStart.x + perp.x * halfWidthAtGable, skirtTopZ, -(rStart.y + perp.y * halfWidthAtGable));
+        const gStartRight = new THREE.Vector3(rStart.x - perp.x * halfWidthAtGable, skirtTopZ, -(rStart.y - perp.y * halfWidthAtGable));
+        const gEndRight = new THREE.Vector3(rEnd.x - perp.x * halfWidthAtGable, skirtTopZ, -(rEnd.y - perp.y * halfWidthAtGable));
+        const gEndLeft = new THREE.Vector3(rEnd.x + perp.x * halfWidthAtGable, skirtTopZ, -(rEnd.y + perp.y * halfWidthAtGable));
+
+        // Gable Faces (Vertical Triangles)
+        const gableMat = this.materials.base;
+        // Face 1: Start
+        {
+            const geom = new THREE.BufferGeometry().setFromPoints([rStart3D, gStartLeft, gStartRight, rStart3D]);
+            geom.computeVertexNormals();
+            group.add(new THREE.Mesh(geom, gableMat));
+        }
+        // Face 2: End
+        {
+            const geom = new THREE.BufferGeometry().setFromPoints([rEnd3D, gEndRight, gEndLeft, rEnd3D]);
+            geom.computeVertexNormals();
+            group.add(new THREE.Mesh(geom, gableMat));
+        }
+
+        // --- MAP ROOF CORNERS TO GABLE CORNERS ---
+        const gableBaseCorners = [gStartLeft, gStartRight, gEndRight, gEndLeft];
+
+        // Find closest roof polygon point for each gable point (ignoring Z)
+        const roofCornersMapped = gableBaseCorners.map(gp => {
+            let closePt = null;
+            let minD = Infinity;
+            roofPolygon.forEach(p => {
+                const corner3D = new THREE.Vector3(p.x, riseHeight, -p.y);
+                const d = Math.pow(gp.x - corner3D.x, 2) + Math.pow(gp.z - corner3D.z, 2);
+                if (d < minD) { minD = d; closePt = corner3D; }
+            });
+            return closePt!;
         });
 
-        const slabGeometry = this.createSlabGeometry(bottomVs, topVs, polygon);
-        const slabMesh = new THREE.Mesh(slabGeometry, this.materials.top);
-        group.add(slabMesh);
+        const [cStartLeft, cStartRight, cEndRight, cEndLeft] = roofCornersMapped;
+
+        // Construct Faces (Split to respect Hip and Ridge structure)
+
+        // 1. Skirt Start (Trapezoid: cStartLeft, cStartRight, gStartRight, gStartLeft)
+        // This is the "End" Skirt.
+        this.createPanel([cStartLeft, cStartRight, gStartRight, gStartLeft], group, thickness);
+
+        // 2. Skirt End (Trapezoid: cEndRight, cEndLeft, gEndLeft, gEndRight)
+        this.createPanel([cEndRight, cEndLeft, gEndLeft, gEndRight], group, thickness);
+
+        // 3. Side Right (Split into Lower and Upper)
+        // Lower Side (Skirt Level): cEndRight -> cStartRight -> gStartRight -> gEndRight
+        this.createPanel([cEndRight, cStartRight, gStartRight, gEndRight], group, thickness);
+
+        // Upper Side (Gable Level): gEndRight -> gStartRight -> rStart3D -> rEnd3D
+        this.createPanel([gEndRight, gStartRight, rStart3D, rEnd3D], group, thickness);
+
+        // 4. Side Left (Split into Lower and Upper)
+        // Lower Side: cStartLeft -> cEndLeft -> gEndLeft -> gStartLeft
+        this.createPanel([cStartLeft, cEndLeft, gEndLeft, gStartLeft], group, thickness);
+
+        // Upper Side: gStartLeft -> gEndLeft -> rEnd3D -> rStart3D
+        this.createPanel([gStartLeft, gEndLeft, rEnd3D, rStart3D], group, thickness);
+
+        // Add Ridge Line Visual
+        const rGeom = new THREE.BufferGeometry().setFromPoints([rStart3D, rEnd3D]);
+        const rLine = new THREE.Line(rGeom, this.materials.ridgeLine);
+        rLine.position.y += 0.05;
+        group.add(rLine);
 
         return group;
     }
 
     private buildHipRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
-        const polygon = data.polygon;
+        // Use offsetPolygon (Red/Outer) for roof surface geometry if available
+        const roofPolygon = data.offsetPolygon && data.offsetPolygon.length > 0 ? data.offsetPolygon : data.polygon;
+        // Use original polygon (Blue/Inner) for walls
+        const wallPolygon = data.polygon;
+
         const runHeight = data.run / 1000;
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
         const EPSILON = 0.01;
-        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
 
-        // Base Walls - use inner polygon (subtract overhang)
-        const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
-        const wallMesh = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
+        // Base Walls - simply use the wallPolygon (inner)
+        const wallMesh = this.buildBaseWalls(wallPolygon, riseHeight, thickness);
         group.add(wallMesh);
 
         // Skeleton / Topology Calculation
@@ -423,7 +453,7 @@ export class RoofGeometryBuilder {
         const processedInternal: Point3D[] = [];
         rawPoints.forEach(p => {
             const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
-            const onBoundary = this.getDistToContour(p, polygon) < EPSILON;
+            const onBoundary = this.getDistToContour(p, roofPolygon) < EPSILON;
             if (!exists && !onBoundary) {
                 processedInternal.push({ x: p.x, y: p.y, z: 0 });
             }
@@ -431,27 +461,28 @@ export class RoofGeometryBuilder {
 
         let maxDist = 0;
         processedInternal.forEach(p => {
-            const d = this.getDistToContour(p, polygon);
+            const d = this.getDistToContour(p, roofPolygon);
             if (d > maxDist) maxDist = d;
         });
 
         processedInternal.forEach(p => {
-            const d = this.getDistToContour(p, polygon);
+            const d = this.getDistToContour(p, roofPolygon);
             const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
             p.z = riseHeight + ratio * runHeight;
         });
 
         // Corner Mapping
-        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(polygon.length).fill(null);
+        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(roofPolygon.length).fill(null);
         const getZ = (p: Point2D) => {
-            const d = this.getDistToContour(p, polygon);
+            const d = this.getDistToContour(p, roofPolygon);
             const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
             return riseHeight + ratio * runHeight;
         };
 
         hipLines.forEach(l => {
-            for (let i = 0; i < polygon.length; i++) {
-                const cp = polygon[i];
+            for (let i = 0; i < roofPolygon.length; i++) {
+                const cp = roofPolygon[i];
+                // Check distance to start of hip line
                 const d = Math.sqrt((cp.x - l.start.x) ** 2 + (cp.y - l.start.y) ** 2);
                 if (d < EPSILON) {
                     const z = getZ(l.end);
@@ -461,12 +492,13 @@ export class RoofGeometryBuilder {
             }
         });
 
+
         // Panel Generation
-        for (let i = 0; i < polygon.length; i++) {
-            const p1_2d = polygon[i];
-            const p2_2d = polygon[(i + 1) % polygon.length];
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const p1_2d = roofPolygon[i];
+            const p2_2d = roofPolygon[(i + 1) % roofPolygon.length];
             const v1_int = cornerToInternal[i];
-            const v2_int = cornerToInternal[(i + 1) % polygon.length];
+            const v2_int = cornerToInternal[(i + 1) % roofPolygon.length];
 
             if (v1_int && v2_int) {
                 const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
@@ -483,7 +515,7 @@ export class RoofGeometryBuilder {
         }
 
         // Visualize Lines
-        this.addDebugLines(group, ridgeLine, hipLines, polygon, riseHeight, runHeight, maxDist, EPSILON);
+        this.addDebugLines(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
 
         return group;
     }
