@@ -1,5 +1,6 @@
 import { EntityHandler } from './EntityHandler';
 import { RoomEntity, WallEntity } from '../Entity';
+import { WallType } from '../Types';
 import { RoomNode } from '../Entity/RoomEntity';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
@@ -2501,4 +2502,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
   }
 
+  /**
+   * Get all walls from all room entities
+   * Used for Auto Dimensioning
+   */
+  public getExternalWalls(): WallEntity[] {
+    const walls: WallEntity[] = [];
+    const rooms = this.entities.items;
+    rooms.forEach(room => {
+      if (room.wallEntities) {
+        const externalWalls = room.wallEntities.filter(w => w.wallType === WallType.EXTERNAL);
+        walls.push(...externalWalls);
+      }
+    });
+    return walls;
+  }
 }

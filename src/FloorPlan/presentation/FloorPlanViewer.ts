@@ -17,6 +17,7 @@ import {
   CreatedRoomPayload,
   createDragRoomConfig,
   createPointRoomConfig,
+  createPointRoofConfig,
 } from './helpers/RoomDrawHelper';
 import {
   createDragPillarConfig,
@@ -61,7 +62,10 @@ import {
   WallHandler,
   FacilityHandler,
   PillarHandler,
+  DimensionHandler,
 } from '../../Optiframe/Handler';
+import { drawDimensions, drawRoof } from './drawing/DrawingHelper';
+import { createRoof, RoofEntity } from '../../Optiframe/Utils/3DGeometryUtils';
 import {
   FittingEntity,
   WindowEntity,
@@ -99,6 +103,7 @@ interface Groups {
   // Add by Long
   shapes: Konva.Group;
   // End add
+  roof: Konva.Group;
 }
 
 interface StageConfig {
@@ -203,6 +208,13 @@ export class FloorPlanViewer {
     // để Ctrl + click luôn hoạt động, không phụ thuộc vào room color selection mode
     this.eventBus.on('room-ctrl-click', this.handleRoomCtrlClick);
 
+    // Listen for draw mode changes (e.g., Roof)
+    this.eventBus.on('change-draw-mode', (payload: any) => {
+      if (payload.mode === 'ROOF') {
+        this.enableRoofDrawing();
+      }
+    });
+
     this.addStageClickListener();
     this.setupResizeObserver();
   }
@@ -243,6 +255,7 @@ export class FloorPlanViewer {
       // Add by Long
       shapes: new Konva.Group({ name: 'shapesGroup' }),
       // End add
+      roof: new Konva.Group({ name: 'roofGroup' }),
     };
 
     // Add all sub-groups to the main floor plan group
@@ -257,9 +270,11 @@ export class FloorPlanViewer {
     // Add by Long
     this.floorPlanGroup.add(this.groups.shapes);
     // End add
+    this.floorPlanGroup.add(this.groups.roof);
 
-    // Dimension group được thêm vào mainLayer (không bị scaleY = -1)
-    this.mainLayer.add(this.groups.dimension);
+    // Move dimensionGroup inside floorPlanGroup to sync coordinates/pan/zoom
+    this.floorPlanGroup.add(this.groups.dimension);
+
     this.mainLayer.add(this.floorPlanGroup);
     this.mainLayer.add(this.aiDetectGroup);
 
@@ -1512,6 +1527,12 @@ export class FloorPlanViewer {
    * Disable structure (wall) drawing mode
    */
   public disableStructureDrawing(): void {
+    // Cleanup ROOF mode
+    if (this.currentStructureDrawMode === DrawMode.ROOF) {
+      this.groups.rooms.off('click.roof');
+      if (this.stage) this.stage.container().style.cursor = 'default';
+    }
+
     this.currentStructureDrawMode = DrawMode.NONE;
     this.dragHelper?.disable();
     this.pointHelper?.disable();
@@ -1523,6 +1544,15 @@ export class FloorPlanViewer {
 
     // Re-enable all entities draggable
     this.setAllEntitiesDraggable(true);
+
+    // Re-enable listening
+    this.setAllGroupsListening(true);
+  }
+
+  private setAllGroupsListening(listening: boolean): void {
+    Object.values(this.groups).forEach((group) => {
+      if (group) group.listening(listening);
+    });
   }
 
   /**
@@ -3214,6 +3244,100 @@ export class FloorPlanViewer {
 
   public getStage() {
     return this.stage;
+  }
+
+  public getDimensionGroup(): Konva.Group {
+    return this.groups.dimension;
+  }
+
+  public handleToggleAutoDimension(isActive: boolean) {
+    console.log('[FloorPlanViewer] Toggling Auto Dimension:', isActive);
+    const targetGroup = this.groups.dimension;
+
+    if (isActive) {
+      const dimHandler = new DimensionHandler();
+      const dimensions = dimHandler.CreateAutoDimensions();
+
+      console.log(
+        `[FloorPlanViewer] Calculated ${dimensions.length} dimensions. Rendering...`
+      );
+
+      drawDimensions(targetGroup, dimensions, {
+        scaleFactor: 0.01,
+        unitLabel: 'm',
+      });
+    } else {
+      // Clear dimensions by passing empty list
+      drawDimensions(targetGroup, [], { scaleFactor: 0.01 });
+    }
+    this.mainLayer?.batchDraw();
+  }
+
+  /**
+   * Enable roof drawing mode
+   */
+  public enableRoofDrawing(): void {
+    console.log('[ROOF] Enabling roof drawing with snap');
+    this.disableStructureDrawing();
+    this.currentStructureDrawMode = DrawMode.ROOF;
+
+    // Disable interaction
+    this.setAllGroupsListening(false);
+
+    // Deselect (Transformer)
+    if (this.stage) {
+      const transformers = this.stage.find('Transformer');
+      transformers.forEach((tr) => (tr as Konva.Transformer).nodes([]));
+    }
+
+    // Provide snap points from all rooms (Flattened vertices)
+    const getSnapPoints = (): { x: number; y: number }[] => {
+      if (!this.floorPlan) return [];
+      const rooms = this.floorPlan.getRoomEntities();
+      const points: { x: number; y: number }[] = [];
+
+      rooms.forEach((room) => {
+        let poly = room.polygon;
+        if (room.transform) {
+          poly = MathUtils.applyTransform(room.polygon, room.transform);
+        }
+        poly.forEach((p) => points.push({ x: p.x, y: p.y }));
+      });
+      return points;
+    };
+
+    // Use PointHelper to capture points
+    this.pointHelper?.enable(createPointRoofConfig(getSnapPoints));
+
+    // Listen for completion
+    if (this.eventBus.getListenerCount('roof-drawn') === 0) {
+      this.eventBus.on('roof-drawn', (payload: any) =>
+        this.handleRoofDrawn(payload)
+      );
+    }
+  }
+
+  private handleRoofDrawn(payload: any): void {
+    console.log('[ROOF] Drawn payload:', payload);
+    // PointDrawingHelper wraps callback result in 'element' property
+    const data = payload.element || payload;
+    const points = data.polygon;
+
+    if (!points || points.length < 3) return;
+    const overhang = data.overhang || 2;
+
+    const point2Ds = points.map((p: any) => ({ x: p.x, y: p.y }));
+    const roofEntities = createRoof(point2Ds, overhang);
+
+    console.log('[ROOF] Generated entities:', roofEntities);
+
+    if (this.groups.roof) {
+      drawRoof(this.groups.roof, roofEntities, 0.01);
+      this.mainLayer?.batchDraw();
+      this.mainLayer?.batchDraw();
+    }
+
+    this.disableStructureDrawing();
   }
 }
 
