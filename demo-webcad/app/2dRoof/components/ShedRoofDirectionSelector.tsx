@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import Image from 'next/image';
 
 export type ShedRoofDirection = 'down' | 'up' | 'right' | 'left';
 
@@ -12,26 +13,26 @@ interface ShedRoofDirectionSelectorProps {
 const ShedRoofDirectionSelector = ({ isOpen, onClose, onSelect }: ShedRoofDirectionSelectorProps) => {
     if (!isOpen) return null;
 
-    const directions: { id: ShedRoofDirection; label: string; arrowStyle: string }[] = [
+    const directions: { id: ShedRoofDirection; label: string; iconSrc: string }[] = [
         {
             id: 'down',
             label: 'Down',
-            arrowStyle: 'rotate-90', // Arrow pointing down
+            iconSrc: '/Roof_Icon/roofDirectionUp.avif',
         },
         {
             id: 'up',
             label: 'Up',
-            arrowStyle: '-rotate-90', // Arrow pointing up
+            iconSrc: '/Roof_Icon/roofDirectionDown.avif',
         },
         {
             id: 'right',
             label: 'Right',
-            arrowStyle: 'rotate-0', // Arrow pointing right
+            iconSrc: '/Roof_Icon/roofDirectionRight.avif',
         },
         {
             id: 'left',
             label: 'Left',
-            arrowStyle: 'rotate-180', // Arrow pointing left
+            iconSrc: '/Roof_Icon/roofDirectionLeft.avif',
         },
     ];
 
@@ -55,15 +56,13 @@ const ShedRoofDirectionSelector = ({ isOpen, onClose, onSelect }: ShedRoofDirect
                                 className="flex flex-col items-center cursor-pointer group"
                                 onClick={() => onSelect(direction.id)}
                             >
-                                <div className="w-full h-32 mb-2 transition-transform group-hover:scale-105 border-4 border-blue-800 rounded-md overflow-hidden bg-gray-200 flex items-center justify-center relative">
-                                    {/* Arrow */}
-                                    <svg
-                                        className={`w-20 h-20 text-blue-800 ${direction.arrowStyle}`}
-                                        fill="currentColor"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path d="M13 5h-2v11H8l4 4 4-4h-3z" />
-                                    </svg>
+                                <div className="w-full h-32 mb-2 transition-transform group-hover:scale-105 border-4 border-blue-800 rounded-md overflow-hidden bg-white flex items-center justify-center relative">
+                                    <Image
+                                        src={direction.iconSrc}
+                                        alt={direction.label}
+                                        fill
+                                        className="object-cover"
+                                    />
                                 </div>
                             </div>
                         ))}
