@@ -19,6 +19,8 @@ const Page3D = () => {
     const [runValue, setRunValue] = useState<number>(0);
     const [riseValue, setRiseValue] = useState<number>(0);
     const [roofStyle, setRoofStyle] = useState<string>('shed');
+    const [irimoyaWidthRatio, setIrimoyaWidthRatio] = useState<number>(0.5);
+
     const sceneRef = useRef<THREE.Scene | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const orthographicCameraRef = useRef<THREE.OrthographicCamera | null>(null);
@@ -217,7 +219,8 @@ const Page3D = () => {
         style: string,
         newDirection: string,
         currentRun: number,
-        currentRise: number
+        currentRise: number,
+        irimoyaRatio: number
     ) => {
         if (!sceneRef.current) return;
 
@@ -235,17 +238,6 @@ const Page3D = () => {
             roofsRef.current.forEach((roofData, index) => {
                 // For now, we apply the UI controls (style, run, rise) to ALL roofs
                 // effectively overriding their individual settings.
-                // Or we could mix them: use individual unless overridden? 
-                // Let's assume UI controls are global "Edit All" for this demo.
-
-                // Prioritize individual roof style if available, else use global/control style
-                // If the control style is drastically different (e.g. changing from Flat to Shed via UI), 
-                // we might want to override. But for "viewing" multiple roofs, we should respect the source.
-                // However, the current UI is an "Editor", implying we want to change things.
-                // Compromise: Use the control values ONLY if they were changed by user? 
-                // No, simpler: Use the roof's OWN style from 2D data.
-                // If we want to support mass-editing later, we need a different approach.
-                // For now, to fix the "missing roofs" bug:
 
                 const effectiveStyle = roofData.style || style;
                 const effectiveDirection = roofData.shedDirection || newDirection;
@@ -256,6 +248,7 @@ const Page3D = () => {
                     shedDirection: effectiveDirection as any,
                     run: currentRun, // Allow global run/rise edit for now (easier visualization tuning)
                     rise: currentRise,
+                    irimoyaRatio: irimoyaRatio,
                     // Preserve geometry
                     polygon: roofData.polygon,
                     offsetPolygon: roofData.offsetPolygon,
@@ -297,7 +290,7 @@ const Page3D = () => {
     // Listen for updates
     useEffect(() => {
         if (dataLoaded) {
-            rebuildRoof(roofStyle, shedDirection, runValue, riseValue);
+            rebuildRoof(roofStyle, shedDirection, runValue, riseValue, irimoyaWidthRatio);
 
             // Sync changes to Session Storage so 2D Elevation view sees the updates
             try {
@@ -313,6 +306,7 @@ const Page3D = () => {
                     parsed.roofSettings.shedDirection = shedDirection;
                     parsed.roofSettings.run = runValue;
                     parsed.roofSettings.rise = riseValue;
+                    parsed.roofSettings.irimoyaRatio = irimoyaWidthRatio;
                     // Note: Overhang is not currently editable in 3D but preserved in storage
 
                     sessionStorage.setItem('floorPlanData', JSON.stringify(parsed));
@@ -322,7 +316,7 @@ const Page3D = () => {
                 console.error('[3D] Error syncing to session storage:', e);
             }
         }
-    }, [shedDirection, runValue, riseValue, roofStyle, dataLoaded]);
+    }, [shedDirection, runValue, riseValue, roofStyle, irimoyaWidthRatio, dataLoaded]);
 
     return (
         <div className="relative w-full h-screen">
@@ -388,8 +382,27 @@ const Page3D = () => {
                             </div>
                         </div>
 
+                        {/* Irimoya Width Control */}
+                        {roofStyle === 'irimoya' && (
+                            <div className="border-t pt-2 mt-2">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                    Irimoya Width Ratio: {irimoyaWidthRatio.toFixed(2)}
+                                </label>
+                                <input
+                                    type="range"
+                                    min="0.1"
+                                    max="0.9"
+                                    step="0.05"
+                                    value={irimoyaWidthRatio}
+                                    onChange={(e) => setIrimoyaWidthRatio(Number(e.target.value))}
+                                    className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                />
+                                <p className="text-[10px] text-gray-500 mt-1">Controls the width of the gable base</p>
+                            </div>
+                        )}
+
                         {/* Rise and Run Inputs */}
-                        <div className="border-t pt-2">
+                        <div className="border-t pt-2 mt-2">
                             <div className="mb-2">
                                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                                     Rise (Base Height): {riseValue}mm

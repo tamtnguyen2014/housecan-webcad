@@ -73,6 +73,17 @@ export class RidgeLineCalculator {
         return this.createRidgeLine(polygon, length + (2 * overhang), orientation);
     }
 
+
+    public calculateIrimoyaRidgeLine(polygon: Point[], overhang: number = 0, insetRatio: number = 0.25): RidgeLine | null {
+
+    }
+
+    public calculateIrimoyaHipLine(polygon: Point[], overhang: number = 0, insetRatio: number = 0.25): RidgeLine | null {
+
+    }
+
+
+
     /**
      * Lấy kích thước của polygon hình chữ nhật
      */

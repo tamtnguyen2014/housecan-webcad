@@ -38,10 +38,12 @@ export class RoofGeometryController {
                 hipLines = [];
             } else if (style === 'irimoya') {
                 // IRIMOYA ROOF: Starts with Gable Ridge (Full or Extended), then we cut it in 3D builder
-                console.log('[ROOF] Step 1: Calculating IRIMOYA RIDGE LINE (using Gable base)');
+                // console.log('[ROOF] Step 1: Calculating IRIMOYA RIDGE LINE (using Gable base)');
                 ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(polygon, overhangConverted);
+                // ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(polygon);
                 // Irimoya uses custom end geometry, not standard hip lines
                 hipLines = [];
+
             } else {
                 // HIP ROOF: Ridge is shorter (L-W), has hip lines
                 console.log('[ROOF] Step 1: Calculating HIP RIDGE LINE (shortened)');

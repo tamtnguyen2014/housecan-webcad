@@ -35,7 +35,7 @@ export class ElevationGenerator {
     /**
      * Generates line drawing paths for different elevations
      */
-    static generateElevationPaths(data: ElevationData, view: 'front' | 'back' | 'left' | 'right') {
+    static generateElevationPaths(data: ElevationData, view: 'front' | 'back' | 'left' | 'right' | 'top') {
         const { style, rise, run, shedDirection, overhang = 400 } = data.settings;
         // Convert polygon from meters (3D grid units) to millimeters to match rise/run
         const polygon = data.polygon.map(p => ({ x: p.x * 1000, y: p.y * 1000 }));
@@ -75,6 +75,28 @@ export class ElevationGenerator {
             case 'right': // East - Width is Y-axis (depth)
                 viewWidth = depth;
                 break;
+                break;
+            case 'top':
+                viewWidth = width;
+                break;
+        }
+
+        if (view === 'top') {
+            // Top View - Plan View
+            this.generateTopView(lines, width, depth, style, overhang);
+
+            // Dimensions for Top View
+            // Horizontal (Width)
+            dimensions.push({ x1: 0, y1: depth, x2: width, y2: depth, offset: 1000 });
+            labels.push({ x: width / 2, y: depth + 1000 + 550, text: `${Math.round(width)}mm` });
+
+            // Vertical (Depth)
+            dimensions.push({ x1: width, y1: 0, x2: width, y2: depth, offset: 1000 }); // Draw on right
+            // We need a way to render vertical dimension texts in viewer or add label here
+            // For simplicity, horizontal label?
+            labels.push({ x: width + 2000 + 350, y: depth / 2, text: `${Math.round(depth)}mm` }); // Viewer might cut this off if not careful with canvas size
+
+            return { lines, dimensions, labels, width: width, height: depth };
         }
 
         // Calculate wall dimensions (subtract overhang from each side)
@@ -630,7 +652,149 @@ export class ElevationGenerator {
         // Left edge
         lines.push({ x1: xLeftRoof, y1: roofBottom, x2: xLeftRoof, y2: roofTop, type: 'outline' });
 
+        // Left edge
+        lines.push({ x1: xLeftRoof, y1: roofBottom, x2: xLeftRoof, y2: roofTop, type: 'outline' });
+
         // Right edge
         lines.push({ x1: xRightRoof, y1: roofBottom, x2: xRightRoof, y2: roofTop, type: 'outline' });
+    }
+
+    private static generateTopView(lines: any[], width: number, depth: number, style: string, overhang: number) {
+        // Plan view.
+        // Coordinates: 0,0 top-left (or minX, minY).
+        // 0 to Width, 0 to Depth (Roof Dimensions including overhang matches width/depth passed in).
+        // BUT wait: 'width' and 'depth' passed here are calculated from polygon.
+        // As established, Polygon is Roof Boundary (includes overhang).
+        // So 0,0 to Width,Depth IS the Roof footprint.
+
+        // Draw Outer Boundary
+        lines.push({ x1: 0, y1: 0, x2: width, y2: 0, type: 'outline' });
+        lines.push({ x1: width, y1: 0, x2: width, y2: depth, type: 'outline' });
+        lines.push({ x1: width, y1: depth, x2: 0, y2: depth, type: 'outline' });
+        lines.push({ x1: 0, y1: depth, x2: 0, y2: 0, type: 'outline' });
+
+        // Dashed Wall Line (Inset by overhang)
+        if (overhang > 0) {
+            const wx1 = overhang;
+            const wy1 = overhang;
+            const wx2 = width - overhang;
+            const wy2 = depth - overhang;
+
+            lines.push({ x1: wx1, y1: wy1, x2: wx2, y2: wy1, type: 'hidden' });
+            lines.push({ x1: wx2, y1: wy1, x2: wx2, y2: wy2, type: 'hidden' });
+            lines.push({ x1: wx2, y1: wy2, x2: wx1, y2: wy2, type: 'hidden' });
+            lines.push({ x1: wx1, y1: wy2, x2: wx1, y2: wy1, type: 'hidden' });
+        }
+
+        if (style === 'irimoya') {
+            // Hip Skirt (Bottom 50%) + Gable Top (Top 50%)
+            // The logic: Inner Box is 50% inset from Eaves to Center.
+            // Center
+            const cx = width / 2;
+            const cy = depth / 2;
+
+            // Inset ratio 0.5
+            // Inner Box corners
+            // The inset is 50% of the distance from edge to center.
+            // Edge is 0. Center is width/2. Distance = width/2. 50% is width/4.
+            const insetX = width * 0.25;
+            const insetY = depth * 0.25;
+
+            const innerX1 = insetX;
+            const innerY1 = insetY;
+            const innerX2 = width - insetX;
+            const innerY2 = depth - insetY;
+
+            // Hip Lines (Corners to Inner Box)
+            lines.push({ x1: 0, y1: 0, x2: innerX1, y2: innerY1, type: 'outline' }); // TL
+            lines.push({ x1: width, y1: 0, x2: innerX2, y2: innerY1, type: 'outline' }); // TR
+            lines.push({ x1: width, y1: depth, x2: innerX2, y2: innerY2, type: 'outline' }); // BR
+            lines.push({ x1: 0, y1: depth, x2: innerX1, y2: innerY2, type: 'outline' }); // BL
+
+            // Inner Box (Base of Gable)
+            lines.push({ x1: innerX1, y1: innerY1, x2: innerX2, y2: innerY1, type: 'outline' });
+            lines.push({ x1: innerX2, y1: innerY1, x2: innerX2, y2: innerY2, type: 'outline' });
+            lines.push({ x1: innerX2, y1: innerY2, x2: innerX1, y2: innerY2, type: 'outline' });
+            lines.push({ x1: innerX1, y1: innerY2, x2: innerX1, y2: innerY1, type: 'outline' });
+
+            // Ridge
+            // Determine orientation based on Width vs Depth
+            const ridgeRunsLeftRight = width >= depth;
+
+            if (ridgeRunsLeftRight) {
+                // Ridge runs L-R in center of Inner Box
+                // Ridge Endpoints
+                // For typical Irimoya/Gable, ridge goes full length of Inner Box (Gable Walls are at ends)
+                lines.push({ x1: innerX1, y1: cy, x2: innerX2, y2: cy, type: 'outline' });
+
+                // Valleys (Gable Ends have no valleys if vertical walls... wait)
+                // If the ends are vertical walls, there are no slopes at the ends of the ridge inside the inner box.
+                // It is just 2 slopes (Front/Back) meeting at Ridge.
+                // So Inner Box Top Edge -> Ridge. Inner Box Bottom Edge -> Ridge.
+                // These are planes.
+                // Do we draw lines? Just the Ridge line and Inner Box Rect describes it fully.
+                // (Plane 1: innerX1,innerY1 - innerX2,innerY1 - innerX2, cy - innerX1, cy)
+            } else {
+                // Ridge runs F-B
+                lines.push({ x1: cx, y1: innerY1, x2: cx, y2: innerY2, type: 'outline' });
+            }
+
+        } else if (style === 'hip') {
+            // Standard Hip
+            const cx = width / 2;
+            const cy = depth / 2;
+            // Ridge length
+            const ridgeRunsLeftRight = width >= depth;
+            // Hip: Ridge Length = Width - Depth (if 45deg/uniform slope).
+            // Let's assume uniform slope.
+            // But we have independent run/rise...
+            // Visual approximation: Ridge is center segment.
+
+            if (ridgeRunsLeftRight) {
+                const diff = width - depth; // Approx
+                const rLeft = (width - diff) / 2; // No. (width - (w-d))/2 = d/2.
+                // Center is w/2. rLeft = w/2 - diff/2. rRight = w/2 + diff/2.
+                // Length = diff.
+                // If diff < 0 (w < d), handled by else.
+                // If diff approx 0 (square), ridge is a point.
+                const rl = Math.max(0, width - depth);
+                const rx1 = (width - rl) / 2;
+                const rx2 = (width + rl) / 2;
+
+                lines.push({ x1: rx1, y1: cy, x2: rx2, y2: cy, type: 'outline' }); // Ridge
+                lines.push({ x1: 0, y1: 0, x2: rx1, y2: cy, type: 'outline' });
+                lines.push({ x1: width, y1: 0, x2: rx2, y2: cy, type: 'outline' });
+                lines.push({ x1: width, y1: depth, x2: rx2, y2: cy, type: 'outline' });
+                lines.push({ x1: 0, y1: depth, x2: rx1, y2: cy, type: 'outline' });
+            } else {
+                const rl = Math.max(0, depth - width);
+                const ry1 = (depth - rl) / 2;
+                const ry2 = (depth + rl) / 2;
+
+                lines.push({ x1: cx, y1: ry1, x2: cx, y2: ry2, type: 'outline' }); // Ridge
+                lines.push({ x1: 0, y1: 0, x2: cx, y2: ry1, type: 'outline' });
+                lines.push({ x1: width, y1: 0, x2: width, y2: ry1, type: 'outline' });
+                lines.push({ x1: width, y1: depth, x2: cx, y2: ry2, type: 'outline' });
+                lines.push({ x1: 0, y1: depth, x2: 0, y2: ry2, type: 'outline' });
+            }
+        } else if (style === 'gable') {
+            // Gable: Ridge runs along long axis. 
+            // Roof planes slope down to eaves.
+            // Ends are vertical (Gable ends).
+            // So Top View is just a Ridge Line in the center.
+
+            const cx = width / 2;
+            const cy = depth / 2;
+            const ridgeRunsLeftRight = width >= depth;
+
+            if (ridgeRunsLeftRight) {
+                // Ridge L-R
+                lines.push({ x1: 0, y1: cy, x2: width, y2: cy, type: 'outline' });
+            } else {
+                // Ridge F-B
+                lines.push({ x1: cx, y1: 0, x2: cx, y2: depth, type: 'outline' });
+            }
+        }
+        // Others (Shed, Flat) default to just Outline drawn at start
     }
 }

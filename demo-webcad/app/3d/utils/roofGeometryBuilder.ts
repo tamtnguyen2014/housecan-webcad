@@ -38,6 +38,7 @@ export interface RoofData {
     shedDirection?: 'down' | 'up' | 'right' | 'left';
     ridgeLine?: RidgeLine;
     hipLines?: HipLine[];
+    irimoyaRatio?: number; // 0 to 1, default 0.5
 }
 
 export class RoofGeometryBuilder {
@@ -323,7 +324,7 @@ export class RoofGeometryBuilder {
 
         // Inset configuration (Procedural based on Height/Slope)
         // We define the "Skirt Height" as a ratio of the total roof rise.
-        const skirtRatio = 0.5; // Standard Irimoya proportion
+        const skirtRatio = data.irimoyaRatio !== undefined ? data.irimoyaRatio : 0.5; // Standard Irimoya proportion
         const inset = roofHalfWidth * skirtRatio;
 
         // Clone and Inset Ridge Points
@@ -876,23 +877,3 @@ export class RoofGeometryBuilder {
         return triangles;
     }
 }
-
-
-export interface Point3D {
-    x: number;
-    y: number;
-    z: number;
-}
-
-export interface RidgeLine {
-    start: Point2D;
-    end: Point2D;
-    length: number;
-}
-
-export interface HipLine {
-    start: Point2D;
-    end: Point2D;
-    angle: number;
-}
-
