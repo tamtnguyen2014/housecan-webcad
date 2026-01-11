@@ -234,8 +234,8 @@ const Page2D = () => {
   const [currentRoofStyle, setCurrentRoofStyle] = useState<RoofStyle | null>(null); // Store selected roof style
   const [currentShedDirection, setCurrentShedDirection] = useState<'down' | 'up' | 'right' | 'left' | null>(null); // Store shed direction
   const [roofOverhang, setRoofOverhang] = useState<number>(400); // Overhang value (mm)
-  const [roofRise, setRoofRise] = useState<number>(150); // Rise value (mm)
-  const [roofRun, setRoofRun] = useState<number>(300); // Run value (mm)
+  const [roofRise, setRoofRise] = useState<number>(1000); // Rise value (mm)
+  const [roofRun, setRoofRun] = useState<number>(2000); // Run value (mm)
 
   // Refs for roof settings to ensure fresh values in event handlers
   const roofOverhangRef = useRef(roofOverhang);
@@ -670,7 +670,8 @@ const Page2D = () => {
                 style: roofEntity?.roofStyle || 'flat',
                 overhang: roofEntity?.overhang || 400,
                 shedDirection: roofEntity?.shedDirection || 'up',
-                run: roofEntity?.pitch || 300, // Using pitch property for run/slope? Check RoofEntity.
+                run: roofEntity?.pitch || roofRunRef.current, // Use global ref (current UI value) if entity missing
+                rise: roofEntity?.rise || roofRiseRef.current, // Explicitly add rise with fallback
                 // Note: RoofEntity has pitch, but previously we used roofRunRef. Default to 300 if missing.
                 // Actually, let's use global ref values if entity values are missing (backward compat)
                 // or just rely on what we have.

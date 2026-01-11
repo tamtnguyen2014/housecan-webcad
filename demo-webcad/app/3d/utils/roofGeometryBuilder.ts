@@ -328,15 +328,32 @@ export class RoofGeometryBuilder {
         const inset = roofHalfWidth * skirtRatio;
 
         // Clone and Inset Ridge Points
-        const rStart = { ...ridgeLine.start };
-        const rEnd = { ...ridgeLine.end };
+        // RECONSTRUCTION: We reconstruct the full hypothetical Gable Ridge from the bounds
+        // to ensure we apply the inset correctly, regardless of whether the input ridgeLine
+        // was already shortened (from 2D) or not.
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+
+        // Initialize as Full Gable Ridge
+        const rStart = { x: 0, y: 0 };
+        const rEnd = { x: 0, y: 0 };
 
         if (isHorizontalRidge) {
-            if (rStart.x < rEnd.x) { rStart.x += inset; rEnd.x -= inset; }
-            else { rStart.x -= inset; rEnd.x += inset; }
+            // Full Width (Left to Right)
+            rStart.x = minX; rStart.y = cy;
+            rEnd.x = maxX; rEnd.y = cy;
+
+            // Apply Inset
+            rStart.x += inset;
+            rEnd.x -= inset;
         } else {
-            if (rStart.y < rEnd.y) { rStart.y += inset; rEnd.y -= inset; }
-            else { rStart.y -= inset; rEnd.y += inset; }
+            // Full Length (Top to Bottom)
+            rStart.x = cx; rStart.y = minY;
+            rEnd.x = cx; rEnd.y = maxY;
+
+            // Apply Inset
+            rStart.y += inset;
+            rEnd.y -= inset;
         }
 
         const ridgeZ = riseHeight + runHeight;

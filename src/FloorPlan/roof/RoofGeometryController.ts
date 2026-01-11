@@ -37,13 +37,9 @@ export class RoofGeometryController {
                 ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(polygon, overhangConverted);
                 hipLines = [];
             } else if (style === 'irimoya') {
-                // IRIMOYA ROOF: Starts with Gable Ridge (Full or Extended), then we cut it in 3D builder
-                // console.log('[ROOF] Step 1: Calculating IRIMOYA RIDGE LINE (using Gable base)');
-                ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(polygon, overhangConverted);
-                // ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(polygon);
-                // Irimoya uses custom end geometry, not standard hip lines
-                hipLines = [];
-
+                const irimoyaGeometry = this.calculateIrimoyaGeometry(offsetPoly, polygon, overhangConverted);
+                ridgeLine = irimoyaGeometry.ridgeLine;
+                hipLines = irimoyaGeometry.hipLines;
             } else {
                 // HIP ROOF: Ridge is shorter (L-W), has hip lines
                 console.log('[ROOF] Step 1: Calculating HIP RIDGE LINE (shortened)');
@@ -107,5 +103,104 @@ export class RoofGeometryController {
             hipLines,
             shedArrow
         };
+    }
+    private calculateIrimoyaGeometry(offsetPoly: any[], polygon: any[], overhangConverted: number) {
+        // IRIMOYA ROOF: Starts with Gable Ridge, then modifies it
+        console.log('[ROOF] Step 1: Calculating IRIMOYA Geometry');
+
+        // 1. Calculate Bounds of Offset Polygon (Outer Boundary)
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        offsetPoly.forEach(p => {
+            minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        });
+        const width = maxX - minX;
+        const length = maxY - minY;
+
+        // 2. Determine Orientation & Inset
+        // Inset is based on the shorter dimension (assuming 0.5 ratio of half-width)
+        // Inset = (MinDim / 2) * 0.5 = MinDim / 4
+        const minDim = Math.min(width, length);
+        const inset = minDim / 4;
+
+        const innerMinX = minX + inset;
+        const innerMaxX = maxX - inset;
+        const innerMinY = minY + inset;
+        const innerMaxY = maxY - inset;
+
+        // 3. Define Inner Corners (Gable Base Corners)
+        // Order: TL, TR, BR, BL (assuming standard rect orientation logic)
+        const innerCorners = [
+            { x: innerMinX, y: innerMinY }, // TL
+            { x: innerMaxX, y: innerMinY }, // TR
+            { x: innerMaxX, y: innerMaxY }, // BR
+            { x: innerMinX, y: innerMaxY }  // BL
+        ];
+
+        // 4. Generate Hip Lines (Outer Corner -> Inner Corner)
+        const hipLines: any[] = [];
+
+        // Heuristic: Map each polygon corner to the closest inner corner
+        offsetPoly.forEach(p => {
+            let closestInner = innerCorners[0];
+            let minD = Infinity;
+            innerCorners.forEach(inner => {
+                const d = (p.x - inner.x) ** 2 + (p.y - inner.y) ** 2;
+                if (d < minD) { minD = d; closestInner = inner; }
+            });
+
+            // Create Hip Line
+            hipLines.push({
+                start: p,
+                end: closestInner,
+                angle: 0
+            });
+        });
+
+        // 5. Generate Gable End Lines
+        const fullRidge = this.ridgeLineCalculator.calculateGableRidgeLine(polygon, overhangConverted);
+        let shortenedRidge = null;
+        let ridgeLine = null;
+
+        if (fullRidge) {
+            const isHorizontal = Math.abs(fullRidge.start.y - fullRidge.end.y) < 1.0;
+
+            if (isHorizontal) {
+                // Horizontal Ridge
+                hipLines.push({ start: { x: innerMinX, y: innerMinY }, end: { x: innerMinX, y: innerMaxY }, angle: 0 }); // Left
+                hipLines.push({ start: { x: innerMaxX, y: innerMinY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Right
+                hipLines.push({ start: { x: innerMinX, y: innerMinY }, end: { x: innerMaxX, y: innerMinY }, angle: 0 }); // Top
+                hipLines.push({ start: { x: innerMinX, y: innerMaxY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Bottom
+
+                const midY = (innerMinY + innerMaxY) / 2;
+                shortenedRidge = {
+                    start: { x: innerMinX, y: midY },
+                    end: { x: innerMaxX, y: midY },
+                    length: innerMaxX - innerMinX
+                };
+
+            } else {
+                // Vertical Ridge
+                hipLines.push({ start: { x: innerMinX, y: innerMinY }, end: { x: innerMaxX, y: innerMinY }, angle: 0 }); // Top
+                hipLines.push({ start: { x: innerMinX, y: innerMaxY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Bottom
+                hipLines.push({ start: { x: innerMinX, y: innerMaxY }, end: { x: innerMinX, y: innerMaxY }, angle: 0 }); // Left
+                hipLines.push({ start: { x: innerMaxX, y: innerMinY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Right
+
+                const midX = (innerMinX + innerMaxX) / 2;
+                shortenedRidge = {
+                    start: { x: midX, y: innerMinY },
+                    end: { x: midX, y: innerMaxY },
+                    length: innerMaxY - innerMinY
+                };
+            }
+        }
+
+        if (shortenedRidge) {
+            ridgeLine = shortenedRidge;
+        } else {
+            ridgeLine = fullRidge;
+        }
+
+        return { ridgeLine, hipLines };
     }
 }
