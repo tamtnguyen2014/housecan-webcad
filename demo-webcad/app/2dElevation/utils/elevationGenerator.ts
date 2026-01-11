@@ -20,7 +20,7 @@ export interface Label {
 
 export interface ElevationData {
     settings: {
-        style: 'shed' | 'gable' | 'hip' | 'flat';
+        style: 'shed' | 'gable' | 'hip' | 'flat' | 'irimoya';
         rise: number; // Base height (wall height)
         run: number; // Slope height (roof peak additional height)
         shedDirection?: 'up' | 'down' | 'left' | 'right';
@@ -102,6 +102,9 @@ export class ElevationGenerator {
             // Hip roof has sloped surfaces on ALL sides (not just front/back like Gable)
             // Ridge direction depends on building shape
             this.generateHipRoof(lines, wallWidth, wallHeight, roofHeight, view, width, depth, overhang, wallOffset);
+        } else if (style === 'irimoya') {
+            // Irimoya (Hip-and-Gable)
+            this.generateIrimoyaRoof(lines, wallWidth, wallHeight, roofHeight, view, width, depth, overhang, wallOffset);
         } else if (style === 'flat') {
             // Flat roof - simple rectangular box on top
             this.generateFlatRoof(lines, wallWidth, wallHeight, roofHeight, overhang, wallOffset);
@@ -500,6 +503,111 @@ export class ElevationGenerator {
             // Fascia Ends
             lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
             lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+        }
+    }
+
+    private static generateIrimoyaRoof(lines: any[], wallWidth: number, wallBaseH: number, roofH: number, view: string, buildingWidth: number, buildingDepth: number, overhang: number = 400, wallOffset: number = 0) {
+        // Irimoya is Hip base (skirt) + Gable top.
+        // Profile depends on orientation.
+
+        const THICKNESS = ElevationGenerator.ROOF_THICKNESS;
+        const mid = wallOffset + wallWidth / 2;
+        const slope = roofH / (wallWidth / 2); // Average slope
+        const angle = Math.atan(slope);
+        const vOffset = THICKNESS / Math.cos(angle);
+
+        const peakH = wallBaseH + roofH;
+        const xLeftRoof = wallOffset - overhang;
+        const xRightRoof = wallOffset + wallWidth + overhang;
+
+        // Skirt Height = 50% of total Roof Height (consistent with Side view)
+        const skirtHRatio = 0.5;
+        const skirtTopY = wallBaseH + roofH * skirtHRatio;
+
+        const ridgeRunsLeftRight = buildingWidth >= buildingDepth;
+        const showLongSide = ridgeRunsLeftRight
+            ? (view === 'front' || view === 'back')
+            : (view === 'left' || view === 'right');
+
+        if (showLongSide) {
+            // Long Side View (Front/Back)
+            // It should show the Hip Skirt (sloped) at the bottom, and the Gable End (Vertical profile) at the top.
+
+            // Calculate X at Skirt Top Level based on linear slope to center
+            // (Assuming the Hip lines converge towards the center peak)
+            const xRefLeft = xLeftRoof;
+            const xRefRight = xRightRoof;
+
+            // Interpolate x at skirt height
+            const xLeftSkirtTop = xRefLeft + (mid - xRefLeft) * skirtHRatio;
+            const xRightSkirtTop = xRefRight + (mid - xRefRight) * skirtHRatio;
+
+            // DRAW SKIRT (Bottom Sloped Part)
+            // Left Slope
+            lines.push({ x1: xRefLeft, y1: wallBaseH, x2: xLeftSkirtTop, y2: skirtTopY, type: 'outline' });
+            lines.push({ x1: xRefLeft, y1: wallBaseH + vOffset, x2: xLeftSkirtTop, y2: skirtTopY + vOffset, type: 'outline' });
+
+            // Right Slope
+            lines.push({ x1: xRefRight, y1: wallBaseH, x2: xRightSkirtTop, y2: skirtTopY, type: 'outline' });
+            lines.push({ x1: xRefRight, y1: wallBaseH + vOffset, x2: xRightSkirtTop, y2: skirtTopY + vOffset, type: 'outline' });
+
+            // DRAW GABLE TOP (Vertical Ends + Ridge)
+            // From Skirt Top, the profile goes Vertically up to the Ridge level (representing the Gable End wall/overhang edge)
+
+            // Left Vertical Side
+            lines.push({ x1: xLeftSkirtTop, y1: skirtTopY, x2: xLeftSkirtTop, y2: peakH, type: 'outline' });
+            lines.push({ x1: xLeftSkirtTop, y1: skirtTopY + vOffset, x2: xLeftSkirtTop, y2: peakH + vOffset, type: 'outline' });
+
+            // Right Vertical Side
+            lines.push({ x1: xRightSkirtTop, y1: skirtTopY, x2: xRightSkirtTop, y2: peakH, type: 'outline' });
+            lines.push({ x1: xRightSkirtTop, y1: skirtTopY + vOffset, x2: xRightSkirtTop, y2: peakH + vOffset, type: 'outline' });
+
+            // Ridge (Top Horizontal)
+            lines.push({ x1: xLeftSkirtTop, y1: peakH, x2: xRightSkirtTop, y2: peakH, type: 'outline' });
+            lines.push({ x1: xLeftSkirtTop, y1: peakH + vOffset, x2: xRightSkirtTop, y2: peakH + vOffset, type: 'outline' });
+
+            // Fascia Ends (Bottom)
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+
+            // Visual break line at skirt top (optional, but good for clarity)
+            // lines.push({ x1: xLeftSkirtTop, y1: skirtTopY, x2: xRightSkirtTop, y2: skirtTopY, type: 'detail' });
+
+        } else {
+            // Short Side / Gable End View
+            // Existing logic for Triangle on top of Trapezoid
+
+            // Skirt Width at Top
+            // Note: calculating this consistently with the front view logic
+            const skirtTopWidth = (wallWidth + 2 * overhang) * (1 - skirtHRatio);
+            const skirtLeftX = mid - skirtTopWidth / 2;
+            const skirtRightX = mid + skirtTopWidth / 2;
+
+            // DRAW SKIRT (Trapezoid Base)
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: skirtLeftX, y2: skirtTopY, type: 'outline' });
+            lines.push({ x1: xLeftRoof, y1: wallBaseH + vOffset, x2: skirtLeftX, y2: skirtTopY + vOffset, type: 'outline' });
+
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: skirtRightX, y2: skirtTopY, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH + vOffset, x2: skirtRightX, y2: skirtTopY + vOffset, type: 'outline' });
+
+            // Horizontal Line at Skirt Top
+            lines.push({ x1: skirtLeftX, y1: skirtTopY, x2: skirtRightX, y2: skirtTopY, type: 'outline' });
+            lines.push({ x1: skirtLeftX, y1: skirtTopY + vOffset, x2: skirtRightX, y2: skirtTopY + vOffset, type: 'outline' });
+
+            // DRAW GABLE TRIANGLE (Top)
+            lines.push({ x1: skirtLeftX, y1: skirtTopY, x2: mid, y2: peakH, type: 'outline' });
+            lines.push({ x1: skirtRightX, y1: skirtTopY, x2: mid, y2: peakH, type: 'outline' });
+
+            lines.push({ x1: skirtLeftX, y1: skirtTopY + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
+            lines.push({ x1: skirtRightX, y1: skirtTopY + vOffset, x2: mid, y2: peakH + vOffset, type: 'outline' });
+
+            // Fascia Ends
+            lines.push({ x1: xLeftRoof, y1: wallBaseH, x2: xLeftRoof, y2: wallBaseH + vOffset, type: 'outline' });
+            lines.push({ x1: xRightRoof, y1: wallBaseH, x2: xRightRoof, y2: wallBaseH + vOffset, type: 'outline' });
+
+            // Vertical connection detail
+            lines.push({ x1: skirtLeftX, y1: skirtTopY, x2: skirtLeftX, y2: skirtTopY + vOffset, type: 'detail' });
+            lines.push({ x1: skirtRightX, y1: skirtTopY, x2: skirtRightX, y2: skirtTopY + vOffset, type: 'detail' });
         }
     }
 
