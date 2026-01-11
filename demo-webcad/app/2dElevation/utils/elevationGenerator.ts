@@ -693,12 +693,13 @@ export class ElevationGenerator {
             const cx = width / 2;
             const cy = depth / 2;
 
-            // Inset ratio 0.5
-            // Inner Box corners
-            // The inset is 50% of the distance from edge to center.
+            // Inset ratio 0.5 based on MINIMUM dimension to ensure uniform inset (like offset polygon)
             // Edge is 0. Center is width/2. Distance = width/2. 50% is width/4.
-            const insetX = width * 0.25;
-            const insetY = depth * 0.25;
+            const minDim = Math.min(width, depth);
+            const inset = minDim * 0.25;
+
+            const insetX = inset;
+            const insetY = inset;
 
             const innerX1 = insetX;
             const innerY1 = insetY;
