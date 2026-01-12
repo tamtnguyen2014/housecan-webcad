@@ -18,6 +18,7 @@ export enum DrawMode {
   NONE = 'none',
   DRAG = 'drag', // Kéo thả - vẽ rectangle
   POINT = 'point', // Chấm điểm - vẽ polygon
+  ROOF = 'roof', // Chấm điểm - vẽ mái
 }
 
 export interface RoomDrawConfig {
@@ -736,6 +737,28 @@ export function createPointRoomConfig(
       });
 
       return payload;
+    },
+  };
+}
+
+/**
+ * Create point config for roof drawing
+ */
+export function createPointRoofConfig(
+  getSnapPoints?: () => Point[]
+): PointConfig {
+  return {
+    minPoints: 3,
+    eventName: 'roof-drawn',
+    getSnapPoints: getSnapPoints,
+    snapThreshold: 15,
+    createDataCallback: (points: Point[]) => {
+      console.log('[ROOF DRAWN] points:', points);
+      return {
+        mode: DrawMode.ROOF,
+        polygon: points,
+        overhang: 2, // Mặc định overhang
+      };
     },
   };
 }

@@ -6,6 +6,7 @@
 import Konva from 'konva';
 import { Point, EquipmentType, FittingType } from '../../types';
 import * as THREE from 'three';
+import { RoofEntity } from '../../../Optiframe/Utils/3DGeometryUtils';
 import {
   Category,
   getLocalImageUrl,
@@ -47,6 +48,7 @@ import {
   initMetaData,
   ImageNodeDimensions,
 } from '../../../Optiframe/Utils';
+import { ViewerConfig } from '../../../FloorPlan/constants/ViewerConfig';
 
 export const DOOR_DIMENSIONS = {
   single: { width: 0.5, height: 0.1 },
@@ -1006,4 +1008,140 @@ export function createGroup(
     console.log('[FACILITY] createGroup: DEFAULT FACILITY', { category, id });
     return addFacilityGroup(group, options);
   }
+}
+
+// Interfaces for Dimension
+export interface IDimensionEntity {
+  start: Point2D;
+  end: Point2D;
+  label: string;
+}
+
+export function drawDimensions(
+  container: Konva.Group,
+  dimensions: IDimensionEntity[],
+  options: {
+    scaleFactor?: number;
+    unitLabel?: string;
+  } = {}
+) {
+  const { scaleFactor = 0.01, unitLabel = 'm' } = options;
+
+  // Clear old dimensions
+  const oldGroup = container.find('.auto-dimensions');
+  oldGroup.forEach((node) => node.destroy());
+
+  if (!dimensions || dimensions.length === 0) return;
+
+  const group = new Konva.Group({ name: 'auto-dimensions' });
+
+  dimensions.forEach((dim) => {
+    const start = dim.start;
+    const end = dim.end;
+
+    // Main Line
+    const line = new Konva.Line({
+      points: [start.x, start.y, end.x, end.y],
+      stroke: '#000000',
+      strokeWidth: 0.01, //ViewerConfig.DIMENSION.LINE_WIDTH * scaleFactor,
+    });
+
+    // Ticks (Slash)
+    const tickLen = 0.05;
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const tickAngle = angle + Math.PI / 2; // 90 degrees (perpendicular)
+
+    const dx = Math.cos(tickAngle) * tickLen;
+    const dy = Math.sin(tickAngle) * tickLen;
+
+    const startTick = new Konva.Line({
+      points: [start.x - dx, start.y - dy, start.x + dx, start.y + dy],
+      stroke: '#000000',
+      strokeWidth: 0.01,
+    });
+    const endTick = new Konva.Line({
+      points: [end.x - dx, end.y - dy, end.x + dx, end.y + dy],
+      stroke: '#000000',
+      strokeWidth: 0.01,
+    });
+
+    // Text
+    const midX = (start.x + end.x) / 2;
+    const midY = (start.y + end.y) / 2;
+
+    const angleDeg =
+      (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
+    let textRotation = angleDeg;
+    if (textRotation > 90 || textRotation <= -90) textRotation += 180;
+
+    // Check overlap logic: if dim length < label length (approx "99.99"), rotate 90 deg
+    const dimLength = Math.hypot(end.x - start.x, end.y - start.y);
+    const fontSize = ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor;
+    // Estimate width of "99.99" (approx 4 chars + dot). Use factor 3.5 relative to font size
+    const maxLabelWidth = fontSize * 3.5;
+
+    const isVertical = dimLength < maxLabelWidth;
+    if (isVertical) {
+      textRotation -= 90; // Rotate to perpendicular (corrected direction)
+    }
+
+    const text = new Konva.Text({
+      x: midX,
+      y: midY,
+      text: dim.label + ' ' + unitLabel,
+      fontSize: ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor,
+      fill: '#000000',
+      fontFamily: ViewerConfig.DIMENSION.FONT_FAMILY,
+      rotation: textRotation,
+      scaleY: -1,
+      align: 'center',
+      verticalAlign: isVertical ? 'middle' : 'bottom',
+    });
+
+    const padding = ViewerConfig.DIMENSION.TEXT_PADDING * 2 * scaleFactor;
+
+    if (isVertical) {
+      text.offsetX(-padding);
+      text.offsetY(text.height() / 2);
+    } else {
+      text.offsetX(text.width() / 2);
+      text.offsetY(padding);
+    }
+
+    group.add(line);
+    group.add(startTick);
+    group.add(endTick);
+    group.add(text);
+  });
+
+  container.add(group);
+}
+
+/**
+ * Draw 3D Roof entities on 2D canvas (Projection XZ)
+ */
+export function drawRoof(
+  group: Konva.Group,
+  roofEntities: RoofEntity[],
+  scaleFactor: number = 1
+) {
+  if (!group) return;
+  group.destroyChildren();
+
+  if (!roofEntities || roofEntities.length === 0) return;
+
+  roofEntities.forEach((roof) => {
+    // Map 3D points (x, y, z) to 2D (x, z) for Top-Down view
+    const points = roof.polygon.flatMap((p) => [p.x, p.z]);
+
+    const poly = new Konva.Line({
+      points: points,
+      closed: true,
+      stroke: '#ff0000', // Red outline for visibility
+      strokeWidth: 2 * scaleFactor, // Scale line width
+      fill: 'rgba(255, 0, 0, 0.2)', // Semi-transparent fill
+      listening: false,
+    });
+    group.add(poly);
+  });
 }

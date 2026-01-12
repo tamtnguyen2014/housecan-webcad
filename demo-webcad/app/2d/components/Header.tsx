@@ -54,6 +54,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
   const [isExistingMode, setIsExistingMode] = useState(false); // Existing mode default OFF
   const [isBlockingMode, setIsBlockingMode] = useState(false);
+  const [isAutoDimension, setIsAutoDimension] = useState(false);
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
   const eventBus = EventBus.getInstance();
@@ -332,6 +333,36 @@ const Header = ({ onFloorChange }: HeaderProps) => {
             </div>
             {/* menu edit */}
             <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={() => {
+                  const newState = !isAutoDimension;
+                  setIsAutoDimension(newState);
+                  eventBus.emit('toggle-auto-dimension', { isActive: newState });
+                }}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
+                  isAutoDimension
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm'
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+                title="Toggle Auto Dimensions"
+              >
+                <span className='font-semibold'>Auto Dimension {isAutoDimension ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={() => eventBus.emit('change-draw-mode', { mode: 'ROOF' })}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+                title="Draw Roof (Polyline)"
+              >
+                <span className='font-semibold'>Roof</span>
+              </button>
+            </div>
+            {/* menu edit */}
+            {/* <div className='flex h-full items-center border-r px-3.5'>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
@@ -353,7 +384,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
+            </div> */}
           </div>
           <div className='flex h-full items-center'>
             <div className='mr-2 flex items-center gap-1'>
