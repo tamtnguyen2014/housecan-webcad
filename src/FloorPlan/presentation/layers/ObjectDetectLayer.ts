@@ -257,7 +257,7 @@ export class ObjectDetectLayer {
     // Calculate width - reduce 50% for elementId 10125 (light)
     let width = this.defaultIconSize * 100; // Convert to pixels
     if (obj.elementId === 10125) {
-      width = width * 0.5; // 50% size for light icons
+      width = width * 0.8; // 50% size for light icons
     }
 
     // Create object group
