@@ -688,14 +688,15 @@ export class RoofGeometryBuilder {
 
     private buildGableRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
-        const polygon = data.polygon;
+        const polygon = data.polygon; // Blue line (inner) - for walls
+        const roofPolygon = data.offsetPolygon && data.offsetPolygon.length > 0 ? data.offsetPolygon : polygon; // Red line (outer) - for roof
         const runHeight = data.run / 1000;
         const riseHeight = data.rise / 1000;
         const thickness = this.thickness;
         const EPSILON = 0.01;
-        const overhangInMeters = data.overhang / 1000; // Convert mm to meters
+        const overhangInMeters = data.overhang / 1000;
 
-        // Base Walls - use inner polygon (subtract overhang)
+        // Base Walls - use inner polygon
         const innerWallPolygon = this.getOffsetPolygon(polygon, -overhangInMeters);
         const wallMesh = this.buildBaseWalls(innerWallPolygon, riseHeight, thickness);
         group.add(wallMesh);
@@ -708,11 +709,8 @@ export class RoofGeometryBuilder {
         const processedInternal: Point3D[] = [];
         rawPoints.forEach(p => {
             const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
-            const onBoundary = this.getDistToContour(p, polygon) < EPSILON;
+            const onBoundary = this.getDistToContour(p, roofPolygon) < EPSILON;
 
-            // For Gable, ridge ends ARE on boundary likely, but needed as internal reference
-            // Wait, logic in page.tsx says: if (dStart < EPSILON) isRidgePoint = true;
-            // AND "if (!exists && (!onBoundary || isRidgePoint))"
             let isRidgePoint = false;
             if (ridgeLine) {
                 const dStart = Math.sqrt((p.x - ridgeLine.start.x) ** 2 + (p.y - ridgeLine.start.y) ** 2);
@@ -726,11 +724,10 @@ export class RoofGeometryBuilder {
         });
 
         let maxDist = 0;
-        processedInternal.forEach(p => { const d = this.getDistToContour(p, polygon); if (d > maxDist) maxDist = d; });
+        processedInternal.forEach(p => { const d = this.getDistToContour(p, roofPolygon); if (d > maxDist) maxDist = d; });
 
         // Calculate heights
         processedInternal.forEach(p => {
-            // If ridge point, it's at TOP height
             let isRidgePoint = false;
             if (ridgeLine) {
                 const dStart = Math.sqrt((p.x - ridgeLine.start.x) ** 2 + (p.y - ridgeLine.start.y) ** 2);
@@ -741,22 +738,21 @@ export class RoofGeometryBuilder {
             if (isRidgePoint) {
                 p.z = riseHeight + runHeight; // Top of gable
             } else {
-                const d = this.getDistToContour(p, polygon);
+                const d = this.getDistToContour(p, roofPolygon);
                 const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
                 p.z = riseHeight + ratio * runHeight;
             }
         });
 
-        // Corner Mapping
-        // For Gable, we map corners to ridge ends if they are close
-        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(polygon.length).fill(null);
+        // Corner Mapping - use roofPolygon (with overhang)
+        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(roofPolygon.length).fill(null);
         const ridgeZ = riseHeight + runHeight;
         const ridgeStart3D = ridgeLine ? new THREE.Vector3(ridgeLine.start.x, ridgeZ, -ridgeLine.start.y) : null;
         const ridgeEnd3D = ridgeLine ? new THREE.Vector3(ridgeLine.end.x, ridgeZ, -ridgeLine.end.y) : null;
 
         if (ridgeLine && ridgeStart3D && ridgeEnd3D) {
-            for (let i = 0; i < polygon.length; i++) {
-                const cp = polygon[i];
+            for (let i = 0; i < roofPolygon.length; i++) {
+                const cp = roofPolygon[i];
                 // Simple logic: map to closest ridge end
                 const dStart = Math.sqrt((cp.x - ridgeLine.start.x) ** 2 + (cp.y - ridgeLine.start.y) ** 2);
                 const dEnd = Math.sqrt((cp.x - ridgeLine.end.x) ** 2 + (cp.y - ridgeLine.end.y) ** 2);
@@ -767,21 +763,19 @@ export class RoofGeometryBuilder {
             }
         }
 
-        // Panel Gen
-        for (let i = 0; i < polygon.length; i++) {
-            const p1_2d = polygon[i];
-            const p2_2d = polygon[(i + 1) % polygon.length];
+        // Panel Gen - use roofPolygon for roof surface
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const p1_2d = roofPolygon[i];
+            const p2_2d = roofPolygon[(i + 1) % roofPolygon.length];
             const v1_int = cornerToInternal[i];
-            const v2_int = cornerToInternal[(i + 1) % polygon.length];
+            const v2_int = cornerToInternal[(i + 1) % roofPolygon.length];
 
             if (v1_int && v2_int) {
                 const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
                 const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
 
                 if (v1_int.distanceTo(v2_int) < EPSILON) {
-                    // Gable Ends (Green Walls) Logic
-                    // In page.tsx: "const w = new THREE.Mesh(geom, baseMaterial);"
-                    // This creates the vertical gable walls filling the gap
+                    // Gable Ends (Triangular walls)
                     const geom = new THREE.BufferGeometry();
                     const vertices = new Float32Array([
                         p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, v1_int.x, v1_int.y, v1_int.z,
@@ -789,7 +783,7 @@ export class RoofGeometryBuilder {
                     ]);
                     geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
                     geom.computeVertexNormals();
-                    const w = new THREE.Mesh(geom, this.materials.base); // Using base material for gable walls
+                    const w = new THREE.Mesh(geom, this.materials.base);
                     group.add(w);
                 } else {
                     // Sloped Roof Panels
