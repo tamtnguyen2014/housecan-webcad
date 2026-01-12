@@ -17,3 +17,4 @@ export { StructureHandler } from './StructureHandler';
 export { ShapeHandler } from './ShapeHandler';
 export { WallHandler } from './WallHandler';
 export { PillarHandler } from './PillarHandler';
+export { DimensionHandler } from './DimensionHandler';

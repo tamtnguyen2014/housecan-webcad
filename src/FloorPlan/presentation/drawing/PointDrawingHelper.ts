@@ -12,12 +12,15 @@ export interface PointConfig {
   minPoints?: number;
   eventName: string;
   createDataCallback: (points: Point[]) => any;
+  getSnapPoints?: () => Point[];
+  snapThreshold?: number;
 }
 
 export class PointDrawingHelper extends BaseDrawingHelper {
   private points: Point[] = [];
   private previewShape: Konva.Line | null = null;
   private pointShapes: Konva.Circle[] = [];
+  private snapShape: Konva.Circle | null = null;
   private config: PointConfig | null = null;
 
   enable(config: PointConfig): void {
@@ -58,14 +61,56 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     if (e.evt.button !== 0) return;
 
     this.stopEvent(e);
-    const pos = this.getCanvasPosition(e.evt);
+    let pos = this.getCanvasPosition(e.evt);
+    let isSnapped = false;
+
+    // Apply snap on click
+    if (this.config?.getSnapPoints) {
+      const snapPoints = this.config.getSnapPoints();
+      if (this.points.length > 0) {
+        snapPoints.push(this.points[0]);
+      }
+
+      const threshold = (this.config.snapThreshold || 10) / this.scale;
+      const snapped = this.findNearestPoint(pos, snapPoints, threshold);
+      if (snapped) {
+        pos = snapped;
+        isSnapped = true;
+      }
+
+      // Strict Mode: Only allow if snapped
+      if (!isSnapped) {
+        return;
+      }
+    }
+
     this.addPoint(pos);
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
+    let pos = this.getCanvasPosition(e.evt);
+
+    // SNAP LOGIC
+    if (this.config?.getSnapPoints) {
+      const snapPoints = this.config.getSnapPoints();
+      // Also add the start point to snap list (to close loop)
+      if (this.points.length > 0) {
+        snapPoints.push(this.points[0]);
+      }
+
+      const threshold = (this.config.snapThreshold || 10) / this.scale;
+      const snapped = this.findNearestPoint(pos, snapPoints, threshold);
+
+      if (snapped) {
+        pos = snapped;
+        this.showSnapIndicator(pos);
+      } else {
+        this.hideSnapIndicator();
+      }
+    }
+
     if (this.points.length === 0) return;
 
-    const pos = this.getCanvasPosition(e.evt);
     const minPoints = this.config?.minPoints || 3;
 
     // Preview luôn hiển thị khi di chuyển chuột (trừ khi đã complete)
@@ -101,6 +146,25 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   };
 
   private addPoint(pos: Point): void {
+    const minPoints = this.config?.minPoints || 3;
+
+    // Check Close Loop (if we have at least 1 point)
+    if (this.points.length > 0) {
+      const first = this.points[0];
+      // Check if snapped to start point (distance check)
+      const dist = Math.sqrt(
+        Math.pow(pos.x - first.x, 2) + Math.pow(pos.y - first.y, 2)
+      );
+
+      // Use a small epsilon since points might be exact reference or calculated values
+      if (dist < 0.001) {
+        if (this.points.length >= minPoints) {
+          this.completePolygon();
+        }
+        return; // Don't add start point again
+      }
+    }
+
     this.points.push(pos);
 
     // Add point marker
@@ -117,21 +181,10 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.drawGroup.add(pointCircle);
     this.pointShapes.push(pointCircle);
 
-    const minPoints = this.config?.minPoints || 3;
-
-    // CHỈ tự động complete cho wall (minPoints = 2)
-    // Room và các polygon khác (minPoints >= 3) vẫn cần context menu để complete
+    // Wall Autocomplete Logic (minPoints=2)
     if (minPoints === 2 && this.points.length >= minPoints) {
-      // Wall mode: tự động complete khi có đủ 2 điểm
       this.completePolygon();
       return;
-    }
-
-    // Room/polygon mode: KHÔNG tự động complete, chờ context menu
-
-    // Update preview line (nếu chưa đủ điểm)
-    if (this.points.length >= 1) {
-      // Preview sẽ được update trong handleMouseMove
     }
 
     this.layer.batchDraw();
@@ -190,6 +243,53 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     if (this.previewShape) {
       this.previewShape.destroy();
       this.previewShape = null;
+    }
+  }
+
+  private findNearestPoint(
+    target: Point,
+    points: Point[],
+    threshold: number
+  ): Point | null {
+    let nearest: Point | null = null;
+    let minDist = Infinity;
+
+    for (const p of points) {
+      const dist = Math.sqrt(
+        Math.pow(target.x - p.x, 2) + Math.pow(target.y - p.y, 2)
+      );
+      if (dist < minDist) {
+        minDist = dist;
+        nearest = p;
+      }
+    }
+
+    if (minDist <= threshold) {
+      return nearest;
+    }
+    return null;
+  }
+
+  private showSnapIndicator(pos: Point): void {
+    if (!this.snapShape) {
+      this.snapShape = new Konva.Circle({
+        radius: 5 / this.scale,
+        stroke: '#E0115F',
+        strokeWidth: 2 / this.scale,
+        fill: 'transparent',
+        listening: false,
+      });
+      this.drawGroup.add(this.snapShape);
+    }
+    this.snapShape.position({ x: pos.x, y: pos.y });
+    this.snapShape.visible(true);
+    this.layer.batchDraw();
+  }
+
+  private hideSnapIndicator(): void {
+    if (this.snapShape) {
+      this.snapShape.visible(false);
+      this.layer.batchDraw();
     }
   }
 }

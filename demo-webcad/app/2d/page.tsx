@@ -557,7 +557,7 @@ const Page2D = () => {
     // Helper function to get comprehensive room information
     const getRoomInfo = (roomId: string, additionalInfo: Record<string, any> = {}) => {
       const roomInfo: any = { roomId, ...additionalInfo };
-      
+
       const roomHandler = RoomHandler.getInstance();
       if (roomHandler) {
         const roomEntity = roomHandler.getEntity(roomId);
@@ -575,7 +575,7 @@ const Page2D = () => {
           roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
           roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
           roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
-          
+
           // Add segments info (same format as room-segments-changed)
           if (roomEntity.edgeLengths && roomEntity.edgeLengths.length > 0) {
             roomInfo.segments = roomEntity.edgeLengths.map(edge => ({
@@ -586,7 +586,7 @@ const Page2D = () => {
             roomInfo.segmentsCount = roomInfo.segments.length;
             roomInfo.totalSegmentsLength = roomInfo.segments.reduce((sum: number, seg: any) => sum + parseFloat(seg.length || 0), 0).toFixed(2);
           }
-          
+
           // Add annotationData (same format as room-segments-changed)
           roomInfo.annotationData = {
             areaSquareMeters: roomEntity.areaSquareMeters,
@@ -613,7 +613,7 @@ const Page2D = () => {
           };
         }
       }
-      
+
       return roomInfo;
     };
 
@@ -813,7 +813,7 @@ const Page2D = () => {
         console.warn('[Page2D] No room ID found in dragged payload');
         return;
       }
-      
+
       const roomInfo = getRoomInfo(roomId);
       console.log('[Page2D] [ONCHANGE] room-dragged', roomInfo);
 
@@ -827,7 +827,7 @@ const Page2D = () => {
       // Reload data từ FloorPlan model và render lại
       const floorPlan = floorPlanRef.current;
       if (!floorPlan) return;
-      
+
       const updatedFlattenedData = floorPlan.getFlattenedActiveElementsForViewer();
       viewerRef.current.loadData(
         updatedFlattenedData as Parameters<typeof viewerRef.current.loadData>[0]
@@ -856,7 +856,7 @@ const Page2D = () => {
           length: edge.length?.toFixed(2)
         }))
       });
-      
+
       console.log('[Page2D] [ONCHANGE] room-resized', roomInfo);
 
       const currentFloorPlan = floorPlanRef.current;
@@ -1848,7 +1848,7 @@ const Page2D = () => {
     }) => {
       // Tính tổng độ dài các segment
       const totalSegmentsLength = payload.segments.reduce((sum, seg) => sum + seg.length, 0);
-      
+
       // Lấy thông tin room từ viewer
       let roomInfo: any = {
         roomId: payload.roomId,
@@ -1862,7 +1862,7 @@ const Page2D = () => {
           length: seg.length.toFixed(2)
         }))
       };
-      
+
       // Lấy RoomHandler instance trực tiếp
       const roomHandler = RoomHandler.getInstance();
       if (roomHandler) {
@@ -1879,7 +1879,7 @@ const Page2D = () => {
           roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
         }
       }
-      
+
       console.log('[Page2D] [ONCHANGE] room-wall-perimeter-changed', roomInfo);
     };
 
@@ -1895,7 +1895,7 @@ const Page2D = () => {
         roomName: payload.roomName,
         perimeter: payload.perimeter.toFixed(2)
       };
-      
+
       // Lấy RoomHandler instance trực tiếp
       const roomHandler = RoomHandler.getInstance();
       if (roomHandler) {
@@ -1912,7 +1912,7 @@ const Page2D = () => {
           roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
         }
       }
-      
+
       console.log('[Page2D] [ONCHANGE] room-floor-perimeter-changed', roomInfo);
     };
     eventBus.on('room-wall-perimeter-changed', handleRoomWallPerimeterChanged);
@@ -1933,7 +1933,7 @@ const Page2D = () => {
     }) => {
       // Tính tổng độ dài các segment
       const totalSegmentsLength = payload.segments.reduce((sum, seg) => sum + seg.length, 0);
-      
+
       // Lấy thông tin room từ viewer
       let roomInfo: any = {
         roomId: payload.roomId,
@@ -1946,7 +1946,7 @@ const Page2D = () => {
           length: seg.length.toFixed(2)
         }))
       };
-      
+
       // Lấy RoomHandler instance trực tiếp
       const roomHandler = RoomHandler.getInstance();
       if (roomHandler) {
@@ -1969,7 +1969,7 @@ const Page2D = () => {
           }
         }
       }
-      
+
       console.log('[Page2D] [ONCHANGE] room-segments-changed', roomInfo);
     };
     eventBus.on('room-segments-changed', handleRoomSegmentsChanged);
@@ -2911,7 +2911,7 @@ const Page2D = () => {
         const roomsGroup = viewerRef.current.getRoomsGroup?.();
         const mainLayer = viewerRef.current.getMainLayer?.();
         const scale = viewerRef.current.getScale?.() || 100;
-        
+
         if (roomsGroup && mainLayer) {
           console.log('[handleDuplicate] Setting up RoomHandler context from viewer');
           roomHandler.setRenderingContext(eventBus, scale, roomsGroup, mainLayer);
@@ -3448,6 +3448,24 @@ const Page2D = () => {
     console.log('[Page2D] Updating URL to:', newUrl);
     router.push(newUrl);
   };
+
+  // Listen for Auto Dimension Toggle
+  useEffect(() => {
+    const eventBus = EventBus.getInstance();
+    const handleToggleAutoDimension = (payload: { isActive: boolean }) => {
+      console.log('[Page2D] Toggling Auto Dimension...', payload);
+      if (viewerRef.current?.handleToggleAutoDimension) {
+        viewerRef.current.handleToggleAutoDimension(payload.isActive);
+      } else {
+        console.warn('[Page2D] handleToggleAutoDimension not found on viewer instance');
+      }
+    };
+
+    eventBus.on('toggle-auto-dimension', handleToggleAutoDimension);
+    return () => {
+      eventBus.off('toggle-auto-dimension', handleToggleAutoDimension);
+    };
+  }, []);
 
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
