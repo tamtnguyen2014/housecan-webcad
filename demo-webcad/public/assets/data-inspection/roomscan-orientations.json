@@ -1,0 +1,19 @@
+{
+    "roomScanOrientations": [
+        {
+            "modelId": "bim_5_47",
+            "orientation": {
+                "heading": 163.9517059326172,
+                "location": {
+                    "accuracy": 11.380150630546597,
+                    "altitude": 14.36609376987041,
+                    "latitude": 10.790319072059543,
+                    "longitude": 106.65197198565025,
+                    "timestamp": 789898061.487996
+                },
+                "orientationText": "164° S",
+                "timestamp": 789898061.971663
+            }
+        }
+    ]
+}

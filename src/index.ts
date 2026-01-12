@@ -9,8 +9,8 @@ export type { CreatedRoomPayload } from './FloorPlan/presentation/FloorPlanViewe
 export { FloorPlan } from './FloorPlan/domain/models/FloorPlan';
 
 // Export InspectionIconLayer for inspection data visualization
-export { InspectionIconLayer } from './FloorPlan/presentation/layers';
-export type { InspectionIconLayerConfig } from './FloorPlan/presentation/layers';
+export { InspectionIconLayer, SitescanLayer } from './FloorPlan/presentation/layers';
+export type { InspectionIconLayerConfig, SitescanLayerConfig } from './FloorPlan/presentation/layers';
 export type {
   InspectionData,
   InspectionApiResponse,

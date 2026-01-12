@@ -20,7 +20,7 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   center: Point2D = { x: 0, y: 0 };
   rotation: number | null = null;
   entities: IEntityCollection<IEntity> = new EntityCollection<IEntity>();
-  
+
   // Bounding box properties
   minX: number = 0;
   minY: number = 0;
@@ -36,10 +36,10 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   fillColor: string = '#eaf3e3b0'; // Background color với alpha b0
   strokeColor: string = '#89b985'; // Border color
   strokeWidth: number = 1; // Base stroke width (sẽ chia cho scale khi render)
-  
+
   // Zoom percentage (1.0 = 100%, 1.1 = 110%, 0.9 = 90%)
   zoomPercentage: number = 1.2; // Mặc định phóng to 10%
-  
+
   // Scale để tính stroke width
   scale: number = 100; // Default scale
 
@@ -173,7 +173,7 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
   calculateBoundingBox(isScanData: boolean = true): boolean {
     // Lấy tất cả room entities từ this.entities
     const allRooms = this.entities.getByCategory(Category.ROOM) as RoomEntity[] | undefined;
-    
+
     if (!allRooms || allRooms.length === 0) {
       console.warn('[FloorContainerEntity] No room entities found in this.entities');
       return false;
@@ -202,12 +202,12 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
       if (!room.group) {
         continue; // Bỏ qua room chưa được render
       }
-      
+
       const roomWorldPoints = room.getPolygonPoints();
       if (!roomWorldPoints || roomWorldPoints.length === 0) {
         continue; // Bỏ qua room không có polygon
       }
-      
+
       // Thêm tất cả points vào danh sách chung (đã là world coordinates rồi)
       allTransformedPoints.push(...roomWorldPoints);
     }
@@ -267,19 +267,19 @@ export class FloorContainerEntity extends BaseEntity implements IFloorContainer 
 
     // Tạo rectangle từ bounding box
     // Rectangle được vẽ từ center, nên cần offset về góc dưới-trái
-    const rect = new Konva.Rect({
-      name: 'floor-container-rect',
-      x: -this.width / 2, // Offset từ center về góc dưới-trái
-      y: -this.height / 2, // Offset từ center về góc dưới-trái
-      width: this.width,
-      height: this.height,
-      fill: this.fillColor, // Background color
-      stroke: this.strokeColor, // Border color
-      strokeWidth: this.strokeWidth / scale, // Stroke width chia cho scale
-      listening: false,
-    });
+    // const rect = new Konva.Rect({
+    //   name: 'floor-container-rect',
+    //   x: -this.width / 2, // Offset từ center về góc dưới-trái
+    //   y: -this.height / 2, // Offset từ center về góc dưới-trái
+    //   width: this.width,
+    //   height: this.height,
+    //   fill: this.fillColor, // Background color
+    //   stroke: this.strokeColor, // Border color
+    //   strokeWidth: this.strokeWidth / scale, // Stroke width chia cho scale
+    //   listening: false,
+    // });
 
-    group.add(rect);
+    // group.add(rect);
     this.group = group;
   }
 
