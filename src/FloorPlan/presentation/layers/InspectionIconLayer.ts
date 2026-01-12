@@ -319,13 +319,15 @@ export class InspectionIconLayer {
   public toggleByIconId(iconId: number): void {
     const iconNodes = this.getIconNodesByIconId(iconId);
     if (iconNodes.length === 0) {
-      console.warn(`[InspectionIconLayer] No icons found with iconId: ${iconId}`);
+      console.warn(
+        `[InspectionIconLayer] No icons found with iconId: ${iconId}`
+      );
       return;
     }
 
     // Toggle based on first icon's current visibility
     const currentVisibility = iconNodes[0].visible();
-    iconNodes.forEach(node => {
+    iconNodes.forEach((node) => {
       node.visible(!currentVisibility);
     });
 
@@ -334,7 +336,9 @@ export class InspectionIconLayer {
       layer.batchDraw();
     }
 
-    console.log(`[InspectionIconLayer] Toggled ${iconNodes.length} icon(s) with iconId: ${iconId} to ${!currentVisibility}`);
+    console.log(
+      `[InspectionIconLayer] Toggled ${iconNodes.length} icon(s) with iconId: ${iconId} to ${!currentVisibility}`
+    );
   }
 
   /**
@@ -344,11 +348,13 @@ export class InspectionIconLayer {
   public showByIconId(iconId: number): void {
     const iconNodes = this.getIconNodesByIconId(iconId);
     if (iconNodes.length === 0) {
-      console.warn(`[InspectionIconLayer] No icons found with iconId: ${iconId}`);
+      console.warn(
+        `[InspectionIconLayer] No icons found with iconId: ${iconId}`
+      );
       return;
     }
 
-    iconNodes.forEach(node => {
+    iconNodes.forEach((node) => {
       node.visible(true);
     });
 
@@ -357,7 +363,9 @@ export class InspectionIconLayer {
       layer.batchDraw();
     }
 
-    console.log(`[InspectionIconLayer] Showed ${iconNodes.length} icon(s) with iconId: ${iconId}`);
+    console.log(
+      `[InspectionIconLayer] Showed ${iconNodes.length} icon(s) with iconId: ${iconId}`
+    );
   }
 
   /**
@@ -367,11 +375,13 @@ export class InspectionIconLayer {
   public hideByIconId(iconId: number): void {
     const iconNodes = this.getIconNodesByIconId(iconId);
     if (iconNodes.length === 0) {
-      console.warn(`[InspectionIconLayer] No icons found with iconId: ${iconId}`);
+      console.warn(
+        `[InspectionIconLayer] No icons found with iconId: ${iconId}`
+      );
       return;
     }
 
-    iconNodes.forEach(node => {
+    iconNodes.forEach((node) => {
       node.visible(false);
     });
 
@@ -380,7 +390,9 @@ export class InspectionIconLayer {
       layer.batchDraw();
     }
 
-    console.log(`[InspectionIconLayer] Hid ${iconNodes.length} icon(s) with iconId: ${iconId}`);
+    console.log(
+      `[InspectionIconLayer] Hid ${iconNodes.length} icon(s) with iconId: ${iconId}`
+    );
   }
 
   /**
@@ -402,10 +414,10 @@ export class InspectionIconLayer {
    */
   private getIconNodesByIconId(iconId: number): Konva.Group[] {
     const matchingNodes: Konva.Group[] = [];
-    
+
     // Find icons with matching iconId from the loaded icons data
-    const matchingIcons = this.icons.filter(icon => icon.iconId === iconId);
-    
+    const matchingIcons = this.icons.filter((icon) => icon.iconId === iconId);
+
     for (const icon of matchingIcons) {
       const node = this.iconNodes.get(icon.id);
       if (node) {
