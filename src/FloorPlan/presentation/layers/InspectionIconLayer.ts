@@ -62,6 +62,7 @@ export class InspectionIconLayer {
     this.defaultIconSize = config.defaultIconSize ?? 0.5; // 0.5 meters default
 
     // Create dedicated group for inspection icons
+    // Đảo trục Y để phù hợp với hệ tọa độ floor plan
     this.inspectionGroup = new Konva.Group({
       name: 'inspectionIconGroup',
       visible: this.isVisible,
@@ -154,20 +155,21 @@ export class InspectionIconLayer {
    */
   private renderIcon(icon: ParsedInspectionIcon): void {
     // Calculate scaled position
-    // Note: Y is inverted in Konva coordinate system (negative scale on Y)
+    // Note: Y không cần đảo ở đây vì đã đảo ở inspectionGroup
     const scaledX = (icon.x * 100) / this.scale;
-    const scaledY = -(icon.y * 100) / this.scale; // Invert Y
+    const scaledY = (icon.y * 100) / this.scale; // Không đảo Y vì parent đã đảo
 
-    // Calculate size
+    // Calculate width - chỉ lấy từ icon.width
     const width = (icon.width || this.defaultIconSize) * 100; // Convert to pixels
-    const height = (icon.height || this.defaultIconSize) * 100;
 
     // Create icon group
+    // scaleY: -1 / this.scale để đảo ngược lại (vì parent đã đảo -1)
+    // Kết quả: -1 * (-1 / this.scale) = 1 / this.scale (icon đúng hướng)
     const iconGroup = new Konva.Group({
       x: scaledX,
       y: scaledY,
       scaleX: 1 / this.scale,
-      scaleY: -1 / this.scale, // Invert Y scale to match floor plan
+      scaleY: -1 / this.scale, // Đảo ngược lại để icon vẫn đúng hướng
       name: `inspection-icon-${icon.id}`,
       id: icon.id,
       listening: false,
@@ -176,8 +178,8 @@ export class InspectionIconLayer {
     // Add to inspection group first (so it has a layer for batchDraw)
     this.inspectionGroup.add(iconGroup);
 
-    // Load and render the icon image
-    this.loadIconImage(iconGroup, icon, width, height);
+    // Load and render the icon image (height sẽ được tính tự động từ aspect ratio)
+    this.loadIconImage(iconGroup, icon, width);
 
     // Store reference
     this.iconNodes.set(icon.id, iconGroup);
@@ -185,17 +187,21 @@ export class InspectionIconLayer {
 
   /**
    * Load icon image and add to group
+   * Height sẽ được tính tự động từ aspect ratio của image gốc
    */
   private loadIconImage(
     group: Konva.Group,
     icon: ParsedInspectionIcon,
-    width: number,
-    height: number
+    width: number
   ): void {
     const img = new Image();
     img.crossOrigin = 'anonymous';
 
     img.onload = () => {
+      // Tính height tự động theo tỉ lệ vốn có của icon
+      const aspectRatio = img.naturalHeight / img.naturalWidth;
+      const height = width * aspectRatio;
+
       const imageNode = new Konva.Image({
         image: img,
         x: -width / 2,
@@ -239,12 +245,12 @@ export class InspectionIconLayer {
         error
       );
 
-      // Add placeholder on error
+      // Add placeholder on error (sử dụng width và default aspect ratio 1:1)
       const placeholder = new Konva.Rect({
         x: -width / 2,
-        y: -height / 2,
+        y: -width / 2,
         width: width,
-        height: height,
+        height: width, // Default square nếu không load được image
         stroke: '#dc2626',
         strokeWidth: 2,
         fill: '#fee2e2',
