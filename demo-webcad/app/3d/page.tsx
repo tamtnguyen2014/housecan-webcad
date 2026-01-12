@@ -20,6 +20,7 @@ const Page3D = () => {
     const [riseValue, setRiseValue] = useState<number>(0);
     const [roofStyle, setRoofStyle] = useState<string>('shed');
     const [irimoyaWidthRatio, setIrimoyaWidthRatio] = useState<number>(0.5);
+    const [hasChidori, setHasChidori] = useState<boolean>(false);
 
     const sceneRef = useRef<THREE.Scene | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -76,6 +77,7 @@ const Page3D = () => {
                     const rise = item.rise || globalRoofSettings?.rise || 100;
                     const overhang = item.overhang || globalRoofSettings?.overhang || 400;
                     const shedDirection = item.shedDirection || globalRoofSettings?.shedDirection || 'up';
+                    const hasChidori = item.hasChidori !== undefined ? item.hasChidori : (globalRoofSettings?.hasChidori || false);
 
                     // Parse lines helper
                     const parseLine = (l: any) => ({
@@ -100,6 +102,7 @@ const Page3D = () => {
                             rise,
                             overhang,
                             shedDirection,
+                            hasChidori,
                             ridgeLine,
                             hipLines
                         });
@@ -124,6 +127,7 @@ const Page3D = () => {
                     setRunValue(first.run || 300);
                     setRiseValue(first.rise || 100);
                     setRoofStyle(first.style || 'shed');
+                    setHasChidori(first.hasChidori || false);
                 }
 
                 setDebugInfo({
@@ -220,7 +224,8 @@ const Page3D = () => {
         newDirection: string,
         currentRun: number,
         currentRise: number,
-        irimoyaRatio: number
+        irimoyaRatio: number,
+        hasChidori: boolean
     ) => {
         if (!sceneRef.current) return;
 
@@ -249,6 +254,7 @@ const Page3D = () => {
                     run: currentRun, // Allow global run/rise edit for now (easier visualization tuning)
                     rise: currentRise,
                     irimoyaRatio: irimoyaRatio,
+                    hasChidori: hasChidori,
                     // Preserve geometry
                     polygon: roofData.polygon,
                     offsetPolygon: roofData.offsetPolygon,
@@ -290,7 +296,7 @@ const Page3D = () => {
     // Listen for updates
     useEffect(() => {
         if (dataLoaded) {
-            rebuildRoof(roofStyle, shedDirection, runValue, riseValue, irimoyaWidthRatio);
+            rebuildRoof(roofStyle, shedDirection, runValue, riseValue, irimoyaWidthRatio, hasChidori);
 
             // Sync changes to Session Storage so 2D Elevation view sees the updates
             try {
@@ -307,6 +313,7 @@ const Page3D = () => {
                     parsed.roofSettings.run = runValue;
                     parsed.roofSettings.rise = riseValue;
                     parsed.roofSettings.irimoyaRatio = irimoyaWidthRatio;
+                    parsed.roofSettings.hasChidori = hasChidori;
                     // Note: Overhang is not currently editable in 3D but preserved in storage
 
                     sessionStorage.setItem('floorPlanData', JSON.stringify(parsed));
@@ -316,7 +323,7 @@ const Page3D = () => {
                 console.error('[3D] Error syncing to session storage:', e);
             }
         }
-    }, [shedDirection, runValue, riseValue, roofStyle, irimoyaWidthRatio, dataLoaded]);
+    }, [shedDirection, runValue, riseValue, roofStyle, irimoyaWidthRatio, hasChidori, dataLoaded]);
 
     return (
         <div className="relative w-full h-screen">
@@ -417,6 +424,7 @@ const Page3D = () => {
                                     className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer"
                                 />
                             </div>
+
                             <div>
                                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                                     Run (Slope Height): {runValue}mm
@@ -432,6 +440,24 @@ const Page3D = () => {
                                 />
                             </div>
                         </div>
+
+                        {/* Chidori Toggle */}
+                        {(roofStyle === 'irimoya' || roofStyle === 'hip' || roofStyle === 'gable') && (
+                            <div className="border-t pt-2 mt-2">
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        id="3d-chidori-toggle"
+                                        checked={hasChidori}
+                                        onChange={(e) => setHasChidori(e.target.checked)}
+                                        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    />
+                                    <label htmlFor="3d-chidori-toggle" className="text-xs font-semibold text-gray-700 cursor-pointer">
+                                        Show Chidori Hafu
+                                    </label>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
@@ -443,39 +469,37 @@ const Page3D = () => {
                         <p className="text-green-600 font-bold mb-1">Data loaded from 2D</p>
                         {debugInfo && (
                             <>
-                                <>
-                                    <div className="mb-2">
-                                        <p className="font-semibold text-gray-800">Roofs ({debugInfo.roofCount || 0}):</p>
-                                        <div className="max-h-64 overflow-y-auto">
-                                            {debugInfo.roofs && debugInfo.roofs.map((roof: any, idx: number) => (
-                                                <div key={idx} className="mb-2 border-b pb-2">
-                                                    <p className="font-bold text-xs text-blue-600">Roof #{idx + 1}</p>
-                                                    <ul className="list-disc pl-4 text-gray-600 text-[10px]">
-                                                        <li>Style: {roof.style || 'N/A'}</li>
-                                                        <li>Overhang: {roof.overhang} mm</li>
-                                                        <li>Run: {roof.run} mm</li>
-                                                        <li>Rise: {roof.rise} mm</li>
-                                                        <li>Points: {roof.polygon?.length || 0}</li>
-                                                        <li>Ridge Line: {roof.ridgeLine ? 'Yes' : 'No'}</li>
-                                                        <li>Hip Lines: {roof.hipLines?.length || 0}</li>
-                                                        {roof.shedDirection && (
-                                                            <li className="text-blue-600 font-semibold">
-                                                                Shed Direction: {roof.shedDirection}
-                                                            </li>
-                                                        )}
-                                                    </ul>
-                                                </div>
-                                            ))}
-                                        </div>
+                                <div className="mb-2">
+                                    <p className="font-semibold text-gray-800">Roofs ({debugInfo.roofCount || 0}):</p>
+                                    <div className="max-h-64 overflow-y-auto">
+                                        {debugInfo.roofs && debugInfo.roofs.map((roof: any, idx: number) => (
+                                            <div key={idx} className="mb-2 border-b pb-2">
+                                                <p className="font-bold text-xs text-blue-600">Roof #{idx + 1}</p>
+                                                <ul className="list-disc pl-4 text-gray-600 text-[10px]">
+                                                    <li>Style: {roof.style || 'N/A'}</li>
+                                                    <li>Overhang: {roof.overhang} mm</li>
+                                                    <li>Run: {roof.run} mm</li>
+                                                    <li>Rise: {roof.rise} mm</li>
+                                                    <li>Points: {roof.polygon?.length || 0}</li>
+                                                    <li>Ridge Line: {roof.ridgeLine ? 'Yes' : 'No'}</li>
+                                                    <li>Hip Lines: {roof.hipLines?.length || 0}</li>
+                                                    {roof.shedDirection && (
+                                                        <li className="text-blue-600 font-semibold">
+                                                            Shed Direction: {roof.shedDirection}
+                                                        </li>
+                                                    )}
+                                                </ul>
+                                            </div>
+                                        ))}
                                     </div>
-                                </>
+                                </div>
                             </>
                         )}
                     </div>
                 )}
             </div>
             <div ref={mountRef} className="w-full h-full" />
-        </div>
+        </div >
     );
 };
 

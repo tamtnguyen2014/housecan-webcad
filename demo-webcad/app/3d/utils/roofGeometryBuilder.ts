@@ -39,6 +39,7 @@ export interface RoofData {
     ridgeLine?: RidgeLine;
     hipLines?: HipLine[];
     irimoyaRatio?: number; // 0 to 1, default 0.5
+    hasChidori?: boolean;
 }
 
 export class RoofGeometryBuilder {
@@ -166,10 +167,7 @@ export class RoofGeometryBuilder {
         // Rotate to horizontal (XZ plane)
         geometry.rotateX(Math.PI / 2);
 
-        // Lift slightly to sit on top of walls (assuming walls at 0 to rise? No, flat roof usually sits on top plate)
-        // For visualization consistency with other roofs, we might want to put it at 'rise' height 
-        // OR just at 0 if the 'rise' param controls its height. 
-        // In the context of this app, 'rise' seems to be the wall height/base height.
+        // Lift slightly to sit on top of walls
         const elevation = data.rise / 1000;
         geometry.translate(0, elevation, 0);
 
@@ -328,9 +326,6 @@ export class RoofGeometryBuilder {
         const inset = roofHalfWidth * skirtRatio;
 
         // Clone and Inset Ridge Points
-        // RECONSTRUCTION: We reconstruct the full hypothetical Gable Ridge from the bounds
-        // to ensure we apply the inset correctly, regardless of whether the input ridgeLine
-        // was already shortened (from 2D) or not.
         const cx = (minX + maxX) / 2;
         const cy = (minY + maxY) / 2;
 
@@ -439,8 +434,156 @@ export class RoofGeometryBuilder {
         rLine.position.y += 0.05;
         group.add(rLine);
 
+        // Chidori Hafu Option
+        if (data.hasChidori) {
+            this.addChidoriGable(group, data, riseHeight, runHeight);
+        }
+
         return group;
     }
+
+    /**
+     * Adds a Chidori Hafu (Dormer Gable) to the roof group.
+     * Rules enforced:
+     * 1. Centered on axis (Symmetry).
+     * 2. Slope matches Main Roof slope exactly.
+     * 3. Ridge Height < Main Ridge Height.
+     * 4. Intersects (cuts) correctly into the main roof.
+     */
+    private addChidoriGable(group: THREE.Group, data: RoofData, riseHeight: number, runHeight: number) {
+        const polygon = data.offsetPolygon || data.polygon;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        polygon.forEach(p => {
+            minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        });
+
+        const width = maxX - minX;
+        const length = maxY - minY;
+        const cx = (minX + maxX) / 2;
+
+        // --- 1. Main Roof Topology Analysis ---
+        // Assume Front is MinY. Distance from eaves to ridge (horizontal projection)
+        // For standard hip/gable, this is length / 2 or width / 2 depending on orientation.
+        // We use the 'length' (Y-axis) as the slope direction for the front face.
+        const mainMaxDist = length / 2;
+        // Slope Gradient (Standardized): Height / Horizontal_Distance
+        const mainSlope = runHeight / mainMaxDist;
+
+        // --- 2. Positioning (Clamp & Safety) ---
+        // Move slightly lower (20% from eaves) to give more headroom
+        const posRatio = 0.2;
+        const distFromEaves = length * posRatio;
+        const targetY = minY + distFromEaves;
+
+        // Calculate Base Z at this position on the main roof
+        const zBase = riseHeight + (distFromEaves * mainSlope);
+        const zMainRidge = riseHeight + runHeight;
+
+        // --- 3. Chidori Dimensions with Height Constraint ---
+        // Target Width: ~30% of main roof width (reduced from 35% for better proportion)
+        const targetWidth = width * 0.3;
+
+        // Calculate Ideal Height based on Slope Matching
+        // h_ideal = slope * (target_width / 2)
+        const idealHeight = mainSlope * (targetWidth / 2);
+
+        // Strict Height Limit: Must be at least 15% lower than main ridge
+        // max_top_z = main_ridge_z - (roof_total_height * 0.15)
+        const maxTopZ = zMainRidge - (runHeight * 0.15);
+        const maxHeight = Math.max(0, maxTopZ - zBase);
+
+        // Final Dimensions (Clamped)
+        const chidoriHeight = Math.min(idealHeight, maxHeight);
+        // Back-calculate width from the clamped height to maintain slope!
+        // w = (h / slope) * 2
+        const chidoriHalfWidth = chidoriHeight / mainSlope;
+        const chidoriWidth = chidoriHalfWidth * 2;
+
+        const zChidoriRidge = zBase + chidoriHeight;
+
+        // --- 5. Intersection / Extrusion Depth ---
+        // Since we strictly match the main roof slope, the intersection line forms a perfect 45-degree angle (in UV space)
+        // on the plan view. The ridge intersection point is exactly 'halfWidth' behind the front face.
+        // We use a tiny epsilon to ensure the seam is closed visually.
+        const intersectionDepth = chidoriHalfWidth;
+
+        // Vertices
+        // Tip: Center, at Ridge Height, Front Face
+        const tip = new THREE.Vector3(cx, zChidoriRidge, -targetY);
+        // Left Base: Center - w/2, Base Height, Front Face
+        const left = new THREE.Vector3(cx - chidoriHalfWidth, zBase, -targetY);
+        // Right Base: Center + w/2, Base Height, Front Face
+        const right = new THREE.Vector3(cx + chidoriHalfWidth, zBase, -targetY);
+
+        // Tip Inner: The point where the Chidori ridge meets the Main Roof surface
+        // Positioned back by intersectionDepth. Z remains the same (horizontal ridge).
+        const tipIn = new THREE.Vector3(cx, zChidoriRidge, -(targetY + intersectionDepth));
+
+        // Geometry construction
+
+        // 1. Slopes (Roof Material - Dark Grey)
+        const slopeGeom = new THREE.BufferGeometry();
+        const slopeVerts: number[] = [];
+
+        const pushSlopeTri = (v1: THREE.Vector3, v2: THREE.Vector3, v3: THREE.Vector3) => {
+            slopeVerts.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
+        };
+
+        // Left Slope (Trimmed)
+        pushSlopeTri(left, tip, tipIn);
+        // Right Slope (Trimmed)
+        pushSlopeTri(right, tipIn, tip);
+
+        slopeGeom.setAttribute('position', new THREE.Float32BufferAttribute(slopeVerts, 3));
+        slopeGeom.computeVertexNormals();
+        const slopeMesh = new THREE.Mesh(slopeGeom, this.materials.top);
+        group.add(slopeMesh);
+
+
+        // 2. Front Face (Wall Material - Blue)
+        const frontGeom = new THREE.BufferGeometry();
+        const frontVerts: number[] = [];
+
+        // Front Face Triangle
+        frontVerts.push(left.x, left.y, left.z, right.x, right.y, right.z, tip.x, tip.y, tip.z);
+
+        frontGeom.setAttribute('position', new THREE.Float32BufferAttribute(frontVerts, 3));
+        frontGeom.computeVertexNormals();
+        const frontMesh = new THREE.Mesh(frontGeom, this.materials.base); // Use base material for the triangular wall
+        group.add(frontMesh);
+
+        // --- Decoration ---
+
+        // 1. Verge (Hafu) - Only slope edges, right on top of the front face edges.
+        const vergePts = [left, tip, right];
+        // Note: THREE.Line connects points in sequence, does not close loop unless LineLoop is used.
+        // So this draws Left -> Tip -> Right. Correct.
+        const vergeGeom = new THREE.BufferGeometry().setFromPoints(vergePts);
+        const vergeLine = new THREE.Line(vergeGeom, new THREE.LineBasicMaterial({ color: 0xFFD700, linewidth: 3 }));
+        // Offset slightly forward to prevent z-fighting
+        vergeLine.position.z += 0.05;
+        group.add(vergeLine);
+
+        // 2. Gegyo (Pendant) - At Tip projection
+        // Simple Diamond Shape
+        const gegyoSize = chidoriWidth * 0.08;
+        const gegyoCenter = new THREE.Vector3(tip.x, tip.y - gegyoSize, tip.z + 0.05);
+
+        const gegyoPts = [
+            new THREE.Vector3(gegyoCenter.x, gegyoCenter.y + gegyoSize / 2, gegyoCenter.z), // Top
+            new THREE.Vector3(gegyoCenter.x - gegyoSize / 2, gegyoCenter.y, gegyoCenter.z), // Left
+            new THREE.Vector3(gegyoCenter.x, gegyoCenter.y - gegyoSize, gegyoCenter.z),   // Bottom (Longer)
+            new THREE.Vector3(gegyoCenter.x + gegyoSize / 2, gegyoCenter.y, gegyoCenter.z), // Right
+            new THREE.Vector3(gegyoCenter.x, gegyoCenter.y + gegyoSize / 2, gegyoCenter.z)  // Close loop
+        ];
+
+        const gegyoGeom = new THREE.BufferGeometry().setFromPoints(gegyoPts);
+        // Fill or Line? Line for now matches style.
+        const gegyoLine = new THREE.Line(gegyoGeom, new THREE.LineBasicMaterial({ color: 0xFFD700, linewidth: 2 }));
+        group.add(gegyoLine);
+    }
+
 
     private buildHipRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
@@ -534,6 +677,11 @@ export class RoofGeometryBuilder {
 
         // Visualize Lines
         this.addDebugLines(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
+
+        // Chidori Hafu Option
+        if (data.hasChidori) {
+            this.addChidoriGable(group, data, riseHeight, runHeight);
+        }
 
         return group;
     }
@@ -656,6 +804,11 @@ export class RoofGeometryBuilder {
             const line = new THREE.Line(geom, this.materials.ridgeLine);
             line.position.y += 0.05;
             group.add(line);
+        }
+
+        // Chidori Hafu Option
+        if (data.hasChidori) {
+            this.addChidoriGable(group, data, riseHeight, runHeight);
         }
 
         return group;

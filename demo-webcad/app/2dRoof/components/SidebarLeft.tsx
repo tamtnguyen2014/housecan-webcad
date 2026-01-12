@@ -33,6 +33,8 @@ interface SidebarLeftProps {
   currentRun?: number;
   isRoofVisible?: boolean;
   onToggleRoofVisibility?: (visible: boolean) => void;
+  isChidoriEnabled?: boolean;
+  onToggleChidori?: (enabled: boolean) => void;
 }
 
 const SidebarLeft = ({
@@ -50,7 +52,9 @@ const SidebarLeft = ({
   currentRise,
   currentRun,
   isRoofVisible = true,
-  onToggleRoofVisibility
+  onToggleRoofVisibility,
+  isChidoriEnabled = false,
+  onToggleChidori
 }: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
@@ -325,6 +329,23 @@ const SidebarLeft = ({
                   Change
                 </Button>
               </div>
+            </div>
+          </div>
+        )}
+        {/* Chidori Option */}
+        {hasSelectedRoofStyle && onToggleChidori && (
+          <div className='mt-2 border-t pt-2'>
+            <div className='flex items-center gap-2'>
+              <input
+                type="checkbox"
+                id="chidori-toggle"
+                checked={isChidoriEnabled}
+                onChange={(e) => onToggleChidori(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+              />
+              <label htmlFor="chidori-toggle" className='text-xs text-gray-700 font-medium cursor-pointer'>
+                Add Chidori Hafu (Mái phụ)
+              </label>
             </div>
           </div>
         )}

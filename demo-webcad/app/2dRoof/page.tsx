@@ -266,6 +266,11 @@ const Page2D = () => {
     currentShedDirectionRef.current = currentShedDirection;
   }, [currentShedDirection]);
 
+  // Chidori State
+  const [hasChidori, setHasChidori] = useState<boolean>(false);
+  const hasChidoriRef = useRef(hasChidori);
+  useEffect(() => { hasChidoriRef.current = hasChidori; }, [hasChidori]);
+
 
   // End add
   useEffect(() => {
@@ -672,6 +677,7 @@ const Page2D = () => {
                 shedDirection: roofEntity?.shedDirection || 'up',
                 run: roofEntity?.pitch || roofRunRef.current, // Use global ref (current UI value) if entity missing
                 rise: roofEntity?.rise || roofRiseRef.current, // Explicitly add rise with fallback
+                hasChidori: roofEntity?.hasChidori || hasChidoriRef.current,
                 // Note: RoofEntity has pitch, but previously we used roofRunRef. Default to 300 if missing.
                 // Actually, let's use global ref values if entity values are missing (backward compat)
                 // or just rely on what we have.
@@ -735,6 +741,7 @@ const Page2D = () => {
               rise: roofRiseRef.current,
               style: currentRoofStyleRef.current,
               shedDirection: currentShedDirectionRef.current,
+              hasChidori: hasChidoriRef.current,
               gridUnit: gridUnit
             },
             roofBoundaries: roofBoundariesArray.length > 0 ? roofBoundariesArray[0] : null, // Legacy: first one
@@ -2799,6 +2806,8 @@ const Page2D = () => {
           currentOverhang={roofOverhang}
           isRoofVisible={isRoofVisible}
           onToggleRoofVisibility={handleToggleRoofVisibility}
+          isChidoriEnabled={hasChidori}
+          onToggleChidori={setHasChidori}
         />
         <div className='relative h-[inherit]'>
           {/* Context Menus */}
