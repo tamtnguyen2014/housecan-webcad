@@ -5,3 +5,9 @@
 
 export { InspectionIconLayer } from './InspectionIconLayer';
 export type { InspectionIconLayerConfig } from './InspectionIconLayer';
+
+export { ObjectDetectLayer } from './ObjectDetectLayer';
+export type {
+  ObjectDetectLayerConfig,
+  FloorPlanDataItem,
+} from './ObjectDetectLayer';

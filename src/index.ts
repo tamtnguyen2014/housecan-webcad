@@ -20,6 +20,16 @@ export type {
 } from './FloorPlan/types/InspectionData';
 export { parseAnnotation, extractIconAnnotations } from './FloorPlan/types/InspectionData';
 
+// Export ObjectDetectLayer for object detection data visualization
+export { ObjectDetectLayer } from './FloorPlan/presentation/layers';
+export type { ObjectDetectLayerConfig, FloorPlanDataItem } from './FloorPlan/presentation/layers';
+export type {
+  ObjectDetectItem,
+  ParsedObjectDetect,
+  ObjectDetectAnnotation,
+} from './FloorPlan/types/ObjectDetectData';
+export { parseObjectDetectData, groupObjectsByLabel, groupObjectsByRoom } from './FloorPlan/types/ObjectDetectData';
+
 // Export EventBus for UI integration
 export { EventBus } from './FloorPlan/core/EventBus';
 export type {

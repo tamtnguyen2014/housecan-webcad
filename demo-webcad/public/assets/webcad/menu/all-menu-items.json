@@ -1,0 +1,1799 @@
+[
+  {
+    "id": 10108,
+    "key": "10082_electrical",
+    "category": "electrical",
+    "name_en": "Water Heater Remote Control",
+    "name_ja": "給湯器リモコン",
+    "file_url": "/Icon/ALL_ICON/10108.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 827
+    }
+  },
+  {
+    "id": 10110,
+    "key": "10110_electrical",
+    "category": "electrical",
+    "name_en": "TV-equipped",
+    "name_ja": "TV付き",
+    "file_url": "/Icon/ALL_ICON/10110.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 806
+    }
+  },
+  {
+    "id": 10111,
+    "key": "10111_electrical",
+    "category": "electrical",
+    "name_en": "TV-unequipped",
+    "name_ja": "TVなし",
+    "file_url": "/Icon/ALL_ICON/10111.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10112,
+    "key": "10112_electrical",
+    "category": "electrical",
+    "name_en": "Chime Only",
+    "name_ja": "チャイムのみ",
+    "file_url": "/Icon/ALL_ICON/10112.svg",
+    "width": 20,
+    "height": 35,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10113,
+    "key": "10109_electrical",
+    "category": "electrical",
+    "name_en": "Distribution Board",
+    "name_ja": "分電盤",
+    "file_url": "/Icon/ALL_ICON/10113.svg",
+    "width": 30,
+    "height": 10,
+    "attributes": {
+      "spec_master_id": 831
+    }
+  },
+  {
+    "id": 10114,
+    "key": "10114_electrical",
+    "category": "electrical",
+    "name_en": "Fire Alarm Wireless",
+    "name_ja": "防災無線",
+    "file_url": "/Icon/ALL_ICON/10114.svg",
+    "width": 30,
+    "height": 10,
+    "attributes": {
+      "spec_master_id": 830
+    }
+  },
+  {
+    "id": 10116,
+    "key": "10116_electrical",
+    "category": "electrical",
+    "name_en": "One Outlet",
+    "name_ja": "1口コンセント",
+    "file_url": "/Icon/ALL_ICON/10116.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 819
+    }
+  },
+  {
+    "id": 10117,
+    "key": "10117_electrical",
+    "category": "electrical",
+    "name_en": "Two Outlet",
+    "name_ja": "2口コンセント",
+    "file_url": "/Icon/ALL_ICON/10117.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 820
+    }
+  },
+  {
+    "id": 10118,
+    "key": "10118_electrical",
+    "category": "electrical",
+    "name_en": "Earth-equipped Outlet",
+    "name_ja": "アース付コンセント",
+    "file_url": "/Icon/ALL_ICON/10118.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 821
+    }
+  },
+  {
+    "id": 10119,
+    "key": "10119_electrical",
+    "category": "electrical",
+    "name_en": "Air Conditioner Outlet",
+    "name_ja": "エアコンコンセント",
+    "file_url": "/Icon/ALL_ICON/10119.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 822
+    }
+  },
+  {
+    "id": 10120,
+    "key": "10120_electrical",
+    "category": "electrical",
+    "name_en": "Waterproof Outlet",
+    "name_ja": "防水コンセント",
+    "file_url": "/Icon/ALL_ICON/10120.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 823
+    }
+  },
+  {
+    "id": 10121,
+    "key": "10121_electrical",
+    "category": "electrical",
+    "name_en": "TV Outlet",
+    "name_ja": "テレビコンセント",
+    "file_url": "/Icon/ALL_ICON/10121.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 824
+    }
+  },
+  {
+    "id": 10122,
+    "key": "10122_electrical",
+    "category": "electrical",
+    "name_en": "Phone Outlet",
+    "name_ja": "電話コンセント",
+    "file_url": "/Icon/ALL_ICON/10122.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 825
+    }
+  },
+  {
+    "id": 10123,
+    "key": "10123_electrical",
+    "category": "electrical",
+    "name_en": "Internet Outlet",
+    "name_ja": "インターネットコンセント",
+    "file_url": "/Icon/ALL_ICON/10123.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 826
+    }
+  },
+  {
+    "id": 10125,
+    "key": "10125_electrical",
+    "category": "electrical",
+    "name_en": "Ceiling Light",
+    "name_ja": "天井付け照明器具",
+    "file_url": "/Icon/ALL_ICON/10125.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 816
+    }
+  },
+  {
+    "id": 10126,
+    "key": "10126_electrical",
+    "category": "electrical",
+    "name_en": "Down Light",
+    "name_ja": "ダウン照明器具",
+    "file_url": "/Icon/ALL_ICON/10126.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 817
+    }
+  },
+  {
+    "id": 10127,
+    "key": "10127_electrical",
+    "category": "electrical",
+    "name_en": "Bracket Light",
+    "name_ja": "ブラケット照明器具",
+    "file_url": "/Icon/ALL_ICON/10127.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 818
+    }
+  },
+  {
+    "id": 10129,
+    "key": "10129_electrical",
+    "category": "electrical",
+    "name_en": "Button Number(1)",
+    "name_ja": "ボタン数(1)",
+    "file_url": "/Icon/ALL_ICON/10129.svg",
+    "width": 20,
+    "height": 35,
+    "attributes": {
+      "spec_master_id": 812
+    }
+  },
+  {
+    "id": 10130,
+    "key": "10130_electrical",
+    "category": "electrical",
+    "name_en": "Button Number(2)",
+    "name_ja": "ボタン数(2)",
+    "file_url": "/Icon/ALL_ICON/10130.svg",
+    "width": 20,
+    "height": 35,
+    "attributes": {
+      "spec_master_id": 813
+    }
+  },
+  {
+    "id": 10131,
+    "key": "10131_electrical",
+    "category": "electrical",
+    "name_en": "Button Number(3)",
+    "name_ja": "ボタン数(3)",
+    "file_url": "/Icon/ALL_ICON/10131.svg",
+    "width": 20,
+    "height": 35,
+    "attributes": {
+      "spec_master_id": 814
+    }
+  },
+  {
+    "id": 10132,
+    "key": "10132_electrical",
+    "category": "electrical",
+    "name_en": "Button Number(4)",
+    "name_ja": "ボタン数(4)",
+    "file_url": "/Icon/ALL_ICON/10132.svg",
+    "width": 20,
+    "height": 35,
+    "attributes": {
+      "spec_master_id": 815
+    }
+  },
+  {
+    "id": 10082,
+    "key": "10082_equipment",
+    "category": "equipment",
+    "name_en": "Kitchen I Type Right Sink",
+    "name_ja": "キッチン I型 右シンク",
+    "file_url": "/Icon/ALL_ICON/10082.svg",
+    "width": 200,
+    "height": 50,
+    "attributes": {
+      "spec_master_id": 774
+    }
+  },
+  {
+    "id": 10083,
+    "key": "10083_equipment",
+    "category": "equipment",
+    "name_en": "Kitchen I Type Left Sink",
+    "name_ja": "キッチン I型 左シンク",
+    "file_url": "/Icon/ALL_ICON/10083.svg",
+    "width": 200,
+    "height": 50,
+    "attributes": {
+      "spec_master_id": 775
+    }
+  },
+  {
+    "id": 10084,
+    "key": "10084_equipment",
+    "category": "equipment",
+    "name_en": "Kitchen L Type Right Sink",
+    "name_ja": "キッチン L型 右シンク",
+    "file_url": "/Icon/ALL_ICON/10084.svg",
+    "width": 200,
+    "height": 130,
+    "attributes": {
+      "spec_master_id": 776
+    }
+  },
+  {
+    "id": 10085,
+    "key": "10085_equipment",
+    "category": "equipment",
+    "name_en": "Kitchen L Type Left Sink",
+    "name_ja": "キッチン L型 左シンク",
+    "file_url": "/Icon/ALL_ICON/10085.svg",
+    "width": 200,
+    "height": 130,
+    "attributes": {
+      "spec_master_id": 777
+    }
+  },
+  {
+    "id": 10087,
+    "key": "10087_equipment",
+    "category": "equipment",
+    "name_en": "Bathtub Conventional",
+    "name_ja": "浴槽 在来風呂",
+    "file_url": "/Icon/ALL_ICON/10087.svg",
+    "width": 200,
+    "height": 138,
+    "attributes": {
+      "spec_master_id": 779
+    }
+  },
+  {
+    "id": 10088,
+    "key": "10088_equipment",
+    "category": "equipment",
+    "name_en": "Unit Bath 0.75 Tsubo",
+    "name_ja": "ユニットバス0.75坪",
+    "file_url": "/Icon/ALL_ICON/10088.svg",
+    "width": 200,
+    "height": 159,
+    "attributes": {
+      "spec_master_id": 780
+    }
+  },
+  {
+    "id": 10089,
+    "key": "10089_equipment",
+    "category": "equipment",
+    "name_en": "Unit Bath 1 Tsubo",
+    "name_ja": "ユニットバス1坪",
+    "file_url": "/Icon/ALL_ICON/10089.svg",
+    "width": 200,
+    "height": 159,
+    "attributes": {
+      "spec_master_id": 781
+    }
+  },
+  {
+    "id": 10090,
+    "key": "10090_equipment",
+    "category": "equipment",
+    "name_en": "Unit Bath 1.25 Tsubo",
+    "name_ja": "ユニットバス1.25坪",
+    "file_url": "/Icon/ALL_ICON/10090.svg",
+    "width": 200,
+    "height": 138,
+    "attributes": {
+      "spec_master_id": 782
+    }
+  },
+  {
+    "id": 10092,
+    "key": "10092_equipment",
+    "category": "equipment",
+    "name_en": "Washbasin 1",
+    "name_ja": "洗面台_1",
+    "file_url": "/Icon/ALL_ICON/10092.svg",
+    "width": 100,
+    "height": 64,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10093,
+    "key": "10093_equipment",
+    "category": "equipment",
+    "name_en": "Washbasin 2",
+    "name_ja": "洗面台_2",
+    "file_url": "/Icon/ALL_ICON/10093.svg",
+    "width": 100,
+    "height": 64,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10094,
+    "key": "10094_equipment",
+    "category": "equipment",
+    "name_en": "Washbasin 3",
+    "name_ja": "洗面台_3",
+    "file_url": "/Icon/ALL_ICON/10094.svg",
+    "width": 100,
+    "height": 64,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10095,
+    "key": "10095_equipment",
+    "category": "equipment",
+    "name_en": "hand wash basin",
+    "name_ja": "手洗器",
+    "file_url": "/Icon/ALL_ICON/10095.svg",
+    "width": 100,
+    "height": 73,
+    "attributes": {
+      "spec_master_id": 804
+    }
+  },
+  {
+    "id": 10097,
+    "key": "10097_equipment",
+    "category": "equipment",
+    "name_en": "Western Style Toilet",
+    "name_ja": "洋風便器",
+    "file_url": "/Icon/ALL_ICON/10097.svg",
+    "width": 50,
+    "height": 82,
+    "attributes": {
+      "spec_master_id": 801
+    }
+  },
+  {
+    "id": 10098,
+    "key": "10098_equipment",
+    "category": "equipment",
+    "name_en": "Japanese Style Toilet",
+    "name_ja": "和式便器",
+    "file_url": "/Icon/ALL_ICON/10098.svg",
+    "width": 60,
+    "height": 85,
+    "attributes": {
+      "spec_master_id": 786
+    }
+  },
+  {
+    "id": 10099,
+    "key": "10099_equipment",
+    "category": "equipment",
+    "name_en": "laundry_tub",
+    "name_ja": "洗濯パン",
+    "file_url": "/Icon/ALL_ICON/10099.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": 787
+    }
+  },
+  {
+    "id": 10101,
+    "key": "10101_equipment",
+    "category": "equipment",
+    "name_en": "Gas Water Heater",
+    "name_ja": "ガス給湯器",
+    "file_url": "/Icon/ALL_ICON/10101.svg",
+    "width": 150,
+    "height": 86,
+    "attributes": {
+      "spec_master_id": 788
+    }
+  },
+  {
+    "id": 10102,
+    "key": "10102_equipment",
+    "category": "equipment",
+    "name_en": "Kerosene Boiler",
+    "name_ja": "灯油ボイラー",
+    "file_url": "/Icon/ALL_ICON/10102.svg",
+    "width": 100,
+    "height": 184,
+    "attributes": {
+      "spec_master_id": 789
+    }
+  },
+  {
+    "id": 10103,
+    "key": "10103_equipment",
+    "category": "equipment",
+    "name_en": "Electric Water Heater",
+    "name_ja": "電気温水器",
+    "file_url": "/Icon/ALL_ICON/10103.svg",
+    "width": 100,
+    "height": 92,
+    "attributes": {
+      "spec_master_id": 790
+    }
+  },
+  {
+    "id": 10104,
+    "key": "10104_equipment",
+    "category": "equipment",
+    "name_en": "Eco Cute Heat Pump",
+    "name_ja": "エコキュート",
+    "file_url": "/Icon/ALL_ICON/10104.svg",
+    "width": 100,
+    "height": 43,
+    "attributes": {
+      "spec_master_id": 791
+    }
+  },
+  {
+    "id": 10106,
+    "key": "10106_equipment",
+    "category": "equipment",
+    "name_en": "Wall Mounted Air Conditioner",
+    "name_ja": "壁掛けエアコン",
+    "file_url": "/Icon/ALL_ICON/10106.svg",
+    "width": 100,
+    "height": 43,
+    "attributes": {
+      "spec_master_id": 792
+    }
+  },
+  {
+    "id": 10107,
+    "key": "10107_equipment",
+    "category": "equipment",
+    "name_en": "Ceiling Mounted Air Conditioner",
+    "name_ja": "天井埋込エアコン",
+    "file_url": "/Icon/ALL_ICON/10107.svg",
+    "width": 100,
+    "height": 100,
+    "attributes": {
+      "spec_master_id": 793
+    }
+  },
+  {
+    "id": 10043,
+    "key": "10043_fitting",
+    "category": "fitting",
+    "name_en": "Western Single Door",
+    "name_ja": "洋-片開戸",
+    "file_url": "/Icon/ALL_ICON/10043.svg",
+    "width": 200,
+    "height": 118,
+    "attributes": {
+      "width": 790,
+      "height": 2000,
+      "spec_master_id": 705
+    }
+  },
+  {
+    "id": 10044,
+    "key": "10044_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Parent Child Door",
+    "name_ja": "洋‐親子戸",
+    "file_url": "/Icon/ALL_ICON/10044.svg",
+    "width": 200,
+    "height": 99,
+    "attributes": {
+      "width": 1240,
+      "height": 2000,
+      "spec_master_id": 706
+    }
+  },
+  {
+    "id": 10045,
+    "key": "10045_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Double Swing Doors",
+    "name_ja": "洋‐両開戸",
+    "file_url": "/Icon/ALL_ICON/10045.svg",
+    "width": 200,
+    "height": 99,
+    "attributes": {
+      "width": 780,
+      "height": 2000,
+      "spec_master_id": 707
+    }
+  },
+  {
+    "id": 10046,
+    "key": "10046_fitting",
+    "category": "fitting",
+    "name_en": "Western Single Sliding Door",
+    "name_ja": "洋‐片引戸",
+    "file_url": "/Icon/ALL_ICON/10046.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 708
+    }
+  },
+  {
+    "id": 10047,
+    "key": "10047_fitting",
+    "category": "fitting",
+    "name_en": "Western Two Panel Single Slide Door",
+    "name_ja": "洋‐2枚片引戸",
+    "file_url": "/Icon/ALL_ICON/10047.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 709
+    }
+  },
+  {
+    "id": 10048,
+    "key": "10048_fitting",
+    "category": "fitting",
+    "name_en": "Western Three Panel Single Slide Door",
+    "name_ja": "洋‐3枚片引戸",
+    "file_url": "/Icon/ALL_ICON/10048.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 710
+    }
+  },
+  {
+    "id": 10049,
+    "key": "10049_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Sliding Door",
+    "name_ja": "洋‐引込戸",
+    "file_url": "/Icon/ALL_ICON/10049.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 711
+    }
+  },
+  {
+    "id": 10050,
+    "key": "10050_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Offset Sliding Door",
+    "name_ja": "洋‐アウトセット引戸",
+    "file_url": "/Icon/ALL_ICON/10050.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 712
+    }
+  },
+  {
+    "id": 10051,
+    "key": "10051_fitting",
+    "category": "fitting",
+    "name_en": "Western Two Panel Sliding Door",
+    "name_ja": "洋‐2枚引違戸",
+    "file_url": "/Icon/ALL_ICON/10051.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 713
+    }
+  },
+  {
+    "id": 10052,
+    "key": "10052_fitting",
+    "category": "fitting",
+    "name_en": "Western Three Panel Sliding Door",
+    "name_ja": "洋‐3枚引違戸",
+    "file_url": "/Icon/ALL_ICON/10052.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 714
+    }
+  },
+  {
+    "id": 10053,
+    "key": "10053_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Four Panel Sliding Door",
+    "name_ja": "洋‐4枚引違戸",
+    "file_url": "/Icon/ALL_ICON/10053.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 715
+    }
+  },
+  {
+    "id": 10054,
+    "key": "10054_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Double Folding Door",
+    "name_ja": "洋‐2枚折戸",
+    "file_url": "/Icon/ALL_ICON/10054.svg",
+    "width": 200,
+    "height": 80,
+    "attributes": {
+      "width": 780,
+      "height": 2000,
+      "spec_master_id": 716
+    }
+  },
+  {
+    "id": 10055,
+    "key": "10055_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Four Panel Folding Door",
+    "name_ja": "洋‐4枚折戸",
+    "file_url": "/Icon/ALL_ICON/10055.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 717
+    }
+  },
+  {
+    "id": 10056,
+    "key": "10056_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Six Panel Folding Door",
+    "name_ja": "洋‐6枚折戸",
+    "file_url": "/Icon/ALL_ICON/10056.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 718
+    }
+  },
+  {
+    "id": 10057,
+    "key": "10057_fitting",
+    "category": "fitting",
+    "name_en": "Western Style Eight Panel Folding Door",
+    "name_ja": "洋‐8枚折戸",
+    "file_url": "/Icon/ALL_ICON/10057.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 719
+    }
+  },
+  {
+    "id": 10058,
+    "key": "10058_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Single Sliding Door",
+    "name_ja": "和-片開戸　襖",
+    "file_url": "/Icon/ALL_ICON/10058.svg",
+    "width": 200,
+    "height": 118,
+    "attributes": {
+      "width": 780,
+      "height": 2000,
+      "spec_master_id": 720
+    }
+  },
+  {
+    "id": 10059,
+    "key": "10059_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Doors",
+    "name_ja": "和‐親子戸　襖",
+    "file_url": "/Icon/ALL_ICON/10059.svg",
+    "width": 200,
+    "height": 103,
+    "attributes": {
+      "width": 1200,
+      "height": 2000,
+      "spec_master_id": 721
+    }
+  },
+  {
+    "id": 10060,
+    "key": "10060_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Double Sliding Doors",
+    "name_ja": "和‐両開戸　襖",
+    "file_url": "/Icon/ALL_ICON/10060.svg",
+    "width": 200,
+    "height": 103,
+    "attributes": {
+      "width": 780,
+      "height": 2000,
+      "spec_master_id": 722
+    }
+  },
+  {
+    "id": 10061,
+    "key": "10061_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door",
+    "name_ja": "和‐片引戸　襖",
+    "file_url": "/Icon/ALL_ICON/10061.svg",
+    "width": 200,
+    "height": 78,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 723
+    }
+  },
+  {
+    "id": 10062,
+    "key": "10062_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+    "name_ja": "和‐2枚片引戸　襖",
+    "file_url": "/Icon/ALL_ICON/10062.svg",
+    "width": 200,
+    "height": 78,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 724
+    }
+  },
+  {
+    "id": 10063,
+    "key": "10063_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Three Panels",
+    "name_ja": "和‐3枚片引戸　襖",
+    "file_url": "/Icon/ALL_ICON/10063.svg",
+    "width": 200,
+    "height": 78,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 725
+    }
+  },
+  {
+    "id": 10064,
+    "key": "10064_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Doors",
+    "name_ja": "和‐引込戸　襖",
+    "file_url": "/Icon/ALL_ICON/10064.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 726
+    }
+  },
+  {
+    "id": 10065,
+    "key": "10065_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+    "name_ja": "和‐2枚引違戸　襖",
+    "file_url": "/Icon/ALL_ICON/default.svg",
+    "width": 200,
+    "height": 80,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 727
+    }
+  },
+  {
+    "id": 10066,
+    "key": "10066_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Three Panels",
+    "name_ja": "和‐3枚引違戸　襖",
+    "file_url": "/Icon/ALL_ICON/default.svg",
+    "width": 200,
+    "height": 80,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 728
+    }
+  },
+  {
+    "id": 10067,
+    "key": "10067_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Four Panels",
+    "name_ja": "和‐4枚引違戸　襖",
+    "file_url": "/Icon/ALL_ICON/default.svg",
+    "width": 200,
+    "height": 80,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 729
+    }
+  },
+  {
+    "id": 10068,
+    "key": "10068_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+    "name_ja": "和‐2枚引違天袋　襖",
+    "file_url": "/Icon/ALL_ICON/10068.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 780,
+      "height": 360,
+      "spec_master_id": 730
+    }
+  },
+  {
+    "id": 10069,
+    "key": "10069_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+    "name_ja": "和‐2枚引違地袋　襖",
+    "file_url": "/Icon/ALL_ICON/10069.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 780,
+      "height": 360,
+      "spec_master_id": 731
+    }
+  },
+  {
+    "id": 10070,
+    "key": "10070_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Four Sliding Doors",
+    "name_ja": "和‐4枚引違天袋　襖",
+    "file_url": "/Icon/ALL_ICON/10070.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 360,
+      "spec_master_id": 732
+    }
+  },
+  {
+    "id": 10071,
+    "key": "10071_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Four Sliding Sliding Doors",
+    "name_ja": "和‐4枚引違地袋　襖",
+    "file_url": "/Icon/ALL_ICON/10071.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 360,
+      "spec_master_id": 733
+    }
+  },
+  {
+    "id": 10072,
+    "key": "10072_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Two Panel Sliding Door Shoji",
+    "name_ja": "和‐2枚引違戸　障子",
+    "file_url": "/Icon/ALL_ICON/10072.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 2000,
+      "spec_master_id": 734
+    }
+  },
+  {
+    "id": 10073,
+    "key": "10073_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Three Panel Sliding Door Shoji",
+    "name_ja": "和‐3枚引違戸　障子",
+    "file_url": "/Icon/ALL_ICON/10073.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 2500,
+      "height": 2000,
+      "spec_master_id": 735
+    }
+  },
+  {
+    "id": 10074,
+    "key": "10074_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Four Panel Sliding Door Shoji",
+    "name_ja": "和‐4枚引違戸　障子",
+    "file_url": "/Icon/ALL_ICON/10074.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 2000,
+      "spec_master_id": 736
+    }
+  },
+  {
+    "id": 10075,
+    "key": "10075_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Screen With Two Sliding Transoms",
+    "name_ja": "和‐2枚引違欄間　障子",
+    "file_url": "/Icon/ALL_ICON/10075.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 360,
+      "spec_master_id": 737
+    }
+  },
+  {
+    "id": 10076,
+    "key": "10076_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door Shoin",
+    "name_ja": "和‐2枚引違書院　障子",
+    "file_url": "/Icon/ALL_ICON/10076.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 780,
+      "height": 1500,
+      "spec_master_id": 738
+    }
+  },
+  {
+    "id": 10077,
+    "key": "10077_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Four Sliding Doors Shoin Shoji",
+    "name_ja": "和‐4枚引違書院　障子",
+    "file_url": "/Icon/ALL_ICON/10077.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 1650,
+      "height": 1300,
+      "spec_master_id": 739
+    }
+  },
+  {
+    "id": 10078,
+    "key": "10078_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Sliding Door With Two Sliding Doors",
+    "name_ja": "和‐2枚中連引違　内障子",
+    "file_url": "/Icon/ALL_ICON/default.svg",
+    "width": 200,
+    "height": 80,
+    "attributes": {
+      "width": 1650,
+      "height": 1300,
+      "spec_master_id": 740
+    }
+  },
+  {
+    "id": 10079,
+    "key": "10079_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Three Panel Sliding Door With Inner Screen",
+    "name_ja": "和‐3枚中連引違　内障子",
+    "file_url": "/Icon/ALL_ICON/10079.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 2500,
+      "height": 1300,
+      "spec_master_id": 741
+    }
+  },
+  {
+    "id": 10080,
+    "key": "10080_fitting",
+    "category": "fitting",
+    "name_en": "Japanese Style Four Panel Sliding Door With Inner Screen",
+    "name_ja": "和‐4枚中連引違　内障子",
+    "file_url": "/Icon/ALL_ICON/10080.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "width": 3400,
+      "height": 1500,
+      "spec_master_id": 742
+    }
+  },
+  {
+    "id": 10139,
+    "category": "window",
+    "key": "10139_window",
+    "name_en": "Fixed Window",
+    "name_ja": "FIX窓",
+    "file_url": "/Icon/ALL_ICON/10139.svg",
+    "width": 200,
+    "height": 13,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10140,
+    "category": "window",
+    "key": "10140_window",
+    "name_en": "Sliding Window",
+    "name_ja": "上げ下げ窓",
+    "file_url": "/Icon/ALL_ICON/10140.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10141,
+    "category": "window",
+    "key": "10141_window",
+    "name_en": "Vertical Sliding Window",
+    "name_ja": "縦すべり出し窓",
+    "file_url": "/Icon/ALL_ICON/10141.svg",
+    "width": 200,
+    "height": 55,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10142,
+    "category": "window",
+    "key": "10142_window",
+    "name_en": "Horizontal Sliding Window",
+    "name_ja": "横すべり出し窓",
+    "file_url": "/Icon/ALL_ICON/10142.svg",
+    "width": 200,
+    "height": 37,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10143,
+    "category": "window",
+    "key": "10143_window",
+    "name_en": "Louver Window",
+    "name_ja": "ルーバー窓",
+    "file_url": "/Icon/ALL_ICON/10143.svg",
+    "width": 200,
+    "height": 48,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10144,
+    "category": "window",
+    "key": "10144_window",
+    "name_en": "Sliding Window",
+    "name_ja": "引違い窓",
+    "file_url": "/Icon/ALL_ICON/10144.svg",
+    "width": 200,
+    "height": 55,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10145,
+    "category": "window",
+    "key": "10145_window",
+    "name_en": "Bay Window",
+    "name_ja": "出窓",
+    "file_url": "/Icon/ALL_ICON/10145.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10146,
+    "category": "window",
+    "key": "10146_window",
+    "name_en": "2-Panel Sliding Window",
+    "name_ja": "2枚引違いテラス戸",
+    "file_url": "/Icon/ALL_ICON/10146.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10147,
+    "category": "window",
+    "key": "10147_window",
+    "name_en": "4-Panel Sliding Window",
+    "name_ja": "4枚引違いテラス戸",
+    "file_url": "/Icon/ALL_ICON/10147.svg",
+    "width": 200,
+    "height": 58,
+    "attributes": {
+      "category": "WINDOW",
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 20020,
+    "category": "object",
+    "key": "20020_object",
+    "file_url": "https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg",
+    "width": 100,
+    "height": 100,
+    "background_color": null,
+    "attributes": {
+      "example_key": "example_value"
+    }
+  },
+  {
+    "id": 10002,
+    "key": "10002_room",
+    "category": "room",
+    "name_en": "Western Style Room",
+    "name_ja": "洋室",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#EDE4D0"
+  },
+  {
+    "id": 10003,
+    "key": "10003_room",
+    "category": "room",
+    "name_en": "Japanese Style Room",
+    "name_ja": "和室",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E6F1EE"
+  },
+  {
+    "id": 10004,
+    "key": "10004_room",
+    "category": "room",
+    "name_en": "Entrance",
+    "name_ja": "玄関",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E6E2DA"
+  },
+  {
+    "id": 10005,
+    "key": "10005_room",
+    "category": "room",
+    "name_en": "Porch",
+    "name_ja": "ポーチ",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#D9DEE2"
+  },
+  {
+    "id": 10006,
+    "key": "10006_room",
+    "category": "room",
+    "name_en": "Garage",
+    "name_ja": "ガレージ",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E8E8E8"
+  },
+  {
+    "id": 10007,
+    "key": "10007_room",
+    "category": "room",
+    "name_en": "Living",
+    "name_ja": "リビング",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10008,
+    "key": "10008_room",
+    "category": "room",
+    "name_en": "Dining",
+    "name_ja": "ダイニング",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10009,
+    "key": "10009_room",
+    "category": "room",
+    "name_en": "Kitchen",
+    "name_ja": "キッチン",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10010,
+    "key": "10010_room",
+    "category": "room",
+    "name_en": "Living Dining",
+    "name_ja": "リビングダイニング",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10011,
+    "key": "10011_room",
+    "category": "room",
+    "name_en": "LDK",
+    "name_ja": "LDK",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10012,
+    "key": "10012_room",
+    "category": "room",
+    "name_en": "Bathroom",
+    "name_ja": "浴室",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#DDF4FA"
+  },
+  {
+    "id": 10013,
+    "key": "10013_room",
+    "category": "room",
+    "name_en": "Toilet",
+    "name_ja": "トイレ",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#DDF4FA"
+  },
+  {
+    "id": 10014,
+    "key": "10014_room",
+    "category": "room",
+    "name_en": "Washroom",
+    "name_ja": "洗面所",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#DDF4FA"
+  },
+  {
+    "id": 10015,
+    "key": "10015_room",
+    "category": "room",
+    "name_en": "Corridor Hallway",
+    "name_ja": "廊下",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#F3F3F3"
+  },
+  {
+    "id": 10016,
+    "key": "10016_room",
+    "category": "room",
+    "name_en": "Balcony",
+    "name_ja": "バルコニー",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E4E7DF"
+  },
+  {
+    "id": 10017,
+    "key": "10017_room",
+    "category": "room",
+    "name_en": "Alcove",
+    "name_ja": "床の間",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFEBC9"
+  },
+  {
+    "id": 10018,
+    "key": "10018_room",
+    "category": "room",
+    "name_en": "Veranda Wide Veranda",
+    "name_ja": "縁側",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#EDE7DC"
+  },
+  {
+    "id": 10019,
+    "key": "10019_room",
+    "category": "room",
+    "name_en": "Atrium Void",
+    "name_ja": "吹抜け",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFFFFF"
+  },
+  {
+    "id": 10020,
+    "key": "10020_room",
+    "category": "room",
+    "name_en": "Storage",
+    "name_ja": "収納",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#FFF5E7"
+  },
+  {
+    "id": 10021,
+    "key": "10021_room",
+    "category": "room",
+    "name_en": "Doma Earthen Floor",
+    "name_ja": "土間",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E1E1E1"
+  },
+  {
+    "id": 10201,
+    "key": "10201_room",
+    "category": "room",
+    "name_en": "Perimeter Strip",
+    "name_ja": "犬走り",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E1E1E1"
+  },
+  {
+    "id": 10202,
+    "key": "10202_room",
+    "category": "room",
+    "name_en": "Watersupplystand",
+    "name_ja": "給湯架台",
+    "file_url": "",
+    "wall_color": "#B4B4B4",
+    "background_color": "#E1E1E1"
+  },
+  {
+    "id": 10025,
+    "key": "10025_stair",
+    "category": "stair",
+    "name_en": "Straight Stairs",
+    "name_ja": "直階段",
+    "file_url": "/Icon/ALL_ICON/10025.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10026,
+    "key": "10026_stair",
+    "category": "stair",
+    "name_en": "Turning Stairs",
+    "name_ja": "折返し階段",
+    "file_url": "/Icon/ALL_ICON/10026.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10027,
+    "key": "10027_stair",
+    "category": "stair",
+    "name_en": "Folding Stairs",
+    "name_ja": "かね折れ階段",
+    "file_url": "/Icon/ALL_ICON/10027.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10028,
+    "key": "10028_stair",
+    "category": "stair",
+    "name_en": "Spiral Staircase",
+    "name_ja": "らせん階段",
+    "file_url": "/Icon/ALL_ICON/10028.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10029,
+    "key": "10029_stair",
+    "category": "stair",
+    "name_en": "U Turn Stairs",
+    "name_ja": "Uターン階段",
+    "file_url": "/Icon/ALL_ICON/10029.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10030,
+    "key": "10030_stair",
+    "category": "stair",
+    "name_en": "L Shaped Stairs",
+    "name_ja": "L型階段",
+    "file_url": "/Icon/ALL_ICON/10030.svg",
+    "width": 200,
+    "height": 180,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10031,
+    "key": "10031_stair",
+    "category": "stair",
+    "name_en": "Winding Staircase",
+    "name_ja": "曲がり階段",
+    "file_url": "/Icon/ALL_ICON/10031.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10032,
+    "key": "10032_stair",
+    "category": "stair",
+    "name_en": "Cantilevered Stairs",
+    "name_ja": "片持ち階段",
+    "file_url": "/Icon/ALL_ICON/10032.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10033,
+    "key": "10033_stair",
+    "category": "stair",
+    "name_en": "Uneven Staircase",
+    "name_ja": "段違い階段",
+    "file_url": "/Icon/ALL_ICON/10033.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10034,
+    "key": "10034_stair",
+    "category": "stair",
+    "name_en": "Stairs With Landing",
+    "name_ja": "踊り場付き階段",
+    "file_url": "/Icon/ALL_ICON/10034.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10035,
+    "key": "10035_stair",
+    "category": "stair",
+    "name_en": "Skeleton Stairs",
+    "name_ja": "スケルトン階段",
+    "file_url": "/Icon/ALL_ICON/10035.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10036,
+    "key": "10036_stair",
+    "category": "stair",
+    "name_en": "Two Way Stairs",
+    "name_ja": "二方向階段",
+    "file_url": "/Icon/ALL_ICON/10036.svg",
+    "width": 200,
+    "height": 192,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10037,
+    "key": "10037_stair",
+    "category": "stair",
+    "name_en": "Straight Staircase",
+    "name_ja": "ストレート階段",
+    "file_url": "/Icon/ALL_ICON/10037.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10038,
+    "key": "10038_stair",
+    "category": "stair",
+    "name_en": "Box Stairs",
+    "name_ja": "箱階段",
+    "file_url": "/Icon/ALL_ICON/10038.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10039,
+    "key": "10039_stair",
+    "category": "stair",
+    "name_en": "Alternating Tread Stairs",
+    "name_ja": "交互踏板階段",
+    "file_url": "/Icon/ALL_ICON/10039.svg",
+    "width": 120,
+    "height": 240,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10040,
+    "key": "10040_stair",
+    "category": "stair",
+    "name_en": "One Way Staircase",
+    "name_ja": "片廻り階段",
+    "file_url": "/Icon/ALL_ICON/10040.svg",
+    "width": 200,
+    "height": 200,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10041,
+    "key": "10041_stair",
+    "category": "stair",
+    "name_en": "Two Story Stairwell",
+    "name_ja": "二層吹抜け階段",
+    "file_url": "/Icon/ALL_ICON/10041.svg",
+    "width": 150,
+    "height": 259,
+    "attributes": {
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10022,
+    "category": "structure",
+    "key": "10022_structure",
+    "name_en": "Pillar",
+    "name_ja": "柱",
+    "file_url": "",
+    "width": 100,
+    "height": 100,
+    "attributes": {
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10023,
+    "category": "structure",
+    "key": "10023_structure",
+    "name_en": "Beam",
+    "name_ja": "梁",
+    "file_url": "",
+    "width": 100,
+    "height": 100,
+    "attributes": {
+      "example_key": "example_value",
+      "spec_master_id": null
+    }
+  },
+  {
+    "id": 10134,
+    "key": "10134_ventilation_equipment",
+    "category": "ventilation_equipment",
+    "name_en": "Wall Exhaust Fan φ100",
+    "name_ja": "壁排気ファンφ100",
+    "file_url": "/Icon/ALL_ICON/10134.svg",
+    "width": 50,
+    "height": 38,
+    "attributes": {
+      "spec_master_id": 811
+    }
+  },
+  {
+    "id": 10135,
+    "key": "10135_ventilation_equipment",
+    "category": "ventilation_equipment",
+    "name_en": "Range Hood Exhaust φ150",
+    "name_ja": "レンジフード排気φ150",
+    "file_url": "/Icon/ALL_ICON/10135.svg",
+    "width": 50,
+    "height": 38,
+    "attributes": {
+      "spec_master_id": 808
+    }
+  },
+  {
+    "id": 10136,
+    "key": "10136_ventilation_equipment",
+    "category": "ventilation_equipment",
+    "name_en": "Ceiling Exhaust Fan",
+    "name_ja": "天井排気ファン",
+    "file_url": "/Icon/ALL_ICON/10136.svg",
+    "width": 50,
+    "height": 50,
+    "attributes": {
+      "spec_master_id": 809
+    }
+  },
+  {
+    "id": 10137,
+    "key": "10137_ventilation_equipment",
+    "category": "ventilation_equipment",
+    "name_en": "Heat Exchanger",
+    "name_ja": "全熱交換器",
+    "file_url": "/Icon/ALL_ICON/10137.svg",
+    "width": 50,
+    "height": 25,
+    "attributes": {
+      "spec_master_id": 810
+    }
+  },
+  {
+    "id": 10194,
+    "key": "10194_ventilation_equipment",
+    "category": "ventilation_equipment",
+    "name_en": "Smoke Detection",
+    "name_ja": "煙感知器",
+    "file_url": "/Icon/ALL_ICON/10194.svg",
+    "width": 30,
+    "height": 30,
+    "attributes": {
+      "spec_master_id": 812
+    }
+  }
+]
