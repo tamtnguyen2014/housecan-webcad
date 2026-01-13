@@ -35,6 +35,25 @@ export interface FloorPlanDataItem {
 }
 
 /**
+ * Menu item interface (matching all-menu-items.json structure)
+ * Used for getting width and height for icons
+ */
+export interface MenuItem {
+  id: number;
+  key: string;
+  category: string;
+  name_en: string;
+  name_ja: string;
+  file_url: string;
+  width: number;
+  height: number;
+  attributes?: {
+    spec_master_id?: number | null;
+    [key: string]: unknown;
+  };
+}
+
+/**
  * Configuration for ObjectDetectLayer
  */
 export interface ObjectDetectLayerConfig {
@@ -50,6 +69,8 @@ export interface ObjectDetectLayerConfig {
   zIndex?: number;
   /** Base path for icon SVG files */
   iconBasePath?: string;
+  /** URL to all-menu-items.json file for getting icon dimensions */
+  menuItemsUrl?: string;
 }
 
 /**
@@ -67,6 +88,9 @@ export class ObjectDetectLayer {
   private isVisible: boolean;
   private defaultIconSize: number;
   private iconBasePath: string;
+  private menuItemsUrl: string;
+  private menuItemsCache: Map<number, MenuItem> = new Map();
+  private menuItemsLoaded: boolean = false;
 
   /**
    * Create a new ObjectDetectLayer
@@ -78,6 +102,9 @@ export class ObjectDetectLayer {
     this.isVisible = config.visible ?? true;
     this.defaultIconSize = config.defaultIconSize ?? 0.5; // 0.5 meters default
     this.iconBasePath = config.iconBasePath ?? '/icons/object-detect/';
+    this.menuItemsUrl =
+      config.menuItemsUrl ??
+      '/assets/webcad/menu/all-menu-items.json';
 
     // Create dedicated group for object detection icons
     this.objectGroup = new Konva.Group({
@@ -97,6 +124,14 @@ export class ObjectDetectLayer {
       // Default: move to top
       this.objectGroup.moveToTop();
     }
+
+    // Load menu items for icon dimensions
+    this.loadMenuItems().catch((error) => {
+      console.warn(
+        '[ObjectDetectLayer] Failed to load menu items, will use default sizes:',
+        error
+      );
+    });
 
     console.log('[ObjectDetectLayer] Initialized');
   }
@@ -184,6 +219,48 @@ export class ObjectDetectLayer {
   }
 
   /**
+   * Load menu items from JSON file to get icon dimensions
+   */
+  private async loadMenuItems(): Promise<void> {
+    if (this.menuItemsLoaded) {
+      return;
+    }
+
+    try {
+      const response = await fetch(this.menuItemsUrl);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const data: MenuItem[] = await response.json();
+
+      // Cache menu items by id (elementId)
+      data.forEach((item) => {
+        this.menuItemsCache.set(item.id, item);
+      });
+
+      this.menuItemsLoaded = true;
+      console.log(
+        `[ObjectDetectLayer] Loaded ${this.menuItemsCache.size} menu items`
+      );
+    } catch (error) {
+      console.error(
+        '[ObjectDetectLayer] Failed to load menu items from URL:',
+        error
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get menu item by elementId
+   * @param elementId The element ID to look up
+   * @returns MenuItem if found, null otherwise
+   */
+  private getMenuItem(elementId: number): MenuItem | null {
+    return this.menuItemsCache.get(elementId) || null;
+  }
+
+  /**
    * Load object detection data from array
    * @param data Array of ObjectDetectItem
    */
@@ -222,7 +299,18 @@ export class ObjectDetectLayer {
   /**
    * Render all loaded object detection icons
    */
-  public render(): void {
+  public async render(): Promise<void> {
+    // Ensure menu items are loaded before rendering
+    if (!this.menuItemsLoaded) {
+      try {
+        await this.loadMenuItems();
+      } catch (error) {
+        console.warn(
+          '[ObjectDetectLayer] Menu items not loaded, using default sizes'
+        );
+      }
+    }
+
     // Clear existing objects
     this.clear();
 
@@ -254,10 +342,23 @@ export class ObjectDetectLayer {
     const scaledX = (obj.x * 100) / this.scale;
     const scaledY = (obj.y * 100) / this.scale;
 
-    // Calculate width - reduce 50% for elementId 10125 (light)
-    let width = this.defaultIconSize * 100; // Convert to pixels
-    if (obj.elementId === 10125) {
-      width = width * 0.8; // 50% size for light icons
+    // Get width and height from menu items, fallback to default
+    const menuItem = this.getMenuItem(obj.elementId);
+    let width: number;
+    let height: number;
+
+    if (menuItem) {
+      // Use width and height from menu item (convert to pixels based on scale)
+      // Menu items have width/height in some unit, we'll use them directly as pixels
+      width = menuItem.width;
+      height = menuItem.height;
+    } else {
+      // Fallback to default size
+      width = this.defaultIconSize * 100; // Convert to pixels
+      height = width; // Square by default
+      console.warn(
+        `[ObjectDetectLayer] Menu item not found for elementId ${obj.elementId}, using default size`
+      );
     }
 
     // Create object group
@@ -276,7 +377,7 @@ export class ObjectDetectLayer {
     this.objectGroup.add(objectNode);
 
     // Load and render the icon image
-    this.loadObjectIcon(objectNode, obj, width);
+    this.loadObjectIcon(objectNode, obj, width, height);
 
     // Store reference
     this.objectNodes.set(obj.id, objectNode);
@@ -288,22 +389,30 @@ export class ObjectDetectLayer {
   private loadObjectIcon(
     group: Konva.Group,
     obj: ParsedObjectDetect,
-    width: number
+    width: number,
+    height: number
   ): void {
     const img = new Image();
     img.crossOrigin = 'anonymous';
 
     img.onload = () => {
-      // Calculate height based on aspect ratio
-      const aspectRatio = img.naturalHeight / img.naturalWidth;
-      const height = width * aspectRatio;
+      // Use provided width and height from menu items
+      // If height not provided, calculate from aspect ratio
+      let finalWidth = width;
+      let finalHeight = height;
+
+      if (!height || height === 0) {
+        // Fallback: calculate height based on aspect ratio
+        const aspectRatio = img.naturalHeight / img.naturalWidth;
+        finalHeight = width * aspectRatio;
+      }
 
       const imageNode = new Konva.Image({
         image: img,
-        x: -width / 2,
-        y: -height / 2,
-        width: width,
-        height: height,
+        x: -finalWidth / 2,
+        y: -finalHeight / 2,
+        width: finalWidth,
+        height: finalHeight,
         name: 'object-detect-icon-image',
         listening: false,
       });
@@ -316,7 +425,9 @@ export class ObjectDetectLayer {
         layer.batchDraw();
       }
 
-      console.log(`[ObjectDetectLayer] Icon loaded: ${obj.id} (${obj.label})`);
+      console.log(
+        `[ObjectDetectLayer] Icon loaded: ${obj.id} (${obj.label}) - ${finalWidth}x${finalHeight}`
+      );
     };
 
     img.onerror = (error) => {
@@ -678,6 +789,8 @@ export class ObjectDetectLayer {
     this.objectGroup.destroy();
     this.objectNodes.clear();
     this.objects = [];
+    this.menuItemsCache.clear();
+    this.menuItemsLoaded = false;
     console.log('[ObjectDetectLayer] Destroyed');
   }
 }

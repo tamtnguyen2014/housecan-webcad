@@ -3220,7 +3220,7 @@ const Page2D = () => {
       }
 
       // Render object detection icons
-      objectDetectLayerRef.current.render();
+      await objectDetectLayerRef.current.render();
 
       console.log(
         '[handleAutoLoad] ObjectDetectLayer initialized with',
