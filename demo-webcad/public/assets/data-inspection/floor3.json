@@ -1,0 +1,2560 @@
+[
+    {
+        "id": 303,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.954616+09:00",
+        "updated_at": "2026-01-13T13:30:08.954668+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": 10011,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "room",
+            "referenceOriginTransform": [
+                -0.100394286,
+                0,
+                0.99494773,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.99494773,
+                0,
+                -0.10039427,
+                0,
+                2.9749014,
+                0.086886175,
+                -0.5531331,
+                1
+            ],
+            "sections": [
+                {
+                    "center": [
+                        3.417879,
+                        0.08287496,
+                        -2.6679742
+                    ],
+                    "label": "LDK",
+                    "roomName": "LDK",
+                    "roomNameRoomSelected": "LDK1",
+                    "roomid": 10011
+                }
+            ],
+            "polygonCorners": [
+                [
+                    -3.3915775,
+                    4.982458,
+                    0
+                ],
+                [
+                    -2.4549122,
+                    4.982458,
+                    0
+                ],
+                [
+                    3.607504,
+                    4.982457,
+                    0
+                ],
+                [
+                    3.6075015,
+                    -3.1442504,
+                    0
+                ],
+                [
+                    -3.1376886,
+                    -3.14425,
+                    0
+                ],
+                [
+                    -3.1376886,
+                    -2.9930358,
+                    0
+                ],
+                [
+                    -3.547944,
+                    -2.9930358,
+                    0
+                ],
+                [
+                    -3.5479434,
+                    0.7370826,
+                    0
+                ],
+                [
+                    -3.1399734,
+                    0.7370826,
+                    0
+                ],
+                [
+                    -3.1399736,
+                    1.2472571,
+                    0
+                ],
+                [
+                    -3.391578,
+                    1.2472575,
+                    0
+                ],
+                [
+                    -3.3915772,
+                    3.2413993,
+                    0
+                ]
+            ],
+            "transform": [
+                0.77667177,
+                0,
+                -0.62990546,
+                0,
+                -0.6299054,
+                0,
+                -0.7766719,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                3.9024534,
+                -1.3024701,
+                -1.925734,
+                1
+            ],
+            "roomScanOrientations": [
+                {
+                    "modelId": "bim_10_91",
+                    "orientation": {
+                        "heading": 225.9307098388672,
+                        "location": {
+                            "accuracy": 11.380150630546597,
+                            "altitude": 14.36609376987041,
+                            "latitude": 10.790319072059543,
+                            "longitude": 106.65197198565025,
+                            "timestamp": 789971143.744682
+                        },
+                        "orientationText": "226° SW",
+                        "timestamp": 789971144.230061
+                    }
+                }
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 304,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.955061+09:00",
+        "updated_at": "2026-01-13T13:30:08.955086+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "floor",
+            "category": {
+                "floor": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                7.215007,
+                9.964914,
+                0
+            ],
+            "identifier": "9D5C6667-3656-40A3-885B-A5F172F530A1",
+            "polygonCorners": [
+                [
+                    -3.3915775,
+                    4.982458,
+                    0
+                ],
+                [
+                    -2.4549122,
+                    4.982458,
+                    0
+                ],
+                [
+                    3.607504,
+                    4.982457,
+                    0
+                ],
+                [
+                    3.6075015,
+                    -3.1442504,
+                    0
+                ],
+                [
+                    -3.1376886,
+                    -3.14425,
+                    0
+                ],
+                [
+                    -3.1376886,
+                    -2.9930358,
+                    0
+                ],
+                [
+                    -3.547944,
+                    -2.9930358,
+                    0
+                ],
+                [
+                    -3.5479434,
+                    0.7370826,
+                    0
+                ],
+                [
+                    -3.1399734,
+                    0.7370826,
+                    0
+                ],
+                [
+                    -3.1399736,
+                    1.2472571,
+                    0
+                ],
+                [
+                    -3.391578,
+                    1.2472575,
+                    0
+                ],
+                [
+                    -3.3915772,
+                    3.2413993,
+                    0
+                ]
+            ],
+            "story": 0,
+            "transform": [
+                0.77667177,
+                0,
+                -0.62990546,
+                0,
+                -0.6299054,
+                0,
+                -0.7766719,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                3.9024534,
+                -1.3024701,
+                -1.925734,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 305,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.955416+09:00",
+        "updated_at": "2026-01-13T13:30:08.955439+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "opening",
+            "attributeOpening": "null",
+            "category": {
+                "opening": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                1.0063474,
+                2.1296473,
+                0.046753883
+            ],
+            "identifier": "3B6CA589-97A5-4ACF-B751-0F777AAA4C5A",
+            "parentIdentifier": "87AA8437-B0A9-4AB9-8DAC-B1C1F04536D3",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.77657366,
+                0,
+                0.63002646,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                -0.6300264,
+                0,
+                -0.77657366,
+                0,
+                4.199895,
+                -0.22729373,
+                1.8414338,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 306,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.955720+09:00",
+        "updated_at": "2026-01-13T13:30:08.955742+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "window",
+            "attributeWindow": {
+                "height": 0,
+                "idIcon": "null",
+                "idWindowARSelected": "38ADD933-B444-43C1-86F8-717ACADB9BCA",
+                "modelNumber": "",
+                "timestamp": 789971366.535554,
+                "width": 0,
+                "windowType": ""
+            },
+            "category": {
+                "window": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                2.1767967,
+                1.886661,
+                0
+            ],
+            "identifier": "2B438CFF-433D-4195-8714-8E1FAFD745FE",
+            "parentIdentifier": "0F28E405-BF3E-431B-B2E8-7B19883846B8",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.6299784,
+                0,
+                0.7766126,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.7766126,
+                0,
+                0.6299784,
+                0,
+                4.944024,
+                0.26784182,
+                -6.452963,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 307,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.955949+09:00",
+        "updated_at": "2026-01-13T13:30:08.955968+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "window",
+            "attributeWindow": {
+                "height": 0,
+                "idIcon": "null",
+                "idWindowARSelected": "38ADD933-B444-43C1-86F8-717ACADB9BCA",
+                "modelNumber": "",
+                "timestamp": 789971366.535554,
+                "width": 0,
+                "windowType": ""
+            },
+            "category": {
+                "window": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "medium": {}
+            },
+            "dimensions": [
+                2.2674968,
+                1.9421511,
+                0
+            ],
+            "identifier": "B2F38CE3-CCB7-4E17-B030-F593786A30A7",
+            "parentIdentifier": "0F28E405-BF3E-431B-B2E8-7B19883846B8",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.6299784,
+                0,
+                0.7766127,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.7766127,
+                0,
+                0.6299784,
+                0,
+                7.440997,
+                0.29558682,
+                -3.3747933,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 308,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.956171+09:00",
+        "updated_at": "2026-01-13T13:30:08.956190+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                8.094765,
+                2.7616308,
+                0
+            ],
+            "identifier": "0F28E405-BF3E-431B-B2E8-7B19883846B8",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.6299052,
+                0,
+                0.77667195,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.776672,
+                0,
+                0.6299052,
+                0,
+                6.1564407,
+                0.08869804,
+                -4.957739,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 309,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.956384+09:00",
+        "updated_at": "2026-01-13T13:30:08.956401+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                6.115397,
+                2.7616308,
+                0
+            ],
+            "identifier": "CFE6AD22-77BF-461E-BCB9-0649F6FB582B",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.776672,
+                0,
+                -0.6299054,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.6299054,
+                0,
+                0.776672,
+                0,
+                1.2321441,
+                0.08869804,
+                -6.1751666,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 310,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.956648+09:00",
+        "updated_at": "2026-01-13T13:30:08.956670+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.5170567,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "EB0B6D12-31C3-4C32-8CBF-F48D517CD102",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.62665695,
+                0,
+                -0.7792952,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.7792952,
+                0,
+                -0.626657,
+                0,
+                0.7945185,
+                0.08869804,
+                -0.6869916,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 311,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.956867+09:00",
+        "updated_at": "2026-01-13T13:30:08.956885+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.3560488,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "5B15F549-C3C2-46BC-8A6F-666FBD5FC9A0",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.7764639,
+                0,
+                0.6301618,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.6301618,
+                0,
+                -0.7764639,
+                0,
+                3.246262,
+                0.08869804,
+                2.6150665,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 312,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.957149+09:00",
+        "updated_at": "2026-01-13T13:30:08.957173+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.352728,
+                2.7616308,
+                0
+            ],
+            "identifier": "0DF72130-8D39-47CD-A1E1-89D42667983B",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.77667123,
+                0,
+                -0.6299061,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.6299061,
+                0,
+                0.77667123,
+                0,
+                0.8195505,
+                0.08869804,
+                -0.3744289,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 313,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.957373+09:00",
+        "updated_at": "2026-01-13T13:30:08.957390+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                1.9875457,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "5A724EB3-D8D4-42B8-A5D6-3D3CEAA7659A",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.62665683,
+                0,
+                -0.77929527,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.7792953,
+                0,
+                -0.6266569,
+                0,
+                0.009755611,
+                0.08869804,
+                -1.662904,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 314,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.957608+09:00",
+        "updated_at": "2026-01-13T13:30:08.957627+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                3.8505144,
+                2.7616308,
+                0
+            ],
+            "identifier": "EC1F2D41-43B8-4E40-AFC9-5FFCD1AF6747",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.62990516,
+                0,
+                -0.77667195,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.77667207,
+                0,
+                -0.6299052,
+                0,
+                1.8953031,
+                0.08869804,
+                1.2319572,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 315,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.957820+09:00",
+        "updated_at": "2026-01-13T13:30:08.957836+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 20,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                6.852379,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "87AA8437-B0A9-4AB9-8DAC-B1C1F04536D3",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.7765793,
+                0,
+                0.63001937,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.63001937,
+                0,
+                -0.7765793,
+                0,
+                6.0452,
+                0.08869804,
+                0.34431612,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 316,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.958026+09:00",
+        "updated_at": "2026-01-13T13:30:08.958043+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": 10006,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "room",
+            "referenceOriginTransform": [
+                -0.100394286,
+                0,
+                0.99494773,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.99494773,
+                0,
+                -0.10039427,
+                0,
+                2.9749014,
+                0.086886175,
+                -0.5531331,
+                1
+            ],
+            "sections": [
+                {
+                    "center": [
+                        9.313976,
+                        0.09626449,
+                        2.4205217
+                    ],
+                    "label": "ガレージ",
+                    "roomName": "ガレージ",
+                    "roomNameRoomSelected": "ガレージ1",
+                    "roomid": 10006
+                },
+                {
+                    "center": [
+                        6.0602727,
+                        0.09626449,
+                        3.449226
+                    ],
+                    "label": "diningRoom",
+                    "roomName": "",
+                    "roomNameRoomSelected": "",
+                    "roomid": -1
+                }
+            ],
+            "polygonCorners": [
+                [
+                    3.9242048,
+                    -3.589345,
+                    0
+                ],
+                [
+                    0.6314664,
+                    -3.5893466,
+                    0
+                ],
+                [
+                    0.63146687,
+                    -3.1396003,
+                    0
+                ],
+                [
+                    0.17540455,
+                    -3.1396003,
+                    0
+                ],
+                [
+                    0.17540455,
+                    -3.3703618,
+                    0
+                ],
+                [
+                    -3.37174,
+                    -3.3703618,
+                    0
+                ],
+                [
+                    -3.3717399,
+                    -3.2281334,
+                    0
+                ],
+                [
+                    -3.3717403,
+                    -2.7253792,
+                    0
+                ],
+                [
+                    -3.434751,
+                    -2.7253792,
+                    0
+                ],
+                [
+                    -3.4347506,
+                    -1.7321347,
+                    0
+                ],
+                [
+                    -3.4347525,
+                    3.633682,
+                    0
+                ],
+                [
+                    3.924203,
+                    3.6336844,
+                    0
+                ]
+            ],
+            "transform": [
+                0.6300586,
+                0,
+                0.7765475,
+                0,
+                0.77654773,
+                0,
+                -0.6300585,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                8.081704,
+                -1.2904537,
+                3.0995421,
+                1
+            ],
+            "roomScanOrientations": [
+                {
+                    "modelId": "bim_10_91",
+                    "orientation": {
+                        "heading": 225.9307098388672,
+                        "location": {
+                            "accuracy": 11.380150630546597,
+                            "altitude": 14.36609376987041,
+                            "latitude": 10.790319072059543,
+                            "longitude": 106.65197198565025,
+                            "timestamp": 789971143.744682
+                        },
+                        "orientationText": "226° SW",
+                        "timestamp": 789971144.230061
+                    }
+                }
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 317,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.958324+09:00",
+        "updated_at": "2026-01-13T13:30:08.958344+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "floor",
+            "category": {
+                "floor": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                7.848407,
+                7.267369,
+                0
+            ],
+            "identifier": "851E994F-2EFC-4BBF-941B-FB0528EF7090",
+            "polygonCorners": [
+                [
+                    3.9242048,
+                    -3.589345,
+                    0
+                ],
+                [
+                    0.6314664,
+                    -3.5893466,
+                    0
+                ],
+                [
+                    0.63146687,
+                    -3.1396003,
+                    0
+                ],
+                [
+                    0.17540455,
+                    -3.1396003,
+                    0
+                ],
+                [
+                    0.17540455,
+                    -3.3703618,
+                    0
+                ],
+                [
+                    -3.37174,
+                    -3.3703618,
+                    0
+                ],
+                [
+                    -3.3717399,
+                    -3.2281334,
+                    0
+                ],
+                [
+                    -3.3717403,
+                    -2.7253792,
+                    0
+                ],
+                [
+                    -3.434751,
+                    -2.7253792,
+                    0
+                ],
+                [
+                    -3.4347506,
+                    -1.7321347,
+                    0
+                ],
+                [
+                    -3.4347525,
+                    3.633682,
+                    0
+                ],
+                [
+                    3.924203,
+                    3.6336844,
+                    0
+                ]
+            ],
+            "story": 0,
+            "transform": [
+                0.6300586,
+                0,
+                0.7765475,
+                0,
+                0.77654773,
+                0,
+                -0.6300585,
+                0,
+                0,
+                0.99999994,
+                0,
+                0,
+                8.081704,
+                -1.2904537,
+                3.0995421,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 318,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.965886+09:00",
+        "updated_at": "2026-01-13T13:30:08.965942+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "door",
+            "attributeDoor": {
+                "dimensions": [
+                    0,
+                    0,
+                    0
+                ],
+                "doorSpec": {
+                    "type1": "",
+                    "type2": "",
+                    "type3": ""
+                },
+                "height": 0,
+                "id": "95231F71-E8AB-4CED-A3BF-C6115D1A6B7C",
+                "idIcon": "null",
+                "width": 0
+            },
+            "category": {
+                "door": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "medium": {}
+            },
+            "dimensions": [
+                2.5953445,
+                2.5112247,
+                0
+            ],
+            "identifier": "455AB5B3-8757-464A-99C0-4C2B0F966C91",
+            "parentIdentifier": "74AA5170-70B8-4796-80BD-2832031EE848",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.62997824,
+                0,
+                0.77661276,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.77661276,
+                0,
+                0.6299783,
+                0,
+                9.857782,
+                -0.036504976,
+                -0.39547342,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 319,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.966230+09:00",
+        "updated_at": "2026-01-13T13:30:08.966252+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                7.346712,
+                2.7616308,
+                0
+            ],
+            "identifier": "74AA5170-70B8-4796-80BD-2832031EE848",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.63005894,
+                0,
+                0.77654743,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.77654743,
+                0,
+                0.63005894,
+                0,
+                11.020338,
+                0.08869804,
+                1.0382853,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 320,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.966479+09:00",
+        "updated_at": "2026-01-13T13:30:08.966500+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                5.312836,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "B37A6EA8-A67B-419E-8C5F-542D21B4C12F",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.77657366,
+                0,
+                -0.6300265,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.63002646,
+                0,
+                0.77657366,
+                0,
+                6.6430035,
+                0.08869804,
+                -0.1406362,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 321,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.967942+09:00",
+        "updated_at": "2026-01-13T13:30:08.968035+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                3.5471437,
+                2.7616308,
+                0
+            ],
+            "identifier": "53330747-602C-426B-ABD1-E5AE50F5BA1B",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.6300585,
+                0,
+                -0.7765477,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.77654773,
+                0,
+                -0.6300585,
+                0,
+                4.4575186,
+                0.08869804,
+                3.9820147,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 322,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.968578+09:00",
+        "updated_at": "2026-01-13T13:30:08.968628+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.4560621,
+                2.7616308,
+                0
+            ],
+            "identifier": "6E470C05-C5CD-4ED2-B699-9A96FFFFEA9A",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.6300584,
+                0,
+                -0.7765478,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.7765478,
+                0,
+                -0.6300584,
+                0,
+                5.867748,
+                0.08869804,
+                5.4153786,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 323,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.968871+09:00",
+        "updated_at": "2026-01-13T13:30:08.968892+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.4109917,
+                2.7616308,
+                0
+            ],
+            "identifier": "F20216C8-E09F-4932-A45E-6E22F53192E7",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.77654755,
+                0,
+                -0.63005865,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.63005865,
+                0,
+                0.7765475,
+                0,
+                5.8518434,
+                0.08869804,
+                5.7219305,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 324,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.969104+09:00",
+        "updated_at": "2026-01-13T13:30:08.969124+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.19200702,
+                2.7616308,
+                0
+            ],
+            "identifier": "6C2214F6-7D87-4391-AEF9-6782ED5102DB",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.7765476,
+                0,
+                0.6300587,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.6300587,
+                0,
+                -0.77654755,
+                0,
+                5.6495237,
+                0.08869804,
+                5.29879,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 325,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.969335+09:00",
+        "updated_at": "2026-01-13T13:30:08.969354+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.06564886,
+                2.7642858,
+                0
+            ],
+            "identifier": "3CCB0AA4-578C-477C-8480-543C6073CF4B",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.6300623,
+                0,
+                0.7765445,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.7765446,
+                0,
+                0.63006234,
+                0,
+                4.6007805,
+                0.09168924,
+                1.5584671,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 326,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.969779+09:00",
+        "updated_at": "2026-01-13T13:30:08.969804+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                3.2927382,
+                2.7616308,
+                0
+            ],
+            "identifier": "2792F076-4382-46F0-A4C2-3CD737C31486",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.630059,
+                0,
+                -0.7765472,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.7765472,
+                0,
+                -0.630059,
+                0,
+                6.7295756,
+                0.08869804,
+                7.129888,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 327,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.970032+09:00",
+        "updated_at": "2026-01-13T13:30:08.970052+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                7.22303,
+                2.7616308,
+                0
+            ],
+            "identifier": "8326D53F-6FD2-47E7-8F91-D20D5C4C8D73",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.7765476,
+                0,
+                0.63005865,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.63005865,
+                0,
+                -0.77654755,
+                0,
+                10.571399,
+                0.08869804,
+                6.1329045,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 328,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.970265+09:00",
+        "updated_at": "2026-01-13T13:30:08.970285+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.56569624,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "5243FB45-06A9-4093-B541-5800E08CD3B5",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.77671164,
+                0,
+                -0.62985635,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.62985635,
+                0,
+                0.77671164,
+                0,
+                3.5890806,
+                0.08869804,
+                2.3369014,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 329,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.970499+09:00",
+        "updated_at": "2026-01-13T13:30:08.970547+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.019397477,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "9CDD086F-64A3-4C40-9C34-EAE3C3120B7D",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.77857876,
+                0,
+                0.627547,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.627547,
+                0,
+                -0.77857876,
+                0,
+                3.3769405,
+                0.08869804,
+                2.5089684,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 330,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.970767+09:00",
+        "updated_at": "2026-01-13T13:30:08.970788+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 21,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.26065278,
+                2.7616308,
+                0
+            ],
+            "identifier": "B312C063-1A9E-4030-A76C-A53B83641405",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.62665665,
+                0,
+                -0.7792954,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.7792954,
+                0,
+                -0.6266567,
+                0,
+                3.451059,
+                0.08869804,
+                2.6166182,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 331,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.970998+09:00",
+        "updated_at": "2026-01-13T13:30:08.971017+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": 10009,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "room",
+            "referenceOriginTransform": [
+                -0.100394286,
+                0,
+                0.99494773,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.99494773,
+                0,
+                -0.10039427,
+                0,
+                2.9749014,
+                0.086886175,
+                -0.5531331,
+                1
+            ],
+            "sections": [
+                {
+                    "center": [
+                        -1.6057084,
+                        0.114433534,
+                        -1.3939116
+                    ],
+                    "label": "キッチン",
+                    "roomName": "キッチン",
+                    "roomNameRoomSelected": "キッチン1",
+                    "roomid": 10009
+                }
+            ],
+            "polygonCorners": [
+                [
+                    -2.5475981,
+                    -1.7661201,
+                    1.1920929e-07
+                ],
+                [
+                    -2.4964263,
+                    2.043755,
+                    1.1920929e-07
+                ],
+                [
+                    2.5151238,
+                    2.0387712,
+                    1.1920929e-07
+                ],
+                [
+                    2.5475974,
+                    -1.620314,
+                    1.1920929e-07
+                ],
+                [
+                    2.3777356,
+                    -1.6218212,
+                    1.1920929e-07
+                ],
+                [
+                    2.3794227,
+                    -1.8119099,
+                    1.1920929e-07
+                ]
+            ],
+            "transform": [
+                0.7723826,
+                0,
+                -0.63515747,
+                0,
+                -0.63515747,
+                0,
+                -0.7723827,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -2.2474272,
+                -1.2731984,
+                -0.627899,
+                1
+            ],
+            "roomScanOrientations": [
+                {
+                    "modelId": "bim_10_91",
+                    "orientation": {
+                        "heading": 225.9307098388672,
+                        "location": {
+                            "accuracy": 11.380150630546597,
+                            "altitude": 14.36609376987041,
+                            "latitude": 10.790319072059543,
+                            "longitude": 106.65197198565025,
+                            "timestamp": 789971143.744682
+                        },
+                        "orientationText": "226° SW",
+                        "timestamp": 789971144.230061
+                    }
+                }
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 332,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.971290+09:00",
+        "updated_at": "2026-01-13T13:30:08.971310+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "floor",
+            "category": {
+                "floor": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                5.095194,
+                4.1760764,
+                0
+            ],
+            "identifier": "6F686633-B57C-45BA-A06A-0B6B53C7D555",
+            "polygonCorners": [
+                [
+                    -2.5475981,
+                    -1.7661201,
+                    1.1920929e-07
+                ],
+                [
+                    -2.4964263,
+                    2.043755,
+                    1.1920929e-07
+                ],
+                [
+                    2.5151238,
+                    2.0387712,
+                    1.1920929e-07
+                ],
+                [
+                    2.5475974,
+                    -1.620314,
+                    1.1920929e-07
+                ],
+                [
+                    2.3777356,
+                    -1.6218212,
+                    1.1920929e-07
+                ],
+                [
+                    2.3794227,
+                    -1.8119099,
+                    1.1920929e-07
+                ]
+            ],
+            "story": 0,
+            "transform": [
+                0.7723826,
+                0,
+                -0.63515747,
+                0,
+                -0.63515747,
+                0,
+                -0.7723827,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -2.2474272,
+                -1.2731984,
+                -0.627899,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 333,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.971585+09:00",
+        "updated_at": "2026-01-13T13:30:08.971605+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                3.7373447,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "8A71FBF2-A83B-42D3-BDB3-71DA08D8FDD3",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.62665683,
+                0,
+                0.7792952,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.77929527,
+                0,
+                0.6266569,
+                0,
+                -0.5385065,
+                0.08869804,
+                -2.3447092,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 334,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.974792+09:00",
+        "updated_at": "2026-01-13T13:30:08.974839+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.06605711,
+                2.7616308,
+                0
+            ],
+            "identifier": "23FD13B6-895A-4729-AEAC-8C098F490FA9",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.93492854,
+                0,
+                0.35483584,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.35483587,
+                0,
+                -0.9349286,
+                0,
+                -1.6786435,
+                0.08869804,
+                -3.8126764,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 335,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.975102+09:00",
+        "updated_at": "2026-01-13T13:30:08.975125+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                4.990071,
+                2.7616308,
+                0
+            ],
+            "identifier": "36B86F82-C425-4FA0-BA47-A98CC1BB7A7A",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.7667157,
+                0,
+                -0.6419868,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0.6419868,
+                0,
+                0.7667157,
+                0,
+                -3.5607464,
+                0.08869804,
+                -2.2226162,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 336,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.975393+09:00",
+        "updated_at": "2026-01-13T13:30:08.975416+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                0.18403944,
+                2.7616308,
+                0.046753883
+            ],
+            "identifier": "E6B15503-B918-4F47-8AF7-E0594989C460",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                0.62665725,
+                0,
+                0.7792951,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.779295,
+                0,
+                0.6266572,
+                0,
+                0.6901748,
+                0.08869804,
+                -0.81675094,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    },
+    {
+        "id": 337,
+        "points": null,
+        "created_at": "2026-01-13T13:30:08.975732+09:00",
+        "updated_at": "2026-01-13T13:30:08.975757+09:00",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 64,
+        "project_room_id": 22,
+        "project_drawing2ds_id": null,
+        "plan_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "spec_master_id": null,
+        "element_master_id": null,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "annotation": {
+            "item_type": "wall",
+            "category": {
+                "wall": {}
+            },
+            "completedEdges": [],
+            "confidence": {
+                "high": {}
+            },
+            "dimensions": [
+                4.9357066,
+                2.7616308,
+                0
+            ],
+            "identifier": "DEDCD701-3837-4588-B9AA-0A8961E490B4",
+            "polygonCorners": [],
+            "story": 0,
+            "transform": [
+                -0.7782519,
+                0,
+                0.62795216,
+                0,
+                0,
+                1,
+                0,
+                0,
+                -0.62795216,
+                0,
+                -0.7782519,
+                0,
+                -1.1727717,
+                0.08869804,
+                0.80465347,
+                1
+            ]
+        },
+        "image_url": null,
+        "points_mm": null,
+        "project": 10,
+        "location": 91
+    }
+]

@@ -5,3 +5,6 @@
 
 export { InspectionIconLayer } from './InspectionIconLayer';
 export type { InspectionIconLayerConfig } from './InspectionIconLayer';
+
+export { SitescanLayer } from './SitescanLayer';
+export type { SitescanLayerConfig } from './SitescanLayer';

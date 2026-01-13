@@ -42,6 +42,21 @@ export interface AnnotationData {
   areaSquareMeters?: number; // Diện tích phòng (m²)
   perimeter?: number; // Chu vi phòng (m)
   walls?: AnnotationWallInfo[]; // Danh sách tường của phòng
+  roomScanOrientations?: Array<{
+    modelId: string;
+    orientation: {
+      heading: number;
+      location?: {
+        accuracy: number;
+        altitude: number;
+        latitude: number;
+        longitude: number;
+        timestamp: number;
+      };
+      orientationText?: string;
+      timestamp?: number;
+    };
+  }>; // Orientation data from room scan
 }
 export interface NewFormatItem {
   id: number;
