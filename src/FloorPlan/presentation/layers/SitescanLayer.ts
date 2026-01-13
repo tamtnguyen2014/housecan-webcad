@@ -11,17 +11,17 @@ import {
     midpoint2D,
     Point2D,
 } from '../helpers/SiteScanHelper';
+import { MathUtils } from '../../../Optiframe/Utils/MathUtils';
 
 /**
  * Configuration for SitescanLayer
  */
 export interface SitescanLayerConfig {
-    /** The parent Konva.Group to add areas to (typically floorPlanGroup) */
     parentGroup: Konva.Group;
     visible?: boolean;
     zIndex?: number;
     groundExpandFactor?: number;
-    scale?: number;
+    roomScanData?: any;
 }
 
 /**
@@ -36,14 +36,12 @@ export class SitescanLayer {
     private areaScanData: AreaScanData | null = null;
     private isVisible: boolean;
     private groundExpandFactor: number;
+    private roomScanData?: any;
     private roomScanOrientations: any[] = [];
 
-    // Rotation config - increased from 20 to 45 to allow proper alignment
-    private readonly maxDeltaRotationDeg: number = 45;
-    private readonly snapDeltaToZeroDeg: number = 0.75;
-
-    // Scale factor for the sitescan layer
-    private scaleFactor: number = 1;
+    // Rotation config - same as AreaRenderer
+    private readonly maxDeltaRotationDeg: number = 20; // clamp delta to avoid over-rotation
+    private readonly snapDeltaToZeroDeg: number = 0.75; // if |delta| < threshold => set to 0
 
     // Visibility tracking by area type
     private areaTypeVisibility: Map<string, boolean> = new Map();
@@ -55,6 +53,7 @@ export class SitescanLayer {
         this.parentGroup = config.parentGroup;
         this.isVisible = config.visible ?? true;
         this.groundExpandFactor = config.groundExpandFactor ?? 1.25;
+        this.roomScanData = config.roomScanData;
 
         // Create dedicated group for sitescan areas
         this.sitescanGroup = new Konva.Group({
@@ -117,9 +116,16 @@ export class SitescanLayer {
             }
             const data = await response.json();
             this.roomScanOrientations = data.roomScanOrientations || data;
-            console.log('[SitescanLayer] Loaded roomScanOrientations:', this.roomScanOrientations.length, 'items');
+            console.log(
+                '[SitescanLayer] Loaded roomScanOrientations:',
+                this.roomScanOrientations.length,
+                'items'
+            );
         } catch (error) {
-            console.error('[SitescanLayer] Failed to load room scan orientations from URL:', error);
+            console.error(
+                '[SitescanLayer] Failed to load room scan orientations from URL:',
+                error
+            );
             throw error;
         }
     }
@@ -212,148 +218,89 @@ export class SitescanLayer {
     }
 
     /**
-     * Calculate the best rotation to snap polygon edges to 90-degree axes.
-     * This method finds the rotation angle that makes the longest edges 
-     * align with horizontal or vertical axes (0°, 90°, 180°, 270°).
-     */
-    private calculateSnapTo90DegRotation(baseRotationDeg: number = 0): number | null {
-        const points2D = this.getTargetPoints2D(baseRotationDeg);
-        if (!points2D || points2D.length < 3) return null;
-
-        // Collect all edge angles weighted by length
-        const edgeInfo: { angle: number; length: number }[] = [];
-
-        for (let i = 0; i < points2D.length; i++) {
-            const p1 = points2D[i];
-            const p2 = points2D[(i + 1) % points2D.length];
-            if (!p1 || !p2) continue;
-
-            const dx = p2.x - p1.x;
-            const dy = p2.y - p1.y;
-            const length = Math.sqrt(dx * dx + dy * dy);
-
-            if (length > 0.2) { // Ignore very short edges
-                // Get angle in degrees [0, 360)
-                let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-                while (angle < 0) angle += 360;
-                while (angle >= 360) angle -= 360;
-                edgeInfo.push({ angle, length });
-            }
-        }
-
-        if (edgeInfo.length === 0) return null;
-
-        // Find the deviation from nearest 90-degree axis for each edge
-        // weighted by edge length, then find the most common deviation
-        let totalWeight = 0;
-        let weightedDeviationSumSin = 0;
-        let weightedDeviationSumCos = 0;
-
-        for (const { angle, length } of edgeInfo) {
-            // Normalize angle to [0, 90) since we care about alignment with any axis
-            let normalizedAngle = angle % 90;
-
-            // Convert to deviation from nearest axis (range: -45 to 45)
-            if (normalizedAngle > 45) {
-                normalizedAngle = normalizedAngle - 90;
-            }
-
-            // Use circular mean to average the deviations
-            const devRad = (normalizedAngle * Math.PI) / 180;
-            weightedDeviationSumSin += Math.sin(devRad * 2) * length; // *2 for 90° symmetry
-            weightedDeviationSumCos += Math.cos(devRad * 2) * length;
-            totalWeight += length;
-        }
-
-        if (totalWeight === 0) return null;
-
-        // Calculate the weighted average deviation
-        const avgDeviationRad = Math.atan2(weightedDeviationSumSin, weightedDeviationSumCos) / 2;
-        const avgDeviationDeg = (avgDeviationRad * 180) / Math.PI;
-
-        // Return the negative deviation to snap to 90° axes
-        return -avgDeviationDeg;
-    }
-
-    /**
-     * Get area anchor point for pivot
+     * Get area anchor point for pivot - use room area centerPoint
      */
     private getAreaAnchor(): { x: number; y: number } | null {
         if (!this.areaScanData?.areas || !Array.isArray(this.areaScanData.areas)) {
             return null;
         }
 
-        let area = this.areaScanData.areas.find((a) => a.areaType === 'room');
-        if (!area) {
-            area = this.areaScanData.areas.find((a) => a.areaType === 'ground');
-        }
-
-        if (!area) return null;
+        // Priority: use room area's centerPoint as anchor
+        const roomArea = this.areaScanData.areas.find((a) => a.areaType === 'room');
 
         if (
-            area.centerPoint &&
-            area.centerPoint.x !== undefined &&
-            area.centerPoint.z !== undefined
+            roomArea?.centerPoint &&
+            roomArea.centerPoint.x !== undefined &&
+            roomArea.centerPoint.z !== undefined
         ) {
             return {
-                x: area.centerPoint.x,
-                y: -area.centerPoint.z,
+                x: roomArea.centerPoint.x,
+                y: -roomArea.centerPoint.z, // Convert z to y (flip)
             };
         }
 
-        if (!area.points || area.points.length < 3) {
-            return null;
+        // Fallback: use first ground area's centerPoint
+        const groundArea = this.areaScanData.areas.find(
+            (a) => a.areaType === 'ground'
+        );
+
+        if (
+            groundArea?.centerPoint &&
+            groundArea.centerPoint.x !== undefined &&
+            groundArea.centerPoint.z !== undefined
+        ) {
+            return {
+                x: groundArea.centerPoint.x,
+                y: -groundArea.centerPoint.z,
+            };
         }
 
-        let cx = 0;
-        let cy = 0;
-        let count = 0;
-
-        for (const point of area.points) {
-            if (point.x !== undefined && point.z !== undefined) {
-                cx += point.x;
-                cy += -point.z;
-                count++;
-            }
-        }
-
-        if (count === 0) return null;
-
-        return { x: cx / count, y: cy / count };
-    }
-
-    /**
-     * Set scale factor for the sitescan layer
-     * @param scale Scale factor (1 = no scale, 2 = double size, etc.)
-     */
-    public setScale(scale: number): void {
-        this.scaleFactor = scale;
-        this.sitescanGroup.scaleX(scale);
-        this.sitescanGroup.scaleY(scale);
-        const layer = this.sitescanGroup.getLayer();
-        if (layer) {
-            layer.batchDraw();
-        }
-        console.log('[SitescanLayer] Scale set to:', scale);
-    }
-
-    /**
-     * Get current scale factor
-     */
-    public getScale(): number {
-        return this.scaleFactor;
+        return null;
     }
 
     /**
      * Render areas
      * @param floorCenter Optional floor center point to align area with
-     * @param roomScanHeading Optional heading from room scan
-     * @param scale Optional scale factor (default: 1)
+     * @param roomCount Number of rooms in the floor plan (affects rotation strategy)
      */
+    private getFloorCenter() {
+        const rooms = this.roomScanData;
+
+        let floorCenter: { x: number; y: number } | undefined;
+        if (rooms.length > 0) {
+            let minX = Infinity,
+                minY = Infinity;
+            let maxX = -Infinity,
+                maxY = -Infinity;
+
+            rooms.forEach((room: any) => {
+                // Apply transform matrix to get world coordinates
+                const worldPolygon = MathUtils.applyTransform(
+                    room.polygon,
+                    room.transform
+                );
+
+                worldPolygon.forEach((p: any) => {
+                    minX = Math.min(minX, p.x);
+                    minY = Math.min(minY, p.y);
+                    maxX = Math.max(maxX, p.x);
+                    maxY = Math.max(maxY, p.y);
+                });
+            });
+
+            if (minX !== Infinity) {
+                floorCenter = {
+                    x: (minX + maxX) / 2,
+                    y: (minY + maxY) / 2,
+                };
+            }
+        }
+
+        return floorCenter;
+    }
+
     public render(
-        floorCenter?: { x: number; y: number },
-        roomScanHeading?: number,
-        scale?: number,
+        roomCount: number = 1
     ): void {
         if (!this.areaScanData) {
             console.warn('[SitescanLayer] No data to render');
@@ -361,60 +308,67 @@ export class SitescanLayer {
         }
         this.clear();
 
-        // Apply scale if provided
-        if (scale !== undefined && scale !== null) {
-            this.scaleFactor = scale;
-        }
-
-        // Reset group transform
-        this.sitescanGroup.scaleX(this.scaleFactor);
-        this.sitescanGroup.scaleY(this.scaleFactor);
+        this.sitescanGroup.scaleX(1);
+        this.sitescanGroup.scaleY(1);
         this.sitescanGroup.rotation(0);
         this.sitescanGroup.offset({ x: 0, y: 0 });
         this.sitescanGroup.position({ x: 0, y: 0 });
 
-        let rotationNeeded = 0;
-        const areaScanHeading = this.areaScanData?.orientation?.heading ?? 0;
+        // Step 1: Calculate baseRotation from headings
+        // ONLY use heading-based rotation when there's exactly 1 room
+        // When multiple rooms exist, they're already aligned by globalCorrectionMatrix
+        // so we only need delta rotation to square up the polygon
+        const roomScanHeading = this.getRoomScanHeading();
+        const areaScanHeading = this.getAreaScanHeading();
 
         let baseRotation = 0;
+        const useHeadingRotation = roomCount === 1;
 
-        if (roomScanHeading !== undefined && roomScanHeading !== null) {
-            baseRotation = normalizeDegrees(roomScanHeading - areaScanHeading);
-            console.log('[SitescanLayer] baseRotation = roomScanHeading - areaScanHeading =', roomScanHeading, '-', areaScanHeading, '=', baseRotation);
-        } else if (Math.abs(areaScanHeading) > 0.01) {
-            baseRotation = normalizeDegrees(-areaScanHeading);
-            console.log('[SitescanLayer] baseRotation = -areaScanHeading =', baseRotation);
+        if (
+            useHeadingRotation &&
+            roomScanHeading !== null &&
+            areaScanHeading !== null
+        ) {
+            // Calculate the difference in headings
+            // This rotation will align the area scan's north with the room scan's north
+            baseRotation = roomScanHeading - areaScanHeading;
+            // Normalize to -180 to 180
+            baseRotation = normalizeDegrees(baseRotation);
         }
+
+        // Step 2: Calculate delta rotation to make polygon axis-aligned (square up)
+        // Pass baseRotation so the calculation considers the heading difference
         const deltaByOBB = this.calculateRotationUsingOBB(baseRotation);
         const deltaByDominant = this.calculateDominantAngleFromEdges(baseRotation);
-        const deltaBySnapTo90 = this.calculateSnapTo90DegRotation(baseRotation);
 
-        let deltaRotationRaw = 0;
-        if (deltaBySnapTo90 !== null && deltaBySnapTo90 !== undefined) {
-            deltaRotationRaw = deltaBySnapTo90;
-        } else if (deltaByDominant !== null && deltaByDominant !== undefined) {
-            deltaRotationRaw = deltaByDominant;
+        let deltaRotation = 0;
+        if (deltaByDominant !== null && deltaByDominant !== undefined) {
+            deltaRotation = deltaByDominant;
         } else if (deltaByOBB !== null && deltaByOBB !== undefined) {
-            deltaRotationRaw = deltaByOBB;
+            deltaRotation = deltaByOBB;
         }
 
-        let deltaRotation = clamp(
-            deltaRotationRaw,
-            -this.maxDeltaRotationDeg,
-            this.maxDeltaRotationDeg
-        );
-
+        // Snap small rotations to 0
         if (Math.abs(deltaRotation) < this.snapDeltaToZeroDeg) {
             deltaRotation = 0;
         }
-        rotationNeeded = normalizeDegrees(baseRotation + deltaRotation);
-        // Apply pivot and rotation
+
+        // Step 3: Total rotation = baseRotation (from headings) + deltaRotation (to square up)
+        let rotationNeeded = baseRotation + deltaRotation;
+
+        // Apply rotation and position
         const areaAnchor = this.getAreaAnchor();
-        const targetCenter = floorCenter || { x: 0, y: 0 };
 
         if (areaAnchor) {
+            // Set pivot to area center
             this.sitescanGroup.offset({ x: areaAnchor.x, y: areaAnchor.y });
-            this.sitescanGroup.position({ x: targetCenter.x, y: targetCenter.y });
+
+            // Position: if floorCenter provided, move to it; otherwise stay at original position
+            const targetPosition = this.getFloorCenter() || {
+                x: areaAnchor.x,
+                y: areaAnchor.y,
+            };
+            this.sitescanGroup.position({ x: targetPosition.x, y: targetPosition.y });
             this.sitescanGroup.rotation(rotationNeeded);
         } else if (Math.abs(rotationNeeded) > 0.01) {
             this.sitescanGroup.rotation(rotationNeeded);
@@ -611,7 +565,6 @@ export class SitescanLayer {
         }
     }
 
-
     /**
      * Show areas by type
      */
@@ -647,7 +600,6 @@ export class SitescanLayer {
             layer.batchDraw();
         }
     }
-
 
     /**
      * Get visibility state

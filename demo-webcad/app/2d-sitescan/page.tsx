@@ -3151,31 +3151,27 @@ const Page2D = () => {
 
       // Create new SitescanLayer
       const floorPlanGroup = viewerRef.current.getFloorPlanGroup();
-      const scale = viewerRef.current.getScale();
-      console.log('[handleAutoLoad] Scale:', scale);
+      const rooms = currentFloorPlan.getRoomEntities();
+
       sitescanLayerRef.current = new SitescanLayer({
         parentGroup: floorPlanGroup,
         groundExpandFactor: 1.25,
+        roomScanData: rooms,
       });
 
       // Load area scan data from JSON file
-      // You can change this path to your actual area scan data file
       await sitescanLayerRef.current.loadDataFromUrl(
-        '/assets/data-inspection/area-scan.json'
+        '/assets/data-inspection/area-scan3.json'
       );
 
-      const rooms = currentFloorPlan.getRoomEntities();
-      let floorCenter: { x: number; y: number } | undefined;
-      if (rooms.length > 0) {
-        const firstRoom = rooms[0];
-        if (firstRoom.center) {
-          floorCenter = { x: firstRoom.center.x, y: firstRoom.center.y };
-        }
-      }
-
-      sitescanLayerRef.current.render(
-        floorCenter,
+      // Load roomScanOrientations to get heading for proper alignment
+      await sitescanLayerRef.current.loadRoomScanOrientationsFromUrl(
+        '/assets/data-inspection/roomscan-orientations.json'
       );
+
+
+
+      sitescanLayerRef.current.render(rooms.length);
 
       const sitescanGroup = sitescanLayerRef.current.getGroup();
       if (sitescanGroup) {
@@ -3196,7 +3192,7 @@ const Page2D = () => {
     try {
       let testurl = '/assets/Scan_1/DATA_JSON_FORMAT.json';
       // nếu muốn test thì đổi jsonPath thành testurl
-      const response = await fetch('/assets/data-inspection/floor.json');
+      const response = await fetch('/assets/data-inspection/floor3.json');
       const data = await response.json();
       return data;
     } catch (error) {
