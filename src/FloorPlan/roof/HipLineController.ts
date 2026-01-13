@@ -1,4 +1,11 @@
 import { Point } from '../utils/MathUtils';
+import { Skeleton } from 'straight-skeleton';
+
+export interface RidgeLine {
+    start: Point;
+    end: Point;
+    length: number;
+}
 
 /**
  * Đại diện cho một hip line trong hệ thống mái
@@ -7,7 +14,12 @@ export interface HipLine {
     start: Point;
     end: Point;
     angle: number; // Góc của đường phân giác
+    type?: 'edge' | 'ridge' | 'hip' | 'valley';
 }
+
+// ... (HipLineController class implementation) ...
+
+
 
 /**
  * HipLineController quản lý việc tính toán và vẽ hip lines
@@ -18,44 +30,188 @@ export class HipLineController {
     private hipLines: HipLine[] = [];
 
     /**
-     * Tính toán tất cả hip lines cho một polygon
-     * @param vertices Các đỉnh của polygon
-     * @returns Mảng các hip lines
+     * Tính toán các đường Hip (Sống mái)
+     * Dựa trên logic: 1 điểm nằm trên biên, 1 điểm nằm bên trong
      */
-    public calculateHipLines(vertices: Point[]): HipLine[] {
-        this.hipLines = [];
+    public async calculateHipLines(vertices: Point[]): Promise<HipLine[]> {
+        const { skeleton } = await this.generateHipRoof(vertices);
+        if (!skeleton) return [];
 
-        if (vertices.length < 3) {
-            return this.hipLines;
-        }
+        const allEdges = this.extractEdgesFromSkeleton(skeleton);
 
-        // Tạo hip lines từ mỗi góc
-        const potentialHipLines: HipLine[] = [];
+        const hipLines: HipLine[] = allEdges.map(edge => ({
+            start: edge.start,
+            end: edge.end,
+            angle: Math.atan2(edge.end.y - edge.start.y, edge.end.x - edge.start.x),
+            type: 'hip' // default
+        }));
 
-        console.log(`[HipLineController] Processing ${vertices.length} vertices`);
+        this.classifyHipLines(hipLines, vertices);
 
-        for (let i = 0; i < vertices.length; i++) {
-            const prev = vertices[(i - 1 + vertices.length) % vertices.length];
-            const current = vertices[i];
-            const next = vertices[(i + 1) % vertices.length];
+        this.hipLines = hipLines;
+        return hipLines;
+    }
 
-            const hipLine = this.createHipLineFromCorner(prev, current, next);
-            if (hipLine) {
-                potentialHipLines.push(hipLine);
-                console.log(`[HipLineController] Created hip line ${i} from corner at (${current.x.toFixed(2)}, ${current.y.toFixed(2)})`);
-            } else {
-                console.warn(`[HipLineController] Failed to create hip line ${i} at corner (${current.x.toFixed(2)}, ${current.y.toFixed(2)})`);
+    /**
+     * Tính toán đường Ridge (Nóc mái)
+     * Dựa trên logic: Cả 2 điểm đều nằm bên trong
+     */
+    public async calculateRidgeLine(polygon: Point[]): Promise<RidgeLine | null> {
+        const { skeleton } = await this.generateHipRoof(polygon);
+        if (!skeleton) return null;
+
+        const allEdges = this.extractEdgesFromSkeleton(skeleton);
+
+        const hipLines: HipLine[] = allEdges.map(edge => ({
+            start: edge.start,
+            end: edge.end,
+            angle: Math.atan2(edge.end.y - edge.start.y, edge.end.x - edge.start.x)
+        }));
+
+        this.classifyHipLines(hipLines, polygon);
+
+        const ridges = hipLines.filter(l => l.type === 'ridge');
+
+        if (ridges.length === 0) return null;
+
+        ridges.sort((a, b) => this.distance(b.start, b.end) - this.distance(a.start, a.end));
+        const mainRidge = ridges[0];
+
+        return {
+            start: mainRidge.start,
+            end: mainRidge.end,
+            length: this.distance(mainRidge.start, mainRidge.end)
+        };
+    }
+
+    private async generateHipRoof(points: Point[]): Promise<{ skeleton: Skeleton }> {
+        // Dynamically import straight-skeleton to avoid "self is not defined" error during SSR
+        const { SkeletonBuilder } = await import('straight-skeleton');
+        await SkeletonBuilder.init();
+
+        const ring = points.map(p => [p.x, p.y]);
+
+        if (ring.length > 0) {
+            const first = ring[0];
+            const last = ring[ring.length - 1];
+            if (Math.abs(first[0] - last[0]) > 0.001 || Math.abs(first[1] - last[1]) > 0.001) {
+                ring.push([first[0], first[1]]);
             }
         }
 
-        console.log(`[HipLineController] Created ${potentialHipLines.length} potential hip lines`);
+        if (!this.isCCW(ring)) {
+            ring.reverse();
+        }
 
-        // Tìm giao điểm và cắt ngắn hip lines
-        this.hipLines = this.trimHipLinesAtIntersections(potentialHipLines, vertices);
+        try {
+            const skeleton = SkeletonBuilder.buildFromPolygon([ring]);
+            return { skeleton };
+        } catch (e) {
+            console.error("Skeleton build failed", e);
+            // Return empty skeleton compatible with type checks
+            return { skeleton: { vertices: [], polygons: [] } as any };
+        }
+    }
 
-        console.log(`[HipLineController] Final ${this.hipLines.length} trimmed hip lines`);
+    private isCCW(ring: number[][]): boolean {
+        let area = 0;
+        for (let i = 0; i < ring.length - 1; i++) {
+            area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+        }
+        return area > 0;
+    }
 
-        return this.hipLines;
+    private extractEdgesFromSkeleton(skeleton: Skeleton): { start: Point; end: Point }[] {
+        const edges = new Set<string>();
+        const result: { start: Point; end: Point }[] = [];
+
+        const getVertex = (index: number) => {
+            const v = skeleton.vertices[index];
+            return { x: v[0], y: v[1] };
+        };
+
+        skeleton.polygons.forEach(polyIndices => {
+            for (let i = 0; i < polyIndices.length; i++) {
+                const idx1 = polyIndices[i];
+                const idx2 = polyIndices[(i + 1) % polyIndices.length];
+
+                const key = idx1 < idx2 ? `${idx1}-${idx2}` : `${idx2}-${idx1}`;
+
+                if (!edges.has(key)) {
+                    edges.add(key);
+                    result.push({
+                        start: getVertex(idx1),
+                        end: getVertex(idx2)
+                    });
+                }
+            }
+        });
+
+        return result;
+    }
+
+    private classifyHipLines(lines: HipLine[], vertices: Point[]): void {
+        lines.forEach(line => {
+            const startOnBoundary = this.isPointOnBoundary(line.start, vertices);
+            const endOnBoundary = this.isPointOnBoundary(line.end, vertices);
+
+            if (startOnBoundary && endOnBoundary) {
+                line.type = 'edge';
+            } else if (!startOnBoundary && !endOnBoundary) {
+                line.type = 'ridge';
+            } else {
+                // One on boundary, one inside
+                // Check if the boundary point is a reflex vertex (angle > 180)
+                const boundaryPoint = startOnBoundary ? line.start : line.end;
+                if (this.isReflexVertex(boundaryPoint, vertices)) {
+                    line.type = 'valley';
+                } else {
+                    line.type = 'hip';
+                }
+            }
+        });
+    }
+
+    private isReflexVertex(point: Point, vertices: Point[], tolerance: number = 0.01): boolean {
+        // Find index of point in vertices
+        let idx = -1;
+        for (let i = 0; i < vertices.length; i++) {
+            if (this.distance(point, vertices[i]) < tolerance) {
+                idx = i;
+                break;
+            }
+        }
+
+        if (idx === -1) return false;
+
+        const prev = vertices[(idx - 1 + vertices.length) % vertices.length];
+        const curr = vertices[idx];
+        const next = vertices[(idx + 1) % vertices.length];
+
+        // Calculate cross product
+        const val = (curr.x - prev.x) * (next.y - curr.y) - (curr.y - prev.y) * (next.x - curr.x);
+
+        // If CCW:
+        // Convex vertex (left turn) -> val > 0
+        // Reflex vertex (right turn) -> val < 0
+
+        return val < 0;
+    }
+
+    private isPointOnBoundary(point: Point, vertices: Point[], tolerance: number = 1.0): boolean {
+        for (let i = 0; i < vertices.length; i++) {
+            const p1 = vertices[i];
+            const p2 = vertices[(i + 1) % vertices.length];
+
+            const d1 = this.distance(point, p1);
+            const d2 = this.distance(point, p2);
+            const edgeLen = this.distance(p1, p2);
+
+            if (Math.abs(d1 + d2 - edgeLen) < tolerance) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

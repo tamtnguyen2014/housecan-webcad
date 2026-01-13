@@ -3060,13 +3060,13 @@ export class FloorPlanViewer {
   /**
    * Draw roof boundary lines (blue = original polygon, red = offset polygon with overhang)
    */
-  private handleDrawRoofBoundaries = (payload: {
+  private handleDrawRoofBoundaries = async (payload: {
     roofId: string;
     polygon: Array<{ x: number; y: number }>;
     overhang: number;
     style: string;
     shedDirection?: 'down' | 'up' | 'right' | 'left';
-  }): void => {
+  }): Promise<void> => {
     console.log('[ROOF] Drawing boundary lines:', payload);
 
     if (!this.floorPlanGroup || !this.mainLayer) {
@@ -3195,7 +3195,7 @@ export class FloorPlanViewer {
     console.log('[ROOF] Overhang value:', payload.overhang);
 
     // Calculate Geometry using Controller
-    const geometry = this.roofGeometryController.calculateGeometry(
+    const geometry = await this.roofGeometryController.calculateGeometry(
       payload.style,
       currentPolygon,
       offsetPoly,

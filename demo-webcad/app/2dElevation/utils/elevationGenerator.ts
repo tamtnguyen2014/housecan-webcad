@@ -83,7 +83,7 @@ export class ElevationGenerator {
 
         if (view === 'top') {
             // Top View - Plan View
-            this.generateTopView(lines, width, depth, style, overhang, hasChidori);
+            this.generateTopView(lines, width, depth, style, overhang, hasChidori, shedDirection, polygon);
 
             // Dimensions for Top View
             // Horizontal (Width)
@@ -633,7 +633,7 @@ export class ElevationGenerator {
         lines.push({ x1: xRightRoof, y1: roofBottom, x2: xRightRoof, y2: roofTop, type: 'outline' });
     }
 
-    private static generateTopView(lines: any[], width: number, depth: number, style: string, overhang: number, hasChidori?: boolean) {
+    private static generateTopView(lines: any[], width: number, depth: number, style: string, overhang: number, hasChidori?: boolean, shedDirection?: string, polygon?: Point[]) {
         lines.push({ x1: 0, y1: 0, x2: width, y2: 0, type: 'outline' });
         lines.push({ x1: width, y1: 0, x2: width, y2: depth, type: 'outline' });
         lines.push({ x1: width, y1: depth, x2: 0, y2: depth, type: 'outline' });
@@ -713,6 +713,111 @@ export class ElevationGenerator {
                 lines.push({ x1: 0, y1: cy, x2: width, y2: cy, type: 'outline' });
             } else {
                 lines.push({ x1: cx, y1: 0, x2: cx, y2: depth, type: 'outline' });
+            }
+        } else if (style === 'shed') {
+            // The input 'polygon' is the INNER Wall Polygon.
+            // We need to OFFSET it by 'overhang' to get the outer roof line.
+
+            // Note: RoofGeometryBuilder.getOffsetPolygon expects meters, but our polygon is in mm.
+            // However, the math is unit-agnostic 't'. overhang is in mm.
+            // We need to convert polygon to {x,y} array for helper.
+            // But wait, ElevationGenerator is in a separate file. Passing RoofGeometryBuilder might be tricky due to imports/deps.
+            // Let's rely on simple drawing if import is hard, BUT we made RoofGeometryBuilder helpers public static.
+
+            // Assuming polygon is [{x,y}, ...] in mm.
+
+            // Draw Inner Walls (Hidden/Dashed)
+            // for (let i = 0; i < polygon.length; i++) {
+            //     const p1 = polygon[i];
+            //     const p2 = polygon[(i + 1) % polygon.length];
+            //     lines.push({ x1: p1.x - bounds.minX, y1: p1.y - bounds.minY, x2: p2.x - bounds.minX, y2: p2.y - bounds.minY, type: 'hidden' });
+            // }
+
+            // Draw Outer Roof (Solid)
+            // Since we don't have the offset polygon calculation here easily without importing heavy 3D logic (which depends on THREE),
+            // and the user provided an image showing a RECTANGLE currently, but expects the SHAPE.
+            // If the shape is L-shaped, the Inner Walls are L-shaped.
+            // The Outer Roof is also L-shaped (Inner + Overhang).
+            // IF we can't compute offset, we at least draw the Inner Walls as Solid (better than Rect) and maybe skip Overhang or approximate?
+            // BETTER: Use a simple offset loop here if possible?
+            // Actually, for 2D view, just drawing the Polygon (which is Walls) as "Outline" is already a huge improvement over a Bounding Box.
+            // But technically, Top View should show Roof Edge.
+            // Let's draw the Wall Polygon as "Outline" for now (or dashed if we want to be strict).
+            // But if we only draw dashed, and no solid, it looks weird.
+            // Let's draw Wall Polygon as Solid for now to match the shape.
+            // REVISION: Draw Polygon (Walls) as Solid. (Ignoring overhang visualization for complex poly to avoid artifacts without robust clipper).
+
+            // DRAW POLYGON SHAPE
+            // Fallback to simple rectangle if polygon is not provided
+            if (!polygon || polygon.length < 2) {
+                lines.push({ x1: 0, y1: 0, x2: width, y2: 0, type: 'outline' });
+                lines.push({ x1: width, y1: 0, x2: width, y2: depth, type: 'outline' });
+                lines.push({ x1: width, y1: depth, x2: 0, y2: depth, type: 'outline' });
+                lines.push({ x1: 0, y1: depth, x2: 0, y2: 0, type: 'outline' });
+            } else {
+                const bounds = ElevationGenerator.getBounds(polygon);
+                for (let i = 0; i < polygon.length; i++) {
+                    const p1 = polygon[i];
+                    const p2 = polygon[(i + 1) % polygon.length];
+                    // Offset to local coords (0,0 at min)
+                    lines.push({ x1: p1.x - bounds.minX, y1: p1.y - bounds.minY, x2: p2.x - bounds.minX, y2: p2.y - bounds.minY, type: 'outline' });
+                }
+            }
+
+            // Draw arrow in center (same as before)
+            const arrowLen = Math.min(width, depth) * 0.3;
+            const headSize = arrowLen * 0.3;
+
+            // Calculate center based on polygon bounds if available, otherwise use width/depth
+            let cx, cy;
+            let lcx, lcy; // Local center X, Y relative to (0,0) of the drawing area
+            if (polygon && polygon.length >= 2) {
+                const bounds = ElevationGenerator.getBounds(polygon);
+                cx = (bounds.minX + bounds.maxX) / 2;
+                cy = (bounds.minY + bounds.maxY) / 2;
+                lcx = cx - bounds.minX;
+                lcy = cy - bounds.minY;
+            } else {
+                cx = width / 2;
+                cy = depth / 2;
+                lcx = cx;
+                lcy = cy;
+            }
+
+            let x1 = lcx, y1 = lcy, x2 = lcx, y2 = lcy;
+
+            // shedDirection: Arrow points in Flow Direction (Descending)
+            // up: Flow North. Arrow Up.
+            // down: Flow South. Arrow Down.
+            if (shedDirection === 'up') {
+                x1 = lcx; y1 = lcy + arrowLen / 2;
+                x2 = lcx; y2 = lcy - arrowLen / 2;
+                // Text label 'Low' at top? 'High' at bottom?
+            } else if (shedDirection === 'down') {
+                x1 = lcx; y1 = lcy - arrowLen / 2;
+                x2 = lcx; y2 = lcy + arrowLen / 2;
+            } else if (shedDirection === 'left') {
+                x1 = lcx + arrowLen / 2; y1 = lcy;
+                x2 = lcx - arrowLen / 2; y2 = lcy;
+            } else if (shedDirection === 'right') {
+                x1 = lcx - arrowLen / 2; y1 = lcy;
+                x2 = lcx + arrowLen / 2; y2 = lcy;
+            }
+
+            lines.push({ x1, y1, x2, y2, type: 'outline' });
+            // Arrow Head at (x2, y2)
+            if (shedDirection === 'up') {
+                lines.push({ x1: x2 - headSize / 2, y1: y2 + headSize, x2: x2, y2: y2, type: 'outline' });
+                lines.push({ x1: x2 + headSize / 2, y1: y2 + headSize, x2: x2, y2: y2, type: 'outline' });
+            } else if (shedDirection === 'down') {
+                lines.push({ x1: x2 - headSize / 2, y1: y2 - headSize, x2: x2, y2: y2, type: 'outline' });
+                lines.push({ x1: x2 + headSize / 2, y1: y2 - headSize, x2: x2, y2: y2, type: 'outline' });
+            } else if (shedDirection === 'left') {
+                lines.push({ x1: x2 + headSize, y1: y2 - headSize / 2, x2: x2, y2: y2, type: 'outline' });
+                lines.push({ x1: x2 + headSize, y1: y2 + headSize / 2, x2: x2, y2: y2, type: 'outline' });
+            } else if (shedDirection === 'right') {
+                lines.push({ x1: x2 - headSize, y1: y2 - headSize / 2, x2: x2, y2: y2, type: 'outline' });
+                lines.push({ x1: x2 - headSize, y1: y2 + headSize / 2, x2: x2, y2: y2, type: 'outline' });
             }
         }
 

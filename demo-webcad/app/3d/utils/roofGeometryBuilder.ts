@@ -206,8 +206,8 @@ export class RoofGeometryBuilder {
             switch (data.shedDirection || 'up') {
                 case 'up': heightRatio = (y - minY) / depth; break;
                 case 'down': heightRatio = (maxY - y) / depth; break;
-                case 'right': heightRatio = (x - minX) / width; break;
-                case 'left': heightRatio = (maxX - x) / width; break;
+                case 'right': heightRatio = (maxX - x) / width; break;
+                case 'left': heightRatio = (x - minX) / width; break;
             }
             return heightRatio * runHeight;
         };

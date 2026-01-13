@@ -23,7 +23,7 @@ const ElevationCanvas = ({ data, view, title }: { data: ElevationData, view: 'fr
         const { lines, dimensions = [], labels = [], width: modelWidth, height: modelHeight } = result;
 
         // Auto-fit Logic
-        const padding = view === 'top' ? 50 : 80;
+        const padding = view === 'top' ? 60 : 80;
         const availW = container.clientWidth;
         const availH = 300; // Fixed height per view
 

@@ -16,13 +16,13 @@ export class RoofGeometryController {
         this.ridgeLineCalculator = new RidgeLineCalculator();
     }
 
-    public calculateGeometry(
+    public async calculateGeometry(
         style: string,
         polygon: Array<{ x: number; y: number }>,
         offsetPoly: Array<{ x: number; y: number }>,
         overhangConverted: number,
         shedDirection?: string
-    ): RoofGeometryResult {
+    ): Promise<RoofGeometryResult> {
         // ===== THEO CHUẨN KIẾN TRÚC: VẼ RIDGE TRƯỚC, SAU ĐÓ HIP LINES =====
         // ONLY for "hip-gable" roof style (and irimoya which is treated similar to hip)
 
@@ -41,22 +41,17 @@ export class RoofGeometryController {
                 ridgeLine = irimoyaGeometry.ridgeLine;
                 hipLines = irimoyaGeometry.hipLines;
             } else {
-                // HIP ROOF: Ridge is shorter (L-W), has hip lines
-                console.log('[ROOF] Step 1: Calculating HIP RIDGE LINE (shortened)');
-                ridgeLine = this.ridgeLineCalculator.calculateRidgeLine(polygon);
+                // HIP ROOF: Use straight-skeleton
+                console.log('[ROOF] Using straight-skeleton for Hip Roof');
 
+                // Calculate both hip lines and ridge line from the offset polygon (outer eaves)
+                hipLines = await this.hipLineController.calculateHipLines(offsetPoly);
+                ridgeLine = await this.hipLineController.calculateRidgeLine(offsetPoly);
+
+                console.log(`[ROOF] Skeleton generated: ${hipLines.length} hip/valley lines`);
                 if (ridgeLine) {
-                    console.log(`[ROOF] Ridge line calculated: length=${ridgeLine.length.toFixed(2)} from (${ridgeLine.start.x.toFixed(2)}, ${ridgeLine.start.y.toFixed(2)}) to (${ridgeLine.end.x.toFixed(2)}, ${ridgeLine.end.y.toFixed(2)})`);
-                } else {
-                    console.warn('[ROOF] Could not calculate ridge line (polygon not rectangular?)');
+                    console.log(`[ROOF] Ridge found: length=${ridgeLine.length.toFixed(2)}`);
                 }
-
-                // Calculate HIP LINES from corners of OFFSET polygon (red boundary)
-                console.log('[ROOF] Step 2: Calculating HIP LINES from offset polygon (red boundary, hip-gable style)');
-                hipLines = ridgeLine
-                    ? this.hipLineController.calculateHipLinesWithRidge(offsetPoly, ridgeLine)
-                    : this.hipLineController.calculateHipLines(offsetPoly);
-                console.log('[ROOF] Hip lines calculated:', hipLines.length, 'lines');
             }
         } else {
             console.log(`[ROOF] Skipping hip/ridge calculations - roof style is "${style}", not "hip-gable"`);
