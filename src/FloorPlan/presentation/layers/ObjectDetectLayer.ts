@@ -103,8 +103,7 @@ export class ObjectDetectLayer {
     this.defaultIconSize = config.defaultIconSize ?? 0.5; // 0.5 meters default
     this.iconBasePath = config.iconBasePath ?? '/icons/object-detect/';
     this.menuItemsUrl =
-      config.menuItemsUrl ??
-      '/assets/webcad/menu/all-menu-items.json';
+      config.menuItemsUrl ?? '/assets/webcad/menu/all-menu-items.json';
 
     // Create dedicated group for object detection icons
     this.objectGroup = new Konva.Group({
