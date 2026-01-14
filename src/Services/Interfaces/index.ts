@@ -17,7 +17,8 @@ export type {
   StructureItem,
   ShapeItem,
   ObjectItem,
-  RoomNameInfo
+  RoomNameInfo,
+  DraftItem
 } from './Item';
 
 export { ROOM_ID_MAP } from './Item';

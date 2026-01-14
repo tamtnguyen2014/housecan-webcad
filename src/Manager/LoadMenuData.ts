@@ -1,6 +1,5 @@
-// TODO: Fix import path; '@/Services' may not resolve correctly, update as needed
-import { Category, ElectricalItem, WindowItem, EquipmentItem, FittingItem, StructureItem, VentilationItem, ObjectItem } from '../Services';
-import { BaseItem, RoomItem, ShapeItem, StairItem, Element, FacilityItem} from '../Services';
+import { Category } from '../Services/DataTypes';
+import { BaseItem, RoomItem, ShapeItem, StairItem, Element, FacilityItem, ElectricalItem, WindowItem, EquipmentItem, FittingItem, StructureItem, VentilationItem, ObjectItem } from '../Services/Interfaces';
 
 export class LoadMenuData {
     /**
@@ -12,33 +11,33 @@ export class LoadMenuData {
     async LoadDataCategoryFromJson(url: string, category: Category): Promise<Element<BaseItem> | null> {
         try {
             console.log(`Loading menu data from ${url} for category ${category}`);
-            
+
             const response = await fetch(url);
-            
+
             if (!response.ok) {
-                //console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
+                //console.warn(`Failed to load menu data from ${ url }: ${ response.status } ${ response.statusText } `);
                 return null;
             }
-            
+
             const data = await response.json();
-            
+
             if (!data || !data.category || !data.items || !Array.isArray(data.items)) {
-                console.warn(`No items found for category ${category} from ${url}`);
+                console.warn(`No items found for category ${category} from ${url} `);
                 return null;
-            } 
+            }
             return this.loadElement(data);
-            
+
         } catch (error) {
-            console.error(`Error loading menu data from ${url}:`, error);
+            console.error(`Error loading menu data from ${url}: `, error);
             return null;
         }
     }
 
     async LoadDataObjectFromJson(url: string, sidebarData: Element<BaseItem>[]): Promise<BaseItem[] | null> {
-        try {            
+        try {
             const response = await fetch(url);
             if (!response.ok) {
-                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
+                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText} `);
                 return null;
             }
             let objectDatas: BaseItem[] = [];
@@ -49,7 +48,7 @@ export class LoadMenuData {
                 }
             }
             const data = await response.json();
-        
+
             for (const itemData of data) {
                 const referenceItem = allItems.find((item: any) => item.id === itemData.element_master);
                 if (referenceItem) {
@@ -60,44 +59,44 @@ export class LoadMenuData {
                         file_url: "Icon/ALL_ICON/" + referenceItem?.id + ".svg" || "",
                         name_en: referenceItem?.name_en || "",
                         name_ja: referenceItem?.name_ja || "",
-                        attributes: (itemData.annotation.x != null && itemData.annotation.y != null && itemData.annotation.z != null) 
-                        ? {x: itemData.annotation.x * 100, y: itemData.annotation.z * 100, z: itemData.annotation.y} 
-                        : {},
+                        attributes: (itemData.annotation.x != null && itemData.annotation.y != null && itemData.annotation.z != null)
+                            ? { x: itemData.annotation.x * 100, y: itemData.annotation.z * 100, z: itemData.annotation.y }
+                            : {},
                     } as BaseItem;
                     objectDatas.push(baseItem as BaseItem);
                 }
             }
-            
+
             // if (!data || !data.category || !data.items || !Array.isArray(data.items)) {
             //     return null;
             // }       
-            
+
             return objectDatas;
         } catch (error) {
-            console.error(`Error loading menu data from ${url}:`, error);
+            console.error(`Error loading menu data from ${url}: `, error);
             return null;
         }
-        }
+    }
 
     async LoadDataFromJson(url: string): Promise<Element<BaseItem> | null> {
-        try {            
+        try {
             const response = await fetch(url);
-            
+
             if (!response.ok) {
-                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText}`);
+                console.warn(`Failed to load menu data from ${url}: ${response.status} ${response.statusText} `);
                 return null;
             }
-            
+
             const data = await response.json();
-            
+
             if (!data || !data.category || !data.items || !Array.isArray(data.items)) {
                 return null;
-            }             
+            }
             // data.items = data.items.filter((item: Item) => item.category?.startsWith(data.category));
             return data as Element<RoomItem>;
-            
+
         } catch (error) {
-            console.error(`Error loading menu data from ${url}:`, error);
+            console.error(`Error loading menu data from ${url}: `, error);
             return null;
         }
     }
@@ -125,7 +124,7 @@ export class LoadMenuData {
                         'text': { name_en: 'Text', name_ja: 'テキスト' },
                         'free_draw': { name_en: 'Free Draw', name_ja: '自由描画' },
                     };
-                    
+
                     data.items = data.items.map((item: ShapeItem) => {
                         const nameMap = shapeKeyToNameMap[item.key || ''];
                         // Nếu có key trong map và chưa có name (hoặc name là null/undefined/empty), thì map name

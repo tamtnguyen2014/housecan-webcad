@@ -5,7 +5,7 @@ import { Point2D } from "../Utils";
 import { IGroupEntity } from "../Properties";
 import Konva from "konva";
 import * as THREE from 'three';
-import { createGroup } from "../../FloorPlan/presentation/drawing/DrawingHelper";
+import { createGroup } from '../Utils/DrawingUtils';
 
 /**
  * StructureEntity

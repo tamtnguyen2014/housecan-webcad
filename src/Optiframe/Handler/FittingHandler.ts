@@ -493,7 +493,8 @@ export class FittingHandler extends FacilityHandler {
       keepRatio: false,
       borderDash: [3, 3],
       rotateEnabled: true,
-
+      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
       enabledAnchors: ['middle-left', 'middle-right'],

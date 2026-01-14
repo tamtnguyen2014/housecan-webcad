@@ -17,6 +17,8 @@ import {
   Redo,
   Layers,
   Save,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -57,7 +59,10 @@ import {
   ShapeItem,
   removeService,
   FloorType,
+  DraftHandler,
 } from '../../../src';
+import { IDraft } from '../../../src/Optiframe/Properties';
+import { DraftItem } from './constants/DataTypes';
 import { updateRoomIdMapFromMenu, ROOM_ID_MAP } from '../../../src/Optiframe/Utils/RoomIdMap';
 import { updateImageUrlMapFromMenu, getLocalImageUrl } from '../../../src/Optiframe/Utils/ImageUrlMapper';
 
@@ -79,6 +84,7 @@ import {
   DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
   DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
   DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
+  DEFAULT_LEFT_SIDEBAR_DRAFT_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
@@ -96,13 +102,15 @@ const Page2D = () => {
   // Removed unused scanData state
   const [currentZoom, setCurrentZoom] = useState<number>(1);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
+  const [isElementLocked, setIsElementLocked] = useState(false);
   // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
   const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
   const [roomClusterMode, setRoomClusterMode] = useState<boolean>(false);
   const roomClusterModeRef = useRef<boolean>(false);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
+
   const roomHandlerInitializedRef = useRef<boolean>(false);
 
 
@@ -113,6 +121,30 @@ const Page2D = () => {
     y: 0,
     roomId: null,
   });
+
+  // Listen for element selection changes to update lock state
+  useEffect(() => {
+    if (selectedElementId && viewerRef.current) {
+      // Need to check if locked
+      // We use a small timeout to ensure the viewer state is updated or just check directly
+      // Since isObjectLocked accesses the entities directly, it should be immediate
+      const locked = viewerRef.current.isObjectLocked(selectedElementId, selectedElementType || undefined);
+      setIsElementLocked(locked);
+    } else {
+      setIsElementLocked(false);
+    }
+  }, [selectedElementId, selectedElementType]);
+
+  const handleToggleLock = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!selectedElementId || !viewerRef.current) return;
+
+    const newLockedState = !isElementLocked;
+    viewerRef.current.setObjectBlockingMode(selectedElementId, newLockedState, selectedElementType || undefined);
+    setIsElementLocked(newLockedState);
+
+    console.log(`[LOCK] Toggled lock for ${selectedElementId} (${selectedElementType}): ${newLockedState}`);
+  };
   const [selectedRoomsForMerge, setSelectedRoomsForMerge] = useState<string[]>([]);
   // [ADD] Unified Context menu state for Door/Stair/Equipment/Electrical right-click
   type ElementCtxMenuType = 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window';
@@ -243,16 +275,16 @@ const Page2D = () => {
       if (originalEntity.rotation !== null && originalEntity.rotation !== undefined) {
         newEntity.rotation = originalEntity.rotation;
       }
-      
+
       // Add entity to FloorPlan model
       const currentFloorPlan = floorPlanRef.current;
       if (currentFloorPlan) {
         currentFloorPlan.addEntityFromPayload(newEntity as any);
       }
-      
+
       // Render the new entity (handler already manages entity in its internal collection)
       handler.render(newEntity);
-      
+
       // Reload viewer to ensure entity is displayed correctly and can be selected
       if (currentFloorPlan && viewerRef.current) {
         const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
@@ -261,7 +293,7 @@ const Page2D = () => {
         );
         viewerRef.current.render(true);
       }
-      
+
       console.log('[handleElementCtxDuplicate] Created new entity:', elementCtxMenu.elementType, originalEntity.identifier, '->', newEntity.identifier);
     } else {
       console.warn('[handleElementCtxDuplicate] Failed to create entity');
@@ -349,6 +381,7 @@ const Page2D = () => {
     DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA,
     DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
     DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
+    DEFAULT_LEFT_SIDEBAR_DRAFT_DATA,
   ]);
 
   // Load menu data from API
@@ -1053,6 +1086,8 @@ const Page2D = () => {
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
 
+
+
     // End add
 
     const handleWallClicked = (payload: {
@@ -1135,6 +1170,14 @@ const Page2D = () => {
       eventBus.emit('drawing-mode-reset');
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
+
+    // Handle draft creation
+    const handleDraftCreated = (payload: any) => {
+      console.log('Draft created:', payload);
+      setAllHandlersSelection(true);
+      eventBus.emit('drawing-mode-reset');
+    };
+    eventBus.on('draft-created', handleDraftCreated);
 
     // Handle furniture creation (unified for all furniture types)
     // const handleFacilityCreated = (payload: any) => {
@@ -1232,6 +1275,7 @@ const Page2D = () => {
       }
       // Update floor plan state if needed (logic is now handled in FloorPlanViewer)
     };
+
     // const handleFurnitureRotated = (payload: { id: string; type: string; angle: number; rotation: number; currentRotation: number; roomId: string | null }) => {
     //   const currentFloorPlan = floorPlanRef.current;
     //   if (!currentFloorPlan || !viewerRef.current) return;
@@ -3484,6 +3528,27 @@ const Page2D = () => {
             onDrawFacility={handleDrawFacility}
             onDrawStructure={handleDrawStructure}
             onDrawShape={handleDrawShape}
+            onDrawDraft={(draftItem) => {
+              if (draftItem) {
+                // For now use a placeholder image if file_url is empty
+                const imageUrl = draftItem.file_url || 'https://placehold.co/600x400?text=Draft+Image';
+                viewerRef.current?.enableDraftDrawing(imageUrl);
+              } else {
+                viewerRef.current?.disableDraftDrawing();
+              }
+            }}
+            onDraftSubModeChange={(mode) => {
+              console.log('Draft sub-mode changed:', mode);
+              if (mode === 'edit') {
+                viewerRef.current?.disableDraftDrawing();
+                viewerRef.current?.setDraftSelectionEnabled(true);
+              } else {
+                viewerRef.current?.setDraftSelectionEnabled(false);
+                if (mode !== 'load') {
+                  viewerRef.current?.disableDraftDrawing();
+                }
+              }
+            }}
           />
         </div>
         <div className='relative h-[inherit]'>
@@ -3947,6 +4012,28 @@ const Page2D = () => {
                     Delete {selectedElementType ? selectedElementType.charAt(0).toUpperCase() + selectedElementType.slice(1) : 'Element'} {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
                 </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        selectedElementId
+                          ? isElementLocked
+                            ? 'bg-amber-100 text-amber-600 hover:bg-amber-200'
+                            : 'hover:bg-[#D1DBF0]'
+                          : 'opacity-50 cursor-not-allowed'
+                      )}
+                      onClick={handleToggleLock}
+                    >
+                      {isElementLocked ? <Lock className='size-4' /> : <Unlock className='size-4' />}
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {isElementLocked ? 'Unlock Object' : 'Lock Object'} {!selectedElementId && '(Select an element)'}
+                  </TooltipContent>
+                </Tooltip>
+
                 <div className='w-px h-6 bg-gray-300 mx-1'></div>
                 <Tooltip>
                   <TooltipTrigger asChild>

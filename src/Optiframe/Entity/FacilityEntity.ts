@@ -5,7 +5,7 @@ import { IGroupEntity } from "../Properties";
 import { Point2D } from "../Utils";
 import Konva from "konva";
 import * as THREE from 'three';
-import { createGroup } from "../../FloorPlan/presentation/drawing/DrawingHelper";
+import { createGroup } from '../Utils/DrawingUtils';
 
 /**
  * FacilityEntity
@@ -126,7 +126,7 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     const y = targetGroup.y();
     let rotation = targetGroup.rotation();
     const imageGroup = targetGroup.findOne('.facility-image') as Konva.Rect;
-    if (imageGroup){
+    if (imageGroup) {
       rotation = (-rotation + imageGroup.rotation()) % 360;
       if (rotation > 180) {
         rotation -= 360;
@@ -152,10 +152,10 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
         // Convert rotation (degrees) to quaternion (Y-axis)
         // Konva rotation is in degrees. -rotation for CCW Y-axis rotation logic
         let radian = THREE.MathUtils.degToRad(-rotation);
-        if(imageGroup){
+        if (imageGroup) {
           radian = THREE.MathUtils.degToRad(rotation);
         }
-        
+
         const quaternion = new THREE.Quaternion();
         quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), radian);
 

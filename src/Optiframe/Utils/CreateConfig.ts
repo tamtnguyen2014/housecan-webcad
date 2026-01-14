@@ -13,7 +13,7 @@ import { Point2D } from './MathUtils';
 import { BaseEntity } from '../Entity';
 import { DragConfig } from '../../FloorPlan/presentation/drawing/DragDrawingHelper';
 import { PointConfig } from '../../FloorPlan/presentation/drawing/PointDrawingHelper';
-import { DrawMode } from '../../FloorPlan/presentation/FloorPlanViewer';
+import { DrawMode } from '../../FloorPlan/presentation/helpers/RoomDrawHelper';
 import { StructureKey } from '../../Services';
 
 export function createFacilityConfig(facilityItem: FacilityItem) {
@@ -112,14 +112,14 @@ export function createDragPillarConfig(structureItem?: StructureItem): DragConfi
     createDataCallback: ({ startPos, endPos }) => {
       const startPoint2D: Point2D = { x: startPos.x, y: startPos.y };
       const endPoint2D: Point2D = { x: endPos.x, y: endPos.y };
-      
+
       const pillarHandler = PillarHandler.getInstance();
       const pillarEntity = pillarHandler.createFromRectangle(
         startPoint2D,
         endPoint2D,
         structureItem
       );
-      
+
       console.log(
         '[PILLAR PREVIEW] startPos:',
         startPos,
@@ -128,7 +128,7 @@ export function createDragPillarConfig(structureItem?: StructureItem): DragConfi
         'pillarEntity:',
         pillarEntity
       );
-      
+
       return {
         mode: DrawMode.DRAG,
         pillarEntity,

@@ -216,6 +216,10 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, rotationToRevert);
+            if (!object.isScanData) {
+                transformArray[12] = -transformArray[12];
+                transformArray[14] = -transformArray[14];
+            }
             const annotationData: AnnotationData = {
                 item_type: 'wall',
                 polygonCorners: [],

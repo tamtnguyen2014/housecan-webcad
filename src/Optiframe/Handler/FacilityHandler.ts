@@ -540,6 +540,8 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       keepRatio: this.shouldKeepRatio(),
       borderDash: [3, 3],
       rotateEnabled: this.shouldEnableRotation(),
+      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
     });
@@ -897,7 +899,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       (entity as any).parentIdentifier = nextContainerId || '';
     }
     if (entity && roomEntity) {
-      (entity as any).project_room_id = roomEntity.id || null;
+      (entity as any).project_room_id = roomEntity.metaData.project_room_id?.toString() || null;
     }
 
     if (this.eventBus && roomEntity) {

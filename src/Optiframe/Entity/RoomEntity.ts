@@ -1,20 +1,16 @@
 import { Category, RoomItem, StructureKey } from '../../Services';
 import { ROOM_ID_MAP } from '../Utils/RoomIdMap';
-import {
-  BaseEntity,
-  EntityCollection,
-  WallEntity,
-  WALL_NODE_COLOR,
-  WALL_NODE_STROKE_COLOR,
-  WindowEntity,
-  ObjectEntity,
-  FittingEntity,
-  StairEntity,
-  VentilationEquipmentEntity,
-  ElectricalEntity,
-  EquipmentEntity,
-  StructureEntity
-} from './';
+import { BaseEntity } from './BaseEntity';
+import { EntityCollection } from './EntityCollection';
+import { WallEntity, WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
+import { WindowEntity } from './WindowEntity';
+import { ObjectEntity } from './ObjectEntity';
+import { FittingEntity } from './FittingEntity';
+import { StairEntity } from './StairEntity';
+import { VentilationEquipmentEntity } from './VentilationEquipmentEntity';
+import { ElectricalEntity } from './ElectricalEntity';
+import { EquipmentEntity } from './EquipmentEntity';
+import { StructureEntity } from './StructureEntity';
 import { v4 as uuidv4 } from 'uuid';
 import { getLocalImageUrl } from '../../Services';
 import { IRoom, IEntityCollection, IEntity } from '../Interfaces';
@@ -1051,7 +1047,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Set name và identifier
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
-
+      wallEntity.object_id = uuidv4();
       // Add vào wallEntities list
       this.wallEntities.push(wallEntity);
     }

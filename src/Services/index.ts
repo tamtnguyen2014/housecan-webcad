@@ -7,7 +7,7 @@
 export { Category, StructureKey, DrawMode, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeKey, ObjectKey } from './DataTypes';
 
 // Interfaces
-export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem, RoomNameInfo } from './Interfaces';
+export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem, RoomNameInfo, DraftItem } from './Interfaces';
 // Re-export ROOM_ID_MAP từ Optiframe/Utils để backward compatibility
 export { ROOM_ID_MAP } from './Interfaces';
 

@@ -67,3 +67,7 @@ export interface ObjectItem extends BaseItem {
   height?: number;
   background_color?: string | null; // Màu nền của ảnh nếu có, nếu null thì transparent
 };
+
+export interface DraftItem extends BaseItem {
+  category: Category.DRAFT;
+};
