@@ -1654,7 +1654,7 @@ export class FloorPlanViewer {
         const roomEntity = roomHandler.getEntity(roomId);
         
         // Only modify if the room type is "existing"
-        if (roomEntity && roomEntity.attributes.type === 'existing') {
+        if (roomEntity && (roomEntity.attributes.type === 'existing'|| roomEntity.type === 'existing' )) {
           group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
           group.draggable(!enabled);
         }

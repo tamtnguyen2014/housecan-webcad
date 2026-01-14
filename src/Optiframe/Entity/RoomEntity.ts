@@ -56,6 +56,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   scale: number = 100;
   isScanData: boolean = false;
   wallEntities: WallEntity[] = [];
+  type: string = '';
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
   private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
@@ -106,6 +107,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.status = 'active';
       this.isScanData = false;
       this.metaData.project_room_id = uuidv4();
+      this.type = "existing";
       // Lưu các thông tin từ room_menu.json vào attributes nếu chưa có
       if (!this.attributes) {
         this.attributes = {};
