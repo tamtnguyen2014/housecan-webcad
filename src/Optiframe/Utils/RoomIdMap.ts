@@ -36,8 +36,8 @@ export const ROOM_ID_MAP: Record<number, RoomNameInfo> = {
   10019: { name_en: "Atrium Void", name_ja: "吹抜け", wall_color: "#B4B4B4", background_color: "#EBEBEB" },
   10020: { name_en: "Storage", name_ja: "収納", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
   10021: { name_en: "Doma Earthen Floor", name_ja: "土間", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
-  100201: { name_en: "Perimeter Strip", name_ja: "犬走り", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
-  100202: { name_en: "Watersupplystand", name_ja: "給湯架台", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
+  10201: { name_en: "Perimeter Strip", name_ja: "犬走り", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
+  10202: { name_en: "Watersupplystand", name_ja: "給湯架台", wall_color: "#B4B4B4", background_color: "#E1E1E1" },
 };
 
 export const updateRoomIdMapFromMenu = (menuItems: any[]) => {
