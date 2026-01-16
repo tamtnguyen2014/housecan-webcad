@@ -733,7 +733,7 @@ export class FittingHandler extends FacilityHandler {
   }
 
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     if (e.evt.button !== 2) {

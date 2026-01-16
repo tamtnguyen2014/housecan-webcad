@@ -171,7 +171,7 @@ export class ElectricalHandler extends FacilityHandler {
   // ============================================================================
 
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     const electricalEntity = facility as ElectricalEntity;

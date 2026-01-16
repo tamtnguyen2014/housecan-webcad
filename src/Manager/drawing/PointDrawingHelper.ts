@@ -91,7 +91,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     // Not used
   };
 
-  handleContextMenu = (e: Konva.KonvaEventObject<PointerEvent>): void => {
+  handleContextMenu = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
 
     e.evt.preventDefault();

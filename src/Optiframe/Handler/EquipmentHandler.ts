@@ -174,7 +174,7 @@ export class EquipmentHandler extends FacilityHandler {
    * Handle context menu
    */
   protected handleContextMenu(
-    e: Konva.KonvaEventObject<PointerEvent>,
+    e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
     const equipmentEntity = facility as EquipmentEntity;
