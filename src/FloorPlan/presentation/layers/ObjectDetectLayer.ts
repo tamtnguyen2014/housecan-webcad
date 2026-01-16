@@ -154,8 +154,10 @@ export class ObjectDetectLayer {
       );
       return;
     }
-
     // Find first room item to get transform
+    const rootItem = floorPlanData.find(
+      (item) => item.annotation?.item_type === 'root_item'
+    );
     const roomItem = floorPlanData.find(
       (item) => item.annotation?.item_type === 'room'
     );
@@ -174,7 +176,16 @@ export class ObjectDetectLayer {
       const m00 = transform[0];
       const m10 = transform[4];
       const rad = Math.atan2(m10, m00);
-      ObjectDetectLayer.globalRotation = rad * (180 / Math.PI);
+      const rotateCase_1 = rad * (180 / Math.PI);
+      let rotateCase_2 = null;
+      if (rootItem) {
+        rotateCase_2 = rootItem?.annotation?.global_rotation_deg;
+      }
+      if (rotateCase_2) {
+        ObjectDetectLayer.globalRotation = -Number(rotateCase_2);
+      } else {
+        ObjectDetectLayer.globalRotation = Number(rotateCase_1);
+      }
 
       console.log(
         '[ObjectDetectLayer] Global rotation set from first room:',
