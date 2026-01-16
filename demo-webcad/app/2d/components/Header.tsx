@@ -362,7 +362,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
               </button>
             </div>
             {/* menu edit */}
-            {/* <div className='flex h-full items-center border-r px-3.5'>
+            <div className='flex h-full items-center border-r px-3.5'>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <div className='flex h-8 w-fit cursor-pointer items-center px-3.5'>
@@ -384,7 +384,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div> */}
+            </div>
           </div>
           <div className='flex h-full items-center'>
             <div className='mr-2 flex items-center gap-1'>

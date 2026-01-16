@@ -202,6 +202,10 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     // Render entity and add to group
     const shapeGroup = entity.render(this.scale);
     if (shapeGroup) {
+      // Respect locked state
+      if ((entity as any).locked) {
+        shapeGroup.draggable(false);
+      }
       this.konvaGroup.add(shapeGroup);
 
       // Attach event listeners to the shape within the group
@@ -319,6 +323,25 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   // Interaction Methods - based on ShapeRenderer
   // ============================================================================
 
+  public refreshTransformer(): void {
+    // Check if any selected shape is locked
+    const isAnyLocked = Array.from(this.selectedIds).some(id => {
+      const entity = this.entities.getByIdentifier(id);
+      return entity && (entity as any).locked;
+    });
+
+    if (isAnyLocked) {
+      if (this.transformer) {
+        this.transformer.destroy();
+        this.transformer = null;
+      }
+      this.konvaGroup?.getLayer()?.batchDraw();
+      return;
+    }
+
+    this.updateTransformer();
+  }
+
   updateTransformer(): void {
     if (!this.konvaGroup) return;
 
@@ -343,7 +366,15 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
 
     // 4. Determine Anchor Logic
     const group = selectedNodes[0];
-    
+
+    // Check locked state
+    const shapeId = group.id();
+    const entity = this.entities.getByIdentifier(shapeId);
+    if (entity && (entity as any).locked) {
+      this.konvaGroup.getLayer()?.batchDraw();
+      return;
+    }
+
     // Get the shape inside the group to determine type
     const shape = group.getChildren().find(child => child instanceof Konva.Shape) as Konva.Shape;
     if (!shape) return;
@@ -425,7 +456,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         // Clear everything else and select this one
         this.selectedIds.clear();
         this.selectedIds.add(shapeId);
-        
+
         // Emit event để clear selection của tất cả handlers khác
         this.eventBus?.emit('clear-all-other-selections', {
           handlerId: this.constructor.name,
@@ -454,7 +485,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         selectedIds: Array.from(this.selectedIds),
         shapeId,
       });
-      
+
       // Emit unified entity-selected event when a single shape is selected
       if (this.selectedIds.size === 1 && shapeId) {
         const shapeEntity = this.getEntity(shapeId);

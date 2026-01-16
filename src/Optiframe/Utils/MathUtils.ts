@@ -7,7 +7,7 @@ import convexHull from 'convex-hull';
 
 // --- Interfaces ---
 
-export interface IPoint {}
+export interface IPoint { }
 
 export interface Point2D extends IPoint {
   x: number;
@@ -24,10 +24,10 @@ export interface Point3D extends IPoint {
 }
 
 export interface VertexInfo {
-    index: number;
-    point: Point2D;
-    angleDegrees: number;
-    type: 'convex' | 'concave'; // Convex <= 180, Concave > 180
+  index: number;
+  point: Point2D;
+  angleDegrees: number;
+  type: 'convex' | 'concave'; // Convex <= 180, Concave > 180
 }
 export interface TransformData {
   posX: number;
@@ -103,7 +103,7 @@ export class MathUtils {
       Math.min(
         1,
         ((pointX - lineStartX) * dx + (pointY - lineStartY) * dy) /
-          lengthSquared
+        lengthSquared
       )
     );
 
@@ -127,31 +127,149 @@ export class MathUtils {
   // ==========================================
 
   /**
-   * Calculate center point từ polygon
+   * Calculate center point từ polygon (Simple Bounding Box Center)
+   * KEEPING THIS ORIGINAL LOGIC TO AVOID REGRESSIONS
    * @param polygon - Array of Point2D
    * @returns Center point
    */
   static calculateCenter(polygon: Point2D[]): Point2D {
-    if (polygon.length === 0) {
-      return { x: 0, y: 0 };
+    if (polygon.length === 0) return { x: 0, y: 0 };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    polygon.forEach(p => {
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+    });
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  }
+
+  /**
+   * Calculate "Visual Center" using Pole of Inaccessibility algorithm.
+   * Ensures the point is strictly inside the polygon and farthest from edges.
+   * Useful for placing labels in irregular shapes (L-shape, etc).
+   */
+  static calculateVisualCenter(polygon: Point2D[]): Point2D {
+    if (polygon.length === 0) return { x: 0, y: 0 };
+    if (polygon.length < 3) return this.calculateCenter(polygon);
+
+    // Helper: Squared distance from point to segment
+    const getSegDistSq = (px: number, py: number, a: Point2D, b: Point2D) => {
+      let x = a.x, y = a.y, dx = b.x - x, dy = b.y - y;
+      if (dx !== 0 || dy !== 0) {
+        const t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy);
+        if (t > 1) { x = b.x; y = b.y; }
+        else if (t > 0) { x += dx * t; y += dy * t; }
+      }
+      dx = px - x; dy = py - y;
+      return dx * dx + dy * dy;
+    };
+
+    // Helper: Min distance from point P to polygon boundary
+    const pointToPolygonDist = (x: number, y: number, poly: Point2D[]) => {
+      let inside = false;
+      let minDistSq = Infinity;
+
+      for (let k = 0, j = poly.length - 1; k < poly.length; j = k++) {
+        const a = poly[k], b = poly[j];
+        if ((a.y > y) !== (b.y > y) &&
+          (x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+        const d = getSegDistSq(x, y, a, b);
+        if (d < minDistSq) minDistSq = d;
+      }
+      return inside ? Math.sqrt(minDistSq) : -Math.sqrt(minDistSq);
+    };
+
+    // POLE OF INACCESSIBILITY ALGORITHM (Visual Center)
+    // 1. Get Bounding Box
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    polygon.forEach(p => {
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+    });
+    const width = maxX - minX;
+    const height = maxY - minY;
+
+    // Grid Size setup
+    const defaultCellSize = Math.min(width, height) / 20 || 1.0;
+    let bestCell = { x: 0, y: 0, d: -Infinity };
+
+    // 2. Check BBox Center (Geometric Center) first
+    // ideally for rectangles, this is the best point
+    const bboxCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    const bboxDist = pointToPolygonDist(bboxCenter.x, bboxCenter.y, polygon);
+    if (bboxDist > 0) {
+      bestCell = { x: bboxCenter.x, y: bboxCenter.y, d: bboxDist };
     }
 
-    let minX = Infinity,
-      minY = Infinity;
-    let maxX = -Infinity,
-      maxY = -Infinity;
+    // 3. Centroid Check
+    const centroid = { x: 0, y: 0 };
+    let signedArea = 0;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const a = polygon[i], b = polygon[j];
+      const s = a.x * b.y - b.x * a.y;
+      signedArea += s;
+      centroid.x += (a.x + b.x) * s;
+      centroid.y += (a.y + b.y) * s;
+    }
+    if (signedArea !== 0) {
+      centroid.x /= (3 * signedArea);
+      centroid.y /= (3 * signedArea);
+      const d = pointToPolygonDist(centroid.x, centroid.y, polygon);
+      if (d > bestCell.d) bestCell = { x: centroid.x, y: centroid.y, d };
+    }
 
-    polygon.forEach((p) => {
-      minX = Math.min(minX, p.x);
-      minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x);
-      maxY = Math.max(maxY, p.y);
+    // 4. Coarse Grid Search
+    for (let x = minX; x <= maxX; x += defaultCellSize) {
+      for (let y = minY; y <= maxY; y += defaultCellSize) {
+        const d = pointToPolygonDist(x, y, polygon);
+        if (d > bestCell.d) {
+          bestCell = { x, y, d };
+        }
+      }
+    }
+
+    // 5. Refinement: Search around best candidate with finer grid
+    // This fixes "off-center" issues due to coarse grid
+    const refinementRadius = defaultCellSize;
+    const fineCellSize = defaultCellSize / 10; // 10x precision
+
+    const startX = Math.max(minX, bestCell.x - refinementRadius);
+    const endX = Math.min(maxX, bestCell.x + refinementRadius);
+    const startY = Math.max(minY, bestCell.y - refinementRadius);
+    const endY = Math.min(maxY, bestCell.y + refinementRadius);
+
+    for (let x = startX; x <= endX; x += fineCellSize) {
+      for (let y = startY; y <= endY; y += fineCellSize) {
+        const d = pointToPolygonDist(x, y, polygon);
+        if (d > bestCell.d) {
+          bestCell = { x, y, d };
+        }
+      }
+    }
+
+    // Final check: If BBox Center was "good enough" (95% of best max dist), prefer it
+    // because it aligns better with human expectation of "center" for regular shapes.
+    // If BBox Center was outside or in a thin part, bboxDist would be small/negative, so this check fails.
+    if (bboxDist > 0 && bboxDist >= bestCell.d * 0.95) {
+      return bboxCenter;
+    }
+
+    // Return simplest center if completely failed
+    if (bestCell.d === -Infinity) return bboxCenter;
+
+    return { x: bestCell.x, y: bestCell.y };
+  }
+
+  /**
+   * Calculate exact bounding box center (Old calculateCenter)
+   */
+  static calculateBoundingBoxCenter(polygon: Point2D[]): Point2D {
+    if (polygon.length === 0) return { x: 0, y: 0 };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    polygon.forEach(p => {
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
     });
-
-    return {
-      x: (minX + maxX) / 2,
-      y: (minY + maxY) / 2,
-    };
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   }
 
   /**
@@ -228,7 +346,7 @@ export class MathUtils {
     if (!walls || walls.length === 0) {
       return 0;
     }
-    
+
     return walls.reduce((sum, wall) => {
       return sum + (wall.length || 0);
     }, 0);
@@ -280,13 +398,13 @@ export class MathUtils {
   static calculatePolygonEdgeLengths(
     polygon: Point2D[],
     transform?: THREE.Matrix4 | number[] | null
-  ): Array<{polygon1: Point2D; polygon2: Point2D; length: number}> {
+  ): Array<{ polygon1: Point2D; polygon2: Point2D; length: number }> {
     if (!polygon || polygon.length < 2) {
       return [];
     }
 
-    const edgeLengths: Array<{polygon1: Point2D; polygon2: Point2D; length: number}> = [];
-    
+    const edgeLengths: Array<{ polygon1: Point2D; polygon2: Point2D; length: number }> = [];
+
     // Apply transform để có world coordinates nếu có
     let worldPolygon: Point2D[];
     if (transform) {
@@ -298,19 +416,19 @@ export class MathUtils {
     } else {
       worldPolygon = polygon;
     }
-    
+
     for (let i = 0; i < worldPolygon.length; i++) {
       const polygon1 = worldPolygon[i];
       const polygon2 = worldPolygon[(i + 1) % worldPolygon.length];
       const length = this.calculateDistance(polygon1, polygon2);
-      
+
       edgeLengths.push({
         polygon1: { x: polygon1.x, y: polygon1.y },
         polygon2: { x: polygon2.x, y: polygon2.y },
         length: length
       });
     }
-    
+
     return edgeLengths;
   }
 
@@ -498,7 +616,7 @@ export class MathUtils {
   static createIdentityTransform(): THREE.Matrix4 {
     const arr = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const transform = new THREE.Matrix4();
-    return  transform.fromArray(arr);
+    return transform.fromArray(arr);
   }
 
   /**
@@ -558,7 +676,7 @@ export class MathUtils {
     transform: THREE.Matrix4
   ): Point2D[] {
     // UPDATE CODE
-    
+
     const transformArray = transform.toArray();
     // END UPDATE CODE
     return polygon.map((point) => {
@@ -569,9 +687,9 @@ export class MathUtils {
         transformArray[12];
       const y =
         (point.x * transformArray[2] +
-        point.y * transformArray[6] +
-        transformArray[14]);
-      
+          point.y * transformArray[6] +
+          transformArray[14]);
+
       return { x, y };
     });
   }
@@ -651,12 +769,12 @@ export class MathUtils {
   /**
    * Trích xuất góc xoay từ ma trận biến đổi (From File 1)
    */
-  static getRotationFromMatrix(matrix:number[]): number;
+  static getRotationFromMatrix(matrix: number[]): number;
   static getRotationFromMatrix(matrix: THREE.Matrix4): number;
   static getRotationFromMatrix(matrix: number[] | THREE.Matrix4): number {
     const elements = (matrix instanceof THREE.Matrix4) ? matrix.elements : matrix;
     const m00 = elements[0];
-    const m10 = elements[4]; 
+    const m10 = elements[4];
     const rad = Math.atan2(m10, m00);
     return rad * (180 / Math.PI);
   }
@@ -677,7 +795,7 @@ export class MathUtils {
    * @returns Transform array đã revert rotation
    */
   static revertTransformToJsonFormat(
-    transform: THREE.Matrix4, 
+    transform: THREE.Matrix4,
     rotation?: number | null
   ): number[] {
     // Clone transform để không modify original
@@ -693,43 +811,43 @@ export class MathUtils {
     //   const quaternion = new THREE.Quaternion();
     //   const scale = new THREE.Vector3();
     //   revertedTransform.decompose(position, quaternion, scale);
-      
+
     //   // Lưu position gốc trước khi revert rotation
     //   const originalPosition = position.clone();
-      
+
     //   if (rotation !== null && rotation !== undefined && Math.abs(rotation) > 0.01) {
     //     // Rotation hiện tại = originalRotation + roomRotation
     //     // Cần revert chỉ roomRotation, giữ lại originalRotation
     //     let rotationToRevert = rotation - originalRotation;
-        
+
     //     // Normalize rotation về khoảng -180 đến 180
     //     while (rotationToRevert > 180) rotationToRevert -= 360;
     //     while (rotationToRevert < -180) rotationToRevert += 360;
-        
+
     //     if (Math.abs(rotationToRevert) > 0.01) {
     //       // Tạo inverse rotation matrix để revert room rotation
     //       const inverseRotationMatrix = new THREE.Matrix4();
     //       const angleInRadians = THREE.MathUtils.degToRad(-rotationToRevert);
     //       inverseRotationMatrix.makeRotationY(angleInRadians);
-          
+
     //       // Revert rotation của quaternion
     //       const inverseQuaternion = new THREE.Quaternion();
     //       inverseQuaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angleInRadians);
     //       quaternion.premultiply(inverseQuaternion);
-          
+
     //       // Revert position bằng cách rotate ngược lại room rotation
     //       originalPosition.applyQuaternion(inverseQuaternion);
     //     }
     //   }
-      
+
     //   const resultTransform = new THREE.Matrix4();
     //   // Sử dụng originalPosition đã được revert room rotation
     //   resultTransform.compose(originalPosition, quaternion, scale);
-      
+
     //   // Đảo dấu y (elements[14]) trước khi return
     //   const resultArray = resultTransform.toArray();
     //   resultArray[14] = -resultArray[14];
-      
+
     //   return resultArray;
     // }
 
@@ -738,15 +856,15 @@ export class MathUtils {
       const inverseRotationMatrix = new THREE.Matrix4();
       const angleInRadians = THREE.MathUtils.degToRad(-rotation);
       inverseRotationMatrix.makeRotationY(angleInRadians);
-      
+
       // Premultiply với inverse rotation để revert
       // inverseRotationMatrix * revertedTransform = originalTransform
       revertedTransform.premultiply(inverseRotationMatrix);
     }
-    
+
     return revertedTransform.toArray();
   }
-  
+
 
   static multiplyMatrixAndVectors(matrix: number[][], vectors: number[][]) {
     return vectors.map((vector) => {
@@ -979,7 +1097,7 @@ export class MathUtils {
           const next = points[(i + 1) % points.length];
           const dx = Math.abs(current.x - next.x);
           const dy = Math.abs(current.y - next.y);
-          
+
           // Chỉ thêm điểm nếu không trùng với điểm tiếp theo
           if (dx > tolerance || dy > tolerance || i === points.length - 1) {
             result.push({ x: current.x, y: current.y });
@@ -1006,12 +1124,12 @@ export class MathUtils {
       // Tạo buffer nhỏ để đảm bảo overlap (ngay cả khi chỉ chạm nhau)
       // Dùng buffer rất nhỏ (threshold/10) để không làm thay đổi hình dạng nhiều
       const bufferAmount = Math.max(1, Math.round(thresholdScaled / 4)); // Tối thiểu 1 unit
-      
+
       const offset1: { X: number; Y: number }[][] = [];
       const clipperOffset1 = new ClipperLib.ClipperOffset();
       clipperOffset1.AddPath(clipperPoly1, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
       clipperOffset1.Execute(offset1, bufferAmount);
-      
+
       const offset2: { X: number; Y: number }[][] = [];
       const clipperOffset2 = new ClipperLib.ClipperOffset();
       clipperOffset2.AddPath(clipperPoly2, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon);
@@ -1023,7 +1141,7 @@ export class MathUtils {
         const clipper = new ClipperLib.Clipper();
         clipper.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
         clipper.AddPath(clipperPoly2, ClipperLib.PolyType.ptSubject, true);
-        
+
         const unionResult: { X: number; Y: number }[][] = [];
         const hasUnion = clipper.Execute(
           ClipperLib.ClipType.ctUnion,
@@ -1068,7 +1186,7 @@ export class MathUtils {
 
           let largestPolygon = unionResult[0];
           let maxArea = calculateClipperArea(largestPolygon);
-          
+
           for (let i = 1; i < unionResult.length; i++) {
             const area = calculateClipperArea(unionResult[i]);
             if (area > maxArea) {
@@ -1078,7 +1196,7 @@ export class MathUtils {
           }
 
           const result = this._convertClipperResult(largestPolygon, CLIPPER_SCALE);
-          
+
           // Kiểm tra xem kết quả có hợp lý không (diện tích không nhỏ hơn quá nhiều)
           const originalArea1 = Math.abs(calculateArea(normalizedPoly1));
           const originalArea2 = Math.abs(calculateArea(normalizedPoly2));
@@ -1155,10 +1273,10 @@ export class MathUtils {
     try {
       // Convert Point2D[] sang format [[x, y], ...] cho thư viện
       const pointsArray = points.map(p => [p.x, p.y]);
-      
+
       // Tính convex hull - trả về mảng các edges [[a, b], [b, c], ...] là index của 2 điểm tạo thành edge
       const hullEdges = convexHull(pointsArray);
-      
+
       if (hullEdges.length === 0) {
         return this._calculateConvexHullManual(points);
       }
@@ -1167,29 +1285,29 @@ export class MathUtils {
       // Edges có dạng [[a, b], [b, c], [c, d], ...] - các edges liên kết với nhau
       const hullPoints: Point2D[] = [];
       const visited = new Set<number>();
-      
+
       // Bắt đầu từ edge đầu tiên
       let currentEdge = hullEdges[0];
       let currentIndex = currentEdge[0];
-      
+
       // Đi theo các edges để xây dựng polygon
       while (hullPoints.length < hullEdges.length) {
         if (!visited.has(currentIndex)) {
           hullPoints.push(points[currentIndex]);
           visited.add(currentIndex);
         }
-        
+
         // Tìm edge tiếp theo có điểm đầu là điểm cuối của edge hiện tại
-        const nextEdge = hullEdges.find((edge: number[]) => 
+        const nextEdge = hullEdges.find((edge: number[]) =>
           edge[0] === currentEdge[1] && !visited.has(edge[1])
         );
-        
+
         if (nextEdge) {
           currentEdge = nextEdge;
           currentIndex = currentEdge[1];
         } else {
           // Nếu không tìm thấy, thử tìm edge có điểm cuối là điểm đầu
-          const reverseEdge = hullEdges.find((edge: number[]) => 
+          const reverseEdge = hullEdges.find((edge: number[]) =>
             edge[1] === currentEdge[1] && !visited.has(edge[0])
           );
           if (reverseEdge) {
@@ -1230,7 +1348,7 @@ export class MathUtils {
     let bottomIndex = 0;
     for (let i = 1; i < pointsCopy.length; i++) {
       if (pointsCopy[i].y < bottomPoint.y ||
-          (pointsCopy[i].y === bottomPoint.y && pointsCopy[i].x < bottomPoint.x)) {
+        (pointsCopy[i].y === bottomPoint.y && pointsCopy[i].x < bottomPoint.x)) {
         bottomPoint = pointsCopy[i];
         bottomIndex = i;
       }
@@ -1273,5 +1391,5 @@ export class MathUtils {
     return hull;
   }
 
-  
+
 }

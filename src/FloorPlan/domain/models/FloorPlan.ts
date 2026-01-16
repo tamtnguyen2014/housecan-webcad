@@ -102,6 +102,7 @@ export class FloorPlan {
     const objectHandler = ObjectHandler.getInstance();
     const wallHandler = WallHandler.getInstance();
 
+    // Pass 1: Group items by project_room_id and identify standalone items
     items.forEach((rawItem) => {
       // Handle merged room format: { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
       let item: NewFormatItem;
@@ -109,106 +110,124 @@ export class FloorPlan {
       let oldRoomData: NewFormatItem[] | null = null;
 
       if (FloorPlan.isMergedRoomFormat(rawItem)) {
-        // Extract roomData from merged room format
         item = rawItem.roomData;
         isMergedRoom = true;
         oldRoomData = rawItem.oldRoomData;
-        console.log('[FloorPlan.fromJson] Processing merged room:', {
-          roomId: item.annotation?.identifier,
-          oldRoomCount: oldRoomData?.length,
-        });
       } else {
         item = rawItem as NewFormatItem;
       }
 
+      // Check if it's a room
+      if (item.annotation?.item_type === Category.ROOM) {
+        // Store room info essentially, but we can't fully create it here if we want to check its items first?
+        // Actually we can just identify it as a room here.
+        // Let's modify the structure:
+        // We will process ROOM items in Pass 2.
+        // We will process OTHER items into roomItems map in Pass 1.
+      }
+
       if (item.annotation) {
-        switch (item.annotation.item_type) {
-          case Category.ROOM:
-            const roomEntity = new RoomEntity();
-            roomEntity.setEntityByItem(item);
-
-            // Restore merged room attributes if this is a merged room
-            if (isMergedRoom && oldRoomData) {
-              if (!roomEntity.attributes) {
-                roomEntity.attributes = {};
-              }
-              roomEntity.attributes.isMergedRoom = true;
-              roomEntity.attributes.oldRoomData = oldRoomData;
-              roomEntity.attributes.mergeCase = 'case2'; // Assume case2 for loaded merged rooms
-              console.log(
-                '[FloorPlan.fromJson] Restored merged room attributes:',
-                {
-                  roomId: roomEntity.identifier,
-                  oldRoomCount: oldRoomData.length,
-                }
-              );
+        if (item.annotation.item_type === Category.ROOM) {
+          // It is a room, we will process it in Pass 2
+        } else {
+          // It's not a room, check if it belongs to a room
+          const groupId = item.project_room_id?.toString();
+          if (groupId != undefined) {
+            if (!roomItems[groupId]) {
+              roomItems[groupId] = [];
             }
-
-            // For user-drawn rooms (isScanData = false), recreate walls from polygon
-            // since they won't have walls from JSON items (no project_room_id matching)
-            if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
-              roomEntity.addExternalWalls();
-              console.log(
-                '[FloorPlan.fromJson] Recreated walls for user-drawn room:',
-                {
-                  roomId: roomEntity.identifier,
-                  wallCount: roomEntity.wallEntities.length,
-                }
-              );
-              // Add walls to entities collection
-              roomEntity.wallEntities.forEach((wall) => {
-                plan.entities.add(wall);
-              });
-            }
-
-            plan.entities.add(roomEntity);
-            roomHandler.addEntity(roomEntity);
-            // FloorContainer sẽ được tạo riêng khi cần, không add vào đây
-            break;
-          default:
-            const groupId = item.project_room_id?.toString();
-            if (groupId != undefined) {
-              if (!roomItems[groupId]) {
-                roomItems[groupId] = [];
-              }
-              roomItems[groupId].push(item);
-            } else {
-              standaloneItems.push(item);
-            }
-            break;
+            roomItems[groupId].push(item);
+          } else {
+            standaloneItems.push(item);
+          }
         }
       }
     });
 
-    Object.entries(roomItems).forEach(([groupId, items]) => {
-      const entity = plan.entities.items.filter((entity) => {
-        // Sử dụng == để so sánh string và number nếu cần thiết, và check null/undefined
-        // Also check that entity is a RoomEntity (category = ROOM)
-        const projectRoomId = entity.metaData.project_room_id;
-        return (
-          projectRoomId != null &&
-          projectRoomId == groupId &&
-          entity.category === Category.ROOM
-        );
-      });
-      const roomEntity = entity[0] as RoomEntity;
-      if (roomEntity && typeof roomEntity.addItems === 'function') {
-        roomEntity.addItems(items);
+    // Pass 2: Process Rooms
+    items.forEach((rawItem) => {
+      let item: NewFormatItem;
+      let isMergedRoom = false;
+      let oldRoomData: NewFormatItem[] | null = null;
+
+      if (FloorPlan.isMergedRoomFormat(rawItem)) {
+        item = rawItem.roomData;
+        isMergedRoom = true;
+        oldRoomData = rawItem.oldRoomData;
+      } else {
+        item = rawItem as NewFormatItem;
+      }
+
+      if (item.annotation && item.annotation.item_type === Category.ROOM) {
+        const roomEntity = new RoomEntity();
+        roomEntity.setEntityByItem(item);
+
+        // Restore merged room attributes if this is a merged room
+        if (isMergedRoom && oldRoomData) {
+          if (!roomEntity.attributes) {
+            roomEntity.attributes = {};
+          }
+          roomEntity.attributes.isMergedRoom = true;
+          roomEntity.attributes.oldRoomData = oldRoomData;
+          roomEntity.attributes.mergeCase = 'case2';
+        }
+
+        // CHECK FOR EXISTING WALLS IN JSON
+        const roomGroupId = roomEntity.metaData.project_room_id;
+
+        let hasWallsInJson = false;
+        let relatedItems: NewFormatItem[] = [];
+
+        if (roomGroupId && roomItems[roomGroupId]) {
+          relatedItems = roomItems[roomGroupId];
+          hasWallsInJson = relatedItems.some(
+            (i) => i.annotation?.item_type === Category.WALL
+          );
+        }
+
+        // 1. Add items from JSON (Furniture, Walls if any)
+        if (relatedItems.length > 0) {
+          roomEntity.addItems(relatedItems);
+        }
+
+        // 2. For user-drawn rooms (isScanData = false), recreate walls from polygon
+        // ONLY IF NO WALLS IN JSON
+        if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
+          if (!hasWallsInJson) {
+            roomEntity.addExternalWalls();
+            console.log(
+              '[FloorPlan.fromJson] Recreated walls from polygon for user-drawn room:',
+              {
+                roomId: roomEntity.identifier,
+                wallCount: roomEntity.wallEntities.length,
+              }
+            );
+          } else {
+            console.log(
+              '[FloorPlan.fromJson] Skipping wall recreation from polygon (Walls exist in JSON)',
+              {
+                roomId: roomEntity.identifier,
+                jsonWallCount: relatedItems.filter(
+                  (i) => i.annotation?.item_type === Category.WALL
+                ).length,
+              }
+            );
+          }
+        }
+
+        // 3. Register everything to Plan
+        plan.entities.add(roomEntity);
+        roomHandler.addEntity(roomEntity);
+
+        // Add furniture/other entities
         roomEntity.entities.forEach((entity) => {
           plan.entities.add(entity);
         });
+
+        // Add walls (either loaded from JSON or generated from polygon)
         roomEntity.wallEntities.forEach((entity) => {
           plan.entities.add(entity);
         });
-      } else if (entity[0]) {
-        console.warn(
-          '[FloorPlan.fromJson] Entity found but not a valid RoomEntity:',
-          {
-            groupId,
-            entityCategory: entity[0].category,
-            entityIdentifier: entity[0].identifier,
-          }
-        );
       }
     });
 

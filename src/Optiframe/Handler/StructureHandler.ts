@@ -46,14 +46,14 @@ export abstract class StructureHandler<TEntity extends IEntity> extends EntityHa
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -67,17 +67,24 @@ export abstract class StructureHandler<TEntity extends IEntity> extends EntityHa
   clearSelection(): void {
     // Clear selectedIds
     this.selectedIds.clear();
-    
+
     // Destroy transformer
     this.destroyTransformer();
-    
+
     // Batch draw để update UI
     this.konvaLayer?.batchDraw();
-    
+
     // Emit event để notify UI
     this.eventBus?.emit('entity-deselected', {
       entityId: null,
     });
+  }
+
+  public refreshTransformer(): void {
+    // Structure entities (Walls/Pillars) might not use standard transformer interactions
+    // or handle them via node dragging.
+    // So this can be empty or destroy transformer to be safe.
+    this.destroyTransformer();
   }
 }
 

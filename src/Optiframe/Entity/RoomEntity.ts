@@ -1,20 +1,16 @@
 import { Category, RoomItem, StructureKey } from '../../Services';
 import { ROOM_ID_MAP } from '../Utils/RoomIdMap';
-import {
-  BaseEntity,
-  EntityCollection,
-  WallEntity,
-  WALL_NODE_COLOR,
-  WALL_NODE_STROKE_COLOR,
-  WindowEntity,
-  ObjectEntity,
-  FittingEntity,
-  StairEntity,
-  VentilationEquipmentEntity,
-  ElectricalEntity,
-  EquipmentEntity,
-  StructureEntity
-} from './';
+import { BaseEntity } from './BaseEntity';
+import { EntityCollection } from './EntityCollection';
+import { WallEntity, WALL_NODE_COLOR, WALL_NODE_STROKE_COLOR } from './WallEntity';
+import { WindowEntity } from './WindowEntity';
+import { ObjectEntity } from './ObjectEntity';
+import { FittingEntity } from './FittingEntity';
+import { StairEntity } from './StairEntity';
+import { VentilationEquipmentEntity } from './VentilationEquipmentEntity';
+import { ElectricalEntity } from './ElectricalEntity';
+import { EquipmentEntity } from './EquipmentEntity';
+import { StructureEntity } from './StructureEntity';
 import { v4 as uuidv4 } from 'uuid';
 import { getLocalImageUrl } from '../../Services';
 import { IRoom, IEntityCollection, IEntity } from '../Interfaces';
@@ -60,6 +56,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   scale: number = 100;
   isScanData: boolean = false;
   wallEntities: WallEntity[] = [];
+  type: string = '';
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
   private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
@@ -110,6 +107,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.status = 'active';
       this.isScanData = false;
       this.metaData.project_room_id = uuidv4();
+      this.type = "existing";
       // Lưu các thông tin từ room_menu.json vào attributes nếu chưa có
       if (!this.attributes) {
         this.attributes = {};
@@ -575,7 +573,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: roomFillColor,
-      stroke: ROOM_BORDER_COLOR,
+      stroke: 'transparent',
       strokeWidth: 2 / this.scale,
       closed: true,
       listening: true,
@@ -597,14 +595,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Điều này đảm bảo center luôn khớp với polygon đã được transform
     // Transform đã được cập nhật đúng trong handleRoomResizeEnd, nên center này sẽ đúng
     this.center = MathUtils.calculateCenter(transformPoints);
+    let textCenter = MathUtils.calculateVisualCenter(transformPoints);
     const area =
       this.areaSquareMeters ||
       MathUtils.calculateArea(this.polygon);
     const labelText = this.createLabelText(area);
 
     const label = new Konva.Text({
-      x: this.center.x,
-      y: this.center.y,
+      x: textCenter.x,
+      y: textCenter.y,
       text: labelText,
       fontSize: 16 / this.scale, // 12pt ~= 16px
       fontFamily: 'Arial',
@@ -710,11 +709,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1 / this.scale,
-          listening: true,
+          listening: false,
           name: `${nodeId} room-node`,
           id: nodeId,
           draggable: true,
           strokeScaleEnabled: false,
+          visible: false,
         });
 
         konvaRects.push(konvaRect);
@@ -1051,7 +1051,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Set name và identifier
       wallEntity.name = `${this.name}_wall_${i}`;
       wallEntity.identifier = `${this.identifier}_wall_${i}`;
-
+      wallEntity.object_id = uuidv4();
       // Add vào wallEntities list
       this.wallEntities.push(wallEntity);
     }

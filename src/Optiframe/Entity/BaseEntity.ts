@@ -17,6 +17,7 @@ export abstract class BaseEntity implements IEntity, IMetaData {
     metaData: MetaData = { ...DEFAULT_METADATA };
     center: Point2D = { x: 0, y: 0 };
     isScanData: boolean = false;
+    locked: boolean = false;
     constructor() {
         this.identifier = uuidv4();
     }

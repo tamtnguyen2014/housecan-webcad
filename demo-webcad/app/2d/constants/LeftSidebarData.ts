@@ -3,19 +3,20 @@
  * These are used as fallback when API data cannot be loaded
  * Updated from menu JSON files in public/menu/
  */
-import { 
-  RoomItem, 
-  StairItem, 
-  BaseItem, 
-  Element, 
-  FittingItem, 
-  EquipmentItem, 
-  ElectricalItem, 
-  VentilationItem, 
+import {
+  RoomItem,
+  StairItem,
+  BaseItem,
+  Element,
+  FittingItem,
+  EquipmentItem,
+  ElectricalItem,
+  VentilationItem,
   StructureItem,
   WindowItem,
   ShapeItem,
-  ObjectItem
+  ObjectItem,
+  DraftItem
 } from '../../../../src/Services';
 import { Category } from '../../../../src/Services';
 
@@ -398,8 +399,8 @@ export const DEFAULT_LEFT_SIDEBAR_STRUCTURE_DATA: Element<StructureItem> = {
   name_ja: '構造',
   category: Category.STRUCTURE,
   items: [
-    { id: 10022, key: '10022_structure', category: Category.STRUCTURE, name_en: 'Pillar', name_ja: '柱', file_url: ''},
-    { id: 10023, key: '10023_structure', category: Category.STRUCTURE, name_en: 'Beam', name_ja: '梁', file_url: ''},
+    { id: 10022, key: '10022_structure', category: Category.STRUCTURE, name_en: 'Pillar', name_ja: '柱', file_url: '' },
+    { id: 10023, key: '10023_structure', category: Category.STRUCTURE, name_en: 'Wall', name_ja: '壁', file_url: '' },
   ] as StructureItem[],
 };
 
@@ -432,4 +433,14 @@ export const DEFAULT_LEFT_SIDEBAR_OBJECT_DATA: Element<ObjectItem> = {
   items: [
     { id: 20020, key: '20020_object', category: Category.OBJECT, name_en: 'Object', name_ja: 'オブジェクト', file_url: 'https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg', width: 100, height: 100, background_color: null },
   ] as ObjectItem[],
+};
+
+export const DEFAULT_LEFT_SIDEBAR_DRAFT_DATA: Element<DraftItem> = {
+  id: 11,
+  name_en: 'Draft',
+  name_ja: 'ドラフト',
+  category: Category.DRAFT,
+  items: [
+    { id: 21000, key: 'draft', category: Category.DRAFT, name_en: 'Draft Image', name_ja: 'ドラフト画像', file_url: '' },
+  ] as DraftItem[],
 };

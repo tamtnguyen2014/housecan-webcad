@@ -1,0 +1,2217 @@
+[
+  {
+    "id": 2574,
+    "created_at": "2025-12-18T13:46:53.877368+09:00",
+    "updated_at": "2026-01-13T16:33:22.484Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": 229,
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10008,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "room",
+      "polygonCorners": [
+        [
+          -3.0972853,
+          -3.617631,
+          0
+        ],
+        [
+          -3.097285,
+          3.1872954,
+          0
+        ],
+        [
+          -2.9358375,
+          3.187296,
+          0
+        ],
+        [
+          -2.9358375,
+          3.5791569,
+          0
+        ],
+        [
+          0.78251165,
+          3.5791578,
+          0
+        ],
+        [
+          0.78251165,
+          3.194004,
+          0
+        ],
+        [
+          1.2299857,
+          3.194004,
+          0
+        ],
+        [
+          1.2299857,
+          3.4615083,
+          0
+        ],
+        [
+          4.8334146,
+          3.4615088,
+          0
+        ],
+        [
+          5.3311806,
+          -3.61763,
+          0
+        ]
+      ],
+      "transform": [
+        -0.775257,
+        0,
+        -0.6316459,
+        0,
+        -0.6316459,
+        0,
+        0.7752570999999999,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.8921932000000006,
+        -1.5198541,
+        -4.547306500000001,
+        0.99999994
+      ],
+      "referenceOriginTransform": null,
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "parentIdentifier": null,
+      "story": 0,
+      "isScanData": true,
+      "areaSquareMeters": 58.17789079575781,
+      "perimeter": 31.305228748826067,
+      "walls": [
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_0",
+          "wallType": "external",
+          "startPoint": {
+            "x": -9.670405177528146,
+            "y": 5.930791569596389
+          },
+          "endPoint": {
+            "x": -1.261202179321974,
+            "y": 5.9306178763845825
+          },
+          "length": 8.409203,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_1",
+          "wallType": "external",
+          "startPoint": {
+            "x": -9.172637839545459,
+            "y": -1.131373971930771
+          },
+          "endPoint": {
+            "x": -9.670404645240588,
+            "y": 5.930792166115516
+          },
+          "length": 7.0796866,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_2",
+          "wallType": "external",
+          "startPoint": {
+            "x": -5.569209144579615,
+            "y": -1.1313732334384372
+          },
+          "endPoint": {
+            "x": -9.172637744579598,
+            "y": -1.1313735727908532
+          },
+          "length": 3.6034286,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_3",
+          "wallType": "external",
+          "startPoint": {
+            "x": -5.12173540087507,
+            "y": -0.8638692298078496
+          },
+          "endPoint": {
+            "x": -5.569209460875062,
+            "y": -0.8638693135775541
+          },
+          "length": 0.44747406,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_4",
+          "wallType": "external",
+          "startPoint": {
+            "x": -5.121735089280627,
+            "y": -1.2490232799832302
+          },
+          "endPoint": {
+            "x": -5.121735101224365,
+            "y": -0.8638691499832304
+          },
+          "length": 0.38515413,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_5",
+          "wallType": "external",
+          "startPoint": {
+            "x": -5.5692091759075195,
+            "y": -0.8638692303277756
+          },
+          "endPoint": {
+            "x": -5.5692091966459865,
+            "y": -1.131373650327775
+          },
+          "length": 0.26750442,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_6",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.1894482509775577,
+            "y": -0.9004239947811242
+          },
+          "endPoint": {
+            "x": -1.4033858809762318,
+            "y": -0.9004247479942505
+          },
+          "length": 0.21393763,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_7",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.4033859320478246,
+            "y": -0.9004248459252486
+          },
+          "endPoint": {
+            "x": -1.4033860681711603,
+            "y": -1.249022315925222
+          },
+          "length": 0.34859747,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_8",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.4033861985423148,
+            "y": -1.2490222486207532
+          },
+          "endPoint": {
+            "x": -5.121735398542148,
+            "y": -1.2490233653523937
+          },
+          "length": 3.7183492,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        },
+        {
+          "id": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_9",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.261202530646556,
+            "y": 5.930617593530366
+          },
+          "endPoint": {
+            "x": -1.1894486040359524,
+            "y": -0.9004240617487325
+          },
+          "length": 6.8314185,
+          "thickness": 12,
+          "parentRoomId": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2579,
+    "created_at": "2025-12-18T13:46:53.879987+09:00",
+    "updated_at": "2026-01-13T16:33:22.484Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.7752439400000002,
+        0,
+        0.6316620000000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.631662,
+        0,
+        0.77524406,
+        0,
+        -0.4912972499999997,
+        -0.15124679,
+        -8.050273,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_0",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        8.409203,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2580,
+    "created_at": "2025-12-18T13:46:53.880918+09:00",
+    "updated_at": "2026-01-13T16:33:22.484Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.575575,
+        0,
+        -0.8177488400000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.8177488999999999,
+        0,
+        0.57557505,
+        0,
+        -5.788333999999999,
+        -0.15124679,
+        -7.8114567,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_1",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        7.0796866,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2581,
+    "created_at": "2025-12-18T13:46:53.881232+09:00",
+    "updated_at": "2026-01-13T16:33:22.485Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.775257,
+        0,
+        -0.6316458600000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.63164586,
+        0,
+        -0.7752571,
+        0,
+        -6.4289875,
+        -0.15124679,
+        -3.778708500000001,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_2",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        3.6034286,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2582,
+    "created_at": "2025-12-18T13:46:53.881548+09:00",
+    "updated_at": "2026-01-13T16:33:22.485Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7752571000000003,
+        0,
+        -0.6316457400000002,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.6316457400000002,
+        0,
+        -0.7752571000000003,
+        0,
+        -4.689774500000001,
+        -0.15124679,
+        -2.7067251000000003,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_3",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        0.44747406,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2583,
+    "created_at": "2025-12-18T13:46:53.881828+09:00",
+    "updated_at": "2026-01-13T16:33:22.485Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.6316458600000001,
+        0,
+        -0.77525705,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.775257,
+        0,
+        0.6316458600000001,
+        0,
+        -4.637961,
+        -0.15124679,
+        -2.4161057,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_4",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        0.38515413,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2584,
+    "created_at": "2025-12-18T13:46:53.882105+09:00",
+    "updated_at": "2026-01-13T16:33:22.485Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.6316460000000002,
+        0,
+        0.775257,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.775257,
+        0,
+        -0.6316460000000002,
+        0,
+        -4.947711999999999,
+        -0.15124679,
+        -2.7443552,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_5",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        0.26750442,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2585,
+    "created_at": "2025-12-18T13:46:53.882410+09:00",
+    "updated_at": "2026-01-13T16:33:22.486Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7752592,
+        0,
+        -0.6316431,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.6316432,
+        0,
+        -0.77525926,
+        0,
+        -1.5738057999999997,
+        -0.15124679,
+        -0.12081622999999986,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_6",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        0.21393763,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2586,
+    "created_at": "2025-12-18T13:46:53.882690+09:00",
+    "updated_at": "2026-01-13T16:33:22.486Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.6316462000000003,
+        0,
+        0.7752567500000002,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.7752567500000002,
+        0,
+        -0.6316462000000003,
+        0,
+        -1.7668296,
+        -0.15124679,
+        -0.05325603500000009,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_7",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        0.34859747,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2587,
+    "created_at": "2025-12-18T13:46:53.882967+09:00",
+    "updated_at": "2026-01-13T16:33:22.486Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7752572000000001,
+        0,
+        -0.6316457,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.6316457,
+        0,
+        -0.77525723,
+        0,
+        -3.3182633,
+        -0.15124679,
+        -1.0924695,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_8",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        3.7183492,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2588,
+    "created_at": "2025-12-18T13:46:53.883244+09:00",
+    "updated_at": "2026-01-13T16:33:22.486Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.6234680999999999,
+        0,
+        0.7818488,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.7818487000000001,
+        0,
+        -0.6234681,
+        0,
+        0.63870835,
+        -0.15124679,
+        -2.7238183,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_wall_9",
+      "parentIdentifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3",
+      "dimensions": [
+        6.8314185,
+        12,
+        0.016938021
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2589,
+    "created_at": "2025-12-18T13:46:53.883584+09:00",
+    "updated_at": "2026-01-13T16:33:22.487Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": 230,
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10019,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "room",
+      "polygonCorners": [
+        [
+          -5.3362713,
+          -3.6918325,
+          0
+        ],
+        [
+          -5.3362722,
+          3.4817448,
+          0
+        ],
+        [
+          -1.9983616,
+          3.4817438,
+          0
+        ],
+        [
+          -1.9983616,
+          3.0626404,
+          0
+        ],
+        [
+          -1.5397811,
+          3.0626407,
+          0
+        ],
+        [
+          -1.5397811,
+          3.2923632,
+          0
+        ],
+        [
+          2.0112262,
+          3.2923622,
+          0
+        ],
+        [
+          2.0112252,
+          -3.6918316,
+          0
+        ]
+      ],
+      "transform": [
+        -0.7881827,
+        0,
+        -0.6154413000000002,
+        0,
+        -0.61544144,
+        0,
+        0.78818274,
+        0,
+        0,
+        1,
+        0,
+        0,
+        2.1343562999999994,
+        -1.531846,
+        -1.3442387999999996,
+        0.99999994
+      ],
+      "referenceOriginTransform": null,
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "parentIdentifier": null,
+      "story": 0,
+      "isScanData": true,
+      "areaSquareMeters": 51.84314578238355,
+      "perimeter": 29.501593086838987,
+      "walls": [
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_0",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.2625305132639975,
+            "y": 6.057016498067987
+          },
+          "endPoint": {
+            "x": 6.0638428467899965,
+            "y": 6.208902697035858
+          },
+          "length": 7.3279476,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_1",
+          "wallType": "external",
+          "startPoint": {
+            "x": 2.412391660981795,
+            "y": -0.8261983446568617
+          },
+          "endPoint": {
+            "x": -1.1894482078609316,
+            "y": -0.9004241026938518
+          },
+          "length": 3.6026046,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_2",
+          "wallType": "external",
+          "startPoint": {
+            "x": 2.8670035247428878,
+            "y": -0.6302741632521816
+          },
+          "endPoint": {
+            "x": 2.4085209011273454,
+            "y": -0.6397796868006838
+          },
+          "length": 0.45858115,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_3",
+          "wallType": "external",
+          "startPoint": {
+            "x": 2.4085214166624143,
+            "y": -0.6397798232350507
+          },
+          "endPoint": {
+            "x": 2.4123917476111885,
+            "y": -0.8261984006084162
+          },
+          "length": 0.18645875,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_4",
+          "wallType": "external",
+          "startPoint": {
+            "x": 2.8756897149850693,
+            "y": -1.0492878378248098
+          },
+          "endPoint": {
+            "x": 2.8670036015028226,
+            "y": -0.6302741793098207
+          },
+          "length": 0.41910368,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_5",
+          "wallType": "external",
+          "startPoint": {
+            "x": 6.212883205762582,
+            "y": -0.9801031602837057
+          },
+          "endPoint": {
+            "x": 2.875689880129057,
+            "y": -1.0492880269470193
+          },
+          "length": 3.3379104,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_6",
+          "wallType": "external",
+          "startPoint": {
+            "x": -1.189448223828542,
+            "y": -0.9004240047167209
+          },
+          "endPoint": {
+            "x": -1.2625308299144455,
+            "y": 6.057016167333893
+          },
+          "length": 6.957824,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        },
+        {
+          "id": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_7",
+          "wallType": "external",
+          "startPoint": {
+            "x": 6.063841906797691,
+            "y": 6.208902223544308
+          },
+          "endPoint": {
+            "x": 6.212882254450983,
+            "y": -0.9801033121053537
+          },
+          "length": 7.1905503,
+          "thickness": 12,
+          "parentRoomId": "df450acd-588b-4ac3-9710-c8e123538aa9"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2595,
+    "created_at": "2025-12-18T13:46:53.885822+09:00",
+    "updated_at": "2026-01-13T16:33:22.487Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.78818256,
+        0,
+        0.61544144,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.6154415000000001,
+        0,
+        0.7881826000000001,
+        0,
+        5.7349844,
+        -0.15124679,
+        -3.2382553000000005,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_0",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        7.3279476,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2596,
+    "created_at": "2025-12-18T13:46:53.886186+09:00",
+    "updated_at": "2026-01-13T16:33:22.487Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7881064,
+        0,
+        -0.6155389,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.61553895,
+        0,
+        -0.7881065,
+        0,
+        -0.07125926000000005,
+        -0.15124679,
+        1.0555217,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_1",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        3.6026046,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2597,
+    "created_at": "2025-12-18T13:46:53.886815+09:00",
+    "updated_at": "2026-01-13T16:33:22.487Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7881832000000001,
+        0,
+        -0.6154406000000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.6154406000000001,
+        0,
+        -0.7881833000000003,
+        0,
+        1.6438315,
+        -0.15124679,
+        2.1584408,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_2",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        0.45858115,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2598,
+    "created_at": "2025-12-18T13:46:53.887190+09:00",
+    "updated_at": "2026-01-13T16:33:22.487Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.6154178000000001,
+        0,
+        0.7882011500000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.7882011000000001,
+        0,
+        -0.6154178000000001,
+        0,
+        1.4057338000000001,
+        -0.15124679,
+        2.0908100000000003,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_3",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        0.18645875,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2599,
+    "created_at": "2025-12-18T13:46:53.887549+09:00",
+    "updated_at": "2026-01-13T16:33:22.488Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.6154426,
+        0,
+        -0.7881816600000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.78818166,
+        0,
+        0.6154427,
+        0,
+        1.6955874000000004,
+        -0.15124679,
+        2.4647205000000003,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_4",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        0.41910368,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2600,
+    "created_at": "2025-12-18T13:46:53.887907+09:00",
+    "updated_at": "2026-01-13T16:33:22.488Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.7881825,
+        0,
+        -0.61544144,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.61544144,
+        0,
+        -0.78818256,
+        0,
+        2.8820617000000004,
+        -0.15124679,
+        3.6570299,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_5",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        3.3379104,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2601,
+    "created_at": "2025-12-18T13:46:53.888301+09:00",
+    "updated_at": "2026-01-13T16:33:22.488Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        0.62346804,
+        0,
+        -0.78184885,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.78184885,
+        0,
+        0.62346804,
+        0,
+        0.6781132000000002,
+        -0.15124679,
+        -2.7732334000000005,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_6",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        6.957824,
+        12,
+        0.016938021
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": 2602,
+    "created_at": "2025-12-18T13:46:53.888668+09:00",
+    "updated_at": "2026-01-13T16:33:22.488Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -0.61544126,
+        0,
+        0.7881828500000001,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.78818274,
+        0,
+        -0.61544126,
+        0,
+        6.410183,
+        -0.15124679,
+        1.8504398000000002,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_wall_7",
+      "parentIdentifier": "df450acd-588b-4ac3-9710-c8e123538aa9",
+      "dimensions": [
+        7.1905503,
+        12,
+        0
+      ],
+      "isScanData": true,
+      "isVisible": true
+    }
+  },
+  {
+    "id": "b92d2086-b388-401f-80b9-d3c53a50267c",
+    "created_at": "2026-01-13T16:33:22.489Z",
+    "updated_at": "2026-01-13T16:33:22.489Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "d5b506da-c18d-405f-a6fc-fb9fc3e10156",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        5.541187637440187,
+        0,
+        2.523474329942201,
+        1
+      ],
+      "identifier": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_0",
+      "parentIdentifier": "b62c2c13-05ff-4229-836b-e7445c0a226f",
+      "dimensions": [
+        4.419352127815508,
+        12,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true
+    }
+  },
+  {
+    "id": "ccc0d181-085f-44a7-b13b-54879da1fb24",
+    "created_at": "2026-01-13T16:33:22.489Z",
+    "updated_at": "2026-01-13T16:33:22.489Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "d5b506da-c18d-405f-a6fc-fb9fc3e10156",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -6.123233995736766e-17,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        -6.123233995736766e-17,
+        0,
+        7.7508637013479404,
+        0,
+        3.4490150706778153,
+        1
+      ],
+      "identifier": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_1",
+      "parentIdentifier": "b62c2c13-05ff-4229-836b-e7445c0a226f",
+      "dimensions": [
+        1.8510814814712289,
+        12,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true
+    }
+  },
+  {
+    "id": "9c958237-f92f-41eb-ba91-b98d0ac80217",
+    "created_at": "2026-01-13T16:33:22.489Z",
+    "updated_at": "2026-01-13T16:33:22.489Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "d5b506da-c18d-405f-a6fc-fb9fc3e10156",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        -1.2246467991473532e-16,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1.2246467991473532e-16,
+        0,
+        1,
+        0,
+        5.541187637440187,
+        0,
+        4.37455581141343,
+        1
+      ],
+      "identifier": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_2",
+      "parentIdentifier": "b62c2c13-05ff-4229-836b-e7445c0a226f",
+      "dimensions": [
+        4.419352127815508,
+        12,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true
+    }
+  },
+  {
+    "id": "b7dc1615-d935-4a8b-ba03-4e62d3d598ac",
+    "created_at": "2026-01-13T16:33:22.489Z",
+    "updated_at": "2026-01-13T16:33:22.489Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "d5b506da-c18d-405f-a6fc-fb9fc3e10156",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -6.123233995736766e-17,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        -6.123233995736766e-17,
+        0,
+        3.331511573532432,
+        0,
+        3.4490150706778153,
+        1
+      ],
+      "identifier": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_3",
+      "parentIdentifier": "b62c2c13-05ff-4229-836b-e7445c0a226f",
+      "dimensions": [
+        1.8510814814712289,
+        12,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true
+    }
+  },
+  {
+    "id": "d6c32941-48f8-4dd0-a4e4-d1816512a66b",
+    "created_at": "2026-01-13T16:33:12.170Z",
+    "updated_at": "2026-01-13T16:33:22.489Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "d5b506da-c18d-405f-a6fc-fb9fc3e10156",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10003,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "room",
+      "polygonCorners": [
+        [
+          3.331511573532432,
+          -2.523474329942201,
+          0
+        ],
+        [
+          7.7508637013479404,
+          -2.523474329942201,
+          0
+        ],
+        [
+          7.7508637013479404,
+          -4.37455581141343,
+          0
+        ],
+        [
+          3.331511573532432,
+          -4.37455581141343,
+          0
+        ]
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        3.799443005814237,
+        0,
+        0.09005261261211331,
+        1
+      ],
+      "referenceOriginTransform": null,
+      "identifier": "b62c2c13-05ff-4229-836b-e7445c0a226f",
+      "parentIdentifier": null,
+      "story": 0,
+      "isScanData": false,
+      "areaSquareMeters": 8.180580883899761,
+      "perimeter": 12.540867218573478,
+      "walls": [
+        {
+          "id": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_0",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.550306707162179,
+            "y": -2.433421717330088
+          },
+          "endPoint": {
+            "x": 7.130954579346669,
+            "y": -2.433421717330087
+          },
+          "length": 4.419352127815508,
+          "thickness": 12,
+          "parentRoomId": "b62c2c13-05ff-4229-836b-e7445c0a226f"
+        },
+        {
+          "id": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_1",
+          "wallType": "external",
+          "startPoint": {
+            "x": 11.550306707162179,
+            "y": -2.4334217173300874
+          },
+          "endPoint": {
+            "x": 11.550306707162179,
+            "y": -4.284503198801317
+          },
+          "length": 1.8510814814712289,
+          "thickness": 12,
+          "parentRoomId": "b62c2c13-05ff-4229-836b-e7445c0a226f"
+        },
+        {
+          "id": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_2",
+          "wallType": "external",
+          "startPoint": {
+            "x": 7.130954579346669,
+            "y": -4.284503198801317
+          },
+          "endPoint": {
+            "x": 11.550306707162179,
+            "y": -4.284503198801317
+          },
+          "length": 4.419352127815508,
+          "thickness": 12,
+          "parentRoomId": "b62c2c13-05ff-4229-836b-e7445c0a226f"
+        },
+        {
+          "id": "b62c2c13-05ff-4229-836b-e7445c0a226f_wall_3",
+          "wallType": "external",
+          "startPoint": {
+            "x": 7.130954579346669,
+            "y": -4.284503198801317
+          },
+          "endPoint": {
+            "x": 7.130954579346669,
+            "y": -2.4334217173300874
+          },
+          "length": 1.8510814814712289,
+          "thickness": 12,
+          "parentRoomId": "b62c2c13-05ff-4229-836b-e7445c0a226f"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2576,
+    "created_at": "2025-12-18T13:46:53.878670+09:00",
+    "updated_at": "2026-01-13T16:33:22.490Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10139,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "id": 2576,
+        "created_at": "2025-12-18T13:46:53.878670+09:00",
+        "updated_at": "2026-01-13T16:33:12.168Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "229",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10139,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.6234681599999999,
+        0,
+        -0.7818487999999999,
+        0,
+        0,
+        0.99999994,
+        0,
+        0,
+        0.7818487000000001,
+        0,
+        0.6234681,
+        0,
+        -0.85059285,
+        -0.4426757,
+        -0.8561871,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_fitting_0",
+      "parentIdentifier": null,
+      "dimensions": [
+        0.99819666,
+        0.8,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2577,
+    "created_at": "2025-12-18T13:46:53.879055+09:00",
+    "updated_at": "2026-01-13T16:33:22.490Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10139,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "window",
+      "attributes": {
+        "id": 2577,
+        "created_at": "2025-12-18T13:46:53.879055+09:00",
+        "updated_at": "2026-01-13T16:33:12.168Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "229",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10139,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.7752437600000001,
+        0,
+        0.6316621,
+        0,
+        0,
+        1.0000001,
+        0,
+        0,
+        -0.63166213,
+        0,
+        0.77524394,
+        0,
+        -2.080897,
+        -0.046239495,
+        -9.345466000000002,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_window_0",
+      "parentIdentifier": null,
+      "dimensions": [
+        2.3516934,
+        0.1,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2578,
+    "created_at": "2025-12-18T13:46:53.879563+09:00",
+    "updated_at": "2026-01-13T16:33:22.490Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "229",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10139,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "window",
+      "attributes": {
+        "id": 2578,
+        "created_at": "2025-12-18T13:46:53.879563+09:00",
+        "updated_at": "2026-01-13T16:33:12.168Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "229",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10139,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.775244,
+        0,
+        0.6316619,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.6316619,
+        0,
+        0.7752441,
+        0,
+        1.1715757999999998,
+        -0.0556736,
+        -6.6953783,
+        0.99999994
+      ],
+      "identifier": "c5731a91-acb6-432e-b215-1c9a1fe1d3e3_window_1",
+      "parentIdentifier": null,
+      "dimensions": [
+        2.3140655,
+        0.1,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2591,
+    "created_at": "2025-12-18T13:46:53.884247+09:00",
+    "updated_at": "2026-01-13T16:33:22.491Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10043,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "id": 2591,
+        "created_at": "2025-12-18T13:46:53.884247+09:00",
+        "updated_at": "2026-01-13T16:33:12.169Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "230",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10043,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.78818244,
+        0,
+        0.61544156,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.6154415600000002,
+        0,
+        0.7881825000000001,
+        0,
+        4.318269,
+        -0.24871886,
+        -4.3444777000000006,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_fitting_0",
+      "parentIdentifier": null,
+      "dimensions": [
+        2.460098,
+        0.8,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2592,
+    "created_at": "2025-12-18T13:46:53.884562+09:00",
+    "updated_at": "2026-01-13T16:33:22.491Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10043,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "id": 2592,
+        "created_at": "2025-12-18T13:46:53.884562+09:00",
+        "updated_at": "2026-01-13T16:33:12.169Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "230",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10043,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.7881827,
+        0,
+        0.6154414000000002,
+        0,
+        0,
+        0.99999994,
+        0,
+        0,
+        -0.6154414000000002,
+        0,
+        0.7881827,
+        0,
+        7.265560000000001,
+        -0.2569493,
+        -2.043126,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_fitting_1",
+      "parentIdentifier": null,
+      "dimensions": [
+        2.0336816,
+        0.8,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2593,
+    "created_at": "2025-12-18T13:46:53.884845+09:00",
+    "updated_at": "2026-01-13T16:33:22.491Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10139,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "fitting",
+      "attributes": {
+        "id": 2593,
+        "created_at": "2025-12-18T13:46:53.884845+09:00",
+        "updated_at": "2026-01-13T16:33:12.169Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "230",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10139,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        0.6234681999999999,
+        0,
+        -0.7818488,
+        0,
+        0,
+        0.99999994,
+        0,
+        0,
+        0.7818486700000001,
+        0,
+        0.62346816,
+        0,
+        -0.8811087600000003,
+        -0.4426757,
+        -0.8179192500000001,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_fitting_2",
+      "parentIdentifier": null,
+      "dimensions": [
+        1.0394303,
+        0.8,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  },
+  {
+    "id": 2594,
+    "created_at": "2025-12-18T13:46:53.885129+09:00",
+    "updated_at": "2026-01-13T16:33:22.491Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 2,
+    "project_room_id": "230",
+    "project_drawing2ds_id": null,
+    "type": "scan",
+    "category_spec_master_id": null,
+    "element_master_id": 10139,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 27,
+    "location": 352,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "window",
+      "attributes": {
+        "id": 2594,
+        "created_at": "2025-12-18T13:46:53.885129+09:00",
+        "updated_at": "2026-01-13T16:33:12.170Z",
+        "created_by": null,
+        "updated_by": null,
+        "deleted_at": null,
+        "client_id": 2,
+        "project_room_id": "230",
+        "project_drawing2ds_id": null,
+        "type": "scan",
+        "category_spec_master_id": null,
+        "element_master_id": 10139,
+        "specs_id": null,
+        "room_specs_id": null,
+        "object_type": null,
+        "project": 27,
+        "location": 352,
+        "spec_master_id": null
+      },
+      "polygonCorners": [],
+      "transform": [
+        -0.7881825,
+        0,
+        -0.61544144,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.61544144,
+        0,
+        -0.78818256,
+        0,
+        2.8908699000000007,
+        0.31788504,
+        3.6639073000000004,
+        0.99999994
+      ],
+      "identifier": "df450acd-588b-4ac3-9710-c8e123538aa9_window_0",
+      "parentIdentifier": null,
+      "dimensions": [
+        3.2112472,
+        0.1,
+        0
+      ],
+      "story": 0,
+      "isScanData": true
+    }
+  }
+]

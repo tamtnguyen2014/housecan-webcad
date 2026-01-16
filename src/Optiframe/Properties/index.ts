@@ -7,6 +7,7 @@ export type { IChildEntity } from './IChildEntity';
 export type { IContainerEntity } from './IContainerEntity';
 export type { IDraw } from './IDraw';
 export type { IDuplicate } from './IDuplicate';
+export type { IDraft } from './IDraft';
 export type { IGroupEntity } from './IGroupEntity';
 export type { IMetaData } from './IMetaData';
 export type { IMove } from './IMove';

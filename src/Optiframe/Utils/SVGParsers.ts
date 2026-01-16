@@ -1,0 +1,240 @@
+/**
+ * SVGParsers.ts
+ * Pure utility functions for parsing SVG data and calculating dimensions.
+ * These functions should NOT depend on Services or complex app logic.
+ */
+
+import Konva from 'konva';
+
+// ========= SVG PARSING TYPES =========
+
+// Common interface for rectangular dimensions
+export interface IRectDimensions {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface SVGViewBoxData extends IRectDimensions { }
+
+export interface SVGRectData extends IRectDimensions { }
+
+export interface SVGData {
+    viewBox: SVGViewBoxData;
+    mainRect: SVGRectData;
+}
+
+export interface ImageNodeDimensions extends IRectDimensions { }
+
+// ========= SVG PARSING FUNCTIONS =========
+
+/**
+ * Parse SVG text and extract viewBox and main_rect data
+ */
+export function parseSVGText(svgText: string, svgUrl?: string): SVGData | null {
+    if (!svgText) return null;
+
+    console.log('[SVG] parseSVGText: SVG length', svgText.length);
+    console.log('[SVG] parseSVGText: SVG preview', svgText.substring(0, 500));
+
+    try {
+        const parser = new DOMParser();
+        const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+        console.log('[SVG] parseSVGText: SVG doc', svgDoc, svgUrl);
+
+        const svgEl = svgDoc.documentElement;
+        console.log('[SVG] parseSVGText: Parsed SVG', {
+            svgEl: svgEl,
+            tagName: svgEl.tagName,
+            viewBox: svgEl.getAttribute('viewBox'),
+            width: svgEl.getAttribute('width'),
+            height: svgEl.getAttribute('height'),
+            childCount: svgEl.childNodes.length,
+        });
+
+        // Parse viewBox để lấy x, y, width và height
+        const viewBoxStr = svgEl.getAttribute('viewBox');
+        let viewBoxData: SVGViewBoxData | null = null;
+
+        if (viewBoxStr) {
+            const viewBoxParts = viewBoxStr.split(/\s+/).map(Number);
+            if (viewBoxParts.length >= 4) {
+                // viewBox format: "x y width height"
+                viewBoxData = {
+                    x: viewBoxParts[0],
+                    y: viewBoxParts[1],
+                    width: viewBoxParts[2],
+                    height: viewBoxParts[3],
+                };
+            }
+        }
+
+        if (!viewBoxData) {
+            console.warn('[SVG] parseSVGText: No viewBox found in SVG');
+            return null;
+        }
+
+        // Tìm và lấy thông tin của tag <rect> với id là main_rect
+        const mainRect = svgDoc.getElementById('main_rect');
+        if (!mainRect) {
+            console.warn('[SVG] parseSVGText: main_rect element not found in SVG');
+            console.log('[SVG] parseSVGText: ViewBox only', {
+                viewBox: {
+                    raw: viewBoxStr,
+                    ...viewBoxData,
+                },
+            });
+            return null;
+        }
+
+        const rectX = mainRect.getAttribute('x');
+        const rectY = mainRect.getAttribute('y');
+        const rectWidth = mainRect.getAttribute('width');
+        const rectHeight = mainRect.getAttribute('height');
+
+        const mainRectData: SVGRectData = {
+            x: rectX ? parseFloat(rectX) : 0,
+            y: rectY ? parseFloat(rectY) : 0,
+            width: rectWidth ? parseFloat(rectWidth) : 0,
+            height: rectHeight ? parseFloat(rectHeight) : 0,
+        };
+
+        console.log('[SVG] parseSVGText: SVG Dimensions', {
+            viewBox: {
+                raw: viewBoxStr,
+                ...viewBoxData,
+            },
+            main_rect: {
+                ...mainRectData,
+            },
+        });
+
+        return {
+            viewBox: viewBoxData,
+            mainRect: mainRectData,
+        };
+    } catch (parseError) {
+        console.error('[SVG] parseSVGText: SVG parse error', parseError);
+        return null;
+    }
+}
+
+/**
+ * Update rect position in Konva group based on SVG data
+ */
+export function updateRectFromSVGData(
+    group: Konva.Group,
+    svgData: SVGData,
+    imageNodeDimensions: ImageNodeDimensions
+): boolean {
+    const { viewBox, mainRect } = svgData;
+    const {
+        x: imageNodeX,
+        y: imageNodeY,
+        width: imageNodeWidth,
+        height: imageNodeHeight,
+    } = imageNodeDimensions;
+
+    console.log('[SVG] updateRectFromSVGData: svgViewBoxData', viewBox);
+    console.log('[SVG] updateRectFromSVGData: svgMainRectData', mainRect);
+
+    // Tính tỷ lệ scale từ SVG viewBox sang Konva imageNode
+    const scaleX = imageNodeWidth / viewBox.width;
+    const scaleY = imageNodeHeight / viewBox.height;
+
+    // Tính vị trí rect trong hệ tọa độ Konva
+    // Công thức: (rect.x - viewBox.x) * scale + imageNode.x
+    const rectX = (mainRect.x - viewBox.x) * scaleX + imageNodeX;
+    const rectY = (mainRect.y - viewBox.y) * scaleY + imageNodeY;
+    const rectWidth = mainRect.width * scaleX;
+    const rectHeight = mainRect.height * scaleY;
+
+    console.log('[SVG] updateRectFromSVGData: Calculated rect position', {
+        scale: { x: scaleX, y: scaleY },
+        rect: {
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+        },
+    });
+
+    // Tạo hoặc cập nhật rect với vị trí đã tính
+    let rect = group.findOne('.main_rect') as Konva.Rect | null;
+    console.log('[SVG] updateRectFromSVGData: rect', rect);
+
+    if (!rect) {
+        rect = new Konva.Rect({
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+            stroke: 'black',
+            strokeWidth: 2,
+            listening: true,
+            name: 'main_rect',
+        });
+        group.add(rect);
+    } else {
+        rect.setAttrs({
+            x: rectX,
+            y: rectY,
+            width: rectWidth,
+            height: rectHeight,
+            stroke: 'black',
+        });
+    }
+
+    return true;
+}
+
+/**
+ * Calculate image position and dimensions based on target rect and SVG data
+ * (Reverse of updateRectFromSVGData)
+ */
+export function calculateImageFromRectData(
+    targetRect: SVGRectData,
+    svgData: SVGData
+): SVGRectData {
+    const { viewBox, mainRect } = svgData;
+
+    // Calculate scale factors (Target / Source)
+    // FORCE ASPECT RATIO: Use Width as the master scale
+    const sX = targetRect.width / mainRect.width;
+    const sY = sX; // Keep aspect ratio
+
+    // Calculate Image Dimensions
+    const imageWidth = viewBox.width * sX;
+    const imageHeight = viewBox.height * sY;
+
+    // Calculate Image Position
+    // Goal: Center the Scaled MainRect of SVG within the TargetRect
+    // 1. Calculate the center of the TargetRect
+    const targetCenterY = targetRect.y + targetRect.height / 2;
+
+    // 2. Calculate the height of the Scaled MainRect
+    const scaledMainRectHeight = mainRect.height * sY;
+
+    // 3. Calculate the Top Y of the Scaled MainRect so it is centered
+    //    TopY = CenterY - Height/2
+    const scaledMainRectY = targetCenterY - scaledMainRectHeight / 2;
+
+    // 4. Calculate Image X
+    // Formula: rectX = (mainRect.x - viewBox.x) * sX + imageX
+    // => imageX = rectX - (mainRect.x - viewBox.x) * sX
+    const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
+
+    // 5. Calculate Image Y
+    //    The image position is relative to the Scaled MainRect position.
+    //    Offset = (mainRect.y - viewBox.y) * sY
+    //    ImageY = ScaledMainRectY - Offset
+    const imageY = scaledMainRectY - (mainRect.y - viewBox.y) * sY;
+
+    return {
+        x: imageX,
+        y: imageY,
+        width: imageWidth,
+        height: imageHeight
+    };
+}

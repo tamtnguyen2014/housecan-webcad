@@ -132,14 +132,14 @@ export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
 
     if (this.entities.items.length > 0 && this.validate(this.entities.items[0])) {
       const floorContainer = this.entities.items[0] as FloorContainerEntity;
-      
+
       // Đảm bảo bounding box đã được tính
       const roomEntities = floorContainer.entities.getByCategory(Category.ROOM);
       if (roomEntities && roomEntities.length > 0) {
         // Tính bounding box nếu chưa có hoặc cần update
         floorContainer.calculateBoundingBox(true); // isScanDataOnly = true
       }
-      
+
       this.render(floorContainer);
     }
   }
@@ -152,7 +152,7 @@ export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
    * Clear floor container
    */
   clear(): void {
-    super.clear();    
+    super.clear();
   }
 
   // ============================================================================
@@ -175,14 +175,14 @@ export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -196,17 +196,21 @@ export class FloorContainerHandler extends EntityHandler<FloorContainerEntity> {
   clearSelection(): void {
     // Clear selectedIds
     this.selectedIds.clear();
-    
+
     // Destroy transformer
     this.destroyTransformer();
-    
+
     // Batch draw để update UI
     this.konvaLayer?.batchDraw();
-    
+
     // Emit event để notify UI
     this.eventBus?.emit('entity-deselected', {
       entityId: null,
     });
+  }
+
+  public refreshTransformer(): void {
+    this.destroyTransformer();
   }
 }
 

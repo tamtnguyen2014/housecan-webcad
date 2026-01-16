@@ -94,6 +94,17 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
         // Đặt facility luôn ở phía trước room (z-order)
         entityGroup.moveToTop();
+
+        // Respect locked state
+        if ((entity as any).locked) {
+          entityGroup.draggable(false);
+        } else {
+          // Default draggable if not locked (or explicit true if needed, typically handled by setEntitiesDraggable logic or default)
+          // But if we re-render, we might need to restore it. 
+          // Typically setEntitiesDraggable handles global state. 
+          // Individual lock override global state.
+        }
+
         this.setupFacilityEventHandlers(entityGroup, entity);
         this.attachContainmentHandlers(entityGroup, entity);
 
@@ -409,6 +420,25 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   }
 
   /**
+   * Refresh transformer state
+   */
+  public refreshTransformer(): void {
+    // Check if any selected facility is locked
+    const isAnyLocked = Array.from(this.selectedIds).some(id => {
+      const entity = this.entities.items.find(f => f.identifier === id);
+      return entity && (entity as any).locked;
+    });
+
+    if (isAnyLocked) {
+      this.destroyTransformer();
+      this.konvaLayer?.batchDraw();
+      return;
+    }
+
+    this._updateTransformer();
+  }
+
+  /**
    * Update transformer for selected facility
    * Các class con có thể override để customize transformer behavior
    */
@@ -422,6 +452,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       const facilityExists = this.entities.items.find((f) => f.identifier === facilityId);
       if (!facilityExists) {
         this.selectedIds.delete(facilityId);
+        return;
+      }
+
+      // Check locked state
+      if ((facilityExists as any).locked) {
+        // Do not create transformer if locked
+        // But keep selection
         return;
       }
 
@@ -540,6 +577,8 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       keepRatio: this.shouldKeepRatio(),
       borderDash: [3, 3],
       rotateEnabled: this.shouldEnableRotation(),
+      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
     });
@@ -897,7 +936,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       (entity as any).parentIdentifier = nextContainerId || '';
     }
     if (entity && roomEntity) {
-      (entity as any).project_room_id = roomEntity.id || null;
+      (entity as any).project_room_id = roomEntity.metaData.project_room_id?.toString() || null;
     }
 
     if (this.eventBus && roomEntity) {

@@ -128,14 +128,21 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             // Build annotation data
-            // Build walls info for room annotation
+            // Build walls info for room annotation - đầy đủ thông tin như trong console log
             const wallsInfo = object.wallEntities?.map(wall => ({
                 id: wall.identifier,
-                wallType: wall.wallType || 'external',
-                startPoint: { x: wall.startPoint.x, y: wall.startPoint.y },
-                endPoint: { x: wall.endPoint.x, y: wall.endPoint.y },
+                type: wall.wallType || 'external',
+                startPoint: wall.startPoint ? { x: wall.startPoint.x, y: wall.startPoint.y } : { x: 0, y: 0 },
+                endPoint: wall.endPoint ? { x: wall.endPoint.x, y: wall.endPoint.y } : { x: 0, y: 0 },
+                center: wall.center ? { x: wall.center.x, y: wall.center.y } : { x: 0, y: 0 },
                 length: wall.length || 0,
-                thickness: wall.thickness || 0,
+                thickness: wall.thickness || 12,
+                height: wall.height || 0,
+                rotation: wall.rotation !== undefined ? wall.rotation : 0,
+                transform: wall.transform ? wall.transform.toArray() : new THREE.Matrix4().toArray(),
+                scale: wall.scale !== undefined ? wall.scale : 100,
+                isScanData: wall.isScanData !== undefined ? wall.isScanData : true,
+                isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
                 parentRoomId: entity.identifier
             })) || [];
 
@@ -216,15 +223,25 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             }
 
             const transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, rotationToRevert);
+            if (!object.isScanData) {
+                transformArray[12] = -transformArray[12];
+                transformArray[14] = -transformArray[14];
+            }
             const annotationData: AnnotationData = {
                 item_type: 'wall',
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: object.identifier,
                 parentIdentifier: object.parentIdentifier || null,
-                dimensions: [object.length, object.thickness, object.height],
-                isScanData: object.isScanData,
-                isVisible: object.isVisible !== undefined ? object.isVisible : true
+                dimensions: [object.length || 0, object.thickness || 12, object.height || 0],
+                isScanData: object.isScanData !== undefined ? object.isScanData : true,
+                isVisible: object.isVisible !== undefined ? object.isVisible : true,
+                // Lưu đầy đủ thông tin wall như trong onChange payload
+                startPoint: object.startPoint || { x: 0, y: 0 },
+                endPoint: object.endPoint || { x: 0, y: 0 },
+                center: object.center || { x: 0, y: 0 },
+                rotation: object.rotation ?? 0,
+                scale: object.scale ?? 100
             };
 
             return {

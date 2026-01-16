@@ -31,7 +31,11 @@ import {
 import { DragDrawingHelper } from './drawing/DragDrawingHelper';
 import { PointDrawingHelper } from './drawing/PointDrawingHelper';
 import { RoomColorSelectionHelper } from './drawing/RoomColorSelectionHelper';
-import { createGroup } from './drawing/DrawingHelper';
+import {
+  createGroup,
+  drawDimensions,
+  initMetaData, // Add this
+} from '../../Optiframe/Utils/DrawingUtils';
 import { createFacilityConfig } from '../../Optiframe/Utils/CreateConfig';
 import { FloorPlan } from '../domain/models/FloorPlan';
 import {
@@ -63,9 +67,8 @@ import {
   FacilityHandler,
   PillarHandler,
   DimensionHandler,
+  StructureHandler,
 } from '../../Optiframe/Handler';
-import { drawDimensions, drawRoof } from './drawing/DrawingHelper';
-import { createRoof, RoofEntity } from '../../Optiframe/Utils/3DGeometryUtils';
 import {
   FittingEntity,
   WindowEntity,
@@ -85,8 +88,12 @@ import { ShapeDrawingHelper } from './drawing/ShapeDrawingHelper';
 import { ShapeData, ShapeType } from '../../Optiframe/Types/ShapeTypes';
 import { FurnitureData, NewFormatItem } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
-import { ShapeEntity } from '@/src/Optiframe/Entity/ShapeEntity';
+import { ShapeEntity } from '../../Optiframe/Entity/ShapeEntity';
 // End add
+import { ImageDrawingHelper } from '../../Manager/drawing/ImageDrawingHelper';
+import { DraftHandler } from '../../Optiframe/Handler/DraftHandler';
+import { DraftEntity } from '../../Optiframe/Entity/DraftEntity';
+import { IDraft } from '../../Optiframe/Properties';
 
 const METERS_TO_PIXELS = 100; // 1 mét = 100 pixels
 
@@ -102,6 +109,7 @@ interface Groups {
   AIDetect: Konva.Group;
   // Add by Long
   shapes: Konva.Group;
+  drafts: Konva.Group;
   // End add
   roof: Konva.Group;
 }
@@ -149,7 +157,9 @@ export class FloorPlanViewer {
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
+  private imageDrawHelper: ImageDrawingHelper | null = null;
   // end add
+  private lockedObjects: Map<string, string> = new Map();
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -208,13 +218,6 @@ export class FloorPlanViewer {
     // để Ctrl + click luôn hoạt động, không phụ thuộc vào room color selection mode
     this.eventBus.on('room-ctrl-click', this.handleRoomCtrlClick);
 
-    // Listen for draw mode changes (e.g., Roof)
-    this.eventBus.on('change-draw-mode', (payload: any) => {
-      if (payload.mode === 'ROOF') {
-        this.enableRoofDrawing();
-      }
-    });
-
     this.addStageClickListener();
     this.setupResizeObserver();
   }
@@ -254,6 +257,7 @@ export class FloorPlanViewer {
       AIDetect: new Konva.Group({ name: 'AIDetectGroup' }),
       // Add by Long
       shapes: new Konva.Group({ name: 'shapesGroup' }),
+      drafts: new Konva.Group({ name: 'draftsGroup' }),
       // End add
       roof: new Konva.Group({ name: 'roofGroup' }),
     };
@@ -269,6 +273,7 @@ export class FloorPlanViewer {
     this.aiDetectGroup.add(this.groups.AIDetect);
     // Add by Long
     this.floorPlanGroup.add(this.groups.shapes);
+    this.floorPlanGroup.add(this.groups.drafts);
     // End add
     this.floorPlanGroup.add(this.groups.roof);
 
@@ -625,6 +630,18 @@ export class FloorPlanViewer {
         //   shapeHandler.addEntity(entity as ShapeEntity);
         // });
         shapeHandler.renderAll();
+      }
+
+      const draftHandler = DraftHandler.getInstance();
+      if (this.mainLayer && this.groups.drafts) {
+        draftHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          this.groups.drafts,
+          this.mainLayer
+        );
+        draftHandler.setSelectionEnabled(false);
+        draftHandler.renderAll();
       }
 
       // Setup FloorContainerHandler context (nếu chưa setup)
@@ -1603,10 +1620,20 @@ export class FloorPlanViewer {
       WallHandler.getInstance(),
       ShapeHandler.getInstance(),
       FloorContainerHandler.getInstance(),
+      DraftHandler.getInstance(),
     ];
 
     handlers.forEach((handler) => {
       handler.setEntitiesDraggable(enabled);
+    });
+
+    // Re-apply locks for objects in lockedObjects map
+    this.lockedObjects.forEach((category, objectId) => {
+      // Even if we enabled everything, these should stay disabled
+      // But we still want them to be "listening" for selection (click)
+      if (enabled) {
+        this.setObjectBlockingMode(objectId, true, category);
+      }
     });
   }
 
@@ -1628,11 +1655,30 @@ export class FloorPlanViewer {
 
     // Get all children groups in the rooms group
     const roomGroups = this.groups.rooms.getChildren();
+    const roomHandler = RoomHandler.getInstance();
 
     roomGroups.forEach((group) => {
       if (group instanceof Konva.Group) {
-        group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
-        group.draggable(!enabled);
+        // Get the room identifier from the group
+        const roomId = group.id();
+
+        // Get the RoomEntity to check its type
+        const roomEntity = roomHandler.getEntity(roomId);
+
+        // Only modify if the room type is "existing"
+        if (
+          roomEntity &&
+          (roomEntity.attributes.type === 'existing' ||
+            roomEntity.type === 'existing')
+        ) {
+          group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
+          // Check if object is locked before enabling drag
+          if (!enabled && this.lockedObjects.has(roomId)) {
+            group.draggable(false);
+          } else {
+            group.draggable(!enabled);
+          }
+        }
       }
     });
 
@@ -1681,7 +1727,221 @@ export class FloorPlanViewer {
       group.listening(!enabled);
     });
 
+    // Re-apply locks for objects in lockedObjects map
+    this.lockedObjects.forEach((category, objectId) => {
+      this.setObjectBlockingMode(objectId, true, category);
+    });
+
     this.mainLayer?.batchDraw();
+  }
+
+  /**
+   * Set blocking mode for a specific object
+   * @param objectId - The ID of the object to block/unblock
+   * @param enabled - true to block (disable interaction), false to unblock
+   */
+  /**
+   * Get the handler instance for a specific category
+   */
+  private getHandlerByCategory(category: string): any {
+    switch (category) {
+      case Category.ROOM:
+        return RoomHandler.getInstance();
+      case Category.FITTING:
+      case Category.WINDOW:
+      case Category.DOOR:
+      case Category.OPENING:
+        return FittingHandler.getInstance();
+      case Category.STAIR:
+        return StairHandler.getInstance();
+      case Category.EQUIPMENT:
+        return EquipmentHandler.getInstance();
+      case Category.ELECTRICAL:
+        return ElectricalHandler.getInstance();
+      case Category.VENTILATION_EQUIPMENT:
+        return VentilationEquipmentHandler.getInstance();
+      case Category.OBJECT:
+        return ObjectHandler.getInstance();
+      case Category.WALL:
+        return WallHandler.getInstance();
+      case Category.SHAPE:
+        return ShapeHandler.getInstance();
+      case Category.FLOOR_CONTAINER:
+        return FloorContainerHandler.getInstance();
+      case Category.PILLAR:
+        return PillarHandler.getInstance();
+      case Category.DRAFT:
+        return DraftHandler.getInstance();
+      default:
+        return null;
+    }
+  }
+
+  public setSelectedElementId(id: string | null): void {
+    this.selectedElementId = id;
+  }
+
+  /**
+   * Check if a specific object is locked (draggable disabled)
+   */
+  public isObjectLocked(objectId: string, category?: string): boolean {
+    let handler;
+    if (category) {
+      handler = this.getHandlerByCategory(category);
+    }
+
+    if (handler) {
+      const entity = handler.getEntity(objectId);
+      if (entity && (entity as any).group) {
+        return !(entity as any).group.draggable();
+      }
+    } else {
+      console.warn(
+        '[FloorPlanViewer] No handler found for category:',
+        category
+      );
+    }
+    return false;
+  }
+
+  /**
+   * Set blocking mode for a specific object
+   * @param objectId - The ID of the object to block/unblock
+   * @param enabled - true to block (disable interaction), false to unblock
+   * @param category - Optional category to optimize lookup
+   */
+  public setObjectBlockingMode(
+    objectId: string,
+    enabled: boolean,
+    category?: string
+  ): void {
+    if (category) {
+      const handler = this.getHandlerByCategory(category);
+      if (handler) {
+        const entity = handler.getEntity(objectId);
+        if (entity && (entity as any).group) {
+          const group = (entity as any).group as Konva.Group;
+
+          if (enabled) {
+            // Add to locked objects map
+            this.lockedObjects.set(objectId, category);
+            // Set entity locked property
+            if (entity) (entity as any).locked = true;
+
+            // Blocking mode: disable drag, keep click (listening)
+            group.draggable(false);
+            group.listening(true);
+
+            // Remove hover effects to indicate it's not "active" for standard interactions
+            // But we keep click events working via listening(true)
+            group.off('mouseenter mouseleave dragmove');
+
+            // Optional: reset cursor
+            group.on('mouseenter.lock', () => {
+              const stage = this.getStage();
+              if (stage) stage.container().style.cursor = 'default';
+            });
+            group.on('mouseleave.lock', () => {
+              const stage = this.getStage();
+              if (stage) stage.container().style.cursor = 'default';
+            });
+
+            // If there's an active transformer for this object, destroy it
+            // We can do this by calling refreshTransformer on the handler
+            // which will check the lock state and update accordingly
+            // Verify params for debugging
+            console.log(
+              '[FloorPlanViewer] Checking refreshTransformer condition (LOCKING):',
+              {
+                hasMethod: 'refreshTransformer' in handler,
+                handlerName: handler.constructor.name,
+                selectedIdInViewer: this.selectedElementId,
+                objectIdParam: objectId,
+                isMatch: this.selectedElementId === objectId,
+              }
+            );
+
+            if ('refreshTransformer' in handler) {
+              if (this.selectedElementId === objectId) {
+                (handler as any).refreshTransformer();
+              } else {
+                console.warn(
+                  '[FloorPlanViewer] Object locked but not currently selected in Viewer??',
+                  {
+                    viewerSelected: this.selectedElementId,
+                    target: objectId,
+                  }
+                );
+                (handler as any).refreshTransformer();
+              }
+            } else {
+              console.warn(
+                '[FloorPlanViewer] Handler missing refreshTransformer!',
+                handler
+              );
+            }
+
+            // [RoomNode Visibility] Hide nodes when locked
+            if ('setRoomNodesVisibility' in handler) {
+              (handler as any).setRoomNodesVisibility(objectId, false);
+            }
+          } else {
+            // Remove from locked objects map
+            this.lockedObjects.delete(objectId);
+            // Set entity locked property
+            if (entity) (entity as any).locked = false;
+
+            // Normal mode: restore all events
+            group.draggable(true);
+            group.listening(true);
+
+            // Remove our improved lock cursor handlers
+            group.off('mouseenter.lock mouseleave.lock');
+
+            // Note: We need to re-render the entity to restore original event listeners (click, hover, etc.)
+            // because we stripped them with .off() earlier.
+            if ('render' in handler) {
+              console.log(
+                '[FloorPlanViewer] Re-rendering entity to restore events (UNLOCKING):',
+                objectId
+              );
+              (handler as any).render(entity);
+            }
+
+            // Immediately refresh transformer to show it
+            if ('refreshTransformer' in handler) {
+              console.log(
+                '[FloorPlanViewer] Refreshing transformer after unlock:',
+                objectId
+              );
+              (handler as any).refreshTransformer();
+            }
+
+            // Note: Original mouseenter/mouseleave events from Handler.render()
+            // might need a re-render to be fully restored if they were removed via .off().
+            // However, usually just setting draggable(true) enables the core interaction.
+            // If specific hover effects are missing, we might need to trigger a re-render for this entity.
+
+            // Restore transformer if selected
+            if (
+              'refreshTransformer' in handler &&
+              this.selectedElementId === objectId
+            ) {
+              (handler as any).refreshTransformer();
+            }
+
+            // [RoomNode Visibility] Restore nodes if unlocked AND selected
+            if (
+              'setRoomNodesVisibility' in handler &&
+              this.selectedElementId === objectId
+            ) {
+              (handler as any).setRoomNodesVisibility(objectId, true);
+            }
+          }
+        }
+      }
+      this.mainLayer?.batchDraw();
+    }
   }
   public calculateConvexConcaveAngle(): Map<string, RoomAngleInfo> {
     const roomAngleMap = new Map<string, RoomAngleInfo>();
@@ -2415,6 +2675,58 @@ export class FloorPlanViewer {
     });
 
     // Re-render với isUpdate=true để không gọi fitToScreen
+    this.render(true);
+  }
+
+  // Handle draft drawn
+  private handleDraftDrawn(draftData: IDraft): void {
+    if (!this.floorPlan) {
+      console.warn('FloorPlan not initialized');
+      return;
+    }
+
+    console.log('[FloorPlanViewer] Handling draft drawn:', draftData);
+
+    const draftHandler = DraftHandler.getInstance();
+
+    // Ensure context is ready
+    if (
+      !draftHandler.isContextReady() &&
+      this.groups.drafts &&
+      this.mainLayer
+    ) {
+      draftHandler.setRenderingContext(
+        this.eventBus,
+        this.scale,
+        this.groups.drafts,
+        this.mainLayer
+      );
+    }
+
+    // Enforce single draft instance: Clear existing drafts
+    draftHandler.removeAll();
+
+    // Clear from FloorPlan entities (using items property)
+    // Note: FloorPlan entities might be same ref as Handler entities if shared?
+    // Usually FloorPlan aggregates.
+    const existingDrafts = this.floorPlan!.entities.items.filter(
+      (e) => e.category === Category.DRAFT
+    );
+    existingDrafts.forEach((e) => this.floorPlan!.entities.remove(e));
+
+    // Create entity in Handler
+    const entity = draftHandler.createEntity(draftData);
+
+    // Add to FloorPlan entities for persistence
+    this.floorPlan.entities.add(entity);
+
+    // Emit event
+    this.eventBus.emit('draft-created', {
+      draftData,
+      entity,
+    });
+
+    // Re-render
     this.render(true);
   }
 
@@ -3283,71 +3595,81 @@ export class FloorPlanViewer {
     this.mainLayer?.batchDraw();
   }
 
-  /**
-   * Enable roof drawing mode
-   */
-  public enableRoofDrawing(): void {
-    console.log('[ROOF] Enabling roof drawing with snap');
-    this.disableStructureDrawing();
-    this.currentStructureDrawMode = DrawMode.ROOF;
-
-    // Disable interaction
-    this.setAllGroupsListening(false);
-
-    // Deselect (Transformer)
-    if (this.stage) {
-      const transformers = this.stage.find('Transformer');
-      transformers.forEach((tr) => (tr as Konva.Transformer).nodes([]));
+  // Draft drawing
+  enableDraftDrawing(imageUrl: string): void {
+    if (!this.imageDrawHelper) {
+      this.imageDrawHelper = new ImageDrawingHelper(
+        this.stage!,
+        this.mainLayer!,
+        this.groups.drafts,
+        this.eventBus,
+        this.scale
+      );
     }
 
-    // Provide snap points from all rooms (Flattened vertices)
-    const getSnapPoints = (): { x: number; y: number }[] => {
-      if (!this.floorPlan) return [];
-      const rooms = this.floorPlan.getRoomEntities();
-      const points: { x: number; y: number }[] = [];
+    this.imageDrawHelper.enable({
+      imageUrl,
+      eventName: 'draft-drawn',
+      minPoints: 2,
+      createDataCallback: (points: Point2D[]) => {
+        // Calculate draft geometry from 2 points
+        const start = points[0];
+        const end = points[1] || points[0]; // fallback
+        const width = Math.sqrt(
+          Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+        );
+        const rotation =
+          Math.atan2(end.y - start.y, end.x - start.x) * (180 / Math.PI);
 
-      rooms.forEach((room) => {
-        let poly = room.polygon;
-        if (room.transform) {
-          poly = MathUtils.applyTransform(room.polygon, room.transform);
-        }
-        poly.forEach((p) => points.push({ x: p.x, y: p.y }));
+        // Ensure minimal size
+        if (width < 0.1) return null;
+
+        // Placeholder height - accurate height calculation should be handled by Helper or Handler using image aspect ratio
+        // For now, we return square or handled later
+        // Calculate center based on Top Edge (start->end)
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const midX = (start.x + end.x) / 2;
+        const midY = (start.y + end.y) / 2;
+
+        // Assuming height = width (square) for now
+        // Shift from mid-top to center is vector (dy, -dx) * 0.5 (Inverted to match scaleY: -1)
+        const centerX = midX + dy / 2;
+        const centerY = midY - dx / 2;
+
+        return {
+          id: Date.now(),
+          identifier: 'temp',
+          x: centerX,
+          y: centerY,
+          width: width,
+          height: width, // Placeholder
+          imageUrl: imageUrl, // Preserve this
+          rotation: rotation,
+          scaleX: 1,
+          scaleY: -1,
+          opacity: 0.5,
+          meta: initMetaData(Date.now()),
+        } as IDraft;
+      },
+    });
+
+    // Listen for draft drawn events (only once)
+    if (!this.eventBus.getListenerCount('draft-drawn')) {
+      this.eventBus.on('draft-drawn', (payload: any) => {
+        // Handle both raw IDraft (legacy) and {element: IDraft} (standard)
+        const draftData = payload.element ? payload.element : payload;
+        this.handleDraftDrawn(draftData);
       });
-      return points;
-    };
-
-    // Use PointHelper to capture points
-    this.pointHelper?.enable(createPointRoofConfig(getSnapPoints));
-
-    // Listen for completion
-    if (this.eventBus.getListenerCount('roof-drawn') === 0) {
-      this.eventBus.on('roof-drawn', (payload: any) =>
-        this.handleRoofDrawn(payload)
-      );
     }
   }
 
-  private handleRoofDrawn(payload: any): void {
-    console.log('[ROOF] Drawn payload:', payload);
-    // PointDrawingHelper wraps callback result in 'element' property
-    const data = payload.element || payload;
-    const points = data.polygon;
+  disableDraftDrawing(): void {
+    this.imageDrawHelper?.disable();
+  }
 
-    if (!points || points.length < 3) return;
-    const overhang = data.overhang || 2;
-
-    const point2Ds = points.map((p: any) => ({ x: p.x, y: p.y }));
-    const roofEntities = createRoof(point2Ds, overhang);
-
-    console.log('[ROOF] Generated entities:', roofEntities);
-
-    if (this.groups.roof) {
-      drawRoof(this.groups.roof, roofEntities, 0.01);
-      this.mainLayer?.batchDraw();
-      this.mainLayer?.batchDraw();
-    }
-
-    this.disableStructureDrawing();
+  setDraftSelectionEnabled(enabled: boolean): void {
+    DraftHandler.getInstance().setSelectionEnabled(enabled);
   }
 }
 

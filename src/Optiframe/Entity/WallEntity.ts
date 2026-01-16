@@ -28,7 +28,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
   nodeRadius: number = 5;
   scale: number = 100;
   height: number = 0;
-  
+
   // Visibility state - true: hiển thị, false: ẩn
   isVisible: boolean = true;
   // Hover state - để theo dõi trạng thái hover
@@ -118,36 +118,9 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     })
     this.group.add(wallLine)
 
-    // Add 2 nodes at ends (hình vuông) với local coordinates
-    const nodeSize = (this.nodeRadius * 2) / this.scale;
-    const startNode = new Konva.Rect({
-      x: localStartX - nodeSize / 2,
-      y: localStartY - nodeSize / 2,
-      width: nodeSize,
-      height: nodeSize,
-      fill: '#666666',
-      stroke: WALL_NODE_STROKE_COLOR,
-      strokeWidth: 1 / this.scale,
-      listening: true,
-      id: `${this.identifier}_wall_node_start`,
-      name: `${this.identifier}_wall_node_start`,
-      draggable: true
-    })
-    const endNode = new Konva.Rect({
-      x: localEndX - nodeSize / 2,
-      y: localEndY - nodeSize / 2,
-      width: nodeSize,
-      height: nodeSize,
-      fill: '#666666',
-      stroke: WALL_NODE_STROKE_COLOR,
-      strokeWidth: 1 / this.scale,
-      listening: true,
-      id: `${this.identifier}_wall_node_end`,
-      name: `${this.identifier}_wall_node_end`,
-      draggable: true
-    })
-    this.group.add(startNode)
-    this.group.add(endNode)
+    // Nodes are removed for newly drawn walls as per request
+    // this.group.add(startNode);
+    // this.group.add(endNode);
 
     // Apply visibility state
     this.group.opacity(this.isVisible ? 1 : 0);
@@ -211,8 +184,8 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
 
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    const startPointX = centerX - halfLength * cos ;
-    const startPointY = centerZ - halfLength * sin ;
+    const startPointX = centerX - halfLength * cos;
+    const startPointY = centerZ - halfLength * sin;
 
     const endPointX = centerX + halfLength * cos;
     const endPointY = centerZ + halfLength * sin;
@@ -233,10 +206,10 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
    */
   onHoverEnter(): void {
     if (this.isHovered) return; // Đã hover rồi thì không làm gì
-    
+
     this.isHovered = true;
     this.originalColor = this.color;
-    
+
     // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
     if (this.konvaLine) {
       this.konvaLine.stroke(WALL_HOVER_COLOR);
@@ -245,7 +218,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
       console.log('[WallEntity.onHoverEnter] Wall hover activated:', this.identifier);
       return;
     }
-    
+
     // Xử lý cho group (WallEntity riêng biệt)
     if (this.group) {
       // Lưu lại opacity hiện tại và set opacity = 1 để luôn hiện khi hover
@@ -254,7 +227,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         wallLine.stroke(WALL_HOVER_COLOR);
         wallLine.opacity(1);
       }
-      
+
       // Hiện các nodes khi hover
       const startNode = this.group.findOne(`#${this.identifier}_wall_node_start`) as Konva.Rect;
       const endNode = this.group.findOne(`#${this.identifier}_wall_node_end`) as Konva.Rect;
@@ -266,7 +239,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         endNode.fill(WALL_HOVER_COLOR);
         endNode.opacity(1);
       }
-      
+
       // Set opacity cho group để luôn hiện khi hover
       this.group.opacity(1);
       this.group.getLayer()?.batchDraw();
@@ -279,9 +252,9 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
    */
   onHoverLeave(): void {
     if (!this.isHovered) return;
-    
+
     this.isHovered = false;
-    
+
     // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
     if (this.konvaLine) {
       this.konvaLine.stroke(this.originalColor || this.color);
@@ -290,7 +263,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
       console.log('[WallEntity.onHoverLeave] Wall hover deactivated:', this.identifier, 'visible:', this.isVisible);
       return;
     }
-    
+
     // Xử lý cho group (WallEntity riêng biệt)
     if (this.group) {
       const wallLine = this.group.findOne(`.${this.identifier}_wall_line`) as Konva.Line;
@@ -298,7 +271,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         wallLine.stroke(this.originalColor || this.color);
         wallLine.opacity(this.isVisible ? 1 : 0);
       }
-      
+
       const startNode = this.group.findOne(`#${this.identifier}_wall_node_start`) as Konva.Rect;
       const endNode = this.group.findOne(`#${this.identifier}_wall_node_end`) as Konva.Rect;
       if (startNode) {
@@ -309,7 +282,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
         endNode.fill('#666666');
         endNode.opacity(this.isVisible ? 1 : 0);
       }
-      
+
       // Restore opacity based on visibility
       this.group.opacity(this.isVisible ? 1 : 0);
       this.group.getLayer()?.batchDraw();
@@ -334,7 +307,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
   setVisible(visible: boolean): void {
     this.isVisible = visible;
     console.log('[WallEntity.setVisible] Setting visibility:', this.identifier, 'visible:', visible);
-    
+
     // Xử lý cho konvaLine (được tạo trong RoomEntity.drawWalls)
     if (this.konvaLine && !this.isHovered) {
       this.konvaLine.opacity(visible ? 1 : 0);
@@ -342,7 +315,7 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
       console.log('[WallEntity.setVisible] Updated konvaLine opacity:', visible ? 1 : 0);
       return;
     }
-    
+
     // Xử lý cho group (WallEntity riêng biệt)
     if (this.group && !this.isHovered) {
       // Chỉ thay đổi opacity nếu không đang hover
