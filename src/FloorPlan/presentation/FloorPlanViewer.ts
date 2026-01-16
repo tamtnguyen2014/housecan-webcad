@@ -34,6 +34,7 @@ import { RoomColorSelectionHelper } from './drawing/RoomColorSelectionHelper';
 import {
   createGroup,
   drawDimensions,
+  initMetaData, // Add this
 } from '../../Optiframe/Utils/DrawingUtils';
 import { createFacilityConfig } from '../../Optiframe/Utils/CreateConfig';
 import { FloorPlan } from '../domain/models/FloorPlan';
@@ -66,6 +67,7 @@ import {
   FacilityHandler,
   PillarHandler,
   DimensionHandler,
+  StructureHandler,
 } from '../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -88,7 +90,7 @@ import { FurnitureData, NewFormatItem } from '../types/Data';
 import { ShapeHandler } from '../../Optiframe/Handler/ShapeHandler';
 import { ShapeEntity } from '../../Optiframe/Entity/ShapeEntity';
 // End add
-import { ImageDrawHelper } from './drawing/ImageDrawHelper';
+import { ImageDrawingHelper } from '../../Manager/drawing/ImageDrawingHelper';
 import { DraftHandler } from '../../Optiframe/Handler/DraftHandler';
 import { DraftEntity } from '../../Optiframe/Entity/DraftEntity';
 import { IDraft } from '../../Optiframe/Properties';
@@ -155,8 +157,9 @@ export class FloorPlanViewer {
   // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
-  private imageDrawHelper: ImageDrawHelper | null = null;
+  private imageDrawHelper: ImageDrawingHelper | null = null;
   // end add
+  private lockedObjects: Map<string, string> = new Map();
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -1623,6 +1626,15 @@ export class FloorPlanViewer {
     handlers.forEach((handler) => {
       handler.setEntitiesDraggable(enabled);
     });
+
+    // Re-apply locks for objects in lockedObjects map
+    this.lockedObjects.forEach((category, objectId) => {
+      // Even if we enabled everything, these should stay disabled
+      // But we still want them to be "listening" for selection (click)
+      if (enabled) {
+        this.setObjectBlockingMode(objectId, true, category);
+      }
+    });
   }
 
   /**
@@ -1649,14 +1661,23 @@ export class FloorPlanViewer {
       if (group instanceof Konva.Group) {
         // Get the room identifier from the group
         const roomId = group.id();
-        
+
         // Get the RoomEntity to check its type
         const roomEntity = roomHandler.getEntity(roomId);
-        
+
         // Only modify if the room type is "existing"
-        if (roomEntity && (roomEntity.attributes.type === 'existing'|| roomEntity.type === 'existing' )) {
+        if (
+          roomEntity &&
+          (roomEntity.attributes.type === 'existing' ||
+            roomEntity.type === 'existing')
+        ) {
           group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
-          group.draggable(!enabled);
+          // Check if object is locked before enabling drag
+          if (!enabled && this.lockedObjects.has(roomId)) {
+            group.draggable(false);
+          } else {
+            group.draggable(!enabled);
+          }
         }
       }
     });
@@ -1706,6 +1727,11 @@ export class FloorPlanViewer {
       group.listening(!enabled);
     });
 
+    // Re-apply locks for objects in lockedObjects map
+    this.lockedObjects.forEach((category, objectId) => {
+      this.setObjectBlockingMode(objectId, true, category);
+    });
+
     this.mainLayer?.batchDraw();
   }
 
@@ -1722,6 +1748,9 @@ export class FloorPlanViewer {
       case Category.ROOM:
         return RoomHandler.getInstance();
       case Category.FITTING:
+      case Category.WINDOW:
+      case Category.DOOR:
+      case Category.OPENING:
         return FittingHandler.getInstance();
       case Category.STAIR:
         return StairHandler.getInstance();
@@ -1739,9 +1768,17 @@ export class FloorPlanViewer {
         return ShapeHandler.getInstance();
       case Category.FLOOR_CONTAINER:
         return FloorContainerHandler.getInstance();
+      case Category.PILLAR:
+        return PillarHandler.getInstance();
+      case Category.DRAFT:
+        return DraftHandler.getInstance();
       default:
         return null;
     }
+  }
+
+  public setSelectedElementId(id: string | null): void {
+    this.selectedElementId = id;
   }
 
   /**
@@ -1759,26 +1796,10 @@ export class FloorPlanViewer {
         return !(entity as any).group.draggable();
       }
     } else {
-      // Fallback: search all handlers
-      const handlers = [
-        RoomHandler.getInstance(),
-        FittingHandler.getInstance(),
-        StairHandler.getInstance(),
-        EquipmentHandler.getInstance(),
-        ElectricalHandler.getInstance(),
-        VentilationEquipmentHandler.getInstance(),
-        ObjectHandler.getInstance(),
-        WallHandler.getInstance(),
-        ShapeHandler.getInstance(),
-        FloorContainerHandler.getInstance(),
-      ];
-
-      for (const h of handlers) {
-        const entity = h.getEntity(objectId);
-        if (entity && (entity as any).group) {
-          return !(entity as any).group.draggable();
-        }
-      }
+      console.warn(
+        '[FloorPlanViewer] No handler found for category:',
+        category
+      );
     }
     return false;
   }
@@ -1794,81 +1815,132 @@ export class FloorPlanViewer {
     enabled: boolean,
     category?: string
   ): void {
-    let handlers: any[] = [];
-
     if (category) {
       const handler = this.getHandlerByCategory(category);
       if (handler) {
-        handlers = [handler];
-      }
-    }
+        const entity = handler.getEntity(objectId);
+        if (entity && (entity as any).group) {
+          const group = (entity as any).group as Konva.Group;
 
-    // Fallback if no category or handler found
-    if (handlers.length === 0) {
-      handlers = [
-        RoomHandler.getInstance(),
-        FittingHandler.getInstance(),
-        StairHandler.getInstance(),
-        EquipmentHandler.getInstance(),
-        ElectricalHandler.getInstance(),
-        VentilationEquipmentHandler.getInstance(),
-        ObjectHandler.getInstance(),
-        WallHandler.getInstance(),
-        ShapeHandler.getInstance(),
-        FloorContainerHandler.getInstance(),
-      ];
-    }
+          if (enabled) {
+            // Add to locked objects map
+            this.lockedObjects.set(objectId, category);
+            // Set entity locked property
+            if (entity) (entity as any).locked = true;
 
-    let objectFound = false;
+            // Blocking mode: disable drag, keep click (listening)
+            group.draggable(false);
+            group.listening(true);
 
-    for (const handler of handlers) {
-      const entity = handler.getEntity(objectId);
-      // Cast to any to access group safely since it exists on BaseEntity but not in the union type definition
-      if (entity && (entity as any).group) {
-        const group = (entity as any).group as Konva.Group;
-        if (enabled) {
-          // Blocking mode: disable drag BUT keep listening for selection
-          group.draggable(false);
-          // We MUST keep listening true so we can select it to unblock it later
-          group.listening(true);
+            // Remove hover effects to indicate it's not "active" for standard interactions
+            // But we keep click events working via listening(true)
+            group.off('mouseenter mouseleave dragmove');
 
-          // Remove hover effects if needed, or maybe keep them to show it's still alive?
-          // Usually locked objects shouldn't react to hover to indicate they are static,
-          // but they need to be clickable.
-          // Let's keep hover effects off for "locked" feel, but basic click/tap must work to select.
-          // However, Konva might handle click via 'click' event which listening(true) allows.
-          // The previous code removed 'mouseenter mouseleave dragmove'.
-          group.off('mouseenter mouseleave dragmove');
-        } else {
-          // Normal mode: restore interaction
-          group.draggable(true);
-          group.listening(true);
-          // Restore hover effects?
-          // The original code didn't explicitly "restore" hover effects here because they might be re-attached
-          // by the handler logic or they just persist.
-          // Actually, 'off' removes them forever. We might need to re-initialize them?
-          // Handlers usually attach events on creation.
-          // If we remove them, we break the entity behavior permanently until reload.
-          // WARNING: 'off' is destructive.
-          // If the previous code relied on reloading or didn't care, that's one thing.
-          // But for a toggle, we should be careful.
-          // Instead of removing events, maybe we just don't do anything or check draggable state in handlers.
-          // For now, I will follow the user's implicit requirement of "on and off".
-          // If we turn it off, we need to turn it back on.
-          // Re-attaching events is complex without calling some `initEvents` method.
-          // Let's check a handler to see how events are attached.
+            // Optional: reset cursor
+            group.on('mouseenter.lock', () => {
+              const stage = this.getStage();
+              if (stage) stage.container().style.cursor = 'default';
+            });
+            group.on('mouseleave.lock', () => {
+              const stage = this.getStage();
+              if (stage) stage.container().style.cursor = 'default';
+            });
+
+            // If there's an active transformer for this object, destroy it
+            // We can do this by calling refreshTransformer on the handler
+            // which will check the lock state and update accordingly
+            // Verify params for debugging
+            console.log(
+              '[FloorPlanViewer] Checking refreshTransformer condition (LOCKING):',
+              {
+                hasMethod: 'refreshTransformer' in handler,
+                handlerName: handler.constructor.name,
+                selectedIdInViewer: this.selectedElementId,
+                objectIdParam: objectId,
+                isMatch: this.selectedElementId === objectId,
+              }
+            );
+
+            if ('refreshTransformer' in handler) {
+              if (this.selectedElementId === objectId) {
+                (handler as any).refreshTransformer();
+              } else {
+                console.warn(
+                  '[FloorPlanViewer] Object locked but not currently selected in Viewer??',
+                  {
+                    viewerSelected: this.selectedElementId,
+                    target: objectId,
+                  }
+                );
+                (handler as any).refreshTransformer();
+              }
+            } else {
+              console.warn(
+                '[FloorPlanViewer] Handler missing refreshTransformer!',
+                handler
+              );
+            }
+
+            // [RoomNode Visibility] Hide nodes when locked
+            if ('setRoomNodesVisibility' in handler) {
+              (handler as any).setRoomNodesVisibility(objectId, false);
+            }
+          } else {
+            // Remove from locked objects map
+            this.lockedObjects.delete(objectId);
+            // Set entity locked property
+            if (entity) (entity as any).locked = false;
+
+            // Normal mode: restore all events
+            group.draggable(true);
+            group.listening(true);
+
+            // Remove our improved lock cursor handlers
+            group.off('mouseenter.lock mouseleave.lock');
+
+            // Note: We need to re-render the entity to restore original event listeners (click, hover, etc.)
+            // because we stripped them with .off() earlier.
+            if ('render' in handler) {
+              console.log(
+                '[FloorPlanViewer] Re-rendering entity to restore events (UNLOCKING):',
+                objectId
+              );
+              (handler as any).render(entity);
+            }
+
+            // Immediately refresh transformer to show it
+            if ('refreshTransformer' in handler) {
+              console.log(
+                '[FloorPlanViewer] Refreshing transformer after unlock:',
+                objectId
+              );
+              (handler as any).refreshTransformer();
+            }
+
+            // Note: Original mouseenter/mouseleave events from Handler.render()
+            // might need a re-render to be fully restored if they were removed via .off().
+            // However, usually just setting draggable(true) enables the core interaction.
+            // If specific hover effects are missing, we might need to trigger a re-render for this entity.
+
+            // Restore transformer if selected
+            if (
+              'refreshTransformer' in handler &&
+              this.selectedElementId === objectId
+            ) {
+              (handler as any).refreshTransformer();
+            }
+
+            // [RoomNode Visibility] Restore nodes if unlocked AND selected
+            if (
+              'setRoomNodesVisibility' in handler &&
+              this.selectedElementId === objectId
+            ) {
+              (handler as any).setRoomNodesVisibility(objectId, true);
+            }
+          }
         }
-        objectFound = true;
-        break; // Stop searching once found
       }
-    }
-
-    if (objectFound) {
       this.mainLayer?.batchDraw();
-    } else {
-      console.warn(
-        `[setObjectBlockingMode] Object with ID ${objectId} not found`
-      );
     }
   }
   public calculateConvexConcaveAngle(): Map<string, RoomAngleInfo> {
@@ -2630,6 +2702,17 @@ export class FloorPlanViewer {
         this.mainLayer
       );
     }
+
+    // Enforce single draft instance: Clear existing drafts
+    draftHandler.removeAll();
+
+    // Clear from FloorPlan entities (using items property)
+    // Note: FloorPlan entities might be same ref as Handler entities if shared?
+    // Usually FloorPlan aggregates.
+    const existingDrafts = this.floorPlan!.entities.items.filter(
+      (e) => e.category === Category.DRAFT
+    );
+    existingDrafts.forEach((e) => this.floorPlan!.entities.remove(e));
 
     // Create entity in Handler
     const entity = draftHandler.createEntity(draftData);
@@ -3505,7 +3588,7 @@ export class FloorPlanViewer {
   // Draft drawing
   enableDraftDrawing(imageUrl: string): void {
     if (!this.imageDrawHelper) {
-      this.imageDrawHelper = new ImageDrawHelper(
+      this.imageDrawHelper = new ImageDrawingHelper(
         this.stage!,
         this.mainLayer!,
         this.groups.drafts,
@@ -3513,11 +3596,59 @@ export class FloorPlanViewer {
         this.scale
       );
     }
-    this.imageDrawHelper.enable(imageUrl);
+
+    this.imageDrawHelper.enable({
+      imageUrl,
+      eventName: 'draft-drawn',
+      minPoints: 2,
+      createDataCallback: (points: Point2D[]) => {
+        // Calculate draft geometry from 2 points
+        const start = points[0];
+        const end = points[1] || points[0]; // fallback
+        const width = Math.sqrt(
+          Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+        );
+        const rotation =
+          Math.atan2(end.y - start.y, end.x - start.x) * (180 / Math.PI);
+
+        // Ensure minimal size
+        if (width < 0.1) return null;
+
+        // Placeholder height - accurate height calculation should be handled by Helper or Handler using image aspect ratio
+        // For now, we return square or handled later
+        // Calculate center based on Top Edge (start->end)
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const midX = (start.x + end.x) / 2;
+        const midY = (start.y + end.y) / 2;
+
+        // Assuming height = width (square) for now
+        // Shift from mid-top to center is vector (dy, -dx) * 0.5 (Inverted to match scaleY: -1)
+        const centerX = midX + dy / 2;
+        const centerY = midY - dx / 2;
+
+        return {
+          id: Date.now(),
+          identifier: 'temp',
+          x: centerX,
+          y: centerY,
+          width: width,
+          height: width, // Placeholder
+          imageUrl: imageUrl, // Preserve this
+          rotation: rotation,
+          scaleX: 1,
+          scaleY: -1,
+          opacity: 0.5,
+          meta: initMetaData(Date.now()),
+        } as IDraft;
+      },
+    });
 
     // Listen for draft drawn events (only once)
     if (!this.eventBus.getListenerCount('draft-drawn')) {
-      this.eventBus.on('draft-drawn', (draftData: IDraft) => {
+      this.eventBus.on('draft-drawn', (payload: any) => {
+        // Handle both raw IDraft (legacy) and {element: IDraft} (standard)
+        const draftData = payload.element ? payload.element : payload;
         this.handleDraftDrawn(draftData);
       });
     }

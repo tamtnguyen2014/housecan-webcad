@@ -573,7 +573,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const roomShape = new Konva.Line({
       points: transformPoints.flatMap((p) => [p.x, p.y]),
       fill: roomFillColor,
-      stroke: ROOM_BORDER_COLOR,
+      stroke: 'transparent',
       strokeWidth: 2 / this.scale,
       closed: true,
       listening: true,
@@ -595,14 +595,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Điều này đảm bảo center luôn khớp với polygon đã được transform
     // Transform đã được cập nhật đúng trong handleRoomResizeEnd, nên center này sẽ đúng
     this.center = MathUtils.calculateCenter(transformPoints);
+    let textCenter = MathUtils.calculateVisualCenter(transformPoints);
     const area =
       this.areaSquareMeters ||
       MathUtils.calculateArea(this.polygon);
     const labelText = this.createLabelText(area);
 
     const label = new Konva.Text({
-      x: this.center.x,
-      y: this.center.y,
+      x: textCenter.x,
+      y: textCenter.y,
       text: labelText,
       fontSize: 16 / this.scale, // 12pt ~= 16px
       fontFamily: 'Arial',
@@ -708,11 +709,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           fill: '#666666',
           stroke: WALL_NODE_STROKE_COLOR,
           strokeWidth: 1 / this.scale,
-          listening: true,
+          listening: false,
           name: `${nodeId} room-node`,
           id: nodeId,
           draggable: true,
           strokeScaleEnabled: false,
+          visible: false,
         });
 
         konvaRects.push(konvaRect);

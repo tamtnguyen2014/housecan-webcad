@@ -170,7 +170,7 @@ export function updateRectFromSVGData(
             y: rectY,
             width: rectWidth,
             height: rectHeight,
-            stroke: '#9ca3af',
+            stroke: 'black',
             strokeWidth: 2,
             listening: true,
             name: 'main_rect',
@@ -182,6 +182,7 @@ export function updateRectFromSVGData(
             y: rectY,
             width: rectWidth,
             height: rectHeight,
+            stroke: 'black',
         });
     }
 
@@ -199,18 +200,36 @@ export function calculateImageFromRectData(
     const { viewBox, mainRect } = svgData;
 
     // Calculate scale factors (Target / Source)
+    // FORCE ASPECT RATIO: Use Width as the master scale
     const sX = targetRect.width / mainRect.width;
-    const sY = targetRect.height / mainRect.height;
+    const sY = sX; // Keep aspect ratio
 
     // Calculate Image Dimensions
     const imageWidth = viewBox.width * sX;
     const imageHeight = viewBox.height * sY;
 
     // Calculate Image Position
+    // Goal: Center the Scaled MainRect of SVG within the TargetRect
+    // 1. Calculate the center of the TargetRect
+    const targetCenterY = targetRect.y + targetRect.height / 2;
+
+    // 2. Calculate the height of the Scaled MainRect
+    const scaledMainRectHeight = mainRect.height * sY;
+
+    // 3. Calculate the Top Y of the Scaled MainRect so it is centered
+    //    TopY = CenterY - Height/2
+    const scaledMainRectY = targetCenterY - scaledMainRectHeight / 2;
+
+    // 4. Calculate Image X
     // Formula: rectX = (mainRect.x - viewBox.x) * sX + imageX
     // => imageX = rectX - (mainRect.x - viewBox.x) * sX
     const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
-    const imageY = targetRect.y - (mainRect.y - viewBox.y) * sY;
+
+    // 5. Calculate Image Y
+    //    The image position is relative to the Scaled MainRect position.
+    //    Offset = (mainRect.y - viewBox.y) * sY
+    //    ImageY = ScaledMainRectY - Offset
+    const imageY = scaledMainRectY - (mainRect.y - viewBox.y) * sY;
 
     return {
         x: imageX,

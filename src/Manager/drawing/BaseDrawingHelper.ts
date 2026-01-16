@@ -1,0 +1,96 @@
+/**
+ * BaseDrawingHelper.ts
+ * Base class chứa common utilities cho tất cả drawing helpers
+ */
+
+import Konva from 'konva';
+import { EventBus } from '../../FloorPlan/core/EventBus';
+import { Point2D } from '../../Optiframe/Utils/MathUtils';
+
+
+export abstract class BaseDrawingHelper {
+    protected stage: Konva.Stage;
+    protected layer: Konva.Layer;
+    protected drawGroup: Konva.Group;
+    protected eventBus: EventBus;
+    protected scale: number;
+
+    protected isEnabled: boolean = false;
+
+    constructor(
+        stage: Konva.Stage,
+        layer: Konva.Layer,
+        drawGroup: Konva.Group,
+        eventBus: EventBus,
+        scale: number
+    ) {
+        this.stage = stage;
+        this.layer = layer;
+        this.drawGroup = drawGroup;
+        this.eventBus = eventBus;
+        this.scale = scale;
+    }
+
+    /**
+     * Common utilities - shared by all helpers
+     */
+
+    protected getCurrentMousePoint(node: Konva.Node = this.drawGroup): Point2D | null {
+        const pointer = this.stage.getPointerPosition();
+        if (!pointer) return null;
+
+        const transform = node.getAbsoluteTransform().copy().invert();
+        const localPos = transform.point(pointer);
+
+        return { x: localPos.x, y: localPos.y };
+    }
+
+    protected setCursor(cursor: string): void {
+        if (this.stage && this.stage.container()) {
+            const container = this.stage.container();
+            if (container) {
+                container.style.cursor = cursor;
+                console.log('[BaseDrawingHelper] Cursor set to:', cursor);
+            }
+        }
+    }
+
+    protected restoreCursor(): void {
+        console.log('[BaseDrawingHelper] Restoring cursor to default');
+        // Force restore cursor về default một cách mạnh mẽ
+        if (this.stage && this.stage.container()) {
+            const container = this.stage.container() as HTMLElement;
+            if (container) {
+                // Remove any inline cursor style
+                container.style.cursor = '';
+                // Set to default explicitly
+                container.style.cursor = 'default';
+                // Also try setting on document body if needed
+                if (document.body) {
+                    document.body.style.cursor = 'default';
+                }
+                console.log(
+                    '[BaseDrawingHelper] Cursor restored to default, current style:',
+                    container.style.cursor
+                );
+            }
+        }
+    }
+
+    protected stopEvent(e: Konva.KonvaEventObject<MouseEvent>): void {
+        e.evt.stopPropagation();
+        e.evt.preventDefault();
+    }
+
+    /**
+     * Abstract methods - implement by subclasses
+     */
+
+    abstract enable(config?: any): void;
+    abstract disable(): void;
+
+    abstract handleMouseDown(e: Konva.KonvaEventObject<MouseEvent>): void;
+    abstract handleMouseMove(e: Konva.KonvaEventObject<MouseEvent>): void;
+    abstract handleMouseUp?(e: Konva.KonvaEventObject<MouseEvent>): void;
+    abstract handleDblClick?(e: Konva.KonvaEventObject<MouseEvent>): void;
+}

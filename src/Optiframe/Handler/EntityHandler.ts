@@ -187,12 +187,15 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    */
   protected destroyTransformer(): void {
     if (this.transformer) {
+      console.log(`[EntityHandler] Destroying transformer for ${this.constructor.name}`);
       const layer = this.transformer.getLayer();
       this.transformer.destroy();
       this.transformer = null;
       if (layer) {
         layer.batchDraw();
       }
+    } else {
+      console.log(`[EntityHandler] No transformer to destroy for ${this.constructor.name}`);
     }
   }
 
@@ -201,6 +204,12 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Mỗi concrete handler phải implement logic riêng
    */
   abstract clearSelection(): void;
+
+  /**
+   * Refresh transformer state (e.g. check lock status and show/hide transformer)
+   * without changing selection
+   */
+  abstract refreshTransformer(): void;
 
   /**
    * Enable or disable draggable for all entities in this handler

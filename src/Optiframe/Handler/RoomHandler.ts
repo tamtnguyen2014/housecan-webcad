@@ -133,6 +133,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   clearSelection(): void {
+    // Hide nodes for all selected rooms
+    this.selectedIds.forEach(id => {
+      const room = this.getEntity(id);
+      if (room) {
+        this._setNodesInteractive(room, false);
+      }
+    });
+
     // Clear selectedIds
     this.selectedIds.clear();
 
@@ -195,8 +203,15 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     setTimeout(() => {
       const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+      console.log(`[RoomHandler.render] Timeout - entityGroup found: ${!!entityGroup}, id: ${entity.identifier}`);
       if (entityGroup) {
         entity.group = entityGroup;
+
+        // Respect locked state
+        if ((entity as any).locked) {
+          entityGroup.draggable(false);
+        }
+
         this.setupRoomEventHandlers(entityGroup, entity);
 
         // Kiểm tra và cập nhật dữ liệu tính toán nếu thiếu
@@ -336,10 +351,36 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // Room Interaction Events
   // ============================================================================
 
+  /**
+   * Set visibility and interactivity for room nodes
+   */
+  private _setNodesInteractive(room: RoomEntity, interactive: boolean): void {
+    if (!room.group) return;
+    const nodes = room.group.find('.room-node');
+    nodes.forEach(node => {
+      node.visible(interactive);
+      node.listening(interactive);
+    });
+    // Force redraw layer if needed
+    // this.konvaLayer?.batchDraw(); 
+  }
+
+  /**
+   * Public API to set room nodes visibility
+   */
+  public setRoomNodesVisibility(roomId: string, visible: boolean): void {
+    const room = this.getEntity(roomId);
+    if (room) {
+      this._setNodesInteractive(room, visible);
+      this.konvaLayer?.batchDraw();
+    }
+  }
+
   private setupRoomEventHandlers(
     containerGroup: Konva.Group,
     room: RoomEntity
   ): void {
+    console.log(`[RoomHandler.setupRoomEventHandlers] Setting up events for room: ${room.identifier}`);
     containerGroup.off('click');
     containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleRoomClick(e, room);
@@ -626,9 +667,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         id: wall.identifier,
         startPoint: wall.startPoint,
         endPoint: wall.endPoint,
+        center: wall.center,
         length: wall.length,
         thickness: wall.thickness,
         height: wall.height,
+        rotation: wall.rotation,
+        transform: wall.transform ? wall.transform.toArray() : [],
+        scale: wall.scale,
+        isScanData: wall.isScanData !== undefined ? wall.isScanData : false,
         isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
         parentRoomId: wall.parentIdentifier || room.identifier,
       }))
@@ -865,9 +911,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Nếu room chưa được select thì select ngay lập tức
     if (!this.selectedIds.has(room.identifier)) {
+      // Hide nodes of currently selected rooms
+      this.selectedIds.forEach(id => {
+        const r = this.getEntity(id);
+        if (r) this._setNodesInteractive(r, false);
+      });
+
       // Clear selection cũ
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
+
+      // Show nodes for new room
+      this._setNodesInteractive(room, true);
       this.clearRotationControl(room.identifier);
 
       // Emit event để clear selection của tất cả handlers khác
@@ -896,6 +951,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     e: Konva.KonvaEventObject<MouseEvent>,
     room: RoomEntity
   ): void {
+    console.log(`[RoomHandler.handleRoomClick] Clicked room: ${room.identifier}, selectionEnabled: ${this.selectionEnabled}, isLocked: ${(room as any).locked}`);
     // Đảm bảo dữ liệu tính toán được cập nhật khi click
     if (!room.areaSquareMeters || !room.floorPerimeter || !room.wallPerimeter) {
       room.updateCalculatedData();
@@ -938,10 +994,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.selectedIds.delete(room.identifier);
       this.destroyTransformer();
       this.clearRotationControl(room.identifier);
+      this._setNodesInteractive(room, false);
     } else {
+      // Hide nodes of currently selected rooms (before clearing)
+      this.selectedIds.forEach(id => {
+        const r = this.getEntity(id);
+        if (r) this._setNodesInteractive(r, false);
+      });
+
       // Clear selection của handler này trước
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
+      // Show nodes for new room
+      this._setNodesInteractive(room, true);
       this.clearRotationControl(room.identifier);
 
       // Emit event để clear selection của tất cả handlers khác
@@ -1090,6 +1155,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.render(this.scale, true);
     this.setupRoomEventHandlers(konvaGroup, room);
 
+    // Restore node visibility if room is selected
+    if (this.selectedIds.has(room.identifier)) {
+      this._setNodesInteractive(room, true);
+    }
+
     this.konvaLayer?.batchDraw();
     this.transformer?.forceUpdate();
 
@@ -1105,9 +1175,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         type: wall.wallType || 'existing',
         startPoint: wall.startPoint,
         endPoint: wall.endPoint,
+        center: wall.center,
         length: wall.length,
         thickness: wall.thickness,
         height: wall.height,
+        rotation: wall.rotation,
+        transform: wall.transform ? wall.transform.toArray() : [],
+        scale: wall.scale,
+        isScanData: wall.isScanData !== undefined ? wall.isScanData : false,
         isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
         parentRoomId: wall.parentIdentifier || room.identifier,
       }))
@@ -1145,6 +1220,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
   }
   private updateTransformer(room: RoomEntity): void {
+    console.log(`[RoomHandler.updateTransformer] Called for room: ${room.identifier}, locked: ${(room as any).locked}`);
     if (this.roomClusterMode) {
       this.destroyTransformer();
       return;
@@ -1152,13 +1228,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     this.destroyTransformer();
 
+    if ((room as any).locked) {
+      console.log(`[RoomHandler.updateTransformer] Room is locked, returning.`);
+      return;
+    }
+
     if (!room.group) {
-      console.warn('[ROOM TRANSFORMER] Room group not found');
+      console.warn('[RoomHandler.updateTransformer] Room group not found');
       return;
     }
 
     (room.group as any)._initialRotation = room.group.rotation() || 0;
 
+    console.log('[RoomHandler.updateTransformer] Creating new Transformer');
     this.transformer = new Konva.Transformer({
       nodes: [room.group],
       keepRatio: false,
@@ -1280,12 +1362,32 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
       if (this.selectedIds.has(room.identifier)) {
         this.updateTransformer(room);
+        this._setNodesInteractive(room, true);
       }
 
       this.konvaLayer?.batchDraw();
 
       // Cập nhật lại các dữ liệu tính toán sau khi resize (đã được gọi trong setPolygon, nhưng đảm bảo)
       room.updateCalculatedData();
+
+      // Convert walls to full format
+      const wallsData = room.wallEntities && room.wallEntities.length > 0
+        ? room.wallEntities.map(wall => ({
+          id: wall.identifier,
+          startPoint: wall.startPoint,
+          endPoint: wall.endPoint,
+          center: wall.center,
+          length: wall.length,
+          thickness: wall.thickness,
+          height: wall.height,
+          rotation: wall.rotation,
+          transform: wall.transform ? wall.transform.toArray() : [],
+          scale: wall.scale,
+          isScanData: wall.isScanData !== undefined ? wall.isScanData : false,
+          isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+          parentRoomId: wall.parentIdentifier || room.identifier,
+        }))
+        : [];
 
       // Emit event
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
@@ -1296,6 +1398,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         newTransform: room.transform ? room.transform.toArray() : [],
         data: convertEntityToJson(room),
         // Thêm các dữ liệu tính toán vào event
+        walls: wallsData,
+        wallsCount: wallsData.length,
         perimeter: room.floorPerimeter,
         wallPerimeter: room.wallPerimeter,
         area: room.areaSquareMeters,
@@ -1456,6 +1560,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.roomClusterMode = enabled;
     if (enabled) {
       this.destroyTransformer();
+      // Hide nodes for all selected rooms
+      this.selectedIds.forEach(id => {
+        const room = this.getEntity(id);
+        if (room) {
+          this._setNodesInteractive(room, false);
+        }
+      });
       this.selectedIds.clear();
       this._updateRoomsTransformEnabled(false);
     } else {
@@ -1464,6 +1575,35 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     this._reRenderAllRooms();
+  }
+
+  public refreshTransformer(): void {
+    console.log('[RoomHandler] refreshTransformer called. SelectedIds:', Array.from(this.selectedIds));
+
+    // Check if any selected room is locked
+    const isAnyLocked = Array.from(this.selectedIds).some(id => {
+      const entity = this.getEntity(id);
+      console.log(`[RoomHandler] Checking lock for ${id}:`, entity ? (entity as any).locked : 'Entity not found');
+      return entity && (entity as any).locked;
+    });
+
+    console.log('[RoomHandler] isAnyLocked:', isAnyLocked);
+
+    if (isAnyLocked) {
+      this.destroyTransformer();
+      this.konvaLayer?.batchDraw();
+      return;
+    }
+
+    if (this.selectedIds.size === 1) {
+      const roomId = this.selectedIds.values().next().value;
+      if (roomId) {
+        const room = this.getEntity(roomId);
+        if (room) {
+          this.updateTransformer(room);
+        }
+      }
+    }
   }
 
   public isRoomClusterModeEnabled(): boolean {

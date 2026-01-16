@@ -103,10 +103,22 @@ export class DraftHandler extends EntityHandler<DraftEntity> {
         this.updateTransformer();
     }
 
+    public refreshTransformer(): void {
+        this.updateTransformer();
+    }
+
     private updateTransformer(): void {
         this.destroyTransformer();
 
         if (this.selectedIds.size === 0) return;
+
+        // Check if any selected entity is locked
+        for (const id of this.selectedIds) {
+            const entity = this.getEntity(id);
+            if (entity && (entity as any).locked) {
+                return;
+            }
+        }
 
         const nodes = Array.from(this.selectedIds).map(id => this.konvaGroup?.findOne(`#${id}`)).filter(Boolean) as Konva.Node[];
 
@@ -120,5 +132,109 @@ export class DraftHandler extends EntityHandler<DraftEntity> {
             this.konvaGroup?.getLayer()?.add(this.transformer);
             this.konvaGroup?.getLayer()?.batchDraw();
         }
+    }
+    public removeAll(): void {
+        const all = [...this.entities.items];
+        all.forEach(e => {
+            this.removeEntity(e.identifier);
+        });
+        this.selectedIds.clear();
+        this.destroyTransformer();
+        this.konvaGroup?.getLayer()?.batchDraw();
+    }
+
+    private getSelectedEntity(): DraftEntity | null {
+        // Priority 1: Explicit Selection
+        if (this.selectedIds.size === 1) {
+            const id = this.selectedIds.values().next().value;
+            if (id) return this.entities.getByIdentifier(id) || null;
+        }
+
+        // Priority 2: Single Entity existence (Implicit selection for single-object mode)
+        const all = this.entities.items;
+        if (all.length === 1) {
+            return all[0];
+        }
+
+        return null;
+    }
+
+    public moveSelected(dx: number, dy: number): void {
+        const entity = this.getSelectedEntity();
+        if (!entity) return;
+
+        const newX = entity.x + dx;
+        const newY = entity.y + dy;
+
+        entity.updateDraftData({ x: newX, y: newY });
+        const group = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+        if (group) {
+            group.position({ x: newX, y: newY });
+            this.updateTransformer(); // Update transformer position
+            group.getLayer()?.batchDraw();
+        }
+    }
+
+    public rotateSelected(angle: number): void {
+        const entity = this.getSelectedEntity();
+        if (!entity) return;
+
+        const newRot = (entity.rotation + angle) % 360;
+        entity.updateDraftData({ rotation: newRot });
+
+        const group = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+        const image = group?.findOne('.fitting-image') as Konva.Image || group?.findOne('Image') as Konva.Image;
+
+        // Note: Check Entity creation. createDraftImage uses 'Image' class. name field not set to 'fitting-image'?
+        // In DrawingUtils (Step 895): createDraftImage line 412: new Konva.Image. No name set? 
+        // Wait, line 720 in addFittingGroup sets 'fitting-image'.
+        // createDraftImage in line 410 does NOT set name?
+        // I should check DrawingUtils again or just use findOne('Image').
+
+        if (image) {
+            image.rotation(newRot);
+            this.updateTransformer();
+            group?.getLayer()?.batchDraw();
+        }
+    }
+
+    public scaleSelected(factor: number): void {
+        const entity = this.getSelectedEntity();
+        if (!entity) return;
+
+        const newScaleX = entity.scaleX * factor;
+        const newScaleY = entity.scaleY * factor;
+
+        entity.updateDraftData({ scaleX: newScaleX, scaleY: newScaleY });
+
+        const group = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+        const image = group?.findOne('Image') as Konva.Image;
+        if (image) {
+            image.scaleX(newScaleX);
+            image.scaleY(newScaleY);
+            this.updateTransformer();
+            group?.getLayer()?.batchDraw();
+        }
+    }
+
+    public setOpacitySelected(opacity: number): void {
+        const entity = this.getSelectedEntity();
+        if (!entity) return;
+
+        // opacity 0-100 -> 0-1
+        const val = Math.max(0, Math.min(1, opacity / 100));
+        entity.updateDraftData({ opacity: val });
+
+        const group = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
+        const image = group?.findOne('Image') as Konva.Image;
+        if (image) {
+            image.opacity(val);
+            group?.getLayer()?.batchDraw();
+        }
+    }
+
+    public getSelectedOpacity(): number {
+        const entity = this.getSelectedEntity();
+        return entity ? (entity.opacity * 100) : 100;
     }
 }

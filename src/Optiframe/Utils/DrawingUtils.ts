@@ -681,8 +681,8 @@ export function addFittingGroup(
     y: rectY,
     width: rectWidth,
     height: rectHeight,
-    stroke: '#9ca3af',
-    strokeWidth: 2,
+    stroke: '#000000',
+    strokeWidth: 1,
     listening: true,
     name: 'main_rect',
   });

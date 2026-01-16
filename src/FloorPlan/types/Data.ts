@@ -14,11 +14,18 @@ export interface AnnotationSection {
 // Thông tin tường trong annotation
 export interface AnnotationWallInfo {
   id: string; // Wall identifier
-  wallType: string; // 'external' | 'internal'
+  type: string; // 'external' | 'internal'
   startPoint: { x: number; y: number };
   endPoint: { x: number; y: number };
+  center: { x: number; y: number };
   length: number;
   thickness: number;
+  height: number;
+  rotation: number;
+  transform: number[]; // 16-element matrix
+  scale: number;
+  isScanData: boolean;
+  isVisible: boolean;
   parentRoomId: string; // Room identifier
 }
 
@@ -42,6 +49,12 @@ export interface AnnotationData {
   areaSquareMeters?: number; // Diện tích phòng (m²)
   perimeter?: number; // Chu vi phòng (m)
   walls?: AnnotationWallInfo[]; // Danh sách tường của phòng
+  // Additional wall properties (for full wall data in JSON)
+  startPoint?: { x: number; y: number };
+  endPoint?: { x: number; y: number };
+  center?: { x: number; y: number };
+  rotation?: number;
+  scale?: number;
 }
 export interface NewFormatItem {
   id: number;

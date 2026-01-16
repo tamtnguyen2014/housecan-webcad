@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
+import { DraftEditPopup } from './components/DraftEditPopup';
 import Konva from 'konva';
 import {
   Copy,
@@ -112,6 +113,7 @@ const Page2D = () => {
   const roomClusterModeRef = useRef<boolean>(false);
 
   const roomHandlerInitializedRef = useRef<boolean>(false);
+  const [isDraftEditMode, setIsDraftEditMode] = useState(false);
 
 
   // [ADD] Context menu state for Room right-click
@@ -598,13 +600,13 @@ const Page2D = () => {
           roomInfo.roomName = roomEntity.name;
           roomInfo.polygon = roomEntity.polygon;
           // Convert walls to simple format with all fields
-          roomInfo.walls = roomEntity.wallEntities.map(wall => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length?.toFixed(2),
-          }));
+          // roomInfo.walls = roomEntity.wallEntities.map(wall => ({
+          //   id: wall.identifier,
+          //   type: wall.wallType || 'existing',
+          //   startPoint: wall.startPoint,
+          //   endPoint: wall.endPoint,
+          //   length: wall.length?.toFixed(2),
+          // }));
           roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
           roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
           roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
@@ -631,15 +633,20 @@ const Page2D = () => {
             polygonCorners: roomEntity.polygon?.map(p => [p.x, p.y, 0]) || [],
             referenceOriginTransform: null,
             story: roomEntity.story || 0,
-            transform: roomEntity.transform ? roomEntity.transform.toArray() : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+            transform: roomEntity.transform ? roomEntity.transform.toArray() : [],
             walls: roomEntity.wallEntities.map(wall => ({
               id: wall.identifier,
               type: wall.wallType || 'existing',
               startPoint: wall.startPoint,
               endPoint: wall.endPoint,
+              center: wall.center,
               length: wall.length?.toFixed(2),
               thickness: wall.thickness,
               height: wall.height,
+              rotation: wall.rotation,
+              transform: wall.transform  ? wall.transform.toArray() : [],
+              scale: wall.scale,
+              isScanData: wall.isScanData !== undefined ? wall.isScanData : true,
               isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
               parentRoomId: wall.parentIdentifier || roomId,
             })),
@@ -767,6 +774,11 @@ const Page2D = () => {
       setSelectedElementId(roomId);
       setSelectedElementType(roomId ? 'room' : null);
 
+      // Update viewer's selected element state
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(roomId);
+      }
+
       // Log thông tin chu vi khi click vào room (chỉ console.log, không hiển thị alert)
       if (roomId && floorPlanRef.current) {
         const roomEntities = floorPlanRef.current.getRoomEntities();
@@ -800,6 +812,10 @@ const Page2D = () => {
 
       console.log("[Page2D] [ONCHANGE] room-deleted", roomInfo);
       setSelectedRoomId(null);
+      setSelectedElementId(null);
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(null);
+      }
     };
     //  originalRoomId: roomEntity.identifier,
     //   originalRoomName: roomEntity.name,
@@ -840,7 +856,7 @@ const Page2D = () => {
       console.log("rooms drag payload:", payload)
 
     };
-    const handleRoomDragged = (payload: { roomData: NewFormatItem, wallsData: NewFormatItem[] }) => {
+    const handleRoomDragged = (payload: { roomData: NewFormatItem, wallsData: any[] }) => {
       const roomId = payload.roomData.annotation?.identifier;
       if (!roomId) {
         console.warn('[Page2D] No room ID found in dragged payload');
@@ -848,7 +864,13 @@ const Page2D = () => {
       }
 
       const roomInfo = getRoomInfo(roomId);
-      console.log('[Page2D] [ONCHANGE] room-dragged', roomInfo);
+      
+      // Log đầy đủ room data và walls data
+      console.log('[Page2D] [ONCHANGE] room-dragged', {
+        ...roomInfo,
+        // walls: payload.wallsData,
+        wallsCount: payload.wallsData?.length || 0
+      });
 
       if (!viewerRef.current) return;
       if (!roomId) {
@@ -1500,10 +1522,21 @@ const Page2D = () => {
         setSelectedElementId(null);
         setSelectedElementType(null);
         setSelectedRoomId(null);
+
+        // Update viewer's selected element state
+        if (viewerRef.current) {
+          viewerRef.current.setSelectedElementId(null);
+        }
         return;
       }
 
       setSelectedElementId(payload.id);
+
+      // Update viewer's selected element state
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(payload.id);
+      }
+
       // Type cast payload.type to valid elementType
 
       setSelectedElementType(payload.type);
@@ -1547,6 +1580,9 @@ const Page2D = () => {
       }
     };
 
+    // [ADD] Variable to track current selected entity payload for unselected event logging
+    let currentSelectedEntity: any = null;
+
     // Handle unified entity-selected event for all entities
     const handleEntitySelected = (payload: {
       entityId: string;
@@ -1554,6 +1590,9 @@ const Page2D = () => {
       category: Category;
       parentEntity: NewFormatItem | null;
     }) => {
+      // Save current payload for unselected event
+      currentSelectedEntity = payload;
+
       console.log('Entity selected:', payload);
 
       // Map category to element type
@@ -1598,7 +1637,7 @@ const Page2D = () => {
                   segments: segments.map(seg => ({
                     startPoint: seg.startPoint,
                     endPoint: seg.endPoint,
-                    length: seg.length.toFixed(2) + 'm'
+                    length: seg.length
                   }))
                 });
 
@@ -1619,17 +1658,19 @@ const Page2D = () => {
         case Category.OPENING:
           elementType = 'door';
           break;
-        case Category.WINDOW:
-          elementType = 'window';
-          break;
         case Category.STAIR:
           elementType = 'stair';
           break;
-        case Category.OBJECT:
-          elementType = 'object';
+        case Category.WINDOW:
+          elementType = 'window';
+          break;
+        case Category.PILLAR:
+          elementType = 'pillar';
+          break;
+        case Category.WALL:
+          elementType = 'wall';
           break;
         case Category.EQUIPMENT:
-          elementType = 'equipment';
           break;
         case Category.ELECTRICAL:
           elementType = 'electrical';
@@ -1653,6 +1694,28 @@ const Page2D = () => {
       // Only set selectedRoomId for room, otherwise clear it
       if (payload.category !== Category.ROOM) {
         setSelectedRoomId(null);
+      }
+    };
+
+    
+      
+    // [ADD] Handle entity unselected event
+    const handleEntityUnselected = (payload: { entityId: string | null }) => {
+      // Log previous selected entity payload if exists
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+      setElementCtxMenu((prev) => ({ ...prev, visible: false }));
+
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(null);
+      }
+      if (currentSelectedEntity) {
+        console.log('Entity Unselected (Previous Payload):', currentSelectedEntity);
+        // Reset current tracker
+        currentSelectedEntity = null;
+      } else {
+        console.log('Entity Unselected (No previous payload tracked):', payload);
       }
     };
 
@@ -2028,6 +2091,7 @@ const Page2D = () => {
     eventBus.on('selection-changed', handleSelectionChanged);
     // Listen for unified entity-selected event (with entityData converted to JSON)
     eventBus.on('entity-selected', handleEntitySelected);
+    eventBus.on('entity-deselected', handleEntityUnselected);
     eventBus.on('entity-double-clicked', handleEntityDoubleClick);
     // ✅ Listen for entity container detection (khi vẽ mới hoặc move facility)
     const handleEntityContainerDetected = (payload: {
@@ -2487,6 +2551,7 @@ const Page2D = () => {
       eventBus.off('selection-changed', handleSelectionChanged);
       // Remove listener for unified entity-selected event
       eventBus.off('entity-selected', handleEntitySelected);
+      eventBus.off('entity-deselected', handleEntityUnselected);
       eventBus.off('entity-double-click', handleEntityDoubleClick);
       eventBus.off('entity-container-detected', handleEntityContainerDetected);
       eventBus.off('room-context-menu', handleRoomContextMenu);
@@ -3414,6 +3479,10 @@ const Page2D = () => {
       setSelectedElementId(null);
       setSelectedElementType(null);
       setSelectedRoomId(null);
+
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(null);
+      }
     }
   };
 
@@ -3539,6 +3608,7 @@ const Page2D = () => {
             }}
             onDraftSubModeChange={(mode) => {
               console.log('Draft sub-mode changed:', mode);
+              setIsDraftEditMode(mode === 'edit');
               if (mode === 'edit') {
                 viewerRef.current?.disableDraftDrawing();
                 viewerRef.current?.setDraftSelectionEnabled(true);
@@ -4077,6 +4147,12 @@ const Page2D = () => {
           </div>
         </div>
       </div>
+
+      {/* Draft Edit Popup */}
+      {isDraftEditMode && <DraftEditPopup onClose={() => {
+        setIsDraftEditMode(false);
+        EventBus.getInstance().emit('drawing-mode-reset');
+      }} />}
 
       {/* Merge Error Modal */}
       {mergeErrorModal.visible && (
