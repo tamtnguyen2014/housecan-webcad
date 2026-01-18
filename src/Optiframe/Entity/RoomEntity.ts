@@ -160,6 +160,15 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       const { annotation, ...attributes } = item;
       this.attributes = attributes;
 
+      // Check if annotation has walls data, load them instead of auto-generating
+      const hasWallsInAnnotation = annotation?.walls && Array.isArray(annotation.walls) && annotation.walls.length > 0;
+      
+      if (hasWallsInAnnotation && annotation.walls) {
+        console.log(`[RoomEntity.setEntityByItem] Found ${annotation.walls.length} walls in annotation for room: ${this.identifier}`);
+        // Store walls data to load after transform is set
+        this.attributes._annotationWalls = annotation.walls;
+      }
+
       // Check if item is scan data and apply appropriate transform
       if (this.isScanData) {
         // Đọc transform từ item.annotation trực tiếp
@@ -702,8 +711,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         const nodeRadius = this.wallEntities[0]?.nodeRadius || 5;
         const nodeSize = (nodeRadius * 2) / this.scale;
         const konvaRect = new Konva.Rect({
-          x: point.x - nodeSize / 2,
-          y: point.y - nodeSize / 2,
+          x: point.x,
+          y: point.y,
+          offsetX: nodeSize / 2,
+          offsetY: nodeSize / 2,
           width: nodeSize,
           height: nodeSize,
           fill: '#666666',
@@ -1129,7 +1140,73 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // this.sortWallsByPolygonOrder();
     console.log(`[RoomEntity.addWallsFromJson] Created ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
+
+  /**
+   * Load walls from annotation.walls data (simplified format from room annotation)
+   * This is called when room JSON contains walls data in annotation.walls
+   */
+  public loadWallsFromAnnotation(wallsData: any[]): void {
+    console.log(`[RoomEntity.loadWallsFromAnnotation] Room: ${this.identifier}, Walls count: ${wallsData.length}`);
+    
+    // Clear existing walls
+    this.wallEntities = [];
+    
+    for (let i = 0; i < wallsData.length; i++) {
+      const wallData = wallsData[i];
+      
+      const wallEntity = new WallEntity();
+      wallEntity.identifier = wallData.id || `${this.identifier}_wall_${i}`;
+      wallEntity.wallType = wallData.type === 'internal' ? WallType.INTERNAL : WallType.EXTERNAL;
+      wallEntity.isScanData = wallData.isScanData !== false;
+      wallEntity.length = wallData.length || 0;
+      wallEntity.thickness = wallData.thickness || WALL_THICKNESS;
+      wallEntity.height = wallData.height || 0;
+      wallEntity.color = this.wallColor || WALL_COLOR;
+      wallEntity.scale = wallData.scale || this.scale;
+      wallEntity.isVisible = wallData.isVisible !== false;
+      
+      wallEntity.parentIdentifier = wallData.parentRoomId || this.identifier;
+      wallEntity.parent = this;
+      wallEntity.name = `${this.name}_wall_${i}`;
+      
+      // Set transform
+      if (wallData.transform && Array.isArray(wallData.transform)) {
+        // Apply room rotation and mirror for scan data
+        if (wallEntity.isScanData) {
+          const rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
+          const transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wallData.transform, rotation));
+          const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, -1);
+          transform.premultiply(mirrorMatrix);
+          wallEntity.transform = transform;
+          wallEntity.rotation = rotation;
+        } else {
+          wallEntity.transform = new THREE.Matrix4().fromArray(wallData.transform);
+          wallEntity.rotation = MathUtils.getRotationFromMatrix(wallData.transform);
+        }
+      } else {
+        wallEntity.transform = new THREE.Matrix4();
+        wallEntity.rotation = wallData.rotation || 0;
+      }
+      
+      // Set points from wallData or calculate from transform
+      if (wallData.startPoint && wallData.endPoint && wallData.center) {
+        wallEntity.startPoint = { x: wallData.startPoint.x, y: wallData.startPoint.y };
+        wallEntity.endPoint = { x: wallData.endPoint.x, y: wallData.endPoint.y };
+        wallEntity.center = { x: wallData.center.x, y: wallData.center.y };
+      } else {
+        const { center, startPoint, endPoint } = wallEntity.calculateWallPoint();
+        wallEntity.startPoint = startPoint;
+        wallEntity.endPoint = endPoint;
+        wallEntity.center = center;
+      }
+      
+      this.wallEntities.push(wallEntity);
+    }
+    
+    console.log(`[RoomEntity.loadWallsFromAnnotation] Loaded ${this.wallEntities.length} walls for room: ${this.identifier}`);
+  }
   addFittingsFromJson(items: NewFormatItem[]) {
+    console.log(`[RoomEntity.addFittingsFromJson] Adding ${items.length} fittings to room ${this.identifier}`);
     for (let i = 0; i < items.length; i++) {
       const fitting: NewFormatItem = items[i];
       const matrixArray = fitting.annotation.transform;

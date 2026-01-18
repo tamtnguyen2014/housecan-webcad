@@ -23,6 +23,7 @@ export interface SVGRectData extends IRectDimensions { }
 export interface SVGData {
     viewBox: SVGViewBoxData;
     mainRect: SVGRectData;
+    fixedHeight?: boolean;
 }
 
 export interface ImageNodeDimensions extends IRectDimensions { }
@@ -110,9 +111,13 @@ export function parseSVGText(svgText: string, svgUrl?: string): SVGData | null {
             },
         });
 
+        // Check for fixed_height flag on main_rect or root svg
+        const fixedHeight = mainRect.getAttribute('fixed_height') === 'true' || svgEl.getAttribute('fixed_height') === 'true';
+
         return {
             viewBox: viewBoxData,
             mainRect: mainRectData,
+            fixedHeight
         };
     } catch (parseError) {
         console.error('[SVG] parseSVGText: SVG parse error', parseError);
@@ -226,6 +231,55 @@ export function calculateImageFromRectData(
     const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
 
     // 5. Calculate Image Y
+    //    The image position is relative to the Scaled MainRect position.
+    //    Offset = (mainRect.y - viewBox.y) * sY
+    //    ImageY = ScaledMainRectY - Offset
+    const imageY = scaledMainRectY - (mainRect.y - viewBox.y) * sY;
+
+    return {
+        x: imageX,
+        y: imageY,
+        width: imageWidth,
+        height: imageHeight
+    };
+}
+
+/**
+ * Calculate image position and dimensions based on target rect and SVG data,
+ * but aligning the top edge of the main_rect with the top edge of the target rect.
+ */
+export function calculateImageFromRectDataTopAligned(
+    targetRect: SVGRectData,
+    svgData: SVGData
+): SVGRectData {
+    const { viewBox, mainRect } = svgData;
+
+    // Calculate scale factors (Target / Source)
+    // FORCE ASPECT RATIO: Use Width as the master scale
+    // Calculate scale factors (Target / Source)
+    // FORCE ASPECT RATIO: Use Width as the master scale
+    const sX = targetRect.width / mainRect.width;
+
+    // If fixedHeight is true, sY is independent (matches target height)
+    // Else, sY = sX (Keep aspect ratio)
+    const sY = svgData.fixedHeight ? (targetRect.height / mainRect.height) : sX;
+
+    // Calculate Image Dimensions
+    const imageWidth = viewBox.width * sX;
+    const imageHeight = viewBox.height * sY;
+
+    // Calculate Image Position
+    // Goal: Align the Top of the Scaled MainRect of SVG with the Top of the TargetRect
+
+    // 1. Set the Top Y of the Scaled MainRect directly to the Target Top Y
+    const scaledMainRectY = targetRect.y;
+
+    // 2. Calculate Image X
+    // Formula: rectX = (mainRect.x - viewBox.x) * sX + imageX
+    // => imageX = rectX - (mainRect.x - viewBox.x) * sX
+    const imageX = targetRect.x - (mainRect.x - viewBox.x) * sX;
+
+    // 3. Calculate Image Y
     //    The image position is relative to the Scaled MainRect position.
     //    Offset = (mainRect.y - viewBox.y) * sY
     //    ImageY = ScaledMainRectY - Offset

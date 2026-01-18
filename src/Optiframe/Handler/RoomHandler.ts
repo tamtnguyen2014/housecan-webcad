@@ -214,11 +214,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
         this.setupRoomEventHandlers(entityGroup, entity);
 
+        // Restore node visibility if room is selected and not locked
+        if (this.selectedIds.has(entity.identifier) && !(entity as any).locked) {
+          this._setNodesInteractive(entity, true);
+        }
+
         // Kiểm tra và cập nhật dữ liệu tính toán nếu thiếu
         if (!entity.floorPerimeter || entity.floorPerimeter === 0 || !entity.wallPerimeter || entity.wallPerimeter === 0 || !entity.edgeLengths || entity.edgeLengths.length === 0) {
           console.log(`[RoomHandler.render] Room ${entity.identifier} missing calculated data, updating...`);
           entity.updateCalculatedData();
         }
+
+        this.konvaLayer?.batchDraw();
       }
     }, 0);
   }
@@ -653,6 +660,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       room.group.destroyChildren();
       room.render(this.scale, true);
       this.setupRoomEventHandlers(room.group, room);
+
+      // Restore node visibility if room is selected and not locked
+      if (this.selectedIds.has(room.identifier) && !(room as any).locked) {
+        this._setNodesInteractive(room, true);
+      }
     }
 
     this.konvaLayer?.batchDraw();
@@ -921,8 +933,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
 
-      // Show nodes for new room
-      this._setNodesInteractive(room, true);
+      // Show nodes for new room if not locked
+      if (!(room as any).locked) {
+        this._setNodesInteractive(room, true);
+      }
       this.clearRotationControl(room.identifier);
 
       // Emit event để clear selection của tất cả handlers khác
@@ -1005,8 +1019,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Clear selection của handler này trước
       this.selectedIds.clear();
       this.selectedIds.add(room.identifier);
-      // Show nodes for new room
-      this._setNodesInteractive(room, true);
+      // Show nodes for new room if not locked
+      if (!(room as any).locked) {
+        this._setNodesInteractive(room, true);
+      }
       this.clearRotationControl(room.identifier);
 
       // Emit event để clear selection của tất cả handlers khác
@@ -1190,20 +1206,21 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     console.log('[handleRoomDragEnd] Room dragged:', {
       roomId: room.identifier,
       roomData: roomData,
-      wallsData: wallsData,
-      wallsCount: walls?.length || 0,
       roomTransform: room.transform ? room.transform.toArray() : null,
-      roomRotation: room.rotation,
-      wallEntities: room.wallEntities?.map(w => ({
-        id: w.identifier,
-        hasTransform: !!w.transform,
-        transform: w.transform ? w.transform.toArray() : null
-      })) || []
+
+      // wallsData: wallsData,
+      // wallsCount: walls?.length || 0,
+      // roomRotation: room.rotation,
+      // wallEntities: room.wallEntities?.map(w => ({
+      //   id: w.identifier,
+      //   hasTransform: !!w.transform,
+      //   transform: w.transform ? w.transform.toArray() : null
+      // })) || []
     });
 
     this.eventBus?.emit('room-dragged', {
       roomData: roomData,
-      wallsData: wallsData,
+      // wallsData: wallsData,
     });
   }
 

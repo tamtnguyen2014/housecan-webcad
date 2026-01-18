@@ -16,6 +16,7 @@ import {
   parseSVGText,
   updateRectFromSVGData,
   calculateImageFromRectData,
+  calculateImageFromRectDataTopAligned,
 } from './SVGParsers';
 
 import type {
@@ -699,7 +700,7 @@ export function addFittingGroup(
         let imageH = rectHeight;
 
         if (svgData) {
-          const imageData = calculateImageFromRectData(
+          const imageData = calculateImageFromRectDataTopAligned(
             { x: rectX, y: rectY, width: rectWidth, height: rectHeight },
             svgData
           );
@@ -718,6 +719,7 @@ export function addFittingGroup(
           offsetX: imageW / 2,
           offsetY: imageH / 2,
           name: 'fitting-image',
+          fixedHeight: svgData?.fixedHeight, // Pass fixedHeight flag to image node for Handler use
         });
 
         group.add(imageNode);

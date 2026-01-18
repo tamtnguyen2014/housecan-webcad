@@ -1,0 +1,11 @@
+<svg width="513" height="339" viewBox="0 0 513 339" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="1.50195" y="235.694" width="510" height="32" stroke="transparent" stroke-opacity="0.01" stroke-width="3" id="main_rect" />
+<path d="M364.502 235.5V36.5" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M357.502 235.5V36.5C261.312 36.5 147.502 117.909 147.502 235.5" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M1.50195 235.694L147.502 235.5" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M357.502 235.5L511.502 235.696" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M357.502 36.5H364.502" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M256.502 16.5V322.5" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M256.002 1.5C258.487 1.5 260.502 3.73821 260.502 6.49933C260.502 9.26045 258.487 11.5 256.002 11.5C253.517 11.5 251.502 9.26045 251.502 6.49933C251.502 3.73821 253.517 1.5 256.002 1.5Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
+<path d="M256.002 328.5C258.487 328.5 260.502 330.514 260.502 332.999C260.502 335.484 258.487 337.5 256.002 337.5C253.517 337.5 251.502 335.484 251.502 332.999C251.502 330.514 253.517 328.5 256.002 328.5Z" stroke="black" stroke-width="3" stroke-linecap="square"/>
+</svg>

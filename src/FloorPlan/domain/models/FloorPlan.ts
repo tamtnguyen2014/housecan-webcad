@@ -172,27 +172,65 @@ export class FloorPlan {
           roomEntity.attributes.mergeCase = 'case2';
         }
 
-        // CHECK FOR EXISTING WALLS IN JSON
+        // CHECK FOR WALLS IN ANNOTATION (new format - walls stored directly in room annotation)
+        const hasWallsInAnnotation =
+          roomEntity.attributes?._annotationWalls &&
+          Array.isArray(roomEntity.attributes._annotationWalls) &&
+          roomEntity.attributes._annotationWalls.length > 0;
+
+        // CHECK FOR EXISTING WALLS IN JSON (old format - walls as separate items)
         const roomGroupId = roomEntity.metaData.project_room_id;
+        console.log(`[FloorPlan.fromJson] Room ${roomEntity.identifier} groupId: ${roomGroupId}`);
 
         let hasWallsInJson = false;
         let relatedItems: NewFormatItem[] = [];
 
         if (roomGroupId && roomItems[roomGroupId]) {
           relatedItems = roomItems[roomGroupId];
+          console.log(`[FloorPlan.fromJson] Found ${relatedItems.length} related items for room ${roomEntity.identifier}`);
+          relatedItems.forEach(item => {
+            console.log(`  - ${item.annotation?.item_type} (id: ${item.id})`);
+          });
           hasWallsInJson = relatedItems.some(
             (i) => i.annotation?.item_type === Category.WALL
           );
+        } else {
+          console.log(`[FloorPlan.fromJson] No related items found for room ${roomEntity.identifier} (groupId: ${roomGroupId})`);
+          console.log(`  Available groupIds:`, Object.keys(roomItems));
         }
 
-        // 1. Add items from JSON (Furniture, Walls if any)
-        if (relatedItems.length > 0) {
+        // Load walls based on availability
+        if (hasWallsInAnnotation) {
+          // Priority 1: Load walls from annotation.walls (new format)
+          console.log(
+            '[FloorPlan.fromJson] Loading walls from annotation.walls for room:',
+            roomEntity.identifier
+          );
+          roomEntity.loadWallsFromAnnotation(
+            roomEntity.attributes._annotationWalls
+          );
+          // Clean up temporary attribute
+          delete roomEntity.attributes._annotationWalls;
+          
+          // Still need to process non-wall items (fittings, windows, etc.)
+          if (relatedItems.length > 0) {
+            const nonWallItems = relatedItems.filter(
+              (i) => i.annotation?.item_type !== Category.WALL
+            );
+            if (nonWallItems.length > 0) {
+              console.log(
+                `[FloorPlan.fromJson] Processing ${nonWallItems.length} non-wall items for room:`,
+                roomEntity.identifier
+              );
+              roomEntity.addItems(nonWallItems);
+            }
+          }
+        } else if (relatedItems.length > 0) {
+          // Priority 2: Add items from JSON (old format - Furniture, Walls as separate items)
           roomEntity.addItems(relatedItems);
-        }
-
-        // 2. For user-drawn rooms (isScanData = false), recreate walls from polygon
-        // ONLY IF NO WALLS IN JSON
-        if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
+        } else if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
+          // Priority 3: For user-drawn rooms (isScanData = false), recreate walls from polygon
+          // ONLY IF NO WALLS IN JSON OR ANNOTATION
           if (!hasWallsInJson) {
             roomEntity.addExternalWalls();
             console.log(
@@ -220,7 +258,9 @@ export class FloorPlan {
         roomHandler.addEntity(roomEntity);
 
         // Add furniture/other entities
+        // console.log(`[FloorPlan.fromJson] Adding ${roomEntity.entities.getLength()} entities from room ${roomEntity.identifier}`);
         roomEntity.entities.forEach((entity) => {
+          console.log(`[FloorPlan.fromJson] Adding entity to plan: ${entity.identifier} (${entity.category})`);
           plan.entities.add(entity);
         });
 
