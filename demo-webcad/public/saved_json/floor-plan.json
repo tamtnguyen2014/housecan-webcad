@@ -2,7 +2,7 @@
   {
     "id": 2574,
     "created_at": "2025-12-18T13:46:53.877368+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.859Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -27,8 +27,8 @@
           0
         ],
         [
-          -7.798188151585201,
-          1.1853209981367177,
+          -3.097285,
+          3.1872954,
           0
         ],
         [
@@ -85,168 +85,438 @@
         1,
         0,
         0,
-        -7.440407466020005,
+        -1.8921932000000001,
         -1.5198541,
-        -1.2055357363154378,
+        -4.547306500000001,
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "parentIdentifier": null,
       "story": 0,
       "isScanData": true,
-      "areaSquareMeters": 74.01093500464283,
-      "perimeter": 36.31784300139318,
+      "areaSquareMeters": 58.17789079575781,
+      "perimeter": 31.305228748826064,
       "walls": [
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_0",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_0",
+          "type": "external",
           "startPoint": {
-            "x": -11.860881368004335,
-            "y": -0.16444652564170772
+            "x": -9.670405177528146,
+            "y": 5.930791569596389
           },
           "endPoint": {
-            "x": -3.451678369798163,
-            "y": -0.16462021885351427
+            "x": -1.261202179321974,
+            "y": 5.9306178763845825
+          },
+          "center": {
+            "x": -5.46580367842506,
+            "y": 5.930704722990486
           },
           "length": 8.409203,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            1.0000000241604758,
+            0,
+            0.000020730933578794186,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.000020655136069247515,
+            0,
+            1.0000001171913175,
+            0,
+            -5.46580367842506,
+            -0.15124679,
+            -5.930704722990486,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_1",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_1",
+          "type": "external",
           "startPoint": {
-            "x": -11.363114030021649,
-            "y": -7.226612067168869
+            "x": -9.172637839545459,
+            "y": -1.1313739719307714
           },
           "endPoint": {
-            "x": -11.860880835716777,
-            "y": -0.1644459291225817
+            "x": -9.670404645240588,
+            "y": 5.930792166115516
+          },
+          "center": {
+            "x": -9.421521242393023,
+            "y": 2.3997090970923725
           },
           "length": 7.0796866,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.07030915568083468,
+            0,
+            -0.9975251217757846,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.9975251998735011,
+            0,
+            -0.07030915481673855,
+            0,
+            -9.421521242393023,
+            -0.15124679,
+            -2.3997090970923725,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_2",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_2",
+          "type": "external",
           "startPoint": {
-            "x": -7.759685335055805,
-            "y": -7.226611328676534
+            "x": -5.569209144579615,
+            "y": -1.1313732334384377
           },
           "endPoint": {
-            "x": -11.363113935055788,
-            "y": -7.2266116680289505
+            "x": -9.172637744579598,
+            "y": -1.1313735727908536
+          },
+          "center": {
+            "x": -7.370923444579606,
+            "y": -1.1313734031146456
           },
           "length": 3.6034286,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9999999542520683,
+            0,
+            3.1010280343579666e-8,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -9.417487167873162e-8,
+            0,
+            -1.00000003177777,
+            0,
+            -7.370923444579606,
+            -0.15124679,
+            1.1313734031146456,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_3",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_3",
+          "type": "external",
           "startPoint": {
-            "x": -7.31221159135126,
-            "y": -6.959107325045946
+            "x": -5.12173540087507,
+            "y": -0.8638692298078496
           },
           "endPoint": {
-            "x": -7.759685651351252,
-            "y": -6.95910740881565
+            "x": -5.569209460875062,
+            "y": -0.8638693135775541
+          },
+          "center": {
+            "x": -5.345472430875066,
+            "y": -0.8638692716927019
           },
           "length": 0.44747406,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9999999559802604,
+            0,
+            1.872057136531602e-7,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -1.872057136531602e-7,
+            0,
+            -0.9999999559802604,
+            0,
+            -5.345472430875066,
+            -0.15124679,
+            0.8638692716927019,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_4",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_4",
+          "type": "external",
           "startPoint": {
-            "x": -7.312211279756816,
-            "y": -7.344261375221327
+            "x": -5.121735089280627,
+            "y": -1.2490232799832302
           },
           "endPoint": {
-            "x": -7.312211291700555,
-            "y": -6.959107245221327
+            "x": -5.121735101224365,
+            "y": -0.8638691499832304
+          },
+          "center": {
+            "x": -5.121735095252496,
+            "y": -1.0564462149832303
           },
           "length": 0.38515413,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -6.259257601115564e-8,
+            0,
+            -0.999999993014919,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.9999999542520683,
+            0,
+            -3.1010280343579666e-8,
+            0,
+            -5.121735095252496,
+            -0.15124679,
+            1.0564462149832303,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_5",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_5",
+          "type": "external",
           "startPoint": {
-            "x": -7.759685366383708,
-            "y": -6.9591073255658715
+            "x": -5.5692091759075195,
+            "y": -0.8638692303277761
           },
           "endPoint": {
-            "x": -7.759685387122175,
-            "y": -7.226611745565871
+            "x": -5.5692091966459865,
+            "y": -1.1313736503277754
+          },
+          "center": {
+            "x": -5.569209186276753,
+            "y": -0.9976214403277757
           },
           "length": 0.26750442,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -7.752570191366104e-8,
+            0,
+            1.0000000426824962,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -1.0000000426824962,
+            0,
+            -7.752570191366104e-8,
+            0,
+            -5.569209186276753,
+            -0.15124679,
+            0.9976214403277757,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_6",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_6",
+          "type": "external",
           "startPoint": {
-            "x": 1.268488256958952,
-            "y": -4.9504239947811275
+            "x": -1.1894482509775577,
+            "y": -0.9004239947811242
           },
           "endPoint": {
-            "x": -3.593862071452421,
-            "y": -6.995662843232347
+            "x": -1.4033858809762318,
+            "y": -0.9004247479942505
           },
-          "length": 5.2749836647535,
+          "center": {
+            "x": -1.2964170659768948,
+            "y": -0.9004243713876874
+          },
+          "length": 0.21393763,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9999999164747835,
+            0,
+            0.000003560340652686289,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.000003520713705906786,
+            0,
+            -1.0000000261547957,
+            0,
+            -1.2964170659768948,
+            -0.15124679,
+            0.9004243713876874,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_7",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_7",
+          "type": "external",
           "startPoint": {
-            "x": -3.5938621225240146,
-            "y": -6.995662941163346
+            "x": -1.4033859320478246,
+            "y": -0.9004248459252486
           },
           "endPoint": {
-            "x": -3.5938622586473503,
-            "y": -7.344260411163319
+            "x": -1.4033860681711603,
+            "y": -1.249022315925222
+          },
+          "center": {
+            "x": -1.4033860001094924,
+            "y": -1.0747235809252353
           },
           "length": 0.34859747,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -3.9048858324619573e-7,
+            0,
+            0.9999999751974249,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.9999999751974249,
+            0,
+            -3.9048858324619573e-7,
+            0,
+            -1.4033860001094924,
+            -0.15124679,
+            1.0747235809252353,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_8",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_8",
+          "type": "external",
           "startPoint": {
-            "x": -3.5938623890185055,
-            "y": -7.34426034385885
+            "x": -1.4033861985423148,
+            "y": -1.2490222486207532
           },
           "endPoint": {
-            "x": -7.312211589018338,
-            "y": -7.344261460590491
+            "x": -5.121735398542148,
+            "y": -1.2490233653523937
+          },
+          "center": {
+            "x": -3.262560798542231,
+            "y": -1.2490228069865734
           },
           "length": 3.7183492,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -1.0000000082401255,
+            0,
+            2.813805855539364e-7,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -3.00329962954482e-7,
+            0,
+            -1.000000031497836,
+            0,
+            -3.262560798542231,
+            -0.15124679,
+            1.2490228069865734,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         },
         {
-          "id": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_9",
-          "wallType": "external",
+          "id": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_9",
+          "type": "external",
           "startPoint": {
-            "x": -3.4516787211227458,
-            "y": -0.16462050170773024
+            "x": -1.2612025306465553,
+            "y": 5.930617593530366
           },
           "endPoint": {
-            "x": 1.2684882569589515,
-            "y": -4.950423994781129
+            "x": -1.189448604035953,
+            "y": -0.9004240617487325
           },
-          "length": 6.721896412121095,
+          "center": {
+            "x": -1.2253255673412542,
+            "y": 2.5150967658908168
+          },
+          "length": 6.8314185,
           "thickness": 12,
-          "parentRoomId": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee"
+          "height": 0.016938021,
+          "rotation": -140.82834033224324,
+          "transform": [
+            0.010503580353355135,
+            0,
+            0.9999448447683554,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.999944767242654,
+            0,
+            0.0105035171887638,
+            0,
+            -1.2253255673412542,
+            -0.15124679,
+            -2.5150967658908168,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d"
         }
       ]
     }
@@ -254,7 +524,7 @@
   {
     "id": 2579,
     "created_at": "2025-12-18T13:46:53.879987+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.859Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -286,26 +556,40 @@
         0,
         0.77524406,
         0,
-        -6.039511516020004,
+        -0.4912972499999997,
         -0.15124679,
-        -4.708502236315435,
+        -8.050273,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_0",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_0",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         8.409203,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -9.670405177528146,
+        "y": 5.930791569596389
+      },
+      "endPoint": {
+        "x": -1.261202179321974,
+        "y": 5.9306178763845825
+      },
+      "center": {
+        "x": -5.46580367842506,
+        "y": 5.930704722990486
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2580,
     "created_at": "2025-12-18T13:46:53.880918+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.860Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -337,26 +621,40 @@
         0,
         0.57557505,
         0,
-        -11.336548266020007,
+        -5.788333999999999,
         -0.15124679,
-        -4.469685936315432,
+        -7.8114567,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_1",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_1",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         7.0796866,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -9.172637839545459,
+        "y": -1.1313739719307714
+      },
+      "endPoint": {
+        "x": -9.670404645240588,
+        "y": 5.930792166115516
+      },
+      "center": {
+        "x": -9.421521242393023,
+        "y": 2.3997090970923725
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2581,
     "created_at": "2025-12-18T13:46:53.881232+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.860Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -388,26 +686,40 @@
         0,
         -0.7752571,
         0,
-        -11.977201766020006,
+        -6.4289875,
         -0.15124679,
-        -0.43693773631543564,
+        -3.7787085000000005,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_2",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_2",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         3.6034286,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -5.569209144579615,
+        "y": -1.1313732334384377
+      },
+      "endPoint": {
+        "x": -9.172637744579598,
+        "y": -1.1313735727908536
+      },
+      "center": {
+        "x": -7.370923444579606,
+        "y": -1.1313734031146456
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2582,
     "created_at": "2025-12-18T13:46:53.881548+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.860Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -427,38 +739,52 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.7752571000000004,
+        -0.7752571000000001,
         0,
-        -0.6316457400000003,
+        -0.6316457400000001,
         0,
         0,
         1,
         0,
         0,
-        0.6316457400000003,
+        0.6316457400000001,
         0,
-        -0.7752571000000004,
+        -0.7752571000000001,
         0,
-        -10.237988766020006,
+        -4.689774500000001,
         -0.15124679,
-        0.6350456636845649,
+        -2.7067251000000003,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_3",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_3",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         0.44747406,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -5.12173540087507,
+        "y": -0.8638692298078496
+      },
+      "endPoint": {
+        "x": -5.569209460875062,
+        "y": -0.8638693135775541
+      },
+      "center": {
+        "x": -5.345472430875066,
+        "y": -0.8638692716927019
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2583,
     "created_at": "2025-12-18T13:46:53.881828+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.861Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -490,26 +816,40 @@
         0,
         0.6316458600000001,
         0,
-        -10.186175266020005,
+        -4.637961,
         -0.15124679,
-        0.9256650636845647,
+        -2.4161057,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_4",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_4",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         0.38515413,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -5.121735089280627,
+        "y": -1.2490232799832302
+      },
+      "endPoint": {
+        "x": -5.121735101224365,
+        "y": -0.8638691499832304
+      },
+      "center": {
+        "x": -5.121735095252496,
+        "y": -1.0564462149832303
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2584,
     "created_at": "2025-12-18T13:46:53.882105+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.861Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -541,26 +881,40 @@
         0,
         -0.6316460000000002,
         0,
-        -10.495926266020003,
+        -4.947711999999999,
         -0.15124679,
-        0.5974155636845646,
+        -2.7443552,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_5",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_5",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         0.26750442,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -5.5692091759075195,
+        "y": -0.8638692303277761
+      },
+      "endPoint": {
+        "x": -5.5692091966459865,
+        "y": -1.1313736503277754
+      },
+      "center": {
+        "x": -5.569209186276753,
+        "y": -0.9976214403277757
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2585,
     "created_at": "2025-12-18T13:46:53.882410+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.861Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -580,38 +934,52 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.9595172775958779,
+        -0.7752592,
         0,
-        -0.28164977187101525,
+        -0.6316431,
         0,
         0,
         1,
         0,
         0,
-        0.28164977187101525,
+        0.6316432,
         0,
-        -0.9595172775958779,
+        -0.77525926,
         0,
-        -4.674229645526985,
-        0,
-        3.8962373837459325,
-        1
+        -1.5738057999999997,
+        -0.15124679,
+        -0.12081622999999986,
+        0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_6",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_6",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
-        5.2749836647535,
+        0.21393763,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.1894482509775577,
+        "y": -0.9004239947811242
+      },
+      "endPoint": {
+        "x": -1.4033858809762318,
+        "y": -0.9004247479942505
+      },
+      "center": {
+        "x": -1.2964170659768948,
+        "y": -0.9004243713876874
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2586,
     "created_at": "2025-12-18T13:46:53.882690+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.861Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -631,7 +999,7 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        -0.6316462000000003,
+        -0.6316462000000002,
         0,
         0.7752567500000002,
         0,
@@ -641,28 +1009,42 @@
         0,
         -0.7752567500000002,
         0,
-        -0.6316462000000003,
+        -0.6316462000000002,
         0,
-        -7.315043866020005,
+        -1.7668296,
         -0.15124679,
-        3.2885147286845653,
+        -0.05325603500000009,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_7",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_7",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         0.34859747,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.4033859320478246,
+        "y": -0.9004248459252486
+      },
+      "endPoint": {
+        "x": -1.4033860681711603,
+        "y": -1.249022315925222
+      },
+      "center": {
+        "x": -1.4033860001094924,
+        "y": -1.0747235809252353
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2587,
     "created_at": "2025-12-18T13:46:53.882967+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.862Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -694,26 +1076,40 @@
         0,
         -0.77525723,
         0,
-        -8.866477566020006,
+        -3.3182633,
         -0.15124679,
-        2.2493012636845653,
+        -1.0924695,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_8",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_8",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
         3.7183492,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.4033861985423148,
+        "y": -1.2490222486207532
+      },
+      "endPoint": {
+        "x": -5.121735398542148,
+        "y": -1.2490233653523937
+      },
+      "center": {
+        "x": -3.262560798542231,
+        "y": -1.2490228069865734
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2588,
     "created_at": "2025-12-18T13:46:53.883244+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.862Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -733,38 +1129,52 @@
       "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        0.09467705396480092,
+        -0.6234680999999999,
         0,
-        0.9955080388688715,
+        0.7818488,
         0,
         0,
         1,
         0,
         0,
-        -0.9955080388688715,
+        -0.7818487000000001,
         0,
-        0.09467705396480092,
+        -0.6234681,
         0,
-        -2.4617153375215794,
-        0,
-        1.2932353992913241,
-        1
+        0.63870835,
+        -0.15124679,
+        -2.7238183,
+        0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_wall_9",
-      "parentIdentifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_wall_9",
+      "parentIdentifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d",
       "dimensions": [
-        6.721896412121095,
+        6.8314185,
         12,
         0.016938021
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.2612025306465553,
+        "y": 5.930617593530366
+      },
+      "endPoint": {
+        "x": -1.189448604035953,
+        "y": -0.9004240617487325
+      },
+      "center": {
+        "x": -1.2253255673412542,
+        "y": 2.5150967658908168
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2576,
     "created_at": "2025-12-18T13:46:53.878670+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.862Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -784,23 +1194,27 @@
       "item_type": "fitting",
       "attributes": {
         "id": 2576,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.878670+09:00",
-        "updated_at": "2026-01-14T04:37:22.423Z",
+        "updated_at": "2025-12-18T13:46:53.878705+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "229",
+        "project_room_id": 229,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10139,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
@@ -821,7 +1235,7 @@
         -0.8561871,
         0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_fitting_0",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         0.99819666,
@@ -835,7 +1249,7 @@
   {
     "id": 2577,
     "created_at": "2025-12-18T13:46:53.879055+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.862Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -855,58 +1269,62 @@
       "item_type": "window",
       "attributes": {
         "id": 2577,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.879055+09:00",
-        "updated_at": "2026-01-14T04:37:22.423Z",
+        "updated_at": "2025-12-18T13:46:53.879084+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "229",
+        "project_room_id": 229,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10139,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
-        -0.9999999477806923,
+        0.7752437600000001,
         0,
-        0.00002083171368939032,
+        0.6316621,
         0,
         0,
         1.0000001,
         0,
         0,
-        -0.000020831716991086952,
+        -0.63166213,
         0,
-        -1.0000001062744444,
+        0.77524394,
         0,
-        -7.516255401967059,
+        -2.080897,
         -0.046239495,
-        5.9307479978638495,
-        1
+        -9.345466000000002,
+        0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_window_0",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_window_0",
       "parentIdentifier": null,
       "dimensions": [
-        6.317968128023954,
+        2.3516934,
         0.1,
         0
       ],
       "story": 0,
-      "isScanData": false
+      "isScanData": true
     }
   },
   {
     "id": 2578,
     "created_at": "2025-12-18T13:46:53.879563+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.863Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -926,44 +1344,48 @@
       "item_type": "window",
       "attributes": {
         "id": 2578,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.879563+09:00",
-        "updated_at": "2026-01-14T04:37:22.423Z",
+        "updated_at": "2025-12-18T13:46:53.879596+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "229",
+        "project_room_id": 229,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10139,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
-        -1.0000000075126052,
+        0.775244,
         0,
-        0.00002055234293795106,
+        0.6316619,
         0,
         0,
         1,
         0,
         0,
-        -0.00002055234453125914,
+        -0.6316619,
         0,
-        -1.000000085037007,
+        0.7752441,
         0,
-        -5.765280424625492,
-        0,
-        9.29573943188403,
-        1
+        1.1715757999999998,
+        -0.0556736,
+        -6.6953783,
+        0.99999994
       ],
-      "identifier": "d6b4fab5-1a4e-47d3-8d91-1b29576fe0ee_window_1",
+      "identifier": "2d3c95cf-1e6c-4ace-b9f4-01921b65342d_window_1",
       "parentIdentifier": null,
       "dimensions": [
         2.3140655,
@@ -971,13 +1393,13 @@
         0
       ],
       "story": 0,
-      "isScanData": false
+      "isScanData": true
     }
   },
   {
     "id": 2589,
     "created_at": "2025-12-18T13:46:53.883584+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.863Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1038,9 +1460,9 @@
         ]
       ],
       "transform": [
-        -0.7881827,
+        -0.7881827000000001,
         0,
-        -0.6154413000000002,
+        -0.6154413000000001,
         0,
         -0.61544144,
         0,
@@ -1050,138 +1472,354 @@
         1,
         0,
         0,
-        9.999822035704394,
+        2.1343563,
         -1.531846,
-        1.2149928619422345,
+        -1.3442387999999998,
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "parentIdentifier": null,
       "story": 0,
       "isScanData": true,
       "areaSquareMeters": 51.84314578238355,
-      "perimeter": 29.501593086838994,
+      "perimeter": 29.501593086838987,
       "walls": [
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_0",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_0",
+          "type": "external",
           "startPoint": {
-            "x": 6.451755201021716,
-            "y": 9.041143482194967
+            "x": -1.2625305132639975,
+            "y": 6.057016498067987
           },
           "endPoint": {
-            "x": 13.778128561075711,
-            "y": 9.19302968116284
+            "x": 6.0638428467899965,
+            "y": 6.208902697035858
+          },
+          "center": {
+            "x": 2.4006561667629995,
+            "y": 6.132959597551922
           },
           "length": 7.3279476,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            0.9997851296617102,
+            0,
+            -0.020726998449956124,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.020726977200371643,
+            0,
+            0.9997851985707457,
+            0,
+            2.4006561667629995,
+            -0.15124679,
+            -6.132959597551922,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_1",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_1",
+          "type": "external",
           "startPoint": {
-            "x": 10.12667737526751,
-            "y": 2.157928639470121
+            "x": 2.412391660981795,
+            "y": -0.8261983446568617
           },
           "endPoint": {
-            "x": 6.524837506424783,
-            "y": 2.083702881433131
+            "x": -1.1894482078609316,
+            "y": -0.9004241026938518
+          },
+          "center": {
+            "x": 0.6114717265604318,
+            "y": -0.8633112236753567
           },
           "length": 3.6026046,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9997876462980557,
+            0,
+            0.02060333574845924,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.020603360150199757,
+            0,
+            -0.999787755406053,
+            0,
+            0.6114717265604318,
+            -0.15124679,
+            0.8633112236753567,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_2",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_2",
+          "type": "external",
           "startPoint": {
-            "x": 10.581289239028605,
-            "y": 2.3538528208748017
+            "x": 2.8670035247428878,
+            "y": -0.6302741632521816
           },
           "endPoint": {
-            "x": 10.122806615413063,
-            "y": 2.3443472973262995
+            "x": 2.4085209011273454,
+            "y": -0.6397796868006838
+          },
+          "center": {
+            "x": 2.6377622129351166,
+            "y": -0.6350269250264327
           },
           "length": 0.45858115,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9997850952436336,
+            0,
+            0.020728053919233713,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.02072811708382505,
+            0,
+            -0.9997851727693352,
+            0,
+            2.6377622129351166,
+            -0.15124679,
+            0.6350269250264327,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_3",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_3",
+          "type": "external",
           "startPoint": {
-            "x": 10.122807130948129,
-            "y": 2.344347160891933
+            "x": 2.408521416662414,
+            "y": -0.6397798232350506
           },
           "endPoint": {
-            "x": 10.126677461896904,
-            "y": 2.1579285835185673
+            "x": 2.412391747611188,
+            "y": -0.8261984006084161
+          },
+          "center": {
+            "x": 2.410456582136801,
+            "y": -0.7329891119217333
           },
           "length": 0.18645875,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            0.020757067823332975,
+            0,
+            0.9997846095802536,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.9997845708174029,
+            0,
+            0.020757036241037308,
+            0,
+            2.410456582136801,
+            -0.15124679,
+            0.7329891119217333,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_4",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_4",
+          "type": "external",
           "startPoint": {
-            "x": 10.589975429270783,
-            "y": 1.9348391463021735
+            "x": 2.875689714985069,
+            "y": -1.0492878378248098
           },
           "endPoint": {
-            "x": 10.581289315788538,
-            "y": 2.3538528048171625
+            "x": 2.867003601502822,
+            "y": -0.6302741793098207
+          },
+          "center": {
+            "x": 2.8713466582439455,
+            "y": -0.8397810085673152
           },
           "length": 0.41910368,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.020725530670496095,
+            0,
+            -0.9997851646396549,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.9997852278042463,
+            0,
+            -0.02072545314479446,
+            0,
+            2.8713466582439455,
+            -0.15124679,
+            0.8397810085673152,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_5",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_5",
+          "type": "external",
           "startPoint": {
-            "x": 13.927168920048297,
-            "y": 2.0040238238432773
+            "x": 6.212883205762582,
+            "y": -0.9801031602837059
           },
           "endPoint": {
-            "x": 10.589975594414772,
-            "y": 1.9348389571799638
+            "x": 2.875689880129057,
+            "y": -1.0492880269470195
+          },
+          "center": {
+            "x": 4.5442865429458195,
+            "y": -1.0146955936153628
           },
           "length": 3.3379104,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.9997850831462893,
+            0,
+            0.020726960551201323,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.020726998449956124,
+            0,
+            -0.9997851296617102,
+            0,
+            4.5442865429458195,
+            -0.15124679,
+            1.0146955936153628,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_6",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_6",
+          "type": "external",
           "startPoint": {
-            "x": 6.524837490457172,
-            "y": 2.0837029794102615
+            "x": -1.189448223828542,
+            "y": -0.9004240047167209
           },
           "endPoint": {
-            "x": 6.451754884371268,
-            "y": 9.041143151460876
+            "x": -1.2625308299144455,
+            "y": 6.057016167333893
+          },
+          "center": {
+            "x": -1.2259895268714938,
+            "y": 2.5782960813085865
           },
           "length": 6.957824,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0.016938021,
+          "rotation": -140.82834033224324,
+          "transform": [
+            -0.010503658451071707,
+            0,
+            -0.9999448456324516,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.9999448456324516,
+            0,
+            -0.010503658451071707,
+            0,
+            -1.2259895268714938,
+            -0.15124679,
+            -2.5782960813085865,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         },
         {
-          "id": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_7",
-          "wallType": "external",
+          "id": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_7",
+          "type": "external",
           "startPoint": {
-            "x": 13.778127621083405,
-            "y": 9.193029207671291
+            "x": 6.063841906797691,
+            "y": 6.208902223544308
           },
           "endPoint": {
-            "x": 13.927167968736699,
-            "y": 2.0040236720216296
+            "x": 6.212882254450983,
+            "y": -0.9801033121053537
+          },
+          "center": {
+            "x": 6.138362080624337,
+            "y": 2.614399455719477
           },
           "length": 7.1905503,
           "thickness": 12,
-          "parentRoomId": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae"
+          "height": 0,
+          "rotation": -140.82834033224324,
+          "transform": [
+            0.020727321173533764,
+            0,
+            0.9997852407899805,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.9997851555117088,
+            0,
+            0.02072725169248335,
+            0,
+            6.138362080624337,
+            -0.15124679,
+            -2.614399455719477,
+            0.99999994
+          ],
+          "scale": 100,
+          "isScanData": true,
+          "isVisible": true,
+          "parentRoomId": "a52943a2-da91-4c8f-a450-20b6afcb8877"
         }
       ]
     }
@@ -1189,7 +1827,7 @@
   {
     "id": 2595,
     "created_at": "2025-12-18T13:46:53.885822+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.863Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1221,26 +1859,40 @@
         0,
         0.7881826000000001,
         0,
-        13.600450135704392,
+        5.7349844,
         -0.15124679,
-        -0.6790236380577639,
+        -3.2382553000000005,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_0",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_0",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         7.3279476,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.2625305132639975,
+        "y": 6.057016498067987
+      },
+      "endPoint": {
+        "x": 6.0638428467899965,
+        "y": 6.208902697035858
+      },
+      "center": {
+        "x": 2.4006561667629995,
+        "y": 6.132959597551922
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2596,
     "created_at": "2025-12-18T13:46:53.886186+09:00",
-    "updated_at": "2026-01-14T04:37:51.454Z",
+    "updated_at": "2026-01-18T15:34:32.864Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1272,26 +1924,40 @@
         0,
         -0.7881065,
         0,
-        7.794206475704393,
+        -0.07125926000000005,
         -0.15124679,
-        3.6147533619422356,
+        1.0555217,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_1",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_1",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         3.6026046,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 2.412391660981795,
+        "y": -0.8261983446568617
+      },
+      "endPoint": {
+        "x": -1.1894482078609316,
+        "y": -0.9004241026938518
+      },
+      "center": {
+        "x": 0.6114717265604318,
+        "y": -0.8633112236753567
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2597,
     "created_at": "2025-12-18T13:46:53.886815+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.864Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1321,28 +1987,42 @@
         0,
         0.6154406000000001,
         0,
-        -0.7881833000000003,
+        -0.7881833000000001,
         0,
-        9.509297235704395,
+        1.6438315,
         -0.15124679,
-        4.717672461942238,
+        2.1584408,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_2",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_2",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         0.45858115,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 2.8670035247428878,
+        "y": -0.6302741632521816
+      },
+      "endPoint": {
+        "x": 2.4085209011273454,
+        "y": -0.6397796868006838
+      },
+      "center": {
+        "x": 2.6377622129351166,
+        "y": -0.6350269250264327
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2598,
     "created_at": "2025-12-18T13:46:53.887190+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.864Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1364,7 +2044,7 @@
       "transform": [
         -0.6154178000000001,
         0,
-        0.7882011500000001,
+        0.78820115,
         0,
         0,
         1,
@@ -1374,26 +2054,40 @@
         0,
         -0.6154178000000001,
         0,
-        9.271199535704394,
+        1.4057338000000001,
         -0.15124679,
-        4.650041661942235,
+        2.0908100000000003,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_3",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_3",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         0.18645875,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 2.408521416662414,
+        "y": -0.6397798232350506
+      },
+      "endPoint": {
+        "x": 2.412391747611188,
+        "y": -0.8261984006084161
+      },
+      "center": {
+        "x": 2.410456582136801,
+        "y": -0.7329891119217333
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2599,
     "created_at": "2025-12-18T13:46:53.887549+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.865Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1425,26 +2119,40 @@
         0,
         0.6154427,
         0,
-        9.561053135704393,
+        1.6955874000000004,
         -0.15124679,
-        5.023952161942235,
+        2.4647205000000003,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_4",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_4",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         0.41910368,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 2.875689714985069,
+        "y": -1.0492878378248098
+      },
+      "endPoint": {
+        "x": 2.867003601502822,
+        "y": -0.6302741793098207
+      },
+      "center": {
+        "x": 2.8713466582439455,
+        "y": -0.8397810085673152
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2600,
     "created_at": "2025-12-18T13:46:53.887907+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.865Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1476,26 +2184,40 @@
         0,
         -0.78818256,
         0,
-        10.747527435704393,
+        2.8820617000000004,
         -0.15124679,
-        6.216261561942235,
+        3.6570299,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_5",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_5",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         3.3379104,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 6.212883205762582,
+        "y": -0.9801031602837059
+      },
+      "endPoint": {
+        "x": 2.875689880129057,
+        "y": -1.0492880269470195
+      },
+      "center": {
+        "x": 4.5442865429458195,
+        "y": -1.0146955936153628
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2601,
     "created_at": "2025-12-18T13:46:53.888301+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.865Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1527,26 +2249,40 @@
         0,
         0.62346804,
         0,
-        8.543578935704392,
+        0.6781132000000002,
         -0.15124679,
-        -0.2140017380577648,
+        -2.7732334000000005,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_6",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_6",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         6.957824,
         12,
         0.016938021
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": -1.189448223828542,
+        "y": -0.9004240047167209
+      },
+      "endPoint": {
+        "x": -1.2625308299144455,
+        "y": 6.057016167333893
+      },
+      "center": {
+        "x": -1.2259895268714938,
+        "y": 2.5782960813085865
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2602,
     "created_at": "2025-12-18T13:46:53.888668+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.865Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1578,26 +2314,40 @@
         0,
         -0.61544126,
         0,
-        14.275648735704394,
+        6.410183,
         -0.15124679,
-        4.409671461942235,
+        1.8504398000000002,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_wall_7",
-      "parentIdentifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_wall_7",
+      "parentIdentifier": "a52943a2-da91-4c8f-a450-20b6afcb8877",
       "dimensions": [
         7.1905503,
         12,
         0
       ],
       "isScanData": true,
-      "isVisible": true
+      "isVisible": true,
+      "startPoint": {
+        "x": 6.063841906797691,
+        "y": 6.208902223544308
+      },
+      "endPoint": {
+        "x": 6.212882254450983,
+        "y": -0.9801033121053537
+      },
+      "center": {
+        "x": 6.138362080624337,
+        "y": 2.614399455719477
+      },
+      "rotation": -140.82834033224324,
+      "scale": 100
     }
   },
   {
     "id": 2591,
     "created_at": "2025-12-18T13:46:53.884247+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.866Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1617,44 +2367,48 @@
       "item_type": "fitting",
       "attributes": {
         "id": 2591,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.884247+09:00",
-        "updated_at": "2026-01-14T04:37:22.424Z",
+        "updated_at": "2025-12-18T13:46:53.884296+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "230",
+        "project_room_id": 230,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10043,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
-        -0.9997851116630081,
+        0.78818244,
         0,
-        -0.020726866540165853,
+        0.61544156,
         0,
         0,
         1,
         0,
         0,
-        0.020726867520359127,
+        -0.6154415600000002,
         0,
-        -0.9997851589437989,
+        0.7881825000000001,
         0,
-        0.15915231120505435,
-        0,
-        9.111576797941801,
-        1
+        4.318269,
+        -0.24871886,
+        -4.3444777000000006,
+        0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_fitting_0",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         2.460098,
@@ -1662,13 +2416,13 @@
         0
       ],
       "story": 0,
-      "isScanData": false
+      "isScanData": true
     }
   },
   {
     "id": 2592,
     "created_at": "2025-12-18T13:46:53.884562+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.866Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1688,23 +2442,27 @@
       "item_type": "fitting",
       "attributes": {
         "id": 2592,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.884562+09:00",
-        "updated_at": "2026-01-14T04:37:22.424Z",
+        "updated_at": "2025-12-18T13:46:53.884587+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "230",
+        "project_room_id": 230,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10043,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
@@ -1720,15 +2478,15 @@
         0,
         -0.9997852129318561,
         0,
-        2.691350525979164,
+        12.548846245138773,
         0,
-        3.252574124391333,
+        1.354656173629249,
         1
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_fitting_1",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_fitting_1",
       "parentIdentifier": null,
       "dimensions": [
-        2.0336816,
+        6.862784719252699,
         0.8,
         0
       ],
@@ -1739,7 +2497,7 @@
   {
     "id": 2593,
     "created_at": "2025-12-18T13:46:53.884845+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.866Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1759,23 +2517,27 @@
       "item_type": "fitting",
       "attributes": {
         "id": 2593,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.884845+09:00",
-        "updated_at": "2026-01-14T04:37:22.424Z",
+        "updated_at": "2025-12-18T13:46:53.884868+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "230",
+        "project_room_id": 230,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10139,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
@@ -1796,7 +2558,7 @@
         -0.8179192500000001,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_fitting_2",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_fitting_2",
       "parentIdentifier": null,
       "dimensions": [
         1.0394303,
@@ -1810,7 +2572,7 @@
   {
     "id": 2594,
     "created_at": "2025-12-18T13:46:53.885129+09:00",
-    "updated_at": "2026-01-14T04:37:51.455Z",
+    "updated_at": "2026-01-18T15:34:32.866Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1830,23 +2592,27 @@
       "item_type": "window",
       "attributes": {
         "id": 2594,
+        "points": null,
         "created_at": "2025-12-18T13:46:53.885129+09:00",
-        "updated_at": "2026-01-14T04:37:22.424Z",
+        "updated_at": "2025-12-18T13:46:53.885436+09:00",
         "created_by": null,
         "updated_by": null,
         "deleted_at": null,
         "client_id": 2,
-        "project_room_id": "230",
+        "project_room_id": 230,
         "project_drawing2ds_id": null,
+        "plan_id": null,
         "type": "scan",
         "category_spec_master_id": null,
+        "spec_master_id": null,
         "element_master_id": 10139,
         "specs_id": null,
         "room_specs_id": null,
         "object_type": null,
+        "image_url": null,
+        "points_mm": null,
         "project": 27,
-        "location": 352,
-        "spec_master_id": null
+        "location": 352
       },
       "polygonCorners": [],
       "transform": [
@@ -1867,7 +2633,7 @@
         3.6639073000000004,
         0.99999994
       ],
-      "identifier": "9a12e7b5-8b35-49ea-9bd8-fb39e8a535ae_window_0",
+      "identifier": "a52943a2-da91-4c8f-a450-20b6afcb8877_window_0",
       "parentIdentifier": null,
       "dimensions": [
         3.2112472,
@@ -1876,892 +2642,6 @@
       ],
       "story": 0,
       "isScanData": true
-    }
-  },
-  {
-    "id": "771721ab-e296-47a1-864f-655c435afc49",
-    "created_at": "2026-01-14T04:36:07.711Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "2797a770-cdbb-4047-898e-b00cb3b2b22f",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10002,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "room",
-      "polygonCorners": [
-        [
-          -7.986699976262379,
-          6.7720185132565485,
-          0
-        ],
-        [
-          7.986699976262379,
-          6.7720185132565485,
-          0
-        ],
-        [
-          7.986699976262379,
-          -6.7720185132565485,
-          0
-        ],
-        [
-          -7.986699976262379,
-          -6.7720185132565485,
-          0
-        ]
-      ],
-      "transform": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        1,
-        0,
-        22.101578483914917,
-        0,
-        -5.062058774722227,
-        1
-      ],
-      "referenceOriginTransform": null,
-      "identifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1",
-      "parentIdentifier": null,
-      "story": 0,
-      "isScanData": false,
-      "areaSquareMeters": 216.3443203962979,
-      "perimeter": 59.03487395807571,
-      "walls": [
-        {
-          "id": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_0",
-          "wallType": "external",
-          "startPoint": {
-            "x": 30.088278460177296,
-            "y": 1.7099597385343204
-          },
-          "endPoint": {
-            "x": 14.114878507652538,
-            "y": 1.7099597385343221
-          },
-          "length": 15.973399952524758,
-          "thickness": 12,
-          "parentRoomId": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1"
-        },
-        {
-          "id": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_1",
-          "wallType": "external",
-          "startPoint": {
-            "x": 30.0882784601773,
-            "y": 1.7099597385343213
-          },
-          "endPoint": {
-            "x": 30.088278460177293,
-            "y": -11.834077287978776
-          },
-          "length": 13.544037026513097,
-          "thickness": 12,
-          "parentRoomId": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1"
-        },
-        {
-          "id": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_2",
-          "wallType": "external",
-          "startPoint": {
-            "x": 14.114878507652538,
-            "y": -11.834077287978777
-          },
-          "endPoint": {
-            "x": 30.088278460177296,
-            "y": -11.834077287978774
-          },
-          "length": 15.973399952524758,
-          "thickness": 12,
-          "parentRoomId": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1"
-        },
-        {
-          "id": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_3",
-          "wallType": "external",
-          "startPoint": {
-            "x": 14.11487850765254,
-            "y": -11.834077287978776
-          },
-          "endPoint": {
-            "x": 14.114878507652536,
-            "y": 1.7099597385343213
-          },
-          "length": 13.544037026513097,
-          "thickness": 12,
-          "parentRoomId": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1"
-        }
-      ]
-    }
-  },
-  {
-    "id": "1802f435-e709-4d01-b090-af04cd6f729d",
-    "created_at": "2026-01-14T04:37:22.424Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "2797a770-cdbb-4047-898e-b00cb3b2b22f",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        22.101578483914917,
-        0,
-        -1.7099597385343213,
-        1
-      ],
-      "identifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_0",
-      "parentIdentifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1",
-      "dimensions": [
-        15.973399952524758,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "0a64329c-3bd4-479d-8ba1-f2a9df5cd4ea",
-    "created_at": "2026-01-14T04:37:22.424Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "2797a770-cdbb-4047-898e-b00cb3b2b22f",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        6.123233995736766e-17,
-        0,
-        -1,
-        0,
-        0,
-        1,
-        0,
-        0,
-        1,
-        0,
-        6.123233995736766e-17,
-        0,
-        30.088278460177296,
-        0,
-        5.062058774722227,
-        1
-      ],
-      "identifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_1",
-      "parentIdentifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1",
-      "dimensions": [
-        13.544037026513097,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "22d8054c-4edd-4e2b-9d2a-66aeeca33f69",
-    "created_at": "2026-01-14T04:37:22.424Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "2797a770-cdbb-4047-898e-b00cb3b2b22f",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        -1,
-        0,
-        1.2246467991473532e-16,
-        0,
-        0,
-        1,
-        0,
-        0,
-        -1.2246467991473532e-16,
-        0,
-        -1,
-        0,
-        22.101578483914917,
-        0,
-        11.834077287978776,
-        1
-      ],
-      "identifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_2",
-      "parentIdentifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1",
-      "dimensions": [
-        15.973399952524758,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "aa14bf83-4f9d-4f30-a3cb-2cdb86030bb2",
-    "created_at": "2026-01-14T04:37:22.424Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "2797a770-cdbb-4047-898e-b00cb3b2b22f",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        6.123233995736766e-17,
-        0,
-        1,
-        0,
-        0,
-        1,
-        0,
-        0,
-        -1,
-        0,
-        6.123233995736766e-17,
-        0,
-        14.114878507652538,
-        0,
-        5.062058774722227,
-        1
-      ],
-      "identifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1_wall_3",
-      "parentIdentifier": "a8e6b999-e799-4c0c-b2e9-e6a71d2f54a1",
-      "dimensions": [
-        13.544037026513097,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "bbb50b99-edc1-4759-b188-ebc83344518e",
-    "created_at": "2026-01-14T04:36:07.712Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "94241938-8041-4957-8cb5-864809d98558",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10003,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "room",
-      "polygonCorners": [
-        [
-          -2.1092797576785447,
-          -4.877343500942715,
-          0
-        ],
-        [
-          5.502066781253294,
-          -4.8955974691966855,
-          0
-        ],
-        [
-          1.4885747177612245,
-          -8.475197976382484,
-          0
-        ],
-        [
-          -2.1092797576785447,
-          -8.475197976382484,
-          0
-        ]
-      ],
-      "transform": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        1,
-        0,
-        6.761904761904761,
-        0,
-        -2.984126984126986,
-        1
-      ],
-      "referenceOriginTransform": null,
-      "identifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05",
-      "parentIdentifier": null,
-      "story": 0,
-      "isScanData": false,
-      "areaSquareMeters": 20.131699457141902,
-      "perimeter": 20.184963425659674,
-      "walls": [
-        {
-          "id": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_0",
-          "wallType": "external",
-          "startPoint": {
-            "x": 12.263971543158057,
-            "y": -7.879724453323672
-          },
-          "endPoint": {
-            "x": 4.652625004226217,
-            "y": -7.8614704850697
-          },
-          "length": 7.611368427757698,
-          "thickness": 12,
-          "parentRoomId": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05"
-        },
-        {
-          "id": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_1",
-          "wallType": "external",
-          "startPoint": {
-            "x": 12.263971543158057,
-            "y": -7.879724453323673
-          },
-          "endPoint": {
-            "x": 8.250479479665984,
-            "y": -11.459324960509468
-          },
-          "length": 5.377886047022441,
-          "thickness": 12,
-          "parentRoomId": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05"
-        },
-        {
-          "id": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_2",
-          "wallType": "external",
-          "startPoint": {
-            "x": 4.652625004226216,
-            "y": -11.45932496050947
-          },
-          "endPoint": {
-            "x": 8.250479479665985,
-            "y": -11.45932496050947
-          },
-          "length": 3.597854475439769,
-          "thickness": 12,
-          "parentRoomId": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05"
-        },
-        {
-          "id": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_3",
-          "wallType": "external",
-          "startPoint": {
-            "x": 4.652625004226217,
-            "y": -11.45932496050947
-          },
-          "endPoint": {
-            "x": 4.652625004226215,
-            "y": -7.8614704850697015
-          },
-          "length": 3.597854475439769,
-          "thickness": 12,
-          "parentRoomId": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05"
-        }
-      ]
-    }
-  },
-  {
-    "id": "2e4b708f-e6d3-4a3f-a108-c49dbc85e710",
-    "created_at": "2026-01-14T04:36:07.712Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "94241938-8041-4957-8cb5-864809d98558",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        0.9999971241930978,
-        0,
-        0.0023982505152951128,
-        0,
-        0,
-        1,
-        0,
-        0,
-        -0.0023982505152951128,
-        0,
-        0.9999971241930978,
-        0,
-        8.458298273692137,
-        0,
-        7.870597469196686,
-        1
-      ],
-      "identifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_0",
-      "parentIdentifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05",
-      "dimensions": [
-        7.611368427757698,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "37149167-7709-45b6-9d7f-d3633e1ffdaf",
-    "created_at": "2026-01-14T04:36:07.712Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "94241938-8041-4957-8cb5-864809d98558",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        0.7462954827230318,
-        0,
-        -0.665614792854844,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0.665614792854844,
-        0,
-        0.7462954827230318,
-        0,
-        10.25722551141202,
-        0,
-        9.66952470691657,
-        1
-      ],
-      "identifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_1",
-      "parentIdentifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05",
-      "dimensions": [
-        5.377886047022441,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "1d9d90b9-721e-482e-92d2-b8690a1194ff",
-    "created_at": "2026-01-14T04:36:07.712Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "94241938-8041-4957-8cb5-864809d98558",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        -1,
-        0,
-        1.2246467991473532e-16,
-        0,
-        0,
-        1,
-        0,
-        0,
-        -1.2246467991473532e-16,
-        0,
-        -1,
-        0,
-        6.451552241946101,
-        0,
-        11.45932496050947,
-        1
-      ],
-      "identifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_2",
-      "parentIdentifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05",
-      "dimensions": [
-        3.597854475439769,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "4dc7de65-94c3-47fc-8752-9d11ede397c8",
-    "created_at": "2026-01-14T04:36:07.712Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": "94241938-8041-4957-8cb5-864809d98558",
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": null,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "wall",
-      "polygonCorners": [],
-      "transform": [
-        6.123233995736766e-17,
-        0,
-        1,
-        0,
-        0,
-        1,
-        0,
-        0,
-        -1,
-        0,
-        6.123233995736766e-17,
-        0,
-        4.652625004226216,
-        0,
-        9.660397722789586,
-        1
-      ],
-      "identifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05_wall_3",
-      "parentIdentifier": "d0fe5325-7d50-497e-9b9b-a6da3ec60b05",
-      "dimensions": [
-        3.597854475439769,
-        12,
-        0
-      ],
-      "isScanData": false,
-      "isVisible": true
-    }
-  },
-  {
-    "id": "afa64185-ce93-47cc-91ad-e75cca0e5e62",
-    "created_at": "2026-01-14T04:37:51.455Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": null,
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10025,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "stair",
-      "attributes": {},
-      "polygonCorners": [],
-      "transform": [
-        0.707106781186548,
-        0,
-        -0.707106781186547,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0.707106781186547,
-        0,
-        0.707106781186548,
-        0,
-        -6.198729425280767,
-        0,
-        2.342160168449196,
-        1
-      ],
-      "identifier": "60947c0a-08e3-4bee-9deb-e866547d52aa",
-      "parentIdentifier": null,
-      "dimensions": [
-        1.1999999999999946,
-        2.399999999999992,
-        0
-      ],
-      "story": 0,
-      "isScanData": false
-    }
-  },
-  {
-    "id": "87e495c2-8a81-46cc-b4c4-906dfab8de07",
-    "created_at": "2026-01-14T04:37:51.455Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": null,
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10028,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "stair",
-      "attributes": {},
-      "polygonCorners": [],
-      "transform": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        -13.119364345915685,
-        0,
-        2.850096676385705,
-        1
-      ],
-      "identifier": "637127b6-1c37-4904-ab68-5478d8942867",
-      "parentIdentifier": null,
-      "dimensions": [
-        4.1649656391752155,
-        4.1649656391752155,
-        0
-      ],
-      "story": 0,
-      "isScanData": false
-    }
-  },
-  {
-    "id": "5a1d274e-4ac0-4ac9-a100-9146ef6c085b",
-    "created_at": "2026-01-14T04:37:51.455Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": null,
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10059,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "fitting",
-      "attributes": {
-        "width": 1200,
-        "height": 2000
-      },
-      "polygonCorners": [],
-      "transform": [
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        -7.9447611713125115,
-        0,
-        -10.864189037900005,
-        1
-      ],
-      "identifier": "76980c1c-ced6-4778-a59c-d370646a5880",
-      "parentIdentifier": null,
-      "dimensions": [
-        2,
-        1.03,
-        0
-      ],
-      "story": 0,
-      "isScanData": false
-    }
-  },
-  {
-    "id": "840bb991-1f5f-44ca-95b9-61f68c63bef5",
-    "created_at": "2026-01-14T04:37:51.455Z",
-    "updated_at": "2026-01-14T04:37:51.455Z",
-    "created_by": null,
-    "updated_by": null,
-    "deleted_at": null,
-    "client_id": 0,
-    "project_room_id": null,
-    "project_drawing2ds_id": null,
-    "type": "existing",
-    "category_spec_master_id": null,
-    "element_master_id": 10062,
-    "specs_id": null,
-    "room_specs_id": null,
-    "object_type": null,
-    "project": 0,
-    "location": 0,
-    "spec_master_id": null,
-    "annotation": {
-      "item_type": "fitting",
-      "attributes": {
-        "width": 2500,
-        "height": 2000
-      },
-      "polygonCorners": [],
-      "transform": [
-        0.5433306653952591,
-        0,
-        -0.839518783614247,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0.839518783614247,
-        0,
-        0.5433306653952591,
-        0,
-        -2.1034913300426705,
-        0,
-        -10.800696974407943,
-        1
-      ],
-      "identifier": "32632ed8-3144-420e-8687-9a51c034fdcb",
-      "parentIdentifier": null,
-      "dimensions": [
-        3.791607732201797,
-        0.78,
-        0
-      ],
-      "story": 0,
-      "isScanData": false
     }
   }
 ]

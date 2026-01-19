@@ -14,6 +14,7 @@ export {
   parseSVGText,
   updateRectFromSVGData,
   calculateImageFromRectData,
+  calculateImageFromRectDataTopAligned,
 } from './SVGParsers';
 export { getLocalImageUrl, getCloudImageUrl } from './ImageUrlMapper';
 export { ROOM_ID_MAP } from './RoomIdMap';

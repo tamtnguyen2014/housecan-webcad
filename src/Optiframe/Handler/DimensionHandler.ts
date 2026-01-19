@@ -5,27 +5,54 @@ import { RoomHandler } from './RoomHandler';
 const EPS = 1e-6;
 
 export class LineEq {
-    constructor(public origin: Point2D, public direction: Point2D) { }
+    public readonly A: number;
+    public readonly B: number;
+    public readonly C: number;
 
-    get lineDirection(): Point2D { return this.direction; }
+    constructor(a: number, b: number, c: number);
+    constructor(p1: Point2D, p2: Point2D);
+    constructor(...args: any[]) {
+        if (args.length === 3 && typeof args[0] === 'number') {
+            this.A = args[0];
+            this.B = args[1];
+            this.C = args[2];
+        } else if (args.length === 2) {
+            const p1 = args[0] as Point2D;
+            const p2 = args[1] as Point2D;
+            this.A = p1.y - p2.y;
+            this.B = p2.x - p1.x;
+            this.C = -this.A * p1.x - this.B * p1.y;
+        } else {
+            this.A = 0; this.B = 0; this.C = 0;
+        }
+        this.normalize();
+    }
 
-    project(pt: Point2D): Point2D {
-        const v = { x: pt.x - this.origin.x, y: pt.y - this.origin.y };
-        const d = v.x * this.direction.x + v.y * this.direction.y;
+    private normalize() {
+        const len = Math.hypot(this.A, this.B);
+        if (len > 1e-9) {
+            (this as any).A /= len;
+            (this as any).B /= len;
+            (this as any).C /= len;
+        }
+    }
+
+    get lineDirection(): Point2D {
+        return { x: -this.B, y: this.A };
+    }
+
+    public project(pt: Point2D): Point2D {
+        const denom = this.A * this.A + this.B * this.B;
+        if (denom < 1e-9) return { x: pt.x, y: pt.y };
+        const val = this.A * pt.x + this.B * pt.y + this.C;
         return {
-            x: this.origin.x + d * this.direction.x,
-            y: this.origin.y + d * this.direction.y
+            x: pt.x - val * this.A,
+            y: pt.y - val * this.B
         };
     }
 
-    parallelDis(offset: number): LineEq {
-        // Offset using normal vector (-y, x)
-        const normal = { x: -this.direction.y, y: this.direction.x };
-        const newOrigin = {
-            x: this.origin.x + normal.x * offset,
-            y: this.origin.y + normal.y * offset
-        };
-        return new LineEq(newOrigin, this.direction);
+    public parallelDis(offset: number): LineEq {
+        return new LineEq(this.A, this.B, this.C - offset);
     }
 }
 
@@ -44,41 +71,23 @@ export class LineSeg {
     }
 
     intersect(line: LineEq, tolDist: number): { hit: boolean; pt?: Point2D } {
-        // Optimized for axis-aligned lines used in sweep
-        if (Math.abs(line.lineDirection.x) < 0.001) {
-            // Vertical Line
-            const K = line.origin.x; // X is constant
-            const minX = Math.min(this.start.x, this.end.x);
-            const maxX = Math.max(this.start.x, this.end.x);
+        const d1 = line.A * this.start.x + line.B * this.start.y + line.C;
+        const d2 = line.A * this.end.x + line.B * this.end.y + line.C;
 
-            if (K >= minX - tolDist && K <= maxX + tolDist) {
-                if (Math.abs(this.end.x - this.start.x) < tolDist) return { hit: false };
-                const t = (K - this.start.x) / (this.end.x - this.start.x);
-                const y = this.start.y + t * (this.end.y - this.start.y);
-                return { hit: true, pt: { x: K, y } };
-            }
+        if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0) || Math.abs(d1) < 1e-5 || Math.abs(d2) < 1e-5) {
+            const t = d1 / (d1 - d2);
+            const ix = this.start.x + t * (this.end.x - this.start.x);
+            const iy = this.start.y + t * (this.end.y - this.start.y);
+            return { hit: true, pt: { x: ix, y: iy } };
         }
-        else if (Math.abs(line.lineDirection.y) < 0.001) {
-            // Horizontal Line
-            const K = line.origin.y; // Y is constant
-            const minY = Math.min(this.start.y, this.end.y);
-            const maxY = Math.max(this.start.y, this.end.y);
 
-            if (K >= minY - tolDist && K <= maxY + tolDist) {
-                if (Math.abs(this.end.y - this.start.y) < tolDist) return { hit: false };
-                const t = (K - this.start.y) / (this.end.y - this.start.y);
-                const x = this.start.x + t * (this.end.x - this.start.x);
-                return { hit: true, pt: { x, y: K } };
-            }
-        }
         return { hit: false };
     }
 
-    // Scan Line Helpers (using class instances)
-    startPointHorizontalLine(): LineEq { return new LineEq({ x: 0, y: this.start.y }, { x: 1, y: 0 }); }
-    endPointHorizontalLine(): LineEq { return new LineEq({ x: 0, y: this.end.y }, { x: 1, y: 0 }); }
-    startPointVerticalLine(): LineEq { return new LineEq({ x: this.start.x, y: 0 }, { x: 0, y: 1 }); }
-    endPointVerticalLine(): LineEq { return new LineEq({ x: this.end.x, y: 0 }, { x: 0, y: 1 }); }
+    startPointHorizontalLine(): LineEq { return new LineEq(0, -1, this.start.y); }
+    endPointHorizontalLine(): LineEq { return new LineEq(0, -1, this.end.y); }
+    startPointVerticalLine(): LineEq { return new LineEq(1, 0, -this.start.x); }
+    endPointVerticalLine(): LineEq { return new LineEq(1, 0, -this.end.x); }
 }
 
 // internal helper used by evaluation functions
@@ -156,10 +165,10 @@ export class DimensionHandler {
         const results: DimensionEntity[] = [];
 
         if (success) {
-            results.push(...this.createAutoBoundaryDimensions(this.leftPts!, left!, 1.0));
-            results.push(...this.createAutoBoundaryDimensions(this.rightPts!, right!, -1.0));
-            results.push(...this.createAutoBoundaryDimensions(this.bottomPts!, bottom!, -1.0));
-            results.push(...this.createAutoBoundaryDimensions(this.topPts!, top!, 1.0));
+            results.push(...this.createAutoBoundaryDimensions(this.leftPts!, left!, -1.0));
+            results.push(...this.createAutoBoundaryDimensions(this.rightPts!, right!, 1.0));
+            results.push(...this.createAutoBoundaryDimensions(this.bottomPts!, bottom!, 1.0));
+            results.push(...this.createAutoBoundaryDimensions(this.topPts!, top!, -1.0));
         }
 
         return results;
@@ -212,11 +221,10 @@ export class DimensionHandler {
             maxY = Math.max(maxY, w.startPoint.y, w.endPoint.y);
         });
 
-        // Use Class Constructors directly
-        const left = new LineEq({ x: minX, y: 0 }, { x: 0, y: 1 });
-        const right = new LineEq({ x: maxX, y: 0 }, { x: 0, y: 1 });
-        const top = new LineEq({ x: 0, y: maxY }, { x: 1, y: 0 });
-        const bottom = new LineEq({ x: 0, y: minY }, { x: 1, y: 0 });
+        const left = new LineEq(1, 0, -minX);
+        const right = new LineEq(1, 0, -maxX);
+        const top = new LineEq(0, -1, maxY);
+        const bottom = new LineEq(0, -1, minY);
 
         const leftPts: Point2D[] = [];
         const rightPts: Point2D[] = [];

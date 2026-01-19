@@ -616,8 +616,30 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
     // Update entity dimensions
     if (targetNode instanceof Konva.Rect || targetNode instanceof Konva.Image) {
-      const newWidth = targetNode.width() * targetNode.scaleX();
-      const newHeight = targetNode.height() * targetNode.scaleY();
+      const node = targetNode as Konva.Rect | Konva.Image;
+      const scaleX = node.scaleX();
+      const scaleY = node.scaleY();
+
+      // 1. Calculate the current world center of the node (before resetting scales)
+      const localNodeCenter = { x: node.width() / 2, y: node.height() / 2 };
+      const worldCenter = node.getAbsoluteTransform().point(localNodeCenter);
+
+      // 2. Calculate this world center's position in the group's current local space
+      const localCenterInGroup = facilityGroup.getAbsoluteTransform().invert().point(worldCenter);
+
+      // 3. Move the group origin to the new world center
+      facilityGroup.setAbsolutePosition(worldCenter);
+
+      // 4. Shift all children back locally to maintain their world positions
+      facilityGroup.getChildren().forEach((child) => {
+        // Skip transformer if it's mistakenly a child
+        if (child.className === 'Transformer') return;
+        child.x(child.x() - localCenterInGroup.x);
+        child.y(child.y() - localCenterInGroup.y);
+      });
+
+      const newWidth = node.width() * Math.abs(scaleX);
+      const newHeight = node.height() * Math.abs(scaleY);
 
       console.log('[FACILITY TRANSFORM] New dimensions:', {
         facilityId: facilityId,
@@ -642,16 +664,28 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         'facilityInData.height': facilityInData.height,
       });
 
-      targetNode.scaleX(1);
-      targetNode.scaleY(1);
+      node.scaleX(1);
+      node.scaleY(1);
 
-      if (targetNode instanceof Konva.Rect) {
-        targetNode.width(newWidth);
-        targetNode.height(newHeight);
-      } else if (targetNode instanceof Konva.Image) {
-        targetNode.width(newWidth);
-        targetNode.height(newHeight);
+      if (node instanceof Konva.Rect) {
+        node.width(newWidth);
+        node.height(newHeight);
+      } else if (node instanceof Konva.Image) {
+        node.width(newWidth);
+        node.height(newHeight);
+
+        // Update offset if it's being used to center the image
+        if (node.offsetX()) {
+          node.offsetX(newWidth / 2);
+        }
+        if (node.offsetY()) {
+          node.offsetY(newHeight / 2);
+        }
       }
+
+      // 5. Sync entity data with group's new position
+      facilityInData.updateTransformAndRotation(facilityGroup);
+      facility.updateTransformAndRotation(facilityGroup);
     }
 
     //Use facilityInData (which has updated dimensions)

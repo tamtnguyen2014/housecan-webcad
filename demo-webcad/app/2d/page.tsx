@@ -869,7 +869,7 @@ const Page2D = () => {
       console.log('[Page2D] [ONCHANGE] room-dragged', {
         ...roomInfo,
         // walls: payload.wallsData,
-        wallsCount: payload.wallsData?.length || 0
+        // wallsCount: payload.wallsData?.length || 0
       });
 
       if (!viewerRef.current) return;

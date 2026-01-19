@@ -488,9 +488,13 @@ export class FittingHandler extends FacilityHandler {
     const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
+
+
+    let startAspectRatio = 1;
+
     this.transformer = new Konva.Transformer({
       nodes: [rect],
-      keepRatio: false,
+      keepRatio: true,
       borderDash: [3, 3],
       rotateEnabled: true,
       rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
@@ -503,7 +507,13 @@ export class FittingHandler extends FacilityHandler {
         if (Math.abs(newBox.width) < MIN_WIDTH) {
           return oldBox;
         }
-        return newBox;
+
+        // Keep height CONSTANT (do not resize height of the main_rect)
+        return {
+          ...newBox,
+          height: oldBox.height,
+          // y: oldBox.y // Maintain Y position
+        };
       },
     });
 
@@ -531,17 +541,41 @@ export class FittingHandler extends FacilityHandler {
           y: localY / safeScaleY
         };
       }
+
+      // Capture aspect ratio
+      const w = rect.width() * Math.abs(rect.scaleX());
+      const h = rect.height() * Math.abs(rect.scaleY());
+      startAspectRatio = w / h;
     });
 
     this.transformer.on('transform', () => {
+      // FORCE rect height to remain constant (scaleY = 1)
+      rect.scaleY(1);
+
       const currentScaleX = rect.scaleX();
-      const currentScaleY = rect.scaleY();
       const currentRotDeg = rect.rotation();
       const rad = (currentRotDeg * Math.PI) / 180;
 
       if (image) {
+        // Calculate proportional scale for Image
+        // Image should scale proportionally to the Width change of the Rect
+        // Aspect Ratio = ImageWidth / ImageHeight. 
+        // We want ImageWidth to match RectWidth (conceptually).
+        // Actually, we just want image to scale such that AspectRatio is preserved.
+
+        // Since rect width changed by scaleX, image width changes by scaleX.
+        // Image height must change by SAME factor to preserve ratio.
+        const imageScale = Math.abs(currentScaleX);
+        const isFixedHeight = image.getAttr('fixedHeight');
+
+        // If fixedHeight, we do NOT scale image vertically, and offset also doesn't scale vertically?
+        // If image height is fixed, center relative to rect top is... fixed?
+        // Rect height is fixed. Image height is fixed.
+        // So offset should be CONSTANT ( * 1 ).
+        const effectiveScaleY = isFixedHeight ? 1 : imageScale;
+
         const scaledLocalX = initialLocalOffset.x * currentScaleX;
-        const scaledLocalY = initialLocalOffset.y * currentScaleY;
+        const scaledLocalY = initialLocalOffset.y * effectiveScaleY;
 
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
@@ -554,7 +588,7 @@ export class FittingHandler extends FacilityHandler {
 
         image.rotation(currentRotDeg);
         image.scaleX(currentScaleX);
-        // image.scaleY(rect.scaleY());
+        image.scaleY(effectiveScaleY); // Scale Image Height Proportionally OR Fixed!
       }
 
       rect.getLayer()?.batchDraw();
@@ -603,6 +637,34 @@ export class FittingHandler extends FacilityHandler {
     const scaleY = rect.scaleY();
     if (Math.abs(scaleX) <= 0.001) return;
 
+    const r = rect.rotation();
+    const rRad = (r * Math.PI) / 180;
+    const rCos = Math.cos(rRad);
+    const rSin = Math.sin(rRad);
+
+    // 1. Calculate the new center in world coordinates before resetting scales
+    const currentWidth = rect.width() * scaleX;
+    const currentHeight = rect.height() * scaleY;
+    const halfWidth = currentWidth / 2;
+    const halfHeight = currentHeight / 2;
+
+    // Local center relative to group's current position
+    const localCenterX = rect.x() + (halfWidth * rCos - halfHeight * rSin);
+    const localCenterY = rect.y() + (halfWidth * rSin + halfHeight * rCos);
+
+    // Calculate image offset relative to the new center to preserve alignment
+    const relativeImageX = image ? image.x() - localCenterX : 0;
+    const relativeImageY = image ? image.y() - localCenterY : 0;
+
+    // Get world position of this new center
+    const worldCenter = facilityGroup.getAbsoluteTransform().point({
+      x: localCenterX,
+      y: localCenterY
+    });
+
+    // 2. Update facility group position to the new center
+    facilityGroup.setAbsolutePosition(worldCenter);
+
     const fittingIdentifier = facilityGroup.id() || fittingEntity.identifier;
     const fittingId = fittingEntity.id;
 
@@ -619,13 +681,14 @@ export class FittingHandler extends FacilityHandler {
     // In dimensions TRƯỚC khi resize
     console.log('[FITTING RESIZE] BEFORE - dimensions:', [originalWidth / 100, originalHeight / 100, 0]);
 
-    // Tính dimensions MỚI: chỉ thay đổi width
+    // Tính dimensions MỚI: Chỉ thay đổi width, giữ nguyên height (độ dày/chiều sâu của fitting)
     let newWidth = originalWidth * scaleFactor;
-    let newHeight = originalHeight;
+    let newHeight = originalHeight; // Keep constant
 
     if (isSmallCoordSystem) {
       newWidth = newWidth * 20;
-      // newHeight = newHeight;
+      // newHeight unchanged or scaled if needed? Usually width scaling implies length scaling.
+      // But if we want fixed thickness, we don't scale height.
     }
 
     // Update BOTH fittingEntity AND fittingInData
@@ -641,18 +704,30 @@ export class FittingHandler extends FacilityHandler {
     console.log('[FITTING RESIZE] AFTER - dimensions:', [newWidth / 100, newHeight / 100, 0]);
     console.log('[FITTING RESIZE] Scale factor:', scaleFactor);
 
-    // Update visual rect
+    // Update visual rect: Only width changes
     const finalRectWidth = rect.width() * scaleFactor;
-    const finalRectHeight = rect.height();
+    const finalRectHeight = rect.height(); // Keep height constant
 
     rect.width(finalRectWidth);
     rect.height(finalRectHeight);
     rect.scaleX(1);
     rect.scaleY(1);
 
+    // 3. Center the rect at (0,0) of the group
+    const newHalfWidth = finalRectWidth / 2;
+    const newHalfHeight = finalRectHeight / 2;
+    const newRectX = -(newHalfWidth * rCos - newHalfHeight * rSin);
+    const newRectY = -(newHalfWidth * rSin + newHalfHeight * rCos);
+
+    rect.x(newRectX);
+    rect.y(newRectY);
+
     if (image) {
+      // Scale image proportionally (both width and height by scaleFactor)
+      // UNLESS fixedHeight is true, then height doesn't scale.
+      const isFixedHeight = image.getAttr('fixedHeight');
       const newImageWidth = image.width() * scaleFactor;
-      const newImageHeight = image.height();
+      const newImageHeight = image.height() * (isFixedHeight ? 1 : scaleFactor); // Proportional scaling or fixed
 
       image.width(newImageWidth);
       image.height(newImageHeight);
@@ -661,10 +736,18 @@ export class FittingHandler extends FacilityHandler {
 
       image.scaleX(1);
       image.scaleY(1);
+
+      // Restore relative position instead of forcing to (0,0)
+      image.x(relativeImageX);
+      image.y(relativeImageY);
+      image.rotation(rect.rotation());
     }
 
     // Use fittingInData for emit (it has updated dimensions)
     const entityToEmit = fittingInData || fittingEntity;
+    entityToEmit.updateTransformAndRotation(facilityGroup);
+
+    // Use fittingInData for emit (it has updated dimensions and position)
     this.emitDataChangedEvent(fittingId, entityToEmit);
     this.emitResizedEvent(fittingIdentifier, entityToEmit);
   }
@@ -675,7 +758,6 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity: FittingEntity,
   ) {
     const rect = targetNode as Konva.Rect;
-
     const groupRotation = facilityGroup.rotation();
     const rectRotation = rect.rotation();
 
