@@ -37,7 +37,7 @@
         d="M401.784 1.4997C399.732 1.4997 398.068 3.16493 398.068 5.21909C398.068 7.27325 399.732 8.93848 401.784 8.93848C403.836 8.93848 405.5 7.27325 405.5 5.21909C405.5 3.16493 403.836 1.4997 401.784 1.4997Z"
         stroke="black" stroke-width="3" stroke-linecap="square" />
     <rect x="21.5" y="108" width="437" height="28" stroke="black" stroke-opacity="0.01" id="main_rect"
-        stroke-width="3" />
+        fixed_height="true" stroke-width="3" />
     <path d="M1.5 107V86.7778L19.3431 81L27.5 107H1.5Z" stroke="black" stroke-width="3" />
     <path d="M480.5 107V86.7778L462.657 81L454.5 107H480.5Z" stroke="black" stroke-width="3" />
 </svg>

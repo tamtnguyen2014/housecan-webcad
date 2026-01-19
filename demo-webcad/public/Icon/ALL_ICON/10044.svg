@@ -1,25 +1,23 @@
 <svg width="513" height="256" viewBox="0 0 513 256" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M444.5 207.5V1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M118.5 207.5V50" stroke="black" stroke-width="3" stroke-linecap="square" />
     <path
         d="M433 177.5V179H436V177.5H434.5H433ZM434.5 1.5H436V0H434.5V1.5ZM255 177.5C255 178.328 255.672 179 256.5 179C257.329 179 258 178.328 258 177.5H256.5H255ZM125.5 48.5H124V51.5H125.5V50V48.5ZM434.5 177.5H436V1.5H434.5H433V177.5H434.5ZM434.5 1.5V0C349.062 0 255 72.548 255 177.5H256.5H258C258 74.452 350.46 3 434.5 3V1.5ZM256.5 177.5H258C258 145.354 249.738 121.146 237.269 102.941C224.807 84.749 208.206 72.642 191.656 64.589C175.112 56.537 158.586 52.519 146.209 50.512C140.017 49.507 134.854 49.004 131.233 48.753C129.422 48.627 127.997 48.564 127.02 48.532C126.531 48.516 126.155 48.508 125.899 48.504C125.771 48.502 125.673 48.501 125.607 48.501C125.573 48.5 125.547 48.5 125.53 48.5C125.521 48.5 125.514 48.5 125.509 48.5C125.506 48.5 125.504 48.5 125.503 48.5C125.501 48.5 125.5 48.5 125.5 50C125.5 51.5 125.5 51.5 125.5 51.5C125.501 51.5 125.502 51.5 125.503 51.5C125.506 51.5 125.511 51.5 125.518 51.5C125.532 51.5 125.554 51.5 125.583 51.5C125.642 51.501 125.732 51.502 125.852 51.504C126.092 51.507 126.451 51.515 126.923 51.53C127.865 51.561 129.254 51.622 131.025 51.745C134.568 51.992 139.639 52.485 145.729 53.473C157.914 55.45 174.138 59.4 190.344 67.286C206.544 75.17 222.693 86.97 234.794 104.637C246.887 122.292 255 145.896 255 177.5H256.5Z"
         fill="black" />
-    <path d="M125.5 177.5V50.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M111.5 177.5H125.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M111.5 207.5H118.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M444.5 207.5H451.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M437.5 177.5H451.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M511.5 177.5H451.5V207.5H511.5V177.5Z" stroke="black" stroke-width="3" />
-    <path d="M111.5 177.5H1.5V207.5H111.5V177.5Z" stroke="black" stroke-width="3" />
-    <path d="M118.5 50H125.5" stroke="black" stroke-width="3" stroke-linecap="square" />
     <path d="M437.5 1.5H444.5" stroke="black" stroke-width="3" stroke-linecap="square" />
-    <path d="M256.217 64.1484V241.656" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M444.5 177.5V1.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M118.5 177V50" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M118.5 50H125.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M125.5 177.5V50.5" stroke="black" stroke-width="3" stroke-linecap="square" />
     <path
         d="M256.216 51.499C258.268 51.499 259.932 53.164 259.932 55.218C259.932 57.272 258.268 58.938 256.216 58.938C254.164 58.938 252.5 57.272 252.5 55.218C252.5 53.164 254.164 51.499 256.216 51.499Z"
         stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M256.217 64.1484V241.656" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M1.5 177.5H111.5V177.5H1.5V177.5Z" stroke="black" stroke-width="3" />
+    <rect x="1.5" y="177.5" width="510" height="30" stroke="black" stroke-opacity="0.01" id="main_rect"
+        stroke-width="3" />
+    <path d="M111.5 177.5H125.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M437.5 177.5H451.5" stroke="black" stroke-width="3" stroke-linecap="square" />
+    <path d="M451.5 177.5H511.5V177.5H451.5V177.5Z" stroke="black" stroke-width="3" />
     <path
         d="M256.216 246.866C258.268 246.866 259.932 248.531 259.932 250.585C259.932 252.639 258.268 254.305 256.216 254.305C254.164 254.305 252.5 252.639 252.5 250.585C252.5 248.531 254.164 246.866 256.216 246.866Z"
         stroke="black" stroke-width="3" stroke-linecap="square" />
-    <rect x="1.5" y="177.5" width="510" height="30" stroke="black" stroke-opacity="0.01" id="main_rect"
-        stroke-width="3" />
 </svg>

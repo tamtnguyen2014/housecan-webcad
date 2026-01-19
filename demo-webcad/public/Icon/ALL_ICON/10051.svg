@@ -19,5 +19,5 @@
         d="M256.499 139.859C258.551 139.859 260.215 141.524 260.215 143.578C260.215 145.633 258.551 147.298 256.499 147.298C254.447 147.298 252.783 145.633 252.783 143.578C252.783 141.524 254.447 139.859 256.499 139.859Z"
         stroke="black" stroke-width="3" stroke-linecap="square" />
     <rect x="1.5" y="58.501" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
-        stroke-width="3" />
+        fixed_height="true" stroke-width="3" />
 </svg>

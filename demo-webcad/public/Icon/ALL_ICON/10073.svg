@@ -26,5 +26,5 @@
         d="M173.216 139.867C175.268 139.867 176.932 141.533 176.932 143.587C176.932 145.641 175.268 147.306 173.216 147.306C171.164 147.306 169.5 145.641 169.5 143.587C169.5 141.533 171.164 139.867 173.216 139.867Z"
         stroke="black" stroke-width="3" stroke-linecap="square" />
     <rect x="1.5" y="54.3145" width="510" height="31" stroke="black" stroke-opacity="0.01" id="main_rect"
-        stroke-width="3" />
+        fixed_height="true" stroke-width="3" />
 </svg>

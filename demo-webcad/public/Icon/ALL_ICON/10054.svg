@@ -18,5 +18,5 @@
         stroke="black" stroke-width="3" stroke-linecap="square" />
     <path d="M216.5 73.501L256.5 13.501L296.5 73.501" stroke="black" stroke-width="3" stroke-linecap="square" />
     <rect x="1.5" y="73.501" width="510" height="32" stroke="black" stroke-opacity="0.01" id="main_rect"
-        stroke-width="3" />
+        fixed_height="true" stroke-width="3" />
 </svg>
