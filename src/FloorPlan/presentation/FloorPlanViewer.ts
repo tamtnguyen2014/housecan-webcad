@@ -1668,8 +1668,7 @@ export class FloorPlanViewer {
         // Only modify if the room type is "existing"
         if (
           roomEntity &&
-          (roomEntity.attributes.type === 'scan' ||
-            roomEntity.type === 'scan')
+          (roomEntity.attributes.type === 'scan' || roomEntity.type === 'scan')
         ) {
           group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
           // Check if object is locked before enabling drag

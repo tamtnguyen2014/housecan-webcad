@@ -180,22 +180,28 @@ export class FloorPlan {
 
         // CHECK FOR EXISTING WALLS IN JSON (old format - walls as separate items)
         const roomGroupId = roomEntity.metaData.project_room_id;
-        console.log(`[FloorPlan.fromJson] Room ${roomEntity.identifier} groupId: ${roomGroupId}`);
+        console.log(
+          `[FloorPlan.fromJson] Room ${roomEntity.identifier} groupId: ${roomGroupId}`
+        );
 
         let hasWallsInJson = false;
         let relatedItems: NewFormatItem[] = [];
 
         if (roomGroupId && roomItems[roomGroupId]) {
           relatedItems = roomItems[roomGroupId];
-          console.log(`[FloorPlan.fromJson] Found ${relatedItems.length} related items for room ${roomEntity.identifier}`);
-          relatedItems.forEach(item => {
+          console.log(
+            `[FloorPlan.fromJson] Found ${relatedItems.length} related items for room ${roomEntity.identifier}`
+          );
+          relatedItems.forEach((item) => {
             console.log(`  - ${item.annotation?.item_type} (id: ${item.id})`);
           });
           hasWallsInJson = relatedItems.some(
             (i) => i.annotation?.item_type === Category.WALL
           );
         } else {
-          console.log(`[FloorPlan.fromJson] No related items found for room ${roomEntity.identifier} (groupId: ${roomGroupId})`);
+          console.log(
+            `[FloorPlan.fromJson] No related items found for room ${roomEntity.identifier} (groupId: ${roomGroupId})`
+          );
           console.log(`  Available groupIds:`, Object.keys(roomItems));
         }
 
@@ -211,7 +217,7 @@ export class FloorPlan {
           );
           // Clean up temporary attribute
           delete roomEntity.attributes._annotationWalls;
-          
+
           // Still need to process non-wall items (fittings, windows, etc.)
           if (relatedItems.length > 0) {
             const nonWallItems = relatedItems.filter(
@@ -260,7 +266,9 @@ export class FloorPlan {
         // Add furniture/other entities
         // console.log(`[FloorPlan.fromJson] Adding ${roomEntity.entities.getLength()} entities from room ${roomEntity.identifier}`);
         roomEntity.entities.forEach((entity) => {
-          console.log(`[FloorPlan.fromJson] Adding entity to plan: ${entity.identifier} (${entity.category})`);
+          console.log(
+            `[FloorPlan.fromJson] Adding entity to plan: ${entity.identifier} (${entity.category})`
+          );
           plan.entities.add(entity);
         });
 

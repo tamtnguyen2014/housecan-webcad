@@ -184,11 +184,11 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
 
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    const startPointX = centerX - halfLength * cos;
-    const startPointY = centerZ - halfLength * sin;
+    const endPointX = centerX - halfLength * cos;
+    const endPointY = centerZ - halfLength * sin;
 
-    const endPointX = centerX + halfLength * cos;
-    const endPointY = centerZ + halfLength * sin;
+    const startPointX = centerX + halfLength * cos;
+    const startPointY = centerZ + halfLength * sin;
     return {
       center: { x: centerX, y: centerZ },
       startPoint: { x: startPointX, y: startPointY },
