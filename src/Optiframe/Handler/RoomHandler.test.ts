@@ -68,7 +68,7 @@ describe('RoomHandler - Merge Room', () => {
         remove: jest.fn(),
         getEntitiesByCategory: jest.fn(() => []),
       },
-      removeEntity: jest.fn(),
+      deleteEntity: jest.fn(),
     };
 
     roomHandler = RoomHandler.getInstance();

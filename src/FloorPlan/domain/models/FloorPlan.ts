@@ -51,6 +51,7 @@ export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
   // Flow mới: Collection chung cho TẤT CẢ entities
   entities: EntityCollection<IEntity>;
+  removedEntities: EntityCollection<IEntity>;
   // Add by Long
   shapes: ShapeData[]; // Shapes (rectangles, circles, etc.)
   // End add
@@ -59,6 +60,7 @@ export class FloorPlan {
   constructor() {
     //this.rooms = [];
     this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
+    this.removedEntities = new EntityCollection<IEntity>();
     // Add by Long
     this.shapes = [];
     // End add
@@ -825,7 +827,7 @@ export class FloorPlan {
 
   public deleteRoom(roomId: string): boolean {
     const roomEntity = this.getEntityByIdentifier(roomId) as RoomEntity;
-    this.removeEntity(roomEntity);
+    this.deleteEntity(roomEntity);
     this.eventBus.emit('room-deleted', {
       identifier: roomId,
       name: roomEntity.name,
@@ -932,7 +934,7 @@ export class FloorPlan {
     const room = this.getEntityByIdentifier(roomId) as RoomEntity;
     // Di chuyển room đến cuối mảng (lên trên cùng trong z-order)
     // Remove room từ vị trí hiện tại
-    this.removeEntity(room);
+    this.deleteEntity(room);
     // Thêm room vào cuối mảng
     this.addEntity(room);
     this.eventBus.emit('room-order-changed', {
@@ -962,7 +964,7 @@ export class FloorPlan {
     const room = this.getEntityByIdentifier(roomId) as RoomEntity;
     // Di chuyển room đến đầu mảng
     // Remove room từ vị trí hiện tại
-    this.removeEntity(room);
+    this.deleteEntity(room);
     // Thêm room vào đầu mảng
     this.entities.unshift(room);
     this.eventBus.emit('room-order-changed', {
@@ -1455,8 +1457,73 @@ export class FloorPlan {
   /**
    * Remove entity from collection
    */
-  removeEntity(entity: IEntity): void {
+  deleteEntity(entity: IEntity): void {
     this.entities.remove(entity);
+  }
+  removeEntity(entity: IEntity): void {
+    entity.isRemoved = true;
+    this.removedEntities.add(entity);
+    this.entities.remove(entity);
+  }
+  restoreEntity(entity: IEntity): void {
+    entity.isRemoved = false;
+    this.removedEntities.remove(entity);
+    this.entities.add(entity);
+
+    // If restoring a room, also restore all its walls
+    if (entity.category === Category.ROOM) {
+      const roomEntity = entity as RoomEntity;
+      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+        roomEntity.wallEntities.forEach((wall) => {
+          // Find wall in removedEntities and restore it
+          const removedWall = this.removedEntities.items.find(
+            (e) => e.identifier === wall.identifier
+          );
+          if (removedWall) {
+            removedWall.isRemoved = false;
+            this.removedEntities.remove(removedWall);
+            this.entities.add(removedWall);
+          }
+        });
+      }
+    }
+  }
+
+  /**
+   * Get the room entity that contains a specific wall
+   * @param wallIdentifier - The identifier of the wall
+   * @returns The room entity that contains the wall, or null if not found
+   */
+  getRoomByWallIdentifier(wallIdentifier: string): RoomEntity | null {
+    const rooms = this.getRoomEntities();
+    for (const room of rooms) {
+      if (room.wallEntities && room.wallEntities.length > 0) {
+        const hasWall = room.wallEntities.some(
+          (wall) => wall.identifier === wallIdentifier
+        );
+        if (hasWall) {
+          return room;
+        }
+      }
+    }
+
+    // Also check in removed rooms
+    const removedRooms = this.removedEntities.items.filter(
+      (e) => e.category === Category.ROOM
+    ) as RoomEntity[];
+
+    for (const room of removedRooms) {
+      if (room.wallEntities && room.wallEntities.length > 0) {
+        const hasWall = room.wallEntities.some(
+          (wall) => wall.identifier === wallIdentifier
+        );
+        if (hasWall) {
+          return room;
+        }
+      }
+    }
+
+    return null;
   }
 
   /**

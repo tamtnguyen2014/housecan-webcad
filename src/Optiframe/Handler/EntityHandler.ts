@@ -18,7 +18,8 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected transformer: Konva.Transformer | null = null;
   protected selectedIds: Set<string> = new Set();
   protected selectionEnabled: boolean = true;
-
+  protected removedEntities: EntityCollection<TEntity> =
+    new EntityCollection<TEntity>();
   public setSelectionEnabled(enabled: boolean): void {
     this.selectionEnabled = enabled;
     if (!enabled) {
@@ -157,7 +158,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * @param identifier - Entity identifier to remove
    * @returns true if entity was found and removed
    */
-  removeEntity(identifier: string): boolean {
+  deleteEntity(identifier: string): boolean {
     const entity = this.entities.getByIdentifier(identifier);
     if (!entity) {
       console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
@@ -182,6 +183,32 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     return true;
   }
 
+  removeEntity(identifier: string): boolean {
+    const entity = this.entities.getByIdentifier(identifier);
+    if (!entity) {
+      console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
+      return false;
+    }
+
+    // Destroy Konva group if exists
+    const entityWithGroup = entity as any;
+    if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
+      entityWithGroup.group.destroy();
+    }
+
+    // Remove from collection
+    entity.isRemoved=true;
+    this.removedEntities.add(entity);
+    this.entities.remove(entity);
+    
+    // Redraw layer
+    if (this.konvaLayer) {
+      this.konvaLayer.batchDraw();
+    }
+
+    console.log(`[EntityHandler] Entity removed:`, identifier);
+    return true;
+  }
   /**
    * Destroy transformer - helper method chung cho tất cả handlers
    */

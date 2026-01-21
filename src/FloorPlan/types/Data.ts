@@ -45,6 +45,7 @@ export interface AnnotationData {
   story?: number;
   attributes?: any;
   isScanData?: boolean;
+  isRemoved: boolean;
   isVisible?: boolean; // Wall visibility state (used for hide/show walls)
   areaSquareMeters?: number; // Diện tích phòng (m²)
   perimeter?: number; // Chu vi phòng (m)

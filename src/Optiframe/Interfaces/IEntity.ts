@@ -7,5 +7,6 @@ export interface IEntity extends IDraw {
     object_id: string;
     name: string;
     metaData:MetaData;
+    isRemoved: boolean;
     category: Category;
 }

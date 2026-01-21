@@ -32,10 +32,10 @@ export class Receiver {
         // Can add delegate generic logic here if implementation requires
     }
 
-    public removeEntity<T extends BaseEntity>(collection: EntityCollection<T>, entity: T): void {
+    public deleteEntity<T extends BaseEntity>(collection: EntityCollection<T>, entity: T): void {
         const handler = this.getHandler(entity.category);
         if (handler) {
-            handler.removeEntity(entity.identifier);
+            handler.deleteEntity(entity.identifier);
         } else {
             collection.remove(entity);
         }

@@ -18,6 +18,7 @@ export abstract class BaseEntity implements IEntity, IMetaData {
     center: Point2D = { x: 0, y: 0 };
     isScanData: boolean = false;
     locked: boolean = false;
+    isRemoved: boolean = false;
     constructor() {
         this.identifier = uuidv4();
     }
