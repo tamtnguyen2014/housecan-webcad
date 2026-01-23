@@ -74,7 +74,7 @@ export class LineSeg {
         const d1 = line.A * this.start.x + line.B * this.start.y + line.C;
         const d2 = line.A * this.end.x + line.B * this.end.y + line.C;
 
-        if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0) || Math.abs(d1) < 1e-5 || Math.abs(d2) < 1e-5) {
+        if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0) || Math.abs(d1) < 1e-8 || Math.abs(d2) < 1e-8) {
             const t = d1 / (d1 - d2);
             const ix = this.start.x + t * (this.end.x - this.start.x);
             const iy = this.start.y + t * (this.end.y - this.start.y);
@@ -149,7 +149,7 @@ export class DimensionHandler {
     /** Entry point equivalent to CreateAutoDimensions */
     public CreateAutoDimensions(): DimensionEntity[] {
         const externalWalls = RoomHandler.getInstance().getExternalWalls();
-
+        
         if (!externalWalls || externalWalls.length === 0) return [];
 
         let left: LineEq, right: LineEq, bottom: LineEq, top: LineEq;
@@ -161,7 +161,7 @@ export class DimensionHandler {
                 this.leftPts = lp; this.rightPts = rp; this.bottomPts = bp; this.topPts = tp;
             }
         );
-
+        
         const results: DimensionEntity[] = [];
 
         if (success) {
@@ -220,7 +220,11 @@ export class DimensionHandler {
             minY = Math.min(minY, w.startPoint.y, w.endPoint.y);
             maxY = Math.max(maxY, w.startPoint.y, w.endPoint.y);
         });
-
+        externalWalls.forEach(wall => {
+        console.log('[DEBUG] Wall:', wall.identifier, 
+            'Start:', wall.startPoint, 
+            'End:', wall.endPoint);
+        });
         const left = new LineEq(1, 0, -minX);
         const right = new LineEq(1, 0, -maxX);
         const top = new LineEq(0, -1, maxY);
@@ -234,8 +238,12 @@ export class DimensionHandler {
         for (const wall of externalWalls) {
             this.evaluateAutoDimWall(wall, externalWalls, leftPts, rightPts, bottomPts, topPts, tolDist, tolAngle);
         }
-
+        console.log('[DEBUG] leftPts BEFORE sort:', JSON.stringify(leftPts));
+        console.log('[DEBUG] rightPts BEFORE sort:', JSON.stringify(rightPts));
+        console.log('[DEBUG] bottomPts BEFORE sort:', JSON.stringify(bottomPts));
+        console.log('[DEBUG] topPts BEFORE sort:', JSON.stringify(topPts));
         leftPts.sort(this.autoDimensionSorter(left));
+        
         this.validateAutoDimensionPoints(leftPts, left, tolDist);
 
         rightPts.sort(this.autoDimensionSorter(right));
@@ -260,9 +268,14 @@ export class DimensionHandler {
         const evaluationSeg = new LineSeg(wall.startPoint, wall.endPoint);
 
         if (!evaluationSeg.isHorizontal(tolAngle)) {
-            const { min: minStart, max: maxStart } = this.evaluateAutoDimWallSeg(evaluationSeg.startPointHorizontalLine(), externalWalls, tolDist);
-            const { min: minEnd, max: maxEnd } = this.evaluateAutoDimWallSeg(evaluationSeg.endPointHorizontalLine(), externalWalls, tolDist);
-
+            const startPointLineEq = evaluationSeg.startPointHorizontalLine();
+            const endPointLineEq = evaluationSeg.endPointHorizontalLine();
+            console.log("startPointHorizontalLine is: ",startPointLineEq.A, startPointLineEq.B, startPointLineEq.C)
+            console.log("endPointHorizontalLine is ",endPointLineEq.A, endPointLineEq.B, endPointLineEq.C)
+            const { min: minStart, max: maxStart } = this.evaluateAutoDimWallSeg(startPointLineEq, externalWalls, tolDist);
+            const { min: minEnd, max: maxEnd } = this.evaluateAutoDimWallSeg(endPointLineEq, externalWalls, tolDist);
+            console.log("minStart and maxStart is: ",minStart, maxStart)
+            console.log("minEnd and maxEnd is: ",minEnd, maxEnd)    
             this.evaluateAutoDimWallSegData(minStart, minEnd, evaluationSeg, wall, leftCol);
             this.evaluateAutoDimWallSegData(maxStart, maxEnd, evaluationSeg, wall, rightCol);
         }
@@ -302,11 +315,24 @@ export class DimensionHandler {
     ) {
         const r = seg.intersect(line, tolDist);
         if (!r.hit || !r.pt) return;
+        
         const pt = r.pt;
         const dist = dot(line.lineDirection, pt);
 
-        if (dist < min.location) { min.location = dist; min.currentWall = wall; }
-        if (dist > max.location) { max.location = dist; max.currentWall = wall; }
+        if (dist < min.location - 1e-6) {
+             min.location = dist; 
+             min.currentWall = wall; 
+        } else if (Math.abs(dist - min.location) < 1e-6) {
+             
+             min.currentWall = wall;
+        }
+
+        if (dist > max.location + 1e-6) { 
+            max.location = dist; 
+            max.currentWall = wall; 
+        } else if (Math.abs(dist - max.location) < 1e-6) {
+            max.currentWall = wall;
+        }
     }
 
     private evaluateAutoDimWallSegData(

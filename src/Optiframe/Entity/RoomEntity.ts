@@ -1124,7 +1124,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.startPoint = startPoint
       wallEntity.endPoint = endPoint
       wallEntity.center = center;
-
       // Extract all properties from NewFormatItem except annotation
       const { annotation, ...attributes } = wall;
       wallEntity.attributes = attributes;

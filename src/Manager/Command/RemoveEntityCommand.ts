@@ -16,7 +16,7 @@ export class RemoveEntityCommand<T extends IEntity> extends Command<T> {
 
     public execute(): void {
         if (this.entity) {
-            this.handler.removeEntity(this.entity.identifier);
+            this.handler.deleteEntity(this.entity.identifier);
         }
     }
 }

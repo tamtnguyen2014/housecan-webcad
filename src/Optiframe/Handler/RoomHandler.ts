@@ -2068,7 +2068,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         this.entities.remove(room);
 
         if (this.floorPlan) {
-          this.floorPlan.removeEntity(room);
+          this.floorPlan.deleteEntity(room);
         }
 
         room.group = null;
@@ -2546,6 +2546,54 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
    * @param roomId - ID của room cần remove
    * @param newId - ID mới (nếu có, nghĩa là room được thay thế, không phải xóa hoàn toàn)
    */
+  public deleteRoomWithIdChange(roomId: string, newId?: string): void {
+    const room = this.entities.getByIdentifier(roomId) as RoomEntity;
+    if (!room) {
+      console.warn('[RoomHandler] Cannot remove: room not found', roomId);
+      return;
+    }
+
+    const oldId = room.identifier;
+    const oldData = convertEntityToJson(room);
+
+    // Remove room từ entities
+    this.entities.remove(room);
+
+    // Remove từ FloorPlan nếu có
+    if (this.floorPlan) {
+      this.floorPlan.deleteEntity(room);
+    }
+
+    // Cleanup Konva group
+    if (room.group) {
+      try {
+        room.group.destroy();
+        room.group = null;
+      } catch (error) {
+        console.error('[RoomHandler] Error destroying Konva group:', error);
+      }
+    }
+
+    // Emit event với thông tin ID thay đổi
+    this.eventBus?.emit('room-deleted', {
+      oldId: oldId,
+      newId: newId || null, // Nếu có newId thì đây là ID mới, nếu không thì room đã bị xóa hoàn toàn
+      roomData: oldData,
+      timestamp: Date.now(),
+    });
+
+    console.log('[RoomHandler] Room deleted with ID change:', {
+      oldId,
+      newId: newId || 'deleted',
+      hasRoomData: !!oldData,
+    });
+
+    // Nếu room đang được chọn, clear selection
+    if (this.selectedIds.has(roomId)) {
+      this.selectedIds.delete(roomId);
+      this.destroyTransformer();
+    }
+  }
   public removeRoomWithIdChange(roomId: string, newId?: string): void {
     const room = this.entities.getByIdentifier(roomId) as RoomEntity;
     if (!room) {
@@ -2557,6 +2605,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const oldData = convertEntityToJson(room);
 
     // Remove room từ entities
+    room.isRemoved=true;
+    this.removedEntities.add(room);
     this.entities.remove(room);
 
     // Remove từ FloorPlan nếu có
@@ -2582,7 +2632,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       timestamp: Date.now(),
     });
 
-    console.log('[RoomHandler] Room removed with ID change:', {
+    console.log('[RoomHandler] Room deleted with ID change:', {
       oldId,
       newId: newId || 'deleted',
       hasRoomData: !!oldData,
@@ -2594,7 +2644,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.destroyTransformer();
     }
   }
-
   // ============================================================================
   // Helper Methods
   // ============================================================================

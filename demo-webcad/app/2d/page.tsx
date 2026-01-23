@@ -12,6 +12,7 @@ import {
   SquarePlus,
   SquareMinus,
   Trash,
+  Trash2,
   ZoomIn,
   ZoomOut,
   Undo,
@@ -20,6 +21,7 @@ import {
   Save,
   Lock,
   Unlock,
+  Archive,
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -58,9 +60,10 @@ import {
   FacilityItem,
   StructureItem,
   ShapeItem,
-  removeService,
+  deleteService,
   FloorType,
   DraftHandler,
+  IEntity,
 } from '../../../src';
 import { IDraft } from '../../../src/Optiframe/Properties';
 import { DraftItem } from './constants/DataTypes';
@@ -74,6 +77,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { RemovedItemsList } from '@/components/ui/removed-items-list';
 import {
   DEFAULT_LEFT_SIDEBAR_ROOM_DATA,
   DEFAULT_LEFT_SIDEBAR_STAIR_DATA,
@@ -114,6 +118,7 @@ const Page2D = () => {
 
   const roomHandlerInitializedRef = useRef<boolean>(false);
   const [isDraftEditMode, setIsDraftEditMode] = useState(false);
+  const [isRemovedItemsPanelOpen, setIsRemovedItemsPanelOpen] = useState(false);
 
 
   // [ADD] Context menu state for Room right-click
@@ -364,7 +369,10 @@ const Page2D = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
     handleDeleteElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
   };
-
+  const handleElementCtxRemove = () => {
+    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
+    handleRemoveElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
+  };
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
     visible: false,
@@ -817,6 +825,24 @@ const Page2D = () => {
         viewerRef.current.setSelectedElementId(null);
       }
     };
+    const handleRoomRemoved = (event: {
+      roomId: string;
+      roomName: string;
+      roomsRemaining: number;
+      roomData: NewFormatItem;
+    }) => {
+      const roomInfo = getRoomInfo(event.roomId, {
+        roomsRemaining: event.roomsRemaining
+      });
+
+      console.log("[Page2D] [ONCHANGE] room-removed", roomInfo);
+      setSelectedRoomId(null);
+      setSelectedElementId(null);
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(null);
+      }
+    };
+    
     //  originalRoomId: roomEntity.identifier,
     //   originalRoomName: roomEntity.name,
     //   newRoomId: duplicatedRoomEntity.identifier,
@@ -1928,6 +1954,7 @@ const Page2D = () => {
     eventBus.on('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
+    eventBus.on('room-removed', handleRoomRemoved);
     eventBus.on('room-duplicated', handleRoomDuplicated);
     eventBus.on('room-merge-failed', handleRoomMergeFailed);
     // Register handler gộp cho tất cả room merge cases
@@ -2627,16 +2654,51 @@ const Page2D = () => {
 
     try {
       // Get all entities from FloorPlan
-      const allEntities = currentFloorPlan.entities.items;
-
-      if (!allEntities || allEntities.length === 0) {
+      const notRemovedEntities = currentFloorPlan.entities.items;
+      const removedEntities = currentFloorPlan.removedEntities.items;
+      if (!notRemovedEntities || notRemovedEntities.length === 0) {
         console.warn('[handleSaveDataToJson] No entities found to save');
         return;
       }
-
+      if (!removedEntities || removedEntities.length === 0) {
+        console.warn('[handleSaveDataToJson] No removedEntities found to save');
+        return;
+      }
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
-      const jsonItems: (NewFormatItem | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] })[] = [];
+      const notRemovedItems= convertAllEntitiesToJson(notRemovedEntities);
+      const removedItems= convertAllEntitiesToJson(removedEntities);
+      const jsonItems = [...notRemovedItems, ...removedItems];
+      // Log tổng kết (có thể comment nếu không cần)
+      // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
+      //   totalEntities: allEntities.length,
+      //   convertedItems: jsonItems.length,
+      // });
+
+      // Save to JSON file
+      const jsonString = JSON.stringify(jsonItems, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+
+      // Create download link
+      const link = document.createElement('a');
+      link.href = url;
+      // link.download = `floor-plan-${new Date().getTime()}.json`;
+      link.download = `floor-plan.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // Clean up URL
+      URL.revokeObjectURL(url);
+
+      console.log('[handleSaveDataToJson] Data saved successfully');
+    } catch (error) {
+      console.error('[handleSaveDataToJson] Error saving data:', error);
+    }
+  };
+  const convertAllEntitiesToJson = (allEntities: IEntity[]) =>{
+    const jsonItems: (NewFormatItem | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] })[] = [];
 
       // Track processed entity identifiers to avoid duplicates
       const processedIds = new Set<string>();
@@ -2702,35 +2764,45 @@ const Page2D = () => {
           }
         }
       }
-
-      // Log tổng kết (có thể comment nếu không cần)
-      // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
-      //   totalEntities: allEntities.length,
-      //   convertedItems: jsonItems.length,
-      // });
-
-      // Save to JSON file
-      const jsonString = JSON.stringify(jsonItems, null, 2);
-      const blob = new Blob([jsonString], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-
-      // Create download link
-      const link = document.createElement('a');
-      link.href = url;
-      // link.download = `floor-plan-${new Date().getTime()}.json`;
-      link.download = `floor-plan.json`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      // Clean up URL
-      URL.revokeObjectURL(url);
-
-      console.log('[handleSaveDataToJson] Data saved successfully');
-    } catch (error) {
-      console.error('[handleSaveDataToJson] Error saving data:', error);
+    return jsonItems
+  }
+  
+  const handleShowRemovedItems = () =>{
+    setIsRemovedItemsPanelOpen(true);
+  }
+  
+  const handleRestoreEntity = (identifier: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) {
+      console.warn('[handleRestoreEntity] No FloorPlan or Viewer instance found');
+      return;
     }
-  };
+
+    // Find the entity in removedEntities
+    const entity = currentFloorPlan.removedEntities.getByIdentifier(identifier);
+    if (!entity) {
+      console.warn('[handleRestoreEntity] Entity not found in removedEntities:', identifier);
+      return;
+    }
+
+    console.log('[handleRestoreEntity] Restoring entity:', {
+      identifier: entity.identifier,
+      name: entity.name,
+      category: entity.category,
+    });
+
+    // Restore entity using FloorPlan method
+    currentFloorPlan.restoreEntity(entity);
+
+    // Reload and render to show the restored entity
+    const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+    viewerRef.current.loadData(
+      flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+    );
+    viewerRef.current.render(true);
+
+    console.log('[handleRestoreEntity] Entity restored and viewer updated');
+  }
 
   const renderFloorPlan = () => {
     const container = document.getElementById('2d-container');
@@ -2848,7 +2920,7 @@ const Page2D = () => {
       const floorContainers = currentFloorPlan.entities.getByCategory(Category.FLOOR_CONTAINER) || [];
       console.log('[handleAutoLoad] Removing FloorContainer for non-F1 floor:', floorContainers.length);
       floorContainers.forEach((container) => {
-        currentFloorPlan.removeEntity(container);
+        currentFloorPlan.deleteEntity(container);
         // Cleanup Konva group nếu có
         if ((container as any).group) {
           try {
@@ -3274,10 +3346,19 @@ const Page2D = () => {
       return;
     }
 
-    removeService.removeElement(id, type, currentFloorPlan, viewerRef.current);
+    deleteService.deleteElement(id, type, currentFloorPlan, viewerRef.current);
     closeMenu();
   };
+  // const handleRemoveElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
+  //   const currentFloorPlan = floorPlanRef.current;
+  //   if (!currentFloorPlan || !viewerRef.current) {
+  //     closeMenu();
+  //     return;
+  //   }
 
+  //   deleteService.removeElement(id, type, currentFloorPlan, viewerRef.current);
+  //   closeMenu();
+  // };
   const handleCtxRemove = (roomId: string) => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) {
@@ -3286,7 +3367,7 @@ const Page2D = () => {
       return;
     }
 
-    const success = removeService.removeRoom(
+    const success = deleteService.deleteRoom(
       roomId,
       currentFloorPlan,
       viewerRef.current,
@@ -3341,7 +3422,7 @@ const Page2D = () => {
     let successCount = 0;
 
     roomsToRemove.forEach(roomId => {
-      const success = removeService.removeRoom(
+      const success = deleteService.deleteRoom(
         roomId,
         currentFloorPlan,
         viewerRef.current!,
@@ -3459,15 +3540,15 @@ const Page2D = () => {
 
     // Delete based on element type
     if (selectedElementType === 'room') {
-      success = removeService.removeRoom(
+      success = deleteService.deleteRoom(
         selectedElementId,
         currentFloorPlan,
         viewerRef.current,
         EventBus.getInstance()
       );
     } else {
-      // Use removeService for other elements
-      success = removeService.removeElement(
+      // Use deleteService for other elements
+      success = deleteService.deleteElement(
         selectedElementId,
         selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
         currentFloorPlan,
@@ -3485,7 +3566,45 @@ const Page2D = () => {
       }
     }
   };
+  const handleRemoveElement = () => {
+    if (!selectedElementId || !selectedElementType) {
+      console.warn('No element selected');
+      return;
+    }
 
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan || !viewerRef.current) return;
+
+    let success = false;
+
+    // Delete based on element type
+    if (selectedElementType === 'room') {
+      success = deleteService.removeRoom(
+        selectedElementId,
+        currentFloorPlan,
+        viewerRef.current,
+        EventBus.getInstance()
+      );
+    } else {
+      // Use deleteService for other elements
+      success = deleteService.removeElement(
+        selectedElementId,
+        selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
+        currentFloorPlan,
+        viewerRef.current
+      );
+    }
+
+    if (success) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+      setSelectedRoomId(null);
+
+      if (viewerRef.current) {
+        viewerRef.current.setSelectedElementId(null);
+      }
+    }
+  };
   // Removed unused handleStopDrawing
 
   // Toggle add wall mode
@@ -4082,7 +4201,24 @@ const Page2D = () => {
                     Delete {selectedElementType ? selectedElementType.charAt(0).toUpperCase() + selectedElementType.slice(1) : 'Element'} {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
                 </Tooltip>
-
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        selectedElementId
+                          ? 'hover:bg-[#D1DBF0]'
+                          : 'opacity-50 cursor-not-allowed'
+                      )}
+                      onClick={handleRemoveElement}
+                    >
+                      <Trash2 className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    Remove {selectedElementType ? selectedElementType.charAt(0).toUpperCase() + selectedElementType.slice(1) : 'Element'} {!selectedElementId && '(Select an element)'}
+                  </TooltipContent>
+                </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div
@@ -4116,6 +4252,19 @@ const Page2D = () => {
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
                     Save to JSON file
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className='size-8 flex items-center justify-center rounded-md cursor-pointer hover:bg-[#D1DBF0]'
+                      onClick={handleShowRemovedItems}
+                    >
+                      <Archive className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    Show Removed Items
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -4173,6 +4322,15 @@ const Page2D = () => {
           </div>
         </div>
       )}
+
+      {/* Removed Items Panel */}
+      <RemovedItemsList
+        isOpen={isRemovedItemsPanelOpen}
+        onClose={() => setIsRemovedItemsPanelOpen(false)}
+        removedItems={floorPlanRef.current?.removedEntities.items || []}
+        onRestore={handleRestoreEntity}
+        floorPlan={floorPlanRef.current}
+      />
     </div>
   );
 };

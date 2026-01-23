@@ -25,7 +25,7 @@ export abstract class Command<T extends IEntity> implements ICommand {
         const entityId = this.getEntityIdentifier();
 
         if (entityId) {
-            this.handler.removeEntity(entityId);
+            this.handler.deleteEntity(entityId);
         }
 
         if (this.backup) {

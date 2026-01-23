@@ -44,6 +44,7 @@ export interface BaseShapeData {
   scaleX?: number;
   scaleY?: number;
   meta: IMetaData;
+  isRemoved: boolean;
 }
 
 export interface RectangleData extends BaseShapeData {

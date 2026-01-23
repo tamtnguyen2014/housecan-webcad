@@ -143,7 +143,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 scale: wall.scale !== undefined ? wall.scale : 100,
                 isScanData: wall.isScanData !== undefined ? wall.isScanData : true,
                 isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-                parentRoomId: entity.identifier
+                parentRoomId: entity.identifier,
+                isRemoved: wall.isRemoved,
             })) || [];
 
             const annotationData: AnnotationData = {
@@ -162,6 +163,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.curve && { curve: object.attributes.curve }),
                 ...(object.attributes.dimensions && { dimensions: object.attributes.dimensions }),
                 isScanData: object.isScanData,
+                isRemoved: object.isRemoved,
                 // Thêm diện tích và chu vi phòng
                 areaSquareMeters: object.areaSquareMeters || 0,
                 perimeter: object.floorPerimeter || 0,
@@ -241,7 +243,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 endPoint: object.endPoint || { x: 0, y: 0 },
                 center: object.center || { x: 0, y: 0 },
                 rotation: object.rotation ?? 0,
-                scale: object.scale ?? 100
+                scale: object.scale ?? 100,
+                isRemoved: object.isRemoved,
             };
 
             return {
@@ -348,7 +351,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes?.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes?.curve && { curve: object.attributes.curve }),
                 ...(object.attributes?.sections && { sections: object.attributes.sections }),
-                isScanData: object.isScanData
+                isScanData: object.isScanData,
+                isRemoved: object.isRemoved,
             };
 
             const result: NewFormatItem = {
@@ -409,7 +413,8 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.confidence && { confidence: object.attributes.confidence }),
                 ...(object.attributes.curve && { curve: object.attributes.curve }),
                 ...(object.attributes.sections && { sections: object.attributes.sections }),
-                isScanData: object.isScanData
+                isScanData: object.isScanData,
+                isRemoved: object.isRemoved,
             };
 
             const result: NewFormatItem = {
@@ -563,6 +568,7 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
             shape: shapeAttributes
         } as any,
         isScanData: false,
+        isRemoved: shapeData.isRemoved,
     };
 
     // 5. Build NewFormatItem

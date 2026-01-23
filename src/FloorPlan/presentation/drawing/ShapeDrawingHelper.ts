@@ -297,6 +297,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       id: 200010, // Use unique identifier as id
       meta: initMetaData(200010),
       fill: 'transparent',
+      isRemoved: false,
     };
 
     this.eventBus.emit('shape-drawn', {
@@ -461,6 +462,7 @@ export class ShapeDrawingHelper extends BaseDrawingHelper {
       draggable: true,
       id: id, // Use unique identifier as id
       meta: initMetaData(id),
+      isRemoved: false,
     };
     return baseData;
   }

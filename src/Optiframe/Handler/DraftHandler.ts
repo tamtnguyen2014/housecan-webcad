@@ -136,7 +136,7 @@ export class DraftHandler extends EntityHandler<DraftEntity> {
     public removeAll(): void {
         const all = [...this.entities.items];
         all.forEach(e => {
-            this.removeEntity(e.identifier);
+            this.deleteEntity(e.identifier);
         });
         this.selectedIds.clear();
         this.destroyTransformer();
