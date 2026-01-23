@@ -53,6 +53,15 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   }, [searchParams.toString(), floorTypeFromUrl]);
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
   const [isExistingMode, setIsExistingMode] = useState(false); // Existing mode default OFF
+
+  // Debug: Log khi isSnapActive thay đổi
+  useEffect(() => {
+    console.log('[Heachder] isSnapActive changed:', {
+      isActive: isSnapActive,
+      status: isSnapActive ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
+  }, [isSnapActive]);
   const [isBlockingMode, setIsBlockingMode] = useState(false);
   const [isAutoDimension, setIsAutoDimension] = useState(false);
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
@@ -113,6 +122,11 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   // Toggle snap active/inactive
   const toggleSnap = () => {
     const newSnapState = !isSnapActive;
+    console.log('[Header] 🎯 Toggling Snap:', {
+      oldState: isSnapActive ? 'true' : 'false',
+      newState: newSnapState ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
     setIsSnapActive(newSnapState);
   };
 
@@ -144,6 +158,11 @@ const Header = ({ onFloorChange }: HeaderProps) => {
 
   // Đồng bộ state -> EventBus sau khi render
   useEffect(() => {
+    console.log('[Header]  Emitting snap-state-changed event:', {
+      isSnapActive,
+      status: isSnapActive ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
     eventBus.emit('snap-state-changed', isSnapActive);
   }, [eventBus, isSnapActive]);
 
@@ -160,6 +179,12 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   // Lắng nghe sync-snap-state sau khi các effect đã đăng ký
   useEffect(() => {
     const handleSyncSnapState = () => {
+      console.log('[Header] 🔄 Syncing snap state:', {
+        isSnapActive,
+        snapSize: form.snapSize,
+        gridSize: form.gridSize,
+        timestamp: new Date().toLocaleTimeString(),
+      });
       eventBus.emit('snap-state-changed', isSnapActive);
       eventBus.emit('snap-value-changed', form.snapSize);
       const gridModule = parseInt(form.gridSize) || 0;

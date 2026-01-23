@@ -7,7 +7,9 @@ import { IGroupEntity } from "../Properties";
 import Konva from "konva";
 import * as THREE from 'three';
 
-export const WALL_COLOR = '#4a5568';
+import { ViewerConfig } from "../../FloorPlan/constants/ViewerConfig";
+
+export const WALL_COLOR = ViewerConfig.COLORS.WALL;
 export const WALL_NODE_COLOR = '#ef4444';
 export const WALL_NODE_STROKE_COLOR = '#ffffff';
 export const WALL_HOVER_COLOR = '#22c55e'; // Màu xanh lá khi hover

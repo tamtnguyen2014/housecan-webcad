@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import Konva from 'konva';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
-import { SnapManager } from '../../FloorPlan/utils/SnapManager';
+import { GridHelper } from '../../FloorPlan/presentation/helpers/GridHelper';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
 import { roomDuplicateService } from '../Properties/IDuplicate';
 import { v4 as uuidv4 } from 'uuid';
+import { BaseEntity } from '../Entity';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -41,10 +42,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       RoomHandler.instance = null;
     }
   }
-  private snapManager?: SnapManager;
+  private gridHelper?: GridHelper;
   private isSnapActive: boolean = false;
-  private currentSnapValue: string = '1';
-  private gridModule: number = ViewerConfig.GRID.DEFAULT_MODULE;
   private roomsBeingUpdated: Set<string> = new Set();
   private roomClusterMode: boolean = false;
   private selectedRoomCluster: Set<string> = new Set();
@@ -57,6 +56,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private previewShape: Konva.Line | null = null;
   private readonly CLUSTER_MODE_BACKGROUND_COLOR = '#00A5CF';
   private readonly ADJACENCY_THRESHOLD = 0.2;
+
+  // Snap indicator
+  private snapIndicator: Konva.Circle | null = null;
 
   private constructor() {
     super();
@@ -80,29 +82,26 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   ): void {
     super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
 
-    this.snapManager = new SnapManager(
-      15,
-      ViewerConfig.GRID.DEFAULT_MODULE,
-      scale,
-      0.5
-    );
-
+    // GridHelper sẽ được set từ FloorPlanViewer qua setGridHelper()
     this.eventBus?.on('snap-state-changed', (isActive: boolean) => {
+      console.log('[RoomHandler] snap-state-changed event received:', isActive);
       this.isSnapActive = isActive;
-      this.snapManager?.setEnabled(isActive);
+      console.log('[RoomHandler] isSnapActive now:', this.isSnapActive);
     });
 
-    this.eventBus?.on('snap-value-changed', (snapValue: string) => {
-      this.currentSnapValue = snapValue;
-      const numericValue = this.snapManager?.parseSnapValue(snapValue);
-      if (numericValue !== undefined) {
-        this.snapManager?.setSnapValue(numericValue);
-      }
-    });
+    // Handle zoom changed to keep fixed visual font size
+    this.eventBus?.on('zoom-changed', (data: { scale: number; percentage: number }) => {
+      // console.log('[RoomHandler] zoom-changed:', data.scale);
+      // data.scale is the Stage scale (e.g. 1, 1.2, 0.8)
+      // this.scale is the Base scale (METERS_TO_PIXELS = 100)
 
-    this.eventBus?.on('grid-module-changed', (module: number) => {
-      this.gridModule = module;
-      this.snapManager?.setGridModule(module);
+      // Calculate effective scale
+      const effectiveScale = this.scale * data.scale;
+
+      this.entities.items.forEach((room: RoomEntity) => {
+        room.updateLabelScale(effectiveScale);
+      });
+      this.konvaLayer?.batchDraw();
     });
 
     // Setup click listener riêng cho RoomHandler
@@ -157,6 +156,17 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Emit room-specific event for backward compatibility
     this.eventBus?.emit('room-selection-changed', []);
+  }
+
+  // ============================================================================
+  // Grid Helper Setup
+  // ============================================================================
+
+  /**
+   * Set GridHelper để sử dụng snap logic
+   */
+  public setGridHelper(gridHelper: GridHelper): void {
+    this.gridHelper = gridHelper;
   }
 
   // ============================================================================
@@ -457,6 +467,20 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       rect.off('dragmove');
       rect.off('dragend');
 
+      // [SNAP] Set dragBoundFunc để snap node đến điểm grid gần nhất
+      rect.dragBoundFunc((pos) => {
+        // Snap tắt → di chuyển tự do
+        if (!this.isSnapActive || !this.gridHelper) {
+          return pos;
+        }
+
+        // Snap bật → tìm điểm snap gần nhất từ grid
+        const nearestPoint = this.gridHelper.findNearestSnapPoint(pos);
+        const result = nearestPoint || pos;
+        console.log('[SNAP] pos:', pos, '| nearest:', nearestPoint, '| result:', result);
+        return result;
+      });
+
       // Click handler
       rect.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
         e.cancelBubble = true; // Prevent room click event
@@ -543,7 +567,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       initialPoint: { ...node.point }
     });
 
-    console.log('[RoomHandler.handleNodeDragStart] Node drag started:', {
+    console.log('[SNAP] [RoomHandler.handleNodeDragStart] Node drag started:', {
       nodeId,
       polygonIndex,
       initialPoint: node.point
@@ -552,6 +576,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   /**
    * Handle node drag move event
+   * Position đã được snap bởi dragBoundFunc trước khi vào đây
    */
   private handleNodeDragMove(
     e: Konva.KonvaEventObject<DragEvent>,
@@ -572,8 +597,25 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     const rect = e.target as Konva.Rect;
+    // Position đã được snap bởi dragBoundFunc
     const currentPosition = rect.position();
     const polygonIndex = dragState.polygonIndex;
+
+    console.log('[SNAP] [RoomHandler.handleNodeDragMove] Position after snap:', {
+      roomId: room.identifier,
+      nodeId: nodeId,
+      polygonIndex: polygonIndex,
+      position: currentPosition,
+      snapActive: this.isSnapActive
+    });
+
+    // [SNAP INDICATOR] Show visual feedback chỉ hiển thị GRID snap
+    if (this.isSnapActive) {
+      // Hiển thị indicator tại vị trí đã snap (grid)
+      this.showSnapIndicator(currentPosition, 'grid');
+    } else {
+      this.hideSnapIndicator();
+    }
 
     // Convert world position về local coordinates
     const localPoint = MathUtils.applyInverseTransform(currentPosition, room.transform);
@@ -633,6 +675,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Xóa state sau khi dùng
     this.nodeDragState.delete(nodeId);
+
+    // [SNAP INDICATOR] Hide snap indicator khi drag end
+    this.hideSnapIndicator();
 
     // Convert world position về local coordinates
     const localPoint = MathUtils.applyInverseTransform(newPosition, room.transform);
@@ -846,14 +891,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           wall.endPoint.x, wall.endPoint.y
         ];
         wallLine.points(newPoints);
-        console.log(`[RoomHandler._updateConnectedWalls] Updated wall ${wallId} with points:`, newPoints);
+        // console.log(`[RoomHandler._updateConnectedWalls] Updated wall ${wallId} with points:`, newPoints);
       } else {
         console.warn(`[RoomHandler._updateConnectedWalls] Wall line not found for wallId: ${wallId}`);
         // Debug: list all wall IDs in group
         const allWalls = room.group.find('Line');
-        console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`,
-          allWalls.map(w => ({ id: w.id(), name: w.name() }))
-        );
+        // console.log(`[RoomHandler._updateConnectedWalls] Available wall IDs in group:`,
+        //   allWalls.map(w => ({ id: w.id(), name: w.name() }))
+        // );
       }
       if (wallUpdated && dragState) {
         dragState.initialPoint = { ...newNodePoint };
@@ -897,6 +942,80 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       width: maxX - minX,
       height: maxY - minY,
     };
+  }
+
+  // ============================================================================
+  // Snap Indicator (Visual Feedback)
+  // ============================================================================
+
+  /**
+   * Show snap indicator at position with specific type
+   * @param position - World coordinates position
+   * @param snapType - Type of snap (from SnapManager.SnapType)
+   */
+  private showSnapIndicator(position: Point2D, snapType: string): void {
+    if (!this.konvaLayer) {
+      return;
+    }
+
+    // Destroy existing indicator
+    if (this.snapIndicator) {
+      this.snapIndicator.destroy();
+      this.snapIndicator = null;
+    }
+
+    // Color based on snap type
+    let fillColor = '#00D9FF'; // Default: cyan (grid snap)
+    let strokeColor = '#FFFFFF';
+    let radius = 8;
+
+    switch (snapType.toUpperCase()) {
+      case 'ENDPOINT':
+        fillColor = '#FF4444'; // Red for endpoint snap
+        radius = 10;
+        break;
+      case 'MIDPOINT':
+        fillColor = '#44FF44'; // Green for midpoint snap
+        radius = 9;
+        break;
+      case 'CENTER':
+        fillColor = '#FF44FF'; // Magenta for center snap
+        radius = 9;
+        break;
+      case 'GRID':
+      default:
+        fillColor = '#00D9FF'; // Cyan for grid snap
+        radius = 8;
+        break;
+    }
+
+    // Create snap indicator circle
+    this.snapIndicator = new Konva.Circle({
+      x: position.x,
+      y: position.y,
+      radius: radius,
+      fill: fillColor,
+      stroke: strokeColor,
+      strokeWidth: 2,
+      listening: false,
+      name: 'snap-indicator',
+      opacity: 0.8,
+    });
+
+    // Add to layer (not to group, so it stays on top)
+    this.konvaLayer.add(this.snapIndicator);
+    this.konvaLayer.batchDraw();
+  }
+
+  /**
+   * Hide snap indicator
+   */
+  private hideSnapIndicator(): void {
+    if (this.snapIndicator) {
+      this.snapIndicator.destroy();
+      this.snapIndicator = null;
+      this.konvaLayer?.batchDraw();
+    }
   }
 
   /**
@@ -1165,8 +1284,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Reset group position and re-render to bake transform into shape
     const konvaGroup = e.target as Konva.Group;
     konvaGroup.position({ x: 0, y: 0 });
-    konvaGroup.destroyChildren();
 
+    // Defensive check: ensure konvaGroup is a Konva.Group and has destroyChildren method
+    if (konvaGroup && typeof konvaGroup.destroyChildren === 'function') {
+      konvaGroup.destroyChildren();
+    }
     room.group = konvaGroup;
     room.render(this.scale, true);
     this.setupRoomEventHandlers(konvaGroup, room);
@@ -1245,9 +1367,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     this.destroyTransformer();
 
-    if ((room as any).locked) {
-      console.log(`[RoomHandler.updateTransformer] Room is locked, returning.`);
-      return;
+    this.destroyTransformer();
+
+    // Determine lock state
+    const isLocked = (room as any).locked;
+    if (isLocked) {
+      console.log(`[RoomHandler.updateTransformer] Room is locked, showing locked transformer (no anchors).`);
     }
 
     if (!room.group) {
@@ -1266,10 +1391,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       borderStrokeWidth: 2,
       rotateEnabled: false, // Tắt rotation cho room (transform vẫn có thể quay được nhưng không có UI)
       centeredScaling: false,
-      resizeEnabled: true,
+      resizeEnabled: !isLocked,
       padding: 0,
       ignoreStroke: true,
-      enabledAnchors: [
+      enabledAnchors: isLocked ? [] : [
         'top-left',
         'top-center',
         'top-right',
@@ -1283,6 +1408,23 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       anchorFill: '#00D9FF',
       anchorStroke: '#FFFFFF',
       anchorStrokeWidth: 2,
+      // Snap transformer anchors to grid when resizing
+      anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
+        // Only apply snap if snap is active
+        if (!this.isSnapActive || !this.gridHelper) {
+          return newAbsPos;
+        }
+
+        // Use GridHelper to find nearest snap point
+        const snappedPos = this.gridHelper.findNearestSnapPoint(newAbsPos);
+
+        // If no snap point found (too far), use original position
+        const result = snappedPos || newAbsPos;
+
+        console.log('[SNAP] [Transformer Anchor] Original:', newAbsPos, '| Snapped:', result);
+
+        return result;
+      },
     });
 
     room.group.on('transform', () => {
@@ -1607,9 +1749,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     console.log('[RoomHandler] isAnyLocked:', isAnyLocked);
 
     if (isAnyLocked) {
-      this.destroyTransformer();
-      this.konvaLayer?.batchDraw();
-      return;
+      // Don't destroy, just let it proceed to updateTransformer which handles the visual state
+      console.log('[RoomHandler] Locked rooms selected, updating transformer to locked state');
     }
 
     if (this.selectedIds.size === 1) {
@@ -2605,7 +2746,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const oldData = convertEntityToJson(room);
 
     // Remove room từ entities
-    room.isRemoved=true;
+    room.isRemoved = true;
     this.removedEntities.add(room);
     this.entities.remove(room);
 
@@ -2722,5 +2863,58 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
     });
     return walls;
+  }
+
+  public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity) {
+
+    const wall = room.wallEntities.find(w => w.identifier === wallIdentifier);
+    if (!wall) return;
+    if (!room.group) return;
+    const transformData = this.captureTransformData(room.group, room);
+    if (!transformData) return;
+
+    const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
+    // const currentTransformData = MathUtils.extractTransformData(room.transform.toArray());
+    // const newTotalRotation = currentTransformData.rotation + rotationDelta;
+    const newTransform = this.updateRoomTransform(room, room.center, rotationDelta);
+    let newWorldPoints = this.calculateTransformedPolygon(
+      roomShape,
+      scaleX,
+      scaleY,
+      rotation,
+      groupPos
+    );
+    let pointIndex = -1;
+    let minDistance = Infinity;
+
+    // Duyệt qua từng cạnh (edge) của polygon để tìm cạnh gần point nhất
+    for (let i = 0; i < newWorldPoints.length; i++) {
+      const p1 = newWorldPoints[i];
+      const p2 = newWorldPoints[(i + 1) % newWorldPoints.length];
+
+      const { distance } = MathUtils.pointToLineSegmentDistance(
+        point.x, point.y,
+        p1.x, p1.y,
+        p2.x, p2.y
+      );
+
+      if (distance < minDistance) {
+        minDistance = distance;
+        pointIndex = i;
+      }
+    }
+
+    newWorldPoints = [...newWorldPoints.slice(0, pointIndex + 1), point, ...newWorldPoints.slice(pointIndex + 1)];
+    let newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
+      return MathUtils.applyInverseTransform(p, newTransform);
+    });
+
+    // room.isScanData = false;
+    const oldTransform = room.transform;
+    room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
+    room.updateCalculatedData();
+
+    // // Re-render để cập nhật Konva Group và đính kèm lại các event handlers cho các điểm mới
+    this.render(room);
   }
 }

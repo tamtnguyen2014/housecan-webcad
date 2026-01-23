@@ -30,7 +30,8 @@ export interface IRemove {
     id: string,
     type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window',
     floorPlan: FloorPlan,
-    viewer: FloorPlanViewer | null
+    viewer: FloorPlanViewer | null,
+    eventBus: EventBus,
   ): boolean;
   removeRoom(
     roomId: string,
@@ -43,7 +44,8 @@ export interface IRemove {
     id: string,
     type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window',
     floorPlan: FloorPlan,
-    viewer: FloorPlanViewer | null
+    viewer: FloorPlanViewer | null,
+    eventBus: EventBus
   ): boolean;
 }
 
@@ -109,14 +111,14 @@ export class DeleteService implements IRemove {
       // Nếu RoomHandler chưa sẵn sàng, xóa trực tiếp từ FloorPlan
       floorPlan.deleteEntity(roomEntity);
       // Emit event room-deleted
-      eventBus.emit('room-deleted', {
-        identifier: roomId,
-        name: roomName,
-        timestamp: Date.now(),
-        roomData: roomData,
-      });
+      
     }
-
+    eventBus.emit('room-deleted', {
+      identifier: roomId,
+      name: roomName,
+      timestamp: Date.now(),
+      roomData: roomData,
+    });
     // Log ra console với format: item - remove room - onchange id
     console.log('item - remove room - onchange', roomId);
 
@@ -147,7 +149,8 @@ export class DeleteService implements IRemove {
     id: string,
     type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window',
     floorPlan: FloorPlan,
-    viewer: FloorPlanViewer | null
+    viewer: FloorPlanViewer | null,
+    eventBus: EventBus
   ): boolean {
     if (!id || !floorPlan) {
       console.warn('[DeleteService] Cannot remove element: missing id or floorPlan');
@@ -160,6 +163,7 @@ export class DeleteService implements IRemove {
     const entityInFloorPlan = floorPlan.getEntityByIdentifier(id);
     if (entityInFloorPlan) {
       floorPlan.deleteEntity(entityInFloorPlan);
+      
       console.log(`[DeleteService] Entity removed from FloorPlan: ${id}`);
     }
 
@@ -194,18 +198,13 @@ export class DeleteService implements IRemove {
     // Coi như thành công nếu đã xóa từ FloorPlan
     if (entityInFloorPlan) {
       success = true;
+      eventBus.emit('facility-deleted', {
+        identifier: entityInFloorPlan?.identifier,
+        name: entityInFloorPlan?.name,
+        timestamp: Date.now(),
+        facilityData: convertEntityToJson(entityInFloorPlan),
+      });
     }
-
-    if (success) {
-      console.log(`[${type.toUpperCase()}] ${type} deleted successfully:`, id);
-
-      // Không cần gọi viewer.loadData() và viewer.render() vì điều đó sẽ tạo lại entity
-      // Handler đã xóa visual (Konva group) và entity đã bị xóa khỏi FloorPlan
-      // Chỉ cần redraw layer đã được thực hiện trong deleteEntity()
-    } else {
-      console.warn(`[${type.toUpperCase()}] Failed to delete ${type}:`, id);
-    }
-
     return success;
   }
   public removeRoom(
@@ -268,14 +267,14 @@ export class DeleteService implements IRemove {
       
       floorPlan.removeEntity(roomEntity);
       // Emit event room-removed
-      eventBus.emit('room-removed', {
-        identifier: roomId,
-        name: roomName,
-        timestamp: Date.now(),
-        roomData: roomData,
-      });
+      
     }
-
+    eventBus.emit('room-removed', {
+      identifier: roomId,
+      name: roomName,
+      timestamp: Date.now(),
+      roomData: roomData,
+    });
     // Log ra console với format: item - remove room - onchange id
     console.log('item - remove room - onchange', roomId);
 
@@ -306,7 +305,8 @@ export class DeleteService implements IRemove {
     id: string,
     type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window',
     floorPlan: FloorPlan,
-    viewer: FloorPlanViewer | null
+    viewer: FloorPlanViewer | null,
+    eventBus: EventBus
   ): boolean {
     if (!id || !floorPlan) {
       console.warn('[DeleteService] Cannot remove element: missing id or floorPlan');
@@ -360,16 +360,12 @@ export class DeleteService implements IRemove {
     // Coi như thành công nếu đã xóa từ FloorPlan
     if (entityInFloorPlan) {
       success = true;
-    }
-
-    if (success) {
-      console.log(`[${type.toUpperCase()}] ${type} removed successfully:`, id);
-
-      // Không cần gọi viewer.loadData() và viewer.render() vì điều đó sẽ tạo lại entity
-      // Handler đã xóa visual (Konva group) và entity đã bị xóa khỏi FloorPlan
-      // Chỉ cần redraw layer đã được thực hiện trong deleteEntity()
-    } else {
-      console.warn(`[${type.toUpperCase()}] Failed to delete ${type}:`, id);
+      eventBus.emit('facility-removed', {
+        identifier: entityInFloorPlan?.identifier,
+        name: entityInFloorPlan?.name,
+        timestamp: Date.now(),
+        facilityData: convertEntityToJson(entityInFloorPlan),
+      });
     }
 
     return success;

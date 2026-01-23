@@ -232,6 +232,11 @@ export class FloorPlanViewer {
     const stage = new Stage(this.container.id, stageConfig);
     this.stage = stage.getStage();
     this.gridHelper = new GridHelper(this.stage);
+
+    // Set GridHelper cho RoomHandler để snap node
+    const roomHandler = RoomHandler.getInstance();
+    roomHandler.setGridHelper(this.gridHelper);
+
     this.eventManager = new EventManager(this.stage);
     this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
     this.stage.add(this.mainLayer);
@@ -1085,7 +1090,8 @@ export class FloorPlanViewer {
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
-        this.scale
+        this.scale,
+        this.gridHelper || undefined
       );
     }
 
@@ -1095,7 +1101,8 @@ export class FloorPlanViewer {
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
-        this.scale
+        this.scale,
+        this.gridHelper || undefined
       );
     }
 
@@ -1418,7 +1425,8 @@ export class FloorPlanViewer {
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
-        this.scale
+        this.scale,
+        this.gridHelper || undefined
       );
     }
 
@@ -1428,7 +1436,8 @@ export class FloorPlanViewer {
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
-        this.scale
+        this.scale,
+        this.gridHelper || undefined
       );
     }
 

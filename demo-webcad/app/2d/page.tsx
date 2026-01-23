@@ -21,6 +21,7 @@ import {
   Save,
   Lock,
   Unlock,
+  ArrowDownToDot,
   Archive,
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
@@ -63,6 +64,8 @@ import {
   deleteService,
   FloorType,
   DraftHandler,
+  MathUtils,
+  FacilityHandler,
   IEntity,
 } from '../../../src';
 import { IDraft } from '../../../src/Optiframe/Properties';
@@ -111,8 +114,8 @@ const Page2D = () => {
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
   const [isElementLocked, setIsElementLocked] = useState(false);
   // Removed unused isDrawing state
-  const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | null>(null);
-  const wallEditModeRef = useRef<'add' | 'remove' | null>(null);
+  const [wallEditMode, setWallEditMode] = useState<'add' | 'remove' | 'addPoint' | null>(null);
+  const wallEditModeRef = useRef<'add' | 'remove' | 'addPoint' | null>(null);
   const [roomClusterMode, setRoomClusterMode] = useState<boolean>(false);
   const roomClusterModeRef = useRef<boolean>(false);
 
@@ -369,10 +372,8 @@ const Page2D = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
     handleDeleteElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
   };
-  const handleElementCtxRemove = () => {
-    if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
-    handleRemoveElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
-  };
+  
+  
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
     visible: false,
@@ -652,7 +653,7 @@ const Page2D = () => {
               thickness: wall.thickness,
               height: wall.height,
               rotation: wall.rotation,
-              transform: wall.transform  ? wall.transform.toArray() : [],
+              transform: wall.transform ? wall.transform.toArray() : [],
               scale: wall.scale,
               isScanData: wall.isScanData !== undefined ? wall.isScanData : true,
               isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
@@ -842,14 +843,23 @@ const Page2D = () => {
         viewerRef.current.setSelectedElementId(null);
       }
     };
-    
-    //  originalRoomId: roomEntity.identifier,
-    //   originalRoomName: roomEntity.name,
-    //   newRoomId: duplicatedRoomEntity.identifier,
-    //   newRoomName: duplicatedRoomEntity.name,
-    //   offset: { x: 0, y: 0, z: 0 }, 
-    //   timestamp: Date.now(),
-    //   roomData: convertEntityToJson(duplicatedRoomEntity),
+
+    const handleFacilityDeleted = (event:{
+      identifier: string,
+      name: string,
+      timestamp: Date,
+      facilityData: NewFormatItem,
+    })=>{
+      console.log("Onchange deleted", event);
+    }
+    const handleFacilityRemoved = (event:{
+      identifier: string,
+      name: string,
+      timestamp: Date,
+      facilityData: NewFormatItem,
+    })=>{
+      console.log("Onchange removed", event);
+    }
     const handleRoomDuplicated = (event: {
       originalRoomId: string;
       originalRoomName: string;
@@ -890,7 +900,7 @@ const Page2D = () => {
       }
 
       const roomInfo = getRoomInfo(roomId);
-      
+
       // Log đầy đủ room data và walls data
       console.log('[Page2D] [ONCHANGE] room-dragged', {
         ...roomInfo,
@@ -1723,8 +1733,8 @@ const Page2D = () => {
       }
     };
 
-    
-      
+
+
     // [ADD] Handle entity unselected event
     const handleEntityUnselected = (payload: { entityId: string | null }) => {
       // Log previous selected entity payload if exists
@@ -1955,6 +1965,8 @@ const Page2D = () => {
     eventBus.on('room-selection-changed', handleRoomSelected);
     eventBus.on('room-deleted', handleRoomDeleted);
     eventBus.on('room-removed', handleRoomRemoved);
+    eventBus.on('facility-deleted', handleFacilityDeleted);
+    eventBus.on('facility-removed', handleFacilityRemoved);
     eventBus.on('room-duplicated', handleRoomDuplicated);
     eventBus.on('room-merge-failed', handleRoomMergeFailed);
     // Register handler gộp cho tất cả room merge cases
@@ -2666,8 +2678,8 @@ const Page2D = () => {
       }
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
-      const notRemovedItems= convertAllEntitiesToJson(notRemovedEntities);
-      const removedItems= convertAllEntitiesToJson(removedEntities);
+      const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
+      const removedItems = convertAllEntitiesToJson(removedEntities);
       const jsonItems = [...notRemovedItems, ...removedItems];
       // Log tổng kết (có thể comment nếu không cần)
       // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
@@ -2697,80 +2709,80 @@ const Page2D = () => {
       console.error('[handleSaveDataToJson] Error saving data:', error);
     }
   };
-  const convertAllEntitiesToJson = (allEntities: IEntity[]) =>{
+  const convertAllEntitiesToJson = (allEntities: IEntity[]) => {
     const jsonItems: (NewFormatItem | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] })[] = [];
 
-      // Track processed entity identifiers to avoid duplicates
-      const processedIds = new Set<string>();
+    // Track processed entity identifiers to avoid duplicates
+    const processedIds = new Set<string>();
 
-      for (const entity of allEntities) {
-        if (processedIds.has(entity.identifier)) continue;
+    for (const entity of allEntities) {
+      if (processedIds.has(entity.identifier)) continue;
 
-        // Kiểm tra xem có phải room được merge không
-        if (entity.category === Category.ROOM) {
-          const roomEntity = entity as RoomEntity;
+      // Kiểm tra xem có phải room được merge không
+      if (entity.category === Category.ROOM) {
+        const roomEntity = entity as RoomEntity;
 
-          if (roomEntity.attributes?.isMergedRoom && roomEntity.attributes?.oldRoomData) {
-            const roomData = convertEntityToJson(entity);
-            if (roomData) {
-              // Format đặc biệt cho merged room
-              jsonItems.push({
-                roomData: roomData,
-                oldRoomData: roomEntity.attributes.oldRoomData
-              });
-              processedIds.add(entity.identifier);
+        if (roomEntity.attributes?.isMergedRoom && roomEntity.attributes?.oldRoomData) {
+          const roomData = convertEntityToJson(entity);
+          if (roomData) {
+            // Format đặc biệt cho merged room
+            jsonItems.push({
+              roomData: roomData,
+              oldRoomData: roomEntity.attributes.oldRoomData
+            });
+            processedIds.add(entity.identifier);
 
-              // Chỉ log khi có merged room để tracking
-              console.log('[handleSaveDataToJson] Saved merged room:', {
-                roomId: entity.identifier,
-                mergeCase: roomEntity.attributes.mergeCase,
-                oldRoomCount: roomEntity.attributes.oldRoomData.length
-              });
-              continue;
-            }
+            // Chỉ log khi có merged room để tracking
+            console.log('[handleSaveDataToJson] Saved merged room:', {
+              roomId: entity.identifier,
+              mergeCase: roomEntity.attributes.mergeCase,
+              oldRoomCount: roomEntity.attributes.oldRoomData.length
+            });
+            continue;
           }
         }
+      }
 
-        // Format bình thường cho các entity khác
-        const jsonItem = convertEntityToJson(entity);
-        if (jsonItem) {
-          jsonItems.push(jsonItem);
-          processedIds.add(entity.identifier);
+      // Format bình thường cho các entity khác
+      const jsonItem = convertEntityToJson(entity);
+      if (jsonItem) {
+        jsonItems.push(jsonItem);
+        processedIds.add(entity.identifier);
 
-          // [NEW] If it's a room, check for attached walls (e.g. user drawn walls stored in RoomEntity.wallEntities)
-          // These walls might not be in the top-level allEntities list but need to be saved.
-          if (entity.category === Category.ROOM) {
-            const roomEntity = entity as RoomEntity;
-            if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
-              for (const wall of roomEntity.wallEntities) {
-                if (!processedIds.has(wall.identifier)) {
-                  const wallJson = convertEntityToJson(wall);
-                  if (wallJson) {
-                    jsonItems.push(wallJson);
-                    processedIds.add(wall.identifier);
-                  }
+        // [NEW] If it's a room, check for attached walls (e.g. user drawn walls stored in RoomEntity.wallEntities)
+        // These walls might not be in the top-level allEntities list but need to be saved.
+        if (entity.category === Category.ROOM) {
+          const roomEntity = entity as RoomEntity;
+          if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+            for (const wall of roomEntity.wallEntities) {
+              if (!processedIds.has(wall.identifier)) {
+                const wallJson = convertEntityToJson(wall);
+                if (wallJson) {
+                  jsonItems.push(wallJson);
+                  processedIds.add(wall.identifier);
                 }
               }
             }
           }
+        }
 
-        } else {
-          // Chỉ log warning cho các entity không convert được (trừ floor_container là bình thường)
-          if (entity.category !== 'floor_container') {
-            console.warn('[handleSaveDataToJson] Failed to convert entity:', {
-              identifier: entity.identifier,
-              category: entity.category,
-            });
-          }
+      } else {
+        // Chỉ log warning cho các entity không convert được (trừ floor_container là bình thường)
+        if (entity.category !== 'floor_container') {
+          console.warn('[handleSaveDataToJson] Failed to convert entity:', {
+            identifier: entity.identifier,
+            category: entity.category,
+          });
         }
       }
+    }
     return jsonItems
   }
-  
-  const handleShowRemovedItems = () =>{
+
+  const handleShowRemovedItems = () => {
     setIsRemovedItemsPanelOpen(true);
   }
-  
+
   const handleRestoreEntity = (identifier: string) => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) {
@@ -3337,6 +3349,124 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
+  const handlesetcreateDotWallEntity = (roomId: string) => {
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan) {
+      console.warn('[handlesetcreateDotWallEntity] No floor plan available');
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Tìm room entity
+    const roomEntity = currentFloorPlan.getRoomEntities().find(r => r.identifier === roomId);
+    if (!roomEntity) {
+      console.warn('[handlesetcreateDotWallEntity] Room not found:', roomId);
+      setRoomCtxMenu((s) => ({ ...s, visible: false }));
+      return;
+    }
+
+    // Set wall edit mode để xử lý click events
+    setWallEditMode('addPoint');
+    wallEditModeRef.current = 'addPoint';
+
+    // Setup events cho các walls
+    const walls = roomEntity.wallEntities || [];
+    walls.forEach(wall => {
+      if (wall.konvaLine) {
+        // Remove existing listeners để tránh duplicate
+        wall.konvaLine.off('mouseenter.wallHover');
+        wall.konvaLine.off('mouseleave.wallHover');
+        wall.konvaLine.off('click.removeWall');
+        wall.konvaLine.off('click.addWall');
+        wall.konvaLine.off('click.addPointWall');
+
+        // Setup hover events
+        wall.konvaLine.on('mouseenter.wallHover', () => {
+          wall.onHoverEnter();
+        });
+
+        wall.konvaLine.on('mouseleave.wallHover', () => {
+          wall.onHoverLeave();
+        });
+
+        // Setup click event để thêm điểm và chia tường
+        wall.konvaLine.on('click.addPointWall', (e) => {
+          if (wallEditModeRef.current !== 'addPoint') return;
+
+          // Lấy vị trí click relative to the room group
+          // wall.konvaLine nằm trong roomEntity.group, nên cần lấy position trong local coordinates của group
+          const group = roomEntity.group;
+          if (!group) {
+            console.warn('[handlesetcreateDotWallEntity] Cannot get room group');
+            return;
+          }
+
+          const stage = group.getStage();
+          if (!stage) {
+            console.warn('[handlesetcreateDotWallEntity] Cannot get stage');
+            return;
+          }
+
+          // Lấy pointer position trong stage coordinates
+          const stagePointerPos = stage.getPointerPosition();
+          if (!stagePointerPos) {
+            console.warn('[handlesetcreateDotWallEntity] Cannot get pointer position');
+            return;
+          }
+
+          // Convert từ stage coordinates sang group's local coordinates
+          // Group có thể có position, rotation, scale
+          const groupTransform = group.getAbsoluteTransform().copy();
+          // Invert để convert từ absolute (stage) sang local (group)
+          groupTransform.invert();
+          const localPos = groupTransform.point(stagePointerPos);
+
+          const clickPoint = {
+            x: localPos.x,
+            y: localPos.y
+          };
+          // Tính điểm gần nhất trên tường (sử dụng MathUtils)
+          // Bây giờ clickPoint và wall.startPoint/endPoint đều ở cùng coordinate system (local)
+          const { distance, point: closestPoint } = MathUtils.pointToLineSegmentDistance(
+            clickPoint.x,
+            clickPoint.y,
+            wall.startPoint.x,
+            wall.startPoint.y,
+            wall.endPoint.x,
+            wall.endPoint.y
+          );
+
+          // Kiểm tra xem điểm có quá gần với startPoint hoặc endPoint không
+          const MIN_SEGMENT_LENGTH = 0.1; // 10cm
+          const distToStart = MathUtils.calculateDistance(closestPoint, wall.startPoint);
+          const distToEnd = MathUtils.calculateDistance(closestPoint, wall.endPoint);
+
+          if (distToStart < MIN_SEGMENT_LENGTH || distToEnd < MIN_SEGMENT_LENGTH) {
+            return;
+          }
+          const roomHandler = RoomHandler.getInstance();
+          roomHandler.createNewPointForPolygon(closestPoint, wall.identifier, roomEntity);
+          // Reset wall edit mode
+          setWallEditMode(null);
+          wallEditModeRef.current = null;
+
+          // // Sử dụng roomHandler.render để gắn lại đầy đủ các event handlers (drag nodes, click, v.v.)
+          // roomHandler.render(roomEntity);
+
+          // Remove all event listeners
+          walls.forEach(w => {
+            if (w.konvaLine) {
+              w.konvaLine.off('mouseenter.wallHover');
+              w.konvaLine.off('mouseleave.wallHover');
+              w.konvaLine.off('click.addPointWall');
+            }
+          });
+        });
+      }
+    });
+
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
 
   // Helper: Handle delete door/stair/equipment
   const handleDeleteElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
@@ -3346,19 +3476,10 @@ const Page2D = () => {
       return;
     }
 
-    deleteService.deleteElement(id, type, currentFloorPlan, viewerRef.current);
+    deleteService.deleteElement(id, type, currentFloorPlan, viewerRef.current, EventBus.getInstance());
     closeMenu();
   };
-  // const handleRemoveElement = (id: string, type: 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window', closeMenu: () => void) => {
-  //   const currentFloorPlan = floorPlanRef.current;
-  //   if (!currentFloorPlan || !viewerRef.current) {
-  //     closeMenu();
-  //     return;
-  //   }
-
-  //   deleteService.removeElement(id, type, currentFloorPlan, viewerRef.current);
-  //   closeMenu();
-  // };
+  
   const handleCtxRemove = (roomId: string) => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) {
@@ -3552,7 +3673,8 @@ const Page2D = () => {
         selectedElementId,
         selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
         currentFloorPlan,
-        viewerRef.current
+        viewerRef.current,
+        EventBus.getInstance()
       );
     }
 
@@ -3591,7 +3713,8 @@ const Page2D = () => {
         selectedElementId,
         selectedElementType as 'door' | 'stair' | 'bim' | 'pillar' | 'wall',
         currentFloorPlan,
-        viewerRef.current
+        viewerRef.current,
+        EventBus.getInstance()
       );
     }
 
@@ -3957,13 +4080,16 @@ const Page2D = () => {
               'absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-3',
               wallEditMode === 'add' ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
             )}>
-              <div className='font-semibold'>
-                {wallEditMode === 'add' ? 'Add Wall Mode' : 'Remove Wall Mode'}
-              </div>
               <div className='text-sm opacity-90'>
-                {wallEditMode === 'add'
-                  ? 'Click on deleted walls to restore them'
-                  : 'Click on walls to delete them'}
+                {wallEditMode === 'addPoint' ? 'Add Point Mode' :
+                  wallEditMode === 'add' ? 'Add Wall Mode' :
+                    'Remove Wall Mode'}
+              </div>
+
+              <div className='text-sm opacity-90'>
+                {wallEditMode === 'addPoint' ? 'Click on walls to add point' :
+                  wallEditMode === 'add' ? 'Click on deleted walls to restore them' :
+                    'Click on walls to delete them'}
               </div>
               <button
                 onClick={() => {
@@ -4160,6 +4286,35 @@ const Page2D = () => {
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
                     {wallEditMode === 'remove' ? 'Exit Remove Wall Mode' : 'Remove Wall Mode (Click to activate)'} {!selectedRoomId && !wallEditMode && '(Select a room)'}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        wallEditMode === 'addPoint'
+                          ? 'bg-red-500 text-white hover:bg-red-600'
+                          : selectedRoomId
+                            ? 'hover:bg-[#D1DBF0]'
+                            : 'opacity-50 cursor-not-allowed'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (wallEditMode === 'addPoint') {
+                          // Exit mode
+                          setWallEditMode(null);
+                          wallEditModeRef.current = null;
+                        } else if (selectedRoomId) {
+                          handlesetcreateDotWallEntity(selectedRoomId);
+                        }
+                      }}
+                    >
+                      <ArrowDownToDot className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {wallEditMode === 'addPoint' ? 'Exit Add Point' : 'Add Point (Click to activate)'} {!selectedRoomId && !wallEditMode && '(Select a room)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>

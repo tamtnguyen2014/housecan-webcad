@@ -7,6 +7,7 @@ import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
 import { Point } from '../../types';
 import { MetaData } from '../../types/Data';
+import { GridHelper } from '../helpers/GridHelper';
 
 export abstract class BaseDrawingHelper {
   protected stage: Konva.Stage;
@@ -14,6 +15,8 @@ export abstract class BaseDrawingHelper {
   protected drawGroup: Konva.Group;
   protected eventBus: EventBus;
   protected scale: number;
+  protected gridHelper?: GridHelper;
+  protected isSnapActive: boolean = false;
 
   protected isEnabled: boolean = false;
 
@@ -22,13 +25,21 @@ export abstract class BaseDrawingHelper {
     layer: Konva.Layer,
     drawGroup: Konva.Group,
     eventBus: EventBus,
-    scale: number
+    scale: number,
+    gridHelper?: GridHelper
   ) {
     this.stage = stage;
     this.layer = layer;
     this.drawGroup = drawGroup;
     this.eventBus = eventBus;
     this.scale = scale;
+    this.gridHelper = gridHelper;
+
+    // Lắng nghe snap state changes
+    this.eventBus.on('snap-state-changed', (isActive: boolean) => {
+      this.isSnapActive = isActive;
+      console.log('[BaseDrawingHelper] Snap state changed:', isActive);
+    });
   }
 
   /**
@@ -104,6 +115,20 @@ export abstract class BaseDrawingHelper {
   protected stopEvent(e: Konva.KonvaEventObject<MouseEvent>): void {
     e.evt.stopPropagation();
     e.evt.preventDefault();
+  }
+
+  /**
+   * Apply snap to position if snap is active
+   * @param pos - Position to snap
+   * @returns Snapped position or original position
+   */
+  protected applySnap(pos: Point): Point {
+    if (!this.isSnapActive || !this.gridHelper) {
+      return pos;
+    }
+
+    const snappedPos = this.gridHelper.findNearestSnapPoint(pos);
+    return snappedPos || pos;
   }
 
   /**

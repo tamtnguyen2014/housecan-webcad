@@ -113,10 +113,12 @@ export class DraftHandler extends EntityHandler<DraftEntity> {
         if (this.selectedIds.size === 0) return;
 
         // Check if any selected entity is locked
+        let isLocked = false;
         for (const id of this.selectedIds) {
             const entity = this.getEntity(id);
             if (entity && (entity as any).locked) {
-                return;
+                isLocked = true;
+                break;
             }
         }
 
@@ -127,7 +129,9 @@ export class DraftHandler extends EntityHandler<DraftEntity> {
                 nodes: nodes,
                 centeredScaling: true,
                 rotationSnaps: [0, 90, 180, 270],
-                enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+                enabledAnchors: isLocked ? [] : ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+                resizeEnabled: !isLocked,
+                rotateEnabled: !isLocked
             });
             this.konvaGroup?.getLayer()?.add(this.transformer);
             this.konvaGroup?.getLayer()?.batchDraw();

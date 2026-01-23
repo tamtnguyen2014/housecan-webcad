@@ -55,8 +55,12 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     if (!this.isEnabled) return;
 
     this.stopEvent(e);
-    const pos = this.getCanvasPosition(e.evt);
-    console.log('[MOUSE DOWN] pos:', pos);
+    let pos = this.getCanvasPosition(e.evt);
+
+    // Apply snap to start point
+    pos = this.applySnap(pos);
+
+    console.log('[MOUSE DOWN] pos:', pos, 'snapActive:', this.isSnapActive);
     this.startPoint = pos;
     this.createPreviewRect(pos);
   };
@@ -64,15 +68,28 @@ export class DragDrawingHelper extends BaseDrawingHelper {
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.startPoint || !this.previewRect) return;
 
-    const currentPos = this.getCanvasPosition(e.evt);
+    let currentPos = this.getCanvasPosition(e.evt);
+
+    // Apply snap to current position để 4 đỉnh của rectangle đều nằm trên snap points
+    currentPos = this.applySnap(currentPos);
+
     this.updatePreviewRect(this.startPoint, currentPos);
   };
 
   handleMouseUp = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.startPoint || !this.config) return;
 
-    const currentPos = this.getCanvasPosition(e.evt);
-    console.log('[MOUSE UP] currentPos:', currentPos);
+    let currentPos = this.getCanvasPosition(e.evt);
+
+    // Apply snap to final position
+    currentPos = this.applySnap(currentPos);
+
+    console.log(
+      '[MOUSE UP] currentPos:',
+      currentPos,
+      'snapActive:',
+      this.isSnapActive
+    );
     const width = currentPos.x - this.startPoint.x;
     const height = currentPos.y - this.startPoint.y;
 

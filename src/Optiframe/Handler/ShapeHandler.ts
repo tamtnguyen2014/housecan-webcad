@@ -331,12 +331,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     });
 
     if (isAnyLocked) {
-      if (this.transformer) {
-        this.transformer.destroy();
-        this.transformer = null;
-      }
-      this.konvaGroup?.getLayer()?.batchDraw();
-      return;
+      console.log('[ShapeHandler] Locked shapes selected, updating transformer to locked state');
     }
 
     this.updateTransformer();
@@ -370,9 +365,10 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     // Check locked state
     const shapeId = group.id();
     const entity = this.entities.getByIdentifier(shapeId);
-    if (entity && (entity as any).locked) {
-      this.konvaGroup.getLayer()?.batchDraw();
-      return;
+    const isLocked = entity && (entity as any).locked;
+    if (isLocked) {
+      // Proceed to create locked transformer
+      console.log(`[ShapeHandler.updateTransformer] Shape is locked, showing locked transformer.`);
     }
 
     // Get the shape inside the group to determine type
@@ -387,7 +383,9 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     // Define anchors based on type
     let enabledAnchors: string[] = [];
 
-    if (isLineOrArrow) {
+    if (isLocked) {
+      enabledAnchors = [];
+    } else if (isLineOrArrow) {
       // For Lines/Arrows: Only show corners.
       enabledAnchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
     } else if (isText) {
@@ -420,6 +418,8 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       centeredScaling: false,
       rotationSnaps: [0, 90, 180, 270],
       enabledAnchors: enabledAnchors,
+      resizeEnabled: !isLocked,
+      rotateEnabled: !isLocked,
 
       keepRatio: false,
 

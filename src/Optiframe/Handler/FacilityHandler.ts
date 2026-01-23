@@ -430,9 +430,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     });
 
     if (isAnyLocked) {
-      this.destroyTransformer();
-      this.konvaLayer?.batchDraw();
-      return;
+      console.log('[FacilityHandler] Locked facilities selected, updating transformer to locked state');
     }
 
     this._updateTransformer();
@@ -456,10 +454,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       }
 
       // Check locked state
-      if ((facilityExists as any).locked) {
-        // Do not create transformer if locked
-        // But keep selection
-        return;
+      const isLocked = (facilityExists as any).locked;
+      if (isLocked) {
+        // Continue to create transformer, but it will be configured as locked (no anchors)
+        console.log(`[FacilityHandler._updateTransformer] Facility is locked, showing locked transformer.`);
       }
 
       // Tìm group bằng nhiều cách
@@ -572,15 +570,19 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facilityGroup: Konva.Group,
     facility: FacilityEntity
   ): void {
+    const isLocked = (facility as any).locked;
+
     this.transformer = new Konva.Transformer({
       nodes: [targetNode],
-      keepRatio: this.shouldKeepRatio(),
+      keepRatio: isLocked ? false : this.shouldKeepRatio(),
       borderDash: [3, 3],
-      rotateEnabled: this.shouldEnableRotation(),
+      rotateEnabled: isLocked ? false : this.shouldEnableRotation(),
       rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
       rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
+      enabledAnchors: isLocked ? [] : undefined, // undefined implies default (all enabled for the shape type) or handled by default
+      resizeEnabled: !isLocked,
     });
 
     this.transformer.on('transformend', () => {
