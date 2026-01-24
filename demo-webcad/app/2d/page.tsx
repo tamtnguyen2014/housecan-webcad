@@ -67,6 +67,15 @@ import {
   MathUtils,
   FacilityHandler,
   IEntity,
+  StairEntity,
+  EquipmentEntity,
+  VentilationEquipmentEntity,
+  ElectricalEntity,
+  FittingEntity,
+  WindowEntity,
+  StructureEntity,
+  ObjectEntity,
+  WallEntity,
 } from '../../../src';
 import { IDraft } from '../../../src/Optiframe/Properties';
 import { DraftItem } from './constants/DataTypes';
@@ -2487,8 +2496,8 @@ const Page2D = () => {
     // [ADD] Handler cho window-resized event
     const handleWindowResized = (payload: {
       id: string;
-      window: any;
-      roomEntity: any | null;
+      window: WindowEntity;
+      roomEntity: RoomEntity | null;
     }) => {
       console.log('[WINDOW] Window resized:', {
         windowId: payload.id,
@@ -2504,9 +2513,9 @@ const Page2D = () => {
       x: number;
       y: number;
       rotation: number;
-      fitting: any;
+      fitting: FittingEntity;
       roomId: string | null;
-      roomEntity: any | null;
+      roomEntity: RoomEntity | null;
     }) => {
       console.log('[FITTING/DOOR] Fitting moved:', {
         fittingId: payload.id,
@@ -2521,8 +2530,8 @@ const Page2D = () => {
     // [ADD] Handler cho fitting-resized event (door/opening)
     const handleFittingResized = (payload: {
       id: string;
-      fitting: any;
-      roomEntity: any | null;
+      fitting: FittingEntity;
+      roomEntity: RoomEntity | null;
     }) => {
       console.log('[FITTING/DOOR] Fitting resized:', {
         fittingId: payload.id,
@@ -2668,14 +2677,7 @@ const Page2D = () => {
       // Get all entities from FloorPlan
       const notRemovedEntities = currentFloorPlan.entities.items;
       const removedEntities = currentFloorPlan.removedEntities.items;
-      if (!notRemovedEntities || notRemovedEntities.length === 0) {
-        console.warn('[handleSaveDataToJson] No entities found to save');
-        return;
-      }
-      if (!removedEntities || removedEntities.length === 0) {
-        console.warn('[handleSaveDataToJson] No removedEntities found to save');
-        return;
-      }
+      
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
@@ -2805,6 +2807,86 @@ const Page2D = () => {
 
     // Restore entity using FloorPlan method
     currentFloorPlan.restoreEntity(entity);
+    
+    // Add entity back to appropriate handler
+    switch (entity.category) {
+      case Category.STAIR:
+        {
+          const stairHandler = StairHandler.getInstance();
+          if (stairHandler.isContextReady()) {
+            stairHandler.addEntity(entity as StairEntity);
+          }
+        }
+        break;
+      
+      case Category.EQUIPMENT:
+        {
+          const equipmentHandler = EquipmentHandler.getInstance();
+          if (equipmentHandler.isContextReady()) {
+            equipmentHandler.addEntity(entity as EquipmentEntity);
+          }
+        }
+        break;
+      
+      case Category.VENTILATION_EQUIPMENT:
+        {
+          const ventilationHandler = VentilationEquipmentHandler.getInstance();
+          if (ventilationHandler.isContextReady()) {
+            ventilationHandler.addEntity(entity as VentilationEquipmentEntity);
+          }
+        }
+        break;
+      
+      case Category.ELECTRICAL:
+        {
+          const electricalHandler = ElectricalHandler.getInstance();
+          if (electricalHandler.isContextReady()) {
+            electricalHandler.addEntity(entity as ElectricalEntity);
+          }
+        }
+        break;
+      
+      case Category.FITTING:
+      case Category.WINDOW:
+        {
+          const fittingHandler = FittingHandler.getInstance();
+          if (fittingHandler.isContextReady()) {
+            fittingHandler.addEntity(entity as FittingEntity | WindowEntity);
+          }
+        }
+        break;
+      
+      case Category.WALL:
+        {
+          const wallHandler = WallHandler.getInstance();
+          if (wallHandler.isContextReady()) {
+            wallHandler.addEntity(entity as WallEntity);
+          }
+        }
+        break;
+      
+      case Category.OBJECT:
+        {
+          const objectHandler = ObjectHandler.getInstance();
+          if (objectHandler.isContextReady()) {
+            objectHandler.addEntity(entity as ObjectEntity);
+          }
+        }
+        break;
+      
+      case Category.ROOM:
+        {
+          const roomHandler = RoomHandler.getInstance();
+          if (roomHandler.isContextReady()) {
+            roomHandler.addEntity(entity as RoomEntity);
+          }
+        }
+        break;
+      
+      default:
+        console.warn('[handleRestoreEntity] No handler for category:', entity.category);
+        break;
+    }
 
     // Reload and render to show the restored entity
     const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();

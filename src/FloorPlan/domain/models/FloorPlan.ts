@@ -88,9 +88,32 @@ export class FloorPlan {
     )[]
   ): FloorPlan {
     const plan = new FloorPlan();
-
     // FloorContainer sẽ được tạo riêng khi cần (không tạo mặc định)
     // Sử dụng FloorPlanViewer.createFloorContainerIfNeeded() để tạo khi cần
+
+    // Separate items into regular items and removed items
+    const regularItems: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[] = [];
+    const removedItems: NewFormatItem[] = [];
+
+    items.forEach((rawItem) => {
+      let item: NewFormatItem;
+
+      if (FloorPlan.isMergedRoomFormat(rawItem)) {
+        item = rawItem.roomData;
+      } else {
+        item = rawItem as NewFormatItem;
+      }
+
+      // Check if item is removed
+      if (item.annotation?.isRemoved === true) {
+        removedItems.push(item);
+      } else {
+        regularItems.push(rawItem);
+      }
+    });
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
@@ -104,8 +127,8 @@ export class FloorPlan {
     const objectHandler = ObjectHandler.getInstance();
     const wallHandler = WallHandler.getInstance();
 
-    // Pass 1: Group items by project_room_id and identify standalone items
-    items.forEach((rawItem) => {
+    // Pass 1: Group regular items by project_room_id and identify standalone items
+    regularItems.forEach((rawItem) => {
       // Handle merged room format: { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
       let item: NewFormatItem;
       let isMergedRoom = false;
@@ -147,7 +170,7 @@ export class FloorPlan {
     });
 
     // Pass 2: Process Rooms
-    items.forEach((rawItem) => {
+    regularItems.forEach((rawItem) => {
       let item: NewFormatItem;
       let isMergedRoom = false;
       let oldRoomData: NewFormatItem[] | null = null;
@@ -286,6 +309,11 @@ export class FloorPlan {
       plan.processStandaloneItem(item, plan);
     });
 
+    // Process removed items (items with annotation.isRemoved === true)
+    removedItems.forEach((item) => {
+      plan.processRemovedItem(item, plan);
+    });
+
     // FloorContainer sẽ được tạo riêng khi cần thông qua FloorPlanViewer.createFloorContainerIfNeeded()
 
     return plan;
@@ -371,6 +399,89 @@ export class FloorPlan {
       if (handler) {
         handler.addEntity(entity);
       }
+    }
+  }
+
+  /**
+   * Process removed item (item with annotation.isRemoved === true)
+   * Create appropriate entity based on item_type
+   * Entity will be added to removedEntities collection only, NOT to handlers
+   */
+  private processRemovedItem(item: NewFormatItem, floorPlan: FloorPlan): void {
+    if (!item.annotation || !item.annotation.item_type) {
+      console.warn(
+        '[FloorPlan.processRemovedItem] Item missing annotation or item_type:',
+        item
+      );
+      return;
+    }
+
+    const itemType = item.annotation.item_type;
+    let entity: BaseEntity | null = null;
+
+    switch (itemType) {
+      case Category.WALL:
+        // Walls are typically part of rooms, removed standalone walls are rare
+        console.warn(
+          '[FloorPlan.processRemovedItem] Removed standalone wall detected, skipping:',
+          item.id
+        );
+        break;
+
+      case Category.ROOM:
+        // Create room entity for removed room
+        entity = new RoomEntity();
+        (entity as RoomEntity).setEntityByItem(item);
+        break;
+
+      case Category.FITTING:
+      case Category.DOOR:
+      case Category.OPENING:
+        entity = this.createFittingEntity(item);
+        break;
+
+      case Category.WINDOW:
+        entity = this.createWindowEntity(item);
+        break;
+
+      case Category.STAIR:
+        entity = this.createStairEntity(item);
+        break;
+
+      case Category.EQUIPMENT:
+        entity = this.createEquipmentEntity(item);
+        break;
+
+      case Category.ELECTRICAL:
+        entity = this.createElectricalEntity(item);
+        break;
+
+      case Category.VENTILATION_EQUIPMENT:
+        entity = this.createVentilationEquipmentEntity(item);
+        break;
+
+      case Category.OBJECT:
+        entity = this.createObjectEntity(item);
+        break;
+
+      case Category.STRUCTURE:
+        entity = this.createStructureEntity(item);
+        break;
+
+      default:
+        console.warn(
+          `[FloorPlan.processRemovedItem] Unknown item_type: ${itemType}`,
+          item
+        );
+        break;
+    }
+
+    if (entity) {
+      // Add to removedEntities collection only, NOT to handlers
+      floorPlan.removedEntities.add(entity);
+      console.log(
+        `[FloorPlan.processRemovedItem] Added removed entity: ${entity.identifier} (${entity.category})`
+      );
     }
   }
 
