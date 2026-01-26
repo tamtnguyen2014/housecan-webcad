@@ -397,15 +397,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     
     // [SNAP] Set dragBoundFunc để snap room đến điểm grid gần nhất
     containerGroup.draggable(true);
+    // containerGroup.dragBoundFunc((pos) => {
+    //   // Snap tắt → di chuyển tự do
+    //   if (!this.snapHandler.canSnap()) {
+    //     return pos;
+    //   }
+    //   // Position already in pixels, apply snap directly
+    //   const snappedPos = this.snapHandler.applySnap(pos);
+    //   // console.log('[SNAP] [RoomHandler.dragBoundFunc] Room position snapped:', { original: pos, snapped: snappedPos });
+    //   return snappedPos;
+    // });
     containerGroup.dragBoundFunc((pos) => {
-      // Snap tắt → di chuyển tự do
-      if (!this.snapHandler.canSnap()) {
-        return pos;
-      }
-      // Position already in pixels, apply snap directly
-      const snappedPos = this.snapHandler.applySnap(pos);
-      // console.log('[SNAP] [RoomHandler.dragBoundFunc] Room position snapped:', { original: pos, snapped: snappedPos });
-      return snappedPos;
+      return pos;
     });
     
     containerGroup.off('click');
