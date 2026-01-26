@@ -8,12 +8,20 @@ import { BaseItem, FacilityItem, Category } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
+import { GridHelper } from '../../FloorPlan/presentation/helpers/GridHelper';
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
  */
 export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   protected snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
+  
+  // Snap properties
+  protected gridHelper?: GridHelper;
+  protected isSnapActive: boolean = true;
+  
+  // Snap indicator
+  private snapIndicator: Konva.Circle | null = null;
 
   // ============================================================================
   // Rendering Context Setup
@@ -53,6 +61,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       });
     }
 
+  }
+
+  /**
+   * Set GridHelper để sử dụng snap logic
+   */
+  public setGridHelper(gridHelper: GridHelper): void {
+    this.gridHelper = gridHelper;
   }
 
   // ============================================================================
@@ -577,7 +592,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       keepRatio: isLocked ? false : this.shouldKeepRatio(),
       borderDash: [3, 3],
       rotateEnabled: isLocked ? false : this.shouldEnableRotation(),
-      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotationSnaps: this.rotationSnaps,
       rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,

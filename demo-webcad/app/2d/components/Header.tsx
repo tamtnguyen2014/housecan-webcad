@@ -36,6 +36,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const [form, setForm] = useState({
     gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
+    rotSnap: '45', // Mặc định xoay 45 độ
     floor: getFloorValueFromType(floorTypeFromUrl),
   });
 
@@ -176,10 +177,35 @@ const Header = ({ onFloorChange }: HeaderProps) => {
     console.log('Grid module changed to:', gridModule, 'mm');
   }, [eventBus, form.gridSize]);
 
+  // Handle rotation snap change
+  const handleRotSnapChange = (value: string) => {
+    // Check for negative input (including just '-')
+    if (value.includes('-') || (value !== '' && Number(value) < 0)) {
+      eventBus.emit('rotation-snap-invalid', { message: "Góc xoay không được âm!" });
+      return;
+    }
+
+    // Check for value > 360
+    if (value !== '' && Number(value) > 360) {
+      eventBus.emit('rotation-snap-invalid', { message: "Góc xoay không được lớn hơn 360 độ!" });
+      return;
+    }
+
+    setForm((prevForm) => ({
+      ...prevForm,
+      rotSnap: value,
+    }));
+  };
+
+  useEffect(() => {
+    const rotStep = parseInt(form.rotSnap) || 0;
+    eventBus.emit('rotation-snap-step-changed', rotStep);
+  }, [eventBus, form.rotSnap]);
+
   // Lắng nghe sync-snap-state sau khi các effect đã đăng ký
   useEffect(() => {
     const handleSyncSnapState = () => {
-      console.log('[Header] 🔄 Syncing snap state:', {
+      console.log('[Header] Syncing snap state:', {
         isSnapActive,
         snapSize: form.snapSize,
         gridSize: form.gridSize,
@@ -283,6 +309,22 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                   placeholder="900"
                 />
                 <span className='text-sm text-gray-600 whitespace-nowrap'>mm</span>
+              </div>
+            </div>
+            <div className='flex h-full w-[17rem] items-center border-r pl-3.5'>
+              <div className='flex items-center w-full pr-2'>
+                <span className='text-sm text-gray-600 font-medium whitespace-nowrap pr-2'>Rotate Snap:</span>
+                <input
+                  type="number"
+                  value={form.rotSnap}
+                  step="5"
+                  min="0"
+                  max="360"
+                  onChange={(e) => handleRotSnapChange(e.target.value)}
+                  className={cn('w-10 px-1 py-0.5 border-none outline-none bg-transparent text-sm text-center')}
+                  placeholder="45"
+                />
+                <span className='text-sm text-gray-600 whitespace-nowrap'>deg</span>
               </div>
             </div>
             <div className='flex h-full w-[13rem] items-center border-r pl-3.5'>

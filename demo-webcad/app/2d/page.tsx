@@ -381,8 +381,8 @@ const Page2D = () => {
     if (!elementCtxMenu.elementId || !elementCtxMenu.elementType) return;
     handleDeleteElement(elementCtxMenu.elementId, elementCtxMenu.elementType, () => setElementCtxMenu((s) => ({ ...s, visible: false })));
   };
-  
-  
+
+
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
     visible: false,
@@ -683,6 +683,17 @@ const Page2D = () => {
       }
     };
 
+    // [ADD] Listen for rotation snap change
+    const handleRotationSnapChanged = (step: number) => {
+      FittingHandler.getInstance().updateRotationSnaps(step);
+      StairHandler.getInstance().updateRotationSnaps(step);
+      EquipmentHandler.getInstance().updateRotationSnaps(step);
+      VentilationEquipmentHandler.getInstance().updateRotationSnaps(step);
+      ElectricalHandler.getInstance().updateRotationSnaps(step);
+      ShapeHandler.getInstance().updateRotationSnaps(step);
+    };
+    eventBus.on('rotation-snap-step-changed', handleRotationSnapChanged);
+
     // Listen for merge selected rooms request from Header
     const handleMergeSelectedRoomsRequested = () => {
       console.log('[Page2D] Merge selected rooms requested from Header');
@@ -715,6 +726,15 @@ const Page2D = () => {
         message: payload.message || 'Các phòng không thể được nối lại. Vui lòng kiểm tra phòng bạn đã chọn.',
       });
     };
+
+    // [ADD] Listen for rotation snap invalid input
+    const handleRotationSnapInvalid = (payload: { message: string }) => {
+      setMergeErrorModal({
+        visible: true,
+        message: payload.message,
+      });
+    };
+    eventBus.on('rotation-snap-invalid', handleRotationSnapInvalid);
 
     // Listen for existing mode toggled from Header
     const handleExistingModeToggled = (payload: { enabled: boolean }) => {
@@ -853,20 +873,20 @@ const Page2D = () => {
       }
     };
 
-    const handleFacilityDeleted = (event:{
+    const handleFacilityDeleted = (event: {
       identifier: string,
       name: string,
       timestamp: Date,
       facilityData: NewFormatItem,
-    })=>{
+    }) => {
       console.log("Onchange deleted", event);
     }
-    const handleFacilityRemoved = (event:{
+    const handleFacilityRemoved = (event: {
       identifier: string,
       name: string,
       timestamp: Date,
       facilityData: NewFormatItem,
-    })=>{
+    }) => {
       console.log("Onchange removed", event);
     }
     const handleRoomDuplicated = (event: {
@@ -1969,6 +1989,10 @@ const Page2D = () => {
       setShapeCtxMenu((s) => ({ ...s, visible: false }));
     };
 
+    const handleRoomNameChanged = (payload: { roomId: string; roomName: string; roomData: NewFormatItem }) => {
+      console.log('[Page2D] [ONCHANGE] room-name-changed', payload);
+    };
+
     eventBus.on('grid-module-changed', handleGridModuleChanged);
     eventBus.on('merge-selected-rooms-requested', handleMergeSelectedRoomsRequested);
     eventBus.on('room-selection-changed', handleRoomSelected);
@@ -1987,6 +2011,7 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('room-name-changed', handleRoomNameChanged);
 
 
     // Listen for room segments changed (chu vi sàn và chu vi tường)
@@ -2677,7 +2702,7 @@ const Page2D = () => {
       // Get all entities from FloorPlan
       const notRemovedEntities = currentFloorPlan.entities.items;
       const removedEntities = currentFloorPlan.removedEntities.items;
-      
+
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
@@ -2807,7 +2832,7 @@ const Page2D = () => {
 
     // Restore entity using FloorPlan method
     currentFloorPlan.restoreEntity(entity);
-    
+
     // Add entity back to appropriate handler
     switch (entity.category) {
       case Category.STAIR:
@@ -2818,7 +2843,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.EQUIPMENT:
         {
           const equipmentHandler = EquipmentHandler.getInstance();
@@ -2827,7 +2852,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.VENTILATION_EQUIPMENT:
         {
           const ventilationHandler = VentilationEquipmentHandler.getInstance();
@@ -2836,7 +2861,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.ELECTRICAL:
         {
           const electricalHandler = ElectricalHandler.getInstance();
@@ -2845,7 +2870,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.FITTING:
       case Category.WINDOW:
         {
@@ -2855,7 +2880,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.WALL:
         {
           const wallHandler = WallHandler.getInstance();
@@ -2864,7 +2889,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.OBJECT:
         {
           const objectHandler = ObjectHandler.getInstance();
@@ -2873,7 +2898,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       case Category.ROOM:
         {
           const roomHandler = RoomHandler.getInstance();
@@ -2882,7 +2907,7 @@ const Page2D = () => {
           }
         }
         break;
-      
+
       default:
         console.warn('[handleRestoreEntity] No handler for category:', entity.category);
         break;
@@ -3446,7 +3471,6 @@ const Page2D = () => {
       setRoomCtxMenu((s) => ({ ...s, visible: false }));
       return;
     }
-
     // Set wall edit mode để xử lý click events
     setWallEditMode('addPoint');
     wallEditModeRef.current = 'addPoint';
@@ -3561,7 +3585,7 @@ const Page2D = () => {
     deleteService.deleteElement(id, type, currentFloorPlan, viewerRef.current, EventBus.getInstance());
     closeMenu();
   };
-  
+
   const handleCtxRemove = (roomId: string) => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) {

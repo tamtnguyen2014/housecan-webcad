@@ -159,7 +159,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // NewFormatItem không có attributes, nên để {}
       const { annotation, ...attributes } = item;
-      this.attributes = attributes;
+      this.attributes = {
+        ...attributes,
+        sections: annotation?.sections
+      };
 
       // Check if annotation has walls data, load them instead of auto-generating
       const hasWallsInAnnotation = annotation?.walls && Array.isArray(annotation.walls) && annotation.walls.length > 0;
@@ -280,10 +283,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    */
   private updateExistingWalls(oldPolygon: Point2D[], newPolygon: Point2D[]): void {
     const walls = this.wallEntities;
-
     if (walls.length === 0) return;
     const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
-
     const newPolygonTransform = MathUtils.applyTransform(newPolygon, this.transform);
     const updatedWalls: WallEntity[] = [];
     const usedWallIds = new Set<string>();
@@ -309,7 +310,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           wall.isScanData = this.isScanData;
           wall.color = this.wallColor || WALL_COLOR;
           wall.thickness = WALL_THICKNESS;
-          wall.scale = this.scale;
+          wall.scale = 100;
           wall.project_room_id = this.metaData.project_room_id;
         } else {
           continue;
@@ -327,7 +328,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallTransform.makeRotationY((angle * Math.PI) / 180);
       wallTransform.setPosition(centerX, 0, -centerY);
       wall.transform = wallTransform;
-
       updatedWalls.push(wall);
       usedWallIds.add(wall.identifier);
     }
@@ -336,6 +336,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const internalWalls = this.wallEntities.filter(w => w.wallType === WallType.INTERNAL && !usedWallIds.has(w.identifier));
 
     this.wallEntities = [...updatedWalls, ...internalWalls];
+    console.log('[DEBUG] updatedWalls', updatedWalls);
+    console.log('[DEBUG] internalWalls', internalWalls);
     // Nodes sẽ được build trong drawWalls() khi render
   }
 

@@ -416,7 +416,8 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     this.transformer = new Konva.Transformer({
       nodes: selectedNodes,
       centeredScaling: false,
-      rotationSnaps: [0, 90, 180, 270],
+      rotationSnaps: this.rotationSnaps,
+      rotationSnapTolerance: 10,
       enabledAnchors: enabledAnchors,
       resizeEnabled: !isLocked,
       rotateEnabled: !isLocked,

@@ -8,6 +8,7 @@ import { EventBus } from '../../core/EventBus';
 import { Point } from '../../types';
 import { MetaData } from '../../types/Data';
 import { GridHelper } from '../helpers/GridHelper';
+import { SnapHandler } from '../../../Optiframe/Handler/SnapHandler';
 
 export abstract class BaseDrawingHelper {
   protected stage: Konva.Stage;
@@ -16,7 +17,7 @@ export abstract class BaseDrawingHelper {
   protected eventBus: EventBus;
   protected scale: number;
   protected gridHelper?: GridHelper;
-  protected isSnapActive: boolean = false;
+  protected snapHandler: SnapHandler;
 
   protected isEnabled: boolean = false;
 
@@ -34,12 +35,12 @@ export abstract class BaseDrawingHelper {
     this.eventBus = eventBus;
     this.scale = scale;
     this.gridHelper = gridHelper;
+    this.snapHandler = new SnapHandler(eventBus);
 
-    // Lắng nghe snap state changes
-    this.eventBus.on('snap-state-changed', (isActive: boolean) => {
-      this.isSnapActive = isActive;
-      console.log('[BaseDrawingHelper] Snap state changed:', isActive);
-    });
+    // Setup SnapHelper if GridHelper is provided
+    if (gridHelper) {
+      this.snapHandler.setSnapHelper(gridHelper.getSnapHelper());
+    }
   }
 
   /**
@@ -61,11 +62,14 @@ export abstract class BaseDrawingHelper {
   }
 
   protected getCanvasPosition(e: MouseEvent): Point {
-    const pointer = this.stage.getPointerPosition();
-    if (!pointer) return { x: 0, y: 0 };
+    // Lấy tọa độ từ event trực tiếp thay vì dùng stage.getPointerPosition()
+    const rect = this.stage.container().getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
 
+    // Transform về coordinate system của drawGroup
     const transform = this.drawGroup.getAbsoluteTransform().copy().invert();
-    const localPos = transform.point(pointer);
+    const localPos = transform.point({ x, y });
 
     return { x: localPos.x, y: localPos.y };
   }
@@ -123,12 +127,7 @@ export abstract class BaseDrawingHelper {
    * @returns Snapped position or original position
    */
   protected applySnap(pos: Point): Point {
-    if (!this.isSnapActive || !this.gridHelper) {
-      return pos;
-    }
-
-    const snappedPos = this.gridHelper.findNearestSnapPoint(pos);
-    return snappedPos || pos;
+    return this.snapHandler.applySnap(pos) as Point;
   }
 
   /**

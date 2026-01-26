@@ -237,6 +237,23 @@ export class FloorPlanViewer {
     const roomHandler = RoomHandler.getInstance();
     roomHandler.setGridHelper(this.gridHelper);
 
+    // Set GridHelper cho các Facility Handlers để snap facilities
+    const stairHandler = StairHandler.getInstance();
+    stairHandler.setGridHelper(this.gridHelper);
+
+    const fittingHandler = FittingHandler.getInstance();
+    fittingHandler.setGridHelper(this.gridHelper);
+
+    const equipmentHandler = EquipmentHandler.getInstance();
+    equipmentHandler.setGridHelper(this.gridHelper);
+
+    const electricalHandler = ElectricalHandler.getInstance();
+    electricalHandler.setGridHelper(this.gridHelper);
+
+    const ventilationEquipmentHandler =
+      VentilationEquipmentHandler.getInstance();
+    ventilationEquipmentHandler.setGridHelper(this.gridHelper);
+
     this.eventManager = new EventManager(this.stage);
     this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
     this.stage.add(this.mainLayer);

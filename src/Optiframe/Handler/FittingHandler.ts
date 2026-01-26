@@ -499,7 +499,7 @@ export class FittingHandler extends FacilityHandler {
       keepRatio: isLocked ? false : true,
       borderDash: [3, 3],
       rotateEnabled: isLocked ? false : true,
-      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotationSnaps: this.rotationSnaps,
       rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
