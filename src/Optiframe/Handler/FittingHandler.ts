@@ -492,16 +492,19 @@ export class FittingHandler extends FacilityHandler {
 
     let startAspectRatio = 1;
 
+    const isLocked = (facility as any).locked;
+
     this.transformer = new Konva.Transformer({
       nodes: [rect],
-      keepRatio: true,
+      keepRatio: isLocked ? false : true,
       borderDash: [3, 3],
-      rotateEnabled: true,
-      rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
+      rotateEnabled: isLocked ? false : true,
+      rotationSnaps: this.rotationSnaps,
       rotationSnapTolerance: 10,
       centeredScaling: false,
       flipEnabled: false,
-      enabledAnchors: ['middle-left', 'middle-right'],
+      enabledAnchors: isLocked ? [] : ['middle-left', 'middle-right'],
+      resizeEnabled: !isLocked,
       boundBoxFunc: (oldBox, newBox) => {
         const MIN_WIDTH = 20;
         if (Math.abs(newBox.width) < MIN_WIDTH) {

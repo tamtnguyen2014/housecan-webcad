@@ -7,6 +7,9 @@ import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
 
+// Constants
+const SNAP_THRESHOLD = 20; // Default snap threshold in pixels
+
 // Type definitions
 export interface PointConfig {
   minPoints?: number;
@@ -71,7 +74,8 @@ export class PointDrawingHelper extends BaseDrawingHelper {
         snapPoints.push(this.points[0]);
       }
 
-      const threshold = (this.config.snapThreshold || 10) / this.scale;
+      const threshold =
+        (this.config.snapThreshold || SNAP_THRESHOLD) / this.scale;
       const snapped = this.findNearestPoint(pos, snapPoints, threshold);
       if (snapped) {
         pos = snapped;
@@ -98,7 +102,8 @@ export class PointDrawingHelper extends BaseDrawingHelper {
         snapPoints.push(this.points[0]);
       }
 
-      const threshold = (this.config.snapThreshold || 10) / this.scale;
+      const threshold =
+        (this.config.snapThreshold || SNAP_THRESHOLD) / this.scale;
       const snapped = this.findNearestPoint(pos, snapPoints, threshold);
 
       if (snapped) {

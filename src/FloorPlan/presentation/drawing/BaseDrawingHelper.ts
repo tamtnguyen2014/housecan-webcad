@@ -7,6 +7,8 @@ import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
 import { Point } from '../../types';
 import { MetaData } from '../../types/Data';
+import { GridHelper } from '../helpers/GridHelper';
+import { SnapHandler } from '../../../Optiframe/Handler/SnapHandler';
 
 export abstract class BaseDrawingHelper {
   protected stage: Konva.Stage;
@@ -14,6 +16,8 @@ export abstract class BaseDrawingHelper {
   protected drawGroup: Konva.Group;
   protected eventBus: EventBus;
   protected scale: number;
+  protected gridHelper?: GridHelper;
+  protected snapHandler: SnapHandler;
 
   protected isEnabled: boolean = false;
 
@@ -22,13 +26,21 @@ export abstract class BaseDrawingHelper {
     layer: Konva.Layer,
     drawGroup: Konva.Group,
     eventBus: EventBus,
-    scale: number
+    scale: number,
+    gridHelper?: GridHelper
   ) {
     this.stage = stage;
     this.layer = layer;
     this.drawGroup = drawGroup;
     this.eventBus = eventBus;
     this.scale = scale;
+    this.gridHelper = gridHelper;
+    this.snapHandler = new SnapHandler(eventBus);
+
+    // Setup SnapHelper if GridHelper is provided
+    if (gridHelper) {
+      this.snapHandler.setSnapHelper(gridHelper.getSnapHelper());
+    }
   }
 
   /**
@@ -50,11 +62,14 @@ export abstract class BaseDrawingHelper {
   }
 
   protected getCanvasPosition(e: MouseEvent): Point {
-    const pointer = this.stage.getPointerPosition();
-    if (!pointer) return { x: 0, y: 0 };
+    // Lấy tọa độ từ event trực tiếp thay vì dùng stage.getPointerPosition()
+    const rect = this.stage.container().getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
 
+    // Transform về coordinate system của drawGroup
     const transform = this.drawGroup.getAbsoluteTransform().copy().invert();
-    const localPos = transform.point(pointer);
+    const localPos = transform.point({ x, y });
 
     return { x: localPos.x, y: localPos.y };
   }
@@ -104,6 +119,15 @@ export abstract class BaseDrawingHelper {
   protected stopEvent(e: Konva.KonvaEventObject<MouseEvent>): void {
     e.evt.stopPropagation();
     e.evt.preventDefault();
+  }
+
+  /**
+   * Apply snap to position if snap is active
+   * @param pos - Position to snap
+   * @returns Snapped position or original position
+   */
+  protected applySnap(pos: Point): Point {
+    return this.snapHandler.applySnap(pos) as Point;
   }
 
   /**

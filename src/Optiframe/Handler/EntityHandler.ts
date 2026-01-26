@@ -20,6 +20,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected selectionEnabled: boolean = true;
   protected removedEntities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
+
+  protected rotationStep: number = 45;
+  protected rotationSnaps: number[] = [0, 45, 90, 135, 180, 225, 270, 315];
   public setSelectionEnabled(enabled: boolean): void {
     this.selectionEnabled = enabled;
     if (!enabled) {
@@ -197,10 +200,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     // Remove from collection
-    entity.isRemoved=true;
+    entity.isRemoved = true;
     this.removedEntities.add(entity);
     this.entities.remove(entity);
-    
+
     // Redraw layer
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
@@ -298,4 +301,30 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * Tạo entity từ JSON data (khi load từ file)
    */
   abstract createFromJson(rawData: any, rotation: number): TEntity;
+
+  /**
+   * Update rotation snaps based on step
+   * @param step - Step angle in degrees (e.g. 45)
+   */
+  public updateRotationSnaps(step: number): void {
+    this.rotationStep = step;
+
+    // Calculate snaps
+    const snaps: number[] = [];
+    if (step > 0) {
+      for (let i = 0; i < 360; i += step) {
+        snaps.push(i);
+      }
+    } else {
+      snaps.push(0);
+    }
+    this.rotationSnaps = snaps;
+
+    // Update existing transformer if exists
+    if (this.transformer) {
+      this.transformer.rotationSnaps(this.rotationSnaps);
+      this.transformer.getLayer()?.batchDraw();
+    }
+  }
+
 }

@@ -11,7 +11,6 @@ import { EventBus } from '../../FloorPlan/core/EventBus';
 export interface ImageDrawConfig extends PointConfig {
     imageUrl: string;
 }
-
 export class ImageDrawingHelper extends PointDrawingHelper {
     private imageObj: HTMLImageElement | null = null;
     private ghostImage: Konva.Image | null = null;

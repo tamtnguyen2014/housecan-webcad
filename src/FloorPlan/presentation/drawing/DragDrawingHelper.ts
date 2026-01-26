@@ -5,7 +5,9 @@
 
 import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
+import { GridHelper } from '../helpers/GridHelper';
 import Konva from 'konva';
+import { isPowerOfTwo } from 'three/src/math/MathUtils';
 
 // Type definitions
 export interface DragConfig {
@@ -55,7 +57,12 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     if (!this.isEnabled) return;
 
     this.stopEvent(e);
-    const pos = this.getCanvasPosition(e.evt);
+    let pos = this.getCanvasPosition(e.evt);
+    console.log('[MOUSE DOWN] Raw mouse pos:', pos);
+    // Apply snap to start point
+    pos = { x: pos.x * 100, y: pos.y * 100 };
+    pos = this.applySnap(pos);
+    pos = { x: pos.x / 100, y: pos.y / 100 };
     console.log('[MOUSE DOWN] pos:', pos);
     this.startPoint = pos;
     this.createPreviewRect(pos);
@@ -64,15 +71,32 @@ export class DragDrawingHelper extends BaseDrawingHelper {
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.startPoint || !this.previewRect) return;
 
-    const currentPos = this.getCanvasPosition(e.evt);
+    let currentPos = this.getCanvasPosition(e.evt);
+
+    // Apply snap to current position để 4 đỉnh của rectangle đều nằm trên snap points
+    currentPos = { x: currentPos.x * 100, y: currentPos.y * 100 };
+    currentPos = this.applySnap(currentPos);
+    currentPos = { x: currentPos.x / 100, y: currentPos.y / 100 };
+
     this.updatePreviewRect(this.startPoint, currentPos);
   };
 
   handleMouseUp = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.startPoint || !this.config) return;
 
-    const currentPos = this.getCanvasPosition(e.evt);
-    console.log('[MOUSE UP] currentPos:', currentPos);
+    const originalPos = this.getCanvasPosition(e.evt);
+    const originalPos_covert = {
+      x: originalPos.x * 100,
+      y: originalPos.y * 100,
+    };
+    console.log('[MOUSE UP] Điểm trước khi snap:', originalPos);
+    // Apply snap to final position
+    let currentPos = this.applySnap(originalPos_covert);
+    currentPos = {
+      x: currentPos.x / 100,
+      y: currentPos.y / 100,
+    };
+    console.log('[MOUSE UP] Điểm sau khi snap:', currentPos);
     const width = currentPos.x - this.startPoint.x;
     const height = currentPos.y - this.startPoint.y;
 
@@ -92,6 +116,18 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     // Not used in drag mode
   };
 
+  /**
+   * Tạo preview rectangle (hình chữ nhật nét đứt xanh lá) khi bắt đầu vẽ
+   *
+   * 🎯 **SNAP BEHAVIOR:**
+   * - `pos` đã được snap tự động ở `handleMouseDown` qua `applySnap()`
+   * - Điểm bắt đầu không sử dụng raw mouse position
+   * - Luôn snap tới snapPoint gần nhất (grid intersections, endpoints, midpoints)
+   * - Khi kéo chuột (`handleMouseMove`), vị trí cũng được snap liên tục
+   * - Preview rect chỉ di chuyển theo các điểm đã snap, không theo raw mouse
+   *
+   * @param pos - Điểm bắt đầu đã được snap (not raw mouse position)
+   */
   private createPreviewRect(pos: Point): void {
     this.previewRect = new Konva.Rect({
       x: pos.x,

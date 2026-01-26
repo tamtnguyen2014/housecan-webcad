@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import { ViewerConfig } from '../../constants/ViewerConfig';
 import { EventBus } from '../../core/EventBus';
+import { SnapHelper } from './SnapHelper';
 
 export interface VisibleArea {
   x: number;
@@ -14,10 +15,17 @@ export class GridHelper {
   private stage: Konva.Stage;
   private gridLayer: Konva.Layer | null = null;
   private gridModule: number; // Module value (mm per cell)
+  private snapValue: number = 1 / 2; // Snap subdivision (1, 0.5, 0.25)
+  private showSnapDots: boolean = false; // Hiện các điểm snap
+  // private showSnapDots: boolean = true; // Hiện các điểm snap
+
+  // SnapHelper quản lý tất cả các điểm snap
+  private snapHelper: SnapHelper;
 
   constructor(stage: Konva.Stage, gridUnit?: number) {
     this.eventBus = EventBus.getInstance();
     this.stage = stage;
+    this.snapHelper = new SnapHelper(stage);
     // Round to nearest valid step (5mm increments)
     this.gridModule = this.roundToNearestStep(
       gridUnit || ViewerConfig.GRID.DEFAULT_MODULE,
@@ -58,17 +66,36 @@ export class GridHelper {
     this.eventBus.on('stage:wheel', () => {
       this.drawGrid();
     });
+
+    // Lắng nghe snap value changed để vẽ lại các điểm snap
+    this.eventBus.on('snap-value-changed', (snapValue: string) => {
+      this.parseAndSetSnapValue(snapValue);
+      this.drawGrid();
+    });
   }
 
   /**
-   * Vẽ lưới trên stage
+   * Parse snap value từ string (ví dụ: "1/2", "1/4", "1")
+   */
+  private parseAndSetSnapValue(snapValue: string): void {
+    if (snapValue.includes('/')) {
+      const [numerator, denominator] = snapValue.split('/').map(Number);
+      this.snapValue = numerator / denominator;
+    } else {
+      this.snapValue = Number(snapValue) || 1 / 2;
+    }
+  }
+
+  /**
+   * Vẽ lưới trên stage với các điểm snap
    */
   public drawGrid(): void {
     if (!this.gridLayer) return;
 
     this.gridLayer.destroyChildren();
+
     const scale = this.stage.scaleX();
-    const gridSize = this.calculateGridVisualSize(); // Dynamic size based on module
+    const gridSize = this.calculateGridVisualSize(); // Dynamic size based on module (1 ô = 900mm = 90px)
     const stageWidth = this.stage.width();
     const stageHeight = this.stage.height();
 
@@ -80,15 +107,18 @@ export class GridHelper {
       height: stageHeight / scale,
     };
 
-    // Calculate grid boundaries
-    const startX = Math.floor(visibleArea.x / gridSize) * gridSize;
+    // Calculate grid boundaries (mở rộng ra để đảm bảo có đủ điểm snap)
+    const padding = gridSize * 10; // Thêm padding lớn
+    const startX = Math.floor((visibleArea.x - padding) / gridSize) * gridSize;
     const endX =
-      Math.ceil((visibleArea.x + visibleArea.width) / gridSize) * gridSize;
-    const startY = Math.floor(visibleArea.y / gridSize) * gridSize;
+      Math.ceil((visibleArea.x + visibleArea.width + padding) / gridSize) *
+      gridSize;
+    const startY = Math.floor((visibleArea.y - padding) / gridSize) * gridSize;
     const endY =
-      Math.ceil((visibleArea.y + visibleArea.height) / gridSize) * gridSize;
+      Math.ceil((visibleArea.y + visibleArea.height + padding) / gridSize) *
+      gridSize;
 
-    // Draw vertical lines
+    // Draw vertical lines (major grid)
     for (let i = startX; i <= endX; i += gridSize) {
       const isMajorLine = Math.abs(i) % (gridSize * 5) === 0;
       this.gridLayer.add(
@@ -100,7 +130,7 @@ export class GridHelper {
       );
     }
 
-    // Draw horizontal lines
+    // Draw horizontal lines (major grid)
     for (let j = startY; j <= endY; j += gridSize) {
       const isMajorLine = Math.abs(j) % (gridSize * 5) === 0;
       this.gridLayer.add(
@@ -112,7 +142,106 @@ export class GridHelper {
       );
     }
 
+    // Tạo danh sách snap points và vẽ dots
+    this.createSnapPoints(startX, endX, startY, endY, gridSize, scale);
+
+    // Tạo snap points cho door (luôn là 1/8)
+    this.snapHelper.createSnapPoints_Door(startX, endX, startY, endY, gridSize);
+
     this.gridLayer.batchDraw();
+  }
+
+  /**
+   * Tạo danh sách snap points và vẽ dots
+   * LƯU Ý: Lưu TẤT CẢ các điểm snap (bao gồm cả grid corners)
+   */
+  private createSnapPoints(
+    startX: number,
+    endX: number,
+    startY: number,
+    endY: number,
+    gridSize: number,
+    scale: number
+  ): void {
+    if (!this.gridLayer) return;
+
+    // Tính snap increment (khoảng cách giữa các điểm snap)
+    const snapIncrement = gridSize * this.snapValue;
+
+    // Tạo snap points trong SnapHelper
+    this.snapHelper.createSnapPoints(
+      startX,
+      endX,
+      startY,
+      endY,
+      gridSize,
+      this.snapValue
+    );
+
+    // console.log('[SNAP] snapIncrement:', snapIncrement);
+    // Radius của dot tùy theo zoom level
+    const dotRadius = Math.max(2 / scale, 0.5);
+    // console.log('[SNAP] dotRadius:', dotRadius);
+
+    // Vẽ dots nếu được bật
+    if (this.showSnapDots) {
+      for (const point of this.snapHelper.snapPoints) {
+        const dot = new Konva.Circle({
+          x: point.x,
+          y: point.y,
+          radius: dotRadius,
+          fill: '#888',
+          listening: true,
+        });
+
+        // Click phải để hiển thị tọa độ
+        dot.on('contextmenu', (e) => {
+          e.evt.preventDefault(); // Ngăn context menu mặc định
+          const pos = dot.position();
+
+          // Chuyển đổi từ pixel sang meters (METERS_TO_PIXELS = 100)
+          const METERS_TO_PIXELS = 100;
+          const posInMeters = {
+            x: pos.x / METERS_TO_PIXELS,
+            y: pos.y / METERS_TO_PIXELS,
+          };
+          console.log(
+            `[SNAP] [SNAP DOT] Tọa độ lưới (pixels): x=${pos.x.toFixed(2)}, y=${pos.y.toFixed(2)}`
+          );
+          // console.log(
+          //   `[SNAP] [SNAP DOT] Tọa độ thực tế (meters): x=${posInMeters.x.toFixed(2)}m, y=${posInMeters.y.toFixed(2)}m`
+          // );
+        });
+
+        // Hover effect - đổi màu khi hover
+        dot.on('mouseenter', () => {
+          dot.fill('#00D9FF');
+          this.gridLayer?.batchDraw();
+        });
+
+        dot.on('mouseleave', () => {
+          dot.fill('#888');
+          this.gridLayer?.batchDraw();
+        });
+
+        this.gridLayer.add(dot);
+      }
+    }
+  }
+
+  /**
+   * Tìm snap point gần nhất với vị trí cho trước
+   * KHÔNG dùng công thức, chỉ tìm trong danh sách điểm đã tạo
+   */
+  public findNearestSnapPoint(
+    pos: { x: number; y: number },
+    useDoorSnap: boolean = false
+  ): { x: number; y: number } | null {
+    return this.snapHelper.findNearestSnapPoint(
+      pos,
+      this.calculateGridVisualSize(),
+      useDoorSnap
+    );
   }
 
   /**
@@ -152,6 +281,28 @@ export class GridHelper {
    */
   public getGridVisualSize(): number {
     return this.calculateGridVisualSize();
+  }
+
+  /**
+   * Bật/tắt hiển thị snap dots
+   */
+  public setShowSnapDots(show: boolean): void {
+    this.showSnapDots = show;
+    this.drawGrid();
+  }
+
+  /**
+   * Lấy snap value hiện tại
+   */
+  public getSnapValue(): number {
+    return this.snapValue;
+  }
+
+  /**
+   * Lấy SnapHelper instance
+   */
+  public getSnapHelper(): SnapHelper {
+    return this.snapHelper;
   }
 
   public destroy(): void {

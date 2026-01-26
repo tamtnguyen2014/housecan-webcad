@@ -6,7 +6,6 @@
 import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point2D } from '../../Optiframe/Utils/MathUtils';
 import Konva from 'konva';
-
 // Type definitions
 export interface PointConfig {
   minPoints?: number;

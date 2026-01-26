@@ -31,9 +31,11 @@ export interface RoomDrawConfig {
   minPoints: number;
 }
 
+import { ViewerConfig } from '../../constants/ViewerConfig';
+
 const DEFAULT_CONFIG: RoomDrawConfig = {
   fillColor: '#4ade80',
-  strokeColor: '#16a34a',
+  strokeColor: ViewerConfig.COLORS.WALL,
   strokeWidth: 3,
   previewOpacity: 0.8,
   pointRadius: 6,
