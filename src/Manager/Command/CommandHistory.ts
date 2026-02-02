@@ -1,4 +1,4 @@
-import { ICommand } from './Command';
+import { ICommand } from './ICommand';
 
 export class CommandHistory {
     private history: ICommand[] = [];

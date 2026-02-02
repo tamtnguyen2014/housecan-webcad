@@ -65,3 +65,10 @@ export interface NodeMoveEvent {
   newX: number;
   newY: number;
 }
+
+export enum EditMode {
+  ADD = 'add',
+  REMOVE = 'remove',
+  ADD_POINT = 'addPoint',
+  OFF = 'off'
+}

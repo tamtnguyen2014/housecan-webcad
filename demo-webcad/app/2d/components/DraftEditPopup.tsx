@@ -106,6 +106,19 @@ export const DraftEditPopup: React.FC<DraftEditPopupProps> = ({ onClose }) => {
                     className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
                 />
             </div>
+
+            {/* Visibility Toggle */}
+            <div className="flex items-center mt-4">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        className="form-checkbox h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                        defaultChecked={true}
+                        onChange={(e) => handler.setVisibleSelected(e.target.checked)}
+                    />
+                    <span className="text-xs font-semibold text-gray-700">Show Image</span>
+                </label>
+            </div>
         </div>
     );
 };

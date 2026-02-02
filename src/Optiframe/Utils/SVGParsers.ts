@@ -24,6 +24,10 @@ export interface SVGData {
     viewBox: SVGViewBoxData;
     mainRect: SVGRectData;
     fixedHeight?: boolean;
+    parts?: {
+        mainSvg: string;
+        rectSvg: string;
+    };
 }
 
 export interface ImageNodeDimensions extends IRectDimensions { }
@@ -101,28 +105,84 @@ export function parseSVGText(svgText: string, svgUrl?: string): SVGData | null {
             height: rectHeight ? parseFloat(rectHeight) : 0,
         };
 
-        console.log('[SVG] parseSVGText: SVG Dimensions', {
-            viewBox: {
-                raw: viewBoxStr,
-                ...viewBoxData,
-            },
-            main_rect: {
-                ...mainRectData,
-            },
-        });
-
         // Check for fixed_height flag on main_rect or root svg
         const fixedHeight = mainRect.getAttribute('fixed_height') === 'true' || svgEl.getAttribute('fixed_height') === 'true';
+
+        // --- SPLIT PARTS LOGIC ---
+        // If fixedHeight is true, we generally want to treat the SVG as a single unit (no splitting)
+        const parts = !fixedHeight ? splitSVGParts(svgDoc, viewBoxStr, svgEl) : undefined;
 
         return {
             viewBox: viewBoxData,
             mainRect: mainRectData,
-            fixedHeight
+            fixedHeight,
+            parts
         };
     } catch (parseError) {
         console.error('[SVG] parseSVGText: SVG parse error', parseError);
         return null;
     }
+}
+
+/**
+ * Extract distinct parts (main-group, rect-group) from the SVG if available
+ */
+function splitSVGParts(svgDoc: Document, viewBoxStr: string | null, svgEl: Element): SVGData['parts'] | undefined {
+    const mainGroup = svgDoc.getElementById('main-group');
+    const rectGroup = svgDoc.getElementById('rect-group');
+
+    if (mainGroup && rectGroup) {
+        const serializer = new XMLSerializer();
+        // Use Original ViewBox for BOTH parts to maintain coordinate system
+        const originalViewBox = viewBoxStr || `0 0 ${svgEl.getAttribute("width") || 0} ${svgEl.getAttribute("height") || 0}`;
+
+        // EXTRACT STYLES & DEFS
+        // Many SVGs define styles in a <style> tag or gradients/patterns in <defs>
+        // We must copy these to the split parts so they render correctly.
+        let defsAndStyles = '';
+        const defs = svgDoc.querySelector('defs');
+        const styles = svgDoc.querySelectorAll('style');
+
+        if (defs) {
+            defsAndStyles += serializer.serializeToString(defs);
+        }
+        styles.forEach(style => {
+            defsAndStyles += serializer.serializeToString(style);
+        });
+
+        // COPY ATTRIBUTES FROM ROOT SVG (excluding dimensions)
+        // This captures crucial properties like stroke-width, fill-rule, or custom data attributes
+        let rootAttributes = '';
+        Array.from(svgEl.attributes).forEach(attr => {
+            if (!['viewBox', 'width', 'height', 'xmlns', 'id'].includes(attr.name)) {
+                rootAttributes += ` ${attr.name}="${attr.value}"`;
+            }
+        });
+
+        // FORCE FILL="NONE" if not present
+        // Many CAD SVGs rely on 'fill="none"' at the root to prevent paths from being black.
+        // We append it if it's not explicitly set in the root attributes.
+        if (!rootAttributes.includes('fill=')) {
+            rootAttributes += ' fill="none"';
+        }
+
+        const mainSvg = `<svg viewBox="${originalViewBox}" xmlns="http://www.w3.org/2000/svg"${rootAttributes}>
+            ${defsAndStyles}
+            ${serializer.serializeToString(mainGroup)}
+        </svg>`;
+
+        const rectSvg = `<svg viewBox="${originalViewBox}" xmlns="http://www.w3.org/2000/svg"${rootAttributes}>
+            ${defsAndStyles}
+            ${serializer.serializeToString(rectGroup)}
+        </svg>`;
+
+        console.log('[SVG] splitSVGParts: Split Successful with Styles preserved');
+        return {
+            mainSvg,
+            rectSvg
+        };
+    }
+    return undefined;
 }
 
 /**

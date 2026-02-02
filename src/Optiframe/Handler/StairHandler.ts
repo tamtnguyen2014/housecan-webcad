@@ -65,9 +65,47 @@ export class StairHandler extends FacilityHandler {
   }
 
   createFromPosition(position: Point2D, item: StairItem): StairEntity {
+    // Create entity first to get dimensions
     const stairEntity = new StairEntity();
     stairEntity.setEntityByItem(item as StairItem);
-    stairEntity.setPosition(position);
+
+    // [SNAP BY EDGE] Apply snap to top-left corner when creating stair
+    let snappedPosition = position;
+    if (this.snapHandler && this.snapHandler.canSnap()) {
+      const snapHelper = this.snapHandler.getSnapHelper();
+      if (snapHelper) {
+        // Get stair dimensions
+        const width = stairEntity.width || 200; // Default if not set
+        const height = stairEntity.height || 300; // Default if not set
+
+        // Convert center position to top-left corner (world coordinates)
+        const topLeft = {
+          x: position.x - width / 2,
+          y: position.y - height / 2
+        };
+
+        // Snap top-left corner
+        const snapValue = undefined; // Stair uses current grid snap value
+        const snappedTopLeft = this.snapHandler.applySnap(topLeft, snapValue);
+
+        // Convert back to center position
+        snappedPosition = {
+          x: snappedTopLeft.x + width / 2,
+          y: snappedTopLeft.y + height / 2
+        };
+
+        console.log('[STAIR CREATE] Edge snap applied:', { 
+          originalCenter: position,
+          topLeft: topLeft,
+          snappedTopLeft: snappedTopLeft,
+          snappedCenter: snappedPosition,
+          dimensions: { width, height },
+          snapInfo: 'Top-left corner snapped to grid'
+        });
+      }
+    }
+
+    stairEntity.setPosition(snappedPosition);
     this.addEntity(stairEntity);
     this.emitDataChangedEvent(stairEntity.id, stairEntity, true);
     return stairEntity;

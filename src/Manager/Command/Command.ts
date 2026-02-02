@@ -1,9 +1,7 @@
-export interface ICommand {
-    execute(): void;
-    undo(): void;
-}
+import { ICommand } from './ICommand';
+export type { ICommand };
 
-import { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
+import type { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
 import { IEntity } from '../../Optiframe/Interfaces';
 
 export abstract class Command<T extends IEntity> implements ICommand {
@@ -21,16 +19,5 @@ export abstract class Command<T extends IEntity> implements ICommand {
         return this.entity ? this.entity.identifier : '';
     }
 
-    public undo(): void {
-        const entityId = this.getEntityIdentifier();
-
-        if (entityId) {
-            this.handler.deleteEntity(entityId);
-        }
-
-        if (this.backup) {
-            this.handler.addEntity(this.backup);
-            this.handler.render(this.backup);
-        }
-    }
+    public abstract undo(): void;
 }

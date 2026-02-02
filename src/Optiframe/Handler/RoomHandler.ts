@@ -1,7 +1,7 @@
 import { EntityHandler } from './EntityHandler';
 import { RoomEntity, WallEntity } from '../Entity';
 import { WallType } from '../Types';
-import { RoomNode } from '../Entity/RoomEntity';
+import { RoomNode } from '../Interfaces';
 import { RoomItem, BaseItem, Category } from '../../Services';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { Point2D, MathUtils, convertEntityToJson } from '../Utils';
@@ -14,7 +14,11 @@ import { SnapHandler } from './SnapHandler';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
 import { roomDuplicateService } from '../Properties/IDuplicate';
 import { v4 as uuidv4 } from 'uuid';
+import { State } from '../Properties/IUndo';
+import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
+import { Invoker } from '../../Manager/Command/Invoker';
 import { BaseEntity } from '../Entity';
+import { WallHandler } from './WallHandler';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -48,7 +52,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private roomsBeingUpdated: Set<string> = new Set();
   private roomClusterMode: boolean = false;
   private selectedRoomCluster: Set<string> = new Set();
-  private floorPlan: any = null;
+  // floorPlan is now inherited
   private selectedRoomGroups: Map<string, Konva.Group> = new Map();
   private selectedRooms: Map<string, RoomEntity> = new Map();
   private nodeDragState: Map<string, { polygonIndex: number; initialPoint: Point2D }> = new Map();
@@ -57,6 +61,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   private previewShape: Konva.Line | null = null;
   private readonly CLUSTER_MODE_BACKGROUND_COLOR = '#00A5CF';
   private readonly ADJACENCY_THRESHOLD = 0.2;
+
+  // Danh sách các phòng liền kề (adjacent rooms)
+  private adjacentRoomsMap: Map<string, Set<string>> = new Map();
+  // Danh sách các phòng đã merge
+  private mergedRooms: Map<string, { rooms: string[], polygon: Point2D[], area: number, perimeter: number }> = new Map();
+  private isHandlersDisabled: boolean = false;
 
   // Snap indicator
   private snapIndicator: Konva.Circle | null = null;
@@ -84,6 +94,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   ): void {
     super.setRenderingContext(eventBus, scale, konvaGroup, konvaLayer);
 
+    // Cập nhật danh sách phòng liền kề sau khi load tất cả rooms
+    if (this.entities.items.length > 0) {
+      this.updateAdjacentRoomsList();
+    }
+
     // Handle zoom changed to keep fixed visual font size
     this.eventBus?.on('zoom-changed', (data: { scale: number; percentage: number }) => {
       // console.log('[RoomHandler] zoom-changed:', data.scale);
@@ -93,9 +108,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Calculate effective scale
       const effectiveScale = this.scale * data.scale;
 
-      this.entities.items.forEach((room: RoomEntity) => {
-        room.updateLabelScale(effectiveScale);
-      });
+      // this.entities.items.forEach((room: RoomEntity) => {
+      //   room.updateLabelScale(effectiveScale);
+      // });
       this.konvaLayer?.batchDraw();
     });
 
@@ -185,6 +200,107 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return roomEntity;
   }
 
+  /**
+   * Restore State for Undo/Redo
+   */
+  public restoreState(entity: RoomEntity, state: State): void {
+    const entityState = state.entity;
+
+    // 1. Data Update - Copy State to Entity
+    if (entityState?.position) {
+      if (typeof (entity as any).setPosition === 'function') {
+        (entity as any).setPosition(entityState.position);
+      } else {
+        (entity as any).center = entityState.position;
+      }
+    }
+
+    if (entityState?.rotation !== undefined) {
+      if (typeof (entity as any).setRotation === 'function') {
+        (entity as any).setRotation(entityState.rotation);
+      } else {
+        (entity as any).rotation = entityState.rotation;
+      }
+    }
+
+    if (entityState?.dimensions) {
+      if (typeof (entity as any).setSize === 'function') {
+        (entity as any).setSize(entityState.dimensions.width, entityState.dimensions.height, entityState.dimensions.depth);
+      } else {
+        if ('width' in entity) (entity as any).width = entityState.dimensions.width;
+        if ('height' in entity) (entity as any).height = entityState.dimensions.height;
+      }
+    }
+
+    if (entityState?.opacity !== undefined && 'opacity' in entity) {
+      (entity as any).opacity = entityState.opacity;
+    }
+
+    // Polygon & Nodes (Room Specific) - Just copy
+    if (entityState?.polygon && Array.isArray(entityState.polygon)) {
+      entity.polygon = JSON.parse(JSON.stringify(entityState.polygon));
+      // Update calculated internals if possible, but keep it minimal
+      entity.updateCalculatedData();
+    }
+
+    if (entityState?.nodes && Array.isArray(entityState.nodes)) {
+      entity.nodes = JSON.parse(JSON.stringify(entityState.nodes));
+    }
+
+    // 2. Visual Update - Update Group directly
+    // If only standard attributes changed, try to update group directly
+    if (entity.group && entity.group instanceof Konva.Group && state.groupAttrs) {
+      const group = entity.group as Konva.Group;
+      const layer = group.getLayer();
+
+      // Reset node to defaults to ensure clean state application
+      const resetNode = (node: Konva.Node) => {
+        node.x(0); node.y(0); node.rotation(0);
+        node.scaleX(1); node.scaleY(1);
+        node.skewX(0); node.skewY(0);
+        node.offsetX(0); node.offsetY(0);
+        node.opacity(1); node.visible(true);
+        node.listening(true);
+        // node.width(0); node.height(0); // Be careful resetting width/height on shapes that rely on it
+      };
+
+      // Reset & Apply Group Attributes
+      resetNode(group);
+
+      const groupPool = { ...state.groupAttrs };
+      if (groupPool.children) delete groupPool.children;
+      group.setAttrs(groupPool);
+
+      // Apply Children Attributes (This updates the visual shapes inside the group)
+      const children = group.getChildren();
+      if (state.childrenAttrs && Array.isArray(state.childrenAttrs)) {
+        state.childrenAttrs.forEach((childAttr: any) => {
+          const targetName = childAttr.name;
+          const targetId = childAttr.id;
+          const targetAttrs = childAttr.attrs || childAttr;
+          const nameToFind = targetName || targetAttrs.name || targetAttrs.id;
+
+          let targetChild: Konva.Node | undefined;
+          if (nameToFind) {
+            targetChild = children.find(c => c.name() === nameToFind || c.id() === nameToFind);
+          }
+
+          if (targetChild) {
+            // Apply attrs directly. Resetting might break internal shape state if attrs are partial.
+            // But usually backing up attrs captures everything relevant.
+            // resetNode(targetChild); 
+            targetChild.setAttrs(targetAttrs);
+          }
+        });
+      }
+
+      this.konvaLayer?.batchDraw();
+    } else {
+      // Fallback: Full Render if group is missing
+      this.render(entity);
+    }
+  }
+
   createFromItem(item: RoomItem): RoomEntity {
     const roomEntity = new RoomEntity();
     roomEntity.setEntityByItem(item);
@@ -250,9 +366,59 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return true;
   }
 
-  addEntity(roomEntity: RoomEntity): void {
-    this.entities.add(roomEntity);
+  // ============================================================================
+  // Entity Management Overrides
+  // ============================================================================
+
+  public override addEntity(roomEntity: RoomEntity): void {
+    super.addEntity(roomEntity);
+
+    // Also add walls back to WallHandler if they exist
+    if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+      const wallHandler = WallHandler.getInstance();
+      console.log(`[RoomHandler.addEntity] Restoring ${roomEntity.wallEntities.length} walls for room ${roomEntity.identifier}`);
+      roomEntity.wallEntities.forEach(wall => {
+        // Only add if not already present to avoid duplicates
+        const existingWall = wallHandler.getEntity(wall.identifier);
+        if (!existingWall) {
+          console.log(`[RoomHandler.addEntity] Adding wall ${wall.identifier} to WallHandler`);
+          wallHandler.addEntity(wall);
+          wallHandler.render(wall); // Ensure visual restoration
+        } else {
+          console.log(`[RoomHandler.addEntity] Wall ${wall.identifier} already exists in WallHandler`);
+        }
+      });
+    } else {
+      console.log(`[RoomHandler.addEntity] No walls to restore for room ${roomEntity.identifier}`);
+    }
   }
+
+  public override deleteEntity(identifier: string): boolean {
+    // Delegate to deleteRoom for consistent logic (handling walls, etc.)
+    this.deleteRoom(identifier);
+    return true; // Assuming deleteRoom succeeds or logs error
+  }
+
+  public override removeEntity(identifier: string): boolean {
+    // Delegate to removeRoom for consistent logic
+    this.removeRoom(identifier);
+    return true;
+  }
+
+  public override restoreEntity(entity: RoomEntity): void {
+    super.restoreEntity(entity);
+
+    // Restore walls
+    if (entity.wallEntities && entity.wallEntities.length > 0) {
+      const wallHandler = WallHandler.getInstance();
+      entity.wallEntities.forEach(wall => {
+        wallHandler.restoreEntity(wall);
+      });
+    }
+
+    this.render(entity);
+  }
+
 
   /**
    * Tạo RoomEntity từ polygon khi vẽ
@@ -291,6 +457,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     this.entities.add(roomEntity);
+
+    // Cập nhật danh sách phòng liền kề sau khi tạo room mới
+    this.updateAdjacentRoomsList();
 
     // Kiểm tra dữ liệu sau khi setPolygon
     // console.log(`[RoomHandler.createFromPolygon] After setPolygon - Room: ${roomEntity.identifier || roomEntity.name}`, {
@@ -371,8 +540,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (!room.group) return;
     const nodes = room.group.find('.room-node');
     nodes.forEach(node => {
-      node.visible(interactive);
-      node.listening(interactive);
+      if (!room.checkVisibleWallNodes(node)) {
+        node.hide();
+      } else {
+        node.visible(interactive);
+        node.listening(interactive);
+      }
     });
     // Force redraw layer if needed
     // this.konvaLayer?.batchDraw(); 
@@ -393,24 +566,62 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     containerGroup: Konva.Group,
     room: RoomEntity
   ): void {
-    console.log(`[RoomHandler.setupRoomEventHandlers] Setting up events for room: ${room.identifier}`);
-    
+    console.log(`[RoomHandler.setupRoomEventHandlers] Setting up events for room: ${room.identifier}, disabled: ${this.isHandlersDisabled}`);
+
+    // If handlers are disabled, we only want to setup node handlers and ensure draggability is off
+    if (this.isHandlersDisabled) {
+      containerGroup.draggable(false);
+      containerGroup.off('click dblclick dragstart dragmove dragend contextmenu mousedown');
+      return;
+    }
+
     // [SNAP] Set dragBoundFunc để snap room đến điểm grid gần nhất
     containerGroup.draggable(true);
-    // containerGroup.dragBoundFunc((pos) => {
-    //   // Snap tắt → di chuyển tự do
-    //   if (!this.snapHandler.canSnap()) {
-    //     return pos;
-    //   }
-    //   // Position already in pixels, apply snap directly
-    //   const snappedPos = this.snapHandler.applySnap(pos);
-    //   // console.log('[SNAP] [RoomHandler.dragBoundFunc] Room position snapped:', { original: pos, snapped: snappedPos });
-    //   return snappedPos;
-    // });
     containerGroup.dragBoundFunc((pos) => {
-      return pos;
+      // Snap tắt → di chuyển tự do
+      if (!this.snapHandler.canSnap()) {
+        return pos;
+      }
+
+      // Get stage to handle zoom scale and offset
+      const stage = containerGroup.getStage();
+      if (!stage) {
+        return pos;
+      }
+
+      // Get stage transform info
+      const stageScale = stage.scaleX(); // Assume uniform scale
+      const stagePos = stage.position();
+
+      // Convert from stage-relative position to absolute world position
+      // Formula: worldPos = (stagePos - stageOffset) / scale
+      const worldPos = {
+        x: (pos.x - stagePos.x) / stageScale,
+        y: (pos.y - stagePos.y) / stageScale
+      };
+
+      // Apply snap on world coordinates
+      const snappedWorldPos = this.snapHandler.applySnap(worldPos);
+
+      // Convert back to stage-relative position
+      // Formula: stagePos = worldPos * scale + stageOffset
+      const snappedStagePos = {
+        x: snappedWorldPos.x * stageScale + stagePos.x,
+        y: snappedWorldPos.y * stageScale + stagePos.y
+      };
+
+      // console.log('[SNAP] [RoomHandler.dragBoundFunc] Room position snapped:', { 
+      //   original: pos, 
+      //   stagePos,
+      //   worldPos,
+      //   snappedWorldPos,
+      //   snappedStagePos,
+      //   stageScale 
+      // });
+
+      return snappedStagePos;
     });
-    
+
     containerGroup.off('click');
     containerGroup.on('click', (e: Konva.KonvaEventObject<MouseEvent>) => {
       this.handleRoomClick(e, room);
@@ -451,6 +662,42 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.setupNodeEventHandlers(containerGroup, room);
   }
 
+  public deactiveRoomEventHanlders() {
+    this.isHandlersDisabled = true;
+    this.entities.items.forEach((room: RoomEntity) => {
+      const containerGroup = room.group;
+      if (containerGroup) {
+        containerGroup.draggable(false);
+        containerGroup.off('click');
+        containerGroup.off('dblclick');
+        containerGroup.off('dragstart');
+        containerGroup.off('dragmove');
+        containerGroup.off('dragend');
+        containerGroup.off('contextmenu');
+        containerGroup.off('mousedown');
+        this.turnOffNodeEventHanlders();
+        const nodes = containerGroup.find('.room-node');
+        console.log('[DEBUG] RoomHandler.deactiveRoomEventHanlders] nodes:', nodes);
+        nodes.forEach((node: Konva.Node) => {
+          node.draggable(false);
+        });
+      }
+    });
+  }
+
+  public activeRoomEventHanlders() {
+    this.isHandlersDisabled = false;
+    this.entities.items.forEach((room: RoomEntity) => {
+      const containerGroup = room.group;
+      if (containerGroup) {
+        this.setupRoomEventHandlers(containerGroup, room);
+        const nodes = containerGroup.find('.room-node');
+        nodes.forEach((node: Konva.Node) => {
+          node.draggable(true);
+        });
+      }
+    });
+  }
   // ============================================================================
   // Node Drag Handlers
   // ============================================================================
@@ -516,6 +763,22 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
   }
 
+  private turnOffNodeEventHanlders() {
+    this.entities.items.forEach((room: RoomEntity) => {
+      const containerGroup = room.group;
+      if (containerGroup) {
+        const nodes = containerGroup.find('.room-node');
+        nodes.forEach((node) => {
+          const rect = node as Konva.Rect;
+          rect.off('click');
+          rect.off('dragstart');
+          rect.off('dragmove');
+          rect.off('dragend');
+        });
+      }
+    });
+  }
+
   /**
    * Handle node click event
    */
@@ -563,18 +826,30 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId}`);
       return;
     }
-   
+
     // Lưu state vào RoomHandler để dùng trong drag move và drag end
     this.nodeDragState.set(nodeId, {
       polygonIndex: polygonIndex,
       initialPoint: { ...node.point }
     });
 
-    console.log('[SNAP] [RoomHandler.handleNodeDragStart] Node drag started:', {
-      nodeId,
-      polygonIndex,
-      initialPoint: node.point
-    });
+    // [COMMAND PATTERN] Capture Start State
+    // Ensure we capture current group state including children
+    const groupAttrs = room.group ? room.group.toObject().attrs : {};
+    const childrenAttrs = room.group ? room.group.getChildren().map(child => child.toObject().attrs) : [];
+
+    this.backupState = {
+      entity: {
+        position: { x: room.center.x, y: room.center.y },
+        rotation: room.rotation || 0,
+        dimensions: { width: 0, height: 0 },
+        polygon: JSON.parse(JSON.stringify(room.polygon)),
+        nodes: JSON.parse(JSON.stringify(room.nodes)),
+        transform: room.transform ? room.transform.toArray() : undefined
+      },
+      groupAttrs: groupAttrs,
+      childrenAttrs: childrenAttrs
+    };
   }
 
   /**
@@ -682,10 +957,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // console.log('[SNAP] [RoomHandler.handleNodeDragEnd] newPosition (before snap):', newPosition);
     newPosition = this.snapHandler.applySnapWithConversion(newPosition);
     // console.log('[SNAP] [RoomHandler.handleNodeDragEnd] newPosition position (re-applied snap):', newPosition);
-    
+
     // Set lại rect position với giá trị đã snap để đảm bảo visual chính xác
     rect.position(newPosition);
-    
+
     // Xóa state sau khi dùng
     this.nodeDragState.delete(nodeId);
 
@@ -751,6 +1026,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         parentRoomId: wall.parentIdentifier || room.identifier,
       }))
       : [];
+
+    // [COMMAND PATTERN]
+    if (this.backupState) {
+      this.createTransformCommand(room);
+    }
 
     // Log ra màn hình
     // console.log('=== Node Drag End Event ===');
@@ -1208,6 +1488,23 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
       return;
     }
+
+    // [COMMAND PATTERN] Capture Start State
+    const group = e.target as Konva.Group;
+    const childrenAttrs = group.getChildren().map(child => child.toObject().attrs);
+
+    this.backupState = {
+      entity: {
+        position: room.center, // Room uses center/position logic
+        rotation: room.rotation || 0,
+        // Clone polygon for room state
+        polygon: JSON.parse(JSON.stringify(room.polygon || [])),
+        nodes: JSON.parse(JSON.stringify(room.nodes || [])),
+        transform: room.transform ? room.transform.toArray() : undefined
+      },
+      groupAttrs: group.toObject().attrs,
+      childrenAttrs: childrenAttrs
+    };
   }
 
   private handleRoomDragMove(e: Konva.KonvaEventObject<DragEvent>): void {
@@ -1230,7 +1527,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // Lấy position hiện tại của group (đã được snap bởi dragBoundFunc)
       const currentPos = group.position();
       // console.log('[SNAP] [RoomHandler.handleRoomDragMove] Showing indicator at:', currentPos);
-      
+
       // Hiển thị indicator tại vị trí group (top-left corner)
       this.showSnapIndicator(currentPos, 'grid');
     } else {
@@ -1350,10 +1647,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // })) || []
     });
 
+    // [COMMAND PATTERN]
+    // [COMMAND PATTERN]
+    if (this.backupState) {
+      this.createTransformCommand(room);
+    }
+
     this.eventBus?.emit('room-dragged', {
       roomData: roomData,
       // wallsData: wallsData,
     });
+
+    // Cập nhật danh sách phòng liền kề sau khi drag
+    this.updateAdjacentRoomsList();
   }
 
   private handleRoomContextMenu(
@@ -1369,6 +1675,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
   }
   private updateTransformer(room: RoomEntity): void {
+    const walls = room.wallEntities;
+    // console.log("[DEBUG] walls before updated:", walls);
     console.log(`[RoomHandler.updateTransformer] Called for room: ${room.identifier}, locked: ${(room as any).locked}`);
     if (this.roomClusterMode) {
       this.destroyTransformer();
@@ -1393,10 +1701,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     (room.group as any)._initialRotation = room.group.rotation() || 0;
 
     console.log('[RoomHandler.updateTransformer] Creating new Transformer');
-    
+
     // Capture snapHandler reference for use in anchorDragBoundFunc (where 'this' context is different)
     const snapHandler = this.snapHandler;
-    
+
     this.transformer = new Konva.Transformer({
       nodes: [room.group],
       keepRatio: false,
@@ -1408,16 +1716,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       resizeEnabled: !isLocked,
       padding: 0,
       ignoreStroke: true,
-      enabledAnchors: isLocked ? [] : [
-        'top-left',
-        'top-center',
-        'top-right',
-        'middle-right',
-        'bottom-right',
-        'bottom-center',
-        'bottom-left',
-        'middle-left',
-      ],
+      enabledAnchors: [],
       anchorSize: 10,
       anchorFill: '#00D9FF',
       anchorStroke: '#FFFFFF',
@@ -1455,10 +1754,26 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         });
       });
     });
-    room.group.off('transformend');
+    // Capture START state when transform starts
+    room.group.on('transformstart', () => {
+      const groupAttrs = room.group ? room.group.toObject().attrs : {};
+      const childrenAttrs = room.group ? room.group.getChildren().map(c => c.toObject().attrs) : [];
+
+      this.backupState = {
+        entity: {
+          position: { x: room.center.x, y: room.center.y },
+          rotation: room.rotation || 0,
+          dimensions: { width: 0, height: 0 },
+          polygon: JSON.parse(JSON.stringify(room.polygon)),
+          nodes: JSON.parse(JSON.stringify(room.nodes)),
+          transform: room.transform ? room.transform.toArray() : undefined
+        },
+        groupAttrs: groupAttrs,
+        childrenAttrs: childrenAttrs
+      };
+    });
 
     room.group.on('transformend', (e: Konva.KonvaEventObject<Event>) => {
-
       this.handleRoomResizeEnd(e, room);
     });
 
@@ -1472,6 +1787,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       console.warn('[ROOM TRANSFORMER] Layer not found, cannot add transformer');
     }
   }
+
+
+
 
   private handleRoomResizeEnd(
     e: Konva.KonvaEventObject<Event>,
@@ -1516,7 +1834,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
-
       this.resetKonvaTransforms(konvaGroup, room);
       konvaGroup.destroyChildren();
 
@@ -1529,11 +1846,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         this.updateTransformer(room);
         this._setNodesInteractive(room, true);
       }
-
       this.konvaLayer?.batchDraw();
 
       // Cập nhật lại các dữ liệu tính toán sau khi resize (đã được gọi trong setPolygon, nhưng đảm bảo)
       room.updateCalculatedData();
+
+      // [COMMAND PATTERN] Create Command after finish
+      if (this.backupState) {
+        this.createTransformCommand(room);
+      }
+
 
       // Convert walls to full format
       const wallsData = room.wallEntities && room.wallEntities.length > 0
@@ -1553,7 +1875,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           parentRoomId: wall.parentIdentifier || room.identifier,
         }))
         : [];
-
+      console.log("[DEBUG] handleRoomResizeEnd5", wallsData);
       // Emit event
       const serializedPolygon = room.polygon.map(p => ({ x: p.x, y: p.y }));
       this.eventBus?.emit('room-resized', {
@@ -2477,6 +2799,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     );
   }
 
+  public createDuplicateRoom(roomId: string): RoomEntity | null {
+    const room = this.entities.getByIdentifier(roomId);
+    if (!room) return null;
+    return roomDuplicateService.createDuplicateRoom(room);
+  }
+
+  public createDuplicateJsonRoom(roomId: string): RoomEntity | null {
+    const room = this.entities.getByIdentifier(roomId);
+    if (!room) return null;
+    return roomDuplicateService.createDuplicateJsonRoom(room);
+  }
+
   /**
    * Case2: Merge nhiều phòng JSON (isScanData=true) -> Output item merged + các phòng cũ
    * Wrapper method để gọi createMergedRoom() và trả về output item
@@ -2741,25 +3075,29 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this.destroyTransformer();
     }
   }
-  public removeRoomWithIdChange(roomId: string, newId?: string): void {
+  public removeRoom(roomId: string): void {
     const room = this.entities.getByIdentifier(roomId) as RoomEntity;
     if (!room) {
       console.warn('[RoomHandler] Cannot remove: room not found', roomId);
       return;
     }
 
-    const oldId = room.identifier;
-    const oldData = convertEntityToJson(room);
+    const roomData = convertEntityToJson(room);
 
     // Remove room từ entities
     room.isRemoved = true;
     this.removedEntities.add(room);
     this.entities.remove(room);
 
-    // Remove từ FloorPlan nếu có
+    // Remove from FloorPlan
     if (this.floorPlan) {
       this.floorPlan.removeEntity(room);
     }
+
+    const wallHandler = WallHandler.getInstance();
+    room.wallEntities.map((wall: WallEntity) => {
+      wallHandler.removeEntity(wall.identifier)
+    });
 
     // Cleanup Konva group
     if (room.group) {
@@ -2773,16 +3111,54 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Emit event với thông tin ID thay đổi
     this.eventBus?.emit('room-removed', {
-      oldId: oldId,
-      newId: newId || null, // Nếu có newId thì đây là ID mới, nếu không thì room đã bị xóa hoàn toàn
-      roomData: oldData,
+      identifier: roomId,
+      name: room.name,
       timestamp: Date.now(),
+      roomData: roomData,
     });
 
-    console.log('[RoomHandler] Room deleted with ID change:', {
-      oldId,
-      newId: newId || 'deleted',
-      hasRoomData: !!oldData,
+    // Nếu room đang được chọn, clear selection
+    if (this.selectedIds.has(roomId)) {
+      this.selectedIds.delete(roomId);
+      this.destroyTransformer();
+    }
+  }
+  public deleteRoom(roomId: string): void {
+    const room = this.entities.getByIdentifier(roomId) as RoomEntity;
+    if (!room) {
+      console.warn('[RoomHandler] Cannot remove: room not found', roomId);
+      return;
+    }
+
+    const roomData = convertEntityToJson(room);
+
+    // Remove room từ entities
+    this.entities.remove(room);
+
+    // Remove from FloorPlan
+    if (this.floorPlan) {
+      this.floorPlan.deleteEntity(room);
+    }
+
+    const wallHandler = WallHandler.getInstance();
+    room.wallEntities.map((wall: WallEntity) => {
+      wallHandler.deleteEntity(wall.identifier)
+    });
+    if (room.group) {
+      try {
+        room.group.destroy();
+        room.group = null;
+      } catch (error) {
+        console.error('[RoomHandler] Error destroying Konva group:', error);
+      }
+    }
+
+    // Emit event với thông tin ID thay đổi
+    this.eventBus?.emit('room-deleted', {
+      identifier: roomId,
+      name: room.name,
+      timestamp: Date.now(),
+      roomData: roomData,
     });
 
     // Nếu room đang được chọn, clear selection
@@ -2872,17 +3248,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity) {
-
     const wall = room.wallEntities.find(w => w.identifier === wallIdentifier);
+
     if (!wall) return;
     if (!room.group) return;
     const transformData = this.captureTransformData(room.group, room);
     if (!transformData) return;
-
     const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
-    // const currentTransformData = MathUtils.extractTransformData(room.transform.toArray());
-    // const newTotalRotation = currentTransformData.rotation + rotationDelta;
-    const newTransform = this.updateRoomTransform(room, room.center, rotationDelta);
+
     let newWorldPoints = this.calculateTransformedPolygon(
       roomShape,
       scaleX,
@@ -2892,6 +3265,13 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     );
     let pointIndex = -1;
     let minDistance = Infinity;
+    const bbox = this.getPolygonBbox(newWorldPoints);
+    const newCenter = {
+      x: bbox.x + bbox.width / 2,
+      y: bbox.y + bbox.height / 2,
+    };
+    const oldTransform = room.transform;
+    const newTransform = this.updateRoomTransform(room, newCenter, rotationDelta);
 
     // Duyệt qua từng cạnh (edge) của polygon để tìm cạnh gần point nhất
     for (let i = 0; i < newWorldPoints.length; i++) {
@@ -2916,9 +3296,16 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
 
     // room.isScanData = false;
-    const oldTransform = room.transform;
+
     room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
-    room.updateCalculatedData();
+    // const konvaGroup = room.group;
+    // this.resetKonvaTransforms(konvaGroup, room);
+    // konvaGroup.destroyChildren();
+
+    // room.group = konvaGroup;
+    // const drawWalls = true;
+    // room.render(this.scale, drawWalls);
+    // this.setupRoomEventHandlers(konvaGroup, room);
 
     // // Re-render để cập nhật Konva Group và đính kèm lại các event handlers cho các điểm mới
     this.render(room);
@@ -2943,10 +3330,372 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       room.attributes.sections = [section];
     }
     const roomData = convertEntityToJson(room);
-    this.eventBus?.emit('room-name-changed', {
-      roomId: roomId,
-      newName: newName,
-      roomData: roomData
+    // this.eventBus?.emit('room-name-changed', {
+    //   roomId: roomId,
+    //   newName: newName,
+    //   roomData: roomData
+    // });
+    this.render(room);
+  }
+  /**
+   * Tìm các phòng liền kề với một phòng cụ thể
+   * Hai phòng được coi là liền kề nếu có ít nhất 1 cạnh gần nhau
+   */
+  private findAdjacentRooms(roomId: string): Set<string> {
+    const room = this.getEntity(roomId);
+    if (!room || !room.polygon || room.polygon.length < 3) {
+      return new Set();
+    }
+
+    const adjacentRooms = new Set<string>();
+    const roomPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+
+    // Duyệt qua tất cả các phòng khác
+    this.entities.items.forEach(otherRoom => {
+      if (otherRoom.identifier === roomId || !otherRoom.polygon || otherRoom.polygon.length < 3) {
+        return;
+      }
+
+      const otherPolygon = MathUtils.applyTransform(otherRoom.polygon, otherRoom.transform);
+
+      // Kiểm tra xem có cạnh nào gần nhau không
+      if (this.checkPolygonsAdjacent(roomPolygon, otherPolygon)) {
+        adjacentRooms.add(otherRoom.identifier);
+      }
     });
+
+    return adjacentRooms;
+  }
+
+  /**
+   * Kiểm tra xem 2 polygon có liền kề không
+   * Hai polygon liền kề nếu có ít nhất 1 cặp cạnh gần nhau
+   */
+  private checkPolygonsAdjacent(polygon1: Point2D[], polygon2: Point2D[]): boolean {
+    const threshold = this.ADJACENCY_THRESHOLD;
+    let minDistance = Infinity;
+
+    // Duyệt qua các cạnh của polygon1
+    for (let i = 0; i < polygon1.length; i++) {
+      const p1Start = polygon1[i];
+      const p1End = polygon1[(i + 1) % polygon1.length];
+
+      // Duyệt qua các cạnh của polygon2
+      for (let j = 0; j < polygon2.length; j++) {
+        const p2Start = polygon2[j];
+        const p2End = polygon2[(j + 1) % polygon2.length];
+
+        // Kiểm tra khoảng cách giữa 2 cạnh
+        const distance = this.edgeToEdgeDistance(p1Start, p1End, p2Start, p2End);
+        minDistance = Math.min(minDistance, distance);
+
+        if (distance < threshold) {
+          console.log(`[checkPolygonsAdjacent] Tìm thấy 2 phòng liền kề! Khoảng cách: ${distance.toFixed(3)}m < threshold: ${threshold}m`);
+          return true;
+        }
+      }
+    }
+
+    console.log(`[checkPolygonsAdjacent] 2 phòng KHÔNG liền kề. Khoảng cách nhỏ nhất: ${minDistance.toFixed(3)}m >= threshold: ${threshold}m`);
+    return false;
+  }
+
+  /**
+   * Tính khoảng cách giữa 2 cạnh
+   */
+  private edgeToEdgeDistance(p1Start: Point2D, p1End: Point2D, p2Start: Point2D, p2End: Point2D): number {
+    // Tính khoảng cách từ các điểm của edge1 đến edge2 và ngược lại
+    const d1 = MathUtils.pointToLineSegmentDistance(p1Start.x, p1Start.y, p2Start.x, p2Start.y, p2End.x, p2End.y).distance;
+    const d2 = MathUtils.pointToLineSegmentDistance(p1End.x, p1End.y, p2Start.x, p2Start.y, p2End.x, p2End.y).distance;
+    const d3 = MathUtils.pointToLineSegmentDistance(p2Start.x, p2Start.y, p1Start.x, p1Start.y, p1End.x, p1End.y).distance;
+    const d4 = MathUtils.pointToLineSegmentDistance(p2End.x, p2End.y, p1Start.x, p1Start.y, p1End.x, p1End.y).distance;
+
+    return Math.min(d1, d2, d3, d4);
+  }
+
+  /**
+   * Cập nhật danh sách phòng liền kề cho tất cả các phòng
+   */
+  public updateAdjacentRoomsList(): void {
+    this.adjacentRoomsMap.clear();
+
+    this.entities.items.forEach(room => {
+      const adjacentRooms = this.findAdjacentRooms(room.identifier);
+      if (adjacentRooms.size > 0) {
+        this.adjacentRoomsMap.set(room.identifier, adjacentRooms);
+      }
+    });
+
+    // Log thông tin chi tiết về các phòng liền kề
+    this.logAdjacentRoomsInfo();
+
+    // Merge các phòng liền kề theo từng cụm
+    const mergedRoomsInfo = this.getAllMergedRoomsInfo();
+    if (mergedRoomsInfo.length > 0) {
+      console.log('THÔNG TIN MERGE CÁC CỤM PHÒNG LIỀN KỀ:');
+      const clustersInfo: Array<{
+        roomCount: number;
+        roomIds: string[];
+        area: string;
+        perimeter: string;
+        polygonPoints: number;
+      }> = [];
+
+      mergedRoomsInfo.forEach((mergedInfo, index) => {
+        const clusterInfo = {
+          roomCount: mergedInfo.roomIds.length,
+          roomIds: mergedInfo.roomIds,
+          area: mergedInfo.area.toFixed(2),
+          perimeter: mergedInfo.perimeter.toFixed(2),
+          polygonPoints: mergedInfo.polygon.length
+        };
+        console.log(`Cụm ${index + 1}:`, clusterInfo);
+        clustersInfo.push(clusterInfo);
+      });
+
+      // Emit event với thông tin các cụm phòng đã merge
+      if (this.eventBus) {
+        this.eventBus.emit('floorplan-info', {
+          type: 'merged-adjacent-rooms',
+          clusters: clustersInfo,
+          totalClusters: clustersInfo.length
+        });
+      }
+    }
+  }
+
+  /**
+   * Lấy thông tin merge của tất cả các cụm phòng liền kề
+   */
+  public getAllMergedRoomsInfo(): Array<{
+    roomIds: string[];
+    polygon: Point2D[];
+    area: number;
+    perimeter: number;
+  }> {
+    if (this.adjacentRoomsMap.size === 0) {
+      return [];
+    }
+
+    // Tìm các cụm phòng liền kề (connected components)
+    const processedRooms = new Set<string>();
+    const clusters: string[][] = [];
+
+    this.adjacentRoomsMap.forEach((adjacentRooms, roomId) => {
+      if (processedRooms.has(roomId)) {
+        return;
+      }
+
+      // Tìm tất cả các phòng liền kề với nhau (cluster)
+      const cluster = new Set<string>([roomId]);
+      const toProcess = [roomId];
+
+      while (toProcess.length > 0) {
+        const current = toProcess.pop()!;
+        const adjacent = this.adjacentRoomsMap.get(current);
+        if (adjacent) {
+          adjacent.forEach(adjId => {
+            if (!cluster.has(adjId)) {
+              cluster.add(adjId);
+              toProcess.push(adjId);
+            }
+          });
+        }
+      }
+
+      // Lưu cluster và đánh dấu đã xử lý
+      const clusterArray = Array.from(cluster);
+      if (clusterArray.length >= 2) {
+        clusters.push(clusterArray);
+      }
+      cluster.forEach(id => processedRooms.add(id));
+    });
+
+    // Merge từng cluster và tính toán thông tin
+    const results: Array<{
+      roomIds: string[];
+      polygon: Point2D[];
+      area: number;
+      perimeter: number;
+    }> = [];
+
+    console.log(`[getAllMergedRoomsInfo] Tìm thấy ${clusters.length} cụm phòng liền kề`);
+
+    clusters.forEach((roomIds, clusterIndex) => {
+      console.log(`[getAllMergedRoomsInfo] Xử lý cụm ${clusterIndex + 1}:`, roomIds);
+
+      // Lấy polygon từ tất cả rooms trong cluster
+      const allPolygons: Point2D[][] = [];
+
+      roomIds.forEach((roomId) => {
+        const room = this.entities.getByIdentifier(roomId);
+        if (room && room.polygon && room.polygon.length > 0) {
+          const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+          allPolygons.push(worldPolygon);
+          console.log(`[getAllMergedRoomsInfo] Lấy được polygon từ room ${roomId}, polygon points: ${worldPolygon.length}`);
+        } else {
+          console.warn(`[getAllMergedRoomsInfo] Không lấy được polygon từ room ${roomId}`);
+        }
+      });
+
+      if (allPolygons.length === 0) {
+        console.warn(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} không có polygon nào, bỏ qua`);
+        return;
+      }
+
+      console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} có ${allPolygons.length} polygons, bắt đầu merge...`);
+
+      // Merge các polygons
+      let mergedPolygon: Point2D[];
+      if (allPolygons.length === 1) {
+        mergedPolygon = allPolygons[0];
+        console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} chỉ có 1 polygon, không cần merge`);
+      } else {
+        // Merge tuần tự từng polygon
+        mergedPolygon = allPolygons[0];
+        for (let i = 1; i < allPolygons.length; i++) {
+          console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1}: Merge polygon ${i} vào merged polygon...`);
+          mergedPolygon = MathUtils.mergePolygons(
+            mergedPolygon,
+            allPolygons[i],
+            this.ADJACENCY_THRESHOLD
+          );
+        }
+      }
+
+      // Tính diện tích và chu vi
+      const area = MathUtils.calculateArea(mergedPolygon);
+      const perimeter = MathUtils.calculateFloorPerimeter(mergedPolygon);
+
+      console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} - Kết quả merge:`, {
+        roomCount: roomIds.length,
+        area: area.toFixed(2),
+        perimeter: perimeter.toFixed(2),
+        polygonPoints: mergedPolygon.length
+      });
+
+      results.push({
+        roomIds,
+        polygon: mergedPolygon,
+        area,
+        perimeter,
+      });
+    });
+
+    console.log(`[getAllMergedRoomsInfo] Tổng cộng đã merge ${results.length} cụm`);
+
+    return results;
+  }
+
+  /**
+   * Lấy merged polygon cho một cụm phòng
+   * @param roomIds - Danh sách ID của các phòng cần merge
+   * @returns Merged polygon của các phòng hoặc empty array nếu không có phòng nào
+   */
+  public getMergedPolygonfloorplanId(roomIds: string[]): Point2D[] {
+    if (!roomIds || roomIds.length === 0) {
+      console.warn('[getMergedPolygonfloorplanId] Empty roomIds array');
+      return [];
+    }
+
+    console.log(`[getMergedPolygonfloorplanId] Merging polygons for rooms: ${roomIds.join(', ')}`);
+
+    // Lấy world-space polygon của từng phòng
+    const worldPolygons: Point2D[][] = [];
+    for (const roomId of roomIds) {
+      const roomEntity = this.getEntity(roomId);
+      if (!roomEntity) {
+        console.warn(`[getMergedPolygonfloorplanId] Room ${roomId} not found`);
+        continue;
+      }
+
+      const localPolygon = roomEntity.polygon;
+      if (!localPolygon || localPolygon.length === 0) {
+        console.warn(`[getMergedPolygonfloorplanId] Room ${roomId} has no polygon`);
+        continue;
+      }
+
+      // Transform polygon to world space
+      const worldPolygon = MathUtils.applyTransform(localPolygon, roomEntity.transform);
+      worldPolygons.push(worldPolygon);
+    }
+
+    if (worldPolygons.length === 0) {
+      console.warn('[getMergedPolygonfloorplanId] No valid polygons found');
+      return [];
+    }
+
+    // Merge tất cả các polygon lại với nhau theo thứ tự
+    let mergedPolygon = worldPolygons[0];
+    for (let i = 1; i < worldPolygons.length; i++) {
+      console.log(`[getMergedPolygonfloorplanId] Merging polygon ${i} with previous merged polygon`);
+      mergedPolygon = MathUtils.mergePolygons(mergedPolygon, worldPolygons[i], this.ADJACENCY_THRESHOLD);
+    }
+
+    console.log(`[getMergedPolygonfloorplanId] Merged polygon has ${mergedPolygon.length} points`);
+
+    return mergedPolygon;
+  }
+
+  /**
+   * In ra thông tin chi tiết về các phòng liền kề
+   */
+  public logAdjacentRoomsInfo(): void {
+    console.log('DANH SÁCH PHÒNG LIỀN KỀ');
+
+    if (this.adjacentRoomsMap.size === 0) {
+      console.log('{}');
+      return;
+    }
+
+    // Tìm các cụm phòng liền kề (connected components)
+    const processedRooms = new Set<string>();
+    const clusters: string[][] = [];
+
+    this.adjacentRoomsMap.forEach((adjacentRooms, roomId) => {
+      if (processedRooms.has(roomId)) {
+        return;
+      }
+
+      // Tìm tất cả các phòng liền kề với nhau (cluster)
+      const cluster = new Set<string>([roomId]);
+      const toProcess = [roomId];
+
+      while (toProcess.length > 0) {
+        const current = toProcess.pop()!;
+        const adjacent = this.adjacentRoomsMap.get(current);
+        if (adjacent) {
+          adjacent.forEach(adjId => {
+            if (!cluster.has(adjId)) {
+              cluster.add(adjId);
+              toProcess.push(adjId);
+            }
+          });
+        }
+      }
+
+      // Lưu cluster và đánh dấu đã xử lý
+      clusters.push(Array.from(cluster));
+      cluster.forEach(id => processedRooms.add(id));
+    });
+
+    // Format output
+    const result: { [key: string]: { [key: string]: string } } = {};
+    clusters.forEach((cluster, index) => {
+      const clusterObj: { [key: string]: string } = {};
+      cluster.forEach((roomId, idx) => {
+        clusterObj[`roomId${idx + 1}`] = roomId;
+      });
+      result[index + 1] = clusterObj;
+    });
+
+    console.log(JSON.stringify(result, null, 2));
+  }
+
+  public setVisibleRoomNodes(visible: boolean, wallId: string, roomId: string): void {
+    const roomEntity = this.getEntity(roomId);
+    if (roomEntity instanceof RoomEntity) {
+      roomEntity.setVisibleWallNodes(visible, wallId);
+    }
   }
 }

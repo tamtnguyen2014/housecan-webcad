@@ -18,6 +18,7 @@ export class GridHelper {
   private snapValue: number = 1 / 2; // Snap subdivision (1, 0.5, 0.25)
   private showSnapDots: boolean = false; // Hiện các điểm snap
   // private showSnapDots: boolean = true; // Hiện các điểm snap
+  private showSnapDots1_8: boolean = false; // Hiện các điểm snap tỉ lệ 1/8
 
   // SnapHelper quản lý tất cả các điểm snap
   private snapHelper: SnapHelper;
@@ -72,6 +73,23 @@ export class GridHelper {
       this.parseAndSetSnapValue(snapValue);
       this.drawGrid();
     });
+
+    // Lắng nghe grid size changed để cập nhật currentGridSpacing trong SnapHelper
+    this.eventBus.on('grid-size-changed', (gridModule: number) => {
+      this.gridModule = gridModule;
+      const gridSize = this.calculateGridVisualSize(); // gridModule / 10
+      // Cập nhật currentGridSpacing = gridSize * snapValue
+      this.snapHelper.setGridSpacing(gridSize * this.snapValue);
+      console.log(
+        '[GridHelper] Grid size changed:',
+        gridModule,
+        'Grid visual size:',
+        gridSize,
+        'Current spacing:',
+        gridSize * this.snapValue
+      );
+      this.drawGrid();
+    });
   }
 
   /**
@@ -84,6 +102,15 @@ export class GridHelper {
     } else {
       this.snapValue = Number(snapValue) || 1 / 2;
     }
+
+    // Cập nhật snap_value trong SnapHelper
+    this.snapHelper.snap_value = this.snapValue;
+    console.log(
+      '[GridHelper] Snap value updated to:',
+      this.snapValue,
+      '- SnapHelper.snap_value:',
+      this.snapHelper.snap_value
+    );
   }
 
   /**
@@ -124,7 +151,8 @@ export class GridHelper {
       this.gridLayer.add(
         new Konva.Line({
           points: [i, startY, i, endY],
-          stroke: isMajorLine ? '#fff' : '#fff',
+          stroke: isMajorLine ? '#2F2F2F' : '#2F2F2F',
+          opacity: isMajorLine ? 0.6 : 0.5,
           strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
         })
       );
@@ -136,7 +164,8 @@ export class GridHelper {
       this.gridLayer.add(
         new Konva.Line({
           points: [startX, j, endX, j],
-          stroke: isMajorLine ? '#fff' : '#fff',
+          stroke: isMajorLine ? '#2F2F2F' : '#2F2F2F',
+          opacity: isMajorLine ? 0.6 : 0.5,
           strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
         })
       );
@@ -147,6 +176,9 @@ export class GridHelper {
 
     // Tạo snap points cho door (luôn là 1/8)
     this.snapHelper.createSnapPoints_Door(startX, endX, startY, endY, gridSize);
+
+    // Vẽ dots cho snap 1/8 (door snap points)
+    this.createSnapDots1_8(scale);
 
     this.gridLayer.batchDraw();
   }
@@ -230,18 +262,52 @@ export class GridHelper {
   }
 
   /**
-   * Tìm snap point gần nhất với vị trí cho trước
-   * KHÔNG dùng công thức, chỉ tìm trong danh sách điểm đã tạo
+   * Vẽ các điểm snap 1/8 từ snapPoints_Door
    */
-  public findNearestSnapPoint(
-    pos: { x: number; y: number },
-    useDoorSnap: boolean = false
-  ): { x: number; y: number } | null {
-    return this.snapHelper.findNearestSnapPoint(
-      pos,
-      this.calculateGridVisualSize(),
-      useDoorSnap
-    );
+  private createSnapDots1_8(scale: number): void {
+    if (!this.gridLayer || !this.showSnapDots1_8) return;
+
+    // Radius của dot tỉ lệ 1/8 (nhỏ hơn một chút so với dot thông thường)
+    const dotRadius = Math.max(1.5 / scale, 0.3);
+
+    // Vẽ dots cho snap 1/8
+    for (const point of this.snapHelper.snapPoints_Door) {
+      const dot = new Konva.Circle({
+        x: point.x,
+        y: point.y,
+        radius: dotRadius,
+        fill: '#4A90E2', // Màu xanh dương để phân biệt với snap thông thường
+        listening: true,
+      });
+
+      // Click phải để hiển thị tọa độ
+      dot.on('contextmenu', (e) => {
+        e.evt.preventDefault();
+        const pos = dot.position();
+
+        const METERS_TO_PIXELS = 100;
+        const posInMeters = {
+          x: pos.x / METERS_TO_PIXELS,
+          y: pos.y / METERS_TO_PIXELS,
+        };
+        console.log(
+          `[SNAP 1/8] Tọa độ lưới (pixels): x=${pos.x.toFixed(2)}, y=${pos.y.toFixed(2)}`
+        );
+      });
+
+      // Hover effect
+      dot.on('mouseenter', () => {
+        dot.fill('#00D9FF');
+        this.gridLayer?.batchDraw();
+      });
+
+      dot.on('mouseleave', () => {
+        dot.fill('#4A90E2');
+        this.gridLayer?.batchDraw();
+      });
+
+      this.gridLayer.add(dot);
+    }
   }
 
   /**
@@ -288,6 +354,14 @@ export class GridHelper {
    */
   public setShowSnapDots(show: boolean): void {
     this.showSnapDots = show;
+    this.drawGrid();
+  }
+
+  /**
+   * Bật/tắt hiển thị snap dots 1/8
+   */
+  public setShowSnapDots1_8(show: boolean): void {
+    this.showSnapDots1_8 = show;
     this.drawGrid();
   }
 

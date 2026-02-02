@@ -2,26 +2,36 @@ import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { EntityHandler } from './EntityHandler';
 import { FacilityEntity, RoomEntity } from '../Entity';
 import { Point2D, MathUtils } from '../Utils';
+import { State } from '../Properties/IUndo';
 import Konva from 'konva';
 import * as THREE from 'three';
+import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
+import { Invoker } from '../../Manager/Command/Invoker';
 import { BaseItem, FacilityItem, Category } from '../../Services';
 import { RoomHandler } from './RoomHandler';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { GridHelper } from '../../FloorPlan/presentation/helpers/GridHelper';
+import { SnapHandler } from './SnapHandler';
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
  */
 export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   protected snapThreshold: number = ViewerConfig.NODE.SNAP_DISTANCE;
-  
+
   // Snap properties
   protected gridHelper?: GridHelper;
+  protected snapHandler: SnapHandler;
   protected isSnapActive: boolean = true;
-  
+
   // Snap indicator
   private snapIndicator: Konva.Circle | null = null;
+
+  constructor() {
+    super();
+    this.snapHandler = new SnapHandler(EventBus.getInstance());
+  }
 
   // ============================================================================
   // Rendering Context Setup
@@ -67,7 +77,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * Set GridHelper để sử dụng snap logic
    */
   public setGridHelper(gridHelper: GridHelper): void {
+    console.log('[FACILITY] setGridHelper called for', this.constructor.name);
     this.gridHelper = gridHelper;
+    this.snapHandler.setSnapHelper(gridHelper.getSnapHelper());
+    console.log('[FACILITY] SnapHandler configured with SnapHelper');
   }
 
   // ============================================================================
@@ -169,6 +182,33 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facilityGroup.off('contextmenu');
     facilityGroup.off('dblclick');
     facilityGroup.off('mousedown');
+
+    // [SNAP] Set dragBoundFunc để snap facility đến điểm grid gần nhất
+    facilityGroup.draggable(true);
+    facilityGroup.dragBoundFunc((pos) => {
+      // Snap tắt → di chuyển tự do
+      if (!this.snapHandler.canSnap()) {
+        return pos;
+      }
+
+      // Get stage to handle zoom scale and offset
+      const stage = facilityGroup.getStage();
+      if (!stage) {
+        return pos;
+      }
+
+      // Apply snap with stage transformation using SnapHelper
+      const snapHelper = this.snapHandler.getSnapHelper();
+      if (!snapHelper) {
+        return pos;
+      }
+
+      // [SNAP BY CENTER] Snap theo tâm group (giống Room)
+      // pos đã là center position của group, snap trực tiếp
+      const snappedCenter = snapHelper.applySnapWithStageTransform(pos, stage, false, facility.category);
+
+      return snappedCenter;
+    });
 
     // Attach click handler to group
     facilityGroup.on('mousedown', (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -343,6 +383,29 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       return;
     }
     const facilityGroup = e.target as Konva.Group;
+    const facilityId = facilityGroup.id() || facility.identifier;
+    const facilityEntity = this.entities.items.find((f) => f.identifier === facilityId);
+
+    if (facilityEntity) {
+      // Find main node (facility-image or plain Image/Rect)
+      const mainNode = facilityGroup.findOne('.facility-image') || facilityGroup.findOne('Image') || facilityGroup.findOne('Rect');
+
+      // Capture all children attributes for restoration
+      const childrenAttrs = facilityGroup.getChildren().map(child => child.toObject().attrs);
+
+      this.backupState = {
+        entity: {
+          position: facilityEntity.center,
+          rotation: facilityEntity.rotation || 0,
+          dimensions: {
+            width: facilityEntity.width,
+            height: facilityEntity.height
+          }
+        },
+        groupAttrs: facilityGroup.toObject().attrs,
+        childrenAttrs: childrenAttrs
+      };
+    }
     facilityGroup.setAttr('startPos', { x: facilityGroup.x(), y: facilityGroup.y() });
   }
 
@@ -383,6 +446,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     const mousePoint = this.getMousePointFromEvent(e);
     if (mousePoint) {
       this.detectEntityContainment(mousePoint, facilityEntity);
+    }
+
+    // [COMMAND PATTERN]
+    if (this.backupState) {
+      const mainNode = facilityGroup.findOne('.facility-image') || facilityGroup.findOne('Image') || facilityGroup.findOne('Rect');
+      this.commitTransformCommand(facilityEntity, facilityGroup, mainNode as Konva.Image | Konva.Rect);
     }
 
     // Lấy position để emit event
@@ -586,6 +655,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     facility: FacilityEntity
   ): void {
     const isLocked = (facility as any).locked;
+    const snapHandler = this.snapHandler;
 
     this.transformer = new Konva.Transformer({
       nodes: [targetNode],
@@ -598,6 +668,43 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       flipEnabled: false,
       enabledAnchors: isLocked ? [] : undefined, // undefined implies default (all enabled for the shape type) or handled by default
       resizeEnabled: !isLocked,
+      // [SNAP] Snap transformer anchors to grid when resizing
+      anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
+        // Only apply snap if snap is active
+        if (!snapHandler.canSnap()) {
+          console.log('[FACILITY SNAP] Anchor snap is OFF');
+          return newAbsPos;
+        }
+
+        // Get SnapHelper directly
+        const snapHelper = snapHandler.getSnapHelper();
+        if (!snapHelper) {
+          return newAbsPos;
+        }
+
+        // Pass category to SnapHelper (window/fitting use 1/8, stair uses current value)
+        const snapped = snapHelper.findNearestSnapPoint(newAbsPos, 90, false, facility.category);
+        console.log('[FACILITY SNAP] Anchor snapped:', { category: facility.category, original: newAbsPos, snapped });
+        return snapped || newAbsPos;
+      },
+    });
+
+    this.transformer.on('transformstart', () => {
+      // [COMMAND PATTERN] Capture Start State - SNAPSHOT MODE
+      const childrenAttrs = facilityGroup.getChildren().map(child => child.toObject().attrs);
+
+      this.backupState = {
+        entity: {
+          position: facility.center,
+          rotation: facility.rotation || 0,
+          dimensions: {
+            width: facility.width,
+            height: facility.height
+          }
+        },
+        groupAttrs: facilityGroup.toObject().attrs,
+        childrenAttrs: childrenAttrs
+      };
     });
 
     this.transformer.on('transformend', () => {
@@ -632,77 +739,14 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     }
 
     // Update entity dimensions
+    // Update entity dimensions and rotation
+    // Update entity dimensions and rotation
     if (targetNode instanceof Konva.Rect || targetNode instanceof Konva.Image) {
-      const node = targetNode as Konva.Rect | Konva.Image;
-      const scaleX = node.scaleX();
-      const scaleY = node.scaleY();
-
-      // 1. Calculate the current world center of the node (before resetting scales)
-      const localNodeCenter = { x: node.width() / 2, y: node.height() / 2 };
-      const worldCenter = node.getAbsoluteTransform().point(localNodeCenter);
-
-      // 2. Calculate this world center's position in the group's current local space
-      const localCenterInGroup = facilityGroup.getAbsoluteTransform().invert().point(worldCenter);
-
-      // 3. Move the group origin to the new world center
-      facilityGroup.setAbsolutePosition(worldCenter);
-
-      // 4. Shift all children back locally to maintain their world positions
-      facilityGroup.getChildren().forEach((child) => {
-        // Skip transformer if it's mistakenly a child
-        if (child.className === 'Transformer') return;
-        child.x(child.x() - localCenterInGroup.x);
-        child.y(child.y() - localCenterInGroup.y);
-      });
-
-      const newWidth = node.width() * Math.abs(scaleX);
-      const newHeight = node.height() * Math.abs(scaleY);
-
-      console.log('[FACILITY TRANSFORM] New dimensions:', {
-        facilityId: facilityId,
-        facilityIdentifier: facilityIdentifier,
-        newWidth,
-        newHeight,
-      });
-
-      // Update rotation first
-      this.handleRotate(targetNode, facilityGroup, facility);
-
-      // Update BOTH facilityInData AND facility (they are different references!)
-      facilityInData.width = newWidth;
-      facilityInData.height = newHeight;
-      facility.width = newWidth;
-      facility.height = newHeight;
-
-      console.log('[FACILITY TRANSFORM] After update:', {
-        'facility.width': facility.width,
-        'facility.height': facility.height,
-        'facilityInData.width': facilityInData.width,
-        'facilityInData.height': facilityInData.height,
-      });
-
-      node.scaleX(1);
-      node.scaleY(1);
-
-      if (node instanceof Konva.Rect) {
-        node.width(newWidth);
-        node.height(newHeight);
-      } else if (node instanceof Konva.Image) {
-        node.width(newWidth);
-        node.height(newHeight);
-
-        // Update offset if it's being used to center the image
-        if (node.offsetX()) {
-          node.offsetX(newWidth / 2);
-        }
-        if (node.offsetY()) {
-          node.offsetY(newHeight / 2);
-        }
+      if (Math.abs(targetNode.scaleX() - 1) > 0.001 || Math.abs(targetNode.scaleY() - 1) > 0.001) {
+        this.handleResize(targetNode, facilityGroup, facility, facilityInData);
+      } else {
+        this.handleRotate(targetNode, facilityGroup, facility);
       }
-
-      // 5. Sync entity data with group's new position
-      facilityInData.updateTransformAndRotation(facilityGroup);
-      facility.updateTransformAndRotation(facilityGroup);
     }
 
     //Use facilityInData (which has updated dimensions)
@@ -711,6 +755,70 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     this.emitResizedEvent(facilityIdentifier, facilityInData);
 
     targetNode.getLayer()?.batchDraw();
+  }
+
+  protected handleResize(
+    targetNode: Konva.Rect | Konva.Image,
+    facilityGroup: Konva.Group,
+    facility: FacilityEntity,
+    facilityInData: FacilityEntity
+  ): void {
+    const node = targetNode;
+    const scaleX = node.scaleX();
+    const scaleY = node.scaleY();
+
+    // 1. Calculate the current world center of the node (before resetting scales)
+    const localNodeCenter = { x: node.width() / 2, y: node.height() / 2 };
+    const worldCenter = node.getAbsoluteTransform().point(localNodeCenter);
+
+    // 2. Calculate this world center's position in the group's current local space
+    const localCenterInGroup = facilityGroup.getAbsoluteTransform().invert().point(worldCenter);
+
+    // 3. Move the group origin to the new world center
+    facilityGroup.setAbsolutePosition(worldCenter);
+
+    // 4. Shift all children back locally to maintain their world positions
+    facilityGroup.getChildren().forEach((child) => {
+      // Skip transformer if it's mistakenly a child
+      if (child.className === 'Transformer') return;
+      child.x(child.x() - localCenterInGroup.x);
+      child.y(child.y() - localCenterInGroup.y);
+    });
+
+    const newWidth = node.width() * Math.abs(scaleX);
+    const newHeight = node.height() * Math.abs(scaleY);
+
+    // Update BOTH facilityInData AND facility (they are different references!)
+    facilityInData.width = newWidth;
+    facilityInData.height = newHeight;
+    facility.width = newWidth;
+    facility.height = newHeight;
+
+    node.scaleX(1);
+    node.scaleY(1);
+
+    if (node instanceof Konva.Rect) {
+      node.width(newWidth);
+      node.height(newHeight);
+    } else if (node instanceof Konva.Image) {
+      node.width(newWidth);
+      node.height(newHeight);
+
+      // Update offset if it's being used to center the image
+      if (node.offsetX()) {
+        node.offsetX(newWidth / 2);
+      }
+      if (node.offsetY()) {
+        node.offsetY(newHeight / 2);
+      }
+    }
+
+    // 5. Sync entity data with group's new position
+    facilityInData.updateTransformAndRotation(facilityGroup);
+    facility.updateTransformAndRotation(facilityGroup);
+
+    // [COMMAND PATTERN]
+    this.commitTransformCommand(facilityInData, facilityGroup, node);
   }
 
   protected handleRotate(
@@ -754,13 +862,68 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       newRotationRad
     );
 
-    const newTransform = new THREE.Matrix4();
-    newTransform.compose(position, newQuaternion, scale);
+    // Sync entity data with group's new position/rotation
+    // This helper updates center, rotation, AND the transform matrix based on the group
+    facility.updateTransformAndRotation(facilityGroup);
 
-    facility.transform.copy(newTransform);
+    // Sync other instance if needed
+    const facilityInData = this.entities.items.find((f) => f.identifier === facility.identifier);
+    if (facilityInData && facilityInData !== facility) {
+      facilityInData.updateTransformAndRotation(facilityGroup);
+    }
+    const finalEntity = facilityInData || facility;
 
-    facility.rotation = totalRotation;
+    // [COMMAND PATTERN]
+    this.commitTransformCommand(finalEntity, facilityGroup, targetNode);
   }
+
+  /**
+   * Helper to remove properties from startState that are:
+   * 1. Missing in newState (meaning they are not tracked by this operation)
+   * 2. Unchanged (equal in both states)
+   * Operates directly on this.transformStartState
+   */
+  /**
+   * Helper to Commit Transform Command
+   * 1. Extract Current State (from Image or Fallback)
+   * 2. Prune Redundant Old State
+   * 3. Create & Dispatch Command
+   */
+  protected commitTransformCommand(
+    entity: FacilityEntity,
+    group: Konva.Group,
+    targetNode: Konva.Node | null,
+  ): void {
+    if (!this.backupState) return;
+
+    const imageNode = targetNode && targetNode.hasName('facility-image') ? targetNode : group.findOne('.facility-image');
+
+    // Construct New State - SNAPSHOT MODE
+    const newState: State = {
+      entity: {
+        position: entity.center,
+        rotation: entity.rotation || 0,
+        dimensions: { width: entity.width, height: entity.height },
+      },
+      groupAttrs: group.toObject().attrs,
+      childrenAttrs: imageNode ? [imageNode.toObject().attrs] : []
+    };
+
+    // No pruning for SNAPSHOT mode as we want full integrity
+
+    // Create & Dispatch Command
+    const command = new TransformEntityCommand(
+      this,
+      entity,
+      this.backupState,
+      newState
+    );
+
+    Invoker.getInstance().addToHistory(command);
+    this.backupState = null;
+  }
+
+
 
   /**
    * Handle context menu

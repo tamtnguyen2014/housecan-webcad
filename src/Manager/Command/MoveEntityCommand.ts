@@ -1,8 +1,7 @@
 import { Command } from './Command';
 import { BaseEntity } from '../../Optiframe/Entity/BaseEntity';
 import { Point2D } from '../../Optiframe/Utils/MathUtils';
-import { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
-import { Invoker } from './Invoker';
+import type { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
 
 export class MoveEntityCommand extends Command<BaseEntity> {
     constructor(
@@ -13,15 +12,18 @@ export class MoveEntityCommand extends Command<BaseEntity> {
     ) {
         super(handler);
         this.entity = entity;
-        this.backup = Object.assign(Object.create(Object.getPrototypeOf(this.entity)), this.entity);
-        if (this.backup) {
-            this.backup.setPosition(this.oldPosition);
-        }
+        this.backup = null;
     }
 
     public execute(): void {
         if (this.entity) {
             this.entity.setPosition(this.newPosition);
+        }
+    }
+
+    public undo(): void {
+        if (this.entity) {
+            this.entity.setPosition(this.oldPosition);
         }
     }
 }

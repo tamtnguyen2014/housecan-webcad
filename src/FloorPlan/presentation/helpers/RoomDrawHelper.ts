@@ -12,6 +12,8 @@ import { Point2D } from '../../../Optiframe/Utils/MathUtils';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { convertItemToType } from '../../../Optiframe/Utils/TypeUtils';
 import { RoomData } from '../../types';
+import { CreateEntityCommand } from '../../../Manager/Command/CreateEntityCommand';
+import { Invoker } from '../../../Manager/Command/Invoker';
 
 // Type definitions
 export enum DrawMode {
@@ -626,51 +628,47 @@ export function createDragRoomConfig(
         { x: startPos.x, y: endPos.y },
       ];
 
-      console.log(
-        '[PREVIEW] startPos:',
-        startPos,
-        'endPos:',
-        endPos,
-        'polygon:',
-        polygon
-      );
-
       // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
       let roomEntity: RoomEntity | undefined;
+      const roomHandler = RoomHandler.getInstance();
+      const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
+
       if (
         roomItemOrType &&
         'category' in roomItemOrType &&
         roomItemOrType.category === Category.ROOM
       ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log('[FLOW MỚI] Creating RoomEntity from roomItem:', roomItem);
-        const roomHandler = RoomHandler.getInstance();
-        const polygon2D: Point2D[] = polygon.map((p) => ({ x: p.x, y: p.y }));
-        roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
-        // Log đã được thực hiện trong RoomEntity.setEntityByItem, không cần log lại
+        const params = { polygon: polygon2D, item: roomItem };
+
+        const command = new CreateEntityCommand(
+          roomHandler,
+          params,
+          (h: any, p) => h.createFromPolygon(p.polygon, p.item)
+        );
+        Invoker.getInstance().setCommand(command);
+        Invoker.getInstance().executeCommand();
+
+        roomEntity = command.getEntity();
       } else {
-        console.log('[FLOW CŨ] No roomItem provided, using roomType only');
+        // Fallback for old flow or no item
       }
 
-      // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
+      // ⚠️ Flow cũ: Tạo rawRoomData
       const roomType =
         roomItemOrType && 'category' in roomItemOrType
           ? convertItemToType(roomItemOrType as RoomItem)
           : roomItemOrType;
       const rawRoomData = convertToRawRoomData(polygon, roomType);
 
-      // Return data that will be wrapped by DragDrawingHelper
-      const payload = {
+      // Return data
+      return {
         mode: DrawMode.DRAG,
         polygon,
-        rawRoomData, // ⚠️ Bắt buộc (flow cũ)
-        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
-        element: roomEntity || rawRoomData, // Ưu tiên roomEntity
+        rawRoomData,
+        roomEntity,
+        element: roomEntity || rawRoomData,
       };
-
-      // Log đã được thực hiện trong completeDrawing, không cần log lại
-
-      return payload;
     },
   };
 }
@@ -687,58 +685,44 @@ export function createPointRoomConfig(
     minPoints: 3,
     eventName: 'room-drawn',
     createDataCallback: (points: Point[]) => {
-      console.log('[PREVIEW POINT] points:', points);
-
       // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
       let roomEntity: RoomEntity | undefined;
+      const roomHandler = RoomHandler.getInstance();
+      const polygon2D: Point2D[] = points.map((p) => ({ x: p.x, y: p.y }));
+
       if (
         roomItemOrType &&
         'category' in roomItemOrType &&
         roomItemOrType.category === Category.ROOM
       ) {
         const roomItem = roomItemOrType as RoomItem;
-        console.log(
-          '[✅ FLOW MỚI] Creating RoomEntity from roomItem (POINT mode):',
-          roomItem
+        const params = { polygon: polygon2D, item: roomItem };
+
+        const command = new CreateEntityCommand(
+          roomHandler,
+          params,
+          (h: any, p) => h.createFromPolygon(p.polygon, p.item)
         );
-        const roomHandler = RoomHandler.getInstance();
-        const polygon2D: Point2D[] = points.map((p) => ({ x: p.x, y: p.y }));
-        roomEntity = roomHandler.createFromPolygon(polygon2D, roomItem);
-        console.log('[✅ FLOW MỚI] RoomEntity created (POINT mode):', {
-          identifier: roomEntity.identifier,
-          name: roomEntity.name,
-          polygon: roomEntity.polygon,
-          area: roomEntity.areaSquareMeters,
-        });
-      } else {
-        console.log(
-          '[⚠️ FLOW CŨ] No roomItem provided (POINT mode), using roomType only'
-        );
+        Invoker.getInstance().setCommand(command);
+        Invoker.getInstance().executeCommand();
+
+        roomEntity = command.getEntity();
       }
 
-      // ⚠️ Flow cũ: Tạo rawRoomData (luôn tạo để backward compatibility)
+      // ⚠️ Flow cũ: Tạo rawRoomData
       const roomType =
         roomItemOrType && 'category' in roomItemOrType
           ? convertItemToType(roomItemOrType as RoomItem)
           : roomItemOrType;
       const rawRoomData = convertToRawRoomData(points, roomType);
 
-      // Return data that will be wrapped by PointDrawingHelper
-      const payload = {
+      return {
         mode: DrawMode.POINT,
         polygon: points,
-        rawRoomData, // ⚠️ Bắt buộc (flow cũ)
-        roomEntity, // ✅ Optional (flow mới, ưu tiên nếu có)
-        element: roomEntity || rawRoomData, // Ưu tiên roomEntity
+        rawRoomData,
+        roomEntity,
+        element: roomEntity || rawRoomData,
       };
-
-      console.log('[📦 PAYLOAD] Created payload (POINT mode):', {
-        hasRoomEntity: !!payload.roomEntity,
-        hasRawRoomData: !!payload.rawRoomData,
-        mode: payload.mode,
-      });
-
-      return payload;
     },
   };
 }
