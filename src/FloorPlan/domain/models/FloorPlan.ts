@@ -96,8 +96,14 @@ export class FloorPlan {
       | NewFormatItem
       | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
     )[] = [];
-    const removedItems: NewFormatItem[] = [];
-
+    const removedItems: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[] = [];
+    const allItems: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[] = [];
     items.forEach((rawItem) => {
       let item: NewFormatItem;
 
@@ -111,12 +117,15 @@ export class FloorPlan {
       if (item.annotation?.isRemoved === true) {
         removedItems.push(item);
       } else {
-        regularItems.push(rawItem);
+        regularItems.push(item);
       }
+      allItems.push(item);
     });
 
     const roomItems: { [roomId: string]: NewFormatItem[] } = {};
+    const roomRemovedItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
+    const standaloneRemovedItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
     const fittingHandler = FittingHandler.getInstance();
     const stairHandler = StairHandler.getInstance();
@@ -126,10 +135,31 @@ export class FloorPlan {
     const electricalHandler = ElectricalHandler.getInstance();
     const objectHandler = ObjectHandler.getInstance();
     const wallHandler = WallHandler.getInstance();
+    FloorPlan.categorizeItems(allItems, roomItems, standaloneItems);
+    //FloorPlan.categorizeItems(removedItems, roomRemovedItems, standaloneRemovedItems);
 
-    // Pass 1: Group regular items by project_room_id and identify standalone items
-    regularItems.forEach((rawItem) => {
-      // Handle merged room format: { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    FloorPlan.processRoomsItems(allItems, roomItems, plan, roomHandler);
+    //FloorPlan.processRoomsItems(removedItems, roomRemovedItems, plan.removedEntities);
+
+    standaloneItems.forEach((item) => {
+      plan.processStandaloneItem(item, plan);
+    });
+
+    standaloneRemovedItems.forEach((item) => {
+      plan.processStandaloneRemovedItem(item, plan);
+    });
+    return plan;
+  }
+
+  static categorizeItems(
+    items: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[],
+    roomItems: { [roomId: string]: NewFormatItem[] },
+    standaloneItems: NewFormatItem[]
+  ): void {
+    items.forEach((rawItem) => {
       let item: NewFormatItem;
       let isMergedRoom = false;
       let oldRoomData: NewFormatItem[] | null = null;
@@ -142,20 +172,9 @@ export class FloorPlan {
         item = rawItem as NewFormatItem;
       }
 
-      // Check if it's a room
-      if (item.annotation?.item_type === Category.ROOM) {
-        // Store room info essentially, but we can't fully create it here if we want to check its items first?
-        // Actually we can just identify it as a room here.
-        // Let's modify the structure:
-        // We will process ROOM items in Pass 2.
-        // We will process OTHER items into roomItems map in Pass 1.
-      }
-
       if (item.annotation) {
         if (item.annotation.item_type === Category.ROOM) {
-          // It is a room, we will process it in Pass 2
         } else {
-          // It's not a room, check if it belongs to a room
           const groupId = item.project_room_id?.toString();
           if (groupId != undefined) {
             if (!roomItems[groupId]) {
@@ -168,9 +187,17 @@ export class FloorPlan {
         }
       }
     });
-
-    // Pass 2: Process Rooms
-    regularItems.forEach((rawItem) => {
+  }
+  static processRoomsItems(
+    items: (
+      | NewFormatItem
+      | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
+    )[],
+    roomItems: { [roomId: string]: NewFormatItem[] },
+    plan: FloorPlan,
+    roomHandler: RoomHandler
+  ) {
+    items.forEach((rawItem) => {
       let item: NewFormatItem;
       let isMergedRoom = false;
       let oldRoomData: NewFormatItem[] | null = null;
@@ -197,133 +224,77 @@ export class FloorPlan {
           roomEntity.attributes.mergeCase = 'case2';
         }
 
-        // CHECK FOR WALLS IN ANNOTATION (new format - walls stored directly in room annotation)
         const hasWallsInAnnotation =
           roomEntity.attributes?._annotationWalls &&
           Array.isArray(roomEntity.attributes._annotationWalls) &&
           roomEntity.attributes._annotationWalls.length > 0;
 
-        // CHECK FOR EXISTING WALLS IN JSON (old format - walls as separate items)
         const roomGroupId = roomEntity.metaData.project_room_id;
-        console.log(
-          `[FloorPlan.fromJson] Room ${roomEntity.identifier} groupId: ${roomGroupId}`
-        );
 
         let hasWallsInJson = false;
         let relatedItems: NewFormatItem[] = [];
 
         if (roomGroupId && roomItems[roomGroupId]) {
           relatedItems = roomItems[roomGroupId];
-          console.log(
-            `[FloorPlan.fromJson] Found ${relatedItems.length} related items for room ${roomEntity.identifier}`
-          );
-          relatedItems.forEach((item) => {
-            console.log(`  - ${item.annotation?.item_type} (id: ${item.id})`);
-          });
           hasWallsInJson = relatedItems.some(
             (i) => i.annotation?.item_type === Category.WALL
           );
-        } else {
-          console.log(
-            `[FloorPlan.fromJson] No related items found for room ${roomEntity.identifier} (groupId: ${roomGroupId})`
-          );
-          console.log(`  Available groupIds:`, Object.keys(roomItems));
         }
 
         // Load walls based on availability
         if (hasWallsInAnnotation) {
-          // Priority 1: Load walls from annotation.walls (new format)
-          console.log(
-            '[FloorPlan.fromJson] Loading walls from annotation.walls for room:',
-            roomEntity.identifier
-          );
           roomEntity.loadWallsFromAnnotation(
             roomEntity.attributes._annotationWalls
           );
-          // Clean up temporary attribute
           delete roomEntity.attributes._annotationWalls;
 
-          // Still need to process non-wall items (fittings, windows, etc.)
           if (relatedItems.length > 0) {
             const nonWallItems = relatedItems.filter(
               (i) => i.annotation?.item_type !== Category.WALL
             );
             if (nonWallItems.length > 0) {
-              console.log(
-                `[FloorPlan.fromJson] Processing ${nonWallItems.length} non-wall items for room:`,
-                roomEntity.identifier
-              );
               roomEntity.addItems(nonWallItems);
             }
           }
         } else if (relatedItems.length > 0) {
-          // Priority 2: Add items from JSON (old format - Furniture, Walls as separate items)
           roomEntity.addItems(relatedItems);
         } else if (!roomEntity.isScanData && roomEntity.polygon.length > 0) {
-          // Priority 3: For user-drawn rooms (isScanData = false), recreate walls from polygon
-          // ONLY IF NO WALLS IN JSON OR ANNOTATION
           if (!hasWallsInJson) {
             roomEntity.addExternalWalls();
-            console.log(
-              '[FloorPlan.fromJson] Recreated walls from polygon for user-drawn room:',
-              {
-                roomId: roomEntity.identifier,
-                wallCount: roomEntity.wallEntities.length,
-              }
-            );
-          } else {
-            console.log(
-              '[FloorPlan.fromJson] Skipping wall recreation from polygon (Walls exist in JSON)',
-              {
-                roomId: roomEntity.identifier,
-                jsonWallCount: relatedItems.filter(
-                  (i) => i.annotation?.item_type === Category.WALL
-                ).length,
-              }
-            );
           }
         }
 
-        // 3. Register everything to Plan
-        plan.entities.add(roomEntity);
-        roomHandler.addEntity(roomEntity);
+        if (item.annotation?.isRemoved === true) {
+          plan.removedEntities.add(roomEntity);
+          roomEntity.entities.forEach((entity) => {
+            plan.removedEntities.add(entity);
+          });
 
-        // Add furniture/other entities
-        // console.log(`[FloorPlan.fromJson] Adding ${roomEntity.entities.getLength()} entities from room ${roomEntity.identifier}`);
-        roomEntity.entities.forEach((entity) => {
-          console.log(
-            `[FloorPlan.fromJson] Adding entity to plan: ${entity.identifier} (${entity.category})`
+          roomEntity.wallEntities.forEach((entity) => {
+            plan.removedEntities.add(entity);
+          });
+        } else {
+          plan.entities.add(roomEntity);
+          roomHandler.addEntity(roomEntity);
+
+          roomEntity.entities.forEach((entity) => {
+            if (entity.isRemoved === true) {
+              plan.removedEntities.add(entity);
+            } else {
+              plan.entities.add(entity);
+            }
+          });
+          roomEntity.entities.items = roomEntity.entities.items.filter(
+            (entity) => entity.isRemoved !== true
           );
-          plan.entities.add(entity);
-        });
 
-        // Add walls (either loaded from JSON or generated from polygon)
-        roomEntity.wallEntities.forEach((entity) => {
-          plan.entities.add(entity);
-        });
+          roomEntity.wallEntities.forEach((entity) => {
+            plan.entities.add(entity);
+          });
+        }
       }
     });
-
-    // Process standalone items (items without project_room_id)
-    standaloneItems.forEach((item) => {
-      plan.processStandaloneItem(item, plan);
-    });
-
-    // Process removed items (items with annotation.isRemoved === true)
-    removedItems.forEach((item) => {
-      plan.processRemovedItem(item, plan);
-    });
-
-    // FloorContainer sẽ được tạo riêng khi cần thông qua FloorPlanViewer.createFloorContainerIfNeeded()
-
-    return plan;
   }
-
-  /**
-   * Process standalone item (item without project_room_id)
-   * Create appropriate entity based on item_type
-   * Note: FloorContainer sẽ được tạo riêng khi cần, không add vào đây
-   */
   private processStandaloneItem(
     item: NewFormatItem,
     floorPlan: FloorPlan
@@ -407,7 +378,10 @@ export class FloorPlan {
    * Create appropriate entity based on item_type
    * Entity will be added to removedEntities collection only, NOT to handlers
    */
-  private processRemovedItem(item: NewFormatItem, floorPlan: FloorPlan): void {
+  private processStandaloneRemovedItem(
+    item: NewFormatItem,
+    floorPlan: FloorPlan
+  ): void {
     if (!item.annotation || !item.annotation.item_type) {
       console.warn(
         '[FloorPlan.processRemovedItem] Item missing annotation or item_type:',
@@ -421,17 +395,11 @@ export class FloorPlan {
 
     switch (itemType) {
       case Category.WALL:
-        // Walls are typically part of rooms, removed standalone walls are rare
+        // Walls are typically part of rooms, standalone walls are rare
         console.warn(
-          '[FloorPlan.processRemovedItem] Removed standalone wall detected, skipping:',
+          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
           item.id
         );
-        break;
-
-      case Category.ROOM:
-        // Create room entity for removed room
-        entity = new RoomEntity();
-        (entity as RoomEntity).setEntityByItem(item);
         break;
 
       case Category.FITTING:
@@ -470,7 +438,7 @@ export class FloorPlan {
 
       default:
         console.warn(
-          `[FloorPlan.processRemovedItem] Unknown item_type: ${itemType}`,
+          `[FloorPlan.processStandaloneItem] Unknown item_type: ${itemType}`,
           item
         );
         break;
@@ -562,6 +530,7 @@ export class FloorPlan {
   /**
    * Create WindowEntity from NewFormatItem
    */
+
   private createWindowEntity(item: NewFormatItem): WindowEntity {
     const entity = new WindowEntity();
     const transform = new THREE.Matrix4().fromArray(
@@ -1540,6 +1509,25 @@ export class FloorPlan {
     }
   }
 
+  getRemovedRoomEntities(isRemoved?: boolean) {
+    const removedRooms = this.removedEntities.getByCategory(
+      Category.ROOM
+    ) as RoomEntity[];
+    const notRemovedRooms = this.entities.getByCategory(
+      Category.ROOM
+    ) as RoomEntity[];
+    const allRooms =
+      (this.entities.getByCategory(Category.ROOM) as RoomEntity[]) || [];
+
+    if (isRemoved === true) {
+      return removedRooms;
+    } else if (isRemoved === false) {
+      return notRemovedRooms;
+    } else {
+      return allRooms;
+    }
+  }
+
   /**
    * Get all wall entities from entities collection
    */
@@ -1580,24 +1568,6 @@ export class FloorPlan {
     entity.isRemoved = false;
     this.removedEntities.remove(entity);
     this.entities.add(entity);
-
-    // If restoring a room, also restore all its walls
-    if (entity.category === Category.ROOM) {
-      const roomEntity = entity as RoomEntity;
-      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
-        roomEntity.wallEntities.forEach((wall) => {
-          // Find wall in removedEntities and restore it
-          const removedWall = this.removedEntities.items.find(
-            (e) => e.identifier === wall.identifier
-          );
-          if (removedWall) {
-            removedWall.isRemoved = false;
-            this.removedEntities.remove(removedWall);
-            this.entities.add(removedWall);
-          }
-        });
-      }
-    }
   }
 
   /**
@@ -1605,16 +1575,14 @@ export class FloorPlan {
    * @param wallIdentifier - The identifier of the wall
    * @returns The room entity that contains the wall, or null if not found
    */
-  getRoomByWallIdentifier(wallIdentifier: string): RoomEntity | null {
-    const rooms = this.getRoomEntities();
+  getRoomByWallIdentifier(
+    wallIdentifier: string,
+    isRemoved?: boolean
+  ): RoomEntity | null {
+    const rooms = this.getRemovedRoomEntities(isRemoved);
     for (const room of rooms) {
-      if (room.wallEntities && room.wallEntities.length > 0) {
-        const hasWall = room.wallEntities.some(
-          (wall) => wall.identifier === wallIdentifier
-        );
-        if (hasWall) {
-          return room;
-        }
+      if (wallIdentifier.includes(room.identifier)) {
+        return room;
       }
     }
 

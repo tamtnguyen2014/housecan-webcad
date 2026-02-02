@@ -63,9 +63,7 @@ export const RemovedItemCard: React.FC<RemovedItemCardProps> = ({
   const [isRestoring, setIsRestoring] = useState(false);
     
   
-  const isWallWithRoom = item.category === Category.WALL && parentRoomInfo === null;
-  console.log("LOG FROM CARD ELEMENT")
-  console.log(isWallWithRoom)
+  const isWallWithRoom = item.category === Category.WALL && parentRoomInfo !== null;
   const handleRestore = async (e: React.MouseEvent) => {
     // Prevent event if it's a wall with a parent room
     if (isWallWithRoom) {

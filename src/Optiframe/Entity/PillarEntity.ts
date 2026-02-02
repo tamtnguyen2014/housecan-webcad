@@ -6,9 +6,11 @@ import { IGroupEntity } from "../Properties";
 import Konva from "konva";
 import * as THREE from 'three';
 
+import { createGroup } from '../Utils/DrawingUtils';
+
 // Constants cho Pillar
 const PILLAR_STROKE_COLOR = '#000000'; // Đen
-const PILLAR_FILL_COLOR = '#808080'; // Xám
+const PILLAR_FILL_COLOR = 'rgba(255, 255, 255, 0.7)'; // Trắng đục
 const DEFAULT_PILLAR_SIZE = 0.5; // 0.5 meters (hình vuông)
 
 /**
@@ -58,6 +60,7 @@ export class PillarEntity extends BaseEntity implements IStructure, IGroupEntity
       this.width = size;
       this.height = size;
     }
+    this.category = Category.PILLAR;
   }
 
   /**
@@ -74,38 +77,30 @@ export class PillarEntity extends BaseEntity implements IStructure, IGroupEntity
 
   /**
    * Create Konva.Group cho pillar entity
+   * Sử dụng createGroup từ DrawingUtils để đồng bộ với Preview
    */
   createGroup(scale: number): void {
-    // Nếu group đã tồn tại và đã được add vào parent, reuse
+    // Nếu group đã tồn tại và đã được add vào parent, reuse (chỉ check existence)
+    // Lưu ý: createGroup helper sẽ tạo mới nếu chưa có
     if (this.group && this.group.getParent()) {
       return;
     }
 
-    // Tạo group mới
-    const group = new Konva.Group({
-      id: this.identifier,
-      name: 'pillar-group',
+    const group = createGroup({
+      id: this.id, // Unique ID of the entity
+      category: this.category, // Category.PILLAR -> sẽ kích hoạt logic createPillarGroup
       x: this.center.x,
       y: this.center.y,
+      width: this.width, // TS requires number, createPillarGroup ignores it (fixed 10)
+      height: this.height,
+      scale: scale,
+      imagePath: undefined,
+      identifier: this.identifier,
       listening: true,
       draggable: true,
+      rotate: this.rotation || 0
     });
 
-    // Tạo rectangle (hình vuông) với stroke đen và background xám
-    // Rectangle được vẽ từ center, nên cần offset về góc trên-trái
-    const rect = new Konva.Rect({
-      name: 'pillar-rect',
-      x: -this.width / 2, // Offset từ center về góc trên-trái
-      y: -this.height / 2, // Offset từ center về góc trên-trái
-      width: this.width,
-      height: this.height,
-      fill: PILLAR_FILL_COLOR, // Background xám
-      stroke: PILLAR_STROKE_COLOR, // Stroke đen
-      strokeWidth: 1 / scale, // Stroke width chia cho scale (tương tự FloorContainerEntity và Wall nodes)
-      listening: true,
-    });
-
-    group.add(rect);
     this.group = group;
   }
 

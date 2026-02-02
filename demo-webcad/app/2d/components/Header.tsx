@@ -99,6 +99,10 @@ const Header = ({ onFloorChange }: HeaderProps) => {
 
     if (normalizedValue > 0) {
       setForm((prevForm) => {
+        // Emit grid size changed event
+        eventBus.emit('grid-size-changed', normalizedValue);
+        console.log('Grid size changed to:', normalizedValue);
+        
         return {
           ...prevForm,
           gridSize: normalizedValue.toString(),

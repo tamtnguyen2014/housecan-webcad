@@ -165,7 +165,7 @@ export class ViewerConfig {
       LINE_COLOR: '#ff6b35', // Màu đường dimension
       TEXT_COLOR: '#1f2937', // Màu text
       LINE_WIDTH: 1, // Độ dày đường
-      FONT_SIZE: 11, // Kích thước font
+      FONT_SIZE: 25, // Kích thước font
       FONT_FAMILY: 'Arial', // Font family
       OFFSET_DISTANCE: 20, // Khoảng cách từ object đến dimension line
       ARROW_SIZE: 6, // Kích thước mũi tên

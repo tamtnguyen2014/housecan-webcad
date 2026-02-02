@@ -4,6 +4,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { RemovedItemCard } from './removed-item-card';
 import { FloorPlan } from '../../../src';
+import { Category } from '../../../src';
 
 interface RemovedEntity {
   identifier: string;
@@ -40,13 +41,13 @@ export const RemovedItemsList: React.FC<RemovedItemsListProps> = ({
   // Helper function to get parent room info for a wall
   const getParentRoomInfo = (item: RemovedEntity): { roomId: string; roomName: string } | null => {
     // Only check for walls (STRUCTURE category)
-    if (item.category !== 'STRUCTURE' || !floorPlan) {
+    if (item.category !== Category.WALL || !floorPlan) {
       return null;
     }
 
     // Check if this wall belongs to a room
     if (floorPlan.getRoomByWallIdentifier) {
-      const parentRoom = floorPlan.getRoomByWallIdentifier(item.identifier);
+      const parentRoom = floorPlan.getRoomByWallIdentifier(item.identifier,true);
       if (parentRoom) {
         return {
           roomId: parentRoom.identifier,

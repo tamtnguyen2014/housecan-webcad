@@ -47,6 +47,7 @@ export type { RoomType } from './FloorPlan/types';
 export type { StructureType } from './FloorPlan/types';
 export type { FacilityType } from './FloorPlan/types';
 export type { FurnitureData, NewFormatItem } from './FloorPlan/types/Data';
+export { EditMode } from './FloorPlan/types';
 export type { ShapeType as FloorPlanShapeType } from './FloorPlan/types/ShapeData';
 export * from './Optiframe/Utils';
 export * from './Optiframe/Entity';
@@ -56,4 +57,9 @@ export * from './Optiframe/Properties';
 export * from './Optiframe/Properties/IRemove';
 export * from './Optiframe/Types';
 export * from './Services';
+export { Invoker } from './Manager/Command/Invoker';
+export { CreateEntityCommand } from './Manager/Command/CreateEntityCommand';
+export { ChangeOrderCommand } from './Manager/Command/ChangeOrderCommand';
+export { TransformEntityCommand } from './Manager/Command/TransformEntityCommand';
+export { DuplicateEntityCommand } from './Manager/Command/DuplicateEntityCommand';
 

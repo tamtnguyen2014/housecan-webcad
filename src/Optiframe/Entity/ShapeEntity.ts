@@ -14,7 +14,7 @@ import {
 
 export class ShapeEntity extends BaseEntity {
   private shapeData: ShapeData;
-  private group: Konva.Group | null = null;
+  public group: Konva.Group | null = null;
 
   constructor(shapeData: ShapeData) {
     super();

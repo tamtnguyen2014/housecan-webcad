@@ -13,7 +13,7 @@ import { EquipmentEntity } from './EquipmentEntity';
 import { StructureEntity } from './StructureEntity';
 import { v4 as uuidv4 } from 'uuid';
 import { getLocalImageUrl } from '../../Services';
-import { IRoom, IEntityCollection, IEntity } from '../Interfaces';
+import { IRoom, IEntityCollection, IEntity, RoomNode } from '../Interfaces';
 import { Point2D, MathUtils } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import Konva from 'konva';
@@ -24,6 +24,8 @@ import { WallType } from '../Types';
 import { RawRoomData } from '../../FloorPlan/types';
 import { NewFormatItem } from '../../FloorPlan/types/Data';
 import { Threshold } from 'konva/lib/filters/Threshold';
+
+
 // Constants
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -31,13 +33,6 @@ const ROOM_BORDER_COLOR = '#00bcd4';
 const ROOM_NAME = 'room_shape';
 const WALL_COLOR = ViewerConfig.COLORS.WALL;
 const WALL_THICKNESS = ViewerConfig.WALL.THICKNESS;
-
-// Node interface đơn giản
-export interface RoomNode {
-  id: string;
-  point: Point2D;
-  wallIds: string[]; // Danh sách wall IDs kết nối với node này
-}
 
 export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   parentIdentifier: string = '';
@@ -120,7 +115,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       this.metaData.project_room_id = item.project_room_id ? item.project_room_id.toString() : null;
       // Check if item is scan data from annotation (default to true for backward compatibility)
       this.isScanData = item.annotation.isScanData !== false;
-
+      this.isRemoved = item.annotation.isRemoved;
       // Restore identifier from annotation if available
       if (item.annotation.identifier) {
         this.identifier = item.annotation.identifier;
@@ -236,7 +231,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (this.isScanData) {
       this.updateExistingWalls(oldPolygon, polygon);
     } else {
-      this.addExternalWalls();
+      // this.updateExistingWalls(oldPolygon, polygon);
+      if (oldPolygon.length > 0) {
+        this.updateExistingWalls(oldPolygon, polygon);
+      } else {
+        this.addExternalWalls();
+      }
     }
     this.status = 'active';
     if (!this.story) {
@@ -251,22 +251,23 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     walls: WallEntity[]
   ): Map<number, WallEntity> {
     const edgeMap = new Map<number, WallEntity>();
-    const tolerance = 0.1; // Tolerance for point comparison (meters/units)
-
-    const isSamePoint = (p1: Point2D, p2: Point2D) => {
-      const dx = p1.x - p2.x;
-      const dy = p1.y - p2.y;
-      return Math.sqrt(dx * dx + dy * dy) < tolerance;
-    };
+    // const tolerance = 0.1; // Tolerance for point comparison (meters/units)
+    // const isSamePoint = (p1: Point2D, p2: Point2D) => {
+    //   const dx = p1.x - p2.x;
+    //   const dy = p1.y - p2.y;
+    //   // console.log("[DEBUG IS SAME POINT] dx", dx);
+    //   // console.log("[DEBUG IS SAME POINT] dy", dy);
+    //   return Math.sqrt(dx * dx + dy * dy) < tolerance;
+    // };
 
     walls.forEach(wall => {
       for (let i = 0; i < polygonPoints.length; i++) {
         const start = polygonPoints[i];
         const end = polygonPoints[(i + 1) % polygonPoints.length];
-
-        const matchForward = isSamePoint(wall.startPoint, start) && isSamePoint(wall.endPoint, end);
-        const matchBackward = isSamePoint(wall.startPoint, end) && isSamePoint(wall.endPoint, start);
-
+        // console.log("[DEBUG MAP WALLS TO POLYGON EDGES] start", wall.startPoint);
+        // console.log("[DEBUG MAP WALLS TO POLYGON EDGES] end", wall.endPoint);
+        const matchForward = this.isSamePoint(wall.startPoint, start) && this.isSamePoint(wall.endPoint, end);
+        const matchBackward = this.isSamePoint(wall.startPoint, end) && this.isSamePoint(wall.endPoint, start);
         if (matchForward || matchBackward) {
           edgeMap.set(i, wall);
           break;
@@ -286,14 +287,18 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (walls.length === 0) return;
     const wallMap = this.mapWallsToPolygonEdges(oldPolygon, walls);
     const newPolygonTransform = MathUtils.applyTransform(newPolygon, this.transform);
+    let diffIndex: number[] = [];
+    if (newPolygonTransform.length > oldPolygon.length) {
+      diffIndex = this.getDiffIndex(oldPolygon, newPolygonTransform);
+    }
     const updatedWalls: WallEntity[] = [];
     const usedWallIds = new Set<string>();
-
+    let mapIndex = 0;
     for (let i = 0; i < newPolygonTransform.length; i++) {
-      let wall = wallMap.get(i);
-
-      const start = newPolygonTransform[i];
-      const end = newPolygonTransform[(i + 1) % newPolygonTransform.length];
+      let wall = wallMap.get(mapIndex);
+      // if (!wall) continue;
+      const start = newPolygonTransform[(i + 1) % newPolygonTransform.length];
+      const end = newPolygonTransform[i];
 
       const centerX = (start.x + end.x) / 2;
       const centerY = (start.y + end.y) / 2;
@@ -301,46 +306,62 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       // Calculate rotation angle depending on the new wall segment
       const angle = (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
-
-      if (!wall) {
+      if (diffIndex.includes(i)) {
         // Nếu newPolygon dài hơn oldPolygon, tạo thêm wall cho các cạnh mới
-        if (newPolygon.length > oldPolygon.length) {
-          wall = new WallEntity();
-          wall.wallType = WallType.EXTERNAL;
-          wall.isScanData = this.isScanData;
-          wall.color = this.wallColor || WALL_COLOR;
-          wall.thickness = WALL_THICKNESS;
-          wall.scale = 100;
-          wall.project_room_id = this.metaData.project_room_id;
-        } else {
-          continue;
-        }
+        // if (newPolygon.length > oldPolygon.length) {
+        wall = new WallEntity();
+        wall.wallType = WallType.EXTERNAL;
+        wall.isScanData = this.isScanData;
+        wall.color = this.wallColor || WALL_COLOR;
+        wall.thickness = WALL_THICKNESS;
+        wall.scale = 100;
+        wall.project_room_id = this.metaData.project_room_id;
+      } else {
+        mapIndex++;
       }
 
-      wall.startPoint = { x: start.x, y: start.y };
-      wall.endPoint = { x: end.x, y: end.y };
-      wall.center = { x: centerX, y: centerY };
-      wall.length = length;
+      if (wall) {
+        wall.startPoint = { x: start.x, y: start.y };
+        wall.endPoint = { x: end.x, y: end.y };
+        wall.center = { x: centerX, y: centerY };
+        wall.length = length;
+      }
 
       // Update transform to match new geometry
       // NOTE: Do NOT update wall.rotation here to preserve serialization logic (it stores Room Rotation for scan data)
       const wallTransform = new THREE.Matrix4();
       wallTransform.makeRotationY((angle * Math.PI) / 180);
       wallTransform.setPosition(centerX, 0, -centerY);
-      wall.transform = wallTransform;
-      updatedWalls.push(wall);
-      usedWallIds.add(wall.identifier);
+      if (wall) {
+        wall.transform = wallTransform;
+        updatedWalls.push(wall);
+        usedWallIds.add(wall.identifier);
+      }
     }
 
     // Giữ lại các tường INTERNAL không nằm trong polygon (ví dụ tường ngăn chia)
     const internalWalls = this.wallEntities.filter(w => w.wallType === WallType.INTERNAL && !usedWallIds.has(w.identifier));
 
     this.wallEntities = [...updatedWalls, ...internalWalls];
-    console.log('[DEBUG] updatedWalls', updatedWalls);
-    console.log('[DEBUG] internalWalls', internalWalls);
     // Nodes sẽ được build trong drawWalls() khi render
   }
 
+  private getDiffIndex = (oldPolygon: Point2D[], newPolygon: Point2D[]) => {
+    const diffIndex: number[] = [];
+    newPolygon.forEach((newPoint, index) => {
+      if (!oldPolygon.some(oldPoint => this.isSamePoint(oldPoint, newPoint))) {
+        diffIndex.push(index);
+      }
+    });
+    return diffIndex;
+  }
+
+  private isSamePoint = (p1: Point2D, p2: Point2D) => {
+    const dx = p1.x - p2.x;
+    const dy = p1.y - p2.y;
+    const tolerance = 0.1;
+    return Math.sqrt(dx * dx + dy * dy) < tolerance;
+  };
   /**
    * Reset the shared global correction matrix when switching floors or reloading data.
    */
@@ -451,6 +472,8 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       });
 
       console.log(`[RoomEntity] Chu vi sàn: ${this.floorPerimeter.toFixed(2)}m, Chu vi tường: ${this.wallPerimeter.toFixed(2)}m`);
+
+      this.updateTextPosition();
     } catch (error) {
       console.error(`[RoomEntity.updateCalculatedData] ERROR - Room: ${this.identifier || this.name}`, error);
     }
@@ -643,13 +666,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       x: textCenter.x,
       y: textCenter.y,
       text: labelText,
-      fontSize: 16 / this.scale, // 12pt ~= 16px
+      fontSize: 28, // Fixed high-resolution font size
       fontFamily: 'Arial',
       fill: '#333',
       align: 'center',
       verticalAlign: 'middle',
       listening: false,
-      scaleY: -1,
+      name: 'room_label',
+      id: `${this.identifier}_room_label`,
+      scaleX: 1 / this.scale,
+      scaleY: -1 / this.scale,
       lineHeight: 1.1,
     });
 
@@ -678,6 +704,32 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     return lines.join('\n');
   }
 
+  /**
+   * Recalculate text position and content based on current polygon and transform.
+   * This is useful when the polygon changes but we want to update the text without full re-render.
+   */
+  public updateTextPosition(): void {
+    if (!this.group) return;
+
+    const label = this.group.findOne('.room_label') as Konva.Text | undefined;
+    if (!label) return;
+
+    const transformPoints = MathUtils.applyTransform(
+      this.polygon,
+      this.transform || []
+    );
+
+    const textCenter = MathUtils.calculateVisualCenter(transformPoints);
+    const area = this.areaSquareMeters || MathUtils.calculateArea(this.polygon);
+    const labelText = this.createLabelText(area);
+
+    label.text(labelText);
+    label.x(textCenter.x);
+    label.y(textCenter.y);
+    label.offsetX(label.width() / 2);
+    label.offsetY(label.height() / 2);
+  }
+
   // ============================================================================
   // Label Scaling
   // ============================================================================
@@ -689,9 +741,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   public updateLabelScale(scale: number): void {
     if (this.label) {
       this.scale = scale;
-      // Fixed font size (e.g., 16px) divided by scale to maintain consistency
-      const fontSize = 16 / scale;
-      this.label.fontSize(fontSize);
+      // Use fixed high-res font size (28) and scale the node down
+      // Visual size target: ~28px (based on user pref) or 16px
+      const baseFontSize = 28;
+      // We want WorldSize = VisualSize / Zoom
+      // NodeScale = WorldSize / BaseFontSize = (VisualSize / Zoom) / BaseFontSize
+      // If BaseFontSize == VisualSize, then NodeScale = 1 / Zoom
+
+      this.label.fontSize(baseFontSize);
+      this.label.scaleX(1 / scale);
+      this.label.scaleY(-1 / scale);
     }
   }
 
@@ -717,7 +776,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Collect tất cả points từ wall endpoints
     // Sau sortWallsByPolygonOrder(), external walls đã có points từ polygon rồi
     const allPoints: Array<{ point: Point2D; wallId: string }> = [];
-
     // Thêm wall endpoints
     this.wallEntities.forEach(wall => {
       allPoints.push({ point: wall.startPoint, wallId: wall.identifier });
@@ -770,6 +828,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           listening: false,
           name: `${nodeId} room-node`,
           id: nodeId,
+          wallIds: [wallId],
           draggable: true,
           strokeScaleEnabled: false,
           visible: false,
@@ -778,7 +837,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         konvaRects.push(konvaRect);
       }
     });
-
     return konvaRects;
   }
 
@@ -1174,7 +1232,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Extract all properties from NewFormatItem except annotation
       const { annotation, ...attributes } = wall;
       wallEntity.attributes = attributes;
-
+      wallEntity.isRemoved = wall.annotation.isRemoved;
       // Add vào wallEntities list thay vì entities
       wallEntity.object_id = wall.id.toString() || '';
       wallEntity.metaData.project_room_id = wall.project_room_id ? wall.project_room_id.toString() : null;
@@ -1190,10 +1248,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   /**
    * Load walls from annotation.walls data (simplified format from room annotation)
    * This is called when room JSON contains walls data in annotation.walls
+   * @returns Array of removed WallEntities
    */
-  public loadWallsFromAnnotation(wallsData: any[]): void {
-    console.log(`[RoomEntity.loadWallsFromAnnotation] Room: ${this.identifier}, Walls count: ${wallsData.length}`);
-
+  public loadWallsFromAnnotation(wallsData: any[]) {
     // Clear existing walls
     this.wallEntities = [];
 
@@ -1210,7 +1267,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       wallEntity.color = this.wallColor || WALL_COLOR;
       wallEntity.scale = wallData.scale || this.scale;
       wallEntity.isVisible = wallData.isVisible !== false;
-
+      wallEntity.isRemoved = wallData.isRemoved;
       wallEntity.parentIdentifier = wallData.parentRoomId || this.identifier;
       wallEntity.parent = this;
       wallEntity.name = `${this.name}_wall_${i}`;
@@ -1246,10 +1303,9 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         wallEntity.center = center;
       }
 
+      // Check if wall is removed
       this.wallEntities.push(wallEntity);
     }
-
-    console.log(`[RoomEntity.loadWallsFromAnnotation] Loaded ${this.wallEntities.length} walls for room: ${this.identifier}`);
   }
   addFittingsFromJson(items: NewFormatItem[]) {
     console.log(`[RoomEntity.addFittingsFromJson] Adding ${items.length} fittings to room ${this.identifier}`);
@@ -1291,16 +1347,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       fittingEntity.width = fitting.annotation.dimensions ? 100 * fitting.annotation.dimensions[0] : 20;
       // fittingEntity.height = fitting.annotation.dimensions ? 100*fitting.annotation.dimensions[1] : 99;
       fittingEntity.height = 80;
-      console.log('fittingEntitydata type:', fitting.annotation.item_type);
-      console.log('fittingEntitydata annotation dimensions:', fitting.annotation.dimensions);
-      console.log('fittingEntitydata width:', fittingEntity.width);
-      console.log('fittingEntitydata height:', fittingEntity.height);
-      console.log('fittingEntitydata id:', fittingEntity.id);
+
       fittingEntity.parentIdentifier = this.identifier;
       fittingEntity.parent = this;
       fittingEntity.name = `${this.name}_fitting_${i}`;
       fittingEntity.identifier = `${this.identifier}_fitting_${i}`;
-
+      fittingEntity.isRemoved = fitting.annotation.isRemoved;
 
       // Lưu rotation gốc từ room (quan trọng để revert đúng khi save)
       // Transform chỉ được apply room rotation, nên khi save chỉ cần revert room rotation
@@ -1355,7 +1407,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       windowEntity.parent = this;
       windowEntity.name = `${this.name}_window_${i}`;
       windowEntity.identifier = `${this.identifier}_window_${i}`;
-
+      windowEntity.isRemoved = window.annotation.isRemoved;
       // Lưu rotation gốc từ room (quan trọng để revert đúng khi save)
       // Transform chỉ được apply room rotation, nên khi save chỉ cần revert room rotation
       windowEntity.rotation = rotation;
@@ -1469,7 +1521,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       stairEntity.identifier = `${this.identifier}_stair_${i}`;
       stairEntity.rotation = rotation;
       stairEntity.transform = transform;
-
+      stairEntity.isRemoved = stair.annotation.isRemoved;
       const categoryId = stair.element_master_id ? stair.element_master_id : 10025;
       stairEntity.imagePath = getLocalImageUrl(categoryId, Category.STAIR) || "/Icon/Stair_SVG/10025_stair.svg";
 
@@ -1516,7 +1568,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       equipmentEntity.identifier = `${this.identifier}_equipment_${i}`;
       equipmentEntity.rotation = rotation;
       equipmentEntity.transform = transform;
-
+      equipmentEntity.isRemoved = equipment.annotation.isRemoved;
       const categoryId = equipment.element_master_id ? equipment.element_master_id : 10060;
       equipmentEntity.imagePath = getLocalImageUrl(categoryId, Category.EQUIPMENT) || "/Icon/master_icon/equipment/10060_equipment.svg";
 
@@ -1568,7 +1620,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       electricalEntity.imagePath = getLocalImageUrl(categoryId, Category.ELECTRICAL) || "/Icon/master_icon/electrical/10080_electrical.svg";
 
       electricalEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
-
+      electricalEntity.isRemoved = electrical.annotation.isRemoved;
       // Extract all properties from NewFormatItem except annotation
       const { annotation, ...attributes } = electrical;
       electricalEntity.attributes = attributes;
@@ -1614,7 +1666,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = ventilation.element_master_id ? ventilation.element_master_id : 10070;
       ventilationEntity.imagePath = getLocalImageUrl(categoryId, Category.VENTILATION_EQUIPMENT) || "/Icon/master_icon/ventilation/10070_ventilation.svg";
-
+      ventilationEntity.isRemoved = ventilation.annotation.isRemoved;
       ventilationEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
 
       // Extract all properties from NewFormatItem except annotation
@@ -1658,7 +1710,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       objectEntity.identifier = `${this.identifier}_object_${i}`;
       objectEntity.rotation = rotation;
       objectEntity.transform = transform;
-
+      objectEntity.isRemoved = object.annotation.isRemoved;
       const categoryId = object.element_master_id ? object.element_master_id : 10090;
       objectEntity.imagePath = getLocalImageUrl(categoryId, Category.OBJECT) || "/Icon/master_icon/objects/10090_object.svg";
       objectEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
@@ -1707,7 +1759,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = structure.element_master_id ? structure.element_master_id : 10100;
       structureEntity.imagePath = getLocalImageUrl(categoryId, Category.STRUCTURE) || "/Icon/master_icon/structure/10100_structure.svg";
-
+      structureEntity.isRemoved = structure.annotation.isRemoved;
 
       structureEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
 
@@ -1720,5 +1772,38 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       structureEntity.isScanData = isScanData !== undefined ? isScanData : true;
       this.entities.add(structureEntity);
     }
+  }
+
+  getVisibleWalls(): WallEntity[] {
+    return this.wallEntities.filter(wall => wall.isVisible);
+  }
+
+  public setVisibleWallNodes(visible: boolean, wallId: string): void {
+    this.nodes.forEach((node) => {
+      if (!visible) {
+        if (node.wallIds.includes(wallId)) {
+          node.wallIds = node.wallIds.filter((id) => id !== wallId);
+        }
+      } else {
+        node.wallIds.push(wallId);
+      }
+    });
+    const nodeGroup = this.group?.find('.room-node');
+    nodeGroup?.forEach((node: Konva.Node) => {
+      if (!visible) {
+        if (node.attrs.wallIds.includes(wallId)) {
+          node.attrs.wallIds = node.attrs.wallIds.filter((id: string) => id !== wallId);
+        }
+        if (!this.checkVisibleWallNodes(node)) {
+          node.hide();
+        }
+      } else {
+        node.show();
+      }
+    });
+  }
+
+  public checkVisibleWallNodes(node: Konva.Node): boolean {
+    return node.attrs.wallIds.length > 0;
   }
 }

@@ -10,17 +10,26 @@ import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { RoomEntity } from '../Entity';
 import { Category } from '../../Services';
+import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
+import { Invoker } from '../../Manager/Command/Invoker';
+
+import { IUndo, State } from '../Properties/IUndo';
 /**
  * Handler cho FittingEntity
  * Xử lý tạo FittingEntity từ các nguồn khác nhau VÀ render lên Konva
  * Singleton pattern - chỉ có 1 instance duy nhất
  */
-export class FittingHandler extends FacilityHandler {
+export class FittingHandler extends FacilityHandler implements IUndo {
   private static instance: FittingHandler | null = null;
-
+  public state: State | null = null;
   private constructor() {
     super();
   }
+
+  // ============================================================================
+  // Properties
+  // ============================================================================
+  private initialImageOffsets: Map<string, { x: number, y: number }> = new Map();
 
   // ============================================================================
   // Singleton & Instance Management
@@ -207,6 +216,52 @@ export class FittingHandler extends FacilityHandler {
   // ============================================================================
 
   /**
+   * Override handleDragStart để capture state cho fitting (bao gồm cả children attrs)
+   */
+  protected handleDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    facility: FacilityEntity
+  ): void {
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
+    const facilityGroup = e.target as Konva.Group;
+
+    // Capture Start State similar to transformstart
+    const rect = facilityGroup.findOne('.main_rect') as Konva.Rect || facilityGroup.findOne('Rect') as Konva.Rect;
+
+    const images = facilityGroup.find('Image') as Konva.Image[];
+    const childrenAttrs: { name: string, attrs: any }[] = images.map(img => ({
+      name: img.name() || img.id(),
+      attrs: img.toObject().attrs
+    }));
+    // Also include the rect (targetNode) if it's not an image
+    if (rect && !(rect instanceof Konva.Image)) {
+      childrenAttrs.push({
+        name: rect.name() || rect.id(),
+        attrs: rect.toObject().attrs
+      });
+    }
+
+    this.backupState = {
+      entity: {
+        position: { x: facilityGroup.x(), y: facilityGroup.y() },
+        rotation: facilityGroup.rotation(),
+        dimensions: {
+          width: facility.width,
+          height: facility.height
+        },
+      },
+      groupAttrs: facilityGroup.toObject().attrs,
+      childrenAttrs: childrenAttrs
+    };
+    this.state = this.backupState;
+
+    facilityGroup.setAttr('startPos', { x: facilityGroup.x(), y: facilityGroup.y() });
+  }
+
+  /**
    * Override handleDragMove để thêm snap to wall logic cho fitting
    */
   protected handleDragMove(
@@ -316,6 +371,11 @@ export class FittingHandler extends FacilityHandler {
     if (fittingEntity.isScanData) {
       fittingEntity.isScanData = false
     }
+
+    // [COMMAND PATTERN]
+    // Use generic commit logic
+    this.commitTransformCommand(fittingEntity, fittingGroup, null);
+
     this.emitDataChangedEvent(fittingId, fittingEntity);
 
     this.emitMovedEvent(
@@ -523,9 +583,26 @@ export class FittingHandler extends FacilityHandler {
     let initialLocalOffset = { x: 0, y: 0 };
 
     this.transformer.on('transformstart', () => {
-      if (image) {
-        const dx = image.x() - rect.x();
-        const dy = image.y() - rect.y();
+      // [COMMAND PATTERN] Capture Start State
+      const rect = targetNode as Konva.Rect;
+      const images = facilityGroup.find('Image') as Konva.Image[];
+      const childrenAttrs: { name: string, attrs: any }[] = images.map(img => ({
+        name: img.name() || img.id(),
+        attrs: img.toObject().attrs
+      }));
+      // Also include the rect (targetNode) if it's not an image
+      if (rect && !(rect instanceof Konva.Image)) {
+        childrenAttrs.push({
+          name: rect.name() || rect.id(),
+          attrs: rect.toObject().attrs
+        });
+      }
+      // Store initial offsets for ALL images
+      this.initialImageOffsets = new Map<string, { x: number, y: number }>();
+
+      images.forEach(img => {
+        const dx = img.x() - rect.x();
+        const dy = img.y() - rect.y();
 
         const currentRotDeg = rect.rotation();
         const rad = (currentRotDeg * Math.PI) / 180;
@@ -539,16 +616,29 @@ export class FittingHandler extends FacilityHandler {
         const safeScaleX = Math.abs(scaleX) < 0.001 ? 1 : scaleX;
         const safeScaleY = Math.abs(scaleY) < 0.001 ? 1 : scaleY;
 
-        initialLocalOffset = {
+        this.initialImageOffsets.set(img.name() || img._id.toString(), {
           x: localX / safeScaleX,
           y: localY / safeScaleY
-        };
-      }
+        });
+      });
 
       // Capture aspect ratio
       const w = rect.width() * Math.abs(rect.scaleX());
       const h = rect.height() * Math.abs(rect.scaleY());
       startAspectRatio = w / h;
+
+      this.backupState = {
+        entity: {
+          position: { x: facilityGroup.x(), y: facilityGroup.y() },
+          rotation: facilityGroup.rotation(),
+          dimensions: {
+            width: facility.width,
+            height: facility.height
+          },
+        },
+        groupAttrs: facilityGroup.toObject().attrs,
+        childrenAttrs: childrenAttrs
+      };
     });
 
     this.transformer.on('transform', () => {
@@ -559,26 +649,33 @@ export class FittingHandler extends FacilityHandler {
       const currentRotDeg = rect.rotation();
       const rad = (currentRotDeg * Math.PI) / 180;
 
-      if (image) {
-        // Calculate proportional scale for Image
-        // Image should scale proportionally to the Width change of the Rect
-        // Aspect Ratio = ImageWidth / ImageHeight. 
-        // We want ImageWidth to match RectWidth (conceptually).
-        // Actually, we just want image to scale such that AspectRatio is preserved.
+      const images = facilityGroup.find('Image') as Konva.Image[];
+      images.forEach(img => {
+        const imgName = img.name();
+        const isFixedHeight = img.getAttr('fixedHeight');
+        const imageScaleX = Math.abs(currentScaleX);
 
-        // Since rect width changed by scaleX, image width changes by scaleX.
-        // Image height must change by SAME factor to preserve ratio.
-        const imageScale = Math.abs(currentScaleX);
-        const isFixedHeight = image.getAttr('fixedHeight');
+        // Determine Scale Factors
+        let effectiveScaleY = 1;
 
-        // If fixedHeight, we do NOT scale image vertically, and offset also doesn't scale vertically?
-        // If image height is fixed, center relative to rect top is... fixed?
-        // Rect height is fixed. Image height is fixed.
-        // So offset should be CONSTANT ( * 1 ).
-        const effectiveScaleY = isFixedHeight ? 1 : imageScale;
+        if (imgName === 'rect-group-image') {
+          // Frame: Width changes, Height constant
+          effectiveScaleY = 1;
+        } else if (imgName === 'main-group-image') {
+          // Leaf: Proportional Scale (unless fixedHeight)
+          effectiveScaleY = isFixedHeight ? 1 : imageScaleX;
+        } else {
+          // Fallback
+          // If fixedHeight is set, we want height constant -> ScaleY=1
+          // If NOT set, we usually want proportional -> ScaleY = ScaleX
+          effectiveScaleY = isFixedHeight ? 1 : imageScaleX;
+        }
 
-        const scaledLocalX = initialLocalOffset.x * currentScaleX;
-        const scaledLocalY = initialLocalOffset.y * effectiveScaleY;
+        // Retrieve initial local offset
+        const initialOffset = this.initialImageOffsets?.get(imgName || img._id.toString()) || { x: 0, y: 0 };
+
+        const scaledLocalX = initialOffset.x * currentScaleX;
+        const scaledLocalY = initialOffset.y * effectiveScaleY;
 
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
@@ -586,13 +683,13 @@ export class FittingHandler extends FacilityHandler {
         const worldOffsetX = scaledLocalX * cos - scaledLocalY * sin;
         const worldOffsetY = scaledLocalX * sin + scaledLocalY * cos;
 
-        image.x(rect.x() + worldOffsetX);
-        image.y(rect.y() + worldOffsetY);
+        img.x(rect.x() + worldOffsetX);
+        img.y(rect.y() + worldOffsetY);
 
-        image.rotation(currentRotDeg);
-        image.scaleX(currentScaleX);
-        image.scaleY(effectiveScaleY); // Scale Image Height Proportionally OR Fixed!
-      }
+        img.rotation(currentRotDeg);
+        img.scaleX(currentScaleX);
+        img.scaleY(effectiveScaleY);
+      });
 
       rect.getLayer()?.batchDraw();
     });
@@ -612,6 +709,34 @@ export class FittingHandler extends FacilityHandler {
     }
   }
 
+  protected commitTransformCommand(
+    entity: FittingEntity | WindowEntity,
+    group: Konva.Group,
+    targetNode: Konva.Node | null,
+  ): void {
+    if (!this.backupState) return;
+
+    const newState: State = {
+      entity: {
+        position: entity.center,
+        rotation: entity.rotation || 0,
+        dimensions: { width: entity.width, height: entity.height },
+      },
+      groupAttrs: group.toObject().attrs,
+      childrenAttrs: group.children.map(child => child.toObject().attrs)
+    };
+
+    const command = new TransformEntityCommand(
+      this,
+      entity,
+      this.backupState,
+      newState
+    );
+    Invoker.getInstance().addToHistory(command);
+    this.backupState = null;
+    this.state = null;
+  }
+
   private handleFittingTransformEnd(
     targetNode: Konva.Node,
     facilityGroup: Konva.Group,
@@ -623,6 +748,10 @@ export class FittingHandler extends FacilityHandler {
     // Then call handleResizeEnd which emits the event (so payload has updated transform)
     this.handleResizeEnd(targetNode, facilityGroup, fittingEntity);
 
+    // [COMMAND PATTERN]
+    // Use generic commit logic
+    this.commitTransformCommand(fittingEntity, facilityGroup, targetNode);
+
     const layer = this.konvaLayer || this.konvaGroup?.getLayer();
     layer?.batchDraw();
   }
@@ -633,7 +762,6 @@ export class FittingHandler extends FacilityHandler {
     fittingEntity: FittingEntity
   ): void {
     const rect = targetNode as Konva.Rect;
-    const image = facilityGroup.findOne('Image') as Konva.Image;
     if (!rect) return;
 
     const scaleX = rect.scaleX();
@@ -650,14 +778,17 @@ export class FittingHandler extends FacilityHandler {
     const currentHeight = rect.height() * scaleY;
     const halfWidth = currentWidth / 2;
     const halfHeight = currentHeight / 2;
-
     // Local center relative to group's current position
     const localCenterX = rect.x() + (halfWidth * rCos - halfHeight * rSin);
     const localCenterY = rect.y() + (halfWidth * rSin + halfHeight * rCos);
 
-    // Calculate image offset relative to the new center to preserve alignment
-    const relativeImageX = image ? image.x() - localCenterX : 0;
-    const relativeImageY = image ? image.y() - localCenterY : 0;
+    // CAPTURE RELATIVE POSITIONS NOW (Before modifying anything)
+    const images = facilityGroup.find('Image') as Konva.Image[];
+    const imageOffsets = images.map(img => ({
+      node: img,
+      relX: img.x() - localCenterX,
+      relY: img.y() - localCenterY
+    }));
 
     // Get world position of this new center
     const worldCenter = facilityGroup.getAbsoluteTransform().point({
@@ -681,8 +812,6 @@ export class FittingHandler extends FacilityHandler {
     // Lấy dimensions gốc (trước khi resize)
     const originalWidth = fittingEntity.width;
     const originalHeight = fittingEntity.height;
-    // In dimensions TRƯỚC khi resize
-    console.log('[FITTING RESIZE] BEFORE - dimensions:', [originalWidth / 100, originalHeight / 100, 0]);
 
     // Tính dimensions MỚI: Chỉ thay đổi width, giữ nguyên height (độ dày/chiều sâu của fitting)
     let newWidth = originalWidth * scaleFactor;
@@ -690,8 +819,6 @@ export class FittingHandler extends FacilityHandler {
 
     if (isSmallCoordSystem) {
       newWidth = newWidth * 20;
-      // newHeight unchanged or scaled if needed? Usually width scaling implies length scaling.
-      // But if we want fixed thickness, we don't scale height.
     }
 
     // Update BOTH fittingEntity AND fittingInData
@@ -702,10 +829,6 @@ export class FittingHandler extends FacilityHandler {
       fittingInData.width = newWidth;
       fittingInData.height = newHeight;
     }
-
-    // In dimensions SAU khi resize
-    console.log('[FITTING RESIZE] AFTER - dimensions:', [newWidth / 100, newHeight / 100, 0]);
-    console.log('[FITTING RESIZE] Scale factor:', scaleFactor);
 
     // Update visual rect: Only width changes
     const finalRectWidth = rect.width() * scaleFactor;
@@ -725,33 +848,43 @@ export class FittingHandler extends FacilityHandler {
     rect.x(newRectX);
     rect.y(newRectY);
 
-    if (image) {
-      // Scale image proportionally (both width and height by scaleFactor)
-      // UNLESS fixedHeight is true, then height doesn't scale.
-      const isFixedHeight = image.getAttr('fixedHeight');
-      const newImageWidth = image.width() * scaleFactor;
-      const newImageHeight = image.height() * (isFixedHeight ? 1 : scaleFactor); // Proportional scaling or fixed
+    // UPDATE IMAGES AND RESTORE POSITIONS
+    imageOffsets.forEach(({ node: img, relX, relY }) => {
+      const imgName = img.name();
+      const isFixedHeight = img.getAttr('fixedHeight');
 
-      image.width(newImageWidth);
-      image.height(newImageHeight);
-      image.offsetX(newImageWidth / 2);
-      image.offsetY(newImageHeight / 2);
+      // Calculate new W/H based on Logic
+      let newImgW = img.width() * scaleFactor;
+      let newImgH = img.height();
 
-      image.scaleX(1);
-      image.scaleY(1);
+      if (imgName === 'rect-group-image') {
+        // Frame: Width scales, Height Constant
+        newImgH = img.height(); // ScaleY was 1
+      } else if (imgName === 'main-group-image') {
+        // Leaf: Proportional Scale (unless fixedHeight)
+        newImgH = img.height() * (isFixedHeight ? 1 : scaleFactor);
+      } else {
+        // Fallback
+        newImgH = img.height() * (isFixedHeight ? 1 : scaleFactor);
+      }
 
-      // Restore relative position instead of forcing to (0,0)
-      image.x(relativeImageX);
-      image.y(relativeImageY);
-      image.rotation(rect.rotation());
-    }
+      img.width(newImgW);
+      img.height(newImgH);
+      img.scaleX(1);
+      img.scaleY(1);
+      img.rotation(rect.rotation());
+
+      // RESTORE POSITION
+      img.x(relX);
+      img.y(relY);
+    });
 
     // Use fittingInData for emit (it has updated dimensions)
     const entityToEmit = fittingInData || fittingEntity;
     entityToEmit.updateTransformAndRotation(facilityGroup);
 
-    // Use fittingInData for emit (it has updated dimensions and position)
-    this.emitDataChangedEvent(fittingId, entityToEmit);
+    // Emit data update
+    this.emitDataChangedEvent(fittingId, entityToEmit, false);
     this.emitResizedEvent(fittingIdentifier, entityToEmit);
   }
 

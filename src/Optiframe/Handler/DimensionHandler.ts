@@ -149,7 +149,7 @@ export class DimensionHandler {
     /** Entry point equivalent to CreateAutoDimensions */
     public CreateAutoDimensions(): DimensionEntity[] {
         const externalWalls = RoomHandler.getInstance().getExternalWalls();
-        
+
         if (!externalWalls || externalWalls.length === 0) return [];
 
         let left: LineEq, right: LineEq, bottom: LineEq, top: LineEq;
@@ -161,7 +161,7 @@ export class DimensionHandler {
                 this.leftPts = lp; this.rightPts = rp; this.bottomPts = bp; this.topPts = tp;
             }
         );
-        
+
         const results: DimensionEntity[] = [];
 
         if (success) {
@@ -200,7 +200,9 @@ export class DimensionHandler {
 
         if (dimLength > 0.01) {
             const seg = new LineSeg(pt1Proj, pt2Proj);
-            return new AutoDimensionEntity(seg, dimLength.toFixed(2));
+            // Calculate length in mm
+            const lengthInMm = dimLength * 1000;
+            return new AutoDimensionEntity(seg, Math.round(lengthInMm).toString());
         }
         return null;
     }
@@ -221,9 +223,9 @@ export class DimensionHandler {
             maxY = Math.max(maxY, w.startPoint.y, w.endPoint.y);
         });
         externalWalls.forEach(wall => {
-        console.log('[DEBUG] Wall:', wall.identifier, 
-            'Start:', wall.startPoint, 
-            'End:', wall.endPoint);
+            console.log('[DEBUG] Wall:', wall.identifier,
+                'Start:', wall.startPoint,
+                'End:', wall.endPoint);
         });
         const left = new LineEq(1, 0, -minX);
         const right = new LineEq(1, 0, -maxX);
@@ -243,7 +245,7 @@ export class DimensionHandler {
         console.log('[DEBUG] bottomPts BEFORE sort:', JSON.stringify(bottomPts));
         console.log('[DEBUG] topPts BEFORE sort:', JSON.stringify(topPts));
         leftPts.sort(this.autoDimensionSorter(left));
-        
+
         this.validateAutoDimensionPoints(leftPts, left, tolDist);
 
         rightPts.sort(this.autoDimensionSorter(right));
@@ -270,12 +272,12 @@ export class DimensionHandler {
         if (!evaluationSeg.isHorizontal(tolAngle)) {
             const startPointLineEq = evaluationSeg.startPointHorizontalLine();
             const endPointLineEq = evaluationSeg.endPointHorizontalLine();
-            console.log("startPointHorizontalLine is: ",startPointLineEq.A, startPointLineEq.B, startPointLineEq.C)
-            console.log("endPointHorizontalLine is ",endPointLineEq.A, endPointLineEq.B, endPointLineEq.C)
+            console.log("startPointHorizontalLine is: ", startPointLineEq.A, startPointLineEq.B, startPointLineEq.C)
+            console.log("endPointHorizontalLine is ", endPointLineEq.A, endPointLineEq.B, endPointLineEq.C)
             const { min: minStart, max: maxStart } = this.evaluateAutoDimWallSeg(startPointLineEq, externalWalls, tolDist);
             const { min: minEnd, max: maxEnd } = this.evaluateAutoDimWallSeg(endPointLineEq, externalWalls, tolDist);
-            console.log("minStart and maxStart is: ",minStart, maxStart)
-            console.log("minEnd and maxEnd is: ",minEnd, maxEnd)    
+            console.log("minStart and maxStart is: ", minStart, maxStart)
+            console.log("minEnd and maxEnd is: ", minEnd, maxEnd)
             this.evaluateAutoDimWallSegData(minStart, minEnd, evaluationSeg, wall, leftCol);
             this.evaluateAutoDimWallSegData(maxStart, maxEnd, evaluationSeg, wall, rightCol);
         }
@@ -315,21 +317,21 @@ export class DimensionHandler {
     ) {
         const r = seg.intersect(line, tolDist);
         if (!r.hit || !r.pt) return;
-        
+
         const pt = r.pt;
         const dist = dot(line.lineDirection, pt);
 
         if (dist < min.location - 1e-6) {
-             min.location = dist; 
-             min.currentWall = wall; 
+            min.location = dist;
+            min.currentWall = wall;
         } else if (Math.abs(dist - min.location) < 1e-6) {
-             
-             min.currentWall = wall;
+
+            min.currentWall = wall;
         }
 
-        if (dist > max.location + 1e-6) { 
-            max.location = dist; 
-            max.currentWall = wall; 
+        if (dist > max.location + 1e-6) {
+            max.location = dist;
+            max.currentWall = wall;
         } else if (Math.abs(dist - max.location) < 1e-6) {
             max.currentWall = wall;
         }

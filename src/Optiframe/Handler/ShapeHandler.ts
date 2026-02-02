@@ -6,12 +6,19 @@ import { Point } from '../Utils';
 import { initMetaData } from '../Utils';
 import { BaseItem } from '../../Services';
 import { convertShapeDataToJson } from '../Utils/TypeUtils';
+import { State } from '../Properties/IUndo';
+import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
+import { Invoker } from '../../Manager/Command/Invoker';
 
 export class ShapeHandler extends EntityHandler<ShapeEntity> {
   private static instance: ShapeHandler;
 
   // Simple state - based on ShapeRenderer simplicity
   private isDrawingMode: boolean = false;
+  /* 
+   * [UNDO/REDO] 
+   * backupState is now inherited from EntityHandler
+   */
 
   // Simple config for shape creation
   private config: ShapeDrawConfig | null = null;
@@ -252,6 +259,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     );
 
     // Transform events - for resize/rotate
+    shape.on('transformstart', () => this.onShapeDragStart(shapeData.identifier)); // Reuse drag start capture logic
     shape.on('transformend', () =>
       this.handleTransformEnd(shapeData.identifier, shape)
     );
@@ -528,6 +536,35 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     if (this.eventBus) {
       this.eventBus.emit('shape-drag-start', { shapeId });
     }
+
+    // [COMMAND PATTERN] Capture Start State
+    const entity = this.entities.getByIdentifier(shapeId);
+    if (entity) {
+      const group = this.konvaGroup?.findOne(`#${shapeId}`) as Konva.Group;
+      const shape = group?.findOne('Shape') as Konva.Shape; // Or whatever generic selector works (lines 229 in attachShapeEventListeners uses `child instanceof Konva.Shape`)
+
+      if (group) {
+        const childrenAttrs = group.getChildren().map(child => child.toObject().attrs);
+        const shapeData = entity.getShapeData() as any;
+
+        this.backupState = {
+          entity: {
+            position: { x: shapeData.x, y: shapeData.y },
+            rotation: shapeData.rotation || 0,
+            dimensions: {
+              width: (shapeData as any).width,
+              height: (shapeData as any).height,
+              radius: (shapeData as any).radius,
+              radiusX: (shapeData as any).radiusX,
+              radiusY: (shapeData as any).radiusY
+            },
+            // Opacity if needed?
+          },
+          groupAttrs: group.toObject().attrs,
+          childrenAttrs: childrenAttrs
+        };
+      }
+    }
   }
 
   onShapeDragMove(shapeId: string): void {
@@ -557,6 +594,40 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         shape: target,
         shapeData: entity?.getShapeData(),
       });
+    }
+
+    // [COMMAND PATTERN] Create Command
+    if (this.backupState && entity) {
+      const group = target instanceof Konva.Group ? target : target.getParent() as Konva.Group;
+      if (group) {
+        const childrenAttrs = group.getChildren().map(child => child.toObject().attrs);
+        const shapeData = entity.getShapeData();
+
+        const newState: State = {
+          entity: {
+            position: { x: shapeData.x, y: shapeData.y },
+            rotation: shapeData.rotation || 0,
+            dimensions: {
+              width: (shapeData as any).width,
+              height: (shapeData as any).height,
+              radius: (shapeData as any).radius,
+              radiusX: (shapeData as any).radiusX,
+              radiusY: (shapeData as any).radiusY
+            },
+          },
+          groupAttrs: group.toObject().attrs,
+          childrenAttrs: childrenAttrs
+        };
+
+        const command = new TransformEntityCommand(
+          this,
+          entity,
+          this.backupState,
+          newState
+        );
+        Invoker.getInstance().addToHistory(command);
+        this.backupState = null;
+      }
     }
   }
 
@@ -610,6 +681,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         shapeData: convertShapeDataToJson(shapeData as any)
       });
 
+      this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
       return;
     }
 
@@ -635,6 +707,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         shapeData: convertShapeDataToJson(shapeData as any)
       });
 
+      this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
       return;
     }
 
@@ -648,6 +721,8 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     this.eventBus.emit('shape-transformed', {
       shapeId, transform, shape, shapeData: convertShapeDataToJson(shapeData as any)
     });
+
+    this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
   }
 
   handleShapeContextMenu(e: Konva.KonvaEventObject<MouseEvent>, shapeData: any): void {
@@ -992,5 +1067,75 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     return Date.now() + Math.floor(Math.random() * 1000);
   }
 
+  // [COMMAND PATTERN]
+  public restoreState(entity: ShapeEntity, state: State): void {
+    const entityState = state.entity;
+
+    // 1. Handle Dimensions Manually (Shape specific)
+    if (entityState?.dimensions) {
+      const updateData: any = {};
+
+      // Map generic dimensions to ShapeData properties
+      if (entityState.dimensions.width !== undefined) updateData.width = entityState.dimensions.width;
+      if (entityState.dimensions.height !== undefined) updateData.height = entityState.dimensions.height;
+      if (entityState.dimensions.radius !== undefined) updateData.radius = entityState.dimensions.radius;
+      if (entityState.dimensions.radiusX !== undefined) updateData.radiusX = entityState.dimensions.radiusX;
+      if (entityState.dimensions.radiusY !== undefined) updateData.radiusY = entityState.dimensions.radiusY;
+
+      // Update ShapeData triggers internal render/recreation of the group
+      if (Object.keys(updateData).length > 0) {
+        entity.updateShapeData(updateData);
+      }
+    }
+
+    // 2. Re-attach the (potentially new) group to current layer context
+    this.renderEntity(entity);
+
+    // 3. Prepare State for Super (Exclude dimensions to avoid double update)
+    // We clone the state structure safely
+    const stateForSuper: State = {
+      ...state,
+      entity: state.entity ? {
+        ...state.entity,
+        dimensions: undefined // Prevent super from touching dimensions
+      } : undefined
+    };
+
+    // 4. Delegate remaining restoration (Position, Rotation, Opacity, Group Attrs)
+    super.restoreState(entity, stateForSuper);
+  }
+
+  // [COMMAND PATTERN]
+  private commitTransformCommand(entity: ShapeEntity, group: Konva.Group): void {
+    if (this.backupState) {
+      const childrenAttrs = group.getChildren().map(child => child.toObject().attrs);
+      const shapeData = entity.getShapeData() as any;
+
+      const newState: State = {
+        entity: {
+          position: { x: shapeData.x, y: shapeData.y },
+          rotation: shapeData.rotation || 0,
+          dimensions: {
+            width: (shapeData as any).width,
+            height: (shapeData as any).height,
+            radius: (shapeData as any).radius,
+            radiusX: (shapeData as any).radiusX,
+            radiusY: (shapeData as any).radiusY
+          },
+        },
+        groupAttrs: group.toObject().attrs,
+        childrenAttrs: childrenAttrs
+      };
+
+      const command = new TransformEntityCommand(
+        this,
+        entity,
+        this.backupState,
+        newState
+      );
+      Invoker.getInstance().addToHistory(command);
+      this.backupState = null;
+    }
+  }
 }
 

@@ -1,7 +1,7 @@
 import { Command } from './Command';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { IEntity } from '../../Optiframe/Interfaces';
-import { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
+import type { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
 import { Invoker } from './Invoker';
 
 export class CreateEntityCommand<T extends IEntity> extends Command<T> {
@@ -16,7 +16,27 @@ export class CreateEntityCommand<T extends IEntity> extends Command<T> {
 
     public execute(): void {
         if (!this.entity) {
+            // Initial creation
             this.entity = this.creatorFunc(this.handler, this.params);
+        } else {
+            // Redo: Re-add existing entity
+            // We assume the handler has logic to handle re-adding an existing entity ID
+            // or we might need to ensure it doesn't conflict. 
+            // Usually addEntity handles checking or we might need to remove first if it somehow exists (unlikely in Redo).
+            this.handler.addEntity(this.entity);
+
+            // Force render
+            this.handler.render(this.entity);
+        }
+    }
+
+    public getEntity(): T | null {
+        return this.entity;
+    }
+
+    public undo(): void {
+        if (this.entity) {
+            this.handler.removeEntity(this.entity.identifier);
         }
     }
 }

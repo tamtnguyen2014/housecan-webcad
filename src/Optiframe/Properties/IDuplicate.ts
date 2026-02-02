@@ -59,17 +59,10 @@ export interface IDuplicate {
 
 export class RoomDuplicateService implements IDuplicate {
   /**
-   * Duplicate RoomEntity từ phòng gốc
-   * Copy đầy đủ attributes, polygon, walls để giữ nguyên hình dạng (bao gồm phần indent/hở)
+   * Create duplicated room entity without adding to collection or rendering
    */
-  public duplicateRoomEntity(
-    roomEntity: RoomEntity,
-    entities: EntityCollection<RoomEntity>,
-    scale: number,
-    renderCallback: (room: RoomEntity) => void,
-    setupEventHandlers: (group: Konva.Group, room: RoomEntity) => void,
-    konvaLayer: Konva.Layer | null,
-    floorPlan?: any
+  public createDuplicateRoomEntity(
+    roomEntity: RoomEntity
   ): RoomEntity | null {
     try {
       const duplicatedRoomEntity = new RoomEntity();
@@ -125,7 +118,7 @@ export class RoomDuplicateService implements IDuplicate {
       duplicatedRoomEntity.polygon = roomEntity.polygon.map(point => ({ ...point }));
       duplicatedRoomEntity.transform = new THREE.Matrix4().copy(roomEntity.transform);
       duplicatedRoomEntity.center = { ...roomEntity.center };
-      
+
       // Lưu quan hệ với phòng gốc
       if (!duplicatedRoomEntity.attributes) {
         duplicatedRoomEntity.attributes = {};
@@ -142,7 +135,7 @@ export class RoomDuplicateService implements IDuplicate {
       duplicatedRoomEntity.rotation = roomEntity.rotation;
       duplicatedRoomEntity.wallColor = roomEntity.attributes?.wall_color || roomEntity.wallColor || '#B4B4B4';
       duplicatedRoomEntity.imagePath = roomEntity.attributes?.file_url || roomEntity.imagePath || '';
-      
+
       if (duplicatedRoomEntity.attributes) {
         if (!duplicatedRoomEntity.attributes.wall_color) {
           duplicatedRoomEntity.attributes.wall_color = duplicatedRoomEntity.wallColor;
@@ -150,8 +143,6 @@ export class RoomDuplicateService implements IDuplicate {
         duplicatedRoomEntity.attributes.file_url = duplicatedRoomEntity.imagePath;
       }
 
-      entities.add(duplicatedRoomEntity);
-      
       // Copy walls từ phòng gốc để giữ nguyên hình dạng polygon (bao gồm phần indent/hở)
       const originalWalls = roomEntity.entities.getTypes<WallEntity>(WallEntity) || [];
       if (originalWalls.length > 0) {
@@ -178,27 +169,89 @@ export class RoomDuplicateService implements IDuplicate {
       } else {
         duplicatedRoomEntity.addExternalWalls();
       }
-      
-      // Render phòng duplicate
-      renderCallback(duplicatedRoomEntity);
-      
-      if (duplicatedRoomEntity.group) {
-        duplicatedRoomEntity.render(scale, true);
-        setupEventHandlers(duplicatedRoomEntity.group, duplicatedRoomEntity);
-        konvaLayer?.batchDraw();
-      } else {
-        console.warn('[RoomDuplicateService] Duplicated room group is null after render');
-      }
-
-      if (floorPlan) {
-        floorPlan.entities.add(duplicatedRoomEntity);
-      }
 
       return duplicatedRoomEntity;
     } catch (error) {
-      console.error('[RoomDuplicateService] Error duplicating room:', error);
+      console.error('[RoomDuplicateService] Error creating duplicating room entity:', error);
       return null;
     }
+  }
+
+  /**
+   * Duplicate RoomEntity từ phòng gốc
+   * Copy đầy đủ attributes, polygon, walls để giữ nguyên hình dạng (bao gồm phần indent/hở)
+   */
+  public duplicateRoomEntity(
+    roomEntity: RoomEntity,
+    entities: EntityCollection<RoomEntity>,
+    scale: number,
+    renderCallback: (room: RoomEntity) => void,
+    setupEventHandlers: (group: Konva.Group, room: RoomEntity) => void,
+    konvaLayer: Konva.Layer | null,
+    floorPlan?: any
+  ): RoomEntity | null {
+    const duplicatedRoomEntity = this.createDuplicateRoomEntity(roomEntity);
+
+    if (!duplicatedRoomEntity) return null;
+
+    entities.add(duplicatedRoomEntity);
+
+    // Render phòng duplicate
+    renderCallback(duplicatedRoomEntity);
+
+    if (duplicatedRoomEntity.group) {
+      duplicatedRoomEntity.render(scale, true);
+      setupEventHandlers(duplicatedRoomEntity.group, duplicatedRoomEntity);
+      konvaLayer?.batchDraw();
+    } else {
+      console.warn('[RoomDuplicateService] Duplicated room group is null after render');
+    }
+
+    if (floorPlan) {
+      floorPlan.entities.add(duplicatedRoomEntity);
+    }
+
+    return duplicatedRoomEntity;
+  }
+
+  public createDuplicateJsonRoom(
+    room: RoomEntity
+  ): RoomEntity | null {
+    if (!room.isScanData) {
+      console.warn('[RoomDuplicateService] Cannot duplicate: room is not JSON room (isScanData=false)', room.identifier);
+      return null;
+    }
+
+    const duplicatedRoom = this.createDuplicateRoomEntity(room);
+    if (!duplicatedRoom) {
+      return null;
+    }
+
+    duplicatedRoom.isScanData = false;
+
+    if (!duplicatedRoom.attributes) {
+      duplicatedRoom.attributes = {};
+    }
+    duplicatedRoom.attributes.parentRoomId = room.identifier;
+    duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
+    duplicatedRoom.attributes.sourceRoomId = room.identifier;
+    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
+    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
+    duplicatedRoom.attributes.duplicateCase = 'case1';
+
+    // Update calculated data
+    duplicatedRoom.updateCalculatedData();
+
+    if (duplicatedRoom.attributes?.background_color) {
+      duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
+    } else if (room.backgroundColor) {
+      duplicatedRoom.backgroundColor = room.backgroundColor;
+      if (duplicatedRoom.attributes) {
+        duplicatedRoom.attributes.background_color = room.backgroundColor;
+      }
+    }
+
+    return duplicatedRoom;
   }
 
   /**
@@ -233,53 +286,24 @@ export class RoomDuplicateService implements IDuplicate {
       return null;
     }
 
-    if (!room.isScanData) {
-      console.warn('[RoomDuplicateService] Cannot duplicate: room is not JSON room (isScanData=false)', roomId);
-      return null;
-    }
-
-    const duplicatedRoom = this.duplicateRoomEntity(
-      room,
-      entities,
-      scale,
-      renderCallback,
-      setupEventHandlers,
-      konvaLayer,
-      floorPlan
-    );
+    const duplicatedRoom = this.createDuplicateJsonRoom(room);
     if (!duplicatedRoom) {
       return null;
     }
 
-    duplicatedRoom.isScanData = false;
-
-    if (!duplicatedRoom.attributes) {
-      duplicatedRoom.attributes = {};
+    // Add to system
+    entities.add(duplicatedRoom);
+    if (floorPlan) {
+      floorPlan.entities.add(duplicatedRoom);
     }
-    duplicatedRoom.attributes.parentRoomId = room.identifier;
-    duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
-    duplicatedRoom.attributes.sourceRoomId = room.identifier;
-    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
-    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
-    duplicatedRoom.attributes.duplicateCase = 'case1';
-    
-    // KHÔNG gọi addExternalWalls() - walls đã được copy từ phòng gốc
+
+    // Render logic
     duplicatedRoom.render(scale, true);
     renderCallback(duplicatedRoom);
-    
-    // Cập nhật các dữ liệu tính toán sau khi duplicate
-    duplicatedRoom.updateCalculatedData();
-    
+
     if (duplicatedRoom.group) {
       duplicatedRoom.group.destroyChildren();
-      if (duplicatedRoom.attributes?.background_color) {
-        duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
-      } else if (room.backgroundColor) {
-        duplicatedRoom.backgroundColor = room.backgroundColor;
-        if (duplicatedRoom.attributes) {
-          duplicatedRoom.attributes.background_color = room.backgroundColor;
-        }
-      }
+      // Background color was already set in createDuplicateJsonRoom
       duplicatedRoom.render(scale, true);
       setupEventHandlers(duplicatedRoom.group, duplicatedRoom);
       konvaLayer?.batchDraw();
@@ -351,6 +375,42 @@ export class RoomDuplicateService implements IDuplicate {
     };
   }
 
+  public createDuplicateRoom(
+    room: RoomEntity
+  ): RoomEntity | null {
+    const duplicatedRoom = this.createDuplicateRoomEntity(room);
+    if (!duplicatedRoom) {
+      return null;
+    }
+
+    duplicatedRoom.isScanData = room.isScanData;
+
+    if (!duplicatedRoom.attributes) {
+      duplicatedRoom.attributes = {};
+    }
+    duplicatedRoom.attributes.parentRoomId = room.identifier;
+    duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
+    duplicatedRoom.attributes.sourceRoomId = room.identifier;
+    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
+    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
+
+    // Giữ nguyên màu từ phòng gốc
+    if (duplicatedRoom.attributes.background_color) {
+      duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
+    } else if (room.backgroundColor) {
+      duplicatedRoom.backgroundColor = room.backgroundColor;
+      duplicatedRoom.attributes.background_color = room.backgroundColor;
+    } else if (room.attributes?.background_color) {
+      duplicatedRoom.backgroundColor = room.attributes.background_color;
+      duplicatedRoom.attributes.background_color = room.attributes.background_color;
+    }
+
+    // Cập nhật các dữ liệu tính toán sau khi duplicate
+    duplicatedRoom.updateCalculatedData();
+
+    return duplicatedRoom;
+  }
+
   /**
    * Duplicate bất kỳ phòng nào (JSON và non-JSON)
    */
@@ -369,57 +429,22 @@ export class RoomDuplicateService implements IDuplicate {
       return null;
     }
 
-    const duplicatedRoom = this.duplicateRoomEntity(
-      room,
-      entities,
-      scale,
-      renderCallback,
-      setupEventHandlers,
-      konvaLayer,
-      floorPlan
-    );
+    const duplicatedRoom = this.createDuplicateRoom(room);
     if (!duplicatedRoom) {
       return null;
     }
 
-    duplicatedRoom.isScanData = room.isScanData;
-    
-    if (!duplicatedRoom.attributes) {
-      duplicatedRoom.attributes = {};
+    entities.add(duplicatedRoom);
+    // if floorPlan is passed, add to it
+    if (floorPlan) {
+      floorPlan.entities.add(duplicatedRoom);
     }
-    duplicatedRoom.attributes.parentRoomId = room.identifier;
-    duplicatedRoom.attributes.isDuplicatedFrom = room.identifier;
-    duplicatedRoom.attributes.sourceRoomId = room.identifier;
-    duplicatedRoom.attributes.duplicatedFromId = room.identifier;
-    duplicatedRoom.attributes.originalRoomIdentifier = room.identifier;
-    
-    // Giữ nguyên màu từ phòng gốc
-    if (duplicatedRoom.attributes.background_color) {
-      duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
-    } else if (room.backgroundColor) {
-      duplicatedRoom.backgroundColor = room.backgroundColor;
-      duplicatedRoom.attributes.background_color = room.backgroundColor;
-    } else if (room.attributes?.background_color) {
-      duplicatedRoom.backgroundColor = room.attributes.background_color;
-      duplicatedRoom.attributes.background_color = room.attributes.background_color;
-    }
-    
+
     duplicatedRoom.render(scale, true);
     renderCallback(duplicatedRoom);
-    
-    // Cập nhật các dữ liệu tính toán sau khi duplicate
-    duplicatedRoom.updateCalculatedData();
-    
+
     if (duplicatedRoom.group) {
       duplicatedRoom.group.destroyChildren();
-      if (duplicatedRoom.attributes?.background_color) {
-        duplicatedRoom.backgroundColor = duplicatedRoom.attributes.background_color;
-      } else if (room.backgroundColor) {
-        duplicatedRoom.backgroundColor = room.backgroundColor;
-        if (duplicatedRoom.attributes) {
-          duplicatedRoom.attributes.background_color = room.backgroundColor;
-        }
-      }
       duplicatedRoom.render(scale, true);
       setupEventHandlers(duplicatedRoom.group, duplicatedRoom);
       konvaLayer?.batchDraw();

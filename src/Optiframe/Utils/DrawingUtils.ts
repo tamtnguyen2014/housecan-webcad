@@ -410,15 +410,22 @@ export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Lin
  */
 export function createDraftImage(data: IDraft, scale: number = 1): Konva.Image {
   const imageObj = new Image();
+  imageObj.crossOrigin = 'Anonymous';
+
   const kImage = new Konva.Image({
-    x: data.x,
-    y: data.y,
+    x: 0, // Position relative to group
+    y: 0,
     width: data.width,
     height: data.height,
     image: imageObj,
     draggable: false, // controlled by group
-    opacity: data.opacity ?? 1, // Allow opacity override
+    opacity: data.opacity ?? 0.5,
+    name: 'draft-image'
   });
+
+  imageObj.onload = () => {
+    kImage.getLayer()?.batchDraw();
+  };
 
   // Set source
   imageObj.src = data.imageUrl;
@@ -649,6 +656,99 @@ export interface FacilityGroupOptions {
   attachNodeHandlers?: boolean;
 }
 
+// Helper to handle loading split SVG parts
+const handleSplitParts = (
+  group: Konva.Group,
+  svgData: any,
+  rectX: number,
+  rectY: number,
+  rectWidth: number,
+  rectHeight: number,
+  callback?: () => void
+) => {
+  const { rectSvg, mainSvg } = svgData.parts;
+  const loadSplitImage = (svgString: string, name: string) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let imageX = rectX;
+      let imageY = rectY;
+      let imageW = rectWidth;
+      let imageH = rectHeight;
+
+      console.log(`[FITTING] Loading Part: ${name}`);
+
+      if (name === 'rect-group-image') {
+        // RECT GROUP: Stretch MainRect to Fit KonvaRect (Non-Uniform Scale)
+        if (svgData.mainRect && svgData.viewBox) {
+          const sX = rectWidth / svgData.mainRect.width;
+          const sY = rectHeight / svgData.mainRect.height;
+
+          imageW = svgData.viewBox.width * sX;
+          imageH = svgData.viewBox.height * sY;
+
+          const mainRectRelX = svgData.mainRect.x - svgData.viewBox.x;
+          const mainRectRelY = svgData.mainRect.y - svgData.viewBox.y;
+
+          imageX = rectX - (mainRectRelX * sX);
+          imageY = rectY - (mainRectRelY * sY);
+
+          console.log('[FITTING] RectGroup Stretch:', { sX, sY, imageX, imageY, imageW, imageH });
+        }
+      } else if (name === 'main-group-image') {
+        // MAIN GROUP: Top-Aligned Fit (Uniform Scale)
+        if (svgData.mainRect && svgData.viewBox) {
+          const imageData = calculateImageFromRectDataTopAligned(
+            { x: rectX, y: rectY, width: rectWidth, height: rectHeight },
+            svgData
+          );
+          imageX = imageData.x;
+          imageY = imageData.y;
+          imageW = imageData.width;
+          imageH = imageData.height;
+          console.log('[FITTING] MainGroup Fit:', imageData);
+        }
+      }
+
+      const imageNode = new Konva.Image({
+        image: img,
+        x: imageX,
+        y: imageY,
+        width: imageW,
+        height: imageH,
+        name: name,
+      });
+
+      // Layering and Metadata
+      if (name === 'main-group-image') {
+        imageNode.setAttr('mainLineY', 0);
+        group.add(imageNode);
+        imageNode.moveToTop();
+      } else {
+        group.add(imageNode);
+        imageNode.moveToBottom();
+      }
+
+      group.getLayer()?.batchDraw();
+      URL.revokeObjectURL(img.src);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(img.src);
+      console.warn('[FITTING] Failed to load part', name);
+    };
+
+    const blob = new Blob([svgString], { type: 'image/svg+xml' });
+    const blobUrl = URL.createObjectURL(blob);
+    img.src = blobUrl;
+  };
+
+  loadSplitImage(rectSvg, 'rect-group-image');
+  loadSplitImage(mainSvg, 'main-group-image');
+
+  if (callback) callback();
+};
+
 export interface WallGroupOptions {
   x: number;
   y: number;
@@ -691,6 +791,13 @@ export function addFittingGroup(
 
   if (imagePath) {
     const attachImage = (url: string, svgData?: any) => {
+      // HANDLE SPLIT PARTS (If available)
+      // HANDLE SPLIT PARTS (If available)
+      if (svgData?.parts) {
+        handleSplitParts(group, svgData, rectX, rectY, rectWidth, rectHeight, callback);
+        return;
+      }
+
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
@@ -712,12 +819,12 @@ export function addFittingGroup(
 
         const imageNode = new Konva.Image({
           image: img,
-          x: imageX + imageW / 2,
-          y: imageY + imageH / 2,
+          x: imageX, // Use Top-Left coordinates directly
+          y: imageY,
           width: imageW,
           height: imageH,
-          offsetX: imageW / 2,
-          offsetY: imageH / 2,
+          // offsetX: imageW / 2, // REMOVED to keep consistent Top-Left origin
+          // offsetY: imageH / 2, // REMOVED to keep consistent Top-Left origin
           name: 'fitting-image',
           fixedHeight: svgData?.fixedHeight, // Pass fixedHeight flag to image node for Handler use
         });
@@ -777,75 +884,72 @@ export function addFittingGroup(
   return group;
 }
 
-export function createPillarGroup(options: PillarGroupOptions): Konva.Group {
-  const { x, y, size, scale } = options;
-  const scaledX = scale ? x / scale : x;
-  const scaledY = scale ? -y / scale : -y;
-  const group = new Konva.Group({
-    x: scaledX,
-    y: scaledY,
-    scaleX: scale ? 1 / scale : 1,
-    scaleY: scale ? -1 / scale : 1,
-    name: 'pillar-group',
-    listening: true,
+export function createPillarGroup(
+  group: Konva.Group,
+  options: PillarGroupOptions
+): Konva.Group {
+  // Fixed size to match wall node dimensions (radius 5 * 2)
+  const size = 10;
+
+  // Visual hint for movement (larger square with X)
+  // "to hơn" -> size * 2.5
+  const hintSize = size * 3;
+  const hintGroup = new Konva.Group({
+    name: 'pillar-move-hint',
+    visible: false, // Hidden by default
+    listening: false
   });
-  const strokeWidth = 2;
-  const centerX = size / 2;
-  const centerY = size / 2;
+
+  const hintRect = new Konva.Rect({
+    x: -hintSize / 2,
+    y: -hintSize / 2,
+    width: hintSize,
+    height: hintSize,
+    fill: '#d1d5db', // Light gray (Tailwind gray-300 approx)
+    opacity: 0.4,
+    stroke: '#000000',
+    strokeWidth: 1,
+  });
+
+  const hintLine1 = new Konva.Line({
+    points: [-hintSize / 2, -hintSize / 2, hintSize / 2, hintSize / 2],
+    stroke: '#000000',
+    strokeWidth: 1,
+    opacity: 0.4
+  });
+
+  const hintLine2 = new Konva.Line({
+    points: [hintSize / 2, -hintSize / 2, -hintSize / 2, hintSize / 2],
+    stroke: '#000000',
+    strokeWidth: 1,
+    opacity: 0.4
+  });
+
+  hintGroup.add(hintRect);
+  hintGroup.add(hintLine1);
+  hintGroup.add(hintLine2);
+  group.add(hintGroup);
+
+  // Create rectangle (square) with black stroke and white opaque background
   const rect = new Konva.Rect({
-    x: -centerX,
-    y: -centerY,
+    x: -size / 2, // Offset from center to top-left
+    y: -size / 2, // Offset from center to top-left
     width: size,
     height: size,
-    fill: 'rgba(200,200,200,0.3)',
-    stroke: '#9ca3af',
-    strokeWidth,
+    fill: 'rgba(255, 255, 255, 1)', // Trắng đặc (Premium feel)
+    stroke: '#434343', // Xám đậm tinh tế (thay vì đen thuần)
+    strokeWidth: 1,
+    shadowColor: 'black',
+    shadowBlur: 3,
+    shadowOpacity: 0.15,
+    shadowOffset: { x: 0, y: 1 },
     listening: true,
     name: 'pillar-rect',
   });
   group.add(rect);
-  const crossLength = size * 0.6,
-    crossThickness = size * 0.1;
-  const horizontalLine = new Konva.Line({
-    points: [
-      -crossLength / 2,
-      -crossThickness / 2,
-      crossLength / 2,
-      -crossThickness / 2,
-      crossLength / 2,
-      crossThickness / 2,
-      -crossLength / 2,
-      crossThickness / 2,
-    ],
-    closed: true,
-    fill: '#9ca3af',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'pillar-cross-horizontal',
-  });
-  const verticalLine = new Konva.Line({
-    points: [
-      -crossThickness / 2,
-      -crossLength / 2,
-      crossThickness / 2,
-      -crossLength / 2,
-      crossThickness / 2,
-      crossLength / 2,
-      -crossThickness / 2,
-      crossLength / 2,
-    ],
-    closed: true,
-    fill: '#9ca3af',
-    stroke: '#9ca3af',
-    strokeWidth,
-    listening: true,
-    name: 'pillar-cross-vertical',
-  });
-  group.add(horizontalLine);
-  group.add(verticalLine);
   return group;
 }
+
 
 export function createBimGroup(options: BimGroupOptions): Konva.Group {
   const { x, y, width, height, scale } = options;
@@ -1108,6 +1212,8 @@ export function addFacilityGroup(
   return group;
 }
 
+
+
 export function createWallGroup(
   group: Konva.Group,
   options: WallGroupOptions
@@ -1294,9 +1400,7 @@ export function createGroup(
   }
   else if (
     id === StructureKey.WALL ||
-    String(id) === String(StructureKey.WALL) ||
-    id === StructureKey.PILLAR ||
-    String(id) === String(StructureKey.PILLAR)
+    String(id) === String(StructureKey.WALL)
   ) {
     console.log('[FACILITY] createGroup: STRUCTURE', { id });
     group.setAttr('name', 'wall-group');
@@ -1309,6 +1413,19 @@ export function createGroup(
       attachNodeHandlers: attachNodeHandlers
     }
     return createWallGroup(group, wallOptions);
+  } else if (
+    id === StructureKey.PILLAR ||
+    String(id) === String(StructureKey.PILLAR) ||
+    category === Category.PILLAR
+  ) {
+    console.log('[FACILITY] createGroup: PILLAR', { id });
+    group.setAttr('name', 'pillar-group');
+    const pillarOptions: PillarGroupOptions = {
+      x: x,
+      y: y,
+      size: width, // Default pillar logic uses width as size (square)
+    };
+    return createPillarGroup(group, pillarOptions);
   }
   else if (category === Category.SHAPE || isShapeType(id)) {
     group.setAttr('name', 'shape-group');
@@ -1361,7 +1478,7 @@ export function drawDimensions(
     unitLabel?: string;
   } = {}
 ) {
-  const { scaleFactor = 0.01, unitLabel = 'm' } = options;
+  const { scaleFactor = 0.01, unitLabel = '' } = options;
 
   const oldGroup = container.find('.auto-dimensions');
   oldGroup.forEach((node) => node.destroy());
@@ -1407,36 +1524,33 @@ export function drawDimensions(
     if (textRotation > 90 || textRotation <= -90) textRotation += 180;
 
     const dimLength = Math.hypot(end.x - start.x, end.y - start.y);
-    const fontSize = ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor;
-    const maxLabelWidth = fontSize * 3.5;
+    // const worldFontSize = ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor;
+    // const maxLabelWidth = worldFontSize * 3.5;
 
-    const isVertical = dimLength < maxLabelWidth;
-    if (isVertical) {
-      textRotation -= 90;
-    }
+    // const isVertical = dimLength < maxLabelWidth;
+    // if (isVertical) {
+    //   textRotation -= 90;
+    // }
 
     const text = new Konva.Text({
       x: midX,
       y: midY,
-      text: dim.label + ' ' + unitLabel,
-      fontSize: ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor,
+      text: dim.label, // Remove unitLabel completely
+      fontSize: ViewerConfig.DIMENSION.FONT_SIZE,
       fill: '#000000',
       fontFamily: ViewerConfig.DIMENSION.FONT_FAMILY,
       rotation: textRotation,
-      scaleY: -1,
+      scaleX: scaleFactor,
+      scaleY: -scaleFactor,
       align: 'center',
-      verticalAlign: isVertical ? 'middle' : 'bottom',
+      verticalAlign: 'bottom',
     });
 
-    const padding = ViewerConfig.DIMENSION.TEXT_PADDING * 2 * scaleFactor;
+    const padding = ViewerConfig.DIMENSION.TEXT_PADDING * 2;
 
-    if (isVertical) {
-      text.offsetX(-padding);
-      text.offsetY(text.height() / 2);
-    } else {
-      text.offsetX(text.width() / 2);
-      text.offsetY(padding);
-    }
+    // Luôn căn giữa theo chiều ngang và cách một khoảng padding theo chiều dọc
+    text.offsetX(text.width() / 2);
+    text.offsetY(padding);
 
     group.add(line);
     group.add(startTick);
@@ -1446,4 +1560,5 @@ export function drawDimensions(
 
   container.add(group);
 }
+
 

@@ -4,7 +4,7 @@
  */
 
 // DataTypes
-export { Category, StructureKey, DrawMode, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeKey, ObjectKey } from './DataTypes';
+export { Category, StructureKey, DrawMethod, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeKey, ObjectKey } from './DataTypes';
 
 // Interfaces
 export type { BaseItem, RoomItem, ShapeItem, StairItem, Element, FittingItem, FacilityItem, ElectricalItem, VentilationItem, StructureItem, EquipmentItem, WindowItem, ObjectItem, RoomNameInfo, DraftItem } from './Interfaces';

@@ -3,31 +3,23 @@ import { StructureHandler } from './StructureHandler';
 import { PillarEntity } from '../Entity/PillarEntity';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
-import { EventBus } from '../../FloorPlan/core/EventBus';
 import { Category, StructureItem, BaseItem } from '../../Services';
 import * as THREE from 'three';
+import { RoomHandler } from './RoomHandler';
+import { State, IUndo } from '../Properties/IUndo';
 
 /**
  * Handler cho PillarEntity
- * Kế thừa từ StructureHandler (abstract class)
- * Xử lý tạo PillarEntity từ các nguồn khác nhau VÀ render lên Konva
- * Singleton pattern - chỉ có 1 instance duy nhất
+ * Kế thừa từ StructureHandler -> EntityHandler
  */
-export class PillarHandler extends StructureHandler<PillarEntity> {
+export class PillarHandler extends StructureHandler<PillarEntity> implements IUndo {
   private static instance: PillarHandler | null = null;
+  public state: State | null = null;
 
   private constructor() {
     super();
   }
 
-  // ============================================================================
-  // Singleton & Instance Management
-  // ============================================================================
-
-  /**
-   * Get singleton instance của PillarHandler
-   * @returns PillarHandler instance
-   */
   static getInstance(): PillarHandler {
     if (!PillarHandler.instance) {
       PillarHandler.instance = new PillarHandler();
@@ -35,9 +27,6 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
     return PillarHandler.instance;
   }
 
-  /**
-   * Reset singleton instance (chủ yếu dùng cho testing)
-   */
   static resetInstance(): void {
     if (PillarHandler.instance) {
       PillarHandler.instance.clear();
@@ -46,28 +35,19 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
   }
 
   // ============================================================================
-  // Entity Management
+  // Entity Creation
   // ============================================================================
 
-  /**
-   * Tạo pillar entity mới
-   */
   createEntity(): PillarEntity {
     const pillarEntity = new PillarEntity();
     this.addEntity(pillarEntity);
     return pillarEntity;
   }
 
-  /**
-   * Get pillar entity by identifier
-   */
   getEntity(identifier: string): PillarEntity | null {
     return this.entities.getByIdentifier(identifier) as PillarEntity | null;
   }
 
-  /**
-   * Tạo pillar từ item
-   */
   createFromItem(item: BaseItem): PillarEntity {
     const pillarEntity = new PillarEntity();
     if (item.category === Category.PILLAR || item.category === Category.STRUCTURE) {
@@ -77,35 +57,20 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
     return pillarEntity;
   }
 
-  /**
-   * Tạo pillar từ position và structure item
-   * Implement abstract method từ StructureHandler
-   */
   createFromPosition(position: Point2D, item: StructureItem): PillarEntity {
     const pillarEntity = new PillarEntity();
     pillarEntity.setEntityByItem(item);
-    pillarEntity.center = position;
+    pillarEntity.setPosition(position);
     this.addEntity(pillarEntity);
     return pillarEntity;
   }
 
-  /**
-   * Tạo pillar từ JSON data (khi load từ file)
-   * Implement abstract method từ EntityHandler
-   */
   createFromJson(rawData: any, rotation: number): PillarEntity {
     const pillarEntity = new PillarEntity();
 
-    // Deserialize từ rawData
-    if (rawData.identifier) {
-      pillarEntity.identifier = rawData.identifier;
-    }
-    if (rawData.name) {
-      pillarEntity.name = rawData.name;
-    }
-    if (rawData.center) {
-      pillarEntity.center = rawData.center;
-    }
+    if (rawData.identifier) pillarEntity.identifier = rawData.identifier;
+    if (rawData.name) pillarEntity.name = rawData.name;
+    if (rawData.center) pillarEntity.center = rawData.center;
     if (rawData.transform) {
       if (rawData.transform instanceof THREE.Matrix4) {
         pillarEntity.transform = rawData.transform;
@@ -113,19 +78,10 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
         pillarEntity.transform.fromArray(rawData.transform);
       }
     }
-    if (rawData.width) {
-      pillarEntity.width = rawData.width;
-    }
-    if (rawData.height) {
-      pillarEntity.height = rawData.height;
-    }
-
-    if (rawData.rotation !== undefined) {
-      pillarEntity.rotation = rawData.rotation;
-    }
-    if (rawData.parentIdentifier) {
-      pillarEntity.parentIdentifier = rawData.parentIdentifier;
-    }
+    if (rawData.width) pillarEntity.width = rawData.width;
+    if (rawData.height) pillarEntity.height = rawData.height;
+    if (rawData.rotation !== undefined) pillarEntity.rotation = rawData.rotation;
+    if (rawData.parentIdentifier) pillarEntity.parentIdentifier = rawData.parentIdentifier;
     if (rawData.project_room_id !== undefined) {
       pillarEntity.project_room_id = rawData.project_room_id ? rawData.project_room_id.toString() : null;
     }
@@ -139,78 +95,281 @@ export class PillarHandler extends StructureHandler<PillarEntity> {
     return pillarEntity;
   }
 
-  /**
-   * Tạo pillar từ rectangle (2 điểm: start và end)
-   * Dùng khi vẽ bằng drag mode
-   * @param startPos - Điểm bắt đầu (góc trên-trái)
-   * @param endPos - Điểm kết thúc (góc dưới-phải)
-   * @param item - StructureItem (optional)
-   * @returns PillarEntity đã được tạo
-   */
   createFromRectangle(
     startPos: Point2D,
     endPos: Point2D,
     item?: StructureItem
   ): PillarEntity {
-    // Tính toán center
     const centerX = (startPos.x + endPos.x) / 2;
     const centerY = (startPos.y + endPos.y) / 2;
-
-    // Tính toán kích thước (width và height)
     const width = Math.abs(endPos.x - startPos.x);
     const height = Math.abs(endPos.y - startPos.y);
+    const size = Math.max(width, height, 0.1);
 
-    // Lấy giá trị lớn hơn để tạo hình vuông
-    const size = Math.max(width, height, 0.1); // Minimum size 0.1 meters
-
-    // Tạo PillarEntity
     const pillarEntity = this.createEntity();
     pillarEntity.category = Category.PILLAR;
     pillarEntity.name = item?.name_ja || item?.name_en || 'Pillar';
-
-    // Set properties
     pillarEntity.center = { x: centerX, y: centerY };
-    pillarEntity.setSize(size);
+    pillarEntity.setSize(size); // Custom method
 
-    // Set item properties nếu có
     if (item) {
       pillarEntity.setEntityByItem(item);
-      // Override size nếu item có size lớn hơn
-      const itemSize = Math.max(
-        item.attributes?.width || size,
-        item.attributes?.height || size
-      );
+      const itemSize = Math.max(item.attributes?.width || size, item.attributes?.height || size);
       pillarEntity.setSize(Math.max(size, itemSize));
     }
 
-    // Render pillar (nếu context ready)
     if (this.isContextReady()) {
-      console.log('[PILLAR] PillarHandler context ready, rendering pillar:', pillarEntity.identifier);
       this.render(pillarEntity);
-    } else {
-      console.warn('[PILLAR] PillarHandler context not ready, pillar will be rendered later');
     }
-
     return pillarEntity;
   }
 
   // ============================================================================
-  // Rendering
+  // Rendering & Interaction Overrides
   // ============================================================================
 
-  /**
-   * Render một pillar entity
-   * Sử dụng super.render() từ EntityHandler để xử lý render cơ bản
-   */
-  render(entity: PillarEntity): void {
-    super.render(entity);
+  protected handleDragStart(
+    e: Konva.KonvaEventObject<DragEvent>,
+    entity: PillarEntity
+  ): void {
+    super.handleDragStart(e, entity);
+    this.state = this.backupState;
 
-    // Update entity.group reference sau khi render
-    setTimeout(() => {
-      const entityGroup = this.konvaGroup?.findOne(`#${entity.identifier}`) as Konva.Group;
-      if (entityGroup) {
-        entity.group = entityGroup;
+    // Show move hint
+    const group = e.target as Konva.Group;
+    const hint = group.findOne('.pillar-move-hint');
+    if (hint) {
+      hint.visible(true);
+    }
+  }
+
+  protected handleDragMove(
+    e: Konva.KonvaEventObject<DragEvent>,
+    entity: PillarEntity
+  ): void {
+    super.handleDragMove(e, entity);
+
+    // Custom Snap Logic
+    const group = e.target as Konva.Group;
+    this.applySnapToWallForGroup(
+      group,
+      entity.parentIdentifier || null,
+      false
+    );
+  }
+
+  protected handleDragEnd(
+    e: Konva.KonvaEventObject<DragEvent>,
+    entity: PillarEntity
+  ): void {
+    const group = e.target as Konva.Group;
+
+    // 1. Calculate final snapped position
+    // Use applySnapToWallForGroup here instead of repeating logic? 
+    // Or just run it one last time to be sure.
+    // The previous implementation repeated the logic to set entity.props.
+
+    // Let's reuse logic by finding snap point again
+    const rectCenterWorld = this.getRectCenterWorldPosition(group);
+
+    // Use INHERITED findNearestWallSnapPoint directly
+    const snapPoint = this.findNearestWallSnapPoint(
+      rectCenterWorld.x,
+      rectCenterWorld.y,
+      entity.parentIdentifier || null
+    );
+
+    if (snapPoint) {
+      const groupPos = this.calculateGroupPositionFromRectCenter(
+        { x: snapPoint.x, y: snapPoint.y },
+        snapPoint.rotation,
+        group
+      );
+
+      group.position({ x: groupPos.x, y: groupPos.y });
+      group.rotation(snapPoint.rotation);
+    }
+
+    // 2. Update Entity Properties
+    entity.center = { x: group.x(), y: group.y() };
+    entity.rotation = group.rotation();
+
+    // 3. Update Parent/Room Info (Should handleDragMove logic cover this via super?)
+    // super.handleDragMove checks containment. handleDragEnd calls commit.
+    // But we need to ensure entity props are updated for room ID if changed at the end.
+    // super.detectEntityContainment updates properties. So we might need to call it if position snapped.
+
+    // Re-check containment after final snap
+    const mousePoint = { x: entity.center.x / this.scale, y: -entity.center.y / this.scale }; // Approx
+    // Or use helper
+    // detectEntityContainment uses meters. entity.center is meters if not scaled?
+    // entity.center is usually world meters.
+    this.detectEntityContainment({ x: entity.center.x, y: entity.center.y }, entity);
+
+    // 4. Commit Command & Emit Events
+    // Call super.handleDragEnd? No, because we updated props manually and want specific Pillar behavior?
+    // super.handleDragEnd does: update center/rotation, commit, emit.
+    // If we call super, it will create command. But we already updated structure.
+
+    super.handleDragEnd(e, entity);
+  }
+
+  // ============================================================================
+  // Events
+  // ============================================================================
+
+  protected emitSelectedEvent(identifier: string, entityData: any): void {
+    super.emitSelectedEvent(identifier, entityData);
+    this.updateHintVisibility(identifier, true);
+  }
+
+  protected emitDeselectedEvent(identifier: string | null): void {
+    super.emitDeselectedEvent(identifier);
+    if (identifier) {
+      this.updateHintVisibility(identifier, false);
+    } else {
+      this.hideAllHints();
+    }
+  }
+
+  private updateHintVisibility(id: string, visible: boolean) {
+    const entity = this.getEntity(id);
+    if (entity) {
+      const group = (entity as any).group as Konva.Group;
+      if (group) {
+        const hint = group.findOne('.pillar-move-hint');
+        if (hint) {
+          hint.visible(visible);
+          group.getLayer()?.batchDraw();
+        }
       }
-    }, 0);
+    }
+  }
+
+  private hideAllHints() {
+    this.entities.items.forEach(entity => {
+      this.updateHintVisibility(entity.identifier, false);
+    });
+  }
+
+  // ============================================================================
+  // Helpers (Snap & Calculation)
+  // ============================================================================
+
+  public applySnapToWallForGroup(
+    group: Konva.Group,
+    roomId: string | null,
+    isPreview: boolean = false,
+    mousePosition?: { x: number; y: number }
+  ): void {
+    let rectCenterWorldX = group.x();
+    let rectCenterWorldY = group.y();
+
+    if (!isPreview) {
+      const centerWorld = this.getRectCenterWorldPosition(group);
+      rectCenterWorldX = centerWorld.x;
+      rectCenterWorldY = centerWorld.y;
+    } else if (mousePosition) {
+      rectCenterWorldX = mousePosition.x;
+      rectCenterWorldY = mousePosition.y;
+    }
+
+    // Use inherited methods
+    const snapPoint = this.findNearestWallSnapPoint(
+      rectCenterWorldX,
+      rectCenterWorldY,
+      roomId
+    );
+
+    if (snapPoint) {
+      let newGroupX = snapPoint.x;
+      let newGroupY = snapPoint.y;
+      let newRotation = snapPoint.rotation;
+
+      if (!isPreview) {
+        const groupPos = this.calculateGroupPositionFromRectCenter(
+          { x: snapPoint.x, y: snapPoint.y },
+          snapPoint.rotation,
+          group
+        );
+        newGroupX = groupPos.x;
+        newGroupY = groupPos.y;
+      } else {
+        // Preview scale adjustment
+        newGroupX = newGroupX * 100;
+        newGroupY = -newGroupY * 100;
+        newRotation = -newRotation;
+      }
+
+      group.position({ x: newGroupX, y: newGroupY });
+      group.rotation(newRotation);
+      group.getLayer()?.batchDraw();
+
+    } else if (mousePosition && isPreview) {
+      group.position({ x: mousePosition.x * 100, y: -mousePosition.y * 100 });
+      group.rotation(0);
+      group.getLayer()?.batchDraw();
+    }
+  }
+
+  public handlePreviewGroupMouseMove(
+    previewGroup: Konva.Group,
+    mousePosition: { x: number; y: number },
+    entity: PillarEntity
+  ): void {
+    // Basic positioning
+    previewGroup.position({ x: mousePosition.x * 100, y: -mousePosition.y * 100 });
+
+    // Snap Logic
+    this.applySnapToWallForGroup(
+      previewGroup,
+      entity.parentIdentifier || null,
+      true,
+      mousePosition
+    );
+  }
+
+  private getRectCenterOffset(group: Konva.Group, rotation?: number): Point2D {
+    let rect = group.findOne('.pillar-rect') as Konva.Rect;
+    if (!rect) return { x: 0, y: 0 };
+
+    const rectLocalX = rect.x() + rect.width() / 2;
+    const rectLocalY = rect.y() + rect.height() / 2;
+
+    const targetRotation = rotation !== undefined ? rotation : group.rotation();
+    const rRad = (targetRotation * Math.PI) / 180;
+    const cos = Math.cos(rRad);
+    const sin = Math.sin(rRad);
+
+    const rotatedX = rectLocalX * cos - rectLocalY * sin;
+    const rotatedY = rectLocalX * sin + rectLocalY * cos;
+
+    const groupScaleX = group.scaleX();
+    const groupScaleY = group.scaleY();
+
+    return {
+      x: rotatedX * groupScaleX,
+      y: rotatedY * groupScaleY
+    };
+  }
+
+  public getRectCenterWorldPosition(group: Konva.Group, rotation?: number): Point2D {
+    const offset = this.getRectCenterOffset(group, rotation);
+    return {
+      x: group.x() + offset.x,
+      y: group.y() + offset.y
+    };
+  }
+
+  public calculateGroupPositionFromRectCenter(
+    rectCenterWorld: Point2D,
+    targetRotation: number,
+    group: Konva.Group
+  ): Point2D {
+    const offset = this.getRectCenterOffset(group, targetRotation);
+    return {
+      x: rectCenterWorld.x - offset.x,
+      y: rectCenterWorld.y - offset.y
+    };
   }
 }

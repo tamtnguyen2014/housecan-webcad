@@ -4,5 +4,5 @@
  */
 
 export { Category, StructureKey, RoomKey, StairKey, FittingKey, EquipmentKey, ElectricalKey, VentilationEquipmentKey, WindowKey, ShapeKey, ObjectKey } from './Category';
-export { DrawMode } from './DrawMode';
+export { DrawMethod } from './DrawMethod';
 

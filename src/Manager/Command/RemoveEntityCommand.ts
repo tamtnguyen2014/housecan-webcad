@@ -1,8 +1,6 @@
 import { Command } from './Command';
-import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
 import { IEntity } from '../../Optiframe/Interfaces';
-import { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
-import { Invoker } from './Invoker';
+import type { EntityHandler } from '../../Optiframe/Handler/EntityHandler';
 
 export class RemoveEntityCommand<T extends IEntity> extends Command<T> {
     constructor(
@@ -16,7 +14,14 @@ export class RemoveEntityCommand<T extends IEntity> extends Command<T> {
 
     public execute(): void {
         if (this.entity) {
-            this.handler.deleteEntity(this.entity.identifier);
+            this.handler.removeEntity(this.entity.identifier);
+        }
+    }
+
+    public undo(): void {
+        if (this.backup) {
+            this.handler.restoreEntity(this.backup);
+            this.handler.render(this.backup);
         }
     }
 }

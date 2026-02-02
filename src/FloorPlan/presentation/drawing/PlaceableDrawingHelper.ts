@@ -22,21 +22,21 @@ export interface PlaceableConfig {
   centerPreview?: boolean;
 
   // Factory function để tạo preview group - signature khác nhau cho flexibility
-  previewGroupFactory?: (
-    width: number,
-    height: number,
-    size?: number,
-    scale?: number,
-    options?: any // Additional options for different element types
-  ) => Konva.Group;
+  // previewGroupFactory?: (
+  //   width: number,
+  //   height: number,
+  //   size?: number,
+  //   scale?: number,
+  //   options?: any // Additional options for different element types
+  // ) => Konva.Group;
 
-  // DEPRECATED: Use previewGroupFactory instead
-  customPreviewFactory?: (
-    group: Konva.Group,
-    currentPos: Point,
-    width: number,
-    height: number
-  ) => void;
+  // // DEPRECATED: Use previewGroupFactory instead
+  // customPreviewFactory?: (
+  //   group: Konva.Group,
+  //   currentPos: Point,
+  //   width: number,
+  //   height: number
+  // ) => void;
 
   previewMoveHandler?: (
     previewGroup: Konva.Group,
@@ -214,45 +214,45 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     const currentPos = this.getCurrentMousePosition() || { x: 0, y: 0 };
 
     // Nếu có previewGroupFactory, dùng nó để tạo group
-    if (this.config.previewGroupFactory) {
-      this.previewGroup = this.config.previewGroupFactory(
-        this.config.width,
-        this.config.height,
-        this.config.size,
-        undefined, // no scale for preview
-        { x: currentPos.x, y: currentPos.y } // pass position as options
-      );
-      // Set position if factory doesn't set it
-      if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
-        this.previewGroup.position(currentPos);
-      }
-      console.log(
-        'PlaceableDrawingHelper: previewGroup factory',
-        this.previewGroup
-      );
-    } else {
-      // Fallback: tạo group cơ bản
-      this.previewGroup = new Konva.Group({
-        x: currentPos.x,
-        y: currentPos.y,
+    // if (this.config.previewGroupFactory) {
+    //   this.previewGroup = this.config.previewGroupFactory(
+    //     this.config.width,
+    //     this.config.height,
+    //     this.config.size,
+    //     undefined, // no scale for preview
+    //     { x: currentPos.x, y: currentPos.y } // pass position as options
+    //   );
+    //   // Set position if factory doesn't set it
+    //   if (this.previewGroup.x() === 0 && this.previewGroup.y() === 0) {
+    //     this.previewGroup.position(currentPos);
+    //   }
+    //   console.log(
+    //     'PlaceableDrawingHelper: previewGroup factory',
+    //     this.previewGroup
+    //   );
+    // } else {
+    // Fallback: tạo group cơ bản
+    this.previewGroup = new Konva.Group({
+      x: currentPos.x,
+      y: currentPos.y,
 
-        width: this.config.width,
-        height: this.config.height,
-        listening: false,
-      });
-      this.previewGroup.offsetX(this.config.width / 2);
-      this.previewGroup.offsetY(this.config.height / 2);
+      width: this.config.width,
+      height: this.config.height,
+      listening: false,
+    });
+    this.previewGroup.offsetX(this.config.width / 2);
+    this.previewGroup.offsetY(this.config.height / 2);
 
-      // Nếu có custom preview factory (deprecated), dùng nó để add elements
-      if (this.config.customPreviewFactory) {
-        this.config.customPreviewFactory(
-          this.previewGroup,
-          currentPos,
-          this.config.width,
-          this.config.height
-        );
-      }
-    }
+    // Nếu có custom preview factory (deprecated), dùng nó để add elements
+    // if (this.config.customPreviewFactory) {
+    //   this.config.customPreviewFactory(
+    //     this.previewGroup,
+    //     currentPos,
+    //     this.config.width,
+    //     this.config.height
+    //   );
+    // }
+    // }
 
     // Thêm previewGroup vào layer
     this.layer.add(this.previewGroup);

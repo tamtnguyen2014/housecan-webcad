@@ -1,10 +1,14 @@
 import { IEntity } from '../Interfaces';
+import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
+import { Invoker } from '../../Manager/Command/Invoker';
+import { convertEntityToJson } from '../Utils';
 import { BaseItem, FittingItem, RoomItem, StairItem, Category } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { RoomEntity, FittingEntity, StairEntity, BaseEntity, EntityCollection } from '../Entity';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
-
+import { State } from '../Properties/IUndo';
+import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
 /**
  * Base Handler class cho tất cả Entity handlers
  */
@@ -16,6 +20,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   protected entities: EntityCollection<TEntity> =
     new EntityCollection<TEntity>();
   protected transformer: Konva.Transformer | null = null;
+  public backupState: State | null = null; // [COMMAND PATTERN] Shared backup state for undo/redo
   protected selectedIds: Set<string> = new Set();
   protected selectionEnabled: boolean = true;
   protected removedEntities: EntityCollection<TEntity> =
@@ -67,6 +72,20 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
   addEntity(entity: TEntity): void {
     this.entities.add(entity);
+  }
+  restoreEntity(entity: TEntity): void {
+    if (this.floorPlan) {
+      this.floorPlan.restoreEntity(entity);
+    }
+
+    entity.isRemoved = false;
+    this.removedEntities.remove(entity);
+    this.entities.add(entity);
+    this.eventBus?.emit('facility-added', {
+      identifier: entity.identifier,
+      category: entity.category,
+      entity: entity
+    });
   }
   /**
    * Tạo entity từ BaseItem (menu item)
@@ -120,7 +139,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       } else {
         // console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
-
+      
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
@@ -161,22 +180,44 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * @param identifier - Entity identifier to remove
    * @returns true if entity was found and removed
    */
+  protected floorPlan: any | null = null;
+
+  public setFloorPlan(floorPlan: any): void {
+    this.floorPlan = floorPlan;
+  }
+
+  /**
+   * Remove entity from collection and destroy its Konva group
+   * @param identifier - Entity identifier to remove
+   * @returns true if entity was found and removed
+   */
   deleteEntity(identifier: string): boolean {
+    const eventBus = EventBus.getInstance();
     const entity = this.entities.getByIdentifier(identifier);
     if (!entity) {
       console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
       return false;
     }
 
+    if (this.floorPlan) {
+      this.floorPlan.deleteEntity(entity);
+    }
+
     // Destroy Konva group if exists
     const entityWithGroup = entity as any;
     if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
       entityWithGroup.group.destroy();
+      entityWithGroup.group = null;
     }
 
     // Remove from collection
     this.entities.remove(entity);
-
+    eventBus.emit('facility-deleted', {
+      identifier: entity?.identifier,
+      name: entity?.name,
+      timestamp: Date.now(),
+      facilityData: convertEntityToJson(entity),
+    });
     // Redraw layer
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
@@ -187,23 +228,41 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   }
 
   removeEntity(identifier: string): boolean {
+    const eventBus = EventBus.getInstance();
     const entity = this.entities.getByIdentifier(identifier);
     if (!entity) {
       console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
       return false;
     }
 
+    if (this.floorPlan) {
+      this.floorPlan.removeEntity(entity);
+    } else {
+      console.warn('[EntityHandler] FloorPlan not set, cannot update removedEntities in model');
+      // Fallback local logic if no floorPlan (though usually there should be one)
+      entity.isRemoved = true;
+    }
+
     // Destroy Konva group if exists
     const entityWithGroup = entity as any;
     if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
       entityWithGroup.group.destroy();
+      entityWithGroup.group = null;
     }
 
     // Remove from collection
-    entity.isRemoved = true;
+    // Note: FloorPlan.removeEntity also sets isRemoved=true and modifies its collections.
+    // We also need to update Handler's collection.
+    if (!entity.isRemoved) entity.isRemoved = true; // Ensure flag is set
     this.removedEntities.add(entity);
     this.entities.remove(entity);
 
+    eventBus.emit('facility-removed', {
+      identifier: entity?.identifier,
+      name: entity?.name,
+      timestamp: Date.now(),
+      facilityData: convertEntityToJson(entity),
+    });
     // Redraw layer
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
@@ -327,4 +386,172 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
   }
 
+
+  /**
+   * Restore entity state (Undo/Redo logic)
+   * Must be implemented by subclasses to handle specific logic.
+   */
+  /**
+   * Restore entity state (Undo/Redo logic)
+   * Base implementation handles data update and generic visual update for Groups.
+   * Can be overridden by subclasses for specific logic.
+   */
+  public restoreState(entity: TEntity, state: State): void {
+    const entityState = state.entity;
+    // 1. Data Update (Generic)
+    if (entityState?.position) {
+      if (typeof (entity as any).setPosition === 'function') {
+        (entity as any).setPosition(entityState.position);
+      } else {
+        (entity as any).center = entityState.position;
+      }
+    }
+
+    if (entityState?.rotation !== undefined) {
+      if (typeof (entity as any).setRotation === 'function') {
+        (entity as any).setRotation(entityState.rotation);
+      } else {
+        (entity as any).rotation = entityState.rotation;
+      }
+    }
+
+    if (entityState?.dimensions) {
+      if (typeof (entity as any).setSize === 'function') {
+        (entity as any).setSize(entityState.dimensions.width, entityState.dimensions.height, entityState.dimensions.depth);
+      } else {
+        if ('width' in entity) (entity as any).width = entityState.dimensions.width;
+        if ('height' in entity) (entity as any).height = entityState.dimensions.height;
+      }
+    }
+
+    if (entityState?.opacity !== undefined && 'opacity' in entity) {
+      (entity as any).opacity = entityState.opacity;
+    }
+
+    if (entityState?.transform && (entity as any).transform) {
+      if (typeof (entity as any).transform.fromArray === 'function') {
+        (entity as any).transform.fromArray(entityState.transform);
+      }
+    }
+
+    if (entityState?.polygon) {
+      (entity as any).polygon = JSON.parse(JSON.stringify(entityState.polygon));
+    }
+
+    if (entityState?.nodes) {
+      (entity as any).nodes = JSON.parse(JSON.stringify(entityState.nodes));
+    }
+
+    // Call updateCalculatedData if available
+    if (typeof (entity as any).updateCalculatedData === 'function') {
+      (entity as any).updateCalculatedData();
+    }
+
+
+
+    // 2. Visual Update
+    const entityWithGroup = entity as any;
+    if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group && state.groupAttrs) {
+      const group = entityWithGroup.group as Konva.Group;
+      const layer = group.getLayer();
+
+      // Helper to reset node to defaults
+      const resetNode = (node: Konva.Node) => {
+        node.x(0);
+        node.y(0);
+        node.rotation(0);
+        node.scaleX(1);
+        node.scaleY(1);
+        node.skewX(0);
+        node.skewY(0);
+        node.offsetX(0);
+        node.offsetY(0);
+        node.opacity(1);
+        node.visible(true);
+        node.listening(true);
+        node.width(0);
+        node.height(0);
+      };
+
+      // Reset group transform
+      resetNode(group);
+
+      const groupPool = { ...state.groupAttrs };
+      if (groupPool.children) delete groupPool.children;
+      group.setAttrs(groupPool);
+
+      const children = group.getChildren();
+      if (state.childrenAttrs && Array.isArray(state.childrenAttrs)) {
+        state.childrenAttrs.forEach((childAttr: any) => {
+          // Try to find matching child by name or id
+          const targetName = childAttr.name;
+          const targetId = childAttr.id;
+          // Also handle the case where childAttr is generic attrs
+          const targetAttrs = childAttr.attrs || childAttr;
+          const nameToFind = targetName || targetAttrs.name || targetAttrs.id;
+
+          let targetChild: Konva.Node | undefined;
+
+          if (nameToFind) {
+            targetChild = children.find(c => c.name() === nameToFind || c.id() === nameToFind);
+          }
+
+          if (targetChild) {
+            resetNode(targetChild);
+            targetChild.setAttrs(targetAttrs);
+          }
+        });
+      }
+
+      layer?.batchDraw();
+    } else {
+      // Fallback to full render if no group state or no group
+      this.render(entity);
+    }
+  }
+
+
+  public createTransformCommand(
+    entity: BaseEntity
+  ): void {
+    if (!this.backupState) {
+      // console.warn("[EntityHandler] No backup state to create transform command");
+      return;
+    }
+
+    const entityAny = entity as any;
+    const group = entityAny.group as Konva.Group;
+
+    // Capture End State
+    const groupAttrs = group ? group.toObject().attrs : {};
+    const childrenAttrs = group ? group.getChildren().map((c: any) => c.toObject().attrs) : [];
+
+    const endState: State = {
+      entity: {
+        position: entity.center ? { x: entity.center.x, y: entity.center.y } : { x: 0, y: 0 },
+        rotation: entityAny.rotation || 0,
+        dimensions: {
+          width: entityAny.width || 0,
+          height: entityAny.height || 0,
+          depth: entityAny.depth || 0
+        },
+        polygon: entityAny.polygon ? JSON.parse(JSON.stringify(entityAny.polygon)) : undefined,
+        nodes: entityAny.nodes ? JSON.parse(JSON.stringify(entityAny.nodes)) : undefined,
+        transform: entityAny.transform && typeof entityAny.transform.toArray === 'function' ? entityAny.transform.toArray() : undefined
+      },
+      groupAttrs: groupAttrs,
+      childrenAttrs: childrenAttrs
+    };
+
+    const command = new TransformEntityCommand(
+      this as unknown as EntityHandler<BaseEntity>,
+      entity,
+      this.backupState,
+      endState
+    );
+    Invoker.getInstance().addToHistory(command);
+
+    // Reset backup state
+    this.backupState = null;
+  }
 }
