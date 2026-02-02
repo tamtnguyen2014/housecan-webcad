@@ -1478,7 +1478,7 @@ export function drawDimensions(
     unitLabel?: string;
   } = {}
 ) {
-  const { scaleFactor = 0.01, unitLabel = 'mm' } = options;
+  const { scaleFactor = 0.01, unitLabel = '' } = options;
 
   const oldGroup = container.find('.auto-dimensions');
   oldGroup.forEach((node) => node.destroy());
@@ -1524,18 +1524,18 @@ export function drawDimensions(
     if (textRotation > 90 || textRotation <= -90) textRotation += 180;
 
     const dimLength = Math.hypot(end.x - start.x, end.y - start.y);
-    const worldFontSize = ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor;
-    const maxLabelWidth = worldFontSize * 3.5;
+    // const worldFontSize = ViewerConfig.DIMENSION.FONT_SIZE * scaleFactor;
+    // const maxLabelWidth = worldFontSize * 3.5;
 
-    const isVertical = dimLength < maxLabelWidth;
-    if (isVertical) {
-      textRotation -= 90;
-    }
+    // const isVertical = dimLength < maxLabelWidth;
+    // if (isVertical) {
+    //   textRotation -= 90;
+    // }
 
     const text = new Konva.Text({
       x: midX,
       y: midY,
-      text: dim.label + ' ' + unitLabel,
+      text: dim.label, // Remove unitLabel completely
       fontSize: ViewerConfig.DIMENSION.FONT_SIZE,
       fill: '#000000',
       fontFamily: ViewerConfig.DIMENSION.FONT_FAMILY,
@@ -1543,18 +1543,14 @@ export function drawDimensions(
       scaleX: scaleFactor,
       scaleY: -scaleFactor,
       align: 'center',
-      verticalAlign: isVertical ? 'middle' : 'bottom',
+      verticalAlign: 'bottom',
     });
 
     const padding = ViewerConfig.DIMENSION.TEXT_PADDING * 2;
 
-    if (isVertical) {
-      text.offsetX(-padding);
-      text.offsetY(text.height() / 2);
-    } else {
-      text.offsetX(text.width() / 2);
-      text.offsetY(padding);
-    }
+    // Luôn căn giữa theo chiều ngang và cách một khoảng padding theo chiều dọc
+    text.offsetX(text.width() / 2);
+    text.offsetY(padding);
 
     group.add(line);
     group.add(startTick);

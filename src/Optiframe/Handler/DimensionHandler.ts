@@ -202,7 +202,7 @@ export class DimensionHandler {
             const seg = new LineSeg(pt1Proj, pt2Proj);
             // Calculate length in mm
             const lengthInMm = dimLength * 1000;
-            return new AutoDimensionEntity(seg, lengthInMm.toFixed(2));
+            return new AutoDimensionEntity(seg, Math.round(lengthInMm).toString());
         }
         return null;
     }
