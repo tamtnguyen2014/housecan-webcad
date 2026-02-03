@@ -117,7 +117,7 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     group.on('dragstart', (e) => this.handleDragStart(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
-    group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<PointerEvent>, entity));
+    group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
@@ -223,7 +223,7 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     this.emitMovedEvent(entity.identifier, group.x(), group.y(), group.rotation(), entity, null);
   }
 
-  protected handleContextMenu(e: Konva.KonvaEventObject<PointerEvent>, entity: TEntity): void {
+  protected handleContextMenu(e: Konva.KonvaEventObject<MouseEvent>, entity: TEntity): void {
     if (e.evt.button !== 2) return;
     e.evt.preventDefault();
     e.cancelBubble = true;
