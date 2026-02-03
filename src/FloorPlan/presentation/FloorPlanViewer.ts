@@ -2393,17 +2393,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       // Emit event for React component

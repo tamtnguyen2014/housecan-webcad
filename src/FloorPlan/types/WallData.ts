@@ -70,5 +70,5 @@ export enum EditMode {
   ADD = 'add',
   REMOVE = 'remove',
   ADD_POINT = 'addPoint',
-  OFF = 'off'
+  OFF = 'off',
 }
