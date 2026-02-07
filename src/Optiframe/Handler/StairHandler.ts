@@ -72,37 +72,26 @@ export class StairHandler extends FacilityHandler {
     // [SNAP BY EDGE] Apply snap to top-left corner when creating stair
     let snappedPosition = position;
     if (this.snapHandler && this.snapHandler.canSnap()) {
-      const snapHelper = this.snapHandler.getSnapHelper();
-      if (snapHelper) {
-        // Get stair dimensions
-        const width = stairEntity.width || 200; // Default if not set
-        const height = stairEntity.height || 300; // Default if not set
+      // Get stair dimensions
+      const width = stairEntity.width || 200; // Default if not set
+      const height = stairEntity.height || 300; // Default if not set
 
-        // Convert center position to top-left corner (world coordinates)
-        const topLeft = {
-          x: position.x - width / 2,
-          y: position.y - height / 2
-        };
+      // Apply snap với options để snap theo biên
+      // position là center, options sẽ giúp convert center -> edge -> snap -> center
+      const options = {
+        width: width,
+        height: height,
+        isEdgeSnap: false // false = tự động convert center <-> edge
+      };
+      
+      snappedPosition = this.snapHandler.applySnap(position, 'stair', false, options);
 
-        // Snap top-left corner
-        const snapValue = undefined; // Stair uses current grid snap value
-        const snappedTopLeft = this.snapHandler.applySnap(topLeft, snapValue);
-
-        // Convert back to center position
-        snappedPosition = {
-          x: snappedTopLeft.x + width / 2,
-          y: snappedTopLeft.y + height / 2
-        };
-
-        console.log('[STAIR CREATE] Edge snap applied:', { 
-          originalCenter: position,
-          topLeft: topLeft,
-          snappedTopLeft: snappedTopLeft,
-          snappedCenter: snappedPosition,
-          dimensions: { width, height },
-          snapInfo: 'Top-left corner snapped to grid'
-        });
-      }
+      console.log('[STAIR CREATE] Edge snap applied:', { 
+        originalCenter: position,
+        snappedCenter: snappedPosition,
+        dimensions: { width, height },
+        snapInfo: 'Top-left corner snapped to grid via options'
+      });
     }
 
     stairEntity.setPosition(snappedPosition);

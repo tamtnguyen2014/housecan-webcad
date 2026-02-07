@@ -57,6 +57,7 @@ export class FloorPlan {
   // End add
   version: string | null;
   eventBus: EventBus;
+  static rootItem: NewFormatItem| null = null;
   constructor() {
     //this.rooms = [];
     this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
@@ -87,6 +88,18 @@ export class FloorPlan {
       | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
     )[]
   ): FloorPlan {
+    let firstItem = items[0];
+    if (FloorPlan.isMergedRoomFormat(firstItem)) {
+      firstItem = firstItem.roomData;
+    } else {
+      firstItem = firstItem as NewFormatItem;
+    }
+
+    if (firstItem.annotation?.item_type == 'root_item') {
+      RoomEntity.needRotation = false;
+      FloorPlan.rootItem = firstItem;
+      items.shift();
+    }
     const plan = new FloorPlan();
     // FloorContainer sẽ được tạo riêng khi cần (không tạo mặc định)
     // Sử dụng FloorPlanViewer.createFloorContainerIfNeeded() để tạo khi cần
@@ -135,7 +148,12 @@ export class FloorPlan {
     const electricalHandler = ElectricalHandler.getInstance();
     const objectHandler = ObjectHandler.getInstance();
     const wallHandler = WallHandler.getInstance();
-    FloorPlan.categorizeItems(allItems, roomItems, standaloneItems);
+    FloorPlan.categorizeItems(
+      allItems,
+      roomItems,
+      standaloneItems,
+      standaloneRemovedItems
+    );
     //FloorPlan.categorizeItems(removedItems, roomRemovedItems, standaloneRemovedItems);
 
     FloorPlan.processRoomsItems(allItems, roomItems, plan, roomHandler);
@@ -157,7 +175,8 @@ export class FloorPlan {
       | { roomData: NewFormatItem; oldRoomData: NewFormatItem[] }
     )[],
     roomItems: { [roomId: string]: NewFormatItem[] },
-    standaloneItems: NewFormatItem[]
+    standaloneItems: NewFormatItem[],
+    standaloneRemovedItems: NewFormatItem[]
   ): void {
     items.forEach((rawItem) => {
       let item: NewFormatItem;
@@ -182,7 +201,11 @@ export class FloorPlan {
             }
             roomItems[groupId].push(item);
           } else {
-            standaloneItems.push(item);
+            if (item.annotation?.isRemoved) {
+              standaloneRemovedItems.push(item);
+            } else {
+              standaloneItems.push(item);
+            }
           }
         }
       }

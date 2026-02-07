@@ -2852,9 +2852,10 @@ const Page2D = () => {
 
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
+      const rootItem = FloorPlan.rootItem === null ? []: [FloorPlan.rootItem];
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
       const removedItems = convertAllEntitiesToJson(removedEntities);
-      const jsonItems = [...notRemovedItems, ...removedItems];
+      const jsonItems = [...rootItem,...notRemovedItems, ...removedItems];
       // Log tổng kết (có thể comment nếu không cần)
       // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
       //   totalEntities: allEntities.length,

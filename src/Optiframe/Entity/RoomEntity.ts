@@ -50,11 +50,13 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   story: string = '';
   scale: number = 100;
   isScanData: boolean = false;
+  
   wallEntities: WallEntity[] = [];
   type: string = '';
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
   private readonly NODE_MERGE_TOLERANCE = 0.1; // Tolerance để merge nodes gần nhau
   private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
+  static needRotation: boolean = true;
   private label: Konva.Text | undefined = undefined;
 
   // Thêm các properties mới để lưu dữ liệu tính toán
@@ -169,7 +171,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       }
 
       // Check if item is scan data and apply appropriate transform
-      if (this.isScanData) {
+      if (this.isScanData && RoomEntity.needRotation) {
         // Đọc transform từ item.annotation trực tiếp
         const transform = item.annotation?.transform;
         if (RoomEntity.globalCorrectionMatrix == null) {
@@ -186,7 +188,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
           this.transform.premultiply(mirrorMatrix);
         }
-      } else {
+      } else if(RoomEntity.needRotation === false) {
+        const transform = item.annotation?.transform;
+        if (transform) {
+          this.transform = new THREE.Matrix4().fromArray(transform);
+          this.rotation = MathUtils.getRotationFromMatrix(transform);
+          const mirrorMatrix = new THREE.Matrix4().makeScale(1, 1, -1);
+          this.transform.premultiply(mirrorMatrix);
+        }
+      }
+      else {
         // User data: Transform is already correct, just load it
         const transform = item.annotation?.transform;
         if (transform) {
@@ -1178,7 +1189,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   public addWallsFromJson(items: NewFormatItem[]): void {
     console.log(`[RoomEntity.addWallsFromJson] Room: ${this.identifier}, Items count: ${items.length}`);
     items.forEach(item => {
-      console.log('item transform:', item.annotation.transform);
+      // console.log('item transform:', item.annotation.transform);
     });
     // Clear walls cũ trước khi add mới
     this.wallEntities = [];
@@ -1191,7 +1202,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       let transform: THREE.Matrix4;
       let rotation: number;
 
-      if (isScanData) {
+      if (isScanData && RoomEntity.needRotation) {
         // Scan data: Apply room rotation and mirror
         rotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(MathUtils.rotateMatrix(wall.annotation.transform, rotation));
@@ -1318,7 +1329,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Apply room rotation to fitting transform
       const isScanData = fitting.annotation.isScanData;
 
-      if (isScanData === undefined || isScanData === true) {
+      if ((isScanData === undefined || isScanData === true ) && RoomEntity.needRotation) {
         const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(
           MathUtils.rotateMatrix(fitting.annotation.transform, roomRotation)
@@ -1361,10 +1372,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = fitting.element_master_id ? fitting.element_master_id : 10043;
       fittingEntity.imagePath = getLocalImageUrl(categoryId, Category.FITTING) || "/Icon/master_icon/fittings/10043_fitting.svg";
-      if (isScanData === undefined || isScanData === true) {
-        fittingEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
+      if ((isScanData === undefined || isScanData === true) && RoomEntity.needRotation) {
+        fittingEntity.center = MathUtils.getCenterRevert(transform);
       } else if (isScanData === false) {
-        fittingEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
+        fittingEntity.center = MathUtils.getCenterRevertY(transform);
+      } else if (RoomEntity.needRotation === false){
+        fittingEntity.center = MathUtils.getCenter(transform);
       }
       // Extract all properties from NewFormatItem except annotation
       const { annotation, ...attributes } = fitting;
@@ -1389,7 +1402,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const isScanData = window.annotation.isScanData;
 
-      if (isScanData === undefined || isScanData === true) {
+      if ((isScanData === undefined || isScanData === true) && RoomEntity.needRotation) {
         const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(
           MathUtils.rotateMatrix(window.annotation.transform, roomRotation)
@@ -1415,10 +1428,12 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
       const categoryId = window.element_master_id ? window.element_master_id : 10043;
       windowEntity.imagePath = getLocalImageUrl(categoryId, Category.WINDOW) || "/Icon/master_icon/windows/10043_window.svg";
-      if (isScanData === undefined || isScanData === true) {
-        windowEntity.center = { x: -100 * transform.elements[12], y: -100 * transform.elements[14] };
+      if ((isScanData === undefined || isScanData === true) && RoomEntity.needRotation) {
+        windowEntity.center = MathUtils.getCenterRevert(transform);
       } else if (isScanData === false) {
-        windowEntity.center = { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
+        windowEntity.center = MathUtils.getCenterRevertY(transform);
+      } else if (RoomEntity.needRotation === false){
+        windowEntity.center = MathUtils.getCenter(transform);
       }
 
       // Extract all properties from NewFormatItem except annotation

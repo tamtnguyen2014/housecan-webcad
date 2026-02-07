@@ -8,7 +8,7 @@ import { Point } from '../../types';
 import Konva from 'konva';
 import { Category } from '../../../Services';
 import { FittingEntity } from '../../../Optiframe/Entity';
-// Type definitions
+import { SnapHandler } from '../../../Optiframe/Handler/SnapHandler';
 export interface PlaceableConfig {
   category: Category;
   name: string;
@@ -119,19 +119,38 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.previewGroup) return;
 
-    const pos = this.getStagePosition();
-    if (this.config?.previewMoveHandler) {
-      this.config?.previewMoveHandler(
-        this.previewGroup,
-        pos || { x: 0, y: 0 },
+    let pos = this.getStagePosition();
+    if (!pos) return;
+    // console.log('[PlaceableDrawingHelper] Mouse move before snap at position:', pos);
+    // SNAP LOGIC HERE
+    const snapHelper = this.gridHelper?.getSnapHelper();
+    // console.log('[PlaceableDrawingHelper] Retrieved SnapHelper:', snapHelper);
+    if (snapHelper) {
+      // [SNAP BY CENTER] Snap theo tâm group using findNearestSnapPoint
+      const snappedPos = snapHelper.findNearestSnapPoint(
+        pos,
+        snapHelper.currentGridSpacing,
+        this.config?.category,
         {
-          stage: this.stage,
-          scale: this.scale,
+          width: this.config?.width,
+          height: this.config?.height,
+          isEdgeSnap: false,
         }
       );
+      if (snappedPos) {
+        pos = snappedPos;
+      }
+    }
+    // console.log('[PlaceableDrawingHelper] Mouse move after snap  position:', pos);
+
+    if (this.config?.previewMoveHandler) {
+      this.config?.previewMoveHandler(this.previewGroup, pos, {
+        stage: this.stage,
+        scale: this.scale,
+      });
     } else {
-      // Default behavior: simple position update
-      this.updatePreviewPosition(pos || { x: 0, y: 0 });
+      // Default behavior: position update with snap applied
+      this.updatePreviewPosition(pos);
     }
   };
 

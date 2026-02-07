@@ -1099,6 +1099,23 @@ export function addFacilityGroup(
         listening: true,
       });
       group.add(imageNode);
+
+      // Create Axis-Aligned Bounding Box (AABB) - không xoay, luôn song song với trục X-Y
+      // Sẽ được cập nhật khi group xoay để luôn bao quanh facility
+      const aabb = new Konva.Rect({
+        x: -width / 2,
+        y: -height / 2,
+        width: width,
+        height: height,
+        stroke: '#3b82f6', // Blue color for visibility
+        strokeWidth: 1,
+        // dash: [5, 5],
+        listening: false,
+        name: 'facility-aabb',
+        visible: true, // Hidden by default, can be toggled for debugging
+      });
+      group.add(aabb);
+
       console.log(
         '[FACILITY] addFacilityGroup: Image loaded successfully',
         urlToTry
@@ -1128,6 +1145,22 @@ export function addFacilityGroup(
           });
 
           group.add(imageNode);
+
+          // Create AABB for fallback image too
+          const aabb = new Konva.Rect({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            stroke: '#3b82f6',
+            strokeWidth: 1,
+            // dash: [5, 5],
+            listening: false,
+            name: 'facility-aabb',
+            visible: false,
+          });
+          group.add(aabb);
+
           console.log(
             '[FACILITY] addFacilityGroup: Remote image loaded successfully',
             imagePath
@@ -1166,6 +1199,22 @@ export function addFacilityGroup(
             verticalAlign: 'middle',
           });
           group.add(errorText);
+
+          // Create AABB for placeholder too
+          const aabb = new Konva.Rect({
+            x: -width / 2,
+            y: -height / 2,
+            width: width,
+            height: height,
+            stroke: '#3b82f6',
+            strokeWidth: 1,
+            // dash: [5, 5],
+            listening: false,
+            name: 'facility-aabb',
+            visible: false,
+          });
+          group.add(aabb);
+
           const layer = group.getLayer();
           if (layer) {
             layer.batchDraw();
@@ -1201,6 +1250,22 @@ export function addFacilityGroup(
           verticalAlign: 'middle',
         });
         group.add(errorText);
+
+        // Create AABB for placeholder too
+        const aabb = new Konva.Rect({
+          x: -width / 2,
+          y: -height / 2,
+          width: width,
+          height: height,
+          stroke: '#3b82f6',
+          strokeWidth: 1,
+          // dash: [5, 5],
+          listening: false,
+          name: 'facility-aabb',
+          visible: false,
+        });
+        group.add(aabb);
+
         const layer = group.getLayer();
         if (layer) {
           layer.batchDraw();
@@ -1210,6 +1275,88 @@ export function addFacilityGroup(
     img.src = urlToTry;
   }
   return group;
+}
+
+/**
+ * Update the Axis-Aligned Bounding Box (AABB) of a facility group
+ * AABB is a rectangle that doesn't rotate but expands/shrinks to contain the rotated facility
+ * @param group - The facility group containing the AABB
+ */
+export function updateFacilityAABB(group: Konva.Group): void {
+  const aabb = group.findOne('.facility-aabb') as Konva.Rect;
+  if (!aabb) {
+    console.warn('[DEBUG FACILITY AABB] AABB not found in group');
+    return;
+  }
+
+  // Get the facility image or rect
+  const facilityImage = group.findOne('.facility-image') as Konva.Image | Konva.Rect;
+  if (!facilityImage) {
+    console.warn('[DEBUG FACILITY AABB] Facility image not found in group');
+    return;
+  }
+
+  // Use getClientRect to get the axis-aligned bounding box of the image
+  // This automatically handles rotation and gives us the AABB in parent coordinates
+  const clientRect = facilityImage.getClientRect({ relativeTo: group });
+
+  console.log('[DEBUG FACILITY AABB] ClientRect:', {
+    imageRotation: facilityImage.rotation(),
+    groupRotation: group.rotation(),
+    clientRect,
+    imageSize: { width: facilityImage.width(), height: facilityImage.height() },
+    imagePos: { x: facilityImage.x(), y: facilityImage.y() }
+  });
+
+  // Update AABB to match the client rect
+  aabb.x(clientRect.x);
+  aabb.y(clientRect.y);
+  aabb.width(clientRect.width);
+  aabb.height(clientRect.height);
+  aabb.rotation(0); // Always keep AABB axis-aligned
+
+  console.log('[DEBUG FACILITY AABB] Updated:', {
+    imageRotation: facilityImage.rotation(),
+    groupRotation: group.rotation(),
+    aabbBounds: {
+      x: clientRect.x,
+      y: clientRect.y,
+      width: clientRect.width,
+      height: clientRect.height
+    }
+  });
+}
+
+/**
+ * Toggle visibility of all AABBs in a layer (for debugging)
+ * @param layer - The Konva layer containing facility groups
+ * @param visible - Whether to show or hide AABBs
+ */
+export function toggleFacilityAABBs(layer: Konva.Layer, visible: boolean): void {
+  const aabbs = layer.find('.facility-aabb') as Konva.Rect[];
+  aabbs.forEach(aabb => {
+    aabb.visible(visible);
+  });
+  layer.batchDraw();
+  console.log(`[FACILITY AABB] Toggled visibility to ${visible} for ${aabbs.length} AABBs`);
+}
+
+/**
+ * Show AABB for a specific facility group (for debugging)
+ * @param group - The facility group
+ * @param visible - Whether to show or hide the AABB
+ */
+export function showFacilityAABB(group: Konva.Group, visible: boolean = true): void {
+  const aabb = group.findOne('.facility-aabb') as Konva.Rect;
+  if (aabb) {
+    aabb.visible(visible);
+    // Update AABB to ensure it's current
+    updateFacilityAABB(group);
+    group.getLayer()?.batchDraw();
+    console.log(`[FACILITY AABB] Set visibility to ${visible} for group ${group.id()}`);
+  } else {
+    console.warn(`[FACILITY AABB] AABB not found for group ${group.id()}`);
+  }
 }
 
 

@@ -139,7 +139,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       } else {
         // console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
-      
+
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
@@ -181,6 +181,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
    * @returns true if entity was found and removed
    */
   protected floorPlan: any | null = null;
+  public getFloorPlan(): any | null {
+    return this.floorPlan;
+  }
 
   public setFloorPlan(floorPlan: any): void {
     this.floorPlan = floorPlan;

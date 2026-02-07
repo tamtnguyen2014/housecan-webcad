@@ -105,12 +105,12 @@ export class GridHelper {
 
     // Cập nhật snap_value trong SnapHelper
     this.snapHelper.snap_value = this.snapValue;
-    console.log(
-      '[GridHelper] Snap value updated to:',
-      this.snapValue,
-      '- SnapHelper.snap_value:',
-      this.snapHelper.snap_value
-    );
+    // console.log(
+    //   '[GridHelper] Snap value updated to:',
+    //   this.snapValue,
+    //   '- SnapHelper.snap_value:',
+    //   this.snapHelper.snap_value
+    // );
   }
 
   /**

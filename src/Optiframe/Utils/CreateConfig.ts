@@ -6,6 +6,7 @@ import {
   VentilationEquipmentHandler,
   WallHandler,
   PillarHandler,
+  ObjectHandler,
 } from '../../Optiframe/Handler';
 import { convertToWallData } from './DrawingUtils';
 import { Category, FacilityItem, FittingItem, StairItem, EquipmentItem, ElectricalItem, WindowItem, VentilationItem, StructureItem } from '../../Services';
@@ -63,6 +64,9 @@ export function createFacilityConfig(facilityItem: FacilityItem): PlaceableConfi
           break;
         case Category.WINDOW:
           handler = FittingHandler.getInstance(); // Window uses FittingHandler logic
+          break;
+        case Category.OBJECT:
+          handler = ObjectHandler.getInstance();
           break;
         default:
           throw new Error(`Unsupported category: ${facilityItem.category}`);
