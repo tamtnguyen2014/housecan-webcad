@@ -1390,6 +1390,23 @@ export class MathUtils {
 
     return hull;
   }
-
+  public static getCenter(transform: THREE.Matrix4): Point2D {
+    return {
+      x: 100 *transform.elements[12],
+      y: 100 *transform.elements[14],
+    };
+  }
+  public static getCenterRevertY(transform: THREE.Matrix4): Point2D {
+    return {
+      x: 100 *transform.elements[12],
+      y: -100 *transform.elements[14],
+    };
+  }
+  public static getCenterRevert(transform: THREE.Matrix4): Point2D {
+    return {
+      x: -100 *transform.elements[12],
+      y: -100 *transform.elements[14],
+    };
+  }
 
 }

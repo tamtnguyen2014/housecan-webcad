@@ -678,6 +678,10 @@ export class FloorPlanViewer {
         const objectEntities = this.floorPlan.getEntitiesByCategory(
           Category.OBJECT
         );
+        console.log(
+          '[FloorPlanViewer.render] Object entities found:',
+          objectEntities.length
+        );
         objectEntities.forEach((entity) => {
           objectHandler.addEntity(entity as ObjectEntity);
         });
@@ -1337,7 +1341,8 @@ export class FloorPlanViewer {
         this.mainLayer,
         this.floorPlanGroup,
         this.eventBus,
-        this.scale
+        this.scale,
+        this.gridHelper || undefined
       );
     }
 
@@ -1426,6 +1431,15 @@ export class FloorPlanViewer {
         break;
       case Category.WINDOW:
         FittingHandler.getInstance().setRenderingContext(
+          this.eventBus,
+          this.scale,
+          facilityGroup,
+          mainLayer
+        );
+        break;
+      case Category.OBJECT:
+        console.log('[FACILITY] Setting up ObjectHandler context for OBJECT');
+        ObjectHandler.getInstance().setRenderingContext(
           this.eventBus,
           this.scale,
           facilityGroup,
@@ -1683,6 +1697,7 @@ export class FloorPlanViewer {
     this.currentStructureDrawMode = DrawMode.NONE;
     this.dragHelper?.disable();
     this.pointHelper?.disable();
+    this.placeableHelper?.disable();
 
     // Re-enable stage dragging and room dragging
     if (this.stage) {
@@ -2610,6 +2625,14 @@ export class FloorPlanViewer {
       });
     }
 
+    if (category === Category.OBJECT) {
+      console.log('[FACILITY] handleFacilityDrawn: OBJECT processed', {
+        entityId: entity.identifier,
+        entityData: entityData,
+        inFloorPlan: !!this.floorPlan.getEntityByIdentifier(entity.identifier),
+      });
+    }
+
     // Emit event for React component
     // this.eventBus.emit('facility-created', {
     //   category,
@@ -2781,7 +2804,11 @@ export class FloorPlanViewer {
 
   // Add by Long
   // Thêm method enableShapeDrawing
-  enableShapeDrawing(shapeType: ShapeType | null): void {
+  public disableShapeDrawing(): void {
+    this.enableShapeDrawing(null);
+  }
+
+  public enableShapeDrawing(shapeType: ShapeType | null): void {
     if (!this.stage || !this.mainLayer || !this.floorPlanGroup) {
       console.error('Cannot initialize shape drawing: stage/layers not ready');
       return;

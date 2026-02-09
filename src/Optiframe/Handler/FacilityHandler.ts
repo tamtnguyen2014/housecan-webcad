@@ -13,6 +13,7 @@ import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { GridHelper } from '../../FloorPlan/presentation/helpers/GridHelper';
 import { SnapHandler } from './SnapHandler';
+import { updateFacilityAABB } from '../Utils/DrawingUtils';
 /**
  * Base Handler class cho tất cả Facility handlers (Stair, Fitting, Equipment, ...)
  * Cung cấp các hàm chung cho facility entities
@@ -185,6 +186,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
     // [SNAP] Set dragBoundFunc để snap facility đến điểm grid gần nhất
     facilityGroup.draggable(true);
+
     facilityGroup.dragBoundFunc((pos) => {
       // Snap tắt → di chuyển tự do
       if (!this.snapHandler.canSnap()) {
@@ -203,11 +205,24 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         return pos;
       }
 
-      // [SNAP BY CENTER] Snap theo tâm group (giống Room)
-      // pos đã là center position của group, snap trực tiếp
-      const snappedCenter = snapHelper.applySnapWithStageTransform(pos, stage, false, facility.category);
-
-      return snappedCenter;
+      // // [STAIR EDGE SNAP] Khi drag stair
+      // if (facility.category === 'stair') {
+      //   const options = {
+      //     width: facility.width,
+      //     height: facility.height,
+      //     isEdgeSnap: false
+      //   };
+      //   return snapHelper.applySnapWithStageTransform(pos, stage, facility.category, options);
+      // } else {
+      //   // [SNAP BY CENTER] Snap theo tâm group (giống Room)
+      //   return snapHelper.applySnapWithStageTransform(pos, stage, facility.category);
+      // }
+      const options = {
+          width: facility.width,
+          height: facility.height,
+          isEdgeSnap: false
+        };
+      return snapHelper.applySnapWithStageTransform(pos, stage, facility.category, options);
     });
 
     // Attach click handler to group
@@ -417,14 +432,30 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     e: Konva.KonvaEventObject<DragEvent>,
     facility: FacilityEntity
   ): void {
-    // Lấy mouse point từ stage (đã được xử lý từ getStagePosition)
-    const mousePoint = this.getMousePointFromEvent(e);
-    if (mousePoint) {
-      this.detectEntityContainment(mousePoint, facility);
+    const facilityGroup = e.target as Konva.Group;
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler) {
+      return;
     }
 
-  }
+    const roomEntity = roomHandler.findRoomContainingPoint(facilityGroup.x(), facilityGroup.y());
+    ;
+    if (roomEntity) {
+      // [SNAP] Snap to wall if possible (without rotation)
+      this.applySnapToWallForGroup(
+        facilityGroup,
+        facility.parentIdentifier || null,
+        false
+      );
 
+      // Lấy mouse point từ stage (đã được xử lý từ getStagePosition)
+      const mousePoint = this.getMousePointFromEvent(e);
+      if (mousePoint) {
+        this.detectEntityContainment(mousePoint, facility);
+      }
+
+    }
+  }
   /**
    * Handle drag end
    * Các class con có thể override để thêm logic riêng
@@ -462,6 +493,14 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     }
 
     const roomEntity = roomHandler.findRoomContainingPoint(position.x, position.y);
+    // if (roomEntity) {
+    //   // [SNAP] Apply final snap to ensure precision
+    //   this.applySnapToWallForGroup(
+    //     facilityGroup,
+    //     facilityEntity.parentIdentifier || null,
+    //     false
+    //   );
+    // }
     const nextContainerId = roomEntity?.identifier ?? null;
     // Emit event để notify outside
     this.emitDataChangedEvent(facility.id, facility);
@@ -603,6 +642,354 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
   // ============================================================================
 
   /**
+   * Apply snap to wall for facility group.
+   * Based on FittingHandler logic but DOES NOT rotate the facility to match wall.
+   */
+  /**
+   * Apply snap to wall for facility group.
+   * Checks multiple points (center, edges, corners) to find the best snap.
+   */
+  public applySnapToWallForGroup(
+    group: Konva.Group,
+    roomId: string | null,
+    isPreview: boolean = false,
+    mousePosition?: { x: number; y: number }
+  ): void {
+    // 1. Normalize Center to View Coordinates (Pixels)
+    let groupX = group.x();
+    let groupY = group.y();
+
+    // If preview, use mousePosition but Convert to Pixels to be consistent
+    if (isPreview && mousePosition) {
+      groupX = mousePosition.x * 100;
+      groupY = -mousePosition.y * 100;
+    }
+
+    const rotation = group.rotation();
+    const scaleX = group.scaleX();
+    const scaleY = group.scaleY();
+
+    // 2. Get Width/Height (View Units)
+    let width = group.width();
+    let height = group.height();
+
+    // Try to get from Entity for better accuracy
+    const entityId = group.id() || group.attrs.identifier;
+    const entity = this.entities.getByIdentifier(entityId);
+    const rect = group.findOne('.facility-aabb');
+    // if (entity) {
+    //   width = entity.width;
+    //   height = entity.height;
+    // } else {
+    //   // Fallback: try children
+    //   const rect = group.findOne('.facility-aabb');
+    if (rect) {
+      width = rect.width();
+      height = rect.height();
+    }
+    // }
+
+    // 3. Define Probe Points (Local Offsets)
+    const halfW = (width * Math.abs(scaleX)) / 2;
+    const halfH = (height * Math.abs(scaleY)) / 2;
+
+    const points = [
+      // { x: 0, y: 0 },             // Center
+      // { x: -halfW, y: 0 },        // Left Mid
+      // { x: halfW, y: 0 },         // Right Mid
+      // { x: 0, y: -halfH },        // Top Mid
+      // { x: 0, y: halfH },         // Bottom Mid
+      { x: -halfW, y: -halfH },   // Top-Left
+      { x: halfW, y: -halfH },    // Top-Right
+      { x: halfW, y: halfH },     // Bottom-Right
+      { x: -halfW, y: halfH }     // Bottom-Left
+    ];
+
+    // 4. Find Best Snap
+    let bestSnapPoint: { x: number, y: number } | null = null;
+    let minDiff = Infinity;
+    let bestDelta = { x: 0, y: 0 };
+    let snapType = 'none'; // 'corner' or 'wall'
+
+    // Pre-calc rotation
+    const rad = (rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    let rotationObject = null;
+    for (const pt of points) {
+      // Transform offset to World
+      const offsetX = pt.x * cos - pt.y * sin;
+      const offsetY = pt.x * sin + pt.y * cos;
+      const probeX = groupX + offsetX;
+      const probeY = groupY + offsetY;
+
+
+      // Check Corner Snap FIRST (High Priority)
+      // Use a larger threshold for corners to make them "magnetic"
+      const cornerSnap = this.findNearestCornerSnapPoint(probeX, probeY, roomId);
+      if (cornerSnap) {
+        const dx = cornerSnap.x - probeX;
+        const dy = cornerSnap.y - probeY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // If we found a corner snap, and it's better than previous corner snaps, take it
+        // Or if we haven't found a corner snap yet.
+        // We prioritize corner snaps over wall snaps unless the wall snap is significantly closer (which shouldn't happen if we want corner priority)
+        if (dist < minDiff || snapType === 'wall') {
+          if (snapType !== 'corner' || dist < minDiff) {
+            minDiff = dist;
+            bestSnapPoint = cornerSnap;
+            bestDelta = { x: dx, y: dy };
+            snapType = 'corner';
+          }
+        }
+      }
+      let ptSnap = [];
+      // Check Wall Snap (Only if no corner snap found for this point, or to compete?)
+      if (snapType !== 'corner') {
+        let wallSnap = this.findNearestWallSnapPoint(probeX, probeY, roomId);
+        const roomHandler = RoomHandler.getInstance();
+        const room = roomHandler.getEntity(roomId ?? '');
+        if (wallSnap) {
+          const dx = wallSnap.x - probeX;
+          const dy = wallSnap.y - probeY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (rotationObject === null) {
+            // When right vertical edge (halfW, 0) snaps to wall
+            // The edge is vertical in local coords, so we need to rotate facility
+            // so this vertical edge becomes parallel to the wall
+            if (pt.x === halfW && pt.y === -halfH || pt.x === halfW && pt.y === halfH) {
+              // Wall rotation + 90 degrees (because edge is perpendicular to object's horizontal axis)
+              if (room?.isScanData) {
+                rotationObject = wallSnap.rotation - 90;
+              } else {
+                rotationObject = wallSnap.rotation + 90;
+              }
+            }
+            // When left vertical edge (-halfW, 0) snaps to wall
+            else if (pt.x === -halfW && pt.y === -halfH || pt.x === -halfW && pt.y === halfH) {
+              // Wall rotation - 90 degrees (opposite side)
+              if (room?.isScanData) {
+                rotationObject = wallSnap.rotation + 90;
+              } else {
+                rotationObject = wallSnap.rotation - 90;
+              }
+            }
+            // When top horizontal edge (0, -halfH) snaps to wall
+            else if (pt.x === 0 && pt.y === -halfH) {
+              // Top edge should be parallel to wall
+              rotationObject = wallSnap.rotation - 180;
+              console.log('[DEBUG SNAP] Applied rotation 1:', rotationObject);
+            }
+            // // When bottom horizontal edge (0, halfH) snaps to wall
+            else if (pt.x === 0 && pt.y === halfH) {
+              // Bottom edge should be parallel to wall (opposite of top)
+              rotationObject = wallSnap.rotation;
+              console.log('[DEBUG SNAP] Applied rotation 2:', rotationObject);
+            }
+          }
+          if (dist < minDiff) {
+            minDiff = dist;
+            bestSnapPoint = wallSnap;
+            bestDelta = { x: dx, y: dy };
+            snapType = 'wall';
+          }
+        }
+      }
+    }
+
+    console.log('[DEBUG SNAP] Best snap delta:', bestDelta, 'Type:', snapType, 'Rotation:', rotationObject);
+
+    // 5. Apply Best Snap
+    if (bestSnapPoint) {
+      // Apply rotation FIRST if snapping to wall
+      // if (rotationObject !== null && snapType === 'wall') {
+      //   // Set absolute rotation to align with wall
+      //   group.rotation(rotationObject);
+      // }
+
+      // Then apply position
+      group.position({
+        x: groupX + bestDelta.x,
+        y: groupY + bestDelta.y
+      });
+      group.getLayer()?.batchDraw();
+    } else if (isPreview && mousePosition) {
+      // If no snap, update to mouse pos
+      group.position({ x: groupX, y: groupY });
+      group.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
+   * Find nearest corner (vertex) snap point.
+   */
+  protected findNearestCornerSnapPoint(
+    pointX: number,
+    pointY: number,
+    roomId: string | null
+  ): { x: number; y: number } | null {
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler) return null;
+    const rooms = (roomHandler as any).entities?.items;
+    if (!rooms) return null;
+
+    let minDistance = this.snapThreshold * 0.7; // Slightly larger threshold for corners to prioritize them
+    let snapPoint = null;
+
+    for (const roomEntity of rooms) {
+      if (roomId && roomEntity.identifier !== roomId) continue;
+      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
+
+      const roomPolygon = roomEntity.polygon;
+      const transformData = roomEntity.transform;
+      const transformedPolygon = MathUtils.applyTransform(
+        roomPolygon,
+        transformData || []
+      );
+
+      // Get wall thickness
+      let wallThickness = 10; // Default fallback
+      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+        wallThickness = roomEntity.wallEntities[0].height || roomEntity.wallEntities[0].thickness || 10;
+      }
+      const halfThickness = (wallThickness / this.scale) / 2;
+
+      for (let i = 0; i < transformedPolygon.length; i++) {
+        const vertex = transformedPolygon[i];
+
+        // Get adjacent vertices to calculate wall directions
+        const prevVertex = transformedPolygon[(i - 1 + transformedPolygon.length) % transformedPolygon.length];
+        const nextVertex = transformedPolygon[(i + 1) % transformedPolygon.length];
+
+        // Calculate vectors for the two walls meeting at this corner
+        const wall1Dx = vertex.x - prevVertex.x;
+        const wall1Dy = vertex.y - prevVertex.y;
+        const wall1Length = Math.sqrt(wall1Dx * wall1Dx + wall1Dy * wall1Dy);
+
+        const wall2Dx = nextVertex.x - vertex.x;
+        const wall2Dy = nextVertex.y - vertex.y;
+        const wall2Length = Math.sqrt(wall2Dx * wall2Dx + wall2Dy * wall2Dy);
+
+        if (wall1Length > 0 && wall2Length > 0) {
+          // Normalize wall vectors
+          const wall1NormX = wall1Dx / wall1Length;
+          const wall1NormY = wall1Dy / wall1Length;
+          const wall2NormX = wall2Dx / wall2Length;
+          const wall2NormY = wall2Dy / wall2Length;
+
+          // Calculate perpendicular vectors (pointing outward from room)
+          let perp1X, perp1Y, perp2X, perp2Y;
+          perp1X = -wall1NormY;
+          perp1Y = wall1NormX;
+          perp2X = -wall2NormY;
+          perp2Y = wall2NormX;
+
+          // Average the two perpendicular vectors to get corner offset direction
+          const avgPerpX = (perp1X + perp2X) / 2;
+          const avgPerpY = (perp1Y + perp2Y) / 2;
+          const avgPerpLength = Math.sqrt(avgPerpX * avgPerpX + avgPerpY * avgPerpY);
+
+          if (avgPerpLength > 0) {
+            // Normalize average perpendicular
+            const normAvgPerpX = avgPerpX / avgPerpLength;
+            const normAvgPerpY = avgPerpY / avgPerpLength;
+
+            // Always snap to INNER corner (inside the room)
+            // Inner corner is offset in the NEGATIVE perpendicular direction
+            const innerCorner = {
+              x: vertex.x - normAvgPerpX * halfThickness,
+              y: vertex.y - normAvgPerpY * halfThickness
+            };
+
+            // Calculate distance to inner corner
+            const dx = innerCorner.x - pointX;
+            const dy = innerCorner.y - pointY;
+            const cornerDist = Math.sqrt(dx * dx + dy * dy);
+
+            if (cornerDist < minDistance) {
+              minDistance = cornerDist;
+              snapPoint = innerCorner;
+            }
+          }
+        }
+      }
+    }
+    return snapPoint;
+  }
+
+  // protected isBoundingBoxCompleteInsideRoom(facilityEntity: FacilityEntity, room: RoomEntity): boolean {
+
+  // }
+
+  /**
+   * Check if a snap point is inside a facility's bounding box
+   * @param snapPoint - The point to check (in world coordinates/pixels)
+   * @param facilityGroup - The facility group to check against
+   * @returns true if the point is inside the facility, false otherwise
+   */
+  protected isInsideFacility(
+    snapPoint: { x: number; y: number },
+    facilityGroup: Konva.Group
+  ): boolean {
+    // Get facility position and rotation
+    const groupX = facilityGroup.x();
+    const groupY = facilityGroup.y();
+    const rotation = facilityGroup.rotation();
+    const scaleX = facilityGroup.scaleX();
+    const scaleY = facilityGroup.scaleY();
+
+    // Get facility dimensions
+    let width = facilityGroup.width();
+    let height = facilityGroup.height();
+
+    // Try to get from entity for better accuracy
+    const entityId = facilityGroup.id() || facilityGroup.attrs.identifier;
+    const entity = this.entities.getByIdentifier(entityId);
+    if (entity) {
+      width = entity.width;
+      height = entity.height;
+    } else {
+      // Fallback: try children
+      const rect = facilityGroup.findOne('.facility-image') || facilityGroup.findOne('Rect') || facilityGroup.findOne('Image');
+      if (rect) {
+        width = rect.width();
+        height = rect.height();
+      }
+    }
+
+    // Calculate half dimensions (accounting for scale)
+    const halfW = (width * Math.abs(scaleX)) / 2;
+    const halfH = (height * Math.abs(scaleY)) / 2;
+
+    // Transform snap point from world coordinates to facility's local coordinates
+    // 1. Translate to facility's origin
+    const translatedX = snapPoint.x - groupX;
+    const translatedY = snapPoint.y - groupY;
+
+    // 2. Rotate by negative facility rotation to align with local axes
+    const rad = (-rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const localX = translatedX * cos - translatedY * sin;
+    const localY = translatedX * sin + translatedY * cos;
+
+    // 3. Check if local coordinates are within bounds
+    const isInside = Math.abs(localX) <= halfW && Math.abs(localY) <= halfH;
+
+    console.log('[DEBUG isInsideFacility]', {
+      snapPoint,
+      facilityCenter: { x: groupX, y: groupY },
+      rotation,
+      dimensions: { width, height, halfW, halfH },
+      localPoint: { x: localX, y: localY },
+      isInside
+    });
+
+    return isInside;
+  }
+
+  /**
    * Find target node for transformer
    * Các class con có thể override để tìm node khác nhau
    */
@@ -682,9 +1069,26 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           return newAbsPos;
         }
 
-        // Pass category to SnapHelper (window/fitting use 1/8, stair uses current value)
-        const snapped = snapHelper.findNearestSnapPoint(newAbsPos, 90, false, facility.category);
-        console.log('[FACILITY SNAP] Anchor snapped:', { category: facility.category, original: newAbsPos, snapped });
+        // Get gridSize from GridHelper
+        const gridSize = this.gridHelper?.getGridVisualSize() || 90;
+
+        // [STAIR EDGE SNAP] Khi resize stair, snap theo biên (góc) thay vì tâm
+        if (facility.category === 'stair') {
+          // newAbsPos là vị trí góc của stair đang được resize
+          // Snap trực tiếp vị trí góc này vào grid
+          const snapped = snapHelper.findNearestSnapPoint(
+            newAbsPos,
+            gridSize,
+            facility.category,
+            { isEdgeSnap: true } // Đánh dấu đây là edge snap
+          );
+          console.log('[SNAP] Stair edge snapped:', { original: newAbsPos, snapped });
+          return snapped || newAbsPos;
+        }
+
+        // Pass category to SnapHelper (window/fitting use 1/8, other categories use current value)
+        const snapped = snapHelper.findNearestSnapPoint(newAbsPos, gridSize, facility.category);
+        console.log('[SNAP] Anchor snapped:', { category: facility.category, original: newAbsPos, snapped });
         return snapped || newAbsPos;
       },
     });
@@ -707,7 +1111,15 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       };
     });
 
+    // Update AABB during transformation (rotation/resize)
+    this.transformer.on('transform', () => {
+      updateFacilityAABB(facilityGroup);
+    });
+
     this.transformer.on('transformend', () => {
+      // Update AABB one final time after transformation ends
+      updateFacilityAABB(facilityGroup);
+
       this.handleTransformEnd(targetNode, facilityGroup, facility);
     });
 
@@ -1031,7 +1443,13 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         roomPolygon,
         transformData || []
       );
-      // End fix
+
+      // Get wall thickness from room's wall entities
+      let wallThickness = 10; // Default fallback
+      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+        // Use thickness from first wall (assuming all walls have same thickness)
+        wallThickness = roomEntity.wallEntities[0].height || roomEntity.wallEntities[0].thickness || 10;
+      }
 
       for (let i = 0; i < transformedPolygon.length; i++) {
         const startPoint = transformedPolygon[i];
@@ -1055,11 +1473,52 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
             dy = -endPoint.y + startPoint.y;
           }
           const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
-          snapPoint = {
-            x: result.point.x,
-            y: result.point.y,
-            rotation: wallAngle,
-          };
+
+          // Calculate perpendicular offset to move snap point to wall edge
+          // Wall vector: (dx, dy)
+          // Perpendicular vector (outward from room): (-dy, dx) normalized
+          const wallLength = Math.sqrt(dx * dx + dy * dy);
+          if (wallLength > 0) {
+            // Normalize perpendicular vector
+            let perpX, perpY;
+            if (roomEntity.isScanData) {
+              perpX = dy / wallLength;
+              perpY = -dx / wallLength;
+            } else {
+              perpX = -dy / wallLength;
+              perpY = dx / wallLength;
+            }
+
+            // wallThickness is in pixels (e.g., 10), need to convert to world units
+            const halfThickness = (wallThickness / this.scale) / 2;
+
+            // Always snap to INNER edge (inside the room)
+            // Inner edge is offset in the NEGATIVE perpendicular direction
+            const innerEdge = {
+              x: result.point.x - perpX * halfThickness,
+              y: result.point.y - perpY * halfThickness
+            };
+
+            console.log('[DEBUG WALL OFFSET]', {
+              wallThickness,
+              halfThickness,
+              innerEdge,
+              centerLine: result.point
+            });
+
+            snapPoint = {
+              x: innerEdge.x,
+              y: innerEdge.y,
+              rotation: wallAngle,
+            };
+          } else {
+            // Fallback if wall length is zero
+            snapPoint = {
+              x: result.point.x,
+              y: result.point.y,
+              rotation: wallAngle,
+            };
+          }
         }
       }
     }

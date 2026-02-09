@@ -79,6 +79,7 @@ const IMAGE_URL_MAP: Record<string, Record<number, string>> = {
     10147: '/Icon/ALL_ICON/10147.svg',
     10206: '/Icon/ALL_ICON/10206.svg',
   },
+  [Category.OBJECT]: {},
   [Category.EQUIPMENT]: {
     10082: '/Icon/ALL_ICON/10082.svg',
     10083: '/Icon/ALL_ICON/10083.svg',
@@ -246,6 +247,7 @@ const CLOUD_URL_MAP: Record<string, Record<number, string>> = {
     10146: 'https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg',
     10147: 'https://hs-pub.s3.ap-northeast-1.amazonaws.com/icons/default.svg',
   },
+  [Category.OBJECT]: {},
 };
 
 /**

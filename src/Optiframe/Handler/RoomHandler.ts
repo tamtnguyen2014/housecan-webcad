@@ -19,6 +19,7 @@ import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCom
 import { Invoker } from '../../Manager/Command/Invoker';
 import { BaseEntity } from '../Entity';
 import { WallHandler } from './WallHandler';
+import { MergeRoomsCommand } from '../../Manager/Command/MergeRoomsCommand';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -577,49 +578,43 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // [SNAP] Set dragBoundFunc để snap room đến điểm grid gần nhất
     containerGroup.draggable(true);
+
+    let transformerOffsetWorld: { x: number; y: number } | null = null;
+
     containerGroup.dragBoundFunc((pos) => {
-      // Snap tắt → di chuyển tự do
-      if (!this.snapHandler.canSnap()) {
-        return pos;
-      }
+      if (!this.snapHandler.canSnap()) return pos;
 
-      // Get stage to handle zoom scale and offset
       const stage = containerGroup.getStage();
-      if (!stage) {
-        return pos;
-      }
+      const mainLayer = containerGroup.getLayer();
+      if (!stage || !mainLayer) return pos;
 
-      // Get stage transform info
-      const stageScale = stage.scaleX(); // Assume uniform scale
+      const stageScale = stage.scaleX();
       const stagePos = stage.position();
 
-      // Convert from stage-relative position to absolute world position
-      // Formula: worldPos = (stagePos - stageOffset) / scale
-      const worldPos = {
-        x: (pos.x - stagePos.x) / stageScale,
-        y: (pos.y - stagePos.y) / stageScale
+      // 1. Calculate world offset once per drag session (Transformer is absolute, Group is layer-relative)
+      if (transformerOffsetWorld === null) {
+        const transformer = mainLayer.findOne('Transformer') as Konva.Transformer | undefined;
+        transformerOffsetWorld = transformer
+          ? {
+            x: (transformer.x() - stagePos.x) / stageScale - containerGroup.x(),
+            y: (transformer.y() - stagePos.y) / stageScale - containerGroup.y()
+          }
+          : { x: 0, y: 0 };
+      }
+
+      // 2. Map current group stage pos to transformer world pos
+      const worldT = {
+        x: (pos.x - stagePos.x) / stageScale + transformerOffsetWorld.x,
+        y: (pos.y - stagePos.y) / stageScale + transformerOffsetWorld.y
       };
 
-      // Apply snap on world coordinates
-      const snappedWorldPos = this.snapHandler.applySnap(worldPos);
+      // 3. Snap and back-calculate group stage position
+      const snappedTWorld = this.snapHandler.applySnap(worldT);
 
-      // Convert back to stage-relative position
-      // Formula: stagePos = worldPos * scale + stageOffset
-      const snappedStagePos = {
-        x: snappedWorldPos.x * stageScale + stagePos.x,
-        y: snappedWorldPos.y * stageScale + stagePos.y
+      return {
+        x: (snappedTWorld.x - transformerOffsetWorld.x - WALL_THICKNESS * 0.88 / 2) * stageScale + stagePos.x,
+        y: (snappedTWorld.y - transformerOffsetWorld.y - WALL_THICKNESS * 0.88 / 2) * stageScale + stagePos.y
       };
-
-      // console.log('[SNAP] [RoomHandler.dragBoundFunc] Room position snapped:', { 
-      //   original: pos, 
-      //   stagePos,
-      //   worldPos,
-      //   snappedWorldPos,
-      //   snappedStagePos,
-      //   stageScale 
-      // });
-
-      return snappedStagePos;
     });
 
     containerGroup.off('click');
@@ -634,6 +629,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     containerGroup.off('dragstart');
     containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
+      transformerOffsetWorld = null;
       this.handleRoomDragStart(e, room);
     });
 
@@ -2389,20 +2385,24 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
   }
 
-  public createMergedRoom(): RoomEntity | null {
+  /**
+   * Tính toán và chuẩn bị dữ liệu cho việc merge phòng (không thực thi thay đổi UI)
+   * @returns { sourceRooms, mergedRoom } hoặc null nếu không hợp lệ
+   */
+  public prepareMergedRoomData(): { sourceRooms: RoomEntity[], mergedRoom: RoomEntity } | null {
     if (!this.cachedPolygonCorners || this.cachedPolygonCorners.length < 3) {
-      console.warn('[RoomCluster] Cannot create merged room: cachedPolygonCorners is invalid');
+      console.warn('[RoomCluster] Cannot prepare merge: cachedPolygonCorners is invalid');
       return null;
     }
 
     if (this.selectedRooms.size === 0 || !this.firstSelectedRoomId) {
-      console.warn('[RoomCluster] Cannot create merged room: no rooms selected');
+      console.warn('[RoomCluster] Cannot prepare merge: no rooms selected');
       return null;
     }
 
     // Kiểm tra số lượng phòng: chỉ cho phép merge đúng 2 phòng
     if (this.selectedRooms.size < 2) {
-      console.warn('[RoomCluster] Cannot create merged room: need at least 2 rooms');
+      console.warn('[RoomCluster] Cannot prepare merge: need at least 2 rooms');
       this.eventBus?.emit('room-merge-failed', {
         reason: 'not_enough_rooms',
         message: 'Cần chọn ít nhất 2 phòng để merge',
@@ -2412,7 +2412,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     if (this.selectedRooms.size > 2) {
-      console.warn('[RoomCluster] Cannot create merged room: only 2 rooms allowed for merge');
+      console.warn('[RoomCluster] Cannot prepare merge: only 2 rooms allowed for merge');
       this.eventBus?.emit('room-merge-failed', {
         reason: 'too_many_rooms',
         message: 'Chỉ được chọn 2 phòng để merge',
@@ -2422,16 +2422,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     }
 
     const firstRoom = this.selectedRooms.get(this.firstSelectedRoomId);
-    if (!firstRoom) {
-      console.warn('[RoomCluster] Cannot create merged room: first selected room not found');
-      return null;
-    }
+    if (!firstRoom) return null;
 
     // Kiểm tra các phòng có liên kết với nhau không (adjacent)
     const roomArray = Array.from(this.selectedRooms.values());
     const roomPolygons: Point2D[][] = [];
 
-    // Lấy polygon của tất cả các phòng đã chọn
     for (const room of roomArray) {
       const polygon = room.getPolygonPoints();
       if (polygon && polygon.length >= 3) {
@@ -2439,34 +2435,25 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
     }
 
-    // Kiểm tra từng cặp phòng xem có adjacent không
-    // Nếu có ít nhất 1 cặp không adjacent thì không thể merge
     let allAdjacent = true;
     if (roomPolygons.length >= 2) {
-      // Tạo graph để kiểm tra: tất cả phòng phải liên kết với nhau (connected graph)
-      // Nếu có phòng nào không liên kết với bất kỳ phòng nào khác thì không thể merge
       const adjacencyMatrix: boolean[][] = [];
-
       for (let i = 0; i < roomPolygons.length; i++) {
         adjacencyMatrix[i] = [];
         for (let j = 0; j < roomPolygons.length; j++) {
-          if (i === j) {
-            adjacencyMatrix[i][j] = true; // Phòng tự liên kết với chính nó
-          } else {
-            const isAdjacent = MathUtils.arePolygonsAdjacent(
+          if (i === j) adjacencyMatrix[i][j] = true;
+          else {
+            adjacencyMatrix[i][j] = MathUtils.arePolygonsAdjacent(
               roomPolygons[i],
               roomPolygons[j],
               this.ADJACENCY_THRESHOLD
             );
-            adjacencyMatrix[i][j] = isAdjacent;
           }
         }
       }
 
-      // Kiểm tra xem tất cả phòng có tạo thành một connected graph không
-      // Sử dụng BFS để kiểm tra connectivity
       const visited: boolean[] = new Array(roomPolygons.length).fill(false);
-      const queue: number[] = [0]; // Bắt đầu từ phòng đầu tiên
+      const queue: number[] = [0];
       visited[0] = true;
 
       while (queue.length > 0) {
@@ -2478,13 +2465,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           }
         }
       }
-
-      // Nếu có phòng nào không được visit thì không phải connected graph
       allAdjacent = visited.every(v => v === true);
     }
 
     if (!allAdjacent) {
-      console.warn('[RoomCluster] Cannot merge: rooms are not adjacent/connected');
       this.eventBus?.emit('room-merge-failed', {
         reason: 'rooms_not_adjacent',
         message: 'Các phòng không thể được nối lại. Vui lòng kiểm tra phòng bạn đã chọn.',
@@ -2493,74 +2477,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return null;
     }
 
-    const REDUCED_OPACITY = 0.3;
-    this.selectedRooms.forEach((room, roomId) => {
-      const roomGroup = this.selectedRoomGroups.get(roomId);
-
-      if (room.isScanData) {
-        if (roomGroup) {
-          roomGroup.opacity(REDUCED_OPACITY);
-          roomGroup.listening(false);
-        }
-      } else {
-        if (roomGroup && roomGroup.getParent()) {
-          try {
-            roomGroup.remove();
-            roomGroup.destroy();
-          } catch (error) {
-            console.error('[RoomCluster] Error destroying Konva group:', error);
-          }
-        }
-
-        if (this.konvaGroup) {
-          const allChildren = this.konvaGroup.getChildren();
-          for (let i = allChildren.length - 1; i >= 0; i--) {
-            const child = allChildren[i];
-            if (child instanceof Konva.Group) {
-              const childId = child.id();
-              const childName = child.name();
-
-              if (childId === roomId ||
-                childName === `${roomId}_room_group` ||
-                (childName && childName.includes(roomId))) {
-                try {
-                  child.remove();
-                  child.destroy();
-                } catch (error) {
-                  console.error('[RoomCluster] Error destroying Konva group:', error);
-                }
-              }
-            }
-          }
-        }
-
-        this.entities.remove(room);
-
-        if (this.floorPlan) {
-          this.floorPlan.deleteEntity(room);
-        }
-
-        room.group = null;
-      }
-    });
-
     // Tạo mergedRoom mới từ firstRoom (copy constructor)
     const mergedRoom = new RoomEntity(firstRoom);
-
-    // Đảm bảo merged room luôn tạo walls từ polygon (không phải scan data)
     mergedRoom.isScanData = false;
+    mergedRoom.setPolygon([...this.cachedPolygonCorners], false, mergedRoom.transform, mergedRoom.transform);
 
-    mergedRoom.setPolygon(this.cachedPolygonCorners, false, mergedRoom.transform, mergedRoom.transform);
-
-    // Luôn lưu thông tin các phòng đã merge vào attributes (cho cả JSON và non-JSON rooms)
-    if (!mergedRoom.attributes) {
-      mergedRoom.attributes = {};
-    }
-
-    // Lấy dữ liệu từ phòng được chọn đầu tiên (firstRoom) để áp dụng vào mergedRoom
-    // Đảm bảo mergedRoom có đầy đủ thông tin từ room_menu.json của phòng đầu tiên
+    // Metadata & Attributes setup
+    if (!mergedRoom.attributes) mergedRoom.attributes = {};
     if (firstRoom.attributes) {
-      // Copy các thuộc tính từ room_menu.json từ phòng đầu tiên
       mergedRoom.attributes.id = firstRoom.attributes.id || firstRoom.id;
       mergedRoom.attributes.key = firstRoom.attributes.key;
       mergedRoom.attributes.name_en = firstRoom.attributes.name_en || firstRoom.name;
@@ -2568,105 +2492,54 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       mergedRoom.attributes.background_color = firstRoom.attributes.background_color || firstRoom.backgroundColor;
       mergedRoom.attributes.wall_color = firstRoom.attributes.wall_color || firstRoom.wallColor;
       mergedRoom.attributes.file_url = firstRoom.attributes.file_url || firstRoom.imagePath;
-
-      // Copy các thuộc tính khác nếu có
-      if (firstRoom.attributes.category) {
-        mergedRoom.attributes.category = firstRoom.attributes.category;
-      }
+      if (firstRoom.attributes.category) mergedRoom.attributes.category = firstRoom.attributes.category;
     }
 
-    // Đảm bảo các properties của RoomEntity cũng được cập nhật từ firstRoom
-    // Ưu tiên lấy từ attributes (room_menu.json), nếu không có thì lấy từ property
     mergedRoom.id = firstRoom.id;
     mergedRoom.name = firstRoom.attributes?.name_ja || firstRoom.attributes?.name_en || firstRoom.name;
 
-    // Lấy màu background từ firstRoom - ưu tiên từ attributes (room_menu.json)
-    // Nếu firstRoom đang có màu selection (cyan #b3e5fc), cần lấy màu gốc từ attributes hoặc từ original colors
     let firstRoomBgColor = firstRoom.attributes?.background_color || firstRoom.backgroundColor;
-
-    // Nếu màu hiện tại là màu selection, không dùng nó
     if (firstRoomBgColor === '#b3e5fc') {
-      // Lấy màu từ attributes nếu có, nếu không thì dùng màu mặc định
       firstRoomBgColor = firstRoom.attributes?.background_color || '#E8E8E8';
     }
+    mergedRoom.backgroundColor = firstRoomBgColor || '#E8E8E8';
+    mergedRoom.attributes.background_color = mergedRoom.backgroundColor;
 
-    mergedRoom.backgroundColor = firstRoomBgColor || '#E8E8E8'; // Fallback màu mặc định
-    mergedRoom.attributes.background_color = mergedRoom.backgroundColor; // Đảm bảo sync với attributes
-
-    console.log('[RoomHandler] Setting merged room background color:', {
-      fromFirstRoomAttributes: firstRoom.attributes?.background_color,
-      fromFirstRoomProperty: firstRoom.backgroundColor,
-      finalColor: mergedRoom.backgroundColor,
-    });
-
-    // Lấy màu wall từ firstRoom
     const firstRoomWallColor = firstRoom.attributes?.wall_color || firstRoom.wallColor;
-    mergedRoom.wallColor = firstRoomWallColor || '#B4B4B4'; // Fallback màu mặc định
-    mergedRoom.attributes.wall_color = mergedRoom.wallColor; // Đảm bảo sync với attributes
-
+    mergedRoom.wallColor = firstRoomWallColor || '#B4B4B4';
+    mergedRoom.attributes.wall_color = mergedRoom.wallColor;
     mergedRoom.imagePath = firstRoom.attributes?.file_url || firstRoom.imagePath;
 
-    // Lưu danh sách các phòng đã merge (chỉ lưu 1 trường để tránh trùng lặp)
     const mergedRoomIds = Array.from(this.selectedRooms.keys());
     mergedRoom.attributes.mergedFromRooms = mergedRoomIds;
 
-    // Log thông tin merge
-    console.log('[RoomHandler] Merging selected rooms:', mergedRoomIds);
-    console.log('[RoomHandler] First room data (from room_menu.json):', {
-      id: firstRoom.attributes?.id || firstRoom.id,
-      key: firstRoom.attributes?.key,
-      name_en: firstRoom.attributes?.name_en,
-      name_ja: firstRoom.attributes?.name_ja,
-      background_color: firstRoom.attributes?.background_color || firstRoom.backgroundColor,
-      wall_color: firstRoom.attributes?.wall_color || firstRoom.wallColor,
-      file_url: firstRoom.attributes?.file_url || firstRoom.imagePath,
-    });
-    console.log('[RoomHandler] Merged room attributes:', {
-      id: mergedRoom.attributes.id,
-      key: mergedRoom.attributes.key,
-      name_en: mergedRoom.attributes.name_en,
-      name_ja: mergedRoom.attributes.name_ja,
-      background_color: mergedRoom.attributes.background_color,
-      wall_color: mergedRoom.attributes.wall_color,
-      file_url: mergedRoom.attributes.file_url,
-      mergedFromRooms: mergedRoom.attributes.mergedFromRooms,
-    });
+    return { sourceRooms: roomArray, mergedRoom };
+  }
 
-    this.entities.add(mergedRoom);
+  /**
+   * Thực hiện merge phòng sử dụng Command Pattern
+   */
+  public createMergedRoom(): RoomEntity | null {
+    const mergeData = this.prepareMergedRoomData();
+    if (!mergeData) return null;
 
-    if (this.floorPlan) {
-      this.floorPlan.entities.add(mergedRoom);
-    }
+    const { sourceRooms, mergedRoom } = mergeData;
 
-    this.render(mergedRoom);
-
-    // Cập nhật các dữ liệu tính toán sau khi merge room
-    mergedRoom.updateCalculatedData();
-
-    const mergedRoomGroup = mergedRoom.group;
-    if (mergedRoomGroup && this.konvaGroup) {
-      mergedRoomGroup.moveToTop();
-      mergedRoomGroup.draggable(true);
-      mergedRoomGroup.off('transformstart.clusterMode');
-      mergedRoomGroup.off('transform.clusterMode');
-      mergedRoomGroup.off('transformend.clusterMode');
-      (mergedRoomGroup as any)._preventTransform = false;
-    }
-
-    this.konvaLayer?.batchDraw();
+    // Khởi tạo và thực thi command
+    const invoker = Invoker.getInstance();
+    const command = new MergeRoomsCommand(this, sourceRooms, mergedRoom);
+    invoker.setCommand(command);
+    invoker.executeCommand();
 
     // ============================================================================
-    // Case2: Output item cho merge JSON rooms
+    // Emit các sự kiện Metadata (Case2, room-merged)
     // ============================================================================
-    const allJsonRooms = Array.from(this.selectedRooms.values())
-      .filter(room => room.isScanData);
+    const allJsonRooms = sourceRooms.filter(room => room.isScanData);
 
-    if (allJsonRooms.length === this.selectedRooms.size && allJsonRooms.length > 0) {
+    if (allJsonRooms.length === sourceRooms.length && allJsonRooms.length > 0) {
       // Case2: Merge JSON rooms -> Output item
-      mergedRoom.isScanData = false;
       mergedRoom.attributes.mergeCase = 'case2';
 
-      // Convert sang NewFormatItem
       const mergedRoomItem = convertEntityToJson(mergedRoom);
       const oldRoomItems = allJsonRooms
         .map(room => convertEntityToJson(room))
@@ -2679,62 +2552,42 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           oldRooms: oldRoomItems,
           relationship: {
             type: 'merged' as const,
-            sourceIds: Array.from(this.selectedRooms.keys()),
+            sourceIds: sourceRooms.map(r => r.identifier),
             mergedId: mergedRoom.identifier,
           },
         };
 
-        // Emit event
         this.eventBus?.emit('room-merged-output', {
           case: 'case2',
           mergedRoomId: mergedRoom.identifier,
-          sourceRoomIds: Array.from(this.selectedRooms.keys()),
+          sourceRoomIds: sourceRooms.map(r => r.identifier),
           outputItem,
           timestamp: Date.now(),
         });
 
-        // Emit event với format nhất quán cho merge cases (gộp tất cả cases vào 1 event)
-        if (mergedRoomItem && oldRoomItems.length > 0) {
-          this.eventBus?.emit('room-merged', {
-            case: 'case2', // Merge JSON rooms
-            roomData: mergedRoomItem, // Phòng mới được merge
-            oldRoomData: oldRoomItems, // Array chứa các phòng cũ được merge
-          });
-        }
-
-        console.log('[RoomHandler] Case2 - Merged JSON rooms with output:', {
-          mergedRoomId: mergedRoom.identifier,
-          sourceRoomIds: Array.from(this.selectedRooms.keys()),
-          outputItem,
+        this.eventBus?.emit('room-merged', {
+          case: 'case2',
+          roomData: mergedRoomItem,
+          oldRoomData: oldRoomItems,
         });
       }
     } else {
-      // Merge non-JSON rooms (isScanData: false) - vẫn cần emit event để lưu oldRoomData
-      const allSelectedRooms = Array.from(this.selectedRooms.values());
-      mergedRoom.attributes.mergeCase = 'case2'; // Hoặc có thể là case khác tùy logic
-
-      // Convert sang NewFormatItem để lưu oldRoomData
+      // Merge non-JSON rooms
       const mergedRoomItem = convertEntityToJson(mergedRoom);
-      const oldRoomItems = allSelectedRooms
+      const oldRoomItems = sourceRooms
         .map(room => convertEntityToJson(room))
         .filter((item): item is NewFormatItem => item !== undefined);
 
-      // Emit event với format nhất quán cho merge cases
       if (mergedRoomItem && oldRoomItems.length > 0) {
         this.eventBus?.emit('room-merged', {
-          case: 'case2', // Merge non-JSON rooms (hoặc case khác)
-          roomData: mergedRoomItem, // Phòng mới được merge
-          oldRoomData: oldRoomItems, // Array chứa các phòng cũ được merge
-        });
-
-        console.log('[RoomHandler] Merged non-JSON rooms:', {
-          mergedRoomId: mergedRoom.identifier,
-          sourceRoomIds: Array.from(this.selectedRooms.keys()),
-          oldRoomCount: oldRoomItems.length,
+          case: 'case2',
+          roomData: mergedRoomItem,
+          oldRoomData: oldRoomItems,
         });
       }
     }
 
+    // Dọn dẹp trạng thái Selection sau khi merge thành công
     this.selectedRooms.clear();
     this.selectedRoomGroups.clear();
     this.firstSelectedRoomId = null;
@@ -3519,10 +3372,10 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       perimeter: number;
     }> = [];
 
-    console.log(`[getAllMergedRoomsInfo] Tìm thấy ${clusters.length} cụm phòng liền kề`);
+    // console.log(`[getAllMergedRoomsInfo] Tìm thấy ${clusters.length} cụm phòng liền kề`);
 
     clusters.forEach((roomIds, clusterIndex) => {
-      console.log(`[getAllMergedRoomsInfo] Xử lý cụm ${clusterIndex + 1}:`, roomIds);
+      // console.log(`[getAllMergedRoomsInfo] Xử lý cụm ${clusterIndex + 1}:`, roomIds);
 
       // Lấy polygon từ tất cả rooms trong cluster
       const allPolygons: Point2D[][] = [];
@@ -3532,7 +3385,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         if (room && room.polygon && room.polygon.length > 0) {
           const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
           allPolygons.push(worldPolygon);
-          console.log(`[getAllMergedRoomsInfo] Lấy được polygon từ room ${roomId}, polygon points: ${worldPolygon.length}`);
+          // console.log(`[getAllMergedRoomsInfo] Lấy được polygon từ room ${roomId}, polygon points: ${worldPolygon.length}`);
         } else {
           console.warn(`[getAllMergedRoomsInfo] Không lấy được polygon từ room ${roomId}`);
         }
@@ -3543,18 +3396,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         return;
       }
 
-      console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} có ${allPolygons.length} polygons, bắt đầu merge...`);
+      // console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} có ${allPolygons.length} polygons, bắt đầu merge...`);
 
       // Merge các polygons
       let mergedPolygon: Point2D[];
       if (allPolygons.length === 1) {
         mergedPolygon = allPolygons[0];
-        console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} chỉ có 1 polygon, không cần merge`);
+        // console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1} chỉ có 1 polygon, không cần merge`);
       } else {
         // Merge tuần tự từng polygon
         mergedPolygon = allPolygons[0];
         for (let i = 1; i < allPolygons.length; i++) {
-          console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1}: Merge polygon ${i} vào merged polygon...`);
+          // console.log(`[getAllMergedRoomsInfo] Cụm ${clusterIndex + 1}: Merge polygon ${i} vào merged polygon...`);
           mergedPolygon = MathUtils.mergePolygons(
             mergedPolygon,
             allPolygons[i],

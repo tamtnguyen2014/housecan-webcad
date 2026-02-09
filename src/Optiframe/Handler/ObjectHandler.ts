@@ -64,9 +64,9 @@ export class ObjectHandler extends FacilityHandler {
     return objectEntity;
   }
 
-  createFromPosition(position: Point2D, item: FacilityItem): ObjectEntity {
+  createFromPosition(position: Point2D, item: ObjectItem): ObjectEntity {
     const objectEntity = new ObjectEntity();
-    objectEntity.setEntityByItem(item as FacilityItem);
+    objectEntity.setEntityByItem(item);
     objectEntity.setPosition(position);
     this.addEntity(objectEntity);
     return objectEntity;
@@ -74,7 +74,7 @@ export class ObjectHandler extends FacilityHandler {
 
   createFromItem(item: BaseItem): ObjectEntity {
     const objectEntity = new ObjectEntity();
-    objectEntity.setEntityByItem(item as FacilityItem);
+    objectEntity.setEntityByItem(item as ObjectItem);
     return objectEntity;
   }
 
@@ -98,14 +98,14 @@ export class ObjectHandler extends FacilityHandler {
       stage.on(eventName, (e: Konva.KonvaEventObject<MouseEvent>) => {
         const target = e.target;
         const targetType = target.getType();
-        
+
         // Check xem có phải entity group không
         let isEntityGroup = false;
         if (target instanceof Konva.Group && target.id()) {
           const targetId = target.id();
           isEntityGroup = this.entities.items.some(entity => entity.identifier === targetId);
         }
-        
+
         // Nếu click vào Stage/Layer (vùng trống) và không phải entity group
         if ((targetType === 'Stage' || targetType === 'Layer') && !isEntityGroup) {
           if (this.selectedIds.size > 0) {
@@ -133,7 +133,7 @@ export class ObjectHandler extends FacilityHandler {
     facility: FacilityEntity
   ): void {
     const objectEntity = facility as ObjectEntity;
-    
+
     // Remove existing handlers to avoid duplicates
     facilityGroup.off('click');
     facilityGroup.off('dragstart');
@@ -183,7 +183,7 @@ export class ObjectHandler extends FacilityHandler {
       targetNodeType: targetNode.className,
       targetNodeName: targetNode.name(),
     });
-    
+
     // Gọi parent để tạo transformer với config mặc định
     super.createTransformer(targetNode, facilityGroup, facility);
   }
@@ -214,7 +214,7 @@ export class ObjectHandler extends FacilityHandler {
 
     const objectData = convertEntityToJson(objectEntity);
     const roomEntity = this.getParentEntity(objectEntity);
-    
+
     this.eventBus?.emit('object-context-menu', {
       objectId: objectEntity.identifier || objectEntity.id,
       objectData: objectData,
@@ -249,7 +249,7 @@ export class ObjectHandler extends FacilityHandler {
     const objectEntity = facility as ObjectEntity;
     const objectData = convertEntityToJson(objectEntity);
     const roomEntity = this.getParentEntity(objectEntity);
-    
+
     this.eventBus?.emit('object-moved', {
       id: facilityId,
       x,
@@ -268,7 +268,7 @@ export class ObjectHandler extends FacilityHandler {
     const objectEntity = facility as ObjectEntity;
     const objectData = convertEntityToJson(objectEntity);
     const roomEntity = this.getParentEntity(objectEntity);
-    
+
     this.eventBus?.emit('object-resized', {
       id: facilityId,
       object: objectData,

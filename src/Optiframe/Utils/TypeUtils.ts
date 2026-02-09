@@ -110,7 +110,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             // Step 2: Revert rotation
             // 1. REVERT TRANSFORM for Rooms
             let transformArray: number[];
-            if (object.isScanData) {
+            if (object.isScanData && RoomEntity.needRotation) {
                 // Logic: The loaded transform includes a Global Rotation AND a mirror transformation.
                 // Step 1: Revert mirror (makeScale(-1, 1, 1))
                 // Step 2: Revert rotation
@@ -122,7 +122,14 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
                 // Revert rotation
                 transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation);
-            } else {
+            }else if (RoomEntity.needRotation === false) {
+                // User data: Save transform directly as it is the world transform
+                let transformToRevert = object.transform ? object.transform.clone() : new THREE.Matrix4();
+                const mirrorMatrix = new THREE.Matrix4().makeScale(1, 1, -1);
+                transformToRevert.premultiply(mirrorMatrix);
+                transformArray = transformToRevert.toArray();
+            } 
+            else {
                 // User data: Save transform directly as it is the world transform
                 transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
             }
@@ -285,11 +292,11 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 itemType = Category.FITTING;
             }
 
-            let transformToRevert = object.transform;
+            let transformToRevert = object.transform.clone();
 
             // Kiểm tra nếu position khác gốc tọa độ và transform x, y đang là 0,0
             if (object.transform && object.center) {
-                const transformArray = object.transform.toArray();
+                const transformArray = object.transform.clone().toArray();
                 const transformX = transformArray[12];
                 const transformY = transformArray[14];
                 const centerX = object.center.x;
@@ -319,7 +326,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
 
             let transformArray: number[] = transformToRevert.toArray();
-            if ((entity as BaseEntity).isScanData) {
+            if ((entity as BaseEntity).isScanData && RoomEntity.needRotation) {
                 let rotationToRevert = object.rotation;
                 // If isScanData, the rotation applied during loading (and thus to be reverted) was the Room's rotation.
                 // We must retrieve it from the parent if possible.

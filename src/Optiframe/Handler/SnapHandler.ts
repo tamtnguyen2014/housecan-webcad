@@ -11,29 +11,29 @@ export class SnapHandler {
   private isSnapActive: boolean = true;
   private eventBus: EventBus | null = null;
   private currentGridSize: number = 90; // Default 90px (900mm)
-  
+
   // Hằng số chuyển đổi: 1 meter = 100 pixels
   private static readonly METERS_TO_PIXELS = 100;
 
   constructor(eventBus?: EventBus) {
     this.eventBus = eventBus || null;
-    
+
     // Lắng nghe snap state changes nếu có eventBus
     if (this.eventBus) {
       this.eventBus.on('snap-state-changed', (isActive: boolean) => {
         this.isSnapActive = isActive;
         // console.log('[SnapHandler] Snap state changed:', isActive);
       });
-      
+
       // Lắng nghe grid-size-changed để đảm bảo SnapHelper được cập nhật
       this.eventBus.on('grid-size-changed', (gridModule: number) => {
         // Cập nhật currentGridSize từ gridModule (gridModule / 10)
         this.currentGridSize = gridModule / 10;
-        console.log('[SnapHandler] Grid size changed event received:', gridModule, '-> gridSize:', this.currentGridSize);
+        // console.log('[SnapHandler] Grid size changed event received:', gridModule, '-> gridSize:', this.currentGridSize);
         // SnapHelper sẽ được cập nhật thông qua GridHelper
         // Nhưng chúng ta cần đảm bảo reference vẫn đúng
         if (this.snapHelper) {
-          console.log('[SnapHandler] Current grid spacing after change:', this.snapHelper.currentGridSpacing);
+          // console.log('[SnapHandler] Current grid spacing after change:', this.snapHelper.currentGridSpacing);
         }
       });
     }
@@ -96,9 +96,15 @@ export class SnapHandler {
    * @param pos - Position in pixels (world coordinates)
    * @param categoryOrSnapValue - Either category string (e.g. 'window', 'fitting') or custom snap value ratio (e.g. 0.125 for 1/8)
    * @param useDoorSnap - DEPRECATED, use categoryOrSnapValue instead
+   * @param options - Optional parameters including dimensions for edge snapping
    * @returns Snapped position in pixels or original position
    */
-  public applySnap(pos: Point2D, categoryOrSnapValue?: string | number, useDoorSnap: boolean = false): Point2D {
+  public applySnap(
+    pos: Point2D,
+    categoryOrSnapValue?: string | number,
+    useDoorSnap: boolean = false,
+    options?: { width?: number; height?: number; isEdgeSnap?: boolean }
+  ): Point2D {
     if (!this.isSnapActive || !this.snapHelper) {
       return pos;
     }
@@ -108,9 +114,11 @@ export class SnapHandler {
     if (typeof categoryOrSnapValue === 'string') {
       category = categoryOrSnapValue;
     }
-
+    if (category === undefined) {
+      category = "room";
+    }
     // Sử dụng currentGridSize thay vì hard-code 90
-    const snappedPos = this.snapHelper.findNearestSnapPoint(pos, this.currentGridSize, useDoorSnap, category);
+    const snappedPos = this.snapHelper.findNearestSnapPoint(pos, this.currentGridSize, category, options);
     return snappedPos || pos;
   }
 
@@ -128,10 +136,10 @@ export class SnapHandler {
 
     // Convert to world coordinates (pixels)
     let worldPos = this.convertToWorldCoordinates(pos);
-    
+
     // Apply snap (useDoorSnap is deprecated, pass undefined for category)
-    worldPos = this.applySnap(worldPos, undefined);
-    
+    worldPos = this.applySnap(worldPos, "room");
+
     // Convert back to local coordinates (meters)
     return this.convertToLocalCoordinates(worldPos);
   }

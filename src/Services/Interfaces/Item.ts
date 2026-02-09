@@ -60,11 +60,8 @@ export interface ShapeItem extends BaseItem {
   font_size?: number | null; // Kích thước chữ
 };
 
-export interface ObjectItem extends BaseItem {
+export interface ObjectItem extends FacilityItem {
   category: Category.OBJECT;
-  width?: number;
-  height?: number;
-  background_color?: string | null; // Màu nền của ảnh nếu có, nếu null thì transparent
 };
 
 export interface DraftItem extends BaseItem {

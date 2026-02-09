@@ -105,31 +105,86 @@ export class SnapHelper {
   /**
    * Tìm snap point gần nhất với vị trí cho trước
    * Sử dụng công thức toán học để snap trên toàn bộ không gian (vô hạn)
+   * @param options - Optional parameters including dimensions for edge snapping
    */
   public findNearestSnapPoint(
     pos: { x: number; y: number },
     gridSize: number,
-    useDoorSnap: boolean = false,
-    category?: string
+    category?: string,
+    options?: { width?: number; height?: number; isEdgeSnap?: boolean }
   ): { x: number; y: number } | null {
     let effectiveGridSize = this.currentGridSpacing; // Ưu tiên dùng spacing đã lưu từ createSnapPoints
+    // console.log(
+    //   '[SNAP] Finding nearest snap point for pos:',
+    //   pos,
+    //   'with category:',
+    //   category,
+    //   'options:',
+    //   options
+    // );
 
+    // snap logic cho room
+    if (category === 'room') {
+      // Math Snap Logic: Round to nearest multiple of effectiveGridSize
+      const snappedX =
+        Math.round(pos.x / effectiveGridSize) * effectiveGridSize;
+      const snappedY =
+        Math.round(pos.y / effectiveGridSize) * effectiveGridSize;
+      // Nếu muốn luôn snap:
+      return { x: snappedX, y: snappedY };
+    }
     // Nếu là window hoặc fitting, luôn snap theo 1/8 của gridSize
     if (category === 'window' || category === 'fitting') {
-      console.log('[SnapHelper] Snap value:', this.snap_value);
+      // console.log('[SnapHelper] Snap value:', this.snap_value);
+      // console.log('[SnapHelper] Snap value:options', options);
       if (this.snap_value == 1 / 2) {
         effectiveGridSize = gridSize * (1 / 4);
       } else if (this.snap_value == 1 / 4) {
         effectiveGridSize = gridSize * (1 / 2);
       }
-      // console.log('[SnapHelper] Using door snap for category:', category, 'Effective Grid Size:', effectiveGridSize);
+      const snappedX =
+        Math.round(pos.x / effectiveGridSize) * effectiveGridSize;
+      const snappedY =
+        Math.round(pos.y / effectiveGridSize) * effectiveGridSize;
+      return { x: snappedX, y: snappedY };
     }
 
-    // Math Snap Logic: Round to nearest multiple of effectiveGridSize
-    const snappedX = Math.round(pos.x / effectiveGridSize) * effectiveGridSize;
-    const snappedY = Math.round(pos.y / effectiveGridSize) * effectiveGridSize;
+    // snap logic cho stair
+    if (category === 'stair') {
+      // Nếu có thông tin về dimensions và đây là edge snap (resize)
+      if (options?.isEdgeSnap) {
+        // Vị trí pos đã là vị trí góc/biên, chỉ cần snap trực tiếp
+        const snappedX =
+          Math.round(pos.x / effectiveGridSize) * effectiveGridSize;
+        const snappedY =
+          Math.round(pos.y / effectiveGridSize) * effectiveGridSize;
+        return { x: snappedX, y: snappedY };
+      }
+      // Trường hợp tạo mới hoặc di chuyển: pos là tâm, cần chuyển sang top-left để snap
+      else if (options?.width && options?.height) {
+        // Convert center to top-left
+        const topLeft = {
+          x: pos.x - options.width / 2,
+          y: pos.y - options.height / 2,
+        };
 
-    // Nếu muốn luôn snap:
+        // Snap top-left corner
+        const snappedTopLeft = {
+          x: Math.round(topLeft.x / effectiveGridSize) * effectiveGridSize,
+          y: Math.round(topLeft.y / effectiveGridSize) * effectiveGridSize,
+        };
+
+        // Convert back to center
+        return {
+          x: snappedTopLeft.x + options.width / 2,
+          y: snappedTopLeft.y + options.height / 2,
+        };
+      }
+    }
+    // cho các category khác
+    // Fallback: snap trực tiếp (cho các trường hợp không có dimensions)
+    const snappedX = (pos.x / effectiveGridSize) * effectiveGridSize;
+    const snappedY = (pos.y / effectiveGridSize) * effectiveGridSize;
     return { x: snappedX, y: snappedY };
   }
 
@@ -151,10 +206,9 @@ export class SnapHelper {
    */
   public findNearestSnapPoint_old(
     pos: { x: number; y: number },
-    gridSize: number,
-    useDoorSnap: boolean = false
+    gridSize: number
   ): { x: number; y: number } | null {
-    const pointsList = useDoorSnap ? this.snapPoints_Door : this.snapPoints;
+    const pointsList = this.snapPoints;
 
     if (pointsList.length === 0) {
       return null;
@@ -195,15 +249,15 @@ export class SnapHelper {
    * Convert từ stage coordinates sang world coordinates, apply snap, rồi convert ngược lại
    * @param pos - Stage-relative position (tọa độ đã có zoom và pan)
    * @param stage - Konva Stage để lấy transform info
-   * @param useDoorSnap - Có dùng door snap không
    * @param category - Category of entity (e.g. 'window', 'fitting') to determine snap behavior
+   * @param options - Optional parameters including dimensions for edge snapping
    * @returns Stage-relative position đã snap
    */
   public applySnapWithStageTransform(
     pos: { x: number; y: number },
     stage: Konva.Stage,
-    useDoorSnap: boolean = false,
-    category?: string
+    category?: string,
+    options?: { width?: number; height?: number; isEdgeSnap?: boolean }
   ): { x: number; y: number } {
     // Get stage transform info
     const stageScale = stage.scaleX(); // Assume uniform scale
@@ -216,12 +270,12 @@ export class SnapHelper {
       y: (pos.y - stagePos.y) / stageScale,
     };
 
-    // Apply snap on world coordinates with category
+    // Apply snap on world coordinates with category and options
     const snappedWorldPos = this.findNearestSnapPoint(
       worldPos,
       this.currentGridSpacing,
-      useDoorSnap,
-      category
+      category,
+      options
     );
     if (!snappedWorldPos) {
       return pos; // Không snap được thì giữ nguyên
