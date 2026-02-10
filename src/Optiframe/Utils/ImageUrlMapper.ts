@@ -104,6 +104,7 @@ const IMAGE_URL_MAP: Record<string, Record<number, string>> = {
     10107: '/Icon/ALL_ICON/10107.svg',
   },
   [Category.ELECTRICAL]: {
+    10107: '/Icon/ALL_ICON/10107.svg',
     10108: '/Icon/ALL_ICON/10108.svg',
     10110: '/Icon/ALL_ICON/10110.svg',
     10111: '/Icon/ALL_ICON/10111.svg',
