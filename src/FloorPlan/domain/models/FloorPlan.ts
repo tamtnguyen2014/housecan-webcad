@@ -57,7 +57,7 @@ export class FloorPlan {
   // End add
   version: string | null;
   eventBus: EventBus;
-  static rootItem: NewFormatItem| null = null;
+  static rootItem: NewFormatItem | null = null;
   constructor() {
     //this.rooms = [];
     this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
