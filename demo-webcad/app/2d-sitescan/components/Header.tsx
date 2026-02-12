@@ -36,6 +36,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   const [form, setForm] = useState({
     gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
+    rotSnap: '45', // Mặc định xoay 45 độ
     floor: getFloorValueFromType(floorTypeFromUrl),
   });
 
@@ -53,7 +54,17 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   }, [searchParams.toString(), floorTypeFromUrl]);
   const [isSnapActive, setIsSnapActive] = useState(true); // Snap is active by default
   const [isExistingMode, setIsExistingMode] = useState(false); // Existing mode default OFF
+
+  // Debug: Log khi isSnapActive thay đổi
+  useEffect(() => {
+    console.log('[Heachder] isSnapActive changed:', {
+      isActive: isSnapActive,
+      status: isSnapActive ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
+  }, [isSnapActive]);
   const [isBlockingMode, setIsBlockingMode] = useState(false);
+  const [isAutoDimension, setIsAutoDimension] = useState(false);
   const [isNormalCursorMode, setIsNormalCursorMode] = useState(false); // Chế độ selection (mặc định tắt, giống như Snap button)
 
   const eventBus = EventBus.getInstance();
@@ -88,6 +99,10 @@ const Header = ({ onFloorChange }: HeaderProps) => {
 
     if (normalizedValue > 0) {
       setForm((prevForm) => {
+        // Emit grid size changed event
+        eventBus.emit('grid-size-changed', normalizedValue);
+        console.log('Grid size changed to:', normalizedValue);
+        
         return {
           ...prevForm,
           gridSize: normalizedValue.toString(),
@@ -112,6 +127,11 @@ const Header = ({ onFloorChange }: HeaderProps) => {
   // Toggle snap active/inactive
   const toggleSnap = () => {
     const newSnapState = !isSnapActive;
+    console.log('[Header] 🎯 Toggling Snap:', {
+      oldState: isSnapActive ? 'true' : 'false',
+      newState: newSnapState ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
     setIsSnapActive(newSnapState);
   };
 
@@ -143,6 +163,11 @@ const Header = ({ onFloorChange }: HeaderProps) => {
 
   // Đồng bộ state -> EventBus sau khi render
   useEffect(() => {
+    console.log('[Header]  Emitting snap-state-changed event:', {
+      isSnapActive,
+      status: isSnapActive ? 'true' : 'false',
+      timestamp: new Date().toLocaleTimeString(),
+    });
     eventBus.emit('snap-state-changed', isSnapActive);
   }, [eventBus, isSnapActive]);
 
@@ -156,9 +181,40 @@ const Header = ({ onFloorChange }: HeaderProps) => {
     console.log('Grid module changed to:', gridModule, 'mm');
   }, [eventBus, form.gridSize]);
 
+  // Handle rotation snap change
+  const handleRotSnapChange = (value: string) => {
+    // Check for negative input (including just '-')
+    if (value.includes('-') || (value !== '' && Number(value) < 0)) {
+      eventBus.emit('rotation-snap-invalid', { message: "Góc xoay không được âm!" });
+      return;
+    }
+
+    // Check for value > 360
+    if (value !== '' && Number(value) > 360) {
+      eventBus.emit('rotation-snap-invalid', { message: "Góc xoay không được lớn hơn 360 độ!" });
+      return;
+    }
+
+    setForm((prevForm) => ({
+      ...prevForm,
+      rotSnap: value,
+    }));
+  };
+
+  useEffect(() => {
+    const rotStep = parseInt(form.rotSnap) || 0;
+    eventBus.emit('rotation-snap-step-changed', rotStep);
+  }, [eventBus, form.rotSnap]);
+
   // Lắng nghe sync-snap-state sau khi các effect đã đăng ký
   useEffect(() => {
     const handleSyncSnapState = () => {
+      console.log('[Header] Syncing snap state:', {
+        isSnapActive,
+        snapSize: form.snapSize,
+        gridSize: form.gridSize,
+        timestamp: new Date().toLocaleTimeString(),
+      });
       eventBus.emit('snap-state-changed', isSnapActive);
       eventBus.emit('snap-value-changed', form.snapSize);
       const gridModule = parseInt(form.gridSize) || 0;
@@ -259,6 +315,22 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 <span className='text-sm text-gray-600 whitespace-nowrap'>mm</span>
               </div>
             </div>
+            <div className='flex h-full w-[17rem] items-center border-r pl-3.5'>
+              <div className='flex items-center w-full pr-2'>
+                <span className='text-sm text-gray-600 font-medium whitespace-nowrap pr-2'>Rotate Snap:</span>
+                <input
+                  type="number"
+                  value={form.rotSnap}
+                  step="5"
+                  min="0"
+                  max="360"
+                  onChange={(e) => handleRotSnapChange(e.target.value)}
+                  className={cn('w-10 px-1 py-0.5 border-none outline-none bg-transparent text-sm text-center')}
+                  placeholder="45"
+                />
+                <span className='text-sm text-gray-600 whitespace-nowrap'>deg</span>
+              </div>
+            </div>
             <div className='flex h-full w-[13rem] items-center border-r pl-3.5'>
               <div className='flex items-center gap-2 w-full pr-2'>
                 <span className='text-sm text-gray-600 font-medium whitespace-nowrap'>Snap:</span>
@@ -328,6 +400,36 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 )}
               >
                 <span className='font-semibold'>Get Angles</span>
+              </button>
+            </div>
+            {/* menu edit */}
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={() => {
+                  const newState = !isAutoDimension;
+                  setIsAutoDimension(newState);
+                  eventBus.emit('toggle-auto-dimension', { isActive: newState });
+                }}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all',
+                  isAutoDimension
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-sm'
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+                title="Toggle Auto Dimensions"
+              >
+                <span className='font-semibold'>Auto Dimension {isAutoDimension ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+            <div className='flex h-full items-center border-r px-3.5'>
+              <button
+                onClick={() => eventBus.emit('change-draw-mode', { mode: 'ROOF' })}
+                className={cn(
+                  'flex h-8 items-center gap-2 rounded px-4 text-sm font-medium transition-all bg-gray-200 text-gray-600 hover:bg-gray-300'
+                )}
+                title="Draw Roof (Polyline)"
+              >
+                <span className='font-semibold'>Roof</span>
               </button>
             </div>
             {/* menu edit */}
