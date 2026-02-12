@@ -151,7 +151,7 @@ export class GridHelper {
       this.gridLayer.add(
         new Konva.Line({
           points: [i, startY, i, endY],
-          stroke: isMajorLine ? '#2F2F2F' : '#2F2F2F',
+          stroke: isMajorLine ? '#a09e9e' : '#a09e9e',
           opacity: isMajorLine ? 0.6 : 0.5,
           strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
         })
@@ -164,7 +164,7 @@ export class GridHelper {
       this.gridLayer.add(
         new Konva.Line({
           points: [startX, j, endX, j],
-          stroke: isMajorLine ? '#2F2F2F' : '#2F2F2F',
+          stroke: isMajorLine ? '#a09e9e' : '#a09e9e',
           opacity: isMajorLine ? 0.6 : 0.5,
           strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
         })
