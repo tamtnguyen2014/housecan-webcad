@@ -520,7 +520,7 @@ export class SitescanLayer {
       const edgeLabel = new Konva.Text({
         x: mid.x,
         y: mid.y,
-        text: len.toFixed(2) + ' mm',
+        text: len.toFixed(),
         fontSize: 0.25,
         fill: '#111827',
         padding: 0.3,
