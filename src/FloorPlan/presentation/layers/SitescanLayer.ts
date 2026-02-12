@@ -108,6 +108,14 @@ export class SitescanLayer {
       throw error;
     }
   }
+  public loadRoomScanOrientations(data: any[]): void {
+    this.roomScanOrientations = data;
+    console.log(
+      '[SitescanLayer] Loaded roomScanOrientations:',
+      this.roomScanOrientations.length,
+      'items'
+    );
+  }
   public async loadRoomScanOrientationsFromUrl(url: string): Promise<void> {
     try {
       const response = await fetch(url);
