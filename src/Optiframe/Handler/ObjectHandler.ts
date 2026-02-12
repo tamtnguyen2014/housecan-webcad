@@ -67,7 +67,25 @@ export class ObjectHandler extends FacilityHandler {
   createFromPosition(position: Point2D, item: ObjectItem): ObjectEntity {
     const objectEntity = new ObjectEntity();
     objectEntity.setEntityByItem(item);
+
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
     objectEntity.setPosition(position);
+
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        objectEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        objectEntity.attributes.project_room_id = objectEntity.project_room_id;
+        objectEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(objectEntity);
     return objectEntity;
   }

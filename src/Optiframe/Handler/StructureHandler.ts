@@ -11,6 +11,8 @@ import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCom
 import { Invoker } from '../../Manager/Command/Invoker';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 import { RoomHandler } from './RoomHandler';
+import { GridHelper } from '../../FloorPlan/presentation/helpers/GridHelper';
+import { SnapHandler } from './SnapHandler';
 import * as THREE from 'three';
 
 /**
@@ -22,8 +24,28 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
   protected snapThreshold: number = 0.5;
   private selectionClearListener: ((data: any) => void) | null = null;
 
+  // Snap properties (similar to FacilityHandler)
+  protected gridHelper?: GridHelper;
+  protected snapHandler: SnapHandler;
+  protected isSnapActive: boolean = true;
+
   protected constructor() {
     super();
+    this.snapHandler = new SnapHandler(EventBus.getInstance());
+  }
+
+  // ============================================================================
+  // Snap Configuration
+  // ============================================================================
+
+  /**
+   * Set GridHelper để sử dụng snap logic (similar to FacilityHandler)
+   */
+  public setGridHelper(gridHelper: GridHelper): void {
+    console.log('[STRUCTURE] setGridHelper called for', this.constructor.name);
+    this.gridHelper = gridHelper;
+    this.snapHandler.setSnapHelper(gridHelper.getSnapHelper());
+    console.log('[STRUCTURE] SnapHandler configured with SnapHelper');
   }
 
   // ============================================================================
@@ -247,20 +269,34 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
   }
 
   protected emitDeselectedEvent(identifier: string | null): void {
-    this.eventBus?.emit('structure-deselected', { id: identifier, type: 'structure' });
+    this.eventBus?.emit('structure-deselected', { entityId: identifier, type: Category.STRUCTURE });
   }
 
   protected emitSelectedEvent(identifier: string, entityData: any): void {
+    // Get the actual entity to access its category property
+    const entity = this.getEntity(identifier);
+
     this.eventBus?.emit('structure-selected', { id: identifier, entity: entityData });
-    this.eventBus?.emit('entity-selected', { id: identifier, entity: entityData, category: entityData.category });
+    this.eventBus?.emit('entity-selected', {
+      entityId: identifier,
+      entityData: entityData,
+      category: entityData.annotation.item_type || entity?.category || entityData.category,
+      parentEntity: null
+    });
   }
 
   protected emitDataChangedEvent(id: string | number | undefined, entity: any, isNew: boolean = false) {
-    this.eventBus?.emit('data-changed', { id, entity, isNew });
+    const structureData = convertEntityToJson(entity);
+    const payload = {
+      structureId: id,
+      structureData: structureData,
+      isCreated: isNew,
+    };
+    this.eventBus?.emit('structure-data-changed', payload);
   }
 
-  protected emitMovedEvent(id: string, x: number, y: number, rotation: number, entity: any, containerId: string | null) {
-    this.eventBus?.emit('entity-moved', { id, x, y, rotation, entity, containerId });
+  protected emitMovedEvent(entityId: string, x: number, y: number, rotation: number, entity: any, containerId: string | null) {
+    this.eventBus?.emit('entity-moved', { entityId, x, y, rotation, entity, containerId });
   }
 
   protected commitTransformCommand(

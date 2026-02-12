@@ -258,6 +258,13 @@ export class FloorPlanViewer {
       VentilationEquipmentHandler.getInstance();
     ventilationEquipmentHandler.setGridHelper(this.gridHelper);
 
+    // Set GridHelper cho Structure Handlers để snap structures
+    const wallHandler = WallHandler.getInstance();
+    wallHandler.setGridHelper(this.gridHelper);
+
+    const pillarHandler = PillarHandler.getInstance();
+    pillarHandler.setGridHelper(this.gridHelper);
+
     this.eventManager = new EventManager(this.stage);
     this.mainLayer = new Konva.Layer({ name: 'mainLayer' });
     this.stage.add(this.mainLayer);
@@ -488,6 +495,17 @@ export class FloorPlanViewer {
 
   private addStageClickListener(): void {
     this.stage?.on('click', (e) => {
+      // Nếu click vào Stage (background) hoặc các thành phần không chặn click
+      // Emit event để clear selection hiện tại
+      this.eventBus.emit('clear-all-other-selections', {
+        handlerId: 'FloorPlanViewer',
+        excludeHandler: '', // Clear all
+      });
+
+      this.eventBus.emit('entity-deselected', {
+        entityId: null,
+      });
+
       if (e.target === this.stage) {
         // Stage click handler - shape selection is now handled by ShapeHandler
       }
@@ -701,7 +719,7 @@ export class FloorPlanViewer {
 
         wallHandler.clear();
         const structureEntities = this.floorPlan.getEntitiesByCategory(
-          Category.STRUCTURE
+          Category.WALL
         );
         structureEntities.forEach((entity) => {
           wallHandler.addEntity(entity as WallEntity);
@@ -1130,6 +1148,7 @@ export class FloorPlanViewer {
     VentilationEquipmentHandler.getInstance().setFloorPlan(this.floorPlan);
     ObjectHandler.getInstance().setFloorPlan(this.floorPlan);
     ShapeHandler.getInstance().setFloorPlan(this.floorPlan);
+    PillarHandler.getInstance().setFloorPlan(this.floorPlan);
   }
 
   /**
@@ -1566,7 +1585,7 @@ export class FloorPlanViewer {
     // Listen for wall drawn events (only once)
     if (!this.eventBus.getListenerCount('wall-drawn')) {
       this.eventBus.on('wall-drawn', (payload: any) => {
-        this.handleWallDrawn(payload.element);
+        this.handleStructureDrawn(payload.element);
       });
     }
 
@@ -1954,6 +1973,18 @@ export class FloorPlanViewer {
       case Category.DOOR:
         handler = FittingHandler.getInstance();
         break;
+      case Category.PILLAR:
+        handler = PillarHandler.getInstance();
+        break;
+      case Category.WALL:
+        handler = WallHandler.getInstance();
+        break;
+      case Category.SHAPE:
+        handler = ShapeHandler.getInstance();
+        break;
+      case Category.OBJECT:
+        handler = ObjectHandler.getInstance();
+        break;
       default:
         break;
     }
@@ -1999,6 +2030,18 @@ export class FloorPlanViewer {
       case Category.WINDOW:
       case Category.DOOR:
         handler = FittingHandler.getInstance();
+        break;
+      case Category.PILLAR:
+        handler = PillarHandler.getInstance();
+        break;
+      case Category.WALL:
+        handler = WallHandler.getInstance();
+        break;
+      case Category.SHAPE:
+        handler = ShapeHandler.getInstance();
+        break;
+      case Category.OBJECT:
+        handler = ObjectHandler.getInstance();
         break;
       default:
         break;
@@ -2463,14 +2506,16 @@ export class FloorPlanViewer {
     const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
     this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
     this.render(true);
-
     // Disable structure drawing
     this.disableStructureDrawing();
 
     // Emit event for React component (with simplified payload)
+    const structureData = TypeUtils.convertEntityToJson(entity);
     this.eventBus.emit('structure-created', {
       entity,
       structureId: entity.identifier,
+      structureData: structureData,
+      isCreated: true,
       structureType: entity.category,
     });
   }
@@ -3888,6 +3933,9 @@ export class FloorPlanViewer {
       case Category.ROOM:
         handler = RoomHandler.getInstance();
         break;
+      case Category.PILLAR:
+        handler = PillarHandler.getInstance();
+        break;
       default:
         console.warn(
           '[handleRestoreEntity] No handler for category:',
@@ -3922,6 +3970,9 @@ export class FloorPlanViewer {
     console.warn('[RoomColorSelection] FloorPlan not available for restore');
     if (!this.stage || !this.mainLayer) {
       console.warn('[FloorPlanViewer] Stage/Layer not ready for wall edit');
+      return false;
+    } else if (!roomId) {
+      console.warn('[FloorPlanViewer] Room ID not provided for wall edit');
       return false;
     }
     //   const roomEntity = this.floorPlan.getRoomEntities().find(r => r.identifier === roomId);
@@ -4133,8 +4184,9 @@ export class FloorPlanViewer {
     //     });
     //  });
     // Initialize tool if needed
+    const invoker = Invoker.getInstance();
     if (!this.wallTool) {
-      this.wallTool = new WallEditTool(this.stage, this.mainLayer);
+      this.wallTool = new WallEditTool(this.stage, this.mainLayer, invoker);
     }
 
     if (currentMode === EditMode.OFF) {

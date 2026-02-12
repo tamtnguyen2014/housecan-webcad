@@ -69,32 +69,60 @@ export class StairHandler extends FacilityHandler {
     const stairEntity = new StairEntity();
     stairEntity.setEntityByItem(item as StairItem);
 
+    // Convert stage position to local (meters) needed for snapping and room detection
+    let localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
+
     // [SNAP BY EDGE] Apply snap to top-left corner when creating stair
-    let snappedPosition = position;
+    let snappedPosition = position; // Default to original position
+
     if (this.snapHandler && this.snapHandler.canSnap()) {
       // Get stair dimensions
       const width = stairEntity.width || 200; // Default if not set
       const height = stairEntity.height || 300; // Default if not set
 
       // Apply snap với options để snap theo biên
-      // position là center, options sẽ giúp convert center -> edge -> snap -> center
+      // position là center, options sẽ giúp convert center <-> edge <-> snap <-> center
       const options = {
         width: width,
         height: height,
         isEdgeSnap: false // false = tự động convert center <-> edge
       };
-      
-      snappedPosition = this.snapHandler.applySnap(position, 'stair', false, options);
 
-      console.log('[STAIR CREATE] Edge snap applied:', { 
-        originalCenter: position,
-        snappedCenter: snappedPosition,
-        dimensions: { width, height },
-        snapInfo: 'Top-left corner snapped to grid via options'
-      });
+      const snapped = this.snapHandler.applySnap(position, 'stair', false, options);
+      if (snapped) {
+        snappedPosition = snapped;
+        // If we snapped, update localPos for room detection too!
+        localPos = {
+          x: snappedPosition.x / this.scale,
+          y: snappedPosition.y / -this.scale
+        };
+
+        console.log('[STAIR CREATE] Edge snap applied:', {
+          originalCenter: position,
+          snappedCenter: snappedPosition,
+          dimensions: { width, height },
+          snapInfo: 'Top-left corner snapped to grid via options'
+        });
+      }
     }
 
     stairEntity.setPosition(snappedPosition);
+
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      // Use LOCAL pos (meters) for finding room
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        stairEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        stairEntity.attributes.project_room_id = stairEntity.project_room_id;
+        stairEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(stairEntity);
     this.emitDataChangedEvent(stairEntity.id, stairEntity, true);
     return stairEntity;

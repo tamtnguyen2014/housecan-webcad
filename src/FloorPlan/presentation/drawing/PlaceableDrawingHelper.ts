@@ -18,6 +18,7 @@ export interface PlaceableConfig {
   size?: number; // For elements like pillar (square)
   previewColor?: string;
   eventName: string;
+  autoDisable?: boolean;
   createDataCallback: (pos: Point, newRotation?: number | undefined) => any;
   centerPreview?: boolean;
 
@@ -188,6 +189,10 @@ export class PlaceableDrawingHelper extends BaseDrawingHelper {
     );
 
     this.eventBus.emit(config.eventName, payload);
+
+    if (config.autoDisable) {
+      this.disable();
+    }
   }
 
   private createPreview(): void {

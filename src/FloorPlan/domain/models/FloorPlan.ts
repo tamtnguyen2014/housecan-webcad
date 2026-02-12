@@ -36,6 +36,7 @@ import {
   ElectricalHandler,
   ObjectHandler,
   WallHandler,
+  PillarHandler,
 } from '../../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -57,7 +58,7 @@ export class FloorPlan {
   // End add
   version: string | null;
   eventBus: EventBus;
-  static rootItem: NewFormatItem| null = null;
+  static rootItem: NewFormatItem | null = null;
   constructor() {
     //this.rooms = [];
     this.entities = new EntityCollection<IEntity>(); // Initialize entities collection
@@ -1015,9 +1016,9 @@ export class FloorPlan {
       doors: [],
       windows: [],
       openings: [],
-      objects: [], // Furniture from rooms
-      furniture: [], // Furniture from floor plan (stairs, etc.)
-      rooms: [], // To pass room polygons to the new RoomRenderer
+      objects: [],
+      furniture: [],
+      rooms: [],
     };
 
     return flattenedData;

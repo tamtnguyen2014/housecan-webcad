@@ -691,8 +691,8 @@ export class DimensionHelper {
     color?: string
   ): Konva.Group {
     const textNode = new Konva.Text({
-      x: 0,
-      y: 0,
+      x: 1,
+      y: 1,
       text: text,
       fontSize: this.config.fontSize,
       fontFamily: 'Arial',

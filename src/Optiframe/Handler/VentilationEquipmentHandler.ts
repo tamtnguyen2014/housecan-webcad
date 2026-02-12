@@ -69,7 +69,24 @@ export class VentilationEquipmentHandler extends FacilityHandler {
   createFromPosition(position: Point2D, item: VentilationItem): VentilationEquipmentEntity {
     const ventilationEquipmentEntity = new VentilationEquipmentEntity();
     ventilationEquipmentEntity.setEntityByItem(item as VentilationItem);
+
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
     ventilationEquipmentEntity.setPosition(position);
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        ventilationEquipmentEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        ventilationEquipmentEntity.attributes.project_room_id = ventilationEquipmentEntity.project_room_id;
+        ventilationEquipmentEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(ventilationEquipmentEntity);
     this.emitDataChangedEvent(ventilationEquipmentEntity.id, ventilationEquipmentEntity, true);
     return ventilationEquipmentEntity;

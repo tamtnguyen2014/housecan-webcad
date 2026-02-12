@@ -21,6 +21,7 @@ export interface State {
         polygon?: Point2D[];
         nodes?: RoomNode[];
         transform?: number[];
+        walls?: any[];
     }
     groupAttrs?: any;
     childrenAttrs?: any[];

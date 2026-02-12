@@ -67,14 +67,14 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
   // ============================================================================
 
   render(scale: number): Konva.Group | null {
-    console.log('[WallEntity] render called:', {
-      identifier: this.identifier,
-      center: this.center,
-      startPoint: this.startPoint,
-      endPoint: this.endPoint,
-      length: this.length,
-      scale: scale
-    });
+    // console.log('[WallEntity] render called:', {
+    //   identifier: this.identifier,
+    //   center: this.center,
+    //   startPoint: this.startPoint,
+    //   endPoint: this.endPoint,
+    //   length: this.length,
+    //   scale: scale
+    // });
 
     if (this.wallType === WallType.INTERNAL) {
       this.createGroup(scale);
@@ -96,15 +96,15 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
       x: this.center.x,
       y: this.center.y,
       id: this.identifier,
+      rotation: this.rotation || 0, // Apply rotation to Group
       draggable: true,
       name: `${this.identifier}_wall_group`,
     });
-
-    // Convert startPoint và endPoint từ world coordinates sang local coordinates (relative to center)
-    const localStartX = (this.startPoint.x - this.center.x);
-    const localStartY = (this.startPoint.y - this.center.y);
-    const localEndX = (this.endPoint.x - this.center.x);
-    const localEndY = (this.endPoint.y - this.center.y);
+    const halfLength = this.length / 2;
+    const localStartX = -halfLength;
+    const localStartY = 0;
+    const localEndX = halfLength;
+    const localEndY = 0;
 
     // Create wall line với local coordinates
     const wallLine = new Konva.Line({

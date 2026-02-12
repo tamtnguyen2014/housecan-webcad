@@ -118,6 +118,7 @@ export function createPlaceablePillarConfig(structureItem?: StructureItem): Plac
     height: defaultSize,
     centerPreview: true,
     eventName: 'pillar-drawn',
+    autoDisable: true,
 
     createDataCallback: (pos: Point2D) => {
       const handler = PillarHandler.getInstance();
@@ -151,6 +152,7 @@ export function createPointWallConfig(structureItem?: StructureItem): PointConfi
   return {
     minPoints: 2, // Wall cần đúng 2 điểm
     eventName: 'wall-drawn',
+    autoDisable: true,
     createDataCallback: (points: Point2D[]) => {
       if (points.length < 2) {
         console.warn('[WALL] Need at least 2 points for wall');

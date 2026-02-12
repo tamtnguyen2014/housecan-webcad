@@ -105,8 +105,26 @@ export class FittingHandler extends FacilityHandler implements IUndo {
     }
     const fittingEntity = new FittingEntity();
     fittingEntity.setEntityByItem(item as FittingItem);
+
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
     fittingEntity.setPosition(position);
     fittingEntity.setRotation(newRotation || 0);
+
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        fittingEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        fittingEntity.attributes.project_room_id = fittingEntity.project_room_id;
+        fittingEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(fittingEntity);
     this.emitDataChangedEvent(fittingEntity.id, fittingEntity, true);
     return fittingEntity;
