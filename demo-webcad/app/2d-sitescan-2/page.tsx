@@ -3538,7 +3538,6 @@ const Page2D = () => {
       await sitescanLayerRef.current.loadRoomScanOrientationsFromUrl(
         '/assets/data-inspection/roomscan-orientations.json'
       );
-
       sitescanLayerRef.current.render(rooms.length);
 
       const sitescanGroup = sitescanLayerRef.current.getGroup();
@@ -4812,7 +4811,7 @@ const Page2D = () => {
           )}
           <div
             id='2d-container'
-            className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
+            className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#ffffff]'
           ></div>
           <div
             className='absolute bottom-7 flex h-0 w-full items-center justify-between'

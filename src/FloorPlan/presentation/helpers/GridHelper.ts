@@ -153,7 +153,7 @@ export class GridHelper {
           points: [i, startY, i, endY],
           stroke: isMajorLine ? '#a09e9e' : '#a09e9e',
           opacity: isMajorLine ? 0.6 : 0.5,
-          strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
+          strokeWidth: isMajorLine ? 1.5 / scale : 1 / scale,
         })
       );
     }
@@ -166,7 +166,7 @@ export class GridHelper {
           points: [startX, j, endX, j],
           stroke: isMajorLine ? '#a09e9e' : '#a09e9e',
           opacity: isMajorLine ? 0.6 : 0.5,
-          strokeWidth: isMajorLine ? 2 / scale : 1 / scale,
+          strokeWidth: isMajorLine ? 1.5 / scale : 1 / scale,
         })
       );
     }
