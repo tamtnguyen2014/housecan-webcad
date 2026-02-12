@@ -11,7 +11,11 @@ import { useState, useEffect } from 'react';
 import { EventBus } from '../../../../src';
 import { ViewerConfig } from '../../../../src/FloorPlan/constants/ViewerConfig';
 
-const Header = () => {
+interface HeaderProps {
+  viewMode: '2d' | '3d';
+}
+
+const Header = ({ viewMode }: HeaderProps) => {
   const [form, setForm] = useState({
     gridSize: ViewerConfig.GRID.DEFAULT_MODULE.toString(), // Lấy từ ViewerConfig thay vì hardcode
     snapSize: '1/2', // Mặc định snap 1/2 ô
@@ -269,12 +273,25 @@ const Header = () => {
           <div className='flex h-full items-center'>
             <div className='mr-2 flex items-center gap-1'>
               <div
-                className='text-primary hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-[#D1DBF0] font-bold hover:bg-[#D1DBF0]'
+                className={cn(
+                  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors',
+                  viewMode === '2d'
+                    ? 'text-primary bg-[#D1DBF0] font-bold'
+                    : 'text-foreground hover:text-primary hover:bg-[#D1DBF0] hover:font-bold'
+                )}
+                onClick={() => {
+                  eventBus.emit('request-2d-view');
+                }}
               >
                 2D
               </div>
               <div
-                className='text-foreground hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-md hover:bg-[#D1DBF0] hover:font-bold'
+                className={cn(
+                  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors',
+                  viewMode === '3d'
+                    ? 'text-primary bg-[#D1DBF0] font-bold'
+                    : 'text-foreground hover:text-primary hover:bg-[#D1DBF0] hover:font-bold'
+                )}
                 onClick={() => {
                   eventBus.emit('request-3d-view');
                 }}

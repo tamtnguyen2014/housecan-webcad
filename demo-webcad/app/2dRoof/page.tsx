@@ -78,6 +78,7 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
+import RoofViewer3D from '../3d/components/RoofViewer3D';
 
 
 const Page2D = () => {
@@ -96,6 +97,10 @@ const Page2D = () => {
   const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
   const roomHandlerInitializedRef = useRef<boolean>(false);
 
+
+  // [ADD] 3D View State
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
+  const [view3DData, setView3DData] = useState<any>(null);
 
   // [ADD] Context menu state for Room right-click
   const [roomCtxMenu, setRoomCtxMenu] = useState<{ visible: boolean; x: number; y: number; roomId: string | null }>({
@@ -700,8 +705,22 @@ const Page2D = () => {
 
           // Fallback legacy support (keep single logic if array is empty but ref exists)
           if (roofBoundariesArray.length === 0 && roofBoundariesDataRef.current) {
-            // ... existing logic fallback ...
-            // For brevity, assuming new logic works because we fixed FloorPlan logic earlier.
+            console.log('[Page2D] Using legacy roofBoundariesDataRef fallback for 3D view');
+            const legacyData = roofBoundariesDataRef.current;
+
+            // Ensure necessary fields are present or defaulted
+            const enrichedLegacyData = {
+              ...legacyData,
+              roofId: legacyData.roofId || 'legacy-roof-fallback',
+              style: legacyData.style || currentRoofStyleRef.current || 'flat',
+              overhang: legacyData.overhang || roofOverhangRef.current || 400,
+              shedDirection: legacyData.shedDirection || currentShedDirectionRef.current || 'up',
+              run: legacyData.run || roofRunRef.current || 300,
+              rise: legacyData.rise || roofRiseRef.current || 100,
+              hasChidori: legacyData.hasChidori || hasChidoriRef.current || false,
+            };
+
+            roofBoundariesArray.push(enrichedLegacyData);
           }
 
           // Helper for point chunking
@@ -762,24 +781,39 @@ const Page2D = () => {
 
           console.log('[Page2D] JSON stringified, length:', json.length);
 
-          sessionStorage.setItem('floorPlanData', json);
-          console.log('[Page2D] ✅ Saved floor plan and roof data to sessionStorage');
-          console.log('[Page2D] Verify saved data:', sessionStorage.getItem('floorPlanData')?.substring(0, 100));
+          // console.log('[Page2D] ✅ Saved floor plan and roof data to sessionStorage');
+          // console.log('[Page2D] Verify saved data:', sessionStorage.getItem('floorPlanData')?.substring(0, 100));
 
-          window.location.href = '/3d';
+          // window.location.href = '/3d';
+
+          // [MOD] Toggle View Mode instead of navigation
+          setView3DData(exportPayload);
+          setViewMode('3d');
+
         } catch (e) {
           console.error('[Page2D] ❌ Failed to serialize floor plan data:', e);
           console.error('[Page2D] Error stack:', (e as Error).stack);
           // Still navigate but with no data
-          window.location.href = '/3d';
+          // window.location.href = '/3d';
         }
       } else {
         console.warn('[Page2D] ⚠️ No floor plan reference available, navigating without data');
-        window.location.href = '/3d';
+        // window.location.href = '/3d';
+        setViewMode('3d'); // Try anyway?
       }
       console.log('[Page2D] ========== REQUEST 3D VIEW END ==========');
     };
     eventBus.on('request-3d-view', handleRequest3dView);
+
+    const handleRequest2dView = () => {
+      console.log('[Page2D] Received request-2d-view');
+      setViewMode('2d');
+      // Optional: Trigger a resize event to ensure 2D canvas is sized correctly if needed
+      setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+      }, 100);
+    };
+    eventBus.on('request-2d-view', handleRequest2dView);
 
     // End add
 
@@ -2740,7 +2774,7 @@ const Page2D = () => {
 
   return (
     <div className='border-light-grey overflow-hidden rounded-xl border bg-[#fff]'>
-      <Header />
+      <Header viewMode={viewMode} />
       <div
         className={cn(
           'relative grid h-[calc(100dvh-4rem)] min-h-[40rem] overflow-hidden transition-all duration-500 grid-cols-[24rem_1fr]'
@@ -3086,10 +3120,30 @@ const Page2D = () => {
               </button>
             </div>
           )}
+
+          {/* Always keep 2D container mounted to preserve Canvas/Konva state */}
           <div
             id='2d-container'
-            className='absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]'
+            className={cn(
+              'absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3]',
+              viewMode === '3d' ? 'invisible pointer-events-none' : 'visible'
+            )}
           ></div>
+
+          {viewMode === '3d' && (
+            <div className="absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3] z-10 transition-opacity duration-300">
+              <RoofViewer3D
+                data={view3DData}
+                onBack={() => {
+                  setViewMode('2d');
+                  // Optional: Trigger a resize event to ensure 2D canvas is sized correctly if needed
+                  setTimeout(() => {
+                    window.dispatchEvent(new Event('resize'));
+                  }, 100);
+                }}
+              />
+            </div>
+          )}
           <div className='absolute bottom-7 flex h-0 w-full items-center justify-between'>
             <div className='flex flex-1 justify-start gap-2 pl-2'>
               <div className='custom-shadow flex w-fit gap-1 rounded-md bg-white p-1'>

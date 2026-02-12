@@ -654,26 +654,7 @@ export class RoofGeometryBuilder {
         });
 
 
-        // Panel Generation
-        for (let i = 0; i < roofPolygon.length; i++) {
-            const p1_2d = roofPolygon[i];
-            const p2_2d = roofPolygon[(i + 1) % roofPolygon.length];
-            const v1_int = cornerToInternal[i];
-            const v2_int = cornerToInternal[(i + 1) % roofPolygon.length];
-
-            if (v1_int && v2_int) {
-                const p1 = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
-                const p2 = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
-
-                if (v1_int.distanceTo(v2_int) < EPSILON) {
-                    // Triangle Panel
-                    this.createPanel([p1, p2, v1_int], group, thickness);
-                } else {
-                    // Quad Panel
-                    this.createPanel([p1, p2, v2_int, v1_int], group, thickness);
-                }
-            }
-        }
+        this.createPanelsForHipRoof(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON, thickness);
 
         // Visualize Lines
         this.addDebugLines(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
@@ -684,6 +665,91 @@ export class RoofGeometryBuilder {
         }
 
         return group;
+    }
+
+    private createPanelsForHipRoof(
+        group: THREE.Group,
+        ridgeLine: RidgeLine | undefined,
+        hipLines: HipLine[] | undefined,
+        roofPolygon: Point2D[],
+        riseHeight: number,
+        runHeight: number,
+        maxDist: number,
+        EPSILON: number,
+        thickness: number
+    ) {
+        // Helper to get Z height based on distance to contour (constant slope)
+        const getZ = (p: Point2D) => {
+            const d = this.getDistToContour(p, roofPolygon);
+            const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+            return riseHeight + ratio * runHeight;
+        };
+
+        const getPoint3D = (p: Point2D) => {
+            return new THREE.Vector3(p.x, getZ(p), -p.y);
+        };
+
+        // === STEP 1: Create Outer Slope Panels (Perimeter -> Hip Lines) ===
+
+        // Map each roof corner to its corresponding internal skeleton node
+        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(roofPolygon.length).fill(null);
+
+        // Collect all potential connecting lines (Hip Lines)
+        const allLines: { start: Point2D, end: Point2D }[] = [];
+        if (hipLines) allLines.push(...hipLines);
+
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const corner = roofPolygon[i];
+            let otherPoint: Point2D | null = null;
+
+            // Find the hip line attached to this corner
+            for (const l of allLines) {
+                const dStart = Math.pow(l.start.x - corner.x, 2) + Math.pow(l.start.y - corner.y, 2);
+                const dEnd = Math.pow(l.end.x - corner.x, 2) + Math.pow(l.end.y - corner.y, 2);
+
+                if (dStart < EPSILON) {
+                    otherPoint = l.end;
+                    break;
+                } else if (dEnd < EPSILON) {
+                    otherPoint = l.start;
+                    break;
+                }
+            }
+
+            if (otherPoint) {
+                cornerToInternal[i] = getPoint3D(otherPoint);
+            } else {
+                // Fallback: Check Ridge Lines
+                if (ridgeLine && ridgeLine.start && ridgeLine.end) {
+                    const dStart = Math.pow(ridgeLine.start.x - corner.x, 2) + Math.pow(ridgeLine.start.y - corner.y, 2);
+                    const dEnd = Math.pow(ridgeLine.end.x - corner.x, 2) + Math.pow(ridgeLine.end.y - corner.y, 2);
+                    const closeP = dStart < dEnd ? ridgeLine.start : ridgeLine.end;
+                    cornerToInternal[i] = getPoint3D(closeP);
+                }
+            }
+        }
+
+        // Generate Outer Slope Panels
+        for (let i = 0; i < roofPolygon.length; i++) {
+            const p1_2d = roofPolygon[i];
+            const p2_2d = roofPolygon[(i + 1) % roofPolygon.length];
+            const v1_in = cornerToInternal[i];
+            const v2_in = cornerToInternal[(i + 1) % roofPolygon.length];
+
+            if (v1_in && v2_in) {
+                const v1_base = new THREE.Vector3(p1_2d.x, riseHeight, -p1_2d.y);
+                const v2_base = new THREE.Vector3(p2_2d.x, riseHeight, -p2_2d.y);
+
+                const isTriangle = v1_in.distanceTo(v2_in) < EPSILON;
+                if (isTriangle) {
+                    // Triangle (e.g. Hip end)
+                    this.createPanel([v1_base, v2_base, v1_in], group, thickness);
+                } else {
+                    // Quad (e.g. Side slope)
+                    this.createPanel([v1_base, v2_base, v2_in, v1_in], group, thickness);
+                }
+            }
+        }
     }
 
     private buildGableRoof(data: RoofData): THREE.Group {
