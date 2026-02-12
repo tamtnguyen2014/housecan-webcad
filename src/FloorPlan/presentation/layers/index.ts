@@ -11,3 +11,5 @@ export type {
   ObjectDetectLayerConfig,
   FloorPlanDataItem,
 } from './ObjectDetectLayer';
+export { SitescanLayer } from './SitescanLayer';
+export type { SitescanLayerConfig } from './SitescanLayer';
