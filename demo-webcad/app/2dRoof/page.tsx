@@ -3131,7 +3131,7 @@ const Page2D = () => {
           ></div>
 
           {viewMode === '3d' && (
-            <div className="absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3] z-10 transition-opacity duration-300">
+            <div className="absolute top-0 right-0 bottom-0 left-0 h-full bg-[#f1f2f3] z-40 transition-opacity duration-300">
               <RoofViewer3D
                 data={view3DData}
                 onBack={() => {
