@@ -49,7 +49,7 @@ export class RemoveService implements IRemove {
 
     // Lấy thông tin phòng trước khi xóa
     const roomEntity = floorPlan.getEntityByIdentifier(roomId) as any;
-    
+
     if (!roomEntity) {
       console.warn(`[RemoveService] Room with id ${roomId} not found`);
       return false;
@@ -77,12 +77,12 @@ export class RemoveService implements IRemove {
 
     // Log ra console với format: item - remove room - onchange id
     console.log('item - remove room - onchange', roomId);
-    
+
     // Render lại RoomHandler
     if (roomHandler.isContextReady()) {
       roomHandler.renderAll();
     }
-    
+
     // Reload and render viewer
     if (viewer) {
       const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();
@@ -138,7 +138,7 @@ export class RemoveService implements IRemove {
         }
       }
     }
-    
+
     // Window và door được quản lý bởi FittingHandler
     if (type === 'window' || type === 'door') {
       const fittingHandler = FittingHandler.getInstance();
@@ -158,7 +158,7 @@ export class RemoveService implements IRemove {
 
     if (success) {
       console.log(`[${type.toUpperCase()}] ${type} deleted:`, id);
-      
+
       // Render lại Handler nếu đã được setup
       if (type === 'stair' || type === 'equipment' || type === 'ventilation_equipment' || type === 'electrical') {
         const stairHandler = StairHandler.getInstance();
@@ -171,7 +171,7 @@ export class RemoveService implements IRemove {
           fittingHandler.renderAll();
         }
       }
-      
+
       // Reload and render viewer
       if (viewer) {
         const flattenedData = floorPlan.getFlattenedActiveElementsForViewer();

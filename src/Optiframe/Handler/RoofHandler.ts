@@ -84,6 +84,13 @@ export class RoofHandler extends EntityHandler<RoofEntity> {
             this.handleDragEnd(e, entity);
         });
 
+        group.off('contextmenu');
+        group.on('contextmenu', (e) => {
+            e.evt.preventDefault();
+            e.cancelBubble = true;
+            this.handleContextMenu(e, entity);
+        });
+
         // Add cursor styling
         group.on('mouseenter', (e) => {
             const stage = e.target.getStage();
@@ -121,6 +128,25 @@ export class RoofHandler extends EntityHandler<RoofEntity> {
         if (this.transformer && entity.group) {
             this.transformer.nodes([entity.group]);
             this.transformer.getLayer()?.batchDraw();
+        }
+    }
+
+
+    private handleContextMenu(e: Konva.KonvaEventObject<PointerEvent>, entity: RoofEntity) {
+        // Prevent default browser context menu
+        e.evt.preventDefault();
+
+        const stage = e.target.getStage();
+        const pointerPosition = stage?.getPointerPosition();
+
+        if (pointerPosition) {
+            this.eventBus?.emit('roof-context-menu', {
+                roofId: entity.identifier,
+                roofEntity: entity,
+                x: pointerPosition.x,
+                y: pointerPosition.y,
+                originalEvent: e
+            });
         }
     }
 

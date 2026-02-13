@@ -56,6 +56,19 @@ export abstract class EntityHandler<TEntity extends IEntity> {
   addEntity(entity: TEntity): void {
     this.entities.add(entity);
   }
+
+  /**
+   * Remove entity from handler and destroy its visual representation
+   */
+  removeEntity(entity: TEntity): void {
+    this.entities.remove(entity);
+    const entityWithGroup = entity as any;
+    if (entityWithGroup.group && entityWithGroup.group instanceof Konva.Group) {
+      entityWithGroup.group.destroy();
+    }
+    this.konvaLayer?.batchDraw();
+  }
+
   /**
    * Tạo entity từ BaseItem (menu item)
    */
@@ -98,17 +111,17 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     }
 
     const entityGroup = (entity as any).render(this.scale);
-    
+
     if (entityGroup && entityGroup instanceof Konva.Group) {
       const currentParent = entityGroup.getParent();
-      
+
       if (currentParent !== this.konvaGroup) {
         this.konvaGroup?.add(entityGroup);
         console.log(`[EntityHandler] Added entity group to konvaGroup:`, entity.identifier);
       } else {
         console.log(`[EntityHandler] Entity group already in parent:`, entity.identifier);
       }
-      
+
       this.konvaLayer?.batchDraw();
     } else {
       console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
@@ -171,7 +184,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
         entityWithGroup.group.draggable(enabled);
       }
     });
-    
+
     if (this.konvaLayer) {
       this.konvaLayer.batchDraw();
     }

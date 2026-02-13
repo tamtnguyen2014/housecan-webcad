@@ -54,7 +54,9 @@ import {
   FacilityItem,
   StructureItem,
   ShapeItem,
-  removeService
+  removeService,
+  RoofHandler, // [ADD]
+  RoofEntity, // [ADD]
 } from '../../../src';
 
 type FurnitureType = FittingType | StairType | EquipmentType;
@@ -141,6 +143,98 @@ const Page2D = () => {
       viewerRef.current.toggleRoofVisibility(visible);
     }
   };
+
+  // [ADD] Context menu state for Roof right-click
+  const [roofCtxMenu, setRoofCtxMenu] = useState<{ visible: boolean; x: number; y: number; roofId: string | null; roofEntity: any | null }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    roofId: null,
+    roofEntity: null
+  });
+
+  const handleRemoveRoof = async () => {
+    if (!roofCtxMenu.roofId || !floorPlanRef.current) return;
+
+    const roofId = roofCtxMenu.roofId;
+    console.log('[Page2D] Removing roof:', roofId);
+
+    // 1. Remove from FloorPlan model
+    const roofEntity = floorPlanRef.current.getEntitiesByCategory(Category.ROOF).find(e => e.identifier === roofId);
+    if (roofEntity) {
+      floorPlanRef.current.removeEntity(roofEntity);
+    }
+
+    // [ADD] Remove associated RoofBoundaryEntity
+    const roofBoundaryEntities = floorPlanRef.current.getEntitiesByCategory(Category.ROOF_BOUNDARY);
+    const boundaryEntities = roofBoundaryEntities.filter((e: any) => e.data?.roofId === roofId);
+
+    boundaryEntities.forEach((boundaryEntity: any) => {
+      floorPlanRef.current?.removeEntity(boundaryEntity);
+      if (boundaryEntity.group) {
+        boundaryEntity.group.destroy();
+      }
+    });
+
+    // 2. Remove from RoofHandler (Visuals)
+    const roofHandler = RoofHandler.getInstance();
+    const handlerEntity = roofHandler.getEntity(roofId);
+    if (handlerEntity) {
+      roofHandler.removeEntity(handlerEntity as RoofEntity);
+    }
+
+    // 3. Clear selection and re-render
+    roofHandler.clearSelection();
+    roofHandler.renderAll();
+
+    if (viewerRef.current) {
+      viewerRef.current.render(true);
+    }
+
+    // Update UI
+    setRoofCtxMenu({ ...roofCtxMenu, visible: false });
+
+    // Emit event (optional, consistent with other entities)
+    EventBus.getInstance().emit('roof-deleted', {
+      roofId,
+      timestamp: Date.now()
+    });
+  };
+
+  const handleRoofContextMenu = (payload: { roofId: string; roofEntity: any; x: number; y: number; originalEvent: any }) => {
+    console.log('[Page2D] Roof context menu:', payload);
+    // Hide other menus
+    setRoomCtxMenu({ ...roomCtxMenu, visible: false });
+    setDoorCtxMenu({ ...doorCtxMenu, visible: false });
+    setStairCtxMenu({ ...stairCtxMenu, visible: false });
+    setEquipmentCtxMenu({ ...equipmentCtxMenu, visible: false });
+    setShapeCtxMenu({ ...shapeCtxMenu, visible: false });
+
+    // Show roof menu
+    setRoofCtxMenu({
+      visible: true,
+      x: payload.x,
+      y: payload.y,
+      roofId: payload.roofId,
+      roofEntity: payload.roofEntity
+    });
+  };
+
+  // [ADD] Global click listener to close context menus
+  // This ensures that clicking outside the context menu (and not on another interactive element that stops propagation) will close it.
+  useEffect(() => {
+    const handleClick = () => {
+      if (roofCtxMenu.visible) {
+        setRoofCtxMenu(prev => ({ ...prev, visible: false }));
+      }
+    };
+
+    window.addEventListener('click', handleClick);
+    return () => {
+      window.removeEventListener('click', handleClick);
+    };
+  }, [roofCtxMenu.visible]);
+
 
   // [ADD] Modal state for merge error
   const [mergeErrorModal, setMergeErrorModal] = useState<{ visible: boolean; message: string }>({
@@ -620,6 +714,8 @@ const Page2D = () => {
     eventBus.on('shape-transformed', handleShapeTransformed);
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
+    // [ADD] Roof context menu listener
+    eventBus.on('roof-context-menu', handleRoofContextMenu);
 
     // Listen for roof boundaries drawn event to capture data for 3D
     const handleRoofBoundariesDrawn = (data: any) => {
@@ -705,22 +801,41 @@ const Page2D = () => {
 
           // Fallback legacy support (keep single logic if array is empty but ref exists)
           if (roofBoundariesArray.length === 0 && roofBoundariesDataRef.current) {
-            console.log('[Page2D] Using legacy roofBoundariesDataRef fallback for 3D view');
             const legacyData = roofBoundariesDataRef.current;
+            // Check if the roof actually exists in the floor plan
+            // If the roof was deleted, this ref might still hold stale data
+            const roofExists = floorPlanRef.current.getEntitiesByCategory(Category.ROOF).some(r => r.identifier === legacyData.roofId);
 
-            // Ensure necessary fields are present or defaulted
-            const enrichedLegacyData = {
-              ...legacyData,
-              roofId: legacyData.roofId || 'legacy-roof-fallback',
-              style: legacyData.style || currentRoofStyleRef.current || 'flat',
-              overhang: legacyData.overhang || roofOverhangRef.current || 400,
-              shedDirection: legacyData.shedDirection || currentShedDirectionRef.current || 'up',
-              run: legacyData.run || roofRunRef.current || 300,
-              rise: legacyData.rise || roofRiseRef.current || 100,
-              hasChidori: legacyData.hasChidori || hasChidoriRef.current || false,
-            };
+            if (roofExists) {
+              console.log('[Page2D] Using legacy roofBoundariesDataRef fallback for 3D view');
 
-            roofBoundariesArray.push(enrichedLegacyData);
+              // Ensure necessary fields are present or defaulted
+              const enrichedLegacyData = {
+                ...legacyData,
+                roofId: legacyData.roofId || 'legacy-roof-fallback',
+                style: legacyData.style || currentRoofStyleRef.current || 'flat',
+                overhang: legacyData.overhang || roofOverhangRef.current || 400,
+                shedDirection: legacyData.shedDirection || currentShedDirectionRef.current || 'up',
+                run: legacyData.run || roofRunRef.current || 300,
+                rise: legacyData.rise || roofRiseRef.current || 100,
+                hasChidori: legacyData.hasChidori || hasChidoriRef.current || false,
+                // Ensure lines are in the expected format for RoofViewer3D if coming from event
+                // Event data might have { start, end } but missing points array for ridge/hip
+                // We construct points from start/end if missing to prevent 3D viewer crash
+                ridgeLine: legacyData.ridgeLine && !legacyData.ridgeLine.points
+                  ? { ...legacyData.ridgeLine, points: [legacyData.ridgeLine.start.x, legacyData.ridgeLine.start.y, legacyData.ridgeLine.end.x, legacyData.ridgeLine.end.y] }
+                  : legacyData.ridgeLine,
+                hipLines: legacyData.hipLines
+                  ? legacyData.hipLines.map((l: any) => !l.points && l.start && l.end
+                    ? { ...l, points: [l.start.x, l.start.y, l.end.x, l.end.y] }
+                    : l)
+                  : []
+              };
+
+              roofBoundariesArray.push(enrichedLegacyData);
+            } else {
+              console.warn('[Page2D] Stale legacy roof data detected (roof deleted), ignoring fallback.');
+            }
           }
 
           // Helper for point chunking
@@ -2872,6 +2987,14 @@ const Page2D = () => {
               </div>
             );
           })()}
+          {/* Roof Context Menu */}
+          {roofCtxMenu.visible && roofCtxMenu.roofId && (
+            <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: roofCtxMenu.y, left: roofCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>Roof ID: {roofCtxMenu.roofId.substring(0, 8)}...</div>
+              <button className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600' onClick={handleRemoveRoof}>Delete Roof</button>
+            </div>
+          )}
           {doorCtxMenu.visible && doorCtxMenu.doorId && (
             <div className='absolute z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
               style={{ top: doorCtxMenu.y, left: doorCtxMenu.x }} onClick={(e) => e.stopPropagation()}>
