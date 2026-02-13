@@ -52,29 +52,48 @@ export class RoofGeometryBuilder {
         hipLine: THREE.LineBasicMaterial;
     };
 
-    constructor() {
-        this.materials = {
-            base: new THREE.MeshStandardMaterial({
-                color: 0x2196F3, // Blue
-                transparent: true,
-                opacity: 0.9,
-                side: THREE.DoubleSide
-            }),
-            slope: new THREE.MeshStandardMaterial({
-                color: 0x4CAF50, // Green
-                transparent: true,
-                opacity: 0.9,
-                side: THREE.DoubleSide
-            }),
-            top: new THREE.MeshStandardMaterial({
-                color: 0x333333, // Dark Grey
-                transparent: true,
-                opacity: 0.9,
-                side: THREE.DoubleSide
-            }),
-            ridgeLine: new THREE.LineBasicMaterial({ color: 0xFF0000, linewidth: 2 }),
-            hipLine: new THREE.LineBasicMaterial({ color: 0xFF5722, linewidth: 2 })
-        };
+    constructor(useWhiteMode: boolean = false) {
+        if (useWhiteMode) {
+            this.materials = {
+                base: new THREE.MeshStandardMaterial({
+                    color: 0xE5E5E5, // Light Grey / Clay
+                    side: THREE.DoubleSide
+                }),
+                slope: new THREE.MeshStandardMaterial({
+                    color: 0xE5E5E5, // Light Grey / Clay
+                    side: THREE.DoubleSide
+                }),
+                top: new THREE.MeshStandardMaterial({
+                    color: 0xE5E5E5, // Light Grey / Clay
+                    side: THREE.DoubleSide
+                }),
+                ridgeLine: new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 }), // Black
+                hipLine: new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 }) // Black
+            };
+        } else {
+            this.materials = {
+                base: new THREE.MeshStandardMaterial({
+                    color: 0x2196F3, // Blue
+                    transparent: true,
+                    opacity: 0.9,
+                    side: THREE.DoubleSide
+                }),
+                slope: new THREE.MeshStandardMaterial({
+                    color: 0x4CAF50, // Green
+                    transparent: true,
+                    opacity: 0.9,
+                    side: THREE.DoubleSide
+                }),
+                top: new THREE.MeshStandardMaterial({
+                    color: 0x333333, // Dark Grey
+                    transparent: true,
+                    opacity: 0.9,
+                    side: THREE.DoubleSide
+                }),
+                ridgeLine: new THREE.LineBasicMaterial({ color: 0xFF0000, linewidth: 2 }),
+                hipLine: new THREE.LineBasicMaterial({ color: 0xFF5722, linewidth: 2 })
+            };
+        }
     }
 
     /**

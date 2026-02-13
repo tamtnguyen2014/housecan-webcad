@@ -25,6 +25,7 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
     const [roofStyle, setRoofStyle] = useState<string>('shed');
     const [irimoyaWidthRatio, setIrimoyaWidthRatio] = useState<number>(0.5);
     const [hasChidori, setHasChidori] = useState<boolean>(false);
+    const [useWhiteMode, setUseWhiteMode] = useState<boolean>(true);
 
     const sceneRef = useRef<THREE.Scene | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -169,7 +170,7 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
         controls.dampingFactor = 0.05;
         controlsRef.current = controls;
 
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        const ambientLight = new THREE.AmbientLight(0xffffff, 2);
         scene.add(ambientLight);
 
         const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
@@ -240,7 +241,8 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
         currentRun: number,
         currentRise: number,
         irimoyaRatio: number,
-        hasChidori: boolean
+        hasChidori: boolean,
+        whiteMode: boolean
     ) => {
         if (!sceneRef.current) return;
 
@@ -250,7 +252,7 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
             roofGroupRef.current = null;
         }
 
-        const builder = new RoofGeometryBuilder();
+        const builder = new RoofGeometryBuilder(whiteMode);
         const mainGroup = new THREE.Group();
 
         // If we have multiple roofs loaded
@@ -311,9 +313,9 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
     // Listen for updates
     useEffect(() => {
         if (dataLoaded && sceneRef.current) {
-            rebuildRoof(roofStyle, shedDirection, runValue, riseValue, irimoyaWidthRatio, hasChidori);
+            rebuildRoof(roofStyle, shedDirection, runValue, riseValue, irimoyaWidthRatio, hasChidori, useWhiteMode);
         }
-    }, [shedDirection, runValue, riseValue, roofStyle, irimoyaWidthRatio, hasChidori, dataLoaded]);
+    }, [shedDirection, runValue, riseValue, roofStyle, irimoyaWidthRatio, hasChidori, useWhiteMode, dataLoaded]);
 
     return (
         <div className="relative w-full h-full"> {/* Changed from h-screen to h-full for embedding */}
@@ -341,6 +343,20 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
                 {/* Shed Direction Control */}
                 {dataLoaded && (
                     <div className="bg-white/90 p-3 rounded shadow flex flex-col gap-3 text-black">
+                        {/* White Mode Toggle */}
+                        <div className="flex items-center gap-2 border-b pb-2 mb-2">
+                            <input
+                                type="checkbox"
+                                id="white-mode-toggle"
+                                checked={useWhiteMode}
+                                onChange={(e) => setUseWhiteMode(e.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            />
+                            <label htmlFor="white-mode-toggle" className="text-sm font-semibold text-gray-700 cursor-pointer">
+                                Using White color for mode
+                            </label>
+                        </div>
+
                         {/* Direction */}
                         <div>
                             <p className="text-xs font-semibold mb-2 text-gray-700">Shed Direction</p>
