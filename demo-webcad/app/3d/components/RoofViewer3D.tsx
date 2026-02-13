@@ -103,7 +103,8 @@ const RoofViewer3D = ({ data, onBack }: RoofViewer3DProps) => {
                             shedDirection,
                             hasChidori,
                             ridgeLine,
-                            hipLines
+                            hipLines,
+                            faces: item.faces
                         });
                     }
                 });

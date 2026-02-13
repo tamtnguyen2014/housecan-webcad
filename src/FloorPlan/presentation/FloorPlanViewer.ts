@@ -3210,6 +3210,7 @@ export class FloorPlanViewer {
       blueLine: { points: originalPoints, stroke: '#00BFFF' },
       ridgeLine: geometry.ridgeLine ? { points: [geometry.ridgeLine.start.x, geometry.ridgeLine.start.y, geometry.ridgeLine.end.x, geometry.ridgeLine.end.y], stroke: '#00C853' } : null,
       hipLines: geometry.hipLines.map(line => ({ points: [line.start.x, line.start.y, line.end.x, line.end.y], stroke: '#FF6B00' })),
+      faces: geometry.faces,
       shedArrow: geometry.shedArrow
     };
 
@@ -3234,7 +3235,8 @@ export class FloorPlanViewer {
       style: payload.style,
       shedDirection: payload.shedDirection,
       ridgeLine: geometry.ridgeLine,
-      hipLines: geometry.hipLines
+      hipLines: geometry.hipLines,
+      faces: geometry.faces
     });
   };
 

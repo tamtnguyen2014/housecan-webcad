@@ -791,6 +791,7 @@ const Page2D = () => {
                   end: { x: data.ridgeLine.points[2], y: data.ridgeLine.points[3] }
                 } : null,
                 hipLines: data.hipLines ? formatLines(data.hipLines) : [],
+                faces: data.faces || [],
                 offsetPolygon: data.redLine ? chunkPoints(data.redLine.points) : [],
                 polygon: data.blueLine ? chunkPoints(data.blueLine.points) : []
               };

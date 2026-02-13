@@ -1,9 +1,10 @@
-import { HipLineController } from './HipLineController';
+import { HipLineController, RoofFace } from './HipLineController';
 import { RidgeLineCalculator } from './RidgeLineCalculator';
 
 export interface RoofGeometryResult {
     ridgeLine: { start: { x: number; y: number }; end: { x: number; y: number }; length: number } | null;
     hipLines: Array<{ start: { x: number; y: number }; end: { x: number; y: number }; angle: number }>;
+    faces?: RoofFace[];
     shedArrow: { x: number, y: number, rotation: number, points: number[] } | null;
 }
 
@@ -44,14 +45,23 @@ export class RoofGeometryController {
                 // HIP ROOF: Use straight-skeleton
                 console.log('[ROOF] Using straight-skeleton for Hip Roof');
 
-                // Calculate both hip lines and ridge line from the offset polygon (outer eaves)
-                hipLines = await this.hipLineController.calculateHipLines(offsetPoly);
+                // Calculate both hip lines and ridge line and faces from the offset polygon (outer eaves)
+                const hipRoofResult = await this.hipLineController.calculateHipRoof(offsetPoly);
+                hipLines = hipRoofResult.hipLines;
+                const faces = hipRoofResult.faces;
                 ridgeLine = await this.hipLineController.calculateRidgeLine(offsetPoly);
 
-                console.log(`[ROOF] Skeleton generated: ${hipLines.length} hip/valley lines`);
+                console.log(`[ROOF] Skeleton generated: ${hipLines.length} hip/valley lines, ${faces.length} faces`);
                 if (ridgeLine) {
                     console.log(`[ROOF] Ridge found: length=${ridgeLine.length.toFixed(2)}`);
                 }
+
+                return {
+                    ridgeLine,
+                    hipLines,
+                    faces,
+                    shedArrow: null
+                };
             }
         } else {
             console.log(`[ROOF] Skipping hip/ridge calculations - roof style is "${style}", not "hip-gable"`);

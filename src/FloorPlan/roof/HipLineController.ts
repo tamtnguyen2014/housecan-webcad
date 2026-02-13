@@ -17,6 +17,14 @@ export interface HipLine {
     type?: 'edge' | 'ridge' | 'hip' | 'valley';
 }
 
+/**
+ * Đại diện cho một mặt của mái
+ */
+export interface RoofFace {
+    points: Point[];
+    edgeIndex: number;
+}
+
 // ... (HipLineController class implementation) ...
 
 
@@ -30,26 +38,40 @@ export class HipLineController {
     private hipLines: HipLine[] = [];
 
     /**
-     * Tính toán các đường Hip (Sống mái)
-     * Dựa trên logic: 1 điểm nằm trên biên, 1 điểm nằm bên trong
+     * Tính toán toàn bộ cấu trúc mái Hip (bao gồm cả hip lines và faces)
      */
-    public async calculateHipLines(vertices: Point[]): Promise<HipLine[]> {
+    public async calculateHipRoof(vertices: Point[]): Promise<{ hipLines: HipLine[], faces: RoofFace[] }> {
         const { skeleton } = await this.generateHipRoof(vertices);
-        if (!skeleton) return [];
+        if (!skeleton) return { hipLines: [], faces: [] };
 
         const allEdges = this.extractEdgesFromSkeleton(skeleton);
+        const verticesMap: Point[] = skeleton.vertices.map(v => ({ x: v[0], y: v[1] }));
 
         const hipLines: HipLine[] = allEdges.map(edge => ({
             start: edge.start,
             end: edge.end,
             angle: Math.atan2(edge.end.y - edge.start.y, edge.end.x - edge.start.x),
-            type: 'hip' // default
+            type: 'hip'
         }));
 
         this.classifyHipLines(hipLines, vertices);
 
+        const faces: RoofFace[] = skeleton.polygons.map((polyIndices, index) => ({
+            points: polyIndices.map(idx => verticesMap[idx]),
+            edgeIndex: index % vertices.length
+        }));
+
         this.hipLines = hipLines;
-        return hipLines;
+        return { hipLines, faces };
+    }
+
+    /**
+     * Tính toán các đường Hip (Sống mái)
+     * Dựa trên logic: 1 điểm nằm trên biên, 1 điểm nằm bên trong
+     */
+    public async calculateHipLines(vertices: Point[]): Promise<HipLine[]> {
+        const result = await this.calculateHipRoof(vertices);
+        return result.hipLines;
     }
 
     /**

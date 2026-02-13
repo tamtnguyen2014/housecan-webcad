@@ -11,6 +11,7 @@ export interface RoofBoundaryData {
     blueLine: { points: number[], stroke: string } | null;
     ridgeLine: { points: number[], stroke: string } | null;
     hipLines: Array<{ points: number[], stroke: string }> | null;
+    faces?: Array<{ points: Point2D[], edgeIndex: number }>;
     shedArrow: { x: number, y: number, rotation: number, points: number[] } | null;
 }
 

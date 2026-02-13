@@ -28,6 +28,11 @@ export interface HipLine {
     angle: number;
 }
 
+export interface RoofFace {
+    points: Point2D[];
+    edgeIndex: number;
+}
+
 export interface RoofData {
     polygon: Point2D[]; // Original polygon (blue line)
     offsetPolygon?: Point2D[]; // Offset polygon with overhang (red line)
@@ -38,6 +43,7 @@ export interface RoofData {
     shedDirection?: 'down' | 'up' | 'right' | 'left';
     ridgeLine?: RidgeLine;
     hipLines?: HipLine[];
+    faces?: RoofFace[];
     irimoyaRatio?: number; // 0 to 1, default 0.5
     hasChidori?: boolean;
 }
@@ -606,9 +612,7 @@ export class RoofGeometryBuilder {
 
     private buildHipRoof(data: RoofData): THREE.Group {
         const group = new THREE.Group();
-        // Use offsetPolygon (Red/Outer) for roof surface geometry if available
         const roofPolygon = data.offsetPolygon && data.offsetPolygon.length > 0 ? data.offsetPolygon : data.polygon;
-        // Use original polygon (Blue/Inner) for walls
         const wallPolygon = data.polygon;
 
         const runHeight = data.run / 1000;
@@ -616,67 +620,76 @@ export class RoofGeometryBuilder {
         const thickness = this.thickness;
         const EPSILON = 0.01;
 
-        // Base Walls - simply use the wallPolygon (inner)
+        // Base Walls
         const wallMesh = this.buildBaseWalls(wallPolygon, riseHeight, thickness);
         group.add(wallMesh);
 
-        // Skeleton / Topology Calculation
-        const ridgeLine = data.ridgeLine;
-        const hipLines = data.hipLines || [];
-        const rawPoints: Point2D[] = [];
-        if (ridgeLine && ridgeLine.start && ridgeLine.end) rawPoints.push(ridgeLine.start, ridgeLine.end);
-        hipLines.forEach(l => {
-            if (l.end) rawPoints.push(l.end);
-            if (l.start) rawPoints.push(l.start);
-        });
+        // --- NEW FACE-BASED MESH GENERATION ---
+        if (data.faces && data.faces.length > 0) {
+            console.log(`[3D Builder] Using ${data.faces.length} faces for Hip Roof mesh`);
 
-        const processedInternal: Point3D[] = [];
-        rawPoints.forEach(p => {
-            const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
-            const onBoundary = this.getDistToContour(p, roofPolygon) < EPSILON;
-            if (!exists && !onBoundary) {
-                processedInternal.push({ x: p.x, y: p.y, z: 0 });
+            // We need a way to calculate height for internal points. 
+            // The algorithm uses distance to contour for a perfect constant slope.
+            // First, find max distance to calibrate the height ratio if we don't have a direct slope
+            let maxDist = 0;
+            data.faces.forEach(face => {
+                face.points.forEach(p => {
+                    const d = this.getDistToContour(p, roofPolygon);
+                    if (d > maxDist) maxDist = d;
+                });
+            });
+
+            const getZ = (p: Point2D) => {
+                const d = this.getDistToContour(p, roofPolygon);
+                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                return riseHeight + ratio * runHeight;
+            };
+
+            for (const face of data.faces) {
+                const facePoints3D = face.points.map(p => new THREE.Vector3(p.x, getZ(p), -p.y));
+                this.createPanel(facePoints3D, group, thickness, face.points);
             }
-        });
 
-        let maxDist = 0;
-        processedInternal.forEach(p => {
-            const d = this.getDistToContour(p, roofPolygon);
-            if (d > maxDist) maxDist = d;
-        });
+            // Visualize Lines (Ridge/Hip)
+            this.addDebugLines(group, data.ridgeLine, data.hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
 
-        processedInternal.forEach(p => {
-            const d = this.getDistToContour(p, roofPolygon);
-            const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
-            p.z = riseHeight + ratio * runHeight;
-        });
+        } else {
+            // FALLBACK: Old heuristic mapping (for simple polygons)
+            console.warn('[3D Builder] No faces provided, falling back to heuristic mapping');
 
-        // Corner Mapping
-        const cornerToInternal: (THREE.Vector3 | null)[] = new Array(roofPolygon.length).fill(null);
-        const getZ = (p: Point2D) => {
-            const d = this.getDistToContour(p, roofPolygon);
-            const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
-            return riseHeight + ratio * runHeight;
-        };
+            const ridgeLine = data.ridgeLine;
+            const hipLines = data.hipLines || [];
+            const rawPoints: Point2D[] = [];
+            if (ridgeLine && ridgeLine.start && ridgeLine.end) rawPoints.push(ridgeLine.start, ridgeLine.end);
+            hipLines.forEach(l => {
+                if (l.end) rawPoints.push(l.end);
+                if (l.start) rawPoints.push(l.start);
+            });
 
-        hipLines.forEach(l => {
-            for (let i = 0; i < roofPolygon.length; i++) {
-                const cp = roofPolygon[i];
-                // Check distance to start of hip line
-                const d = Math.sqrt((cp.x - l.start.x) ** 2 + (cp.y - l.start.y) ** 2);
-                if (d < EPSILON) {
-                    const z = getZ(l.end);
-                    cornerToInternal[i] = new THREE.Vector3(l.end.x, z, -l.end.y);
-                    break;
+            const processedInternal: Point3D[] = [];
+            rawPoints.forEach(p => {
+                const exists = processedInternal.some(pt => Math.abs(pt.x - p.x) < EPSILON && Math.abs(pt.y - p.y) < EPSILON);
+                const onBoundary = this.getDistToContour(p, roofPolygon) < EPSILON;
+                if (!exists && !onBoundary) {
+                    processedInternal.push({ x: p.x, y: p.y, z: 0 });
                 }
-            }
-        });
+            });
 
+            let maxDist = 0;
+            processedInternal.forEach(p => {
+                const d = this.getDistToContour(p, roofPolygon);
+                if (d > maxDist) maxDist = d;
+            });
 
-        this.createPanelsForHipRoof(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON, thickness);
+            processedInternal.forEach(p => {
+                const d = this.getDistToContour(p, roofPolygon);
+                const ratio = maxDist > EPSILON ? (d / maxDist) : 0;
+                p.z = riseHeight + ratio * runHeight;
+            });
 
-        // Visualize Lines
-        this.addDebugLines(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
+            this.createPanelsForHipRoof(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON, thickness);
+            this.addDebugLines(group, ridgeLine, hipLines, roofPolygon, riseHeight, runHeight, maxDist, EPSILON);
+        }
 
         // Chidori Hafu Option
         if (data.hasChidori) {
@@ -957,27 +970,40 @@ export class RoofGeometryBuilder {
         return (p.x - (v.x + t * (w.x - v.x))) ** 2 + (p.y - (v.y + t * (w.y - v.y))) ** 2;
     }
 
-    private createPanel(verts: THREE.Vector3[], group: THREE.Group, thickness: number) {
+    private createPanel(verts: THREE.Vector3[], group: THREE.Group, thickness: number, verts2D?: Point2D[]) {
         if (verts.length < 3) return;
         const verticalOffset = thickness * 1.2;
         const topVerts = verts.map(v => new THREE.Vector3(v.x, v.y + verticalOffset, v.z));
         const pos: number[] = [];
 
         const pushTri = (vArr: THREE.Vector3[], i1: number, i2: number, i3: number) => {
+            if (!vArr[i1] || !vArr[i2] || !vArr[i3]) return;
             pos.push(vArr[i1].x, vArr[i1].y, vArr[i1].z);
             pos.push(vArr[i2].x, vArr[i2].y, vArr[i2].z);
             pos.push(vArr[i3].x, vArr[i3].y, vArr[i3].z);
         };
 
-        // Top Faces
-        for (let i = 1; i < verts.length - 1; i++) {
-            pushTri(topVerts, 0, i, i + 1); // CCW
+        // --- Triangulation Logic ---
+        if (verts2D && verts2D.length >= 3) {
+            // Robust Triangulation for complex faces
+            const contour = verts2D.map(p => new THREE.Vector2(p.x, p.y));
+            const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+
+            triangles.forEach(faceIndices => {
+                pushTri(topVerts, faceIndices[0], faceIndices[1], faceIndices[2]);
+            });
+            triangles.forEach(faceIndices => {
+                pushTri(verts, faceIndices[0], faceIndices[2], faceIndices[1]);
+            });
+        } else {
+            // Fallback Fan Triangulation (fine for simple convex faces like trapezoids)
+            for (let i = 1; i < verts.length - 1; i++) {
+                pushTri(topVerts, 0, i, i + 1); // Top (CCW)
+                pushTri(verts, 0, i + 1, i);     // Bottom (CW)
+            }
         }
-        // Bottom Faces
-        for (let i = 1; i < verts.length - 1; i++) {
-            pushTri(verts, 0, i + 1, i); // CW
-        }
-        // Side Faces
+
+        // Side Faces (Edge Bridge)
         for (let i = 0; i < verts.length; i++) {
             const next = (i + 1) % verts.length;
             const vc = verts[i];
