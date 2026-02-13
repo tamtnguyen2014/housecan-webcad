@@ -178,7 +178,7 @@ export class RoofGeometryController {
                 // Vertical Ridge
                 hipLines.push({ start: { x: innerMinX, y: innerMinY }, end: { x: innerMaxX, y: innerMinY }, angle: 0 }); // Top
                 hipLines.push({ start: { x: innerMinX, y: innerMaxY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Bottom
-                hipLines.push({ start: { x: innerMinX, y: innerMaxY }, end: { x: innerMinX, y: innerMaxY }, angle: 0 }); // Left
+                hipLines.push({ start: { x: innerMinX, y: innerMinY }, end: { x: innerMinX, y: innerMaxY }, angle: 0 }); // Left
                 hipLines.push({ start: { x: innerMaxX, y: innerMinY }, end: { x: innerMaxX, y: innerMaxY }, angle: 0 }); // Right
 
                 const midX = (innerMinX + innerMaxX) / 2;
