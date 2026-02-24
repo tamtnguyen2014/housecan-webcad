@@ -49,16 +49,6 @@ export class SnapHelper {
     // Cập nhật spacing cho logic Math Snap\
 
     this.currentGridSpacing = gridSize * snapValue;
-    // this.snap_value = snapValue; // Lưu snap value từ event system
-    // console.log(
-    //   '[SnapHelper] Current grid spacing set to:',
-    //   this.currentGridSpacing
-    // );
-    // console.log(
-    //   '[SnapHelper] Creating snap points with snap value:',
-    //   snapValue
-    // );
-    // console.log('[SnapHelper] Grid size:', gridSize);
 
     // Xóa danh sách snap points cũ
     this.snapPoints = [];
@@ -114,14 +104,6 @@ export class SnapHelper {
     options?: { width?: number; height?: number; isEdgeSnap?: boolean }
   ): { x: number; y: number } | null {
     let effectiveGridSize = this.currentGridSpacing; // Ưu tiên dùng spacing đã lưu từ createSnapPoints
-    // console.log(
-    //   '[SNAP] Finding nearest snap point for pos:',
-    //   pos,
-    //   'with category:',
-    //   category,
-    //   'options:',
-    //   options
-    // );
 
     // snap logic cho room
     if (category === 'room') {
@@ -180,6 +162,16 @@ export class SnapHelper {
           y: snappedTopLeft.y + options.height / 2,
         };
       }
+    }
+
+    // snap logic cho wall (snap theo center point)
+    if (category === 'wall') {
+      // Wall snap trực tiếp theo center point
+      const snappedX =
+        Math.round(pos.x / effectiveGridSize) * effectiveGridSize;
+      const snappedY =
+        Math.round(pos.y / effectiveGridSize) * effectiveGridSize;
+      return { x: snappedX, y: snappedY };
     }
     // cho các category khác
     // Fallback: snap trực tiếp (cho các trường hợp không có dimensions)

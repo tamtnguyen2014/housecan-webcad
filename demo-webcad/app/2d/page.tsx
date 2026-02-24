@@ -52,6 +52,7 @@ import {
   VentilationEquipmentHandler,
   ShapeHandler,
   WallHandler,
+  PillarHandler,
   FloorContainerHandler,
   Element,
   BaseItem,
@@ -223,7 +224,7 @@ const Page2D = () => {
   };
   const [selectedRoomsForMerge, setSelectedRoomsForMerge] = useState<string[]>([]);
   // [ADD] Unified Context menu state for Door/Stair/Equipment/Electrical right-click
-  type ElementCtxMenuType = 'door' | 'stair' | 'bim' | 'pillar' | 'wall' | 'equipment' | 'ventilation_equipment' | 'electrical' | 'window';
+  type ElementCtxMenuType = Category;
   const [elementCtxMenu, setElementCtxMenu] = useState<{
     visible: boolean;
     x: number;
@@ -241,16 +242,16 @@ const Page2D = () => {
   // Helper function to get display name for element type
   const getElementDisplayName = (type: ElementCtxMenuType | null): string => {
     if (!type) return 'Element';
-    const displayNames: Record<ElementCtxMenuType, string> = {
+    const displayNames: Partial<Record<ElementCtxMenuType, string>> = {
       door: 'Door',
       stair: 'Stair',
-      bim: 'BIM',
       pillar: 'Pillar',
       wall: 'Wall',
       equipment: 'Equipment',
       ventilation_equipment: 'Ventilation Equipment',
       electrical: 'Electrical',
       window: 'Window',
+
     };
     return displayNames[type] || type.charAt(0).toUpperCase() + type.slice(1);
   };
@@ -288,7 +289,6 @@ const Page2D = () => {
         return VentilationEquipmentHandler.getInstance() as unknown as FacilityHandlerLike;
       case 'electrical':
         return ElectricalHandler.getInstance() as unknown as FacilityHandlerLike;
-      case 'bim':
       case 'pillar':
       case 'wall':
         return EquipmentHandler.getInstance() as unknown as FacilityHandlerLike;
@@ -1159,7 +1159,7 @@ const Page2D = () => {
       });
 
       setSelectedElementId(payload.shapeId);
-      setSelectedElementType('shape');
+      setSelectedElementType(Category.SHAPE);
       setShapeCtxMenu({
         visible: true,
         x: payload.left,
@@ -1344,7 +1344,6 @@ const Page2D = () => {
         viewerRef.current.render(true);
       }
     };
-    eventBus.on('draft-created', handleDraftCreated);
     eventBus.on('draft-created', handleDraftCreated);
 
     // Handle furniture creation (unified for all furniture types)
@@ -1660,7 +1659,7 @@ const Page2D = () => {
 
     // Handle furniture selection (unified for all furniture types)
     // Giống room-selection-changed của room
-    const handleFurnitureSelected = (payload: { id: string | null; type: string | null, data: any | null }) => {
+    const handleFurnitureSelected = (payload: { id: string | null; type: Category | null, data: any | null }) => {
       console.log('Furniture selected:', payload);
 
       // Clear selection if id is null (when clicking outside)
@@ -1691,7 +1690,7 @@ const Page2D = () => {
       setSelectedRoomId(null);
 
       // Hiển thị context menu khi click/select door
-      if (payload.type === 'door' && payload.data) {
+      if (payload.type === Category.DOOR && payload.data) {
         let menuX = 0;
         let menuY = 0;
 
@@ -1721,7 +1720,7 @@ const Page2D = () => {
           x: menuX,
           y: menuY,
           elementId: payload.id,
-          elementType: 'door'
+          elementType: Category.DOOR
         });
       }
     };
@@ -1742,10 +1741,10 @@ const Page2D = () => {
       console.log('Entity selected:', payload);
 
       // Map category to element type
-      let elementType: string | null = null;
+      let elementType: Category | null = null;
       switch (payload.category) {
         case Category.ROOM:
-          elementType = 'room';
+          elementType = Category.ROOM;
           setSelectedRoomId(payload.entityId);
 
           // Log thông tin chu vi khi click vào room (chỉ console.log, không hiển thị alert)
@@ -1799,43 +1798,12 @@ const Page2D = () => {
             }
           }
           break;
-        case Category.FITTING:
-        case Category.DOOR:
-        case Category.OPENING:
-          elementType = 'door';
-          break;
-        case Category.STAIR:
-          elementType = 'stair';
-          break;
-        case Category.WINDOW:
-          elementType = 'window';
-          break;
-        case Category.PILLAR:
-          elementType = 'pillar';
-          break;
-        case Category.WALL:
-          elementType = 'wall';
-          break;
-        case Category.EQUIPMENT:
-          break;
-        case Category.ELECTRICAL:
-          elementType = 'electrical';
-          break;
-        case Category.VENTILATION_EQUIPMENT:
-          elementType = 'ventilation_equipment';
-          break;
-        case Category.SHAPE:
-          elementType = 'shape';
-          break;
-        case Category.STRUCTURE:
-          elementType = 'structure';
-          break;
         default:
           elementType = null;
       }
-
+      
       setSelectedElementId(payload.entityId);
-      setSelectedElementType(elementType);
+      setSelectedElementType(payload.category);
 
       // Only set selectedRoomId for room, otherwise clear it
       if (payload.category !== Category.ROOM) {
@@ -2002,7 +1970,7 @@ const Page2D = () => {
 
 
     // Listen for selection changes
-    type SelectionChangedPayload = { elementId: string | null; elementType: string | null };
+    type SelectionChangedPayload = { elementId: string | null; elementType: Category | null };
     const handleSelectionChanged = (payload: SelectionChangedPayload) => {
       console.log('Selection changed:', payload);
       setSelectedElementId(payload.elementId);
@@ -2134,6 +2102,10 @@ const Page2D = () => {
         console.error('[Page2D] Error in handleFloorPlanInfo:', error);
       }
     };
+    const handleWallEditDeactivated = () => {
+      setWallEditMode(EditMode.OFF)
+      wallEditModeRef.current = EditMode.OFF
+    }
 
 
     eventBus.on('floorplan-info', handleFloorPlanInfo);
@@ -2156,6 +2128,7 @@ const Page2D = () => {
     eventBus.on('zoom-changed', handleZoomChanged);
     eventBus.on('wall-clicked', handleWallClicked);
     eventBus.on('room-created', handleRoomCreated);
+    eventBus.on('wall-edit-deactivated', handleWallEditDeactivated);
 
 
     // Listen for room segments changed (chu vi sàn và chu vi tường)
@@ -2391,8 +2364,8 @@ const Page2D = () => {
       });
 
       setSelectedElementId(payload.openingId);
-      setSelectedElementType('door');
-      setElementCtxMenu({ visible: true, x: payload.left, y: payload.top, elementId: payload.openingId, elementType: 'door' });
+      setSelectedElementType(Category.DOOR);
+      setElementCtxMenu({ visible: true, x: payload.left, y: payload.top, elementId: payload.openingId, elementType:Category.DOOR});
     };
     eventBus.on('opening-context-menu', handleDoorContextMenu);
 
@@ -2434,7 +2407,7 @@ const Page2D = () => {
       const fittingData = payload.fittingData as any;
       const category = fittingData?.category || 'fitting';
       const isWindow = category === 'window' || category === Category.WINDOW;
-      const elementType: ElementCtxMenuType = isWindow ? 'window' : 'door';
+      const elementType: ElementCtxMenuType = isWindow ? Category.WINDOW : Category.DOOR;
       if (payload.fittingId) {
         showElementContextMenu(payload.fittingId, elementType, payload.left, payload.top);
       }
@@ -2444,7 +2417,7 @@ const Page2D = () => {
     // Window
     const handleWindowContextMenu = (payload: ContextMenuPayload) => {
       if (payload.windowId) {
-        showElementContextMenu(payload.windowId, 'window', payload.left, payload.top);
+        showElementContextMenu(payload.windowId, Category.WINDOW, payload.left, payload.top);
       }
     };
     eventBus.on('window-context-menu', handleWindowContextMenu);
@@ -2452,7 +2425,7 @@ const Page2D = () => {
     // Stair
     const handleStairContextMenu = (payload: ContextMenuPayload) => {
       if (payload.stairId) {
-        showElementContextMenu(payload.stairId, 'stair', payload.left, payload.top);
+        showElementContextMenu(payload.stairId, Category.STAIR, payload.left, payload.top);
       }
     };
     eventBus.on('stair-context-menu', handleStairContextMenu);
@@ -2469,7 +2442,7 @@ const Page2D = () => {
     // Equipment (from EquipmentHandler)
     const handleEquipmentContextMenuDirect = (payload: ContextMenuPayload) => {
       if (payload.equipmentId) {
-        showElementContextMenu(payload.equipmentId, 'equipment', payload.left, payload.top);
+        showElementContextMenu(payload.equipmentId, Category.EQUIPMENT, payload.left, payload.top);
       }
     };
     eventBus.on('equipment-context-menu', handleEquipmentContextMenuDirect);
@@ -2477,7 +2450,7 @@ const Page2D = () => {
     // Ventilation Equipment
     const handleVentilationEquipmentContextMenu = (payload: ContextMenuPayload) => {
       if (payload.ventilationEquipmentId) {
-        showElementContextMenu(payload.ventilationEquipmentId, 'ventilation_equipment', payload.left, payload.top);
+        showElementContextMenu(payload.ventilationEquipmentId, Category.VENTILATION_EQUIPMENT, payload.left, payload.top);
       }
     };
     eventBus.on('ventilation-equipment-context-menu', handleVentilationEquipmentContextMenu);
@@ -2485,7 +2458,7 @@ const Page2D = () => {
     // Electrical
     const handleElectricalContextMenu = (payload: ContextMenuPayload) => {
       if (payload.electricalId) {
-        showElementContextMenu(payload.electricalId, 'electrical', payload.left, payload.top);
+        showElementContextMenu(payload.electricalId, Category.ELECTRICAL, payload.left, payload.top);
       }
     };
     eventBus.on('electrical-context-menu', handleElectricalContextMenu);
@@ -2852,10 +2825,10 @@ const Page2D = () => {
 
       // Convert all entities to JSON format
       // Phòng được merge sẽ có format đặc biệt với roomData và oldRoomData
-      const rootItem = FloorPlan.rootItem === null ? []: [FloorPlan.rootItem];
+      const rootItem = FloorPlan.rootItem === null ? [] : [FloorPlan.rootItem];
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
       const removedItems = convertAllEntitiesToJson(removedEntities);
-      const jsonItems = [...rootItem,...notRemovedItems, ...removedItems];
+      const jsonItems = [...rootItem, ...notRemovedItems, ...removedItems];
       // Log tổng kết (có thể comment nếu không cần)
       // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
       //   totalEntities: allEntities.length,
@@ -3045,51 +3018,10 @@ const Page2D = () => {
     const jsonData = jsonPath ? await loadScanData(jsonPath) : null;
     const objectDatas = await ServiceAPI.getInstance().loadObjectJsonData('/assets/object/counting.json', sidebarData);
 
-    // TODO: Xử lý objectDatas để load và render các object entities
-    // if (objectDatas) {
-    //   console.log('objectDatas:', objectDatas);
-    //   for (const objectData of objectDatas) {
-    //     const facilityItem: FacilityItem = {
-    //       ...(objectData as BaseItem),
-    //       width: (objectData as any).width || 100,
-    //       height: (objectData as any).height || 100,
-    //     } as FacilityItem;
-    //     
-    //     const objectHandler = ObjectHandler.getInstance();
-    //     const objectEntity = objectHandler.createFromPosition({x: objectData.attributes.x, y: objectData.attributes.y}, facilityItem);
-    //     objectEntity.identifier = uuidv4();
-    //     objectEntity.name = objectData.name_ja;
-    //     if (!objectHandler.isContextReady()) {
-    //       // Dùng facility group cho stairs - chung với door (fitting)
-    //       const facilityGroup = viewerRef.current?.getFacilityGroup();
-    //       const mainLayer = viewerRef.current?.getMainLayer();
-    //       const eventBus = EventBus.getInstance();
-    //       const scale = viewerRef.current?.getScale();
-    //       
-    //       if (facilityGroup && mainLayer) {
-    //         objectHandler.setRenderingContext(
-    //           eventBus,
-    //           scale || 100,
-    //           facilityGroup,
-    //           mainLayer
-    //         );
-    //       } else {
-    //         console.warn('[OBJECT] Cannot setup context: missing facilityGroup or mainLayer');
-    //       }
-    //     }
-    //     objectHandler.addEntity(objectEntity);
-    //     objectHandler.render(objectEntity);
-    //   }
-    // }
-
-    // Tạo FloorPlan từ JSON hoặc tạo mới nếu không có JSON
     const currentFloorPlan = jsonData
       ? (FloorPlan.fromJson(jsonData) as FloorPlan)
       : new FloorPlan();
 
-    // Xóa FloorContainer nếu không phải F1 (FloorContainer chỉ hiển thị ở F1)
-    // Cần xóa từ FloorPlan mới vì có thể JSON chứa FloorContainer
-    // Và cũng cần xóa từ FloorContainerHandler vì createEntity() tự động add vào handler
     if (floorType !== FloorType.F1) {
       const floorContainers = currentFloorPlan.entities.getByCategory(Category.FLOOR_CONTAINER) || [];
       console.log('[handleAutoLoad] Removing FloorContainer for non-F1 floor:', floorContainers.length);
@@ -3166,6 +3098,7 @@ const Page2D = () => {
     VentilationEquipmentHandler.getInstance().setSelectionEnabled(enabled);
     ObjectHandler.getInstance().setSelectionEnabled(enabled);
     WallHandler.getInstance().setSelectionEnabled(enabled);
+    PillarHandler.getInstance().setSelectionEnabled(enabled);
     FloorContainerHandler.getInstance().setSelectionEnabled(enabled);
   };
 
@@ -3179,6 +3112,7 @@ const Page2D = () => {
     VentilationEquipmentHandler.getInstance().clearSelection();
     ObjectHandler.getInstance().clearSelection();
     WallHandler.getInstance().clearSelection();
+    PillarHandler.getInstance().clearSelection();
     FloorContainerHandler.getInstance().clearSelection();
 
     setSelectedRoomId(null);
@@ -3603,9 +3537,15 @@ const Page2D = () => {
     if (!viewer) {
       return
     }
-    setWallEditMode(mode)
-    wallEditModeRef.current = mode
-    viewer.handleEditWall(mode, roomId)
+    const isEditHandleActivate = viewer.handleEditWall(mode, roomId)
+    if (isEditHandleActivate) {
+      setWallEditMode(mode)
+      wallEditModeRef.current = mode
+    } else {
+      setWallEditMode(EditMode.OFF)
+      wallEditModeRef.current = EditMode.OFF
+    }
+
   }
 
 
@@ -4084,6 +4024,16 @@ const Page2D = () => {
                 />
               </div>
 
+              <div className='border-t my-2'></div>
+              <button
+                className='w-full text-left px-2 py-2 hover:bg-gray-100 text-red-600 rounded flex items-center gap-2'
+                onClick={() => {
+                  handleDeleteElement();
+                  setShapeCtxMenu(s => ({ ...s, visible: false }));
+                }}
+              >
+                <span>Delete Shape</span>
+              </button>
               {/* Close button */}
               <button
                 className='w-full mt-2 px-3 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded'

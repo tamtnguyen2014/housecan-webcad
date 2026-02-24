@@ -142,7 +142,7 @@ export abstract class EntityHandler<TEntity extends IEntity> {
 
       this.konvaLayer?.batchDraw();
     } else {
-      console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
+      // console.warn(`[EntityHandler] Entity.render() did not return a valid Konva.Group:`, entity.identifier);
     }
   }
 

@@ -70,6 +70,22 @@ export class EquipmentHandler extends FacilityHandler {
     const equipmentEntity = new EquipmentEntity();
     equipmentEntity.setEntityByItem(item as EquipmentItem);
     equipmentEntity.setPosition(position);
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        equipmentEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        equipmentEntity.attributes.project_room_id = equipmentEntity.project_room_id;
+        equipmentEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(equipmentEntity);
     this.emitDataChangedEvent(equipmentEntity.id, equipmentEntity, true);
     return equipmentEntity;

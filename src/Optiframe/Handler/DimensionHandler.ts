@@ -176,7 +176,7 @@ export class DimensionHandler {
 
     private createAutoBoundaryDimensions(points: Point2D[], boundaryLine: LineEq, offsetSign: number): DimensionEntity[] {
         const offset = 1;
-        const overallOffset = 0.6;
+        const overallOffset = 0.7;
         const dimLine = boundaryLine.parallelDis(offsetSign * offset);
         const dims: DimensionEntity[] = [];
 

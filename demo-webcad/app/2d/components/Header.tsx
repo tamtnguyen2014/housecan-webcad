@@ -421,7 +421,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                 <span className='font-semibold'>Auto Dimension {isAutoDimension ? 'ON' : 'OFF'}</span>
               </button>
             </div>
-            <div className='flex h-full items-center border-r px-3.5'>
+            {/* <div className='flex h-full items-center border-r px-3.5'>
               <button
                 onClick={() => eventBus.emit('change-draw-mode', { mode: 'ROOF' })}
                 className={cn(
@@ -431,7 +431,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
               >
                 <span className='font-semibold'>Roof</span>
               </button>
-            </div>
+            </div> */}
             {/* menu edit */}
             <div className='flex h-full items-center border-r px-3.5'>
               <DropdownMenu>

@@ -1693,7 +1693,10 @@ export function drawDimensions(
       verticalAlign: 'bottom',
     });
 
-    const padding = ViewerConfig.DIMENSION.TEXT_PADDING * 2;
+    // Calculate padding to ensure text is above the line
+    // Use text height + padding to push text completely above the line
+    const textHeight = text.height();
+    const padding = textHeight + ViewerConfig.DIMENSION.TEXT_PADDING;
 
     // Luôn căn giữa theo chiều ngang và cách một khoảng padding theo chiều dọc
     text.offsetX(text.width() / 2);

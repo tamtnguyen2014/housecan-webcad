@@ -17,6 +17,7 @@ export interface PointConfig {
   createDataCallback: (points: Point[]) => any;
   getSnapPoints?: () => Point[];
   snapThreshold?: number;
+  autoDisable?: boolean;
 }
 
 export class PointDrawingHelper extends BaseDrawingHelper {
@@ -65,9 +66,9 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     this.stopEvent(e);
     let pos = this.getCanvasPosition(e.evt);
-    let isSnapped = false;
+    let isSnappedToPoint = false;
 
-    // Apply snap on click
+    // Apply snap to specific points first (priority)
     if (this.config?.getSnapPoints) {
       const snapPoints = this.config.getSnapPoints();
       if (this.points.length > 0) {
@@ -79,12 +80,24 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       const snapped = this.findNearestPoint(pos, snapPoints, threshold);
       if (snapped) {
         pos = snapped;
-        isSnapped = true;
+        isSnappedToPoint = true;
       }
 
-      // Strict Mode: Only allow if snapped
-      if (!isSnapped) {
-        return;
+      // Strict Mode: Only allow if snapped to point OR grid
+      if (!isSnappedToPoint) {
+        // Try snap to grid as fallback
+        if (this.snapHandler && this.snapHandler.canSnap()) {
+          pos = this.snapHandler.applySnapWithConversion(pos);
+          // Allow click after grid snap
+        } else {
+          // No snap available, don't allow click in strict mode
+          return;
+        }
+      }
+    } else {
+      // No snapPoints config, just snap to grid if available
+      if (this.snapHandler && this.snapHandler.canSnap()) {
+        pos = this.snapHandler.applySnapWithConversion(pos);
       }
     }
 
@@ -93,8 +106,9 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     let pos = this.getCanvasPosition(e.evt);
+    let isSnappedToPoint = false;
 
-    // SNAP LOGIC
+    // SNAP LOGIC 1: Snap to specific points (wall nodes, room nodes) - priority
     if (this.config?.getSnapPoints) {
       const snapPoints = this.config.getSnapPoints();
       // Also add the start point to snap list (to close loop)
@@ -108,10 +122,17 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
       if (snapped) {
         pos = snapped;
+        isSnappedToPoint = true;
         this.showSnapIndicator(pos);
-      } else {
-        this.hideSnapIndicator();
       }
+    }
+
+    // SNAP LOGIC 2: Snap to grid (if not snapped to point and snapHandler is available)
+    if (!isSnappedToPoint && this.snapHandler && this.snapHandler.canSnap()) {
+      pos = this.snapHandler.applySnapWithConversion(pos);
+      this.showSnapIndicator(pos);
+    } else if (!isSnappedToPoint) {
+      this.hideSnapIndicator();
     }
 
     if (this.points.length === 0) return;
@@ -173,18 +194,18 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.points.push(pos);
 
     // Add point marker
-    const pointCircle = new Konva.Circle({
-      x: pos.x,
-      y: pos.y,
-      radius: 6 / this.scale,
-      fill: '#ef4444',
-      stroke: '#fff',
-      strokeWidth: 1 / this.scale,
-      listening: false,
-    });
+    // const pointCircle = new Konva.Circle({
+    //   x: pos.x,
+    //   y: pos.y,
+    //   radius: 6 / this.scale,
+    //   fill: '#ef4444',
+    //   stroke: '#fff',
+    //   strokeWidth: 1 / this.scale,
+    //   listening: false,
+    // });
 
-    this.drawGroup.add(pointCircle);
-    this.pointShapes.push(pointCircle);
+    // this.drawGroup.add(pointCircle);
+    // this.pointShapes.push(pointCircle);
 
     // Wall Autocomplete Logic (minPoints=2)
     if (minPoints === 2 && this.points.length >= minPoints) {
@@ -234,6 +255,10 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       elementType: this.config,
     });
 
+    if (this.config?.autoDisable) {
+      this.disable();
+    }
+
     // Clear state
     this.points = [];
     this.clearPreview();
@@ -248,6 +273,12 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     if (this.previewShape) {
       this.previewShape.destroy();
       this.previewShape = null;
+    }
+
+    // Clear snap indicator
+    if (this.snapShape) {
+      this.snapShape.destroy();
+      this.snapShape = null;
     }
   }
 
