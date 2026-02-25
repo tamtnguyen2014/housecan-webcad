@@ -16,6 +16,7 @@ import { useRef } from 'react';
 import { ShapeType as FloorPlanShapeType } from '../../../../src/FloorPlan/types/ShapeData';
 import { DrawMode } from '../../../../src/FloorPlan/presentation/helpers/RoomDrawHelper';
 import { EventBus } from '../../../../src';
+import SiteMapGoogleTutorialDialog from './GoogleMap';
 
 interface SidebarLeftProps {
   sidebarData: Element<BaseItem>[];
@@ -26,10 +27,26 @@ interface SidebarLeftProps {
   onDrawShape?: (shapeType: FloorPlanShapeType | null) => void;
   onDrawDraft?: (draftItem: DraftItem | null) => void;
   onDraftSubModeChange?: (mode: 'load' | 'edit' | null) => void;
+  onDrawSitescan?: (active: boolean) => void;
+  isSitescanDrawing?: boolean;
+  onSitescanDragModeChange?: (active: boolean) => void;
+  onImportGoogleMap?: (data: any) => void;
   // End add
 }
 
-const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure, onDrawShape, onDrawDraft, onDraftSubModeChange }: SidebarLeftProps) => {
+const SidebarLeft = ({
+  sidebarData,
+  onDrawRoom,
+  onDrawFacility,
+  onDrawStructure,
+  onDrawShape,
+  onDrawDraft,
+  onDraftSubModeChange,
+  onDrawSitescan,
+  isSitescanDrawing,
+  onSitescanDragModeChange,
+  onImportGoogleMap
+}: SidebarLeftProps) => {
   const [selectedRoomItem, setSelectedRoomItem] = useState<RoomItem | null>(null);
   const [selectedFacilityItem, setSelectedFacilityItem] = useState<FacilityItem | null>(null);
   const [selectedStructureItem, setSelectedStructureItem] = useState<StructureItem | null>(null);
@@ -40,6 +57,7 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
   const [selectedShapeType, setSelectedShapeType] = useState<FloorPlanShapeType | null>(null);
   const [draftSubMode, setDraftSubMode] = useState<'load' | 'edit' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isGoogleMapOpen, setIsGoogleMapOpen] = useState(false);
   //console.log("SIDE DATA", sidebarLeftData)
 
   useEffect(() => {
@@ -193,6 +211,16 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
             collapsible
             className='w-full'
             defaultValue='item-1'
+            onValueChange={(value) => {
+              // Item ID for Site Scan is 12
+              if (value === 'item-12') {
+                if (onSitescanDragModeChange) onSitescanDragModeChange(true);
+                if (onDrawSitescan) onDrawSitescan(false);
+              } else {
+                if (onSitescanDragModeChange) onSitescanDragModeChange(false);
+                if (onDrawSitescan) onDrawSitescan(false);
+              }
+            }}
           >
             {sidebarLeftData.map((menu) => (
               <AccordionItem
@@ -238,8 +266,6 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                     </div>
                   )}
 
-
-
                   {/* Draft sub-mode buttons */}
                   {menu.category === Category.DRAFT && (
                     <div className='flex gap-1 mb-1'>
@@ -272,10 +298,54 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
                     </div>
                   )}
 
+                  {/* Site Scan drawing button */}
+                  {menu.category === Category.SITESCAN && (
+                    <div className='flex flex-col gap-2 mb-1'>
+                      <Button
+                        size='sm'
+                        variant={isSitescanDrawing ? 'default' : 'outline'}
+                        className={cn(
+                          'w-full text-xs',
+                          isSitescanDrawing
+                            ? 'bg-green-500 text-white hover:bg-green-600'
+                            : 'bg-white text-gray-700'
+                        )}
+                        onClick={() => {
+                          const newDrawingState = !isSitescanDrawing;
+                          if (onDrawSitescan) onDrawSitescan(newDrawingState);
+                          // If starting to draw, disable dragging
+                          if (newDrawingState && onSitescanDragModeChange) {
+                            onSitescanDragModeChange(false);
+                          } else if (onSitescanDragModeChange) {
+                            onSitescanDragModeChange(true);
+                          }
+                        }}
+                      >
+                        {isSitescanDrawing ? 'Finish Site Scan' : 'Draw Site Scan Area'}
+                      </Button>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        className={cn(
+                          'w-full text-xs bg-white text-gray-700'
+                        )}
+                        onClick={() => {
+                          setIsGoogleMapOpen(true);
+                        }}
+                      >
+                        google map
+                      </Button>
+                    </div>
+                  )}
+
                   <div className='grid grid-cols-2 gap-0.5'>
                     {menu.items.map((item) => {
-                      // Skip rendering individual items for DRAFT category
-                      if ((menu.category as string) === Category.DRAFT) return null;
+                      // Skip rendering individual items for DRAFT and SITESCAN categories
+                      if (
+                        (menu.category as string) === Category.DRAFT ||
+                        (menu.category as string) === Category.SITESCAN
+                      )
+                        return null;
 
                       // Type-safe item handling based on category
                       let itemKey: string;
@@ -382,6 +452,14 @@ const SidebarLeft = ({ sidebarData, onDrawRoom, onDrawFacility, onDrawStructure,
           </Accordion>
         </div>
       </ScrollArea>
+      <SiteMapGoogleTutorialDialog
+        open={isGoogleMapOpen}
+        setOpen={setIsGoogleMapOpen}
+        onImport={(data) => {
+          if (onImportGoogleMap) onImportGoogleMap(data);
+          setIsGoogleMapOpen(false);
+        }}
+      />
     </div>
   );
 };

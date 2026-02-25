@@ -83,9 +83,9 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       }
 
       // Strict Mode: Only allow if snapped
-      if (!isSnapped) {
-        return;
-      }
+      // if (!isSnapped) {
+      //   return;
+      // }
     }
 
     this.addPoint(pos);

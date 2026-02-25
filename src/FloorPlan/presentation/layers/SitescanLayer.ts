@@ -22,6 +22,7 @@ export interface SitescanLayerConfig {
   zIndex?: number;
   groundExpandFactor?: number;
   roomScanData?: any;
+  eventBus?: any;
 }
 
 /**
@@ -38,6 +39,7 @@ export class SitescanLayer {
   private groundExpandFactor: number;
   private roomScanData?: any;
   private roomScanOrientations: any[] = [];
+  private eventBus: any;
 
   // Rotation config - same as AreaRenderer
   private readonly maxDeltaRotationDeg: number = 20; // clamp delta to avoid over-rotation
@@ -45,6 +47,7 @@ export class SitescanLayer {
 
   // Visibility tracking by area type
   private areaTypeVisibility: Map<string, boolean> = new Map();
+  private areNodesVisible: boolean = false;
 
   /**
    * Create a new SitescanLayer
@@ -54,12 +57,13 @@ export class SitescanLayer {
     this.isVisible = config.visible ?? true;
     this.groundExpandFactor = config.groundExpandFactor ?? 1.25;
     this.roomScanData = config.roomScanData;
+    this.eventBus = config.eventBus;
 
     // Create dedicated group for sitescan areas
     this.sitescanGroup = new Konva.Group({
       name: 'sitescanGroup',
       visible: this.isVisible,
-      listening: false,
+      listening: true, // Enable listening for interactions
     });
 
     // Add to parent group
@@ -68,9 +72,78 @@ export class SitescanLayer {
     // Set z-index
     if (config.zIndex !== undefined) {
       this.sitescanGroup.zIndex(config.zIndex);
+    } else {
+      this.sitescanGroup.moveToBottom();
     }
 
+    // Setup drag events
+    this.setupDragEvents();
+
     console.log('[SitescanLayer] Initialized');
+  }
+
+  /**
+   * Setup drag events for the layer
+   */
+  private setupDragEvents(): void {
+    // [ADD] Prevent drawing points when clicking to drag
+    // Move cancelBubble to the group level so children don't block the group's drag start
+    this.sitescanGroup.on('mousedown', (e) => {
+      if (this.sitescanGroup.draggable()) {
+        console.log(
+          '[SitescanLayer] Group mousedown - blocking bubble to stage'
+        );
+        e.cancelBubble = true;
+      }
+    });
+
+    this.sitescanGroup.on('dragstart', () => {
+      console.log('[SitescanLayer] Drag start');
+      if (this.eventBus) {
+        this.eventBus.emit('sitescan-drag-start');
+      }
+    });
+
+    this.sitescanGroup.on('dragend', () => {
+      const pos = this.sitescanGroup.position();
+      console.log('[SitescanLayer] Drag end at:', pos);
+
+      // If we want to persist this, we might need to update the data
+      // but for now just emiting the event
+      if (this.eventBus) {
+        this.eventBus.emit('sitescan-dragged', {
+          position: pos,
+        });
+      }
+    });
+  }
+
+  /**
+   * Set the layer draggable
+   */
+  public setDraggable(enabled: boolean): void {
+    this.sitescanGroup.draggable(enabled);
+    // Explicitly set cursor on the group's children or use stage cursor
+    const stage = this.sitescanGroup.getStage();
+    if (stage) {
+      stage.container().style.cursor = enabled ? 'move' : 'default';
+    }
+
+    // Also toggle nodes visibility when draggable is enabled for manual areas
+    this.setNodesVisible(enabled);
+  }
+
+  /**
+   * Set nodes visibility
+   */
+  public setNodesVisible(visible: boolean): void {
+    this.areNodesVisible = visible;
+    const nodes = this.sitescanGroup.find('.sitescan-node');
+    nodes.forEach((node) => {
+      node.visible(visible);
+      node.listening(visible);
+    });
+    this.sitescanGroup.getLayer()?.batchDraw();
   }
 
   /**
@@ -102,7 +175,28 @@ export class SitescanLayer {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       const data = await response.json();
-      this.loadData(data);
+      console.log('[SitescanLayer] Loaded data from URL:', data);
+
+      if (Array.isArray(data)) {
+        // Tìm item có type là 'sitescan' trong mảng
+        const sitescanItem = data.find((item: any) => item.type === 'sitescan');
+        if (sitescanItem && sitescanItem.annotation) {
+          // Load dữ liệu chính
+          this.loadData(sitescanItem.annotation);
+
+          // Nếu có thông tin orientations bên trong thì load luôn
+          if (sitescanItem.annotation.roomScanOrientations) {
+            this.loadRoomScanOrientations(
+              sitescanItem.annotation.roomScanOrientations
+            );
+          }
+        } else {
+          console.error('[SitescanLayer] No sitescan item found in data array');
+        }
+      } else {
+        // Nếu không phải mảng, load như cũ
+        this.loadData(data);
+      }
     } catch (error) {
       console.error('[SitescanLayer] Failed to load data from URL:', error);
       throw error;
@@ -360,12 +454,17 @@ export class SitescanLayer {
     }
 
     // Step 3: Total rotation = baseRotation (from headings) + deltaRotation (to square up)
+    // [ADD] Skip alignment for manual drawings
+    const isManualData = this.areaScanData.isManual;
     let rotationNeeded = baseRotation + deltaRotation;
+    if (isManualData) {
+      rotationNeeded = 0;
+    }
 
     // Apply rotation and position
     const areaAnchor = this.getAreaAnchor();
 
-    if (areaAnchor) {
+    if (areaAnchor && !isManualData) {
       // Set pivot to area center
       this.sitescanGroup.offset({ x: areaAnchor.x, y: areaAnchor.y });
 
@@ -400,7 +499,8 @@ export class SitescanLayer {
             area,
             index,
             'ground',
-            rotationNeeded
+            rotationNeeded,
+            !!(area.isManual || isManualData)
           );
           if (areaGroup) {
             parentGroup.add(areaGroup);
@@ -427,7 +527,8 @@ export class SitescanLayer {
     area: any,
     index: number,
     areaType: 'ground' | 'room',
-    rotationNeeded: number
+    rotationNeeded: number,
+    isManual: boolean = false
   ): Konva.Group | null {
     const areaGroup = new Konva.Group({
       name: `area-${areaType}-group-${index}`,
@@ -444,8 +545,9 @@ export class SitescanLayer {
       })
       .flat();
 
-    // Expand ground polygon
+    // Expand ground polygon - SKIP IF MANUAL
     if (
+      !isManual &&
       areaType === 'ground' &&
       this.groundExpandFactor !== 1 &&
       flatPoints.length >= 6
@@ -479,7 +581,27 @@ export class SitescanLayer {
       strokeWidth: isGround ? 0.06 : undefined,
     });
 
+    // [ADD] Hover effect for draggable state
+    polygon.on('mouseenter', () => {
+      if (this.sitescanGroup.draggable()) {
+        const stage = this.sitescanGroup.getStage();
+        if (stage) stage.container().style.cursor = 'move';
+      }
+    });
+
+    polygon.on('mouseleave', () => {
+      if (this.sitescanGroup.draggable()) {
+        const stage = this.sitescanGroup.getStage();
+        if (stage) stage.container().style.cursor = 'crosshair';
+      }
+    });
+
     areaGroup.add(polygon);
+
+    // [MOD] Always render nodes for ground areas to allow manipulation
+    if (isGround) {
+      this.renderNodes(areaGroup, area, index, flatPoints);
+    }
 
     // Add area label
     // if (this.showAreaLabels) {
@@ -526,6 +648,7 @@ export class SitescanLayer {
         padding: 0.3,
         backgroundColor: 'rgba(255,255,255,0.85)',
         listening: false,
+        name: `edge-label-${i}`,
         scaleY: -1,
         rotation: -rotationNeeded,
       });
@@ -608,6 +731,39 @@ export class SitescanLayer {
   }
 
   /**
+   * Clear all areas
+   */
+  public clearAreas(): void {
+    if (this.areaScanData) {
+      this.areaScanData.areas = [];
+    }
+  }
+
+  /**
+   * Add a new area manually
+   */
+  public addArea(area: AreaScanData['areas'][0]): void {
+    if (!this.areaScanData) {
+      this.areaScanData = { areas: [] };
+    }
+    (this.areaScanData as any).isManual = true;
+    this.areaScanData.areas.push(area);
+
+    if (!this.areaTypeVisibility.has(area.areaType)) {
+      this.areaTypeVisibility.set(area.areaType, true);
+    }
+    console.log(`[SitescanLayer] Added new area of type ${area.areaType}`);
+  }
+
+  /**
+   * Update entire data set
+   */
+  public updateData(data: AreaScanData): void {
+    this.loadData(data);
+    this.render();
+  }
+
+  /**
    * Get visibility state
    */
   public getVisibility(): boolean {
@@ -625,6 +781,137 @@ export class SitescanLayer {
   /**
    * Get the Konva group
    */
+  /**
+   * Render nodes for manual area manipulation
+   */
+  private renderNodes(
+    parentGroup: Konva.Group,
+    area: any,
+    areaIndex: number,
+    visualPoints: number[]
+  ): void {
+    if (!area.points || !Array.isArray(area.points)) return;
+
+    const numPoints = visualPoints.length / 2;
+    for (let pointIndex = 0; pointIndex < numPoints; pointIndex++) {
+      const point = area.points[pointIndex];
+      const vx = visualPoints[pointIndex * 2];
+      const vy = visualPoints[pointIndex * 2 + 1];
+
+      const nodeSize = 0.12; // ~12cm nodes
+      const node = new Konva.Rect({
+        x: vx,
+        y: vy,
+        width: nodeSize,
+        height: nodeSize,
+        offsetX: nodeSize / 2,
+        offsetY: nodeSize / 2,
+        fill: '#ffffff',
+        stroke: '#3b82f6', // blue-500
+        strokeWidth: 0.02,
+        draggable: true,
+        name: `sitescan-node-${areaIndex}-${pointIndex} sitescan-node`,
+        id: `sitescan-node-${areaIndex}-${pointIndex}`,
+        visible: this.areNodesVisible,
+        listening: this.areNodesVisible,
+        dragBoundFunc: (pos) => {
+          // If we had snap logic, we could apply it here
+          return pos;
+        },
+      });
+
+      node.on('mouseenter', () => {
+        const stage = node.getStage();
+        if (stage) stage.container().style.cursor = 'pointer';
+        node.fill('#3b82f6');
+        node.getLayer()?.batchDraw();
+      });
+
+      node.on('mouseleave', () => {
+        const stage = node.getStage();
+        if (stage && this.sitescanGroup.draggable()) {
+          stage.container().style.cursor = 'move';
+        } else if (stage) {
+          stage.container().style.cursor = 'default';
+        }
+        node.fill('#ffffff');
+        node.getLayer()?.batchDraw();
+      });
+
+      node.on('dragmove', (e) => {
+        // Prevent group dragging while dragging a node
+        e.cancelBubble = true;
+
+        const newX = node.x();
+        const newY = node.y();
+
+        // Update point data (3D format)
+        point.x = newX;
+        point.z = -newY;
+
+        // Once dragged, mark area as manual so expansion logic is skipped in next render
+        area.isManual = true;
+
+        // Update polygon visual
+        const polygon = parentGroup.findOne('Line') as Konva.Line;
+        if (polygon) {
+          const linePoints = polygon.points();
+          linePoints[pointIndex * 2] = newX;
+          linePoints[pointIndex * 2 + 1] = newY;
+          polygon.points(linePoints);
+        }
+
+        // [ADD] Update edge labels
+        const numPoints = area.points.length;
+        const affectedIndices = [
+          (pointIndex - 1 + numPoints) % numPoints,
+          pointIndex,
+        ];
+
+        affectedIndices.forEach((idx) => {
+          const label = parentGroup.findOne(`.edge-label-${idx}`) as Konva.Text;
+          if (label) {
+            const pStart = area.points[idx];
+            const pEnd = area.points[(idx + 1) % numPoints];
+            const pt1 = { x: pStart.x, y: -pStart.z };
+            const pt2 = { x: pEnd.x, y: -pEnd.z };
+
+            const len = distance2D(pt1, pt2);
+            const mid = midpoint2D(pt1, pt2);
+
+            label.position(mid);
+            label.text(len.toFixed());
+
+            // Recenter after text update
+            label.offsetX(label.width() / 2);
+            label.offsetY(label.height() / 2);
+          }
+        });
+
+        // Emit event for real-time updates if needed
+        if (this.eventBus) {
+          this.eventBus.emit('sitescan-node-dragged', {
+            areaIndex,
+            pointIndex,
+            newPosition: { x: newX, y: -newY },
+            points: area.points,
+          });
+        }
+      });
+
+      node.on('dragend', () => {
+        if (this.eventBus) {
+          this.eventBus.emit('sitescan-updated', this.areaScanData);
+        }
+      });
+
+      parentGroup.add(node);
+    }
+  }
+
+  public getRoomScanOrientations(): any[] {
+    return this.roomScanOrientations;
+  }
   public getGroup(): Konva.Group {
     return this.sitescanGroup;
   }
