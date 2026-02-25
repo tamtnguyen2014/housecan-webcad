@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import Header from './components/Header';
 import SidebarLeft from './components/SidebarLeft';
@@ -81,7 +81,12 @@ import {
   DuplicateEntityCommand,
   ChangeOrderCommand, // [COMMAND PATTERN]
   EditMode,
+  RoofLayer,
+  PointDrawingRoofHelper,
+  RoofHandler,
 } from '../../../src';
+import type { RoofPolygonData, PointRoofConfig, RoofStyle, HipLineController } from '../../../src';
+import { HipLineController as HipLineControllerClass } from '../../../src';
 import { IDraft } from '../../../src/Optiframe/Properties';
 import { DraftItem } from './constants/DataTypes';
 import { RemoveEntityCommand } from '../../../src/Manager/Command/RemoveEntityCommand';
@@ -197,6 +202,12 @@ const Page2D = () => {
   const roomClusterModeRef = useRef<boolean>(false);
 
   const roomHandlerInitializedRef = useRef<boolean>(false);
+
+  // [ADD] RoofLayer ref — always visible on the canvas
+  const roofLayerRef = useRef<RoofLayer | null>(null);
+  const roofDrawingHelperRef = useRef<PointDrawingRoofHelper | null>(null);
+  const [isDrawingRoof, setIsDrawingRoof] = useState(false);
+
   const [isDraftEditMode, setIsDraftEditMode] = useState(false);
   const [isRemovedItemsPanelOpen, setIsRemovedItemsPanelOpen] = useState(false);
 
@@ -211,6 +222,19 @@ const Page2D = () => {
     x: 0,
     y: 0,
     roomId: null,
+  });
+
+  // [ADD] Context menu state for Roof right-click
+  const [roofCtxMenu, setRoofCtxMenu] = useState<{
+    visible: boolean;
+    x: number;
+    y: number;
+    roofId: string | null;
+  }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    roofId: null,
   });
 
   // Listen for element selection changes to update lock state
@@ -1401,6 +1425,24 @@ const Page2D = () => {
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
 
+    // [ADD] Add roof context menu handler
+    const handleRoofContextMenu = (payload: {
+      roofId: string;
+      x: number;
+      y: number;
+    }) => {
+      console.log('[ROOF] Roof context menu:', payload);
+      setSelectedElementId(payload.roofId);
+      setSelectedElementType(Category.ROOF as any);
+      setRoofCtxMenu({
+        visible: true,
+        x: payload.x,
+        y: payload.y,
+        roofId: payload.roofId,
+      });
+    };
+    eventBus.on('roof-contextmenu', handleRoofContextMenu);
+
     const handleDraftCalibrationPicked = (payload: any) => {
       console.log('[Page2D] Draft calibration picked:', payload);
       setCalibrationData(payload);
@@ -2266,6 +2308,7 @@ const Page2D = () => {
       setRoomCtxMenu((s) => ({ ...s, visible: false }));
       setElementCtxMenu((s) => ({ ...s, visible: false }));
       setShapeCtxMenu((s) => ({ ...s, visible: false }));
+      setRoofCtxMenu((s) => ({ ...s, visible: false }));
     };
 
     const handleRoomNameChanged = (payload: {
@@ -2559,10 +2602,10 @@ const Page2D = () => {
         entityPosition: payload.position,
         container: payload.container
           ? {
-              roomId: payload.container.identifier,
-              roomName: payload.container.name,
-              roomArea: payload.container.areaSquareMeters,
-            }
+            roomId: payload.container.identifier,
+            roomName: payload.container.name,
+            roomArea: payload.container.areaSquareMeters,
+          }
           : null,
       });
 
@@ -3430,6 +3473,60 @@ const Page2D = () => {
     viewerRef.current.updateData(
       flattenedData as Parameters<typeof viewerRef.current.updateData>[0]
     );
+
+    // [ADD] Initialize RoofLayer (always visible)
+    try {
+      // Destroy previous instance if it exists
+      if (roofLayerRef.current) {
+        roofLayerRef.current.destroy();
+        roofLayerRef.current = null;
+      }
+
+      // Create a new RoofLayer attached to the FloorPlan group
+      const floorPlanGroup = viewerRef.current.getFloorPlanGroup();
+      roofLayerRef.current = new RoofLayer({
+        parentGroup: floorPlanGroup,
+      });
+
+      // Initialize PointDrawingRoofHelper
+      if (viewerRef.current) {
+        roofDrawingHelperRef.current = new PointDrawingRoofHelper(
+          viewerRef.current.getStage()!,
+          viewerRef.current.getMainLayer()!,
+          EventBus.getInstance(),
+          100, // default scale, the viewer handles zooming differently usually 
+          viewerRef.current.getFloorPlanGroup()!
+        );
+      }
+
+      // Extract roof data from loaded RoofEntities
+      const roofEntities = currentFloorPlan.entities.getByCategory(Category.ROOF) || [];
+      if (roofEntities.length > 0) {
+        const roofDataList = roofEntities.map((entity: any) => ({
+          identifier: entity.identifier,
+          points: entity.polygon || [],
+          style: entity.roofStyle || 'hip',
+          overhang: entity.overhang ?? 400,
+          eaveOverhang: entity.eaveOverhang ?? 0,    // Hiên
+          gableOverhang: entity.gableOverhang ?? 0,  // Hồi
+          rise: entity.rise ?? 1000,
+          run: entity.run ?? 2000,
+          direction: entity.shedDirection,
+        }));
+        roofLayerRef.current.loadData(roofDataList);
+      }
+
+      roofLayerRef.current.render();
+
+      // Place the roof layer on top of the floor plan
+      const roofGroup = roofLayerRef.current.getGroup();
+      if (roofGroup) {
+        roofGroup.moveToTop();
+        roofGroup.getLayer()?.batchDraw();
+      }
+    } catch (error) {
+      console.warn('[handleAutoLoad] Failed to initialize RoofLayer:', error);
+    }
   };
   const loadScanData = async (jsonPath: string) => {
     try {
@@ -3451,6 +3548,108 @@ const Page2D = () => {
       setCurrentZoom(currentZoomData);
     }
   };
+
+  const handleToggleDrawRoof = () => {
+    if (!roofDrawingHelperRef.current || !roofLayerRef.current) return;
+
+    if (isDrawingRoof) {
+      roofDrawingHelperRef.current.disable();
+      setIsDrawingRoof(false);
+
+      // Chuyển layer về trạng thái view
+      const roofGroup = roofLayerRef.current.getGroup();
+      if (roofGroup) {
+        roofGroup.listening(false);
+        roofGroup.getLayer()?.batchDraw();
+      }
+    } else {
+      // Cleanup selection trước khi vẽ
+      clearAllSelections();
+      setAllHandlersSelection(false);
+
+      // Start drawing
+      const config: PointRoofConfig = {
+        eventName: 'roof-polygon-drawn',
+        minPoints: 3,
+        createDataCallback: (points) => {
+          return {
+            points,
+            identifier: `roof-${Date.now()}`
+          };
+        },
+        isOrtho: true
+      };
+
+      roofDrawingHelperRef.current.enable(config);
+      setIsDrawingRoof(true);
+
+      // Cho phép layer nhận event
+      const roofGroup = roofLayerRef.current.getGroup();
+      if (roofGroup) {
+        roofGroup.listening(true);
+      }
+    }
+  };
+
+  // Lắng nghe event khi vẽ xong
+  useEffect(() => {
+    const handleRoofDrawn = async (payload: any) => {
+      console.log('[Page2D] Roof drawn:', payload);
+      const data = payload.element;
+
+      if (roofLayerRef.current) {
+        const newPolygon: RoofPolygonData = {
+          identifier: data.identifier,
+          points: data.points,
+          style: 'shed',
+          direction: 'right',     // Hướng dốc: 'down' | 'up' | 'left' | 'right'
+          overhang: 400,         // default overhang (mm)
+          eaveOverhang: 400,     // Hiên: default eave overhang (mm) - long sides
+          gableOverhang: 200,    // Hồi: default gable end overhang (mm) - short sides
+          rise: 1000,            // default rise
+          run: 2000,             // default run
+          fillColor: 'rgba(239, 68, 68, 0.25)',
+          strokeColor: '#ef4444',
+          label: 'Mái mới',
+        };
+
+        // Create the logical entity to be persisted
+        const { RoofEntity } = require('../../../src/Optiframe/Entity');
+        const roofEntity = new RoofEntity();
+        roofEntity.identifier = data.identifier;
+        roofEntity.setPolygon(data.points);
+        roofEntity.roofStyle = newPolygon.style ?? 'shed';
+        roofEntity.overhang = newPolygon.overhang ?? 400;
+        roofEntity.eaveOverhang = newPolygon.eaveOverhang ?? 400;   // Hiên
+        roofEntity.gableOverhang = newPolygon.gableOverhang ?? 200;  // Hồi
+        roofEntity.rise = newPolygon.rise ?? 1000;
+        roofEntity.run = newPolygon.run ?? 2000;
+        roofEntity.shedDirection = newPolygon.direction ?? 'right';   // Hướng dốc
+        roofEntity.isScanData = false;
+
+        if (floorPlanRef.current) {
+          floorPlanRef.current.entities.add(roofEntity);
+          RoofHandler.getInstance().addEntity(roofEntity);
+        }
+
+        // Use addPolygon to append without removing existing roofs on canvas
+        await roofLayerRef.current.addPolygon(newPolygon);
+      }
+
+      setIsDrawingRoof(false);
+      setAllHandlersSelection(true);
+
+      if (roofDrawingHelperRef.current) {
+        roofDrawingHelperRef.current.disable();
+      }
+    };
+
+    const eventBus = EventBus.getInstance();
+    eventBus.on('roof-polygon-drawn', handleRoofDrawn);
+    return () => {
+      eventBus.off('roof-polygon-drawn', handleRoofDrawn);
+    };
+  }, []);
 
   const handleZoomOut = () => {
     if (viewerRef.current) {
@@ -4095,17 +4294,55 @@ const Page2D = () => {
 
     let success = false;
     success = viewerRef.current.deleteElement(
-      selectedElementId,
-      selectedElementType
+      selectedElementId || roofCtxMenu.roofId || '',
+      selectedElementType || (roofCtxMenu.roofId ? 'roof' : null)
     );
     if (success) {
       setSelectedElementId(null);
       setSelectedElementType(null);
       setSelectedRoomId(null);
+      setElementCtxMenu({ visible: false, x: 0, y: 0, elementId: null, elementType: null });
+      setRoofCtxMenu({ visible: false, x: 0, y: 0, roofId: null });
 
       if (viewerRef.current) {
         viewerRef.current.setSelectedElementId(null);
       }
+    }
+  };
+
+  // [ADD] Dedicated handler for deleting a Roof — uses roofCtxMenu.roofId directly
+  // (avoids depending on async selectedElementId state updates)
+  const handleDeleteRoof = () => {
+    const roofId = roofCtxMenu.roofId;
+    if (!roofId) {
+      console.warn('[ROOF] No roof ID for deletion');
+      return;
+    }
+
+    const currentFloorPlan = floorPlanRef.current;
+    if (!currentFloorPlan) {
+      console.warn('[ROOF] No floor plan available');
+      return;
+    }
+
+    console.log('[ROOF] Deleting roof entity:', roofId);
+    // Step 1: Delete from the data model (FloorPlan entity store)
+    const success = currentFloorPlan.deleteRoof(roofId);
+    console.log('[ROOF] Delete result:', success);
+
+    if (success) {
+      // Step 2: Remove the visual from RoofLayer (no full re-render needed)
+      if (roofLayerRef.current) {
+        roofLayerRef.current.removePolygonById(roofId);
+        console.log('[ROOF] RoofLayer: removed polygon', roofId);
+      }
+
+      // Step 3: Hide context menu and clear selection state
+      setRoofCtxMenu({ visible: false, x: 0, y: 0, roofId: null });
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+    } else {
+      console.error('[ROOF] Failed to delete roof:', roofId);
     }
   };
   const handleRemoveElement = () => {
@@ -4263,6 +4500,19 @@ const Page2D = () => {
           />
         </div>
         <div className='relative h-[inherit]'>
+          {/* Top Right Floating Toolbar for Roof Drawing */}
+          <div className="absolute top-4 right-4 z-[50] flex gap-2">
+            <button
+              onClick={handleToggleDrawRoof}
+              className={`px-4 py-2 rounded-md shadow text-sm font-medium transition-colors ${isDrawingRoof
+                ? 'bg-red-500 text-white hover:bg-red-600'
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                }`}
+            >
+              {isDrawingRoof ? 'Hủy vẽ Roof' : '✍️ Vẽ Roof mới'}
+            </button>
+          </div>
+
           {/* Confirmation Popups */}
           {showDraftReplaceConfirm && (
             <ConfirmationPopup
@@ -4299,7 +4549,7 @@ const Page2D = () => {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className='px-3 py-2 text-xs text-gray-500 border-b'>
-                    Room ID: {roomCtxMenu.roomId}
+                    Roof ID: {roomCtxMenu.roomId}
                   </div>
                   <button
                     className='w-full text-left px-3 py-2 hover:bg-gray-100'
@@ -4347,6 +4597,12 @@ const Page2D = () => {
                     </>
                   )}
                   <div className='border-t my-1'></div>
+                  <button
+                    className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                    onClick={handleDeleteElement}
+                  >
+                    Delete Roof
+                  </button>
                 </div>
               );
             })()}
@@ -4387,14 +4643,26 @@ const Page2D = () => {
                   Rotate
                 </button>
               )} */}
-                <button
-                  className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
-                  onClick={handleDeleteElement}
-                >
-                  Delete {getElementDisplayName(elementCtxMenu.elementType)}
-                </button>
               </div>
             )}
+          {/* Roof Context Menu */}
+          {roofCtxMenu.visible && roofCtxMenu.roofId && (
+            <div
+              className='fixed z-[60] min-w-[180px] rounded-md bg-white shadow-lg border border-gray-200'
+              style={{ top: roofCtxMenu.y, left: roofCtxMenu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='px-3 py-2 text-xs text-gray-500 border-b'>
+                Roof ID: {roofCtxMenu.roofId}
+              </div>
+              <button
+                className='w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600'
+                onClick={handleDeleteRoof}
+              >
+                Delete Roof
+              </button>
+            </div>
+          )}
           {/* Shape Context Menu: Settings for fill, stroke color, fill color, stroke width */}
           {shapeCtxMenu.visible &&
             shapeCtxMenu.shapeId &&
@@ -4500,7 +4768,7 @@ const Page2D = () => {
                       type='color'
                       value={
                         shapeCtxMenu.shapeData.fill &&
-                        shapeCtxMenu.shapeData.fill !== 'transparent'
+                          shapeCtxMenu.shapeData.fill !== 'transparent'
                           ? shapeCtxMenu.shapeData.fill
                           : '#e3f2fd'
                       }
@@ -4529,7 +4797,7 @@ const Page2D = () => {
                       type='text'
                       value={
                         shapeCtxMenu.shapeData.fill &&
-                        shapeCtxMenu.shapeData.fill !== 'transparent'
+                          shapeCtxMenu.shapeData.fill !== 'transparent'
                           ? shapeCtxMenu.shapeData.fill
                           : '#e3f2fd'
                       }
@@ -4948,7 +5216,7 @@ const Page2D = () => {
                     Delete{' '}
                     {selectedElementType
                       ? selectedElementType.charAt(0).toUpperCase() +
-                        selectedElementType.slice(1)
+                      selectedElementType.slice(1)
                       : 'Element'}{' '}
                     {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
@@ -4971,7 +5239,7 @@ const Page2D = () => {
                     Remove{' '}
                     {selectedElementType
                       ? selectedElementType.charAt(0).toUpperCase() +
-                        selectedElementType.slice(1)
+                      selectedElementType.slice(1)
                       : 'Element'}{' '}
                     {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
@@ -5125,4 +5393,10 @@ const Page2D = () => {
   );
 };
 
-export default Page2D;
+const Page2DWithSuspense = () => (
+  <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>Loading...</div>}>
+    <Page2D />
+  </Suspense>
+);
+
+export default Page2DWithSuspense;

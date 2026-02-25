@@ -13,3 +13,5 @@ export type {
 } from './ObjectDetectLayer';
 export { SitescanLayer } from './SitescanLayer';
 export type { SitescanLayerConfig } from './SitescanLayer';
+export { RoofLayer } from './RoofLayer';
+export type { RoofLayerConfig, RoofPolygonData, RoofStyle } from './RoofLayer';

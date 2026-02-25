@@ -15,7 +15,9 @@ export enum Category {
     OPENING = "opening",
     FLOOR_CONTAINER = "floor_container",
     PILLAR = "pillar",
-    DRAFT = "draft"
+    DRAFT = "draft",
+    ROOF = "roof",
+    ROOF_BOUNDARY = "roof_boundary"
 }
 
 export enum RoomKey {
