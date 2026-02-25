@@ -151,7 +151,7 @@ export class SitescanLayer {
    */
   public loadData(data: AreaScanData): void {
     this.areaScanData = data;
-
+    console.log('[SitescanLayer] Loading data:', data);
     // Initialize visibility for all area types
     if (data.areas && Array.isArray(data.areas)) {
       const areaTypes = new Set(data.areas.map((a) => a.areaType));
