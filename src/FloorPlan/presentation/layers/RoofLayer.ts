@@ -1,6 +1,10 @@
 import Konva from 'konva';
 import { HipLineController } from '../roof/HipLineController';
 import { RidgeLineCalculator } from '../roof/RidgeLineCalculator';
+import { EventBus } from '../../core/EventBus';
+import { FloorPlan } from '../../domain/models/FloorPlan';
+import { RoofEntity } from '../../../Optiframe/Entity';
+import { RoofHandler } from '../../../Optiframe/Handler';
 
 /**
  * Configuration for RoofLayer
@@ -74,6 +78,9 @@ export class RoofLayer {
     private roofGroup: Konva.Group;
     private polygons: RoofPolygonData[] = [];
     private isVisible: boolean;
+    private floorPlan: FloorPlan | null = null;
+    private onDrawnCallback?: (payload: any) => void;
+    private boundHandleRoofDrawn = this.handleRoofDrawn.bind(this);
 
     // Default styling
     private readonly DEFAULT_FILL = 'rgba(239, 68, 68, 0.25)';   // red-500 25% opacity
@@ -98,6 +105,78 @@ export class RoofLayer {
         }
 
         console.log('[RoofLayer] Initialized');
+    }
+
+    // ─── Connectivity ──────────────────────────────────────────────────────────
+
+    /**
+     * Connect the layer to the FloorPlan model and listen for drawing events.
+     * Use this to automate roof creation and persistence.
+     */
+    public connect(floorPlan: FloorPlan, options?: { onDrawn?: (payload: any) => void }): void {
+        this.floorPlan = floorPlan;
+        this.onDrawnCallback = options?.onDrawn;
+
+        const eventBus = EventBus.getInstance();
+        eventBus.on('roof-polygon-drawn', this.boundHandleRoofDrawn);
+        console.log('[RoofLayer] Connected to FloorPlan and EventBus');
+    }
+
+    /**
+     * Disconnect from event bus and clear references.
+     */
+    public disconnect(): void {
+        const eventBus = EventBus.getInstance();
+        eventBus.off('roof-polygon-drawn', this.boundHandleRoofDrawn);
+        this.floorPlan = null;
+        this.onDrawnCallback = undefined;
+        console.log('[RoofLayer] Disconnected');
+    }
+
+    private async handleRoofDrawn(payload: any) {
+        console.log('[RoofLayer] Roof drawn logic:', payload);
+        const data = payload.element;
+
+        const newPolygon: RoofPolygonData = {
+            identifier: data.identifier,
+            points: data.points,
+            style: 'hip',
+            direction: 'right',     // Hướng dốc: 'down' | 'up' | 'left' | 'right'
+            overhang: 400,         // default overhang (mm)
+            eaveOverhang: 400,     // Hiên: default eave overhang (mm) - long sides
+            gableOverhang: 200,    // Hồi: default gable end overhang (mm) - short sides
+            rise: 1000,            // default rise
+            run: 2000,             // default run
+            fillColor: 'rgba(239, 68, 68, 0.25)',
+            strokeColor: '#ef4444',
+            label: '',
+        };
+
+        // Create the logical entity to be persisted in the FloorPlan model
+        if (this.floorPlan) {
+            const roofEntity = new RoofEntity();
+            roofEntity.identifier = data.identifier;
+            roofEntity.setPolygon(data.points);
+            roofEntity.roofStyle = newPolygon.style ?? 'shed';
+            roofEntity.overhang = newPolygon.overhang ?? 400;
+            roofEntity.eaveOverhang = newPolygon.eaveOverhang ?? 400;   // Hiên
+            roofEntity.gableOverhang = newPolygon.gableOverhang ?? 200;  // Hồi
+            roofEntity.rise = newPolygon.rise ?? 1000;
+            roofEntity.run = newPolygon.run ?? 2000;
+            roofEntity.shedDirection = newPolygon.direction ?? 'right';   // Hướng dốc
+            roofEntity.isScanData = false;
+
+            this.floorPlan.entities.add(roofEntity);
+            RoofHandler.getInstance().addEntity(roofEntity);
+        }
+
+        // Update the visual layer (add to Konva group)
+        await this.addPolygon(newPolygon);
+
+        // Notify app level if needed (e.g. to reset UI state)
+        if (this.onDrawnCallback) {
+            this.onDrawnCallback(payload);
+        }
     }
 
     // ─── Data ──────────────────────────────────────────────────────────────────
@@ -517,6 +596,7 @@ export class RoofLayer {
      * After calling this, the instance should not be used.
      */
     public destroy(): void {
+        this.disconnect();
         this.clear();
         this.roofGroup.destroy();
         this.polygons = [];

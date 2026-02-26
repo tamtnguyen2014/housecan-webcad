@@ -3487,6 +3487,15 @@ const Page2D = () => {
       roofLayerRef.current = new RoofLayer({
         parentGroup: floorPlanGroup,
       });
+      roofLayerRef.current.connect(currentFloorPlan, {
+        onDrawn: (payload) => {
+          setIsDrawingRoof(false);
+          setAllHandlersSelection(true);
+          if (roofDrawingHelperRef.current) {
+            roofDrawingHelperRef.current.disable();
+          }
+        }
+      });
 
       // Initialize PointDrawingRoofHelper
       if (viewerRef.current) {
@@ -3591,65 +3600,6 @@ const Page2D = () => {
     }
   };
 
-  // Lắng nghe event khi vẽ xong
-  useEffect(() => {
-    const handleRoofDrawn = async (payload: any) => {
-      console.log('[Page2D] Roof drawn:', payload);
-      const data = payload.element;
-
-      if (roofLayerRef.current) {
-        const newPolygon: RoofPolygonData = {
-          identifier: data.identifier,
-          points: data.points,
-          style: 'shed',
-          direction: 'right',     // Hướng dốc: 'down' | 'up' | 'left' | 'right'
-          overhang: 400,         // default overhang (mm)
-          eaveOverhang: 400,     // Hiên: default eave overhang (mm) - long sides
-          gableOverhang: 200,    // Hồi: default gable end overhang (mm) - short sides
-          rise: 1000,            // default rise
-          run: 2000,             // default run
-          fillColor: 'rgba(239, 68, 68, 0.25)',
-          strokeColor: '#ef4444',
-          label: 'Mái mới',
-        };
-
-        // Create the logical entity to be persisted
-        const { RoofEntity } = require('../../../src/Optiframe/Entity');
-        const roofEntity = new RoofEntity();
-        roofEntity.identifier = data.identifier;
-        roofEntity.setPolygon(data.points);
-        roofEntity.roofStyle = newPolygon.style ?? 'shed';
-        roofEntity.overhang = newPolygon.overhang ?? 400;
-        roofEntity.eaveOverhang = newPolygon.eaveOverhang ?? 400;   // Hiên
-        roofEntity.gableOverhang = newPolygon.gableOverhang ?? 200;  // Hồi
-        roofEntity.rise = newPolygon.rise ?? 1000;
-        roofEntity.run = newPolygon.run ?? 2000;
-        roofEntity.shedDirection = newPolygon.direction ?? 'right';   // Hướng dốc
-        roofEntity.isScanData = false;
-
-        if (floorPlanRef.current) {
-          floorPlanRef.current.entities.add(roofEntity);
-          RoofHandler.getInstance().addEntity(roofEntity);
-        }
-
-        // Use addPolygon to append without removing existing roofs on canvas
-        await roofLayerRef.current.addPolygon(newPolygon);
-      }
-
-      setIsDrawingRoof(false);
-      setAllHandlersSelection(true);
-
-      if (roofDrawingHelperRef.current) {
-        roofDrawingHelperRef.current.disable();
-      }
-    };
-
-    const eventBus = EventBus.getInstance();
-    eventBus.on('roof-polygon-drawn', handleRoofDrawn);
-    return () => {
-      eventBus.off('roof-polygon-drawn', handleRoofDrawn);
-    };
-  }, []);
 
   const handleZoomOut = () => {
     if (viewerRef.current) {
