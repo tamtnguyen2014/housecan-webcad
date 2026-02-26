@@ -909,7 +909,9 @@ export class FloorPlan {
     entity.transform = transform;
 
     if (item.annotation.polygonCorners) {
-      entity.setPolygon(item.annotation.polygonCorners.map(p => ({ x: p[0], y: p[1] })));
+      entity.setPolygon(
+        item.annotation.polygonCorners.map((p) => ({ x: p[0], y: p[1] }))
+      );
     }
 
     if (item.annotation.identifier) {
@@ -920,13 +922,20 @@ export class FloorPlan {
     entity.attributes = attributes;
 
     if (item.annotation.attributes) {
-      if (item.annotation.attributes.roofStyle !== undefined) entity.roofStyle = item.annotation.attributes.roofStyle;
-      if (item.annotation.attributes.overhang !== undefined) entity.overhang = item.annotation.attributes.overhang;
-      if (item.annotation.attributes.eaveOverhang !== undefined) entity.eaveOverhang = item.annotation.attributes.eaveOverhang;
-      if (item.annotation.attributes.gableOverhang !== undefined) entity.gableOverhang = item.annotation.attributes.gableOverhang;
-      if (item.annotation.attributes.rise !== undefined) entity.rise = item.annotation.attributes.rise;
-      if (item.annotation.attributes.run !== undefined) entity.run = item.annotation.attributes.run;
-      if (item.annotation.attributes.shedDirection !== undefined) entity.shedDirection = item.annotation.attributes.shedDirection;
+      if (item.annotation.attributes.roofStyle !== undefined)
+        entity.roofStyle = item.annotation.attributes.roofStyle;
+      if (item.annotation.attributes.overhang !== undefined)
+        entity.overhang = item.annotation.attributes.overhang;
+      if (item.annotation.attributes.eaveOverhang !== undefined)
+        entity.eaveOverhang = item.annotation.attributes.eaveOverhang;
+      if (item.annotation.attributes.gableOverhang !== undefined)
+        entity.gableOverhang = item.annotation.attributes.gableOverhang;
+      if (item.annotation.attributes.rise !== undefined)
+        entity.rise = item.annotation.attributes.rise;
+      if (item.annotation.attributes.run !== undefined)
+        entity.run = item.annotation.attributes.run;
+      if (item.annotation.attributes.shedDirection !== undefined)
+        entity.shedDirection = item.annotation.attributes.shedDirection;
     }
 
     entity.object_id = item.id?.toString() || '';
@@ -1770,12 +1779,12 @@ export class FloorPlan {
         const attributesMatch =
           roomEntity.attributes?.id === addedRoomEntity.attributes?.id &&
           roomEntity.attributes?.identifier ===
-          addedRoomEntity.attributes?.identifier &&
+            addedRoomEntity.attributes?.identifier &&
           roomEntity.attributes?.key === addedRoomEntity.attributes?.key &&
           roomEntity.attributes?.background_color ===
-          addedRoomEntity.attributes?.background_color &&
+            addedRoomEntity.attributes?.background_color &&
           roomEntity.attributes?.wall_color ===
-          addedRoomEntity.attributes?.wall_color;
+            addedRoomEntity.attributes?.wall_color;
 
         if (!basicFieldsMatch || !attributesMatch) {
           console.warn('[FLOORPLAN] Format changed after adding to entities!', {

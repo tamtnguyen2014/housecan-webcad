@@ -27,7 +27,7 @@ For each corner vertex V:
   3. Tính vector phân giác = (v1 + v2) / |v1 + v2|
   4. Kiểm tra hướng (sử dụng cross product)
   5. Tạo hip line từ V theo hướng phân giác
-  
+
 For each hip line:
   1. Tìm giao điểm với tất cả hip lines khác
   2. Chọn giao điểm gần nhất
@@ -64,7 +64,7 @@ const vertices = [
   { x: 0, y: 0 },
   { x: 100, y: 0 },
   { x: 100, y: 100 },
-  { x: 0, y: 100 }
+  { x: 0, y: 100 },
 ];
 
 const hipLines = controller.calculateHipLines(vertices);
@@ -73,7 +73,7 @@ const hipLines = controller.calculateHipLines(vertices);
 controller.draw(ctx, {
   strokeStyle: '#FF6B00',
   lineWidth: 2,
-  lineDash: [5, 5]
+  lineDash: [5, 5],
 });
 ```
 
@@ -91,10 +91,10 @@ Khi vẽ roof, bạn sẽ thấy:
 
 ```typescript
 // Hip lines được vẽ với:
-stroke: '#FF6B00'           // Orange
-strokeWidth: 3 / this.scale // Tự động scale
-dash: [10, 5]              // Dashed pattern
-opacity: 0.85              // Slightly transparent
+stroke: '#FF6B00'; // Orange
+strokeWidth: 3 / this.scale; // Tự động scale
+dash: [10, 5]; // Dashed pattern
+opacity: 0.85; // Slightly transparent
 ```
 
 ### Tùy chỉnh
@@ -104,10 +104,10 @@ Bạn có thể thay đổi style của hip lines bằng cách điều chỉnh c
 ```typescript
 const hipLineShape = new Konva.Line({
   points: [hipLine.start.x, hipLine.start.y, hipLine.end.x, hipLine.end.y],
-  stroke: '#YOUR_COLOR',     // Thay đổi màu
-  strokeWidth: YOUR_WIDTH,   // Thay đổi độ dày
-  dash: [YOUR_PATTERN],      // Thay đổi pattern
-  opacity: YOUR_OPACITY      // Thay đổi độ trong suốt
+  stroke: '#YOUR_COLOR', // Thay đổi màu
+  strokeWidth: YOUR_WIDTH, // Thay đổi độ dày
+  dash: [YOUR_PATTERN], // Thay đổi pattern
+  opacity: YOUR_OPACITY, // Thay đổi độ trong suốt
 });
 ```
 
@@ -122,9 +122,11 @@ const hipLineShape = new Konva.Line({
 Tính toán tất cả hip lines cho một polygon.
 
 **Parameters:**
+
 - `vertices`: Mảng các điểm tạo thành polygon
 
 **Returns:**
+
 - Mảng các `HipLine` (đã được cắt ngắn tại giao điểm)
 
 ##### `getHipLines(): HipLine[]`
@@ -140,6 +142,7 @@ Xóa tất cả hip lines.
 Vẽ hip lines lên canvas 2D context.
 
 **Options:**
+
 ```typescript
 {
   strokeStyle?: string;    // Màu stroke (default: '#FF6B00')
@@ -152,9 +155,9 @@ Vẽ hip lines lên canvas 2D context.
 
 ```typescript
 interface HipLine {
-  start: Point;   // Điểm bắt đầu (tại corner của polygon)
-  end: Point;     // Điểm kết thúc (tại giao điểm hoặc max length)
-  angle: number;  // Góc của đường phân giác (radians)
+  start: Point; // Điểm bắt đầu (tại corner của polygon)
+  end: Point; // Điểm kết thúc (tại giao điểm hoặc max length)
+  angle: number; // Góc của đường phân giác (radians)
 }
 
 interface Point {

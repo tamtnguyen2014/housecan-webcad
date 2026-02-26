@@ -156,8 +156,13 @@ export class FloorPlanViewer {
   private roomDrawHelper: RoomDrawHelper | null = null;
   private doorHelper: any = null; // PlaceableDrawingHelper for doors
   private selectedElementId: string | null = null;
-  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | 'roof' | null =
-    null;
+  private selectedElementType:
+    | 'room'
+    | 'door'
+    | 'stair'
+    | 'shape'
+    | 'roof'
+    | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
   private imageDrawHelper: ImageDrawingHelper | null = null;
@@ -2515,17 +2520,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       // Emit event for React component

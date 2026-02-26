@@ -282,7 +282,7 @@ export class MathUtils {
       Math.min(
         1,
         ((pointX - lineStartX) * dx + (pointY - lineStartY) * dy) /
-        lengthSquared
+          lengthSquared
       )
     );
 
