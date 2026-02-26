@@ -158,7 +158,7 @@ export class RoofLayer {
                 const { offsetPolygon } = await import('../roof/utils/polygonUtils');
                 outerPoints = offsetPolygon(data.points, data.overhang / 1000);
             }
-            computedInnerLines = this.calculateShedArrow(outerPoints, data.direction);
+            computedInnerLines = this.calculateShedArrow(data.points, data.direction);
         } else if (data.overhang && data.overhang > 0) {
             const { offsetPolygon } = await import('../roof/utils/polygonUtils');
             outerPoints = offsetPolygon(data.points, data.overhang / 1000);
@@ -254,7 +254,7 @@ export class RoofLayer {
                 // Do nothing, no inner lines
             } else if (roof.style === 'shed') {
                 if (roof.direction) {
-                    computedInnerLines = this.calculateShedArrow(outerPoints, roof.direction);
+                    computedInnerLines = this.calculateShedArrow(roof.points, roof.direction);
                 }
             }
 
@@ -408,23 +408,28 @@ export class RoofLayer {
         const height = maxY - minY;
 
         const arrowLen = Math.min(width, height) * 0.2;
-        const margin = arrowLen * 0.3; // small gap so tip doesn't sit exactly on edge
+        const margin = arrowLen * 0.1; // gap to avoid overlap with edge lines
 
         let startX = centerX, startY = centerY, endX = centerX, endY = centerY;
 
-        // TIP (end) placed near edge; body (start) extends inward by arrowLen
-        // Canvas uses world coords with Y-up (scaleY:-1 applied), so maxY = visually top
+        // Arrow placed on the OPPOSITE edge from the slope direction.
+        // Canvas uses world coords with Y-up (scaleY:-1 applied), so maxY = visually top.
+        // e.g. direction='down' means slope goes down → arrow sits on top edge (maxY), tip points down (toward minY).
         if (direction === 'up') {
-            endY = maxY - margin; startY = endY - arrowLen;
+            // Arrow on bottom edge (minY), tip points up (toward maxY)
+            startY = minY + margin; endY = startY + arrowLen;
             endX = startX = centerX;
         } else if (direction === 'down') {
-            endY = minY + margin; startY = endY + arrowLen;
+            // Arrow on top edge (maxY), tip points down (toward minY)
+            startY = maxY - margin; endY = startY - arrowLen;
             endX = startX = centerX;
         } else if (direction === 'right') {
-            endX = maxX - margin; startX = endX - arrowLen;
+            // Arrow on left edge (minX), tip points right (toward maxX)
+            startX = minX + margin; endX = startX + arrowLen;
             endY = startY = centerY;
         } else if (direction === 'left') {
-            endX = minX + margin; startX = endX + arrowLen;
+            // Arrow on right edge (maxX), tip points left (toward minX)
+            startX = maxX - margin; endX = startX - arrowLen;
             endY = startY = centerY;
         }
 
