@@ -19,3 +19,6 @@ export { WallHandler } from './WallHandler';
 export { PillarHandler } from './PillarHandler';
 export { DimensionHandler } from './DimensionHandler';
 export { DraftHandler } from './DraftHandler';
+export { RoofHandler } from './RoofHandler';
+
+

@@ -37,6 +37,7 @@ import {
   ObjectHandler,
   WallHandler,
   PillarHandler,
+  RoofHandler,
 } from '../../../Optiframe/Handler';
 import {
   FittingEntity,
@@ -47,6 +48,7 @@ import {
   VentilationEquipmentEntity,
   ObjectEntity,
   StructureEntity,
+  RoofEntity,
 } from '../../../Optiframe/Entity';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
@@ -377,6 +379,10 @@ export class FloorPlan {
         entity = this.createStructureEntity(item);
         break;
 
+      case Category.ROOF:
+        entity = this.createRoofEntity(item);
+        break;
+
       default:
         console.warn(
           `[FloorPlan.processStandaloneItem] Unknown item_type: ${itemType}`,
@@ -460,6 +466,10 @@ export class FloorPlan {
         entity = this.createStructureEntity(item);
         break;
 
+      case Category.ROOF:
+        entity = this.createRoofEntity(item);
+        break;
+
       default:
         console.warn(
           `[FloorPlan.processStandaloneItem] Unknown item_type: ${itemType}`,
@@ -499,6 +509,8 @@ export class FloorPlan {
         return ObjectHandler.getInstance();
       case Category.STRUCTURE:
         return WallHandler.getInstance();
+      case Category.ROOF:
+        return RoofHandler.getInstance();
       default:
         return null;
     }
@@ -884,6 +896,46 @@ export class FloorPlan {
     return entity;
   }
 
+  /**
+   * Create RoofEntity from NewFormatItem
+   */
+  private createRoofEntity(item: NewFormatItem): RoofEntity {
+    const entity = new RoofEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.id = item.id;
+    entity.transform = transform;
+
+    if (item.annotation.polygonCorners) {
+      entity.setPolygon(item.annotation.polygonCorners.map(p => ({ x: p[0], y: p[1] })));
+    }
+
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+
+    if (item.annotation.attributes) {
+      if (item.annotation.attributes.roofStyle !== undefined) entity.roofStyle = item.annotation.attributes.roofStyle;
+      if (item.annotation.attributes.overhang !== undefined) entity.overhang = item.annotation.attributes.overhang;
+      if (item.annotation.attributes.eaveOverhang !== undefined) entity.eaveOverhang = item.annotation.attributes.eaveOverhang;
+      if (item.annotation.attributes.gableOverhang !== undefined) entity.gableOverhang = item.annotation.attributes.gableOverhang;
+      if (item.annotation.attributes.rise !== undefined) entity.rise = item.annotation.attributes.rise;
+      if (item.annotation.attributes.run !== undefined) entity.run = item.annotation.attributes.run;
+      if (item.annotation.attributes.shedDirection !== undefined) entity.shedDirection = item.annotation.attributes.shedDirection;
+    }
+
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    return entity;
+  }
+
   private static convertAnnotationToOldFormat(item: NewFormatItem): any {
     const annotation = item.annotation;
     return {
@@ -940,6 +992,19 @@ export class FloorPlan {
     });
     return false;
   }
+
+  public deleteRoof(roofId: string): boolean {
+    const roofEntity = this.getEntityByIdentifier(roofId) as RoofEntity;
+    this.deleteEntity(roofEntity);
+    this.eventBus.emit('roof-deleted', {
+      identifier: roofId,
+      name: roofEntity.name,
+      timestamp: Date.now(),
+      roofData: convertEntityToJson(roofEntity),
+    });
+    return true;
+  }
+
   public removeWall(wallId: string): boolean {
     // Tìm wall trong FloorPlan entities hoặc trong RoomEntity.wallEntities
     let wallEntity = this.getEntityByIdentifier(wallId) as WallEntity | null;
@@ -1705,12 +1770,12 @@ export class FloorPlan {
         const attributesMatch =
           roomEntity.attributes?.id === addedRoomEntity.attributes?.id &&
           roomEntity.attributes?.identifier ===
-            addedRoomEntity.attributes?.identifier &&
+          addedRoomEntity.attributes?.identifier &&
           roomEntity.attributes?.key === addedRoomEntity.attributes?.key &&
           roomEntity.attributes?.background_color ===
-            addedRoomEntity.attributes?.background_color &&
+          addedRoomEntity.attributes?.background_color &&
           roomEntity.attributes?.wall_color ===
-            addedRoomEntity.attributes?.wall_color;
+          addedRoomEntity.attributes?.wall_color;
 
         if (!basicFieldsMatch || !attributesMatch) {
           console.warn('[FLOORPLAN] Format changed after adding to entities!', {

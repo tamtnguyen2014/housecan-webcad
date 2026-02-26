@@ -17,9 +17,11 @@ export enum Category {
     PILLAR = "pillar",
     DRAFT = "draft",
     SITESCAN = "sitescan",
+    ROOF = "roof",
+    ROOF_BOUNDARY = "roof_boundary"
 }
 
-export enum RoomKey {
+export enum RoomKey {   
     "10002_room" = 10002,
     "10003_room" = 10003,
     "10004_room" = 10004,
