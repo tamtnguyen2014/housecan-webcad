@@ -482,7 +482,7 @@ export class RoofLayer {
     group.on('contextmenu', (e) => {
       e.evt.preventDefault();
       e.evt.stopPropagation();
-      const { EventBus } = require('../../core/EventBus');
+      // const { EventBus } = require('../../core/EventBus');
       EventBus.getInstance().emit('roof-contextmenu', {
         roofId: roof.identifier,
         x: e.evt.clientX,
