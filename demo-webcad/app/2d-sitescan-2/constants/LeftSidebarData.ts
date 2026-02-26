@@ -444,3 +444,11 @@ export const DEFAULT_LEFT_SIDEBAR_DRAFT_DATA: Element<DraftItem> = {
     { id: 21000, key: 'draft', category: Category.DRAFT, name_en: 'Draft Image', name_ja: 'ドラフト画像', file_url: '' },
   ] as DraftItem[],
 };
+
+export const DEFAULT_LEFT_SIDEBAR_SITESCAN_DATA: Element<any> = {
+  id: 12,
+  name_en: 'Site Scan',
+  name_ja: 'サイトスキャン',
+  category: Category.SITESCAN,
+  items: [],
+};
