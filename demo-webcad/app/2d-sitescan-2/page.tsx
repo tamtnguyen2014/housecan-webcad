@@ -122,6 +122,7 @@ import {
   DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
   DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
   DEFAULT_LEFT_SIDEBAR_DRAFT_DATA,
+  DEFAULT_LEFT_SIDEBAR_SITESCAN_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
@@ -187,8 +188,11 @@ const Page2D = () => {
   const [selectedElementId, setSelectedElementId] = useState<string | null>(
     null
   );
-  const [selectedElementType, setSelectedElementType] =
-    useState<Category | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<any | null>(
+    null
+  );
+  const [isSitescanDrawing, setIsSitescanDrawing] = useState(false);
+  const [isSitescanDragging, setIsSitescanDragging] = useState(false);
   const [isElementLocked, setIsElementLocked] = useState(false);
   // Removed unused isDrawing state
   const [wallEditMode, setWallEditMode] = useState<EditMode>(EditMode.OFF);
@@ -535,6 +539,7 @@ const Page2D = () => {
     DEFAULT_LEFT_SIDEBAR_SHAPE_DATA,
     DEFAULT_LEFT_SIDEBAR_OBJECT_DATA,
     DEFAULT_LEFT_SIDEBAR_DRAFT_DATA,
+    DEFAULT_LEFT_SIDEBAR_SITESCAN_DATA,
   ]);
 
   // Load menu data from API
@@ -2600,10 +2605,10 @@ const Page2D = () => {
         entityPosition: payload.position,
         container: payload.container
           ? {
-              roomId: payload.container.identifier,
-              roomName: payload.container.name,
-              roomArea: payload.container.areaSquareMeters,
-            }
+            roomId: payload.container.identifier,
+            roomName: payload.container.name,
+            roomArea: payload.container.areaSquareMeters,
+          }
           : null,
       });
 
@@ -3001,6 +3006,38 @@ const Page2D = () => {
     };
     eventBus.on('window-moved', handleWindowMoved);
 
+    /**
+     * Handle Manual Sitescan Drawing
+     */
+    const handleSitescanCreated = (payload: any) => {
+      console.log('[SITESCAN] New area created:', payload);
+      if (sitescanLayerRef.current) {
+        // Clear old areas (replace mode)
+        sitescanLayerRef.current.clearAreas();
+        // Add the new area to the layer
+        sitescanLayerRef.current.addArea(payload);
+        // Render with existing rooms
+        const rooms = floorPlanRef.current?.getRoomEntities() || [];
+        sitescanLayerRef.current.render(rooms.length);
+      }
+    };
+    eventBus.on('sitescan-created', handleSitescanCreated);
+
+    const handleSitescanDragged = (payload: any) => {
+      console.log('[SITESCAN] Area moved:', payload.position);
+    };
+    eventBus.on('sitescan-dragged', handleSitescanDragged);
+
+    const handleSitescanNodeDragged = (payload: any) => {
+      console.log('[SITESCAN] Node moved:', payload);
+    };
+    eventBus.on('sitescan-node-dragged', handleSitescanNodeDragged);
+
+    const handleSitescanUpdated = (data: any) => {
+      console.log('[SITESCAN] Data updated:', data);
+    };
+    eventBus.on('sitescan-updated', handleSitescanUpdated);
+
     // [ADD] Handler cho window-resized event
     const handleWindowResized = (payload: {
       id: string;
@@ -3212,7 +3249,8 @@ const Page2D = () => {
       const rootItem = FloorPlan.rootItem === null ? [] : [FloorPlan.rootItem];
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
       const removedItems = convertAllEntitiesToJson(removedEntities);
-      const jsonItems = [...rootItem, ...notRemovedItems, ...removedItems];
+      const sitescanItems = convertSitescanToItems();
+      const jsonItems = [...rootItem, ...notRemovedItems, ...removedItems, ...sitescanItems];
       // Log tổng kết (có thể comment nếu không cần)
       // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
       //   totalEntities: allEntities.length,
@@ -3314,6 +3352,59 @@ const Page2D = () => {
       }
     }
     return jsonItems;
+  };
+  const convertSitescanToItems = (): NewFormatItem[] => {
+    const data = sitescanLayerRef.current?.getData();
+    if (!data || !data.areas || data.areas.length === 0) return [];
+
+    const now = new Date().toISOString();
+    const identifier = uuidv4();
+
+    // Create a single item that contains all site scan data in the format requested
+    const sitescanItem: NewFormatItem = {
+      id: 990000,
+      created_at: now,
+      updated_at: now,
+      created_by: null,
+      updated_by: null,
+      deleted_at: null,
+      client_id: 1,
+      project_room_id: null,
+      project_drawing2ds_id: null,
+      type: Category.SITESCAN,
+      category_spec_master_id: null,
+      element_master_id: null,
+      specs_id: null,
+      room_specs_id: null,
+      object_type: null,
+      project: 1,
+      location: 1,
+      spec_master_id: null,
+      annotation: {
+        item_type: 'site_scan',
+        areas: data.areas.map((area) => ({
+          area: area.area || 0,
+          areaType: area.areaType || 'ground',
+          centerPoint: area.centerPoint || { x: 0, y: 0, z: 0 },
+          points: area.points,
+          isManual: area.isManual || false,
+        })),
+        orientation: data.orientation || {
+          heading: 0,
+          sessionMetadata: {
+            worldAlignment: 'gravityAndHeading',
+          },
+        },
+        roomScanOrientations: sitescanLayerRef.current?.getRoomScanOrientations() || [],
+        identifier: identifier,
+        isScanData: true,
+        isVisible: true,
+        isRemoved: false,
+        transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      } as any,
+    };
+
+    return [sitescanItem];
   };
 
   const handleShowRemovedItems = () => {
@@ -3527,17 +3618,21 @@ const Page2D = () => {
         parentGroup: floorPlanGroup,
         groundExpandFactor: 1.25,
         roomScanData: rooms,
+        eventBus: EventBus.getInstance(),
       });
 
       // Load area scan data from JSON file
+      // await sitescanLayerRef.current.loadDataFromUrl(
+      //   '/assets/data-inspection/area-scan3.json'
+      // );
       await sitescanLayerRef.current.loadDataFromUrl(
-        '/assets/data-inspection/area-scan3.json'
+        '/assets/Data_1/nomalize_2.json'
       );
 
       // Load roomScanOrientations to get heading for proper alignment
-      await sitescanLayerRef.current.loadRoomScanOrientationsFromUrl(
-        '/assets/data-inspection/roomscan-orientations.json'
-      );
+      // await sitescanLayerRef.current.loadRoomScanOrientationsFromUrl(
+      //   '/assets/data-inspection/roomscan-orientations.json'
+      // );
       sitescanLayerRef.current.render(rooms.length);
 
       const sitescanGroup = sitescanLayerRef.current.getGroup();
@@ -3665,6 +3760,62 @@ const Page2D = () => {
         setAllHandlersSelection(true);
         viewerRef.current.disableFacilityDrawing();
       }
+    }
+  };
+
+  const handleDrawSitescan = (active: boolean) => {
+    console.log('Draw sitescan:', active);
+    setIsSitescanDrawing(active);
+
+    if (viewerRef.current) {
+      if (active) {
+        setAllHandlersSelection(false);
+        viewerRef.current.enableSitescanDrawing();
+      } else {
+        setAllHandlersSelection(true);
+        viewerRef.current.disableSitescanDrawing();
+      }
+    }
+  };
+
+  const handleToggleSitescanDragging = (active: boolean) => {
+    console.log('Toggle sitescan dragging:', active);
+    setIsSitescanDragging(active);
+
+    if (sitescanLayerRef.current && viewerRef.current) {
+      sitescanLayerRef.current.setDraggable(active);
+
+      // Toggle listening for other items so we can drag through them while keeping sitescan at bottom
+      viewerRef.current.setAllGroupsListening(!active);
+
+      // Always keep at bottom for visual correctness as requested
+      sitescanLayerRef.current.getGroup()?.moveToBottom();
+      sitescanLayerRef.current.getGroup()?.getLayer()?.batchDraw();
+    }
+  };
+
+  const handleImportGoogleMap = (data: { points: any[]; center: any }) => {
+    console.log('[Page2D] Importing Google Map data:', data);
+    if (sitescanLayerRef.current) {
+      //if existing sitescan, remove it
+      sitescanLayerRef.current.clearAreas();
+      // add new sitescan
+      sitescanLayerRef.current.addArea({
+        area: 0,
+        areaType: 'ground',
+        points: data.points,
+        centerPoint: data.center,
+        isManual: true,
+      });
+
+      // Infer room count for rotation or just use default 1
+      const currentFloorPlan = floorPlanRef.current;
+      const roomCount = currentFloorPlan ? currentFloorPlan.getRoomEntities().length : 1;
+      sitescanLayerRef.current.render(roomCount);
+
+      console.log('[Page2D] Google Map data imported and rendered');
+    } else {
+      console.warn('[Page2D] sitescanLayerRef is null, cannot import google map data');
     }
   };
 
@@ -4358,6 +4509,14 @@ const Page2D = () => {
             onDrawStructure={handleDrawStructure}
             onDrawShape={handleDrawShape}
             onDrawDraft={handleDrawDraft}
+            isSitescanDrawing={isSitescanDrawing}
+            onDrawSitescan={(active) => {
+              handleDrawSitescan(active);
+            }}
+            onSitescanDragModeChange={(active) => {
+              handleToggleSitescanDragging(active);
+            }}
+            onImportGoogleMap={handleImportGoogleMap}
             onDraftSubModeChange={(mode) => {
               console.log('Draft sub-mode changed:', mode);
               setIsDraftEditMode(mode === 'edit');
@@ -4611,7 +4770,7 @@ const Page2D = () => {
                       type='color'
                       value={
                         shapeCtxMenu.shapeData.fill &&
-                        shapeCtxMenu.shapeData.fill !== 'transparent'
+                          shapeCtxMenu.shapeData.fill !== 'transparent'
                           ? shapeCtxMenu.shapeData.fill
                           : '#e3f2fd'
                       }
@@ -4640,7 +4799,7 @@ const Page2D = () => {
                       type='text'
                       value={
                         shapeCtxMenu.shapeData.fill &&
-                        shapeCtxMenu.shapeData.fill !== 'transparent'
+                          shapeCtxMenu.shapeData.fill !== 'transparent'
                           ? shapeCtxMenu.shapeData.fill
                           : '#e3f2fd'
                       }
@@ -5049,7 +5208,7 @@ const Page2D = () => {
                     Delete{' '}
                     {selectedElementType
                       ? selectedElementType.charAt(0).toUpperCase() +
-                        selectedElementType.slice(1)
+                      selectedElementType.slice(1)
                       : 'Element'}{' '}
                     {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
@@ -5072,7 +5231,7 @@ const Page2D = () => {
                     Remove{' '}
                     {selectedElementType
                       ? selectedElementType.charAt(0).toUpperCase() +
-                        selectedElementType.slice(1)
+                      selectedElementType.slice(1)
                       : 'Element'}{' '}
                     {!selectedElementId && '(Select an element)'}
                   </TooltipContent>
@@ -5161,58 +5320,64 @@ const Page2D = () => {
       </div>
 
       {/* Draft Edit Popup */}
-      {isDraftEditMode && (
-        <DraftEditPopup
-          onClose={() => {
-            setIsDraftEditMode(false);
-            EventBus.getInstance().emit('drawing-mode-reset');
-          }}
-        />
-      )}
+      {
+        isDraftEditMode && (
+          <DraftEditPopup
+            onClose={() => {
+              setIsDraftEditMode(false);
+              EventBus.getInstance().emit('drawing-mode-reset');
+            }}
+          />
+        )
+      }
 
       {/* Draft Calibration Dialog */}
-      {calibrationData && (
-        <CalibrationPopup
-          data={calibrationData}
-          onConfirm={(realLength) => {
-            EventBus.getInstance().emit('finalize-draft', {
-              length: realLength,
-            });
-            setCalibrationData(null);
-          }}
-          onCancel={() => setCalibrationData(null)}
-        />
-      )}
+      {
+        calibrationData && (
+          <CalibrationPopup
+            data={calibrationData}
+            onConfirm={(realLength) => {
+              EventBus.getInstance().emit('finalize-draft', {
+                length: realLength,
+              });
+              setCalibrationData(null);
+            }}
+            onCancel={() => setCalibrationData(null)}
+          />
+        )
+      }
 
       {/* Merge Error Modal */}
-      {mergeErrorModal.visible && (
-        <div
-          className='fixed inset-0 z-[100] flex items-center justify-center bg-black/50'
-          onClick={() => setMergeErrorModal({ visible: false, message: '' })}
-        >
+      {
+        mergeErrorModal.visible && (
           <div
-            className='bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4'
-            onClick={(e) => e.stopPropagation()}
+            className='fixed inset-0 z-[100] flex items-center justify-center bg-black/50'
+            onClick={() => setMergeErrorModal({ visible: false, message: '' })}
           >
-            <div className='mb-4'>
-              <h3 className='text-lg font-semibold text-gray-900 mb-2'>
-                Thông báo
-              </h3>
-              <p className='text-sm text-gray-700'>{mergeErrorModal.message}</p>
-            </div>
-            <div className='flex justify-end'>
-              <button
-                className='px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors'
-                onClick={() =>
-                  setMergeErrorModal({ visible: false, message: '' })
-                }
-              >
-                Đóng
-              </button>
+            <div
+              className='bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4'
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className='mb-4'>
+                <h3 className='text-lg font-semibold text-gray-900 mb-2'>
+                  Thông báo
+                </h3>
+                <p className='text-sm text-gray-700'>{mergeErrorModal.message}</p>
+              </div>
+              <div className='flex justify-end'>
+                <button
+                  className='px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors'
+                  onClick={() =>
+                    setMergeErrorModal({ visible: false, message: '' })
+                  }
+                >
+                  Đóng
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Removed Items Panel */}
       <RemovedItemsList
@@ -5222,7 +5387,7 @@ const Page2D = () => {
         onRestore={handleRestoreEntity}
         floorPlan={floorPlanRef.current}
       />
-    </div>
+    </div >
   );
 };
 
