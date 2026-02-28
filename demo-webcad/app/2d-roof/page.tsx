@@ -253,6 +253,17 @@ const Page2D = () => {
     }
   }, [selectedElementId, selectedElementType]);
 
+  // [ADD] Listen for element selection changes to highlight roof
+  useEffect(() => {
+    if (roofLayerRef.current) {
+      if (selectedElementType === Category.ROOF) {
+        roofLayerRef.current.select(selectedElementId);
+      } else {
+        roofLayerRef.current.select(null);
+      }
+    }
+  }, [selectedElementId, selectedElementType]);
+
   const handleToggleLock = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!selectedElementId || !viewerRef.current) return;
@@ -1425,7 +1436,6 @@ const Page2D = () => {
     eventBus.on('shape-context-menu', handleShapeContextMenu);
     eventBus.on('shape-update-property', handleShapeUpdateProperty);
 
-    // [ADD] Add roof context menu handler
     const handleRoofContextMenu = (payload: {
       roofId: string;
       x: number;
@@ -1442,6 +1452,18 @@ const Page2D = () => {
       });
     };
     eventBus.on('roof-contextmenu', handleRoofContextMenu);
+
+    const handleRoofClicked = (payload: {
+      roofId: string;
+      x: number;
+      y: number;
+    }) => {
+      console.log('[ROOF] Roof clicked:', payload);
+      setSelectedElementId(payload.roofId);
+      setSelectedElementType(Category.ROOF as any);
+      setRoofCtxMenu((prev) => ({ ...prev, visible: false }));
+    };
+    eventBus.on('roof-clicked', handleRoofClicked);
 
     const handleDraftCalibrationPicked = (payload: any) => {
       console.log('[Page2D] Draft calibration picked:', payload);
@@ -3123,6 +3145,8 @@ const Page2D = () => {
       eventBus.off('furniture-selected', handleFurnitureSelected);
       eventBus.off('selection-changed', handleSelectionChanged);
       // Remove listener for unified entity-selected event
+      eventBus.off('roof-contextmenu', handleRoofContextMenu);
+      eventBus.off('roof-clicked', handleRoofClicked);
       eventBus.off('entity-selected', handleEntitySelected);
       eventBus.off('entity-deselected', handleEntityUnselected);
       eventBus.off('entity-double-click', handleEntityDoubleClick);
@@ -3514,7 +3538,7 @@ const Page2D = () => {
         const roofDataList = roofEntities.map((entity: any) => ({
           identifier: entity.identifier,
           points: entity.polygon || [],
-          style: entity.roofStyle || 'hip',
+          style: entity.roofStyle || 'irimoya',
           overhang: entity.overhang ?? 400,
           eaveOverhang: entity.eaveOverhang ?? 0,    // Hiên
           gableOverhang: entity.gableOverhang ?? 0,  // Hồi
@@ -4242,6 +4266,18 @@ const Page2D = () => {
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) return;
 
+    if (
+      selectedElementType === Category.ROOF ||
+      roofCtxMenu.roofId
+    ) {
+      // Simulate setting the roofCtxMenu ID so handleDeleteRoof can use it
+      if (selectedElementId && !roofCtxMenu.roofId) {
+        roofCtxMenu.roofId = selectedElementId;
+      }
+      handleDeleteRoof();
+      return;
+    }
+
     let success = false;
     success = viewerRef.current.deleteElement(
       selectedElementId || roofCtxMenu.roofId || '',
@@ -4303,6 +4339,13 @@ const Page2D = () => {
 
     const currentFloorPlan = floorPlanRef.current;
     if (!currentFloorPlan || !viewerRef.current) return;
+
+    if (selectedElementType === Category.ROOF) {
+      // Simulate setting the roofCtxMenu ID so handleDeleteRoof can use it
+      roofCtxMenu.roofId = selectedElementId;
+      handleDeleteRoof();
+      return;
+    }
 
     let success = false;
     success = viewerRef.current.removeElement(
