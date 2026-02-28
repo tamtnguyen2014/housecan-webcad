@@ -53,11 +53,13 @@ export class RidgeLineCalculator {
 
   /**
    * Tính ridge line cho Gable Roof (Mái chữ A)
-   * Công thức: Ridge = Length + 2 * Overhang (kéo dài hết mái ra cả phần overhang)
+   * Công thức: Ridge = Length + 2 * gableOverhang (hồi)
+   * Vị trí: Ở điểm giữa Width (đã cộng eaveOverhang)
    */
   public calculateGableRidgeLine(
     polygon: Point[],
-    overhang: number = 0
+    eaveOverhang: number = 0,
+    gableOverhang: number = 0
   ): RidgeLine | null {
     // Kiểm tra polygon có phải hình chữ nhật không
     if (polygon.length !== 4) {
@@ -75,8 +77,52 @@ export class RidgeLineCalculator {
 
     const { length, orientation } = dimensions;
 
-    // Đối với Gable, Ridge dài bằng chiều dài mái (Length) cộng thêm phần overhang hai đầu
-    return this.createRidgeLine(polygon, length + 2 * overhang, orientation);
+    // Đối với Gable, Ridge dài bằng chiều dài mái (Length) cộng thêm phần hồi (gableOverhang) hai đầu
+    // Phần center sẽ được tính từ polygon ban đầu (chưa cộng overhang)
+    return this.createGableRidgeLine(polygon, length + 2 * gableOverhang, orientation);
+  }
+
+  /**
+   * Tạo ridge line từ thông tin polygon cho Gable Roof
+   */
+  private createGableRidgeLine(
+    polygon: Point[],
+    ridgeLength: number,
+    orientation: 'horizontal' | 'vertical'
+  ): RidgeLine {
+    // Tính center của polygon GỐC (chưa bị offset)
+    const center = this.getPolygonCenter(polygon);
+
+    // Tạo ridge line ở center nguyên bản, song song với orientation
+    let start: Point, end: Point;
+
+    if (orientation === 'horizontal') {
+      // Ridge nằm ngang, chiều dài theo trục X
+      start = {
+        x: center.x - ridgeLength / 2,
+        y: center.y,
+      };
+      end = {
+        x: center.x + ridgeLength / 2,
+        y: center.y,
+      };
+    } else {
+      // Ridge nằm dọc, chiều dài theo trục Y
+      start = {
+        x: center.x,
+        y: center.y - ridgeLength / 2,
+      };
+      end = {
+        x: center.x,
+        y: center.y + ridgeLength / 2,
+      };
+    }
+
+    return {
+      start,
+      end,
+      length: ridgeLength,
+    };
   }
 
   public calculateIrimoyaRidgeLine(

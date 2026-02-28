@@ -9,18 +9,44 @@ export interface Point {
 
 /**
  * Calculate the offset polygon by expanding/contracting by given distance
- * Uses simple perpendicular offset method for each edge
+ * Uses simple perpendicular offset method for each edge.
+ * If gableOffset is provided, it applies 'offset' to the two longest edges (eaves)
+ * and 'gableOffset' to the other edges (gables).
  */
-export function offsetPolygon(points: Point[], offset: number): Point[] {
+export function offsetPolygon(points: Point[], offset: number, gableOffset?: number): Point[] {
   if (points.length < 3) return points;
 
   const offsetPoints: Point[] = [];
   const n = points.length;
 
+  // Determine which edges are "long" vs "short" to apply eave vs gable offsets
+  let edgeLengths: { index: number; length: number }[] = [];
   for (let i = 0; i < n; i++) {
-    const prev = points[(i - 1 + n) % n];
-    const curr = points[i];
-    const next = points[(i + 1) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const len = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
+    edgeLengths.push({ index: i, length: len });
+  }
+
+  // Find the two longest edges (typically the eaves for a rectangular gable roof)
+  edgeLengths.sort((a, b) => b.length - a.length);
+  const longestEdgeIndices = new Set(edgeLengths.slice(0, 2).map((e) => e.index));
+
+  for (let i = 0; i < n; i++) {
+    const prevIdx = (i - 1 + n) % n;
+    const currIdx = i;
+    const nextIdx = (i + 1) % n;
+
+    const prev = points[prevIdx];
+    const curr = points[currIdx];
+    const next = points[nextIdx];
+
+    // Edge 1 comes INTO curr, Edge 2 goes OUT of curr
+    const edge1Idx = prevIdx;
+    const edge2Idx = currIdx;
+
+    const edge1Offset = (gableOffset !== undefined && !longestEdgeIndices.has(edge1Idx)) ? gableOffset : offset;
+    const edge2Offset = (gableOffset !== undefined && !longestEdgeIndices.has(edge2Idx)) ? gableOffset : offset;
 
     // Calculate edge vectors
     const edge1 = { x: curr.x - prev.x, y: curr.y - prev.y };
@@ -37,31 +63,40 @@ export function offsetPolygon(points: Point[], offset: number): Point[] {
     const norm1 = { x: perp1.x / len1, y: perp1.y / len1 };
     const norm2 = { x: perp2.x / len2, y: perp2.y / len2 };
 
-    // Average the two normals for the corner offset direction
-    const avgNormal = {
-      x: (norm1.x + norm2.x) / 2,
-      y: (norm1.y + norm2.y) / 2,
-    };
+    // Offset the lines containing the two edges
+    const p1Offset = { x: curr.x + norm1.x * edge1Offset, y: curr.y + norm1.y * edge1Offset };
+    const p2Offset = { x: curr.x + norm2.x * edge2Offset, y: curr.y + norm2.y * edge2Offset };
 
-    // Normalize the average
-    const avgLen = Math.sqrt(
-      avgNormal.x * avgNormal.x + avgNormal.y * avgNormal.y
-    );
-    const finalNormal = {
-      x: avgNormal.x / avgLen,
-      y: avgNormal.y / avgLen,
-    };
+    // Find the intersection of the two offset lines to get the new corner point
+    // Line 1: p1Offset + t1 * edge1 -> x: p1Offset.x + t1 * edge1.x, y: p1Offset.y + t1 * edge1.y
+    // Line 2: p2Offset + t2 * edge2 -> x: p2Offset.x + t2 * edge2.x, y: p2Offset.y + t2 * edge2.y
+    // Solving for Intersection
+    const denom = edge1.x * edge2.y - edge1.y * edge2.x;
 
-    // Calculate the offset point
-    // Scale by 1/sin(angle/2) to maintain consistent offset distance
-    const dotProduct = norm1.x * norm2.x + norm1.y * norm2.y;
-    const angle = Math.acos(Math.max(-1, Math.min(1, dotProduct)));
-    const scale = angle > 0.01 ? 1 / Math.sin(angle / 2) : 1;
+    if (Math.abs(denom) < 0.0001) {
+      // Edges are parallel or colinear (shouldn't happen for a valid corner, but fallback to simple average)
+      const avgNormal = {
+        x: (norm1.x + norm2.x) / 2,
+        y: (norm1.y + norm2.y) / 2,
+      };
+      const avgLen = Math.sqrt(avgNormal.x * avgNormal.x + avgNormal.y * avgNormal.y);
+      const finalNormal = { x: avgNormal.x / avgLen, y: avgNormal.y / avgLen };
+      const avgOffset = (edge1Offset + edge2Offset) / 2;
 
-    offsetPoints.push({
-      x: curr.x + finalNormal.x * offset * scale,
-      y: curr.y + finalNormal.y * offset * scale,
-    });
+      offsetPoints.push({
+        x: curr.x + finalNormal.x * avgOffset,
+        y: curr.y + finalNormal.y * avgOffset,
+      });
+    } else {
+      const dx = p2Offset.x - p1Offset.x;
+      const dy = p2Offset.y - p1Offset.y;
+      const t1 = (dx * edge2.y - dy * edge2.x) / denom;
+
+      offsetPoints.push({
+        x: p1Offset.x + t1 * edge1.x,
+        y: p1Offset.y + t1 * edge1.y,
+      });
+    }
   }
 
   return offsetPoints;

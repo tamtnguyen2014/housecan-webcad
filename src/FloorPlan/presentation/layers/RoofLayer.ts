@@ -87,11 +87,12 @@ export class RoofLayer {
   private floorPlan: FloorPlan | null = null;
   private onDrawnCallback?: (payload: any) => void;
   private boundHandleRoofDrawn = this.handleRoofDrawn.bind(this);
+  private selectedId: string | null = null;
 
   // Default styling
   private readonly DEFAULT_FILL = 'rgba(239, 68, 68, 0.25)'; // red-500 25% opacity
   private readonly DEFAULT_STROKE = '#ef4444'; // red-500
-  private readonly DEFAULT_STROKE_WIDTH = 0.05;
+  private readonly DEFAULT_STROKE_WIDTH = 0.03;
 
   constructor(config: RoofLayerConfig) {
     this.parentGroup = config.parentGroup;
@@ -149,10 +150,10 @@ export class RoofLayer {
     const newPolygon: RoofPolygonData = {
       identifier: data.identifier,
       points: data.points,
-      style: 'hip',
+      style: 'gable',
       direction: 'right', // Hướng dốc: 'down' | 'up' | 'left' | 'right'
       overhang: 400, // default overhang (mm)
-      eaveOverhang: 400, // Hiên: default eave overhang (mm) - long sides
+      eaveOverhang: 800, // Hiên: default eave overhang (mm) - long sides
       gableOverhang: 200, // Hồi: default gable end overhang (mm) - short sides
       rise: 1000, // default rise
       run: 2000, // default run
@@ -227,13 +228,14 @@ export class RoofLayer {
       const eave = (data.eaveOverhang ?? 0) / 1000;
       const gable = (data.gableOverhang ?? 0) / 1000;
       if (eave > 0 || gable > 0) {
-        const maxOffset = Math.max(eave, gable);
         const { offsetPolygon } = await import('../roof/utils/polygonUtils');
-        outerPoints = offsetPolygon(data.points, maxOffset);
+        outerPoints = offsetPolygon(data.points, eave, gable);
       }
+      const eaveOverhangInMeters = (data.eaveOverhang ?? 0) / 1000;
       const gableOverhangInMeters = (data.gableOverhang ?? 0) / 1000;
       const ridge = ridgeCalculator.calculateGableRidgeLine(
         data.points,
+        eaveOverhangInMeters,
         gableOverhangInMeters
       );
       if (ridge) {
@@ -241,6 +243,31 @@ export class RoofLayer {
           start: ridge.start,
           end: ridge.end,
           type: 'ridge',
+        });
+      }
+    } else if (data.style === 'irimoya') {
+      const eave = (data.eaveOverhang ?? 0) / 1000;
+      const gable = (data.gableOverhang ?? 0) / 1000;
+      let overhangConverted = 0;
+      if (eave > 0 || gable > 0) {
+        overhangConverted = Math.max(eave, gable);
+        const { offsetPolygon } = await import('../roof/utils/polygonUtils');
+        outerPoints = offsetPolygon(data.points, overhangConverted);
+      } else if (data.overhang && data.overhang > 0) {
+        overhangConverted = data.overhang / 1000;
+        const { offsetPolygon } = await import('../roof/utils/polygonUtils');
+        outerPoints = offsetPolygon(data.points, overhangConverted);
+      }
+      const { RoofGeometryController } = await import('../roof/RoofGeometryController');
+      const geometryController = new RoofGeometryController();
+      const geom = await geometryController.calculateGeometry('irimoya', data.points, outerPoints, overhangConverted);
+
+      if (geom.ridgeLine) {
+        computedInnerLines.push({ start: geom.ridgeLine.start, end: geom.ridgeLine.end, type: 'ridge' });
+      }
+      if (geom.hipLines) {
+        geom.hipLines.forEach(l => {
+          computedInnerLines.push({ start: l.start, end: l.end, type: 'hip' });
         });
       }
     } else if (!data.style || data.style === 'hip') {
@@ -329,11 +356,20 @@ export class RoofLayer {
         const eave = (roof.eaveOverhang ?? 0) / 1000; // hiên (m)
         const gable = (roof.gableOverhang ?? 0) / 1000; // hồi (m)
         if (eave > 0 || gable > 0) {
-          // For asymmetric offsets, fall back to the larger value as uniform offset
-          // TODO: Implement directional asymmetric offset when polygonUtils supports it
+          const { offsetPolygon } = await import('../roof/utils/polygonUtils');
+          outerPoints = offsetPolygon(roof.points, eave, gable);
+        }
+      } else if (roof.style === 'irimoya') {
+        const eave = (roof.eaveOverhang ?? 0) / 1000;
+        const gable = (roof.gableOverhang ?? 0) / 1000;
+        if (eave > 0 || gable > 0) {
           const maxOffset = Math.max(eave, gable);
           const { offsetPolygon } = await import('../roof/utils/polygonUtils');
           outerPoints = offsetPolygon(roof.points, maxOffset);
+        } else if (roof.overhang && roof.overhang > 0) {
+          const overhangInMeters = roof.overhang / 1000;
+          const { offsetPolygon } = await import('../roof/utils/polygonUtils');
+          outerPoints = offsetPolygon(roof.points, overhangInMeters);
         }
       } else if (roof.overhang && roof.overhang > 0) {
         const { offsetPolygon } = await import('../roof/utils/polygonUtils');
@@ -342,7 +378,27 @@ export class RoofLayer {
       }
 
       // Calculate inner lines based on style
-      if (!roof.style || roof.style === 'hip') {
+      if (roof.style === 'irimoya') {
+        const eave = (roof.eaveOverhang ?? 0) / 1000;
+        const gable = (roof.gableOverhang ?? 0) / 1000;
+        let overhangConverted = Math.max(eave, gable);
+        if (overhangConverted === 0 && roof.overhang) {
+          overhangConverted = roof.overhang / 1000;
+        }
+
+        const { RoofGeometryController } = await import('../roof/RoofGeometryController');
+        const geometryController = new RoofGeometryController();
+        const geom = await geometryController.calculateGeometry('irimoya', roof.points, outerPoints, overhangConverted);
+
+        if (geom.ridgeLine) {
+          computedInnerLines.push({ start: geom.ridgeLine.start, end: geom.ridgeLine.end, type: 'ridge' });
+        }
+        if (geom.hipLines) {
+          geom.hipLines.forEach(l => {
+            computedInnerLines.push({ start: l.start, end: l.end, type: 'hip' });
+          });
+        }
+      } else if (!roof.style || roof.style === 'hip') {
         try {
           const { hipLines } =
             await hipController.calculateHipRoof(outerPoints);
@@ -359,10 +415,11 @@ export class RoofLayer {
           );
         }
       } else if (roof.style === 'gable') {
-        // Use gableOverhang (hồi) to extend the ridge at the ends
+        const eaveOverhangInMeters = (roof.eaveOverhang ?? 0) / 1000;
         const gableOverhangInMeters = (roof.gableOverhang ?? 0) / 1000;
         const ridge = ridgeCalculator.calculateGableRidgeLine(
           roof.points,
+          eaveOverhangInMeters,
           gableOverhangInMeters
         );
         if (ridge) {
@@ -490,6 +547,25 @@ export class RoofLayer {
       });
     });
 
+    group.on('click', (e) => {
+      e.cancelBubble = true;
+      EventBus.getInstance().emit('roof-clicked', {
+        roofId: roof.identifier,
+        x: e.evt.clientX,
+        y: e.evt.clientY,
+      });
+    });
+
+    // Also handle touch tap if needed
+    group.on('tap', (e) => {
+      e.cancelBubble = true;
+      EventBus.getInstance().emit('roof-clicked', {
+        roofId: roof.identifier,
+        x: e.evt.clientX,
+        y: e.evt.clientY,
+      });
+    });
+
     // Suppress native browser context menu on the stage canvas element
     const stage = this.roofGroup.getStage();
     if (stage && stage.container()) {
@@ -516,6 +592,7 @@ export class RoofLayer {
           });
           group.add(arrow);
         } else {
+          // Temporarily removed the edge skip
           let strokeColor = '#FF8C00'; // Default Orange for hip lines
           let dash = [0.2, 0.2]; // More frequent dashes (20cm)
 
@@ -524,6 +601,10 @@ export class RoofLayer {
             dash = [0.1, 0.1]; // Very frequent dashes (10cm)
           } else if (line.type === 'valley') {
             strokeColor = '#FF00FF'; // Magenta for valley
+          } else if (line.type === 'edge') {
+            // Draw edge lines in transparent or something else so we can see what it was
+            strokeColor = 'rgba(255, 0, 0, 0.5)';
+            dash = [0.1, 0.1];
           }
 
           const innerLine = new Konva.Line({
@@ -538,6 +619,18 @@ export class RoofLayer {
         }
       });
     }
+
+    // Add a dedicated selection highlight polygon perfectly on top of the outer polygon
+    const selectionHighlight = new Konva.Line({
+      points: flatOuterPoints,
+      closed: true,
+      stroke: '#00BFFF', // Highlight color
+      strokeWidth: (roof.strokeWidth ?? this.DEFAULT_STROKE_WIDTH) * 2, // Slightly thicker
+      listening: false,
+      visible: this.selectedId === roof.identifier, // Show if currently selected
+      name: `roof-selection-${roof.identifier ?? index}`,
+    });
+    group.add(selectionHighlight);
 
     return group;
   }
@@ -635,6 +728,58 @@ export class RoofLayer {
 
   public getVisibility(): boolean {
     return this.isVisible;
+  }
+
+  // ─── Selection ─────────────────────────────────────────────────────────────
+
+  /**
+   * Select a roof polygon and highlight its outer stroke.
+   * @param id - The roof identifier to select, or null to clear selection
+   */
+  public select(id: string | null): void {
+    if (this.selectedId === id) return;
+    this.selectedId = id;
+
+    this.polygons.forEach((roof, index) => {
+      const groupName = `roof-group-${roof.identifier ?? index}`;
+      const group = this.roofGroup.findOne(`.${groupName}`) as Konva.Group;
+      if (!group) return;
+
+      const isGroupSelected = this.selectedId === roof.identifier;
+
+      // Restore outerPolygon stroke to original state if it was modified previously
+      const outerPolygon = group.findOne(`.roof-outer-polygon-${roof.identifier ?? index}`) as Konva.Line;
+      if (outerPolygon) {
+        if (outerPolygon.getAttr('originalStroke')) {
+          outerPolygon.setAttr('stroke', outerPolygon.getAttr('originalStroke'));
+          outerPolygon.setAttr('originalStroke', undefined); // Clear the tracking
+        }
+        if (outerPolygon.getAttr('originalStrokeWidth')) {
+          outerPolygon.setAttr('strokeWidth', outerPolygon.getAttr('originalStrokeWidth'));
+          outerPolygon.setAttr('originalStrokeWidth', undefined);
+        }
+      }
+
+      // Update the dedicated selection highlight polygon
+      const selectionHighlight = group.findOne(`.roof-selection-${roof.identifier ?? index}`) as Konva.Line;
+      if (selectionHighlight) {
+        selectionHighlight.visible(isGroupSelected);
+      }
+
+      // Bring the selected polygon to the front
+      if (isGroupSelected) {
+        group.moveToTop();
+      }
+
+      // Keep inner lines visible always
+      group.getChildren().forEach((node) => {
+        if (node.name() && node.name().startsWith(`roof-innerLine-${roof.identifier ?? index}-`)) {
+          node.visible(true);
+        }
+      });
+    });
+
+    this.roofGroup.getLayer()?.batchDraw();
   }
 
   // ─── Getters / Utils ───────────────────────────────────────────────────────

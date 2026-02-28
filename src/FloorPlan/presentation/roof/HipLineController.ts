@@ -1,5 +1,5 @@
 import { Point } from './utils/MathUtils';
-import { Skeleton, SkeletonBuilder } from 'straight-skeleton';
+import type { Skeleton } from 'straight-skeleton';
 
 export interface RidgeLine {
   start: Point;
@@ -115,6 +115,7 @@ export class HipLineController {
     points: Point[]
   ): Promise<{ skeleton: Skeleton }> {
     // Dynamically import straight-skeleton to avoid "self is not defined" error during SSR
+    const { SkeletonBuilder } = await import('straight-skeleton');
     await SkeletonBuilder.init();
 
     const ring = points.map((p) => [p.x, p.y]);

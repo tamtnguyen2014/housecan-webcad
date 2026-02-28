@@ -42,6 +42,11 @@ export class RoofGeometryController {
 
     const isHipGable =
       style === 'hip' || style === 'gable' || style === 'irimoya';
+
+    // Fallbacks if not provided
+    const eaveOverhangAmount = overhangConverted;
+    const gableOverhangAmount = overhangConverted;
+
     let ridgeLine: {
       start: { x: number; y: number };
       end: { x: number; y: number };
@@ -61,7 +66,8 @@ export class RoofGeometryController {
         );
         ridgeLine = this.ridgeLineCalculator.calculateGableRidgeLine(
           polygon,
-          overhangConverted
+          eaveOverhangAmount,
+          gableOverhangAmount
         );
         hipLines = [];
       } else if (style === 'irimoya') {
@@ -164,6 +170,9 @@ export class RoofGeometryController {
     polygon: any[],
     overhangConverted: number
   ) {
+    const eaveOverhangAmount = overhangConverted;
+    const gableOverhangAmount = overhangConverted;
+
     // IRIMOYA ROOF: Starts with Gable Ridge, then modifies it
     console.log('[ROOF] Step 1: Calculating IRIMOYA Geometry');
 
@@ -227,7 +236,8 @@ export class RoofGeometryController {
     // 5. Generate Gable End Lines
     const fullRidge = this.ridgeLineCalculator.calculateGableRidgeLine(
       polygon,
-      overhangConverted
+      eaveOverhangAmount,
+      gableOverhangAmount
     );
     let shortenedRidge = null;
     let ridgeLine = null;
