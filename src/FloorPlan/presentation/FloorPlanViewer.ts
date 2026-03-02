@@ -139,6 +139,15 @@ export class FloorPlanViewer {
   private selectedRoomsOriginalColors: Map<string, string> = new Map(); // Lưu màu ban đầu của các phòng đã chọn
   private selectedRoomsForMerge: Set<string> = new Set(); // Lưu danh sách identifier của các phòng đã được chọn để merge
   private currentRoomDrawMode: DrawMode = DrawMode.NONE;
+  private _isSplitMode: boolean = false;
+
+  public setSplitMode(isSplit: boolean) {
+    this._isSplitMode = isSplit;
+  }
+
+  public isSplitMode() {
+    return this._isSplitMode;
+  }
   private selectedRoomType: any = null;
   private currentStructureDrawMode: DrawMode = DrawMode.NONE;
   private selectedStructureType: any = null;
@@ -1271,7 +1280,6 @@ export class FloorPlanViewer {
     this.restoreSelectedRoomsOriginalColors();
     // Không emit state change - để button giữ nguyên trạng thái (user phải tự toggle)
 
-    // Disable the other mode first
     if (mode === DrawMode.DRAG) {
       this.pointHelper?.disable();
       this.dragHelper.enable(createDragRoomConfig(roomItem));
@@ -1928,8 +1936,6 @@ export class FloorPlanViewer {
         return ObjectHandler.getInstance();
       case Category.WALL:
         return WallHandler.getInstance();
-      case Category.SHAPE:
-        return ShapeHandler.getInstance();
       case Category.FLOOR_CONTAINER:
         return FloorContainerHandler.getInstance();
       case Category.PILLAR:
@@ -1937,10 +1943,33 @@ export class FloorPlanViewer {
       case Category.DRAFT:
         return DraftHandler.getInstance();
       default:
+        if (FloorPlanViewer.isShapeCategory(category)) {
+          return ShapeHandler.getInstance();
+        }
         return null;
     }
   }
-
+  static isShapeCategory(category: Category): boolean {
+    const shapeType = category.toString();
+    switch (shapeType) {
+      case ShapeType.CIRCLE_FILL:
+      case ShapeType.RECT_STROKE:
+      case ShapeType.RECT_FILL:
+      case ShapeType.CIRCLE_STROKE:
+      case ShapeType.CIRCLE_FILL:
+      case ShapeType.OVAL_STROKE:
+      case ShapeType.OVAL_FILL:
+      case ShapeType.TRIANGLE_STROKE:
+      case ShapeType.TRIANGLE_FILL:
+      case ShapeType.LINE:
+      case ShapeType.ARROW:
+      case ShapeType.TEXT:
+      case ShapeType.FREE_DRAW:
+        return true;
+      default:
+        return false;
+    }
+  }
   public setSelectedElementId(id: string | null): void {
     this.selectedElementId = id;
   }
@@ -1980,13 +2009,13 @@ export class FloorPlanViewer {
       case Category.WALL:
         handler = WallHandler.getInstance();
         break;
-      case Category.SHAPE:
-        handler = ShapeHandler.getInstance();
-        break;
       case Category.OBJECT:
         handler = ObjectHandler.getInstance();
         break;
       default:
+        if (FloorPlanViewer.isShapeCategory(selectedElementType)) {
+          handler = ShapeHandler.getInstance();
+        }
         break;
     }
 
@@ -2038,13 +2067,13 @@ export class FloorPlanViewer {
       case Category.WALL:
         handler = WallHandler.getInstance();
         break;
-      case Category.SHAPE:
-        handler = ShapeHandler.getInstance();
-        break;
       case Category.OBJECT:
         handler = ObjectHandler.getInstance();
         break;
       default:
+        if (FloorPlanViewer.isShapeCategory(selectedElementType)) {
+          handler = ShapeHandler.getInstance();
+        }
         break;
     }
 
@@ -2396,6 +2425,12 @@ export class FloorPlanViewer {
       return;
     }
 
+    // Branch logic if split mode is active
+    if (this._isSplitMode) {
+      this.handleSplitRoomDrawn(payload);
+      return;
+    }
+
     // Add room to floor plan model
     const result = this.floorPlan.addRoomFromPayload(payload.roomEntity);
 
@@ -2452,20 +2487,19 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-              id: wall.identifier,
-              type: wall.wallType || 'existing',
-              startPoint: wall.startPoint,
-              endPoint: wall.endPoint,
-              length: wall.length,
-              thickness: wall.thickness,
-              height: wall.height,
-              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-              parentRoomId:
-                wall.parentIdentifier || result.roomEntity?.identifier,
-            }))
+            id: wall.identifier,
+            type: wall.wallType || 'existing',
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length,
+            thickness: wall.thickness,
+            height: wall.height,
+            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+            parentRoomId:
+              wall.parentIdentifier || result.roomEntity?.identifier,
+          }))
           : [];
 
-      // Emit event for React component
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
@@ -2480,6 +2514,137 @@ export class FloorPlanViewer {
       });
     } else {
       console.error('[ERROR] No roomEntity was added');
+    }
+  }
+
+  private handleSplitRoomDrawn(payload: CreatedRoomPayload): void {
+    if (!this.floorPlan || !payload.roomEntity) return;
+
+    const newRoom = payload.roomEntity;
+    const poly1 = newRoom.polygon;
+
+    if (!poly1 || poly1.length < 3) return;
+
+    // Find all existing rooms that overlap with the new room
+    const existingRooms = this.floorPlan.getRoomEntities();
+    const overlappedRooms: RoomEntity[] = [];
+
+    const roomHandler = RoomHandler.getInstance();
+    const threshold = (roomHandler as any).ADJACENCY_THRESHOLD || 0.1;
+
+    for (const room of existingRooms) {
+      // Don't check against itself just in case
+      if (room.identifier === newRoom.identifier) continue;
+
+      // Skip rooms that are already "deleted" or "faded"
+      if (room.isRemoved || (room.group && room.group.listening() === false))
+        continue;
+
+      const poly2 = room.getPolygonPoints();
+      if (!poly2 || poly2.length < 3) continue;
+
+      const splitResult = MathUtils.splitPolygons(poly2, poly1, threshold);
+      if (splitResult.intersection && splitResult.intersection.length >= 3) {
+        overlappedRooms.push(room);
+      }
+    }
+
+    if (overlappedRooms.length > 0) {
+      // Temporarily add new room to allow command pattern execution
+      this.floorPlan.addRoomFromPayload(newRoom);
+      roomHandler.addEntity(newRoom);
+
+      (roomHandler as any).selectedRooms.clear();
+      (roomHandler as any).selectedRoomGroups.clear();
+      (roomHandler as any).firstSelectedRoomId = null;
+      (roomHandler as any).selectedRoomCluster.clear();
+
+      for (const room of overlappedRooms) {
+        (roomHandler as any)._selectRoomForCluster(room);
+      }
+      (roomHandler as any)._selectRoomForCluster(newRoom);
+
+      const splitResultRooms = roomHandler.createSplitRooms();
+
+      if (splitResultRooms) {
+        console.log(
+          '[FloorPlanViewer] Split successful via mode',
+          splitResultRooms
+        );
+        const flattenedData =
+          this.floorPlan.getFlattenedActiveElementsForViewer();
+        this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
+        this.render(true);
+      } else {
+        console.warn('[FloorPlanViewer] Split room creation failed.');
+        roomHandler.deleteRoomWithIdChange(newRoom.identifier);
+        this.floorPlan.deleteEntity(newRoom);
+      }
+    } else {
+      console.log(
+        '[FloorPlanViewer] No overlap found, falling back to normal draw.'
+      );
+      // Add room to floor plan model normally
+      const result = this.floorPlan.addRoomFromPayload(newRoom);
+
+      if (!result.roomEntity) {
+        console.error(
+          '[FloorPlanViewer] Failed to add room to FloorPlan model.'
+        );
+        return;
+      }
+
+      if (!roomHandler.isContextReady()) {
+        const roomsGroup = this.getRoomsGroup();
+        const mainLayer = this.getMainLayer();
+        roomHandler.setRenderingContext(
+          this.eventBus,
+          this.scale,
+          roomsGroup,
+          mainLayer
+        );
+      }
+
+      const handlerEntities = (roomHandler as any).entities;
+      if (handlerEntities) {
+        roomHandler.addEntity(result.roomEntity);
+      }
+      roomHandler.renderAll();
+
+      if (this.currentRoomDrawMode !== DrawMode.NONE) {
+        this.setAllEntitiesDraggable(false);
+      }
+
+      const roomData = TypeUtils.convertEntityToJson(result.roomEntity);
+      const walls = result.roomEntity.wallEntities || [];
+      const wallsData =
+        walls.length > 0
+          ? walls.map((wall: any) => ({
+            id: wall.identifier,
+            type: wall.wallType || 'existing',
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length,
+            thickness: wall.thickness,
+            height: wall.height,
+            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+            parentRoomId:
+              wall.parentIdentifier || result.roomEntity?.identifier,
+          }))
+          : [];
+
+      this.eventBus.emit('room-created', {
+        roomEntity: result.roomEntity,
+        roomId: result.roomEntity.identifier,
+        mode: payload.mode,
+        roomData: roomData,
+        wallsData: wallsData,
+        wallsCount: walls.length,
+        roomTransform: result.roomEntity.transform
+          ? result.roomEntity.transform.toArray()
+          : null,
+        roomRotation: result.roomEntity.rotation,
+      });
     }
   }
 
@@ -3254,6 +3419,11 @@ export class FloorPlanViewer {
     return roomHandler.createMergedRoom();
   }
 
+  public createSplitRooms(): RoomEntity[] | null {
+    const roomHandler = RoomHandler.getInstance();
+    return roomHandler.createSplitRooms();
+  }
+
   /**
    * Enable room color selection helper (khi user bật button)
    */
@@ -3753,6 +3923,74 @@ export class FloorPlanViewer {
     return mergedRoom;
   }
 
+  /**
+   * Split các phòng đã được chọn (ngược với merge)
+   */
+  public splitSelectedRooms(): RoomEntity[] | null {
+    const selectedRoomIds = Array.from(this.selectedRoomsForMerge);
+    if (selectedRoomIds.length !== 2) {
+      console.warn(
+        '[FloorPlanViewer] Cannot split: need exactly 2 rooms selected, got',
+        selectedRoomIds.length
+      );
+      this.eventBus.emit('room-split-failed', {
+        reason: 'invalid_room_count',
+        message: 'Cần chọn đúng 2 phòng để split',
+        timestamp: Date.now(),
+      });
+      return null;
+    }
+
+    console.log('[FloorPlanViewer] Splitting selected rooms:', selectedRoomIds);
+
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler.isContextReady()) {
+      console.error('[FloorPlanViewer] RoomHandler context not ready');
+      return null;
+    }
+
+    const currentFloorPlan = this.floorPlan;
+    if (!currentFloorPlan) {
+      console.error('[FloorPlanViewer] FloorPlan not available');
+      return null;
+    }
+
+    // Tạm thời bật room cluster mode
+    const wasClusterModeEnabled = roomHandler.isRoomClusterModeEnabled();
+    if (!wasClusterModeEnabled) {
+      roomHandler.enableRoomClusterMode(true);
+    }
+
+    // Set selected rooms trong RoomHandler từ identifiers
+    roomHandler.setSelectedRoomsFromIdentifiers(selectedRoomIds);
+
+    // Gọi createSplitRooms để split
+    const resultRooms = roomHandler.createSplitRooms();
+
+    // Restore cluster mode state
+    if (!wasClusterModeEnabled) {
+      roomHandler.enableRoomClusterMode(false);
+    }
+
+    if (resultRooms && resultRooms.length > 0) {
+      // Restore màu của các phòng cũ (loại trừ result rooms)
+      const resultRoomIds = resultRooms.map((r) => r.identifier);
+      for (const resultId of resultRoomIds) {
+        this.restoreSelectedRoomsOriginalColors(resultId);
+      }
+
+      // Clear selection
+      this.clearSelectedRoomsForMerge();
+
+      console.log(
+        '[FloorPlanViewer] Rooms split successfully, result rooms:',
+        resultRoomIds
+      );
+    }
+
+    return resultRooms;
+  }
+
   private restoreSelectedRoomsOriginalColors(excludeRoomId?: string): void {
     if (this.selectedRoomsOriginalColors.size === 0) {
       console.log('[RoomColorSelection] No rooms to restore (map is empty)');
@@ -3948,10 +4186,14 @@ export class FloorPlanViewer {
         handler = PillarHandler.getInstance();
         break;
       default:
-        console.warn(
-          '[handleRestoreEntity] No handler for category:',
-          entity.category
-        );
+        if (FloorPlanViewer.isShapeCategory(entity.category)) {
+          handler = ShapeHandler.getInstance();
+        } else {
+          console.warn(
+            '[handleRestoreEntity] No handler for category:',
+            entity.category
+          );
+        }
         break;
     }
 
@@ -3978,11 +4220,21 @@ export class FloorPlanViewer {
     //   return true
     // }
     // if (!this.floorPlan) {
+
+
     console.warn('[RoomColorSelection] FloorPlan not available for restore');
     if (!this.stage || !this.mainLayer) {
       console.warn('[FloorPlanViewer] Stage/Layer not ready for wall edit');
       return false;
-    } else if (!roomId) {
+    }
+    const invoker = Invoker.getInstance();
+    if (!this.wallTool) {
+      this.wallTool = new WallEditTool(this.stage, this.mainLayer, invoker);
+    }
+    if (currentMode === EditMode.OFF) {
+      this.wallTool.deactivate(true, currentMode);
+    }
+    if (!roomId && currentMode !== EditMode.CONNECT_WALL_STANDALONE) {
       console.warn('[FloorPlanViewer] Room ID not provided for wall edit');
       return false;
     }
@@ -4195,15 +4447,11 @@ export class FloorPlanViewer {
     //     });
     //  });
     // Initialize tool if needed
-    const invoker = Invoker.getInstance();
-    if (!this.wallTool) {
-      this.wallTool = new WallEditTool(this.stage, this.mainLayer, invoker);
-    }
 
-    if (currentMode === EditMode.OFF) {
-      this.wallTool.deactivate();
-    } else if (roomId) {
+    if (roomId) {
       this.wallTool.activate(roomId, currentMode);
+    } else if (currentMode === EditMode.CONNECT_WALL_STANDALONE) {
+      this.wallTool.activate("", currentMode);
     }
 
     return true;

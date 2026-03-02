@@ -1235,6 +1235,218 @@ export class MathUtils {
   }
 
   /**
+   * Split 2 polygon dựa trên phần giao nhau bằng Clipper Intersection + Difference
+   * 
+   * Trả về 3 phần:
+   * - intersection: Phần giao nhau giữa 2 polygon
+   * - difference1: Phần riêng của poly1 (poly1 - poly2)
+   * - difference2: Phần riêng của poly2 (poly2 - poly1)
+   * 
+   * 3 trường hợp:
+   * 1. 2 phòng chồng 1 phần → intersection + difference1 + difference2 đều có
+   * 2. Phòng to đè phòng nhỏ → intersection = poly nhỏ, difference1 hoặc difference2 = phần còn lại
+   * 3. 2 phòng trùng nhau → intersection = toàn bộ, difference1 = difference2 = rỗng
+   * 
+   * @param poly1 Polygon thứ nhất (list Point2D)
+   * @param poly2 Polygon thứ hai (list Point2D)
+   * @param threshold Khoảng cách buffer (meters) - tương tự mergePolygons
+   * @returns Object chứa intersection, difference1, difference2
+   */
+  static splitPolygons(poly1: Point2D[], poly2: Point2D[], threshold: number): {
+    intersection: Point2D[];
+    difference1: Point2D[];
+    difference2: Point2D[];
+  } {
+    const emptyResult = { intersection: [], difference1: [], difference2: [] };
+
+    // Kiểm tra input hợp lệ
+    if (!poly1 || !poly2 || poly1.length < 3 || poly2.length < 3) {
+      return emptyResult;
+    }
+
+    if (threshold < 0) {
+      return emptyResult;
+    }
+
+    const CLIPPER_SCALE = 1000000; // 1m = 1,000,000 units
+
+    try {
+      // Helper: Tính diện tích polygon (dùng để xác định orientation)
+      const calculateArea = (points: Point2D[]): number => {
+        if (points.length < 3) return 0;
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+          const j = (i + 1) % points.length;
+          area += points[i].x * points[j].y;
+          area -= points[j].x * points[i].y;
+        }
+        return area / 2;
+      };
+
+      // Helper: Đảo ngược polygon nếu cần
+      const normalizeOrientation = (points: Point2D[], targetClockwise: boolean): Point2D[] => {
+        const area = calculateArea(points);
+        const isClockwise = area < 0;
+        if (isClockwise !== targetClockwise) {
+          return [...points].reverse();
+        }
+        return [...points];
+      };
+
+      // Helper: Loại bỏ duplicate points
+      const removeDuplicates = (points: Point2D[], tolerance: number = 0.01): Point2D[] => {
+        const result: Point2D[] = [];
+        for (let i = 0; i < points.length; i++) {
+          const current = points[i];
+          const next = points[(i + 1) % points.length];
+          const dx = Math.abs(current.x - next.x);
+          const dy = Math.abs(current.y - next.y);
+          if (dx > tolerance || dy > tolerance || i === points.length - 1) {
+            result.push({ x: current.x, y: current.y });
+          }
+        }
+        return result.length >= 3 ? result : points;
+      };
+
+      // Normalize polygons: đảm bảo cùng orientation (counterclockwise cho outer)
+      const normalizedPoly1 = removeDuplicates(normalizeOrientation(poly1, false));
+      const normalizedPoly2 = removeDuplicates(normalizeOrientation(poly2, false));
+
+      // Convert sang Clipper format
+      const clipperPoly1 = normalizedPoly1.map(p => ({
+        X: Math.round(p.x * CLIPPER_SCALE),
+        Y: Math.round(p.y * CLIPPER_SCALE)
+      }));
+
+      const clipperPoly2 = normalizedPoly2.map(p => ({
+        X: Math.round(p.x * CLIPPER_SCALE),
+        Y: Math.round(p.y * CLIPPER_SCALE)
+      }));
+
+      // 1. Tính Intersection (phần giao nhau)
+      const clipperIntersection = new ClipperLib.Clipper();
+      clipperIntersection.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
+      clipperIntersection.AddPath(clipperPoly2, ClipperLib.PolyType.ptClip, true);
+
+      const intersectionResult: { X: number; Y: number }[][] = [];
+      clipperIntersection.Execute(
+        ClipperLib.ClipType.ctIntersection,
+        intersectionResult,
+        ClipperLib.PolyFillType.pftNonZero,
+        ClipperLib.PolyFillType.pftNonZero
+      );
+
+      // Nếu không có intersection → 2 polygon không chồng nhau
+      if (intersectionResult.length === 0) {
+        console.warn('[MathUtils] splitPolygons: No intersection found, polygons do not overlap');
+        return emptyResult;
+      }
+
+
+
+      // 2. Tính Difference1 (poly1 - poly2)
+      const clipperDiff1 = new ClipperLib.Clipper();
+      clipperDiff1.AddPath(clipperPoly1, ClipperLib.PolyType.ptSubject, true);
+      clipperDiff1.AddPath(clipperPoly2, ClipperLib.PolyType.ptClip, true);
+
+      const diff1Result: { X: number; Y: number }[][] = [];
+      clipperDiff1.Execute(
+        ClipperLib.ClipType.ctDifference,
+        diff1Result,
+        ClipperLib.PolyFillType.pftNonZero,
+        ClipperLib.PolyFillType.pftNonZero
+      );
+
+      // 3. Tính Difference2 (poly2 - poly1)
+      const clipperDiff2 = new ClipperLib.Clipper();
+      clipperDiff2.AddPath(clipperPoly2, ClipperLib.PolyType.ptSubject, true);
+      clipperDiff2.AddPath(clipperPoly1, ClipperLib.PolyType.ptClip, true);
+
+      const diff2Result: { X: number; Y: number }[][] = [];
+      clipperDiff2.Execute(
+        ClipperLib.ClipType.ctDifference,
+        diff2Result,
+        ClipperLib.PolyFillType.pftNonZero,
+        ClipperLib.PolyFillType.pftNonZero
+      );
+
+      // Convert kết quả về Point2D[] (intersection usually doesn't need stitching unless multiple parts, but to be safe)
+      const intersection = this._getStitchedPolygon(intersectionResult, CLIPPER_SCALE);
+      const difference1 = this._getStitchedPolygon(diff1Result, CLIPPER_SCALE);
+      const difference2 = this._getStitchedPolygon(diff2Result, CLIPPER_SCALE);
+
+      console.log('[MathUtils] splitPolygons: Successfully split polygons', {
+        intersectionPoints: intersection.length,
+        difference1Points: difference1.length,
+        difference2Points: difference2.length,
+        intersectionArea: intersection.length >= 3 ? Math.abs(calculateArea(intersection)) : 0,
+        difference1Area: difference1.length >= 3 ? Math.abs(calculateArea(difference1)) : 0,
+        difference2Area: difference2.length >= 3 ? Math.abs(calculateArea(difference2)) : 0,
+      });
+
+      return { intersection, difference1, difference2 };
+    } catch (error) {
+      console.error('[MathUtils] Error splitting polygons:', error);
+      return emptyResult;
+    }
+  }
+
+  /**
+   * Helper: Takes all Clipper output polygons and stitches them (outer and holes) into a SINGLE continuous Point2D array.
+   */
+  private static _getStitchedPolygon(
+    clipperResults: { X: number; Y: number }[][],
+    scale: number
+  ): Point2D[] {
+    if (!clipperResults || clipperResults.length === 0) return [];
+
+    // Convert and get areas
+    const polys = clipperResults.map(poly => ({
+      points: this._convertClipperResult(poly, scale),
+      area: ClipperLib.Clipper.Area(poly)
+    })).filter(p => p.points.length >= 3);
+
+    if (polys.length === 0) return [];
+
+    // Sort by absolute area descending. Largest is the main outer boundary.
+    polys.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+
+    let result = polys[0].points;
+
+    // Stitch the rest into `result` (handles holes and even disconnected parts using seams)
+    for (let k = 1; k < polys.length; k++) {
+      const other = polys[k].points;
+
+      // Find closest points between result and other
+      let minDistSq = Infinity;
+      let idx1 = 0;
+      let idx2 = 0;
+      for (let i = 0; i < result.length; i++) {
+        for (let j = 0; j < other.length; j++) {
+          const dSq = Math.pow(result[i].x - other[j].x, 2) + Math.pow(result[i].y - other[j].y, 2);
+          if (dSq < minDistSq) {
+            minDistSq = dSq;
+            idx1 = i;
+            idx2 = j;
+          }
+        }
+      }
+
+      // Stitch path by connecting with a zero-thickness 'seam'
+      const newPath: Point2D[] = [];
+      for (let i = 0; i <= idx1; i++) newPath.push(result[i]);
+      for (let i = idx2; i < other.length; i++) newPath.push(other[i]);
+      for (let i = 0; i <= idx2; i++) newPath.push(other[i]);
+      newPath.push(result[idx1]);
+      for (let i = idx1 + 1; i < result.length; i++) newPath.push(result[i]);
+
+      result = newPath;
+    }
+
+    return result;
+  }
+
+  /**
    * Helper: Convert Clipper result về Point2D[]
    */
   private static _convertClipperResult(
@@ -1392,20 +1604,20 @@ export class MathUtils {
   }
   public static getCenter(transform: THREE.Matrix4): Point2D {
     return {
-      x: 100 *transform.elements[12],
-      y: 100 *transform.elements[14],
+      x: 100 * transform.elements[12],
+      y: 100 * transform.elements[14],
     };
   }
   public static getCenterRevertY(transform: THREE.Matrix4): Point2D {
     return {
-      x: 100 *transform.elements[12],
-      y: -100 *transform.elements[14],
+      x: 100 * transform.elements[12],
+      y: -100 * transform.elements[14],
     };
   }
   public static getCenterRevert(transform: THREE.Matrix4): Point2D {
     return {
-      x: -100 *transform.elements[12],
-      y: -100 *transform.elements[14],
+      x: -100 * transform.elements[12],
+      y: -100 * transform.elements[14],
     };
   }
 

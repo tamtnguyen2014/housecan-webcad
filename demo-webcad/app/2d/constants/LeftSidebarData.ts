@@ -431,7 +431,7 @@ export const DEFAULT_LEFT_SIDEBAR_OBJECT_DATA: Element<ObjectItem> = {
   name_ja: 'オブジェクト',
   category: Category.OBJECT,
   items: [
-    { id: 20020, key: '20020_object', category: Category.OBJECT, name_en: 'Object', name_ja: 'オブジェクト', file_url: 'https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg', width: 100, height: 100, background_color: null },
+    { id: 20020, key: '20020_object', category: Category.OBJECT, name_en: 'Object', name_ja: 'オブジェクト', file_url: 'https://d3omdp90l7moty.cloudfront.net/housingstaff/sample/master_icons/ventilation_equipments/default.svg', width: 100, height: 100 },
   ] as ObjectItem[],
 };
 
