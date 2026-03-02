@@ -96,18 +96,16 @@ export class WallEditTool {
 
   private bindEvents(mode: EditMode) {
     if (mode === EditMode.CONNECT_WALL_STANDALONE) {
-
       const wallHandler = WallHandler.getInstance();
       const allWalls = wallHandler.getAllEntities();
       allWalls.forEach((wall) => {
-
         if (wall.parentIdentifier) return; // Chỉ cho thao tác edit các wall standalone
         const shape = wall.group?.getChildren()[0] as Konva.Line;
         if (!shape) return;
 
         // Click Action
         shape.on('click.wallTool', (e) => {
-          console.log("[DEBUG] bindEvents click")
+          console.log('[DEBUG] bindEvents click');
           e.cancelBubble = true;
           this.executeAction(mode, wall);
         });
@@ -279,22 +277,32 @@ export class WallEditTool {
           // this.invoker.setCommand(command);
           // this.invoker.executeCommand();
 
-          const result = wallHandler.updateConnectedWalls(this.wallMergeList[0], this.wallMergeList[1]);
+          const result = wallHandler.updateConnectedWalls(
+            this.wallMergeList[0],
+            this.wallMergeList[1]
+          );
           const removeWallEntitys = result.removeWallEntitys;
           const removePoints = result.removePoints;
 
-
           if (removeWallEntitys.length > 0) {
-            let listRemoveWallIdentifiers: string[] = []
+            let listRemoveWallIdentifiers: string[] = [];
             removeWallEntitys.forEach((wall) => {
               listRemoveWallIdentifiers.push(wall.identifier);
             });
-            this.currentRoom.wallEntities = this.currentRoom.wallEntities.filter((wall) => !listRemoveWallIdentifiers.includes(wall.identifier));
+            this.currentRoom.wallEntities =
+              this.currentRoom.wallEntities.filter(
+                (wall) => !listRemoveWallIdentifiers.includes(wall.identifier)
+              );
             roomHandler.render(this.currentRoom);
           }
           if (removePoints.length > 0) {
             for (let i = 0; i < removePoints.length; i++) {
-              roomHandler.removePointFromPolygon(removePoints[i], this.wallMergeList[0].identifier, this.currentRoom!, false);
+              roomHandler.removePointFromPolygon(
+                removePoints[i],
+                this.wallMergeList[0].identifier,
+                this.currentRoom!,
+                false
+              );
             }
           }
 
@@ -313,14 +321,16 @@ export class WallEditTool {
 
       case EditMode.CONNECT_WALL_STANDALONE:
         this.wallMergeList.push(wall);
-        console.log("[DEBUG] wallMergeList", this.wallMergeList);
+        console.log('[DEBUG] wallMergeList', this.wallMergeList);
         if (this.wallMergeList.length === 2) {
-          const result = wallHandler.updateConnectedWalls(this.wallMergeList[0], this.wallMergeList[1]);
+          const result = wallHandler.updateConnectedWalls(
+            this.wallMergeList[0],
+            this.wallMergeList[1]
+          );
           this.wallMergeList = [];
           this.deactivate(true, mode);
         }
         break;
-
     }
   }
 

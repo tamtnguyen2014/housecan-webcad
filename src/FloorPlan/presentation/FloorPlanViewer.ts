@@ -400,6 +400,7 @@ export class FloorPlanViewer {
     });
 
     this.setupWheelEvent();
+    this.setupPinchZoomEvent();
     this.setupTransformEvent();
   }
 
@@ -449,6 +450,113 @@ export class FloorPlanViewer {
         scale: newScale,
         percentage: Math.round(newScale * 100),
       });
+    });
+  }
+
+  private setupPinchZoomEvent(): void {
+    let lastCenter: Point | null = null;
+    let lastDist = 0;
+
+    this.stage?.on('touchmove', (e) => {
+      // e.evt is native TouchEvent
+      const touchEvent = e.evt as TouchEvent;
+
+      // Ensure we are dealing with a touch event and we have at least 2 touches
+      if (!touchEvent.touches || touchEvent.touches.length < 2) return;
+
+      e.evt.preventDefault();
+
+      const touch1 = touchEvent.touches[0];
+      const touch2 = touchEvent.touches[1];
+
+      if (this.stage?.isDragging()) {
+        this.stage.stopDrag();
+      }
+
+      // Calculate container offset
+      const rect = this.stage!.container().getBoundingClientRect();
+      const p1 = {
+        x: touch1.clientX - rect.left,
+        y: touch1.clientY - rect.top,
+      };
+      const p2 = {
+        x: touch2.clientX - rect.left,
+        y: touch2.clientY - rect.top,
+      };
+
+      if (!lastCenter) {
+        lastCenter = {
+          x: (p1.x + p2.x) / 2,
+          y: (p1.y + p2.y) / 2,
+        };
+        return;
+      }
+
+      const newCenter = {
+        x: (p1.x + p2.x) / 2,
+        y: (p1.y + p2.y) / 2,
+      };
+
+      const dist = Math.sqrt(
+        Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2)
+      );
+
+      if (!lastDist) {
+        lastDist = dist;
+      }
+
+      // Calculate point to zoom into
+      const pointTo = {
+        x: (newCenter.x - this.stage!.x()) / this.stage!.scaleX(),
+        y: (newCenter.y - this.stage!.y()) / this.stage!.scaleX(),
+      };
+
+      // Calculate new scale based on pinch distance ratio
+      const scale = this.stage!.scaleX() * (dist / lastDist);
+
+      // Apply MIN/MAX scale limits
+      const newScale = Math.max(
+        ViewerConfig.ZOOM.MIN_SCALE,
+        Math.min(ViewerConfig.ZOOM.MAX_SCALE, scale)
+      );
+
+      this.currentScale = newScale;
+      this.stage!.scale({ x: newScale, y: newScale });
+
+      // Calculate new position of the stage
+      const dx = newCenter.x - lastCenter.x;
+      const dy = newCenter.y - lastCenter.y;
+
+      const newPos = {
+        x: newCenter.x - pointTo.x * newScale + dx,
+        y: newCenter.y - pointTo.y * newScale + dy,
+      };
+
+      this.stage!.position(newPos);
+      this.stage!.batchDraw();
+      this.currentScale = newScale;
+
+      // Redraw grid after zoom
+      this.gridHelper?.drawGrid();
+
+      // Update dimension scale immediately after zoom
+      if (this.dimensionHelper && this.dimensionHelper.getVisibility()) {
+        this.dimensionHelper.updateDimensionScale(newScale);
+      }
+
+      // Emit zoom event để update UI
+      this.eventBus.emit('zoom-changed', {
+        scale: newScale,
+        percentage: Math.round(newScale * 100),
+      });
+
+      lastDist = dist;
+      lastCenter = newCenter;
+    });
+
+    this.stage?.on('touchend', () => {
+      lastDist = 0;
+      lastCenter = null;
     });
   }
 
@@ -716,28 +824,28 @@ export class FloorPlanViewer {
         objectHandler.renderAll();
       }
 
-      // Setup WallHandler
+      // Setup WallHandler for standalone walls
       const wallHandler = WallHandler.getInstance();
-      if (this.mainLayer && this.groups.furniture) {
+      if (this.mainLayer && this.groups.walls) {
         wallHandler.setRenderingContext(
           this.eventBus,
           this.scale,
-          this.groups.furniture,
+          this.groups.walls,
           this.mainLayer
         );
 
         wallHandler.clear();
-        const structureEntities = this.floorPlan.getEntitiesByCategory(
+        const wallEntities = this.floorPlan.getEntitiesByCategory(
           Category.WALL
         );
-        structureEntities.forEach((entity) => {
+        wallEntities.forEach((entity) => {
           wallHandler.addEntity(entity as WallEntity);
         });
 
         wallHandler.renderAll();
       }
 
-      // Setup PillarHandler
+      // Setup PillarHandler for standalone pillars
       const pillarHandler = PillarHandler.getInstance();
       if (this.mainLayer && this.groups.furniture) {
         pillarHandler.setRenderingContext(
@@ -1856,6 +1964,30 @@ export class FloorPlanViewer {
     // Redraw the layer to apply changes
     this.mainLayer?.batchDraw();
   }
+  public setRoomsOpacity(opacity: number) {
+    if (!this.groups.rooms) {
+      console.warn('[FloorPlanViewer] Room groups not initialized');
+      return;
+    }
+
+    // Get all children groups in the rooms group
+    const roomGroups = this.groups.rooms.getChildren();
+    const roomHandler = RoomHandler.getInstance();
+
+    roomGroups.forEach((group) => {
+      if (group instanceof Konva.Group) {
+        const roomId = group.id();
+        const roomEntity = roomHandler.getEntity(roomId);
+        if (
+          roomEntity &&
+          (roomEntity.attributes.type === 'scan' || roomEntity.type === 'scan')
+        ) {
+          group.opacity(opacity);
+        }
+      }
+    });
+    this.mainLayer?.batchDraw();
+  }
   public setObjectsBlockingMode(enabled: boolean): void {
     const handlers = [
       RoomHandler.getInstance(),
@@ -2486,17 +2618,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       this.eventBus.emit('room-created', {
@@ -2619,17 +2751,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall: any) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       this.eventBus.emit('room-created', {
@@ -4210,7 +4342,6 @@ export class FloorPlanViewer {
     // }
     // if (!this.floorPlan) {
 
-
     console.warn('[RoomColorSelection] FloorPlan not available for restore');
     if (!this.stage || !this.mainLayer) {
       console.warn('[FloorPlanViewer] Stage/Layer not ready for wall edit');
@@ -4440,10 +4571,28 @@ export class FloorPlanViewer {
     if (roomId) {
       this.wallTool.activate(roomId, currentMode);
     } else if (currentMode === EditMode.CONNECT_WALL_STANDALONE) {
-      this.wallTool.activate("", currentMode);
+      this.wallTool.activate('', currentMode);
     }
 
     return true;
+  }
+  public getFloorCluster() {
+    const roomsInfo = {
+      rooms: RoomHandler.getInstance()
+        .getEntities()
+        .getAll()
+        .map((entity: any) => {
+          const room = entity as RoomEntity;
+          return {
+            id: room.identifier,
+            name: room.name || room.attributes?.name,
+            area: room.areaSquareMeters,
+            perimeter: room.floorPerimeter,
+          };
+        }),
+      cluster: RoomHandler.getInstance().updateAdjacentRoomsList(),
+    };
+    return roomsInfo;
   }
 }
 
