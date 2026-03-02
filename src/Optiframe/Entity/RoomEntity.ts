@@ -50,7 +50,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   story: string = '';
   scale: number = 100;
   isScanData: boolean = false;
-  
+
   wallEntities: WallEntity[] = [];
   type: string = '';
   nodes: RoomNode[] = []; // Danh sách nodes (điểm kết nối)
@@ -188,7 +188,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
           const mirrorMatrix = new THREE.Matrix4().makeScale(-1, 1, 1);
           this.transform.premultiply(mirrorMatrix);
         }
-      } else if(RoomEntity.needRotation === false) {
+      } else if (RoomEntity.needRotation === false) {
         const transform = item.annotation?.transform;
         if (transform) {
           this.transform = new THREE.Matrix4().fromArray(transform);
@@ -215,7 +215,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Set polygon và tính toán các properties liên quan
    * @param polygon - Array of Point2D
    */
-  setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform: THREE.Matrix4, newTransform: THREE.Matrix4): void {
+  setPolygon(polygon: Point2D[], preserveTransform: boolean, oldTransform: THREE.Matrix4, newTransform: THREE.Matrix4, updateWalls: boolean = true): void {
     const oldPolygon = MathUtils.applyTransform(
       this.polygon,
       oldTransform
@@ -238,15 +238,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // } else {
       //   this.transform = newTransform;
     }
-
-    if (this.isScanData) {
-      this.updateExistingWalls(oldPolygon, polygon);
-    } else {
-      // this.updateExistingWalls(oldPolygon, polygon);
-      if (oldPolygon.length > 0) {
+    if (updateWalls) {
+      if (this.isScanData) {
         this.updateExistingWalls(oldPolygon, polygon);
       } else {
-        this.addExternalWalls();
+        // this.updateExistingWalls(oldPolygon, polygon);
+        if (oldPolygon.length > 0) {
+          this.updateExistingWalls(oldPolygon, polygon);
+        } else {
+          this.addExternalWalls();
+        }
       }
     }
     this.status = 'active';
@@ -1329,7 +1330,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       // Apply room rotation to fitting transform
       const isScanData = fitting.annotation.isScanData;
 
-      if ((isScanData === undefined || isScanData === true ) && RoomEntity.needRotation) {
+      if ((isScanData === undefined || isScanData === true) && RoomEntity.needRotation) {
         const roomRotation = this.rotation || MathUtils.getRotationFromMatrix(this.transform.toArray());
         transform = new THREE.Matrix4().fromArray(
           MathUtils.rotateMatrix(fitting.annotation.transform, roomRotation)
@@ -1376,7 +1377,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         fittingEntity.center = MathUtils.getCenterRevert(transform);
       } else if (isScanData === false) {
         fittingEntity.center = MathUtils.getCenterRevertY(transform);
-      } else if (RoomEntity.needRotation === false){
+      } else if (RoomEntity.needRotation === false) {
         fittingEntity.center = MathUtils.getCenter(transform);
       }
       // Extract all properties from NewFormatItem except annotation
@@ -1432,7 +1433,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
         windowEntity.center = MathUtils.getCenterRevert(transform);
       } else if (isScanData === false) {
         windowEntity.center = MathUtils.getCenterRevertY(transform);
-      } else if (RoomEntity.needRotation === false){
+      } else if (RoomEntity.needRotation === false) {
         windowEntity.center = MathUtils.getCenter(transform);
       }
 
@@ -1791,6 +1792,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
   getVisibleWalls(): WallEntity[] {
     return this.wallEntities.filter(wall => wall.isVisible);
+  }
+
+  getHiddenWalls(): WallEntity[] {
+    return this.wallEntities.filter(wall => !wall.isVisible);
   }
 
   public setVisibleWallNodes(visible: boolean, wallId: string): void {

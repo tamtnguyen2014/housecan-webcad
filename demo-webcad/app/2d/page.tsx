@@ -21,8 +21,10 @@ import {
   Save,
   Lock,
   Unlock,
-  ArrowDownToDot,
   Archive,
+  ArrowDownToDot,
+  Scissors,
+  Unlink
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -119,6 +121,7 @@ import {
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_LIGHTING_DATA,
   // DEFAULT_LEFT_SIDEBAR_ELECTRICAL_SWITCH_DATA
 } from './constants/LeftSidebarData';
+import { convertShapeDataToJson } from '../../../src/Optiframe/Utils/TypeUtils';
 
 
 const Page2D = () => {
@@ -176,8 +179,12 @@ const Page2D = () => {
   const lastJsonPathRef = useRef<string | null>(null);
   const lastFloorTypeRef = useRef<FloorType | null>(null);
   // Removed unused scanData state
-  const [currentZoom, setCurrentZoom] = useState<number>(1);
+  const [currentZoom, setCurrentZoom] = useState<number>(0.5);
+  // Set default zoom to 50% on page load
+  // Use longer timeout to ensure fitToScreen()'s 50ms delay + render is complete
+
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedWallParentRoomId, setSelectedWallParentRoomId] = useState<string | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<Category | null>(null);
   const [isElementLocked, setIsElementLocked] = useState(false);
@@ -186,6 +193,9 @@ const Page2D = () => {
   const wallEditModeRef = useRef<EditMode>(EditMode.OFF);
   const [roomClusterMode, setRoomClusterMode] = useState<boolean>(false);
   const roomClusterModeRef = useRef<boolean>(false);
+
+  const [isSplitMode, setIsSplitMode] = useState<boolean>(false);
+  const isSplitModeRef = useRef<boolean>(false);
 
   const roomHandlerInitializedRef = useRef<boolean>(false);
   const [isDraftEditMode, setIsDraftEditMode] = useState(false);
@@ -200,6 +210,18 @@ const Page2D = () => {
     roomId: null,
   });
 
+  // Set default zoom to 50% on initial mount only
+  useEffect(() => {
+    setTimeout(() => {
+      if (viewerRef.current) {
+        // Explicitly set zoom to 50% only on initial mount
+        viewerRef.current.setZoom(0.5);
+        setCurrentZoom(0.5);
+        console.log('[handleAutoLoad] Default zoom set to: 50%');
+      }
+    }, 100);
+  }, []); // Empty dependency array - only runs on mount
+
   // Listen for element selection changes to update lock state
   useEffect(() => {
     if (selectedElementId && viewerRef.current) {
@@ -212,6 +234,22 @@ const Page2D = () => {
       setIsElementLocked(false);
     }
   }, [selectedElementId, selectedElementType]);
+
+  useEffect(() => {
+    if (selectedElementType === (Category.WALL as any) && selectedElementId && floorPlanRef.current) {
+      let parentRoomId = null;
+      const roomEntities = floorPlanRef.current.getRoomEntities();
+      for (const room of roomEntities) {
+        if (room.wallEntities && room.wallEntities.some((w: any) => w.identifier === selectedElementId)) {
+          parentRoomId = room.identifier;
+          break;
+        }
+      }
+      setSelectedWallParentRoomId(parentRoomId);
+    } else {
+      setSelectedWallParentRoomId(null);
+    }
+  }, [selectedElementType, selectedElementId]);
 
   const handleToggleLock = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -792,6 +830,36 @@ const Page2D = () => {
       });
     };
 
+    // Listen for split selected rooms request
+    const handleSplitSelectedRoomsRequested = () => {
+      console.log('[Page2D] Split selected rooms requested');
+      if (viewerRef.current) {
+        const resultRooms = viewerRef.current.splitSelectedRooms();
+        if (resultRooms && resultRooms.length > 0) {
+          console.log('[Page2D] Selected rooms split successfully, result:', resultRooms.length, 'rooms');
+          const currentFloorPlan = floorPlanRef.current;
+          if (currentFloorPlan) {
+            const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+            viewerRef.current?.loadData(
+              flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+            );
+            viewerRef.current?.render(true);
+          }
+        } else {
+          console.warn('[Page2D] Failed to split selected rooms (need exactly 2 overlapping rooms)');
+        }
+      }
+    };
+
+    // Listen for split failed event
+    const handleRoomSplitFailed = (payload: { reason: string; message: string; timestamp: number }) => {
+      console.log('[Page2D] Room split failed:', payload);
+      setMergeErrorModal({
+        visible: true,
+        message: payload.message || 'Không thể split các phòng đã chọn.',
+      });
+    };
+
     // [ADD] Listen for rotation snap invalid input
     const handleRotationSnapInvalid = (payload: { message: string }) => {
       setMergeErrorModal({
@@ -1151,6 +1219,7 @@ const Page2D = () => {
       shapeData: NewFormatItem;
       top: number;
       left: number;
+      shapeCategory: Category;
 
     }) => {
       console.log('[SHAPE] Shape context menu:', {
@@ -1159,7 +1228,7 @@ const Page2D = () => {
       });
 
       setSelectedElementId(payload.shapeId);
-      setSelectedElementType(Category.SHAPE);
+      setSelectedElementType(payload.shapeCategory);
       setShapeCtxMenu({
         visible: true,
         x: payload.left,
@@ -1801,7 +1870,7 @@ const Page2D = () => {
         default:
           elementType = null;
       }
-      
+
       setSelectedElementId(payload.entityId);
       setSelectedElementType(payload.category);
 
@@ -2119,6 +2188,8 @@ const Page2D = () => {
     eventBus.on('facility-removed', handleFacilityRemoved);
     eventBus.on('room-duplicated', handleRoomDuplicated);
     eventBus.on('room-merge-failed', handleRoomMergeFailed);
+    eventBus.on('split-selected-rooms-requested', handleSplitSelectedRoomsRequested);
+    eventBus.on('room-split-failed', handleRoomSplitFailed);
     // Register handler gộp cho tất cả room merge cases
     eventBus.on('room-merged', handleRoomMerged);
     eventBus.on('room-order-changed', handleRoomOrderChanged);
@@ -2365,7 +2436,7 @@ const Page2D = () => {
 
       setSelectedElementId(payload.openingId);
       setSelectedElementType(Category.DOOR);
-      setElementCtxMenu({ visible: true, x: payload.left, y: payload.top, elementId: payload.openingId, elementType:Category.DOOR});
+      setElementCtxMenu({ visible: true, x: payload.left, y: payload.top, elementId: payload.openingId, elementType: Category.DOOR });
     };
     eventBus.on('opening-context-menu', handleDoorContextMenu);
 
@@ -2727,6 +2798,8 @@ const Page2D = () => {
       eventBus.off('room-deleted', handleRoomDeleted);
       eventBus.off('room-duplicated', handleRoomDuplicated);
       eventBus.off('room-merge-failed', handleRoomMergeFailed);
+      eventBus.off('split-selected-rooms-requested', handleSplitSelectedRoomsRequested);
+      eventBus.off('room-split-failed', handleRoomSplitFailed);
       eventBus.off('room-order-changed', handleRoomOrderChanged);
       eventBus.off('rooms-dragged', handleRoomsDragged);
       eventBus.off('room-resized', handleRoomResized);
@@ -2828,7 +2901,10 @@ const Page2D = () => {
       const rootItem = FloorPlan.rootItem === null ? [] : [FloorPlan.rootItem];
       const notRemovedItems = convertAllEntitiesToJson(notRemovedEntities);
       const removedItems = convertAllEntitiesToJson(removedEntities);
-      const jsonItems = [...rootItem, ...notRemovedItems, ...removedItems];
+      const shapeItems = currentFloorPlan.shapes.map(shape => {
+        return convertShapeDataToJson(shape);
+      })
+      const jsonItems = [...rootItem, ...notRemovedItems, ...removedItems, ...shapeItems];
       // Log tổng kết (có thể comment nếu không cần)
       // console.log('[handleSaveDataToJson] Converted entities to JSON:', {
       //   totalEntities: allEntities.length,
@@ -2852,9 +2928,7 @@ const Page2D = () => {
       // Clean up URL
       URL.revokeObjectURL(url);
 
-      console.log('[handleSaveDataToJson] Data saved successfully');
     } catch (error) {
-      console.error('[handleSaveDataToJson] Error saving data:', error);
     }
   };
   const convertAllEntitiesToJson = (allEntities: IEntity[]) => {
@@ -2880,12 +2954,6 @@ const Page2D = () => {
             });
             processedIds.add(entity.identifier);
 
-            // Chỉ log khi có merged room để tracking
-            console.log('[handleSaveDataToJson] Saved merged room:', {
-              roomId: entity.identifier,
-              mergeCase: roomEntity.attributes.mergeCase,
-              oldRoomCount: roomEntity.attributes.oldRoomData.length
-            });
             continue;
           }
         }
@@ -2952,6 +3020,17 @@ const Page2D = () => {
   }
 
   const renderFloorPlan = () => {
+
+    // Set default zoom to 50% on page load
+    // Use longer timeout to ensure fitToScreen()'s 50ms delay + render is complete
+    // setTimeout(() => {
+    //   if (viewerRef.current) {
+    //     // Explicitly set zoom to 50%
+    //     viewerRef.current.setZoom(0.5);
+    //     setCurrentZoom(0.5);
+    //     console.log('[handleAutoLoad] Default zoom set to: 50%');
+    //   }
+    // }, 100);
     const container = document.getElementById('2d-container');
     viewerRef.current = new FloorPlanViewer(container as HTMLElement);
     const viewerInstance = viewerRef?.current;
@@ -3058,6 +3137,7 @@ const Page2D = () => {
     viewerRef.current.updateData(
       flattenedData as Parameters<typeof viewerRef.current.updateData>[0]
     );
+
   };
   const loadScanData = async (jsonPath: string) => {
     try {
@@ -3122,7 +3202,7 @@ const Page2D = () => {
 
   // Handle room drawing from sidebar
   const handleDrawRoom = (roomItem: RoomItem | null, drawMode: DrawMode = DrawMode.DRAG) => {
-    console.log('Draw room:', roomItem, 'drawMode:', drawMode);
+    console.log('Draw room:', roomItem, 'drawMode:', drawMode, 'isSplitMode:', isSplitModeRef.current);
     if (viewerRef.current) {
       if (roomItem) {
         // Disable selection when drawing starts
@@ -3575,8 +3655,29 @@ const Page2D = () => {
     setRoomCtxMenu((s) => ({ ...s, visible: false }));
   };
 
-
-
+  const handleCtxSplitRoom = () => {
+    if (viewerRef.current) {
+      const resultRooms = viewerRef.current.splitSelectedRooms();
+      if (resultRooms && resultRooms.length > 0) {
+        console.log('[Page2D] Selected rooms split successfully from context menu');
+        const currentFloorPlan = floorPlanRef.current;
+        if (currentFloorPlan) {
+          const flattenedData = currentFloorPlan.getFlattenedActiveElementsForViewer();
+          viewerRef.current?.loadData(
+            flattenedData as Parameters<typeof viewerRef.current.loadData>[0]
+          );
+          viewerRef.current?.render(true);
+        }
+        setSelectedRoomsForMerge([]);
+        if (viewerRef.current) {
+          viewerRef.current.clearSelectedRoomsForMerge();
+        }
+      } else {
+        console.warn('[Page2D] Failed to split selected rooms');
+      }
+    }
+    setRoomCtxMenu((s) => ({ ...s, visible: false }));
+  };
   const handleBringToFront = () => {
     const currentFloorPlan = floorPlanRef.current;
     if (!selectedRoomId || !currentFloorPlan) {
@@ -4050,15 +4151,18 @@ const Page2D = () => {
               wallEditMode === EditMode.ADD ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
             )}>
               <div className='text-sm opacity-90'>
-                {wallEditMode === EditMode.ADD_POINT ? 'Add Point Mode' :
-                  wallEditMode === EditMode.ADD ? 'Add Wall Mode' :
-                    'Remove Wall Mode'}
+                {wallEditMode === EditMode.CONNECT ? 'Connect Wall Mode' :
+                  wallEditMode === EditMode.ADD_POINT ? 'Add Point Mode' :
+                    wallEditMode === EditMode.ADD ? 'Add Wall Mode' :
+                      'Remove Wall Mode'}
               </div>
 
               <div className='text-sm opacity-90'>
-                {wallEditMode === EditMode.ADD_POINT ? 'Click on walls to add point' :
-                  wallEditMode === EditMode.ADD ? 'Click on deleted walls to restore them' :
-                    'Click on walls to delete them'}
+                {
+                  wallEditMode === EditMode.CONNECT ? 'Connect walls' :
+                    wallEditMode === EditMode.ADD_POINT ? 'Click on walls to add point' :
+                      wallEditMode === EditMode.ADD ? 'Click on deleted walls to restore them' :
+                        'Click on walls to delete them'}
               </div>
               <button
                 onClick={() => {
@@ -4245,7 +4349,7 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    {wallEditMode === EditMode.ADD ? 'Exit Add Wall Mode' : 'Add Wall Mode (Click to activate)'} {!selectedRoomId && wallEditMode === EditMode.OFF && '(Select a room)'}
+                    {wallEditMode === EditMode.ADD ? 'Exit Add Wall Mode' : 'Add Wall Mode (Click to activate)'} {!(selectedRoomId) && wallEditMode === EditMode.OFF && '(Select a room)'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -4315,6 +4419,41 @@ const Page2D = () => {
                     <div
                       className={cn(
                         'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        wallEditMode === EditMode.CONNECT
+                          ? 'bg-red-500 text-white hover:bg-red-600'
+                          : (selectedRoomId || selectedWallParentRoomId || selectedElementType === (Category.WALL as any))
+                            ? 'hover:bg-[#D1DBF0]'
+                            : 'opacity-50 cursor-not-allowed'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (wallEditMode === EditMode.CONNECT) {
+                          // Exit mode
+                          setWallEditMode(EditMode.OFF);
+                          wallEditModeRef.current = EditMode.OFF;
+                          handleEditWall(EditMode.OFF)
+                        } else if (selectedRoomId || selectedWallParentRoomId || selectedElementType === (Category.WALL as any)) {
+                          // handlesetcreateDotWallEntity(selectedRoomId);
+                          if (selectedElementType === (Category.WALL as any)) {
+                            handleEditWall(EditMode.CONNECT_WALL_STANDALONE, selectedRoomId || selectedWallParentRoomId || undefined)
+                          } else {
+                            handleEditWall(EditMode.CONNECT, selectedRoomId || selectedWallParentRoomId || undefined)
+                          }
+                        }
+                      }}
+                    >
+                      <Unlink className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {wallEditMode === EditMode.CONNECT ? 'Exit Connect Wall' : 'Connect Wall (Click to activate)'} {!(selectedRoomId || selectedWallParentRoomId || selectedElementType === (Category.WALL as any)) && wallEditMode === EditMode.OFF && '(Select a room or wall)'}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
                         roomClusterMode
                           ? 'bg-cyan-500 text-white hover:bg-cyan-600'
                           : 'hover:bg-[#D1DBF0]'
@@ -4328,7 +4467,53 @@ const Page2D = () => {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className='' side='top'>
-                    {roomClusterMode ? 'Exit Room Cluster Mode' : 'Room Cluster Mode (Click to activate)'}
+                    {isSplitMode
+                      ? 'Exit Split Mode'
+                      : 'Split Mode (Click to activate)'}
+                  </TooltipContent>
+                </Tooltip>
+
+                {/* NEW SPLIT ROOM BUTTON AT BOTTOM BAR */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div
+                      className={cn(
+                        'size-8 flex items-center justify-center rounded-md cursor-pointer',
+                        isSplitMode
+                          ? 'bg-orange-500 text-white hover:bg-orange-600'
+                          : 'hover:bg-[#D1DBF0]'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Turn off cluster mode and wall modes if they are on
+                        if (roomClusterMode) {
+                          handleToggleRoomClusterMode();
+                        }
+                        handleEditWall(EditMode.OFF);
+
+                        // Toggle SPLIT_ROOM drawing mode indicator
+                        const nextState = !isSplitMode;
+                        setIsSplitMode(nextState);
+                        isSplitModeRef.current = nextState;
+
+                        viewerRef.current?.setSplitMode(nextState);
+
+                        if (nextState) {
+                          clearAllSelections();
+                        }
+
+                        // force re-render if needed to update UI state
+                        requestAnimationFrame(() => {
+                          const currentMode = viewerRef.current?.getDrawMode();
+                          console.log("Current draw mode after click:", currentMode, "isSplitMode:", isSplitModeRef.current);
+                        });
+                      }}
+                    >
+                      <Scissors className='size-4' />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent className='' side='top'>
+                    {isSplitMode ? 'Exit Split Mode' : 'Enter Split Mode'}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -4461,6 +4646,32 @@ const Page2D = () => {
           }}
           onCancel={() => setCalibrationData(null)}
         />
+      )}
+
+      {/* Split Mode Indicator Floating Popup */}
+      {isSplitMode && (
+        <div className={cn(
+          'absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-3',
+          'bg-orange-500 text-white'
+        )}>
+          <div className='font-semibold'>
+            Chế độ chia phòng đang bật
+          </div>
+          <div className='text-sm opacity-90'>
+            Chọn phòng và kéo thả chuột để vẽ chia phòng
+          </div>
+          <button
+            onClick={() => {
+              setIsSplitMode(false);
+              isSplitModeRef.current = false;
+              viewerRef.current?.setSplitMode(false);
+              viewerRef.current?.disableRoomDrawing();
+            }}
+            className='ml-2 px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-sm font-medium'
+          >
+            Thoát
+          </button>
+        </div>
       )}
 
       {/* Merge Error Modal */}

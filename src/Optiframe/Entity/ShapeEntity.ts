@@ -53,6 +53,9 @@ export class ShapeEntity extends BaseEntity {
       draggable: this.shapeData.draggable ?? true,
       x: groupX,  // Local coordinates (same as preview shape)
       y: groupY,  // Local coordinates (same as preview shape)
+      rotation: this.shapeData.rotation || 0,
+      scaleX: 1,
+      scaleY: 1,
     });
 
     this.group.add(shape);

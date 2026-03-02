@@ -36,33 +36,7 @@ export function convertItemToType(item: BaseItem): EntityType {
                 name: structureItem.name_ja || structureItem.name_en,
                 imagePath: structureItem.file_url || '',
             } as StructureType;
-        // case Category.FITTING:
-        //     const doorItem = item as FittingItem;
-        //     return {
-        //         id: doorItem.id.toString(),
-        //         category: Category.FITTING,
-        //         name: doorItem.name_ja || doorItem.name_en,
-        //         width: doorItem.width,
-        //         height: doorItem.height,
-        //         imagePath: doorItem.file_url || '',
-        //     } as FittingType;
-        // case Category.STAIR:
-        //     const stairItem = item as StairItem;
-        //     return {
-        //         id: stairItem.id.toString(),
-        //         category: Category.STAIR,
-        //         name: stairItem.name_ja || stairItem.name_en,
-        //         width: stairItem.width,
-        //         height: stairItem.height,
-        //         imagePath: stairItem.file_url || '',
-        //     } as StairType;
-        // case Category.SHAPE:
-        //     const shapeItem = item as ShapeItem;
-        //     return {
-        //         id: shapeItem.id.toString(),
-        //         name: shapeItem.name_ja || shapeItem.name_en,
-        //         imagePath: shapeItem.file_url || '',
-        //     } as ShapeType;
+
         default:
             const facilityItem = item as FacilityItem;
             return {
@@ -122,13 +96,13 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
 
                 // Revert rotation
                 transformArray = MathUtils.revertTransformToJsonFormat(transformToRevert, object.rotation);
-            }else if (RoomEntity.needRotation === false) {
+            } else if (RoomEntity.needRotation === false) {
                 // User data: Save transform directly as it is the world transform
                 let transformToRevert = object.transform ? object.transform.clone() : new THREE.Matrix4();
                 const mirrorMatrix = new THREE.Matrix4().makeScale(1, 1, -1);
                 transformToRevert.premultiply(mirrorMatrix);
                 transformArray = transformToRevert.toArray();
-            } 
+            }
             else {
                 // User data: Save transform directly as it is the world transform
                 transformArray = object.transform ? object.transform.toArray() : new THREE.Matrix4().toArray();
@@ -553,12 +527,23 @@ export function convertShapeDataToJson(shapeData: ShapeData): NewFormatItem {
     // 3. Prepare Attributes for Category
     // We explicitly pull common optional properties that exist on BaseShapeData 
     // or specific shapes to avoid TS errors.
-    const shapeAttributes = {
+    const shapeAttributes: any = {
         type: shapeData.type,
         fill: shapeData.fill,
         stroke: shapeData.stroke,
         strokeWidth: shapeData.strokeWidth,
     };
+
+    if (shapeData.type === ShapeType.ARROW) {
+        shapeAttributes.pointerLength = (shapeData as any).pointerLength;
+        shapeAttributes.pointerWidth = (shapeData as any).pointerWidth;
+    } else if (shapeData.type === ShapeType.TEXT) {
+        shapeAttributes.text = (shapeData as any).text;
+        shapeAttributes.fontSize = (shapeData as any).fontSize;
+        shapeAttributes.fontFamily = (shapeData as any).fontFamily;
+        shapeAttributes.fontStyle = (shapeData as any).fontStyle;
+        shapeAttributes.align = (shapeData as any).align;
+    }
 
     // 4. Build annotation data
     const annotationData: AnnotationData = {
