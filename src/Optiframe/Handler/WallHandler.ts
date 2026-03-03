@@ -6,7 +6,11 @@ import { Point2D, MathUtils } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { Category, StructureItem, BaseItem } from '../../Services';
 import { WALL_COLOR } from '../Entity/WallEntity';
+import { WallType } from '../Types';
+import { convertEntityToJson } from '../Utils/TypeUtils';
+import { RoomHandler } from './RoomHandler';
 import * as THREE from 'three';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * Handler cho WallEntity
@@ -116,7 +120,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     const wallEntity = this.createEntity();
     wallEntity.name = options?.wallType?.name || 'Wall';
     wallEntity.category = Category.WALL;
-    
+
     // Set properties
     wallEntity.center = { x: centerX, y: centerY };
     wallEntity.startPoint = startPoint;
@@ -141,7 +145,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
       length,
       wallEntity.thickness
     );
-
+    wallEntity.object_id = uuidv4();
     // Override lại startPoint và endPoint từ input (vì setWall có thể tính lại khác)
     wallEntity.startPoint = startPoint;
     wallEntity.endPoint = endPoint;
@@ -186,9 +190,9 @@ export class WallHandler extends StructureHandler<WallEntity> {
     if (wallData.thickness) {
       wallEntity.thickness = wallData.thickness;
     }
-    
+
     this.addEntity(wallEntity);
-    
+
     if (this.isContextReady()) {
       this.render(wallEntity);
     }
@@ -201,7 +205,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
    */
   createFromJson(rawData: any, rotation: number): WallEntity {
     const wallEntity = new WallEntity();
-    
+
     // Deserialize từ rawData
     if (rawData.identifier) {
       wallEntity.identifier = rawData.identifier;
@@ -237,7 +241,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     }
 
     this.addEntity(wallEntity);
-    
+
     if (this.isContextReady()) {
       this.render(wallEntity);
     }
@@ -264,13 +268,84 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
   render(entity: WallEntity): void {
     super.render(entity);
-    
+
     // Setup node handlers sau khi render
     if (entity.group) {
       setTimeout(() => {
         this.setupNodeEventHandlers(entity.group!, entity);
       }, 0);
     }
+  }
+
+  // ============================================================================
+  // Override setupStructureEventHandlers to add snap logic for wall
+  // ============================================================================
+
+  /**
+   * Override setupStructureEventHandlers để thêm snap logic cho wall khi drag
+   */
+  protected setupStructureEventHandlers(group: Konva.Group, entity: WallEntity): void {
+    group.off('click');
+    group.off('dragstart');
+    group.off('dragmove');
+    group.off('dragend');
+    group.off('contextmenu');
+    group.off('mousedown');
+
+    // Enable dragging for wall (similar to FacilityHandler)
+    group.draggable(true);
+
+    // [SNAP] Capture snapHandler reference before using in callback
+    const snapHandler = this.snapHandler;
+
+    // [SNAP] Set dragBoundFunc để snap wall đến điểm grid gần nhất (similar to FacilityHandler)
+    group.dragBoundFunc((pos) => {
+      // Check if snapHandler exists and snap is enabled
+      if (!snapHandler || !snapHandler.canSnap()) {
+        if (!snapHandler) {
+          console.log('[WALL SNAP] SnapHandler not initialized, free movement');
+        }
+        return pos;
+      }
+
+      // Get stage to handle zoom scale and offset
+      const stage = group.getStage();
+      if (!stage) {
+        return pos;
+      }
+
+      // Apply snap with stage transformation using SnapHelper
+      const snapHelperInstance = snapHandler.getSnapHelper();
+      if (!snapHelperInstance) {
+        return pos;
+      }
+
+      // Wall snap by center point (không cần width/height vì wall snap theo tâm)
+      const snappedPos = snapHelperInstance.applySnapWithStageTransform(
+        pos, 
+        stage, 
+        'wall',  // Category để SnapHelper biết snap theo logic wall
+        undefined  // Không cần options vì wall snap trực tiếp theo center
+      );
+      
+      console.log('[WALL SNAP] Snapping wall', {
+        wallId: entity.identifier,
+        originalPos: pos,
+        snappedPos: snappedPos,
+        length: entity.length,
+        deltaX: (snappedPos.x - pos.x).toFixed(2),
+        deltaY: (snappedPos.y - pos.y).toFixed(2)
+      });
+      
+      return snappedPos;
+    });
+
+    group.on('mousedown', (e) => this.handleMouseDown(e as Konva.KonvaEventObject<MouseEvent>, entity));
+    group.on('click', (e) => this.handleClick(e as Konva.KonvaEventObject<MouseEvent>, entity));
+    group.on('dragstart', (e) => this.handleDragStart(e as Konva.KonvaEventObject<DragEvent>, entity));
+    group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
+    group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
+    group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
@@ -287,12 +362,24 @@ export class WallHandler extends StructureHandler<WallEntity> {
     // Tìm start và end nodes
     const startNode = wallGroup.findOne(`#${wall.identifier}_wall_node_start`) as Konva.Rect;
     const endNode = wallGroup.findOne(`#${wall.identifier}_wall_node_end`) as Konva.Rect;
-    
+
     if (startNode) {
       // Remove existing handlers to avoid duplicates
       startNode.off('dragstart');
       startNode.off('dragmove');
       startNode.off('dragend');
+
+      // [SNAP] Set dragBoundFunc để snap node đến điểm grid gần nhất (giống Room)
+      const snapHandler = this.snapHandler;
+      startNode.dragBoundFunc((pos) => {
+        // Snap tắt → di chuyển tự do
+        if (!snapHandler || !snapHandler.canSnap()) {
+          return pos;
+        }
+        // Apply snap with conversion (like Room nodes)
+        pos = snapHandler.applySnapWithConversion(pos);
+        return pos;
+      });
 
       startNode.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
         e.cancelBubble = true;
@@ -315,6 +402,18 @@ export class WallHandler extends StructureHandler<WallEntity> {
       endNode.off('dragstart');
       endNode.off('dragmove');
       endNode.off('dragend');
+
+      // [SNAP] Set dragBoundFunc để snap node đến điểm grid gần nhất (giống Room)
+      const snapHandler = this.snapHandler;
+      endNode.dragBoundFunc((pos) => {
+        // Snap tắt → di chuyển tự do
+        if (!snapHandler || !snapHandler.canSnap()) {
+          return pos;
+        }
+        // Apply snap with conversion (like Room nodes)
+        pos = snapHandler.applySnapWithConversion(pos);
+        return pos;
+      });
 
       endNode.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
         e.cancelBubble = true;
@@ -342,7 +441,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     isStart: boolean
   ): void {
     const nodePoint = isStart ? wall.startPoint : wall.endPoint;
-    
+
     // Lưu state để dùng trong drag move và drag end
     const nodeId = `${wall.identifier}_${isStart ? 'start' : 'end'}`;
     this.nodeDragState.set(nodeId, {
@@ -373,10 +472,10 @@ export class WallHandler extends StructureHandler<WallEntity> {
     }
 
     const rect = e.target as Konva.Rect;
-    
+
     // Lấy currentPosition của rect (local position relative to wall group)
     const nodeLocalPos = rect.position();
-    
+
     // Update trực tiếp vào wallLine.points()
     // Nếu drag start node: update điểm đầu [x, y, ...]
     // Nếu drag end node: update điểm cuối [..., x, y]
@@ -406,7 +505,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     const rect = e.target as Konva.Rect;
     const nodePosition = rect.position();
-    
+
     // Get current group position (có thể đã thay đổi trong dragmove, nhưng group chưa update)
     const currentGroupX = wall.group?.x() || wall.center.x;
     const currentGroupY = wall.group?.y() || wall.center.y;
@@ -488,39 +587,40 @@ export class WallHandler extends StructureHandler<WallEntity> {
   private updateWallVisual(wall: WallEntity): void {
     if (!wall.group) return;
 
-    // Update line points
-    const wallLine = wall.group.findOne(`#${wall.identifier}_wall_line`) as Konva.Line;
-    if (wallLine) {
-      const localStartX = wall.startPoint.x - wall.center.x;
-      const localStartY = wall.startPoint.y - wall.center.y;
-      const localEndX = wall.endPoint.x - wall.center.x;
-      const localEndY = wall.endPoint.y - wall.center.y;
-      wallLine.points([localStartX, localStartY, localEndX, localEndY]);
-    }
-
-    // Update node positions
-    const startNode = wall.group.findOne(`#${wall.identifier}_wall_node_start`) as Konva.Rect;
-    const endNode = wall.group.findOne(`#${wall.identifier}_wall_node_end`) as Konva.Rect;
-    
-    if (startNode) {
-      const localStartX = wall.startPoint.x - wall.center.x;
-      const localStartY = wall.startPoint.y - wall.center.y;
-      const nodeSize = (wall.nodeRadius * 2) / wall.scale;
-      startNode.x(localStartX - nodeSize / 2);
-      startNode.y(localStartY - nodeSize / 2);
-    }
-
-    if (endNode) {
-      const localEndX = wall.endPoint.x - wall.center.x;
-      const localEndY = wall.endPoint.y - wall.center.y;
-      const nodeSize = (wall.nodeRadius * 2) / wall.scale;
-      endNode.x(localEndX - nodeSize / 2);
-      endNode.y(localEndY - nodeSize / 2);
-    }
-
     // Update group position (center)
     wall.group.x(wall.center.x);
     wall.group.y(wall.center.y);
+    wall.group.rotation(wall.rotation || 0);
+
+    // Update line points - NOW relative to rotated group
+    // Points should be flat: [-length/2, 0, length/2, 0]
+    const wallLine = wall.group.findOne(`#${wall.identifier}_wall_line`) as Konva.Line;
+    if (wallLine) {
+      const halfLength = wall.length / 2;
+      wallLine.points([-halfLength, 0, halfLength, 0]);
+      // Reset line transform if it was changed by transformer
+      wallLine.position({ x: 0, y: 0 });
+      wallLine.rotation(0);
+      wallLine.scale({ x: 1, y: 1 });
+    }
+
+    // Update node positions - also relative to rotated group
+    const startNode = wall.group.findOne(`#${wall.identifier}_wall_node_start`) as Konva.Rect;
+    const endNode = wall.group.findOne(`#${wall.identifier}_wall_node_end`) as Konva.Rect;
+
+    const halfLength = wall.length / 2;
+
+    if (startNode) {
+      const nodeSize = (wall.nodeRadius * 2) / wall.scale;
+      startNode.x(-halfLength - nodeSize / 2);
+      startNode.y(0 - nodeSize / 2);
+    }
+
+    if (endNode) {
+      const nodeSize = (wall.nodeRadius * 2) / wall.scale;
+      endNode.x(halfLength - nodeSize / 2);
+      endNode.y(0 - nodeSize / 2);
+    }
 
     // Batch draw
     this.konvaLayer?.batchDraw();
@@ -543,7 +643,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     // Lấy current points của line
     const currentPoints = wallLine.points();
-    
+
     // Update điểm tương ứng (start hoặc end)
     if (isStart) {
       // Drag start node: update điểm đầu [x, y, ...]
@@ -554,7 +654,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
       currentPoints[2] = nodeLocalPos.x;
       currentPoints[3] = nodeLocalPos.y;
     }
-    
+
     // Update line points
     wallLine.points(currentPoints);
 
@@ -569,13 +669,13 @@ export class WallHandler extends StructureHandler<WallEntity> {
   clearSelection(): void {
     // Clear selectedIds
     this.selectedIds.clear();
-    
+
     // Destroy transformer
     this.destroyTransformer();
-    
+
     // Batch draw để update UI
     this.konvaLayer?.batchDraw();
-    
+
     // Emit event để notify UI
     this.eventBus?.emit('entity-deselected', {
       entityId: null,
@@ -583,11 +683,437 @@ export class WallHandler extends StructureHandler<WallEntity> {
   }
 
   // ============================================================================
-  // Clear
+  // Wall Interaction & Transformer
   // ============================================================================
+
+  /**
+   * Override handleDragStart to add wall-specific logic and logging
+   */
+  protected handleDragStart(e: Konva.KonvaEventObject<DragEvent>, entity: WallEntity): void {
+    if (!this.selectionEnabled) {
+      e.evt.preventDefault();
+      return;
+    }
+
+    const wallGroup = e.target as Konva.Group;
+    const wallEntity = this.entities.items.find((w) => w.identifier === entity.identifier);
+
+    if (wallEntity) {
+      // Backup state for undo/redo
+      this.backupState = {
+        entity: {
+          position: { ...wallEntity.center },
+          rotation: wallEntity.rotation || 0,
+          dimensions: {
+            width: 0,
+            height: 0
+          }
+        },
+        groupAttrs: wallGroup.toObject().attrs,
+        childrenAttrs: wallGroup.getChildren().map(child => child.toObject().attrs)
+      };
+
+      console.log('[WALL DRAG START]', {
+        wallId: wallEntity.identifier,
+        startCenter: wallEntity.center,
+        startRotation: wallEntity.rotation,
+        startPoint: wallEntity.startPoint,
+        endPoint: wallEntity.endPoint,
+        length: wallEntity.length
+      });
+    }
+
+    wallGroup.setAttr('startPos', { x: wallGroup.x(), y: wallGroup.y() });
+  }
+
+  /**
+   * Override handleDragMove to add wall-specific logic and logging
+   */
+  protected handleDragMove(e: Konva.KonvaEventObject<DragEvent>, entity: WallEntity): void {
+    const wallGroup = e.target as Konva.Group;
+    
+    // Detect room containment during drag
+    const mousePoint = this.getMousePointFromEvent(e);
+    if (mousePoint) {
+      this.detectEntityContainment(mousePoint, entity);
+    }
+
+    // console.log('[WALL DRAG MOVE]', {
+    //   wallId: entity.identifier,
+    //   currentCenter: { x: wallGroup.x(), y: wallGroup.y() },
+    //   rotation: wallGroup.rotation()
+    // });
+  }
+
+  /**
+   * Override handleDragEnd to add wall-specific logic and logging
+   */
+  protected handleDragEnd(e: Konva.KonvaEventObject<DragEvent>, entity: WallEntity): void {
+    const wallGroup = e.target as Konva.Group;
+    const wallEntity = this.entities.items.find((w) => w.identifier === entity.identifier);
+
+    if (!wallEntity) return;
+
+    // Get new position from group
+    const newCenter = { x: wallGroup.x(), y: wallGroup.y() };
+    const newRotation = wallGroup.rotation();
+
+    // Calculate delta movement
+    const deltaX = newCenter.x - wallEntity.center.x;
+    const deltaY = newCenter.y - wallEntity.center.y;
+
+    // Update wall center
+    wallEntity.center = newCenter;
+    wallEntity.rotation = newRotation;
+
+    // Update startPoint and endPoint based on delta movement
+    wallEntity.startPoint = {
+      x: wallEntity.startPoint.x + deltaX,
+      y: wallEntity.startPoint.y + deltaY
+    };
+    wallEntity.endPoint = {
+      x: wallEntity.endPoint.x + deltaX,
+      y: wallEntity.endPoint.y + deltaY
+    };
+
+    // Update transform matrix
+    const angleRad = Math.atan2(
+      wallEntity.endPoint.y - wallEntity.startPoint.y,
+      wallEntity.endPoint.x - wallEntity.startPoint.x
+    );
+    const transform = new THREE.Matrix4();
+    transform.makeRotationY(angleRad);
+    transform.setPosition(wallEntity.center.x, 0, -wallEntity.center.y);
+    wallEntity.transform = transform;
+
+    // Detect containment with mouse point
+    const mousePoint = this.getMousePointFromEvent(e);
+    if (mousePoint) {
+      this.detectEntityContainment(mousePoint, wallEntity);
+    }
+
+    // Commit command for undo/redo
+    if (this.backupState) {
+      this.commitTransformCommand(wallEntity, wallGroup, null);
+    }
+
+    // Emit events
+    this.emitDataChangedEvent(wallEntity.id, wallEntity);
+    
+    const roomHandler = RoomHandler.getInstance();
+    const roomEntity = roomHandler?.findRoomContainingPoint(newCenter.x, newCenter.y);
+    const nextContainerId = roomEntity?.identifier ?? null;
+
+    this.emitMovedEvent(
+      wallEntity.identifier,
+      newCenter.x,
+      newCenter.y,
+      newRotation,
+      wallEntity,
+      nextContainerId
+    );
+
+    console.log('[WALL DRAG END]', {
+      wallId: wallEntity.identifier,
+      newCenter: wallEntity.center,
+      newRotation: wallEntity.rotation,
+      newStartPoint: wallEntity.startPoint,
+      newEndPoint: wallEntity.endPoint,
+      deltaMovement: { x: deltaX, y: deltaY },
+      containerId: nextContainerId,
+      wallData: convertEntityToJson(wallEntity)
+    });
+  }
+
+  protected handleMouseDown(e: Konva.KonvaEventObject<MouseEvent>, entity: WallEntity): void {
+    if (e.evt.ctrlKey || e.evt.metaKey) return;
+    if (e.evt.button !== 0) return;
+    if (!this.selectionEnabled) return;
+
+    e.cancelBubble = true;
+
+    if (!this.selectedIds.has(entity.identifier)) {
+      this.clearSelection();
+      this.eventBus?.emit('clear-all-other-selections', {
+        handlerId: this.constructor.name,
+        excludeHandler: this.constructor.name,
+      });
+
+      this.selectedIds.add(entity.identifier);
+      const entityData = convertEntityToJson(entity);
+      this.emitSelectedEvent(entity.identifier, entityData);
+
+      this._updateTransformer();
+      this.konvaLayer?.batchDraw();
+    }
+  }
+
+  protected handleClick(e: Konva.KonvaEventObject<MouseEvent>, entity: WallEntity): void {
+    e.cancelBubble = true;
+    if (!this.selectionEnabled) return;
+
+    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+
+    if (!isCtrlPressed) {
+      if (this.selectedIds.has(entity.identifier) && this.selectedIds.size === 1) return;
+
+      if (this.selectedIds.size !== 1 || !this.selectedIds.has(entity.identifier)) {
+        this.clearSelection();
+      }
+      this.eventBus?.emit('clear-all-other-selections', {
+        handlerId: this.constructor.name,
+        excludeHandler: this.constructor.name,
+      });
+    }
+
+    if (this.selectedIds.has(entity.identifier)) {
+      if (isCtrlPressed) {
+        this.selectedIds.delete(entity.identifier);
+        this.emitDeselectedEvent(entity.identifier);
+      }
+    } else {
+      this.selectedIds.add(entity.identifier);
+      const entityData = convertEntityToJson(entity);
+      this.emitSelectedEvent(entity.identifier, entityData);
+    }
+
+    this._updateTransformer();
+  }
+
+  protected _updateTransformer(): void {
+    this.destroyTransformer();
+    if (this.selectedIds.size === 1) {
+      const entityId = this.selectedIds.values().next().value;
+      if (!entityId) return;
+
+      const entity = this.entities.getByIdentifier(entityId);
+      if (!entity) return;
+
+      // Only apply transformer for INTERNAL walls (newly drawn)
+      if (entity.wallType !== WallType.INTERNAL) {
+        return;
+      }
+
+      if (entity.group) {
+        // Find the wall line inside the group
+        const wallLine = entity.group.findOne(`#${entity.identifier}_wall_line`);
+        if (wallLine) {
+          this.createTransformer(wallLine as Konva.Line, entity);
+        }
+      }
+    }
+
+    this.konvaLayer?.batchDraw();
+  }
+
+  protected createTransformer(
+    targetData: Konva.Line,
+    entity: WallEntity
+  ): void {
+    // Capture snapHandler reference for use in anchorDragBoundFunc (giống Room)
+    const snapHandler = this.snapHandler;
+
+    this.transformer = new Konva.Transformer({
+      nodes: [targetData],
+      keepRatio: false,
+      enabledAnchors: ['middle-left', 'middle-right'], // Only allowing length change
+      rotateEnabled: true,
+      boundBoxFunc: (oldBox, newBox) => {
+        // Prevent scaling to 0
+        if (newBox.width < 5 || newBox.height < 5) {
+          return oldBox;
+        }
+        return newBox;
+      },
+      // [SNAP] Snap transformer anchors to grid when resizing (giống Room)
+      anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
+        // Only apply snap if snap is active
+        if (!snapHandler || !snapHandler.canSnap()) {
+          return newAbsPos;
+        }
+        // newAbsPos is already in pixels (world coordinates), apply snap directly
+        return snapHandler.applySnap(newAbsPos, 'wall');
+      },
+    });
+
+    this.transformer.on('transformend', () => {
+      this.handleTransformEnd(targetData, entity);
+    });
+
+    const layer = this.konvaLayer || this.konvaGroup?.getLayer();
+    if (layer) {
+      layer.add(this.transformer);
+      this.transformer.moveToTop();
+      layer.batchDraw();
+    }
+  }
+
+  protected handleTransformEnd(line: Konva.Line, entity: WallEntity): void {
+    // 1. Get the group (parent)
+    const group = line.getParent() as Konva.Group;
+    if (!group) return;
+
+    // 2. Calculate the new World Transform of the LINE (Line Transform * Group Transform)
+    // But wait, the transformer is attached to the Line, so the Line itself has changed its transform relative to the Group.
+    // Also the Group might have its own position/rotation.
+    // We need to calculate the new Start and End points in World Coordinates based on the Line's new transform AND Group's transform.
+
+    // However, simpler approach:
+    // The Line was originally from (x1, y1) to (x2, y2) in LOCAL group space.
+    // After transform, it has new scale, rotation, position in LOCAL group space.
+    // We need to map the new apparent start/end points back to World Space.
+
+    // Points of line are [x1, y1, x2, y2]. Usually [ -L/2, 0, L/2, 0 ] or similar relative to center if generated that way.
+    // Let's check createGroup in WallEntity.
+    // localStartX = start - center (World to Local)
+    // It constructs line using these local points.
+
+    // Get the generic "points" of the line
+    const points = line.points(); // [x1, y1, x2, y2]
+
+    // Create vectors for start and end in LOCAL line space
+    // (Actually the points are in Line's local space if Line has no transform, but Line MIGHT have transform now)
+    const startVec = new Konva.Transform().point({ x: points[0], y: points[1] });
+    const endVec = new Konva.Transform().point({ x: points[2], y: points[3] });
+
+    // Apply Line's new transform (relative to Group)
+    const lineTransform = line.getTransform();
+    const startInGroup = lineTransform.point(startVec);
+    const endInGroup = lineTransform.point(endVec);
+
+    // Apply Group's transform (relative to World/Stage)
+    const groupTransform = group.getAbsoluteTransform(); // Wait, Absolute is to Stage. 
+    // We want World Coordinates (Stage coordinates usually / scale ?? No, Stage is World).
+    // Wait, check coordinate system.
+    // Entity properties (startPoint, endPoint) are in "Model" coordinates (usually same as Stage but might be scaled?).
+    // In rendering `createGroup`, `x: this.center.x`. So Group is in Model Space.
+    // But usually we convert to View Space?
+    // `createGroup(scale)`... `x: this.center.x`. It uses `this.center.x`.
+    // If `scale` is passed, does it scale positions?
+    // `render` calls `createGroup(scale)`.
+    // But `this.center.x` is used directly.
+    // `wallLine` strokeWidth uses `thickness / scale`.
+    // This suggests `this.center` is in Stage/View coordinates?
+    // Or `this.center` is Model, and View is 1:1?
+    // Let's verify `RoomHandler` logic or similar.
+    // `startPoint` and `endPoint` are used to calc local points.
+    // If `this.center` is used for `group.x`, then `group.x` is in the same unit as `this.center`.
+
+    // So, `group.getTransform()` gives transform from Group Local to Parent (Layer/Stage).
+    // So `startInWorld = group.getTransform().point(startInGroup)`.
+
+    const startInWorld = group.getTransform().point(startInGroup);
+    const endInWorld = group.getTransform().point(endInGroup);
+
+    // 3. Update Entity Properties from new World Points
+
+    // Calculate new Center
+    const newCenterX = (startInWorld.x + endInWorld.x) / 2;
+    const newCenterY = (startInWorld.y + endInWorld.y) / 2;
+
+    entity.center = { x: newCenterX, y: newCenterY };
+
+    // Calculate new Length
+    const dx = endInWorld.x - startInWorld.x;
+    const dy = endInWorld.y - startInWorld.y;
+    const newLength = Math.sqrt(dx * dx + dy * dy);
+    entity.length = newLength;
+
+    // Calculate new Rotation
+    // Math.atan2(dy, dx) is angle of vector.
+    // Standard rotation is usually degrees.
+    let newRotation = Math.atan2(dy, dx) * 180 / Math.PI;
+    // Adjust if needed (Wall might be defined differently? Wall usually aligns with positive X?)
+    // Standard Konva rotation 0 is positive X.
+    entity.rotation = newRotation;
+
+    // Update endpoints
+    entity.startPoint = { x: startInWorld.x, y: startInWorld.y };
+    entity.endPoint = { x: endInWorld.x, y: endInWorld.y };
+
+    // 4. Update Transform Matrix
+    const angleRad = (entity.rotation * Math.PI) / 180;
+    const transform = new THREE.Matrix4();
+    transform.makeRotationY(angleRad); // Check Y vs Z. In 2D plan, usually Y rotation corresponds to Plan Rotation.
+    // WallEntity uses: `makeRotationY`.
+    transform.setPosition(entity.center.x, 0, -entity.center.y); // Note the -y for Z specific logic often used
+    entity.transform = transform;
+
+
+    // 5. Reset Visuals
+    // We have updated the Entity Data. Now we want to "Reset" the view to be clean.
+    // i.e. The Group should move to new Center/Rotation, and Line should go back to default identity transform inside group.
+    // Otherwise transforms stack up.
+
+    // Reset Line Transform
+    line.position({ x: 0, y: 0 });
+    line.rotation(0);
+    line.scale({ x: 1, y: 1 });
+
+    // We need to update the points of the line to match new length (centered) or just redraw.
+    // `updateWallVisual` usually redraws/updates points?
+    // Let's check `updateWallVisual`.
+    // If not available, we trigger re-render or update group attrs.
+
+    // `calculateTwoWallEnds` might be redundant if we just set them, but good to ensure consistency.
+    entity.calculateTwoWallEnds();
+
+    this.updateWallVisual(entity); // This should reposition group and update line points
+
+    // 6. Emit Events
+    this.emitDataChangedEvent(entity.id, entity);
+  }
+
+  // ============================================================================
+  // Override Event Emitters for Wall-Specific Events
+  // ============================================================================
+
+  /**
+   * Override emitMovedEvent to emit wall-specific events with detailed wall data
+   */
+  protected emitMovedEvent(
+    id: string,
+    x: number,
+    y: number,
+    rotation: number,
+    entity: WallEntity,
+    containerId: string | null
+  ): void {
+    // Emit generic entity-moved event (for base system)
+    this.eventBus?.emit('entity-moved', {
+      id,
+      x,
+      y,
+      rotation,
+      entity: convertEntityToJson(entity),
+      containerId
+    });
+
+    // Emit wall-specific moved event with full wall data
+    this.eventBus?.emit('wall-moved', {
+      wallId: id,
+      center: { x, y },
+      rotation,
+      startPoint: entity.startPoint,
+      endPoint: entity.endPoint,
+      length: entity.length,
+      thickness: entity.thickness,
+      wallData: convertEntityToJson(entity),
+      containerId
+    });
+
+    console.log('[WALL MOVED EVENT]', {
+      wallId: id,
+      center: { x, y },
+      rotation,
+      startPoint: entity.startPoint,
+      endPoint: entity.endPoint,
+      length: entity.length?.toFixed(2),
+      containerId
+    });
+  }
 
   clear(): void {
     super.clear();
   }
 }
-

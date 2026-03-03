@@ -60,7 +60,25 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
   createFromPosition(position: Point2D, item: StructureItem): PillarEntity {
     const pillarEntity = new PillarEntity();
     pillarEntity.setEntityByItem(item);
+
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
     pillarEntity.setPosition(position);
+
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        pillarEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        pillarEntity.attributes.project_room_id = pillarEntity.project_room_id;
+        pillarEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(pillarEntity);
     return pillarEntity;
   }

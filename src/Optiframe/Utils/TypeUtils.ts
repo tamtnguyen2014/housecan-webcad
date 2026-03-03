@@ -237,7 +237,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 transformArray[14] = -transformArray[14];
             }
             const annotationData: AnnotationData = {
-                item_type: 'wall',
+                item_type: Category.WALL,
                 polygonCorners: [],
                 transform: transformArray,
                 identifier: object.identifier,
@@ -370,7 +370,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 updated_by: object.attributes?.updated_by || null,
                 deleted_at: object.attributes?.deleted_at || null,
                 client_id: object.attributes?.client_id || 0,
-                project_room_id: object.metaData.project_room_id || object.attributes.project_room_id || null,
+                project_room_id: object.attributes.project_room_id || object.metaData.project_room_id || (object as any).project_room_id || null,
                 project_drawing2ds_id: object.attributes?.project_drawing2ds_id || null,
                 type: object.attributes?.type || 'existing',
                 category_spec_master_id: object.attributes?.category_spec_master_id || null,

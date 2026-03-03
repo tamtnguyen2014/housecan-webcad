@@ -5,16 +5,23 @@ import { EditMode } from '../../types';
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 import { WallHandler } from '../../../Optiframe/Handler/WallHandler';
 import { MathUtils } from '../../../Optiframe/Utils/MathUtils';
+import { EditWallCommand } from '../../../Manager/Command/EditWallCommand';
+import { Invoker } from '../../../Manager/Command/Invoker';
 
 export class WallEditTool {
   private stage: Konva.Stage;
   private layer: Konva.Layer;
   private currentRoom: RoomEntity | null = null;
   private previewNode: Konva.Circle | null = null; // Visual feedback cho split point
+  private invoker: Invoker;
+  private stageClickHandler:
+    | ((e: Konva.KonvaEventObject<MouseEvent>) => void)
+    | null = null;
 
-  constructor(stage: Konva.Stage, layer: Konva.Layer) {
+  constructor(stage: Konva.Stage, layer: Konva.Layer, invoker: Invoker) {
     this.stage = stage;
     this.layer = layer;
+    this.invoker = invoker;
     // Khởi tạo visual feedback (ẩn đi)
     this.createPreviewNode();
   }
@@ -42,15 +49,41 @@ export class WallEditTool {
 
     // Setup events dựa trên mode
     this.bindEvents(mode);
+
+    // Thêm global click listener trên stage để deactivate khi click ra ngoài
+    this.stageClickHandler = (e: Konva.KonvaEventObject<MouseEvent>) => {
+      // Kiểm tra xem có phải click vào wall không
+      const target = e.target;
+      const isWallClick = this.currentRoom?.wallEntities.some(
+        (wall) => wall.konvaLine === target
+      );
+
+      // Nếu không phải click vào wall, deactivate tool
+      if (!isWallClick) {
+        this.deactivate(true); // emitEvent = true
+      }
+    };
+
+    this.stage.on('click.wallToolGlobal', this.stageClickHandler);
   }
 
-  public deactivate() {
+  public deactivate(emitEvent: boolean = false) {
     this.unbindEvents();
+
+    // Unbind global stage click listener
+    if (this.stageClickHandler) {
+      this.stage.off('click.wallToolGlobal', this.stageClickHandler);
+      this.stageClickHandler = null;
+    }
+
     if (this.previewNode) this.previewNode.visible(false);
     this.currentRoom = null;
     const roomHandler = RoomHandler.getInstance();
     roomHandler.activeRoomEventHanlders();
     this.layer.batchDraw();
+    if (emitEvent) {
+      EventBus.getInstance().emit('wall-edit-deactivated');
+    }
   }
 
   private bindEvents(mode: EditMode) {
@@ -142,27 +175,31 @@ export class WallEditTool {
   private executeAction(mode: EditMode, wall: WallEntity) {
     if (!this.currentRoom) return;
     const roomHandler = RoomHandler.getInstance();
-
+    let command: EditWallCommand = new EditWallCommand(
+      wall,
+      this.currentRoom,
+      roomHandler,
+      EditMode.OFF
+    );
     switch (mode) {
       case EditMode.REMOVE:
-        wall.setVisible(false);
-        roomHandler.setVisibleRoomNodes(
-          false,
-          wall.identifier,
-          this.currentRoom.identifier
-        );
-        console.log('[WallEditTool] Wall removed (hidden):', wall.identifier);
+        command.setMode(mode);
+        command.setCallback(() => {
+          this.resetWallStyle(wall.konvaLine!, wall);
+        });
+        this.invoker.setCommand(command);
+        this.invoker.executeCommand();
+        this.deactivate(true);
         break;
       case EditMode.ADD:
-        wall.setVisible(true);
-        roomHandler.setVisibleRoomNodes(
-          true,
-          wall.identifier,
-          this.currentRoom.identifier
-        );
-        console.log('[WallEditTool] Wall added (visible):', wall.identifier);
-        // Sau khi add, cần reset style để nó hiện như bình thường (không ghost)
+        command.setMode(mode);
+        command.setCallback(() => {
+          this.resetWallStyle(wall.konvaLine!, wall);
+        });
+        this.invoker.setCommand(command);
+        this.invoker.executeCommand();
         this.resetWallStyle(wall.konvaLine!, wall);
+        this.deactivate(true);
         break;
       case EditMode.ADD_POINT:
         // Lấy vị trí từ previewNode (đang ở World Space)
@@ -175,14 +212,17 @@ export class WallEditTool {
             .copy();
           groupTransform.invert();
           const localPos = groupTransform.point(worldPos);
-          roomHandler.createNewPointForPolygon(
-            localPos,
-            wall.identifier,
-            this.currentRoom
-          );
+          const roomIdentifiers = this.currentRoom.identifier;
+          command.setMode(mode);
+          command.setPoint(localPos);
+          command.setCallback(() => {
+            // Re-init tool để cập nhật lại danh sách tường mới
+            this.activate(roomIdentifiers, mode);
+          });
 
-          // Re-init tool để cập nhật lại danh sách tường mới
-          this.activate(this.currentRoom.identifier, mode);
+          this.invoker.setCommand(command);
+          this.invoker.executeCommand();
+          this.deactivate(true);
         }
 
         break;

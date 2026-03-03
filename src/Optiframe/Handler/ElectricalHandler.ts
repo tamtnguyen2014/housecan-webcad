@@ -70,6 +70,23 @@ export class ElectricalHandler extends FacilityHandler {
     const electricalEntity = new ElectricalEntity();
     electricalEntity.setEntityByItem(item as ElectricalItem);
     electricalEntity.setPosition(position);
+    // Convert stage position to local (meters)
+    const localPos = {
+      x: position.x / this.scale,
+      y: position.y / -this.scale
+    };
+
+    // Detect room containment immediately
+    const roomHandler = RoomHandler.getInstance();
+    if (roomHandler) {
+      const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
+      if (roomEntity) {
+        electricalEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        electricalEntity.attributes.project_room_id = electricalEntity.project_room_id;
+        electricalEntity.parentIdentifier = roomEntity.identifier;
+      }
+    }
+
     this.addEntity(electricalEntity);
     this.emitDataChangedEvent(electricalEntity.id, electricalEntity, true);
     return electricalEntity;
