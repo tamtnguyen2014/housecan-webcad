@@ -178,8 +178,8 @@ export class SitescanLayer {
       console.log('[SitescanLayer] Loaded data from URL:', data);
 
       if (Array.isArray(data)) {
-        // Tìm item có type là 'sitescan' trong mảng
-        const sitescanItem = data.find((item: any) => item.type === 'sitescan');
+        // Tìm item có type là 'site_scan' trong mảng
+        const sitescanItem = data.find((item: any) => item.type === 'site_scan');
         if (sitescanItem && sitescanItem.annotation) {
           // Load dữ liệu chính
           this.loadData(sitescanItem.annotation);
