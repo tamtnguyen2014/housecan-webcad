@@ -737,8 +737,14 @@ export class SitescanLayer {
     if (this.areaScanData) {
       this.areaScanData.areas = [];
     }
-  }
 
+    this.clear();
+
+    const layer = this.sitescanGroup.getLayer();
+    if (layer) {
+      layer.batchDraw();
+    }
+  }
   /**
    * Add a new area manually
    */
