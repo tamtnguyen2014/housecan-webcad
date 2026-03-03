@@ -22,6 +22,7 @@ import { ShapeHandler } from '../../../Optiframe/Handler/ShapeHandler';
 // End add
 // Flow mới: Entities collection
 import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
+import { WallType } from '../../../Optiframe/Types';
 import { IEntity } from '../../../Optiframe/Interfaces/IEntity';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
@@ -50,6 +51,7 @@ import {
   VentilationEquipmentEntity,
   ObjectEntity,
   StructureEntity,
+  PillarEntity,
 } from '../../../Optiframe/Entity';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
@@ -344,11 +346,11 @@ export class FloorPlan {
 
     switch (itemType) {
       case Category.WALL:
-        // Walls are typically part of rooms, standalone walls are rare
-        console.warn(
-          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
-          item.id
-        );
+        entity = this.createWallEntity(item);
+        break;
+
+      case Category.PILLAR:
+        entity = this.createPillarEntity(item);
         break;
 
       case Category.FITTING:
@@ -581,11 +583,11 @@ export class FloorPlan {
 
     switch (itemType) {
       case Category.WALL:
-        // Walls are typically part of rooms, standalone walls are rare
-        console.warn(
-          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
-          item.id
-        );
+        entity = this.createWallEntity(item);
+        break;
+
+      case Category.PILLAR:
+        entity = this.createPillarEntity(item);
         break;
 
       case Category.FITTING:
@@ -660,7 +662,10 @@ export class FloorPlan {
       case Category.OBJECT:
         return ObjectHandler.getInstance();
       case Category.STRUCTURE:
+      case Category.WALL:
         return WallHandler.getInstance();
+      case Category.PILLAR:
+        return PillarHandler.getInstance();
       default:
         return null;
     }
@@ -1037,6 +1042,147 @@ export class FloorPlan {
     }
 
     // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    return entity;
+  }
+
+  /**
+   * Create WallEntity from NewFormatItem
+   */
+  private createWallEntity(item: NewFormatItem): WallEntity {
+    const entity = new WallEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+    entity.category = Category.WALL;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Wall';
+
+    let w = 1;
+    let thickness = 0.1;
+    let height = 0;
+    if (item.annotation.dimensions && item.annotation.dimensions.length >= 2) {
+      w =
+        item.annotation.dimensions[0] > 10
+          ? item.annotation.dimensions[0] / 100
+          : item.annotation.dimensions[0];
+      thickness =
+        item.annotation.dimensions[1] > 10
+          ? item.annotation.dimensions[1] / 100
+          : item.annotation.dimensions[1];
+      height =
+        item.annotation.dimensions.length >= 3
+          ? item.annotation.dimensions[2] > 10
+            ? item.annotation.dimensions[2] / 100
+            : item.annotation.dimensions[2]
+          : 0;
+    } else if (
+      item.annotation.dimensions &&
+      item.annotation.dimensions.length >= 1
+    ) {
+      w =
+        item.annotation.dimensions[0] > 10
+          ? item.annotation.dimensions[0] / 100
+          : item.annotation.dimensions[0];
+    }
+
+    entity.length = w;
+    entity.thickness = thickness;
+    entity.height = height;
+
+    entity.rotation =
+      item.annotation.rotation !== undefined
+        ? item.annotation.rotation
+        : (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+          Math.PI;
+
+    entity.transform = transform;
+
+    entity.center = item.annotation.center
+      ? { x: item.annotation.center.x, y: item.annotation.center.y }
+      : { x: transform.elements[12], y: -transform.elements[14] };
+
+    if (item.annotation.startPoint) {
+      entity.startPoint = {
+        x: item.annotation.startPoint.x,
+        y: item.annotation.startPoint.y,
+      };
+    }
+    if (item.annotation.endPoint) {
+      entity.endPoint = {
+        x: item.annotation.endPoint.x,
+        y: item.annotation.endPoint.y,
+      };
+    }
+
+    // IMPORTANT: Standalone walls must be marked as internal so they render their own lines/groups
+    // Room walls are not INTERNAL so they don't produce duplicate Konva.Line
+    entity.wallType = WallType.INTERNAL;
+
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.isVisible = item.annotation.isVisible ?? true;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    return entity;
+  }
+
+  /**
+   * Create PillarEntity from NewFormatItem
+   */
+  private createPillarEntity(item: NewFormatItem): PillarEntity {
+    const entity = new PillarEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.PILLAR;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Pillar';
+
+    entity.width =
+      item.annotation.dimensions && item.annotation.dimensions.length >= 1
+        ? 100 * item.annotation.dimensions[0]
+        : 0.5;
+    entity.height =
+      item.annotation.dimensions && item.annotation.dimensions.length >= 2
+        ? 100 * item.annotation.dimensions[1]
+        : 0.5;
+
+    // ensure it is a square
+    if (entity.width !== entity.height) {
+      const size = Math.max(entity.width, entity.height);
+      entity.width = size;
+      entity.height = size;
+    }
+
+    entity.rotation =
+      item.annotation.rotation !== undefined
+        ? item.annotation.rotation
+        : (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+          Math.PI;
+
+    entity.transform = transform;
+
+    entity.center = item.annotation.center
+      ? { x: 100 * item.annotation.center.x, y: 100 * item.annotation.center.y }
+      : { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
+
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
     const { annotation, ...attributes } = item;
     entity.attributes = attributes;
     entity.object_id = item.id?.toString() || '';

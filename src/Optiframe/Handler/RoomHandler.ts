@@ -92,7 +92,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ============================================================================
   // Rendering Context Setup
   // ============================================================================
-
+  public getEntities(){
+    return this.entities;
+  }
   setRenderingContext(
     eventBus: EventBus,
     scale: number,
@@ -3656,7 +3658,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   /**
    * Cập nhật danh sách phòng liền kề cho tất cả các phòng
    */
-  public updateAdjacentRoomsList(): void {
+  public updateAdjacentRoomsList() {
+    const clustersInfo: Array<{
+      roomCount: number;
+      roomIds: string[];
+      area: string;
+      perimeter: string;
+      polygonPoints: number;
+    }> = [];
     this.adjacentRoomsMap.clear();
 
     this.entities.items.forEach(room => {
@@ -3673,13 +3682,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const mergedRoomsInfo = this.getAllMergedRoomsInfo();
     if (mergedRoomsInfo.length > 0) {
       console.log('THÔNG TIN MERGE CÁC CỤM PHÒNG LIỀN KỀ:');
-      const clustersInfo: Array<{
-        roomCount: number;
-        roomIds: string[];
-        area: string;
-        perimeter: string;
-        polygonPoints: number;
-      }> = [];
+      
 
       mergedRoomsInfo.forEach((mergedInfo, index) => {
         const clusterInfo = {
@@ -3694,6 +3697,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       // Emit event với thông tin các cụm phòng đã merge
+      
       if (this.eventBus) {
         this.eventBus.emit('floorplan-info', {
           type: 'merged-adjacent-rooms',
@@ -3701,7 +3705,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           totalClusters: clustersInfo.length
         });
       }
+      
     }
+    return clustersInfo;
   }
 
   /**

@@ -1123,7 +1123,7 @@ export function addFacilityGroup(
         // dash: [5, 5],
         listening: false,
         name: 'facility-aabb',
-        visible: true, // Hidden by default, can be toggled for debugging
+        visible: false, // Hidden by default, can be toggled for debugging
       });
       group.add(aabb);
 

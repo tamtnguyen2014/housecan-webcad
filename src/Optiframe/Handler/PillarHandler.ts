@@ -55,6 +55,12 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     if (item.category === Category.PILLAR || item.category === Category.STRUCTURE) {
       pillarEntity.setEntityByItem(item as StructureItem);
     }
+
+    // Default transform at origin for items with no position specified yet
+    const transform = new THREE.Matrix4();
+    pillarEntity.transform = transform;
+    pillarEntity.rotation = 0;
+
     this.addEntity(pillarEntity);
     return pillarEntity;
   }
@@ -62,6 +68,12 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
   createFromPosition(position: Point2D, item: StructureItem): PillarEntity {
     const pillarEntity = new PillarEntity();
     pillarEntity.setEntityByItem(item);
+
+    // Ensure transform represents the real world XYZ coordinate where Z is -Y
+    const transform = new THREE.Matrix4();
+    transform.setPosition(position.x / this.scale, 0, -position.y / this.scale);
+    pillarEntity.transform = transform;
+    pillarEntity.rotation = 0; // Default zero rotation when first created
 
     // Convert stage position to local (meters)
     const localPos = {
@@ -138,6 +150,14 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
       pillarEntity.setSize(Math.max(size, itemSize));
     }
 
+    // Ensure transform represents the real world XYZ coordinate where Z is -Y
+    const transform = new THREE.Matrix4();
+    const meterCenterX = centerX / this.scale;
+    const meterCenterZ = -centerY / this.scale;
+    transform.setPosition(meterCenterX, 0, meterCenterZ);
+    pillarEntity.transform = transform;
+    pillarEntity.rotation = 0; // Default zero rotation when first created
+
     if (this.isContextReady()) {
       this.render(pillarEntity);
     }
@@ -185,12 +205,12 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
 
       // Pillar snap by center point
       const snappedPos = snapHelperInstance.applySnapWithStageTransform(
-        pos, 
-        stage, 
+        pos,
+        stage,
         'pillar',  // Category để SnapHelper biết snap theo logic pillar
         undefined  // Không cần options vì pillar snap trực tiếp theo center
       );
-      
+
       // console.log('[PILLAR DRAG] Snapping group position:', {
       //   original: pos,
       //   snapped: snappedPos,
@@ -355,6 +375,15 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     // 2. Update Entity Properties
     entity.center = { x: group.x(), y: group.y() };
     entity.rotation = group.rotation();
+
+    // Ensure transform reflects the new position and rotation
+    const transform = new THREE.Matrix4();
+    const rad = (-entity.rotation * Math.PI) / 180;
+    transform.makeRotationY(rad);
+    const meterX = entity.center.x / this.scale;
+    const meterZ = -entity.center.y / this.scale;
+    transform.setPosition(meterX, 0, meterZ);
+    entity.transform = transform;
 
     // 3. Update Parent/Room Info (Should handleDragMove logic cover this via super?)
     // super.handleDragMove checks containment. handleDragEnd calls commit.
@@ -586,19 +615,19 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
       anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
         // anchorDragBoundFunc được gọi CẢ khi resize VÀ rotate
         // => Phải check isRotating để tránh snap khi rotate
-        
+
         if (this.isRotating) {
           // console.log('[PILLAR ROTATION] anchorDragBoundFunc called nhưng đang ROTATE - KHÔNG snap');
           return newAbsPos;
         }
-        
+
         // console.log('[PILLAR RESIZE] Đang kéo anchor để RESIZE - CÓ snap');
-        
+
         // Apply snap when dragging resize anchors
         if (!snapHandler || !snapHandler.canSnap()) {
           return newAbsPos;
         }
-        
+
         // newAbsPos is already in pixels (world coordinates), apply snap directly
         const snappedPos = snapHandler.applySnap(newAbsPos, 'pillar');
         // console.log('[PILLAR RESIZE] Snapping anchor:', {
@@ -614,10 +643,10 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     this.transformer.on('transformstart', () => {
       // Check if đang rotate hay resize bằng cách kiểm tra activeAnchor
       const activeAnchor = this.transformer?.getActiveAnchor();
-      
+
       // DEBUG: Log để xem activeAnchor thực sự là gì
       console.log('[PILLAR TRANSFORM] transformstart - activeAnchor:', activeAnchor, 'type:', typeof activeAnchor);
-      
+
       // Check nhiều tên có thể cho rotation anchor
       if (activeAnchor === 'rotater' || activeAnchor === 'rotate' || !activeAnchor) {
         this.isRotating = true;
@@ -659,12 +688,21 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     // Calculate new position and size
     const newWidth = shape.width() * shape.scaleX();
     const newHeight = shape.height() * shape.scaleY();
-    
+
     // Update entity
     entity.center = { x: group.x(), y: group.y() };
     entity.rotation = group.rotation();
     entity.width = newWidth;
     entity.height = newHeight;
+
+    // Ensure transform reflects the new position and rotation
+    const transform = new THREE.Matrix4();
+    const rad = (-entity.rotation * Math.PI) / 180;
+    transform.makeRotationY(rad);
+    const meterX = entity.center.x / this.scale;
+    const meterZ = -entity.center.y / this.scale;
+    transform.setPosition(meterX, 0, meterZ);
+    entity.transform = transform;
 
     // Reset shape transform
     shape.scaleX(1);

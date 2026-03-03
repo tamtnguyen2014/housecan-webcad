@@ -965,7 +965,8 @@ const Page2D = () => {
           console.log('[ROOM SELECTED] Thông tin chu vi:', {
             roomId: roomId,
             roomName: roomEntity.name,
-            Perimeter: roomEntity.wallPerimeter.toFixed(2) + 'm'
+            Perimeter: roomEntity.wallPerimeter.toFixed(2) + 'm',
+            Area: roomEntity.areaSquareMeters.toFixed(2) +'m^2',
           });
         }
       }
@@ -1806,7 +1807,7 @@ const Page2D = () => {
     }) => {
       // Save current payload for unselected event
       currentSelectedEntity = payload;
-
+      console.log(viewerRef.current?.getFloorCluster())
       console.log('Entity selected:', payload);
 
       // Map category to element type
@@ -1831,7 +1832,8 @@ const Page2D = () => {
               console.log('[ROOM SELECTED] Thông tin chu vi:', {
                 roomId: payload.entityId,
                 roomName: roomEntity.name,
-                Perimeter: roomEntity.wallPerimeter.toFixed(2) + 'm'
+                Perimeter: roomEntity.wallPerimeter.toFixed(2) + 'm',
+                Area: roomEntity.areaSquareMeters.toFixed(2) + 'm^2',
               });
 
               // Emit/log thông tin segments nếu có edgeLengths
