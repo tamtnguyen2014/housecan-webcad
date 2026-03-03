@@ -225,7 +225,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     group.on('dragstart', (e) => this.handleDragStart(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
-    group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<PointerEvent>, entity));
+    group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
