@@ -45,6 +45,18 @@ export class SitescanLayer {
   private readonly maxDeltaRotationDeg: number = 20; // clamp delta to avoid over-rotation
   private readonly snapDeltaToZeroDeg: number = 0.75; // if |delta| < threshold => set to 0
 
+  // Stores the actual rotation applied to the rendered area (in degrees)
+  private appliedRotation: number = 0;
+
+  // Store references to edge labels for scale updates on zoom
+  private edgeLabels: Konva.Text[] = [];
+
+  // Base font size for edge labels (in model units before any scaling)
+  private readonly baseFontSize: number = 0.16;
+
+  // Offset distance for edge labels (perpendicular to edge, in model units)
+  private readonly labelOffset: number = 0.15;
+
   // Visibility tracking by area type
   private areaTypeVisibility: Map<string, boolean> = new Map();
   private areNodesVisible: boolean = false;
@@ -461,6 +473,9 @@ export class SitescanLayer {
       rotationNeeded = 0;
     }
 
+    // Store the applied rotation for compass synchronization
+    this.appliedRotation = rotationNeeded;
+
     // Apply rotation and position
     const areaAnchor = this.getAreaAnchor();
 
@@ -479,12 +494,15 @@ export class SitescanLayer {
       this.sitescanGroup.rotation(rotationNeeded);
     }
 
-    // Render areas (only ground type)
+    // Render areas
     if (this.areaScanData.areas && Array.isArray(this.areaScanData.areas)) {
+      // Clear previous labels
+      this.edgeLabels = [];
+
       const parentGroup = new Konva.Group({ name: 'areaScanParentGroup' });
       parentGroup.position({ x: 0, y: 0 });
 
-      // Render ground areas only
+      // Render ground areas
       const groundAreas = this.areaScanData.areas.filter(
         (area) => area.areaType === 'ground'
       );
@@ -565,20 +583,16 @@ export class SitescanLayer {
 
     // Style based on area type
     const isGround = areaType === 'ground';
-    const fillColor = isGround
-      ? 'rgba(34, 197, 94, 0.3)'
-      : 'rgba(59, 130, 246, 0.3)';
-    const strokeColor = isGround ? '#2aad6c' : '#3b82f6';
+    const strokeColor = isGround ? '#2aad6c' : '#2a51ad';
 
     // Create polygon
     const polygon = new Konva.Line({
       points: flatPoints,
       closed: true,
-      fill: fillColor,
       listening: true,
       name: `area-${areaType}-${index}`,
-      stroke: isGround ? strokeColor : undefined,
-      strokeWidth: isGround ? 0.06 : undefined,
+      stroke: strokeColor,
+      strokeWidth: isGround ? 0.06 : 0.03,
     });
 
     // [ADD] Hover effect for draggable state
@@ -603,26 +617,6 @@ export class SitescanLayer {
       this.renderNodes(areaGroup, area, index, flatPoints);
     }
 
-    // Add area label
-    // if (this.showAreaLabels) {
-    //   const { x: centerX, y: centerY } = getPolygonCentroid(flatPoints);
-    //   const label = new Konva.Text({
-    //     x: centerX,
-    //     y: centerY,
-    //     text: `${area.area?.toFixed(1) || 'N/A'} m²`,
-    //     fill: '#1f2937',
-    //     fontSize: 0.5,
-    //     backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    //     padding: 1,
-    //     listening: false,
-    //     scaleY: -1,
-    //     rotation: -rotationNeeded,
-    //   });
-    //   label.offsetX(label.width() / 2);
-    //   label.offsetY(label.height() / 2);
-    //   areaGroup.add(label);
-    // }
-
     // Add edge labels
     const pts: Point2D[] = [];
     for (let i = 0; i < flatPoints.length; i += 2) {
@@ -630,32 +624,80 @@ export class SitescanLayer {
     }
 
     const n = pts.length;
+    const { x: cx, y: cy } = getPolygonCentroid(flatPoints);
+
     for (let i = 0; i < n; i++) {
       const p1 = pts[i];
       const p2 = pts[(i + 1) % n];
 
       if (!p1 || !p2) continue;
 
+      // length (milimet)
       const len = distance2D(p1, p2);
+
+      // midpoint
       const mid = midpoint2D(p1, p2);
 
+      // angle of edge
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+      // Calculate perpendicular normal
+      const edgeLen = Math.sqrt(dx * dx + dy * dy);
+      if (edgeLen < 0.0001) continue;
+
+      let nx = -dy / edgeLen;
+      let ny = dx / edgeLen;
+
+      // Vector from mid to centroid
+      const toCenterX = cx - mid.x;
+      const toCenterY = cy - mid.y;
+      const dotProduct = nx * toCenterX + ny * toCenterY;
+
+      if (areaType === 'ground') {
+        // For ground, labels outside. If dot > 0, normal points towards center, so flip it
+        if (dotProduct > 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+      } else {
+        // For room, labels inside. If dot < 0, normal points away from center, so flip it
+        if (dotProduct < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+      }
+
+      const labelX = mid.x + nx * this.labelOffset;
+      const labelY = mid.y + ny * this.labelOffset;
+
+      // Normalize screen angle to keep text readable
+      let screenAngle = angleDeg + rotationNeeded;
+      while (screenAngle > 90) screenAngle -= 180;
+      while (screenAngle < -90) screenAngle += 180;
+
+      const labelRotation = screenAngle - rotationNeeded;
+
       const edgeLabel = new Konva.Text({
-        x: mid.x,
-        y: mid.y,
-        text: len.toFixed(),
-        fontSize: 0.25,
+        x: labelX,
+        y: labelY,
+        text: len.toFixed(0) + ' mm',
+        fontSize: this.baseFontSize,
         fill: '#111827',
         padding: 0.3,
         backgroundColor: 'rgba(255,255,255,0.85)',
         listening: false,
         name: `edge-label-${i}`,
         scaleY: -1,
-        rotation: -rotationNeeded,
+        rotation: labelRotation,
       });
 
       edgeLabel.offsetX(edgeLabel.width() / 2);
       edgeLabel.offsetY(edgeLabel.height() / 2);
 
+      // Store reference for scale updates
+      this.edgeLabels.push(edgeLabel);
       areaGroup.add(edgeLabel);
     }
 
@@ -666,6 +708,7 @@ export class SitescanLayer {
    * Clear all rendered areas
    */
   public clear(): void {
+    this.edgeLabels = [];
     this.sitescanGroup.destroyChildren();
     console.log('[SitescanLayer] Cleared');
   }
@@ -912,6 +955,30 @@ export class SitescanLayer {
       });
 
       parentGroup.add(node);
+    }
+  }
+
+  /**
+   * Get the rotation (degrees) that was applied to the rendered area.
+   */
+  public getAppliedRotation(): number {
+    return this.appliedRotation;
+  }
+
+  /**
+   * Update label scales to maintain constant visual size when zooming.
+   */
+  public updateLabelsScale(stageScale: number): void {
+    if (this.edgeLabels.length === 0) return;
+
+    const inverseStageScale = 1 / stageScale;
+
+    for (const label of this.edgeLabels) {
+      label.scaleX(inverseStageScale);
+      label.scaleY(-inverseStageScale);
+      label.fontSize(this.baseFontSize);
+      label.offsetX(label.width() / 2);
+      label.offsetY(label.height() / 2);
     }
   }
 
