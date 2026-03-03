@@ -1792,8 +1792,8 @@ export class FloorPlanViewer {
     // Re-enable listening
     this.setAllGroupsListening(true);
   }
-
-  private setAllGroupsListening(listening: boolean): void {
+  //change private to public using provider
+  public setAllGroupsListening(listening: boolean): void {
     Object.values(this.groups).forEach((group) => {
       if (group) group.listening(listening);
     });
