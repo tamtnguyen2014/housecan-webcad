@@ -294,10 +294,9 @@ export class PointDrawingRoofHelper {
 
     this.previewShape = new Konva.Line({
       points: previewPoints.flatMap((p) => [p.x, p.y]),
-      stroke: '#4ade80',
+      stroke: '#ef4444',
       strokeWidth: 2, // Pixels
-      dash: [5, 5],
-      fill: 'rgba(74, 222, 128, 0.1)',
+      fill: 'rgba(239, 68, 68, 0.1)',
       listening: false,
       closed: true, // Always show closed polygon preview for roof
     });
