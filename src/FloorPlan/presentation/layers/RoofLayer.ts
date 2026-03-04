@@ -258,15 +258,26 @@ export class RoofLayer {
         const { offsetPolygon } = await import('../roof/utils/polygonUtils');
         outerPoints = offsetPolygon(data.points, overhangConverted);
       }
-      const { RoofGeometryController } = await import('../roof/RoofGeometryController');
+      const { RoofGeometryController } = await import(
+        '../roof/RoofGeometryController'
+      );
       const geometryController = new RoofGeometryController();
-      const geom = await geometryController.calculateGeometry('irimoya', data.points, outerPoints, overhangConverted);
+      const geom = await geometryController.calculateGeometry(
+        'irimoya',
+        data.points,
+        outerPoints,
+        overhangConverted
+      );
 
       if (geom.ridgeLine) {
-        computedInnerLines.push({ start: geom.ridgeLine.start, end: geom.ridgeLine.end, type: 'ridge' });
+        computedInnerLines.push({
+          start: geom.ridgeLine.start,
+          end: geom.ridgeLine.end,
+          type: 'ridge',
+        });
       }
       if (geom.hipLines) {
-        geom.hipLines.forEach(l => {
+        geom.hipLines.forEach((l) => {
           computedInnerLines.push({ start: l.start, end: l.end, type: 'hip' });
         });
       }
@@ -386,16 +397,31 @@ export class RoofLayer {
           overhangConverted = roof.overhang / 1000;
         }
 
-        const { RoofGeometryController } = await import('../roof/RoofGeometryController');
+        const { RoofGeometryController } = await import(
+          '../roof/RoofGeometryController'
+        );
         const geometryController = new RoofGeometryController();
-        const geom = await geometryController.calculateGeometry('irimoya', roof.points, outerPoints, overhangConverted);
+        const geom = await geometryController.calculateGeometry(
+          'irimoya',
+          roof.points,
+          outerPoints,
+          overhangConverted
+        );
 
         if (geom.ridgeLine) {
-          computedInnerLines.push({ start: geom.ridgeLine.start, end: geom.ridgeLine.end, type: 'ridge' });
+          computedInnerLines.push({
+            start: geom.ridgeLine.start,
+            end: geom.ridgeLine.end,
+            type: 'ridge',
+          });
         }
         if (geom.hipLines) {
-          geom.hipLines.forEach(l => {
-            computedInnerLines.push({ start: l.start, end: l.end, type: 'hip' });
+          geom.hipLines.forEach((l) => {
+            computedInnerLines.push({
+              start: l.start,
+              end: l.end,
+              type: 'hip',
+            });
           });
         }
       } else if (!roof.style || roof.style === 'hip') {
@@ -550,6 +576,15 @@ export class RoofLayer {
     group.on('click', (e) => {
       e.cancelBubble = true;
       EventBus.getInstance().emit('roof-clicked', {
+        roofId: roof.identifier,
+        x: e.evt.clientX,
+        y: e.evt.clientY,
+      });
+    });
+
+    group.on('dblclick dbltap', (e) => {
+      e.cancelBubble = true;
+      EventBus.getInstance().emit('roof-double-clicked', {
         roofId: roof.identifier,
         x: e.evt.clientX,
         y: e.evt.clientY,
@@ -730,6 +765,62 @@ export class RoofLayer {
     return this.isVisible;
   }
 
+  public setActive(active: boolean): void {
+    if (active) {
+      // Active: restore original colors, fully interactive, on top
+      this.roofGroup.opacity(1);
+      this.roofGroup.listening(true);
+      this.roofGroup.visible(true);
+      this.isVisible = true;
+      this._applyGrayscale(false);
+      this.roofGroup.moveToTop();
+    } else {
+      // Inactive: gray out, non-interactive, at bottom
+      this.roofGroup.visible(true);
+      this.isVisible = true;
+      this.roofGroup.opacity(1);
+      this.roofGroup.listening(false);
+      this._applyGrayscale(true);
+      this.roofGroup.moveToBottom();
+    }
+    this.roofGroup.getLayer()?.batchDraw();
+  }
+
+  /** Toggle all polygon strokes/fills between gray (inactive) and original colors. */
+  private _applyGrayscale(gray: boolean): void {
+    const GRAY_STROKE = '#9ca3af';
+    const GRAY_FILL = 'rgba(156, 163, 175, 0.15)';
+
+    this.roofGroup.getChildren().forEach((group) => {
+      if (!(group instanceof Konva.Group)) return;
+      group.getChildren().forEach((node) => {
+        if (node instanceof Konva.Line || node instanceof Konva.Arrow) {
+          if (gray) {
+            // Save originals only once
+            if (!node.getAttr('_origStroke'))
+              node.setAttr('_origStroke', node.stroke());
+            if (!node.getAttr('_origFill'))
+              node.setAttr('_origFill', node.fill());
+            node.stroke(GRAY_STROKE);
+            node.fill(GRAY_FILL);
+          } else {
+            // Restore
+            const origStroke = node.getAttr('_origStroke');
+            const origFill = node.getAttr('_origFill');
+            if (origStroke) {
+              node.stroke(origStroke);
+              node.setAttr('_origStroke', null);
+            }
+            if (origFill) {
+              node.fill(origFill);
+              node.setAttr('_origFill', null);
+            }
+          }
+        }
+      });
+    });
+  }
+
   // ─── Selection ─────────────────────────────────────────────────────────────
 
   /**
@@ -748,20 +839,30 @@ export class RoofLayer {
       const isGroupSelected = this.selectedId === roof.identifier;
 
       // Restore outerPolygon stroke to original state if it was modified previously
-      const outerPolygon = group.findOne(`.roof-outer-polygon-${roof.identifier ?? index}`) as Konva.Line;
+      const outerPolygon = group.findOne(
+        `.roof-outer-polygon-${roof.identifier ?? index}`
+      ) as Konva.Line;
       if (outerPolygon) {
         if (outerPolygon.getAttr('originalStroke')) {
-          outerPolygon.setAttr('stroke', outerPolygon.getAttr('originalStroke'));
+          outerPolygon.setAttr(
+            'stroke',
+            outerPolygon.getAttr('originalStroke')
+          );
           outerPolygon.setAttr('originalStroke', undefined); // Clear the tracking
         }
         if (outerPolygon.getAttr('originalStrokeWidth')) {
-          outerPolygon.setAttr('strokeWidth', outerPolygon.getAttr('originalStrokeWidth'));
+          outerPolygon.setAttr(
+            'strokeWidth',
+            outerPolygon.getAttr('originalStrokeWidth')
+          );
           outerPolygon.setAttr('originalStrokeWidth', undefined);
         }
       }
 
       // Update the dedicated selection highlight polygon
-      const selectionHighlight = group.findOne(`.roof-selection-${roof.identifier ?? index}`) as Konva.Line;
+      const selectionHighlight = group.findOne(
+        `.roof-selection-${roof.identifier ?? index}`
+      ) as Konva.Line;
       if (selectionHighlight) {
         selectionHighlight.visible(isGroupSelected);
       }
@@ -773,7 +874,10 @@ export class RoofLayer {
 
       // Keep inner lines visible always
       group.getChildren().forEach((node) => {
-        if (node.name() && node.name().startsWith(`roof-innerLine-${roof.identifier ?? index}-`)) {
+        if (
+          node.name() &&
+          node.name().startsWith(`roof-innerLine-${roof.identifier ?? index}-`)
+        ) {
           node.visible(true);
         }
       });

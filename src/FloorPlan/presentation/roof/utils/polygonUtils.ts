@@ -13,7 +13,11 @@ export interface Point {
  * If gableOffset is provided, it applies 'offset' to the two longest edges (eaves)
  * and 'gableOffset' to the other edges (gables).
  */
-export function offsetPolygon(points: Point[], offset: number, gableOffset?: number): Point[] {
+export function offsetPolygon(
+  points: Point[],
+  offset: number,
+  gableOffset?: number
+): Point[] {
   if (points.length < 3) return points;
 
   const offsetPoints: Point[] = [];
@@ -30,7 +34,9 @@ export function offsetPolygon(points: Point[], offset: number, gableOffset?: num
 
   // Find the two longest edges (typically the eaves for a rectangular gable roof)
   edgeLengths.sort((a, b) => b.length - a.length);
-  const longestEdgeIndices = new Set(edgeLengths.slice(0, 2).map((e) => e.index));
+  const longestEdgeIndices = new Set(
+    edgeLengths.slice(0, 2).map((e) => e.index)
+  );
 
   for (let i = 0; i < n; i++) {
     const prevIdx = (i - 1 + n) % n;
@@ -45,8 +51,14 @@ export function offsetPolygon(points: Point[], offset: number, gableOffset?: num
     const edge1Idx = prevIdx;
     const edge2Idx = currIdx;
 
-    const edge1Offset = (gableOffset !== undefined && !longestEdgeIndices.has(edge1Idx)) ? gableOffset : offset;
-    const edge2Offset = (gableOffset !== undefined && !longestEdgeIndices.has(edge2Idx)) ? gableOffset : offset;
+    const edge1Offset =
+      gableOffset !== undefined && !longestEdgeIndices.has(edge1Idx)
+        ? gableOffset
+        : offset;
+    const edge2Offset =
+      gableOffset !== undefined && !longestEdgeIndices.has(edge2Idx)
+        ? gableOffset
+        : offset;
 
     // Calculate edge vectors
     const edge1 = { x: curr.x - prev.x, y: curr.y - prev.y };
@@ -64,8 +76,14 @@ export function offsetPolygon(points: Point[], offset: number, gableOffset?: num
     const norm2 = { x: perp2.x / len2, y: perp2.y / len2 };
 
     // Offset the lines containing the two edges
-    const p1Offset = { x: curr.x + norm1.x * edge1Offset, y: curr.y + norm1.y * edge1Offset };
-    const p2Offset = { x: curr.x + norm2.x * edge2Offset, y: curr.y + norm2.y * edge2Offset };
+    const p1Offset = {
+      x: curr.x + norm1.x * edge1Offset,
+      y: curr.y + norm1.y * edge1Offset,
+    };
+    const p2Offset = {
+      x: curr.x + norm2.x * edge2Offset,
+      y: curr.y + norm2.y * edge2Offset,
+    };
 
     // Find the intersection of the two offset lines to get the new corner point
     // Line 1: p1Offset + t1 * edge1 -> x: p1Offset.x + t1 * edge1.x, y: p1Offset.y + t1 * edge1.y
@@ -79,7 +97,9 @@ export function offsetPolygon(points: Point[], offset: number, gableOffset?: num
         x: (norm1.x + norm2.x) / 2,
         y: (norm1.y + norm2.y) / 2,
       };
-      const avgLen = Math.sqrt(avgNormal.x * avgNormal.x + avgNormal.y * avgNormal.y);
+      const avgLen = Math.sqrt(
+        avgNormal.x * avgNormal.x + avgNormal.y * avgNormal.y
+      );
       const finalNormal = { x: avgNormal.x / avgLen, y: avgNormal.y / avgLen };
       const avgOffset = (edge1Offset + edge2Offset) / 2;
 

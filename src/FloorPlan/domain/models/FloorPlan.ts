@@ -936,6 +936,14 @@ export class FloorPlan {
         entity.run = item.annotation.attributes.run;
       if (item.annotation.attributes.shedDirection !== undefined)
         entity.shedDirection = item.annotation.attributes.shedDirection;
+      if (item.annotation.attributes.eaveHeight !== undefined)
+        entity.eaveHeight = item.annotation.attributes.eaveHeight; // 軒高
+      if (item.annotation.attributes.eaveHeightOffset !== undefined)
+        entity.eaveHeightOffset = item.annotation.attributes.eaveHeightOffset; // 軒高±
+      if (item.annotation.attributes.finishId !== undefined)
+        entity.finishId = item.annotation.attributes.finishId; // 仕上げ
+      if (item.annotation.attributes.substrateId !== undefined)
+        entity.substrateId = item.annotation.attributes.substrateId; // 下地
     }
 
     entity.object_id = item.id?.toString() || '';

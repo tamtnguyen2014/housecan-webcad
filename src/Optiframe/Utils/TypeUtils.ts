@@ -470,11 +470,15 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes || {}),
                 roofStyle: object.roofStyle || 'hip',
                 overhang: object.overhang ?? 400,
-                eaveOverhang: object.eaveOverhang ?? 0,    // Hiên (eave overhang for gable)
-                gableOverhang: object.gableOverhang ?? 0,  // Hồi (gable end overhang)
+                eaveOverhang: object.eaveOverhang ?? 0,       // Hiên (eave overhang for gable)
+                gableOverhang: object.gableOverhang ?? 0,     // Hồi (gable end overhang)
                 rise: object.rise ?? 1000,
                 run: object.run ?? 2000,
                 shedDirection: object.shedDirection || null,
+                eaveHeight: object.eaveHeight ?? 0,           // 軒高
+                eaveHeightOffset: object.eaveHeightOffset ?? 0, // 軒高±
+                finishId: object.finishId ?? null,            // 仕上げ
+                substrateId: object.substrateId ?? null,      // 下地
             };
 
             const annotationData: AnnotationData = {
@@ -490,7 +494,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             };
 
             const result: NewFormatItem = {
-                id: object.attributes?.id || object.object_id || Date.now().toString(),
+                id: object.attributes?.id || object.object_id || "0",
                 created_at: object.attributes?.created_at || new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 created_by: object.attributes?.created_by || null,

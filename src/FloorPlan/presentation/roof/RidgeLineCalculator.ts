@@ -79,7 +79,11 @@ export class RidgeLineCalculator {
 
     // Đối với Gable, Ridge dài bằng chiều dài mái (Length) cộng thêm phần hồi (gableOverhang) hai đầu
     // Phần center sẽ được tính từ polygon ban đầu (chưa cộng overhang)
-    return this.createGableRidgeLine(polygon, length + 2 * gableOverhang, orientation);
+    return this.createGableRidgeLine(
+      polygon,
+      length + 2 * gableOverhang,
+      orientation
+    );
   }
 
   /**
