@@ -5,11 +5,13 @@ export interface AreaScanData {
     floor?: number;
     points: Array<{ x: number; y?: number; z: number }>;
     centerPoint: { x: number; y?: number; z: number };
+    isManual?: boolean;
     orientation?: {
       heading?: number;
       orientationText?: string;
     };
   }>;
+  isManual?: boolean;
   orientation?: {
     heading?: number;
     orientationText?: string;

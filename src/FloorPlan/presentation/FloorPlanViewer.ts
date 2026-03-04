@@ -1452,6 +1452,69 @@ export class FloorPlanViewer {
   }
 
   /**
+   * Enable manual sitescan area drawing
+   */
+  public enableSitescanDrawing(): void {
+    if (!this.stage || !this.mainLayer || !this.floorPlanGroup) return;
+
+    if (!this.pointHelper) {
+      this.pointHelper = new PointDrawingHelper(
+        this.stage,
+        this.mainLayer,
+        this.floorPlanGroup,
+        this.eventBus,
+        this.scale,
+        this.gridHelper || undefined
+      );
+    }
+
+    // Disable stage dragging and set cursor
+    this.stage.draggable(false);
+    this.stage.container().style.cursor = 'crosshair';
+
+    // Listen for sitescan-drawn events
+    if (!this.eventBus.getListenerCount('sitescan-drawn')) {
+      this.eventBus.on('sitescan-drawn', (payload: any) => {
+        console.log('[SITESCAN] Area drawn:', payload.element);
+        this.eventBus.emit('sitescan-created', payload.element);
+      });
+    }
+
+    this.pointHelper.enable({
+      minPoints: 3,
+      eventName: 'sitescan-drawn',
+      createDataCallback: (points: Point[]) => {
+        // Convert Konva points (x, y) back to AreaScan format (x, 0, z=-y)
+        return {
+          area: 0, // Will be calculated by render or logic
+          areaType: 'ground',
+          points: points.map((p) => ({ x: p.x, y: 0, z: -p.y })),
+          centerPoint: { x: 0, y: 0, z: 0 }, // Simplified
+          isManual: true,
+        };
+      },
+      getSnapPoints: () => {
+        // Option to snap to room corners
+        return (
+          this.floorPlan
+            ?.getRoomEntities()
+            .flatMap((r) => r.polygon)
+            .map((p) => ({ x: p.x, y: p.y })) || []
+        );
+      },
+    });
+  }
+
+  public disableSitescanDrawing(): void {
+    if (this.pointHelper) {
+      this.pointHelper.disable();
+    }
+    if (this.stage) {
+      this.stage.draggable(true);
+    }
+  }
+
+  /**
    * Enable facility drawing mode
    */
   public enableFacilityDrawing(facilityItem: FacilityItem): void {
@@ -1845,8 +1908,8 @@ export class FloorPlanViewer {
     // Re-enable listening
     this.setAllGroupsListening(true);
   }
-
-  private setAllGroupsListening(listening: boolean): void {
+  //change private to public using provider
+  public setAllGroupsListening(listening: boolean): void {
     Object.values(this.groups).forEach((group) => {
       if (group) group.listening(listening);
     });
