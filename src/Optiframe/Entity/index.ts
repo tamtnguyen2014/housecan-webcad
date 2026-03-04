@@ -18,4 +18,6 @@ export { VentilationEquipmentEntity } from './VentilationEquipmentEntity';
 export { WindowEntity } from './WindowEntity';
 export { StructureEntity } from './StructureEntity';
 export { PillarEntity } from './PillarEntity';
+export { RoofEntity } from './RoofEntity';
+
 

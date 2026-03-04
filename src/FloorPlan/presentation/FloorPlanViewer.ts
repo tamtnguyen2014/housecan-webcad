@@ -77,6 +77,7 @@ import {
   WallEntity,
   PillarEntity,
   StructureEntity,
+  RoofEntity,
 } from '../../Optiframe/Entity';
 import { IEntity } from '../../Optiframe/Interfaces';
 import { EntityCollection } from '../../Optiframe/Entity/EntityCollection';
@@ -164,9 +165,13 @@ export class FloorPlanViewer {
   private roomDrawHelper: RoomDrawHelper | null = null;
   private doorHelper: any = null; // PlaceableDrawingHelper for doors
   private selectedElementId: string | null = null;
-  private selectedElementType: 'room' | 'door' | 'stair' | 'shape' | null =
-    null;
-  // private selectedElementType: 'room' | 'door' | 'stair' | null = null;
+  private selectedElementType:
+    | 'room'
+    | 'door'
+    | 'stair'
+    | 'shape'
+    | 'roof'
+    | null = null;
   // Add by Long
   private shapeHelper: ShapeDrawingHelper | null = null;
   private imageDrawHelper: ImageDrawingHelper | null = null;
@@ -3090,7 +3095,7 @@ export class FloorPlanViewer {
    */
   public getSelectedElement(): {
     id: string | null;
-    type: 'room' | 'door' | 'stair' | 'shape' | null;
+    type: 'room' | 'door' | 'stair' | 'shape' | 'roof' | null;
     // type: 'room' | 'door' | 'stair' | null;
   } {
     return {
@@ -3176,6 +3181,10 @@ export class FloorPlanViewer {
       case 'stair':
         // Stair đã được quản lý trong entities, không cần deleteStair nữa
         success = true; // TODO: Implement delete từ entities
+        break;
+      case 'roof':
+        console.log('[ROOF] Attempting to delete roof from FloorPlan model...');
+        success = currentFloorPlan.deleteRoof(this.selectedElementId);
         break;
     }
 
