@@ -102,7 +102,7 @@ const Header = ({ onFloorChange }: HeaderProps) => {
         // Emit grid size changed event
         eventBus.emit('grid-size-changed', normalizedValue);
         console.log('Grid size changed to:', normalizedValue);
-        
+
         return {
           ...prevForm,
           gridSize: normalizedValue.toString(),
@@ -451,6 +451,14 @@ const Header = ({ onFloorChange }: HeaderProps) => {
                       }}
                     >
                       Merge Rooms
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        console.log('[Header] Split Rooms clicked');
+                        eventBus.emit('split-selected-rooms-requested');
+                      }}
+                    >
+                      Split Rooms
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>

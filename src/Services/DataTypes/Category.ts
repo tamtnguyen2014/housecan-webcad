@@ -8,7 +8,6 @@ export enum Category {
     VENTILATION_EQUIPMENT = "ventilation_equipment",
     WINDOW = "window",
     STRUCTURE = "structure",
-    SHAPE = "shape",
     OBJECT = "object",
     WALL = "wall",
     DOOR = "door",
@@ -17,6 +16,7 @@ export enum Category {
     PILLAR = "pillar",
     DRAFT = "draft",
     SITESCAN = "sitescan",
+    SHAPE = "shape",
 }
 
 export enum RoomKey {

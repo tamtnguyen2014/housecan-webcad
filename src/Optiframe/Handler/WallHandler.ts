@@ -1,6 +1,6 @@
 // src/Optiframe/Handler/WallHandler.ts
 import { StructureHandler } from './StructureHandler';
-import { WallEntity, BaseEntity } from '../Entity';
+import { WallEntity, BaseEntity, PillarEntity } from '../Entity';
 import Konva from 'konva';
 import { Point2D, MathUtils } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
@@ -11,6 +11,7 @@ import { convertEntityToJson } from '../Utils/TypeUtils';
 import { RoomHandler } from './RoomHandler';
 import * as THREE from 'three';
 import { v4 as uuidv4 } from 'uuid';
+import { LineEq } from './DimensionHandler';
 
 /**
  * Handler cho WallEntity
@@ -22,6 +23,8 @@ export class WallHandler extends StructureHandler<WallEntity> {
   private static instance: WallHandler | null = null;
   // State để track node dragging
   private nodeDragState: Map<string, { isStart: boolean; initialPoint: Point2D }> = new Map();
+  // State để track khi đang rotate
+  private isRotating: boolean = false;
 
   private constructor() {
     super();
@@ -64,6 +67,10 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
   getEntity(identifier: string): WallEntity | null {
     return this.entities.getByIdentifier(identifier) as WallEntity | null;
+  }
+
+  getAllEntities(): WallEntity[] {
+    return this.entities.getAll() as WallEntity[];
   }
 
   createFromItem(item: BaseItem): WallEntity {
@@ -120,6 +127,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     const wallEntity = this.createEntity();
     wallEntity.name = options?.wallType?.name || 'Wall';
     wallEntity.category = Category.WALL;
+
 
     // Set properties
     wallEntity.center = { x: centerX, y: centerY };
@@ -300,6 +308,12 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     // [SNAP] Set dragBoundFunc để snap wall đến điểm grid gần nhất (similar to FacilityHandler)
     group.dragBoundFunc((pos) => {
+      // [ROTATION] Nếu đang rotate thì TẮT snap để di chuyển tự do
+      if (this.isRotating) {
+        console.log('[WALL ROTATION] Đang ROTATE - KHÔNG snap, di chuyển tự do');
+        return pos;
+      }
+
       // Check if snapHandler exists and snap is enabled
       if (!snapHandler || !snapHandler.canSnap()) {
         if (!snapHandler) {
@@ -322,12 +336,12 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
       // Wall snap by center point (không cần width/height vì wall snap theo tâm)
       const snappedPos = snapHelperInstance.applySnapWithStageTransform(
-        pos, 
-        stage, 
+        pos,
+        stage,
         'wall',  // Category để SnapHelper biết snap theo logic wall
         undefined  // Không cần options vì wall snap trực tiếp theo center
       );
-      
+
       console.log('[WALL SNAP] Snapping wall', {
         wallId: entity.identifier,
         originalPos: pos,
@@ -336,7 +350,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
         deltaX: (snappedPos.x - pos.x).toFixed(2),
         deltaY: (snappedPos.y - pos.y).toFixed(2)
       });
-      
+
       return snappedPos;
     });
 
@@ -731,7 +745,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
    */
   protected handleDragMove(e: Konva.KonvaEventObject<DragEvent>, entity: WallEntity): void {
     const wallGroup = e.target as Konva.Group;
-    
+
     // Detect room containment during drag
     const mousePoint = this.getMousePointFromEvent(e);
     if (mousePoint) {
@@ -799,7 +813,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     // Emit events
     this.emitDataChangedEvent(wallEntity.id, wallEntity);
-    
+
     const roomHandler = RoomHandler.getInstance();
     const roomEntity = roomHandler?.findRoomContainingPoint(newCenter.x, newCenter.y);
     const nextContainerId = roomEntity?.identifier ?? null;
@@ -918,6 +932,8 @@ export class WallHandler extends StructureHandler<WallEntity> {
       keepRatio: false,
       enabledAnchors: ['middle-left', 'middle-right'], // Only allowing length change
       rotateEnabled: true,
+      rotationSnaps: [], // Disable rotation snap - free rotation
+      rotationSnapTolerance: 0, // No tolerance for rotation snapping
       boundBoxFunc: (oldBox, newBox) => {
         // Prevent scaling to 0
         if (newBox.width < 5 || newBox.height < 5) {
@@ -925,18 +941,60 @@ export class WallHandler extends StructureHandler<WallEntity> {
         }
         return newBox;
       },
-      // [SNAP] Snap transformer anchors to grid when resizing (giống Room)
+      // [SNAP] Snap transformer anchors to grid when resizing (chỉ khi RESIZE, không phải rotate)
       anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
-        // Only apply snap if snap is active
+        // anchorDragBoundFunc được gọi CẢ khi resize VÀ rotate
+        // => Phải check isRotating để tránh snap khi rotate
+
+        if (this.isRotating) {
+          console.log('[WALL ROTATION] anchorDragBoundFunc called nhưng đang ROTATE - KHÔNG snap');
+          return newAbsPos;
+        }
+
+        console.log('[WALL RESIZE] Đang kéo anchor để RESIZE - CÓ snap');
+
+        // Apply snap when dragging resize anchors
         if (!snapHandler || !snapHandler.canSnap()) {
           return newAbsPos;
         }
+
         // newAbsPos is already in pixels (world coordinates), apply snap directly
-        return snapHandler.applySnap(newAbsPos, 'wall');
+        const snappedPos = snapHandler.applySnap(newAbsPos, 'wall');
+        console.log('[WALL RESIZE] Snapping anchor:', {
+          original: newAbsPos,
+          snapped: snappedPos,
+          delta: { x: snappedPos.x - newAbsPos.x, y: snappedPos.y - newAbsPos.y }
+        });
+        return snappedPos;
       },
     });
 
+    // Detect rotation start
+    this.transformer.on('transformstart', () => {
+      // Check if đang rotate hay resize bằng cách kiểm tra activeAnchor
+      const activeAnchor = this.transformer?.getActiveAnchor();
+
+      // DEBUG: Log để xem activeAnchor thực sự là gì
+      console.log('[WALL TRANSFORM] transformstart - activeAnchor:', activeAnchor, 'type:', typeof activeAnchor);
+
+      // Check nhiều tên có thể cho rotation anchor
+      if (activeAnchor === 'rotater' || activeAnchor === 'rotate' || !activeAnchor) {
+        this.isRotating = true;
+        console.log('[WALL ROTATION] BẮT ĐẦU ROTATE - Snap bị TẮT', { activeAnchor });
+      } else {
+        this.isRotating = false;
+        console.log('[WALL RESIZE] BẮT ĐẦU RESIZE - Snap BẬT', { anchor: activeAnchor });
+      }
+    });
+
+    // Detect rotation/transform end
     this.transformer.on('transformend', () => {
+      if (this.isRotating) {
+        console.log('[WALL ROTATION] KẾT THÚC ROTATE - Snap được BẬT lại');
+        this.isRotating = false;
+      } else {
+        console.log('[WALL RESIZE] KẾT THÚC RESIZE');
+      }
       this.handleTransformEnd(targetData, entity);
     });
 
@@ -1115,5 +1173,258 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
   clear(): void {
     super.clear();
+  }
+
+  public intersect(wall1: LineEq, wall2: LineEq): { hit: boolean; pt?: Point2D } {
+    // Tính định thức (Determinant) D
+    const denom = wall1.A * wall2.B - wall2.A * wall1.B;
+
+    // Nếu D = 0 (hoặc xấp xỉ 0 do sai số dấu phẩy động) thì 2 đường thẳng song song hoặc trùng nhau
+    if (Math.abs(denom) < 1e-9) {
+      return { hit: false };
+    }
+    // Áp dụng định lý Cramer để tìm x và y
+    // Dx = B1*C2 - B2*C1
+    const x = (wall1.B * wall2.C - wall2.B * wall1.C) / denom;
+
+    // Dy = C1*A2 - C2*A1
+    const y = (wall1.C * wall2.A - wall2.C * wall1.A) / denom;
+    return { hit: true, pt: { x, y } };
+  }
+  public calculatePointDistance(point1: Point2D, point2: Point2D): number {
+    return Math.sqrt(
+      Math.pow(point1.x - point2.x, 2) +
+      Math.pow(point1.y - point2.y, 2)
+    );
+  }
+
+  updateConnectedWalls(wall1: WallEntity, wall2: WallEntity): { hit: boolean; pt?: Point2D, wall1: WallEntity, wall2: WallEntity, removeWallEntitys: WallEntity[], removePoints: Point2D[] } {
+    if (!wall1 || !wall2 || wall1.identifier === wall2.identifier) {
+      return { hit: false, wall1, wall2, removeWallEntitys: [], removePoints: [] };
+    }
+
+    const wallEq1 = new LineEq(wall1.startPoint, wall1.endPoint);
+    const wallEq2 = new LineEq(wall2.startPoint, wall2.endPoint);
+    const intersectPoint = this.intersect(wallEq1, wallEq2);
+
+    const isCollinear = this.checkIsCollinear(wall1, wall2, wallEq1, intersectPoint);
+
+    if (isCollinear) {
+      return this.mergeCollinearWalls(wall1, wall2);
+    }
+
+    if (!intersectPoint.hit || !intersectPoint.pt) {
+      return { hit: false, wall1, wall2, removeWallEntitys: [], removePoints: [] };
+    }
+
+    return this.mergeIntersectingWalls(wall1, wall2, intersectPoint.pt);
+  }
+
+  /**
+   * Kiểm tra xem 2 đoạn tường có thẳng hàng vói nhau không.
+   * Dùng cho việc ghép dồn các tường nối đuôi nhau thành một.
+   */
+  private checkIsCollinear(wall1: WallEntity, wall2: WallEntity, wallEq1: LineEq, intersectPoint: { hit: boolean; pt?: Point2D }): boolean {
+    if (!intersectPoint.hit || !intersectPoint.pt) {
+      // TH1: 2 đường thẳng song song hoặc trùng/thẳng hàng (denom <= 1e-9)
+      const distToLine = Math.abs(wallEq1.A * wall2.startPoint.x + wallEq1.B * wall2.startPoint.y + wallEq1.C);
+      return distToLine < 1e-2;
+    }
+
+    // TH2: Có điểm giao cắt. Kiểm tra xem điểm cắt và 2 mút ngoài cùng có tạo thành đường thẳng không.
+    const validPt = intersectPoint.pt;
+    const getFarPoint = (wall: WallEntity) => {
+      const distStart = this.calculatePointDistance(wall.startPoint, validPt);
+      const distEnd = this.calculatePointDistance(wall.endPoint, validPt);
+      return distStart > distEnd ? wall.startPoint : wall.endPoint;
+    };
+
+    const wall1OtherPoint = getFarPoint(wall1);
+    const wall2OtherPoint = getFarPoint(wall2);
+
+    const lineOfOthers = new LineEq(wall1OtherPoint, wall2OtherPoint);
+    const dist = Math.abs(lineOfOthers.A * validPt.x + lineOfOthers.B * validPt.y + lineOfOthers.C);
+    return dist < 1e-2;
+  }
+
+  /**
+   * Xử lý gom nhóm (merge) 2 tường thẳng hàng thành 1 bức tường duy nhất.
+   */
+  private mergeCollinearWalls(wall1: WallEntity, wall2: WallEntity) {
+    const points = [wall1.startPoint, wall1.endPoint, wall2.startPoint, wall2.endPoint];
+    let maxDist = 0;
+    let p1 = points[0];
+    let p2 = points[1];
+
+    // Tìm 2 điểm xa nhất trong 4 đầu mút để làm điểm chốt mới
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const d = this.calculatePointDistance(points[i], points[j]);
+        if (d > maxDist) {
+          maxDist = d;
+          p1 = points[i];
+          p2 = points[j];
+        }
+      }
+    }
+
+    const oldPoints = [
+      { ...wall1.startPoint }, { ...wall1.endPoint },
+      { ...wall2.startPoint }, { ...wall2.endPoint }
+    ];
+
+    const connectedWallsAtOldPoints = this.getAllEntities().filter(w =>
+      w.identifier !== wall1.identifier &&
+      w.identifier !== wall2.identifier &&
+      oldPoints.some(oldP => this.checkPointAlreadyConnected(oldP, w))
+    );
+
+    // Kéo giãn wall1
+    wall1.startPoint = { x: p1.x, y: p1.y };
+    wall1.endPoint = { x: p2.x, y: p2.y };
+    this.updateWallFromPoints(wall1);
+
+    const removeWallEntitys: WallEntity[] = [];
+    connectedWallsAtOldPoints.forEach(w => {
+      if (this.checkWallInsideWall(w, wall1) && !removeWallEntitys.find(rw => rw.identifier === w.identifier)) {
+        removeWallEntitys.push(w);
+      }
+    });
+
+    this.updateWallTransforms(wall1);
+    removeWallEntitys.push(wall2);
+
+    const newEndpoints = [{ x: p1.x, y: p1.y }, { x: p2.x, y: p2.y }];
+    const removePoints = oldPoints.filter(op =>
+      !newEndpoints.some(np => Math.abs(op.x - np.x) < 1e-2 && Math.abs(op.y - np.y) < 1e-2)
+    );
+
+    return { hit: true, pt: wall1.center, wall1, wall2, removeWallEntitys, removePoints };
+  }
+
+  /**
+   * Nối tạo gọc giao nhau bình thường giữa 2 đoạn tường
+   */
+  private mergeIntersectingWalls(wall1: WallEntity, wall2: WallEntity, pt: Point2D) {
+    const removePoints: Point2D[] = [];
+    const removeWallEntitys: WallEntity[] = [];
+
+    const connectWallToIntersection = (wall: WallEntity) => {
+      const isStartReady = this.checkPointReadyToConnect(wall.startPoint, wall.identifier);
+      const isEndReady = this.checkPointReadyToConnect(wall.endPoint, wall.identifier);
+
+      let pointToUpdate: 'start' | 'end' | null = null;
+      if (isStartReady && isEndReady) {
+        const distStart = this.calculatePointDistance(wall.startPoint, pt);
+        const distEnd = this.calculatePointDistance(wall.endPoint, pt);
+        pointToUpdate = distStart < distEnd ? 'start' : 'end';
+      } else if (isStartReady) {
+        pointToUpdate = 'start';
+      } else if (isEndReady) {
+        pointToUpdate = 'end';
+      } else {
+        return;
+      }
+
+      const oldPoint = pointToUpdate === 'start' ? { ...wall.startPoint } : { ...wall.endPoint };
+      removePoints.push(oldPoint);
+
+      const connectedWallsAtOldPoint = this.getAllEntities().filter(w =>
+        w.identifier !== wall1.identifier &&
+        w.identifier !== wall2.identifier &&
+        this.checkPointAlreadyConnected(oldPoint, w)
+      );
+
+      if (pointToUpdate === 'start') {
+        wall.startPoint = { x: pt.x, y: pt.y };
+      } else {
+        wall.endPoint = { x: pt.x, y: pt.y };
+      }
+
+      this.updateWallFromPoints(wall);
+
+      connectedWallsAtOldPoint.forEach(w => {
+        if (this.checkWallInsideWall(w, wall) && !removeWallEntitys.find(rw => rw.identifier === w.identifier)) {
+          removeWallEntitys.push(w);
+        }
+      });
+
+      this.updateWallTransforms(wall);
+    };
+
+    connectWallToIntersection(wall1);
+    connectWallToIntersection(wall2);
+
+    for (const wallEntity of removeWallEntitys) {
+      this.removeEntity(wallEntity.identifier);
+    }
+
+    console.log("[DEBUG] Intersection point: ", pt);
+    return { hit: true, pt, wall1, wall2, removeWallEntitys, removePoints };
+  }
+
+  /**
+   * Helper cập nhật matrix 3D và giao diện 2D
+   */
+  private updateWallTransforms(wall: WallEntity) {
+    const angleRad = ((wall.rotation || 0) * Math.PI) / 180;
+    const transform = new THREE.Matrix4();
+    transform.makeRotationY(angleRad);
+    transform.setPosition(wall.center.x, 0, -wall.center.y);
+    wall.transform = transform;
+
+    this.updateWallVisual(wall);
+    this.emitDataChangedEvent(wall.id, wall);
+  }
+
+  checkPointAlreadyConnected(point: Point2D, wall: WallEntity): boolean {
+    return this.isSamePoint(wall.startPoint, point) || this.isSamePoint(wall.endPoint, point);
+  }
+
+  checkPointAlreadyConnectedToInvisible(point: Point2D, ignoreWallId?: string): WallEntity | null {
+    const invisibleWalls = this.getAllEntities().filter((wall) => !wall.isVisible && wall.identifier !== ignoreWallId);
+    return invisibleWalls.find((wall) => this.checkPointAlreadyConnected(point, wall)) || null;
+  }
+
+  checkPointAlreadyConnectedToVisibleWall(point: Point2D, ignoreWallId?: string): WallEntity | null {
+    const walls = this.getAllEntities().filter((wall) => wall.isVisible && wall.identifier !== ignoreWallId);
+    return walls.find((wall) => this.checkPointAlreadyConnected(point, wall)) || null;
+  }
+
+  // Check point ready not connect to any wall or only connect to one invisible wall
+  checkPointReadyToConnect(point: Point2D, ignoreWallId?: string): boolean {
+    const wall = this.checkPointAlreadyConnectedToVisibleWall(point, ignoreWallId);
+    return !wall;
+  }
+
+  /**
+   * Helper: Kiểm tra xem 1 điểm có nằm trên một đoạn thẳng hay không (có xét sai số).
+   */
+  isPointOnSegment(point: Point2D, lineStart: Point2D, lineEnd: Point2D, tolerance = 1e-4): boolean {
+    const d1 = this.calculatePointDistance(point, lineStart);
+    const d2 = this.calculatePointDistance(point, lineEnd);
+    const lineLength = this.calculatePointDistance(lineStart, lineEnd);
+    return Math.abs((d1 + d2) - lineLength) <= tolerance;
+  }
+
+  /**
+   * Kiểm tra xem đoạn tường (wall1) có nằm hoàn toàn bên trong đoạn tường (wall2) hay không.
+   * Dùng để biết tường con có bị lọt hoàn toàn vào tường cha để gộp/xoá.
+   */
+  checkWallInsideWall(wall1: WallEntity, wall2: WallEntity): boolean {
+    if (!wall1 || !wall2) return false;
+
+    // Cả startPoint và endPoint đều phải nằm trên đường thẳng của Wall2 
+    const isStartInside = this.isPointOnSegment(wall1.startPoint, wall2.startPoint, wall2.endPoint);
+    const isEndInside = this.isPointOnSegment(wall1.endPoint, wall2.startPoint, wall2.endPoint);
+
+    return isStartInside && isEndInside;
+  }
+
+  private isSamePoint(point1: Point2D, point2: Point2D): boolean {
+    const dx = point1.x - point2.x;
+    const dy = point1.y - point2.y;
+    const tolerance = 0.1;
+    return Math.sqrt(dx * dx + dy * dy) < tolerance;
   }
 }

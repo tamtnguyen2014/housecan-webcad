@@ -165,7 +165,7 @@ export class SnapHelper {
     }
 
     // snap logic cho wall (snap theo center point)
-    if (category === 'wall') {
+    if (category === 'wall' || category === 'pillar') {
       // Wall snap trực tiếp theo center point
       const snappedX =
         Math.round(pos.x / effectiveGridSize) * effectiveGridSize;

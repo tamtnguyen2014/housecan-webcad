@@ -6,6 +6,7 @@ import { EditMode } from '../../FloorPlan/types';
 import { RoofEntity } from '@/src/Optiframe/Utils/3DGeometryUtils';
 import { RoomEntity } from '@/src/Optiframe/Entity';
 import { Point2D } from '../../Optiframe/Utils/MathUtils';
+import { WallHandler } from '../../Optiframe/Handler/WallHandler';
 
 export class EditWallCommand extends Command<RoomEntity> {
     private wallEntity: WallEntity;
@@ -14,7 +15,8 @@ export class EditWallCommand extends Command<RoomEntity> {
     private isVisible: boolean;
     private point: { x: number, y: number };
     private callback: () => void;
-    constructor(wallEntity: WallEntity, currentRoom: RoomEntity, handler: RoomHandler, mode?: EditMode) {
+    private handlerWall: WallHandler | null;
+    constructor(wallEntity: WallEntity, currentRoom: RoomEntity, handler: RoomHandler, mode?: EditMode, handlerWall?: WallHandler) {
         super(handler);
         this.wallEntity = wallEntity;
         this.mode = mode || EditMode.OFF;
@@ -22,10 +24,11 @@ export class EditWallCommand extends Command<RoomEntity> {
         this.isVisible = wallEntity.isVisible;
         this.point = { x: 0, y: 0 };
         this.callback = () => { };
+        this.handlerWall = handlerWall ?? null;
     }
     execute(): void {
         if (this.mode === EditMode.REMOVE) {
-            if (!this.isVisible) return;
+            if (!this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(false);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 false,
@@ -33,7 +36,7 @@ export class EditWallCommand extends Command<RoomEntity> {
                 this.currentRoom.identifier
             );
         } else if (this.mode === EditMode.ADD) {
-            if (this.isVisible) return;
+            if (this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(true);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 true,
@@ -46,11 +49,22 @@ export class EditWallCommand extends Command<RoomEntity> {
                 this.wallEntity.identifier,
                 this.currentRoom
             );
+            const wallEntities = this.currentRoom.wallEntities;
+            const wallEntityOfWallHandler = this.handlerWall?.getAllEntities();
+            // Sync list wall entitys from current room to wall handler
+            if (wallEntityOfWallHandler) {
+                wallEntities.forEach((wallEntity: WallEntity) => {
+                    if (!wallEntityOfWallHandler.includes(wallEntity)) {
+                        wallEntityOfWallHandler.push(wallEntity);
+                    }
+                });
+            }
+
         }
     }
     undo(): void {
         if (this.mode === EditMode.REMOVE) {
-            if (!this.isVisible) return;
+            if (!this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(true);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 true,
@@ -59,7 +73,7 @@ export class EditWallCommand extends Command<RoomEntity> {
             );
             this.callback();
         } else if (this.mode === EditMode.ADD) {
-            if (this.isVisible) return;
+            if (this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(false);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 false,
@@ -74,16 +88,28 @@ export class EditWallCommand extends Command<RoomEntity> {
             //     this.wallEntity.identifier,
             //     this.currentRoom.identifier
             //   );
+
+
             (this.handler as RoomHandler).removePointFromPolygon(
                 this.point,
                 this.wallEntity.identifier,
                 this.currentRoom
             );
+            const wallEntities = this.currentRoom.wallEntities;
+            const wallEntityOfWallHandler = this.handlerWall?.getAllEntities();
+            // Sync list wall entitys from current room to wall handler
+            if (wallEntityOfWallHandler) {
+                wallEntities.forEach((wallEntity: WallEntity) => {
+                    if (!wallEntityOfWallHandler.includes(wallEntity)) {
+                        wallEntityOfWallHandler.push(wallEntity);
+                    }
+                });
+            }
         }
     }
     redo(): void {
         if (this.mode === EditMode.REMOVE) {
-            if (!this.isVisible) return;
+            if (!this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(false);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 false,
@@ -92,7 +118,7 @@ export class EditWallCommand extends Command<RoomEntity> {
             );
             this.callback();
         } else if (this.mode === EditMode.ADD) {
-            if (this.isVisible) return;
+            if (this.isVisible || !this.currentRoom) return;
             this.wallEntity.setVisible(true);
             (this.handler as RoomHandler).setVisibleRoomNodes(
                 true,
@@ -107,11 +133,23 @@ export class EditWallCommand extends Command<RoomEntity> {
             //     this.wallEntity.identifier,
             //     this.currentRoom.identifier
             //   );
+
+
             (this.handler as RoomHandler).createNewPointForPolygon(
                 this.point,
                 this.wallEntity.identifier,
                 this.currentRoom
             );
+            const wallEntities = this.currentRoom.wallEntities;
+            const wallEntityOfWallHandler = this.handlerWall?.getAllEntities();
+            // Sync list wall entitys from current room to wall handler
+            if (wallEntityOfWallHandler) {
+                wallEntities.forEach((wallEntity: WallEntity) => {
+                    if (!wallEntityOfWallHandler.includes(wallEntity)) {
+                        wallEntityOfWallHandler.push(wallEntity);
+                    }
+                });
+            }
         }
     }
 

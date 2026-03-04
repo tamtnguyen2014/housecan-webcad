@@ -229,7 +229,7 @@ export class ViewerConfig {
    */
   public static get ZOOM(): ZoomConfig {
     return {
-      MIN_SCALE: 0.3, // Tỷ lệ zoom tối thiểu (30%)
+      MIN_SCALE: 0.1, // Tỷ lệ zoom tối thiểu (10%)
       MAX_SCALE: 3, // Tỷ lệ zoom tối đa (300%)
       STEP_PERCENTAGE: 5, // Step zoom 5% mỗi lần click
       FACTOR: 1.05, // Hệ số zoom mỗi lần cuộn chuột

@@ -20,6 +20,7 @@ import { Invoker } from '../../Manager/Command/Invoker';
 import { BaseEntity } from '../Entity';
 import { WallHandler } from './WallHandler';
 import { MergeRoomsCommand } from '../../Manager/Command/MergeRoomsCommand';
+import { SplitRoomsCommand } from '../../Manager/Command/SplitRoomsCommand';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -71,13 +72,11 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   // Snap indicator
   private snapIndicator: Konva.Circle | null = null;
-  private preSnapIndicatorTopLeft: Konva.Circle | null = null; // Red indicator for top-left
-  private preSnapIndicatorBottomRight: Konva.Circle | null = null; // Yellow indicator for bottom-right
 
-  // Drag direction tracking
+  // Drag direction tracking for 8 directions
   private roomDragStartPosition: Map<string, { x: number; y: number }> = new Map();
-  private roomDragDirection: Map<string, 'left' | 'right' | null> = new Map();
-  private roomPreviousDeltaX: Map<string, number> = new Map(); // Track previous deltaX
+  private roomDragDirectionX: Map<string, 'left' | 'right' | null> = new Map();
+  private roomDragDirectionY: Map<string, 'up' | 'down' | null> = new Map();
 
   private constructor() {
     super();
@@ -93,7 +92,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ============================================================================
   // Rendering Context Setup
   // ============================================================================
-
+  public getEntities(){
+    return this.entities;
+  }
   setRenderingContext(
     eventBus: EventBus,
     scale: number,
@@ -613,7 +614,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // [SNAP] Set dragBoundFunc để snap room đến điểm grid gần nhất
     containerGroup.draggable(true);
 
-    let transformerOffsetWorld: { x: number; y: number } | null = null;
+    // Store offsets for all 4 corners from transformer
+    let transformerOffsets: {
+      tl: { x: number; y: number },
+      tr: { x: number; y: number },
+      bl: { x: number; y: number },
+      br: { x: number; y: number }
+    } | null = null;
+    let prevPos: { x: number; y: number } | null = null;
 
     containerGroup.dragBoundFunc((pos) => {
       if (!this.snapHandler.canSnap()) return pos;
@@ -625,106 +633,71 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       const stageScale = stage.scaleX();
       const stagePos = stage.position();
 
-      // 1. Calculate world offset once per drag session (Transformer is absolute, Group is layer-relative)
-      if (transformerOffsetWorld === null) {
+      // 1. Calculate world offset once per drag session
+      if (transformerOffsets === null) {
         const transformer = mainLayer.findOne('Transformer') as Konva.Transformer | undefined;
-        transformerOffsetWorld = transformer
-          ? {
-            x: (transformer.x() - stagePos.x) / stageScale - containerGroup.x(),
-            y: (transformer.y() - stagePos.y) / stageScale - containerGroup.y()
-          }
-          : { x: 0, y: 0 };
-      }
+        if (transformer) {
+          const tX = transformer.x();
+          const tY = transformer.y();
+          const tWidth = transformer.width() * transformer.scaleX();
+          const tHeight = transformer.height() * transformer.scaleY();
 
-      // 2. Map current group stage pos to transformer world pos
-      // Get group local dimensions (without transform applied)
-      const groupRect = containerGroup.getClientRect();
-      
-      // Top-left corner (group position in world coords)
-      const worldT_topleft = {
-        x: (pos.x - stagePos.x) / stageScale + transformerOffsetWorld.x,
-        y: (pos.y - stagePos.y) / stageScale + transformerOffsetWorld.y
-      };
-      
-      // Bottom-right corner (add group dimensions in world scale)
-      const worldT_bottomRight = {
-        x: worldT_topleft.x + (groupRect.width / stageScale),
-        y: worldT_topleft.y + (groupRect.height / stageScale)
-      };
-      
-      console.log('[SNAP] World Top-Left:', worldT_topleft);
-      console.log('[SNAP] World Bottom-Right:', worldT_bottomRight);
-      console.log('[SNAP] Group Rect (w×h):', groupRect.width, '×', groupRect.height);
-      
-      // [VISUAL DEBUG] Show pre-snap points (red = top-left, yellow = bottom-right)
-      // this.showPreSnapIndicatorTopLeft(worldT_topleft);
-      // this.showPreSnapIndicatorBottomRight(worldT_bottomRight);
-      
-      // **** DRAG DIRECTION LOGIC ****
-      // Check drag direction based on current position vs start position
-      const startPos = this.roomDragStartPosition.get(room.identifier);
-      if (startPos) {
-        const currentDeltaX = worldT_topleft.x - startPos.x;
-        const previousDeltaX = this.roomPreviousDeltaX.get(room.identifier) || 0;        
-        // Compare current deltaX with previous deltaX
-        const deltaDiff = currentDeltaX - previousDeltaX ;
-        console.log(`[SNAP] currentDeltaX: ${currentDeltaX}, previousDeltaX: ${previousDeltaX}, deltaDiff: ${deltaDiff}`);
-        // Only update direction if movement
-        if (Math.abs(deltaDiff) != 0) {
-          // deltaDiff > 0: X increasing = dragging RIGHT
-          // deltaDiff < 0: X decreasing = dragging LEFT
-          const newDirection = deltaDiff > 0 ? 'right' : 'left';
-          const currentDirection = this.roomDragDirection.get(room.identifier);
-          
-          // Reset cycle if direction changes
-          if (currentDirection && currentDirection !== newDirection) {
-            console.log(`[SNAP] Direction changed from ${currentDirection} to ${newDirection} - Reset cycle`);
-            this.roomDragStartPosition.set(room.identifier, { x: worldT_topleft.x, y: worldT_topleft.y });
-            this.roomPreviousDeltaX.set(room.identifier, 0);
-          }
-          
-          this.roomDragDirection.set(room.identifier, newDirection);
-          console.log(`[SNAP] Room dragging ${newDirection}`);
+          const gX = containerGroup.x();
+          const gY = containerGroup.y();
+
+          const offsetThickness = WALL_THICKNESS * 0.88 / 2;
+          transformerOffsets = {
+            tl: { x: (tX - stagePos.x) / stageScale - gX + offsetThickness, y: (tY - stagePos.y) / stageScale - gY + offsetThickness },
+            tr: { x: (tX + tWidth - stagePos.x) / stageScale - gX - offsetThickness, y: (tY - stagePos.y) / stageScale - gY + offsetThickness },
+            bl: { x: (tX - stagePos.x) / stageScale - gX + offsetThickness, y: (tY + tHeight - stagePos.y) / stageScale - gY - offsetThickness },
+            br: { x: (tX + tWidth - stagePos.x) / stageScale - gX - offsetThickness, y: (tY + tHeight - stagePos.y) / stageScale - gY - offsetThickness }
+          };
+        } else {
+          transformerOffsets = {
+            tl: { x: 0, y: 0 }, tr: { x: 0, y: 0 }, bl: { x: 0, y: 0 }, br: { x: 0, y: 0 }
+          };
         }
-        
-        // Update previous deltaX for next comparison
-        this.roomPreviousDeltaX.set(room.identifier, currentDeltaX);
       }
-      // **** END DRAG DIRECTION LOGIC ****
 
-      // 3. Get drag direction and snap appropriate corner
-      const direction = this.roomDragDirection.get(room.identifier);
-      let finalTopLeftWorld: Point2D;      
-      if (direction === 'right') {
-        // Dragging right → snap bottom-right corner
-        const snappedBottomRight = this.snapHandler.applySnap(worldT_bottomRight);
-        // show visual indicator
-        // this.showPreSnapIndicatorBottomRight(snappedBottomRight);
-        console.log('[SNAP] Direction: right, Snapped Bottom-Right:', snappedBottomRight);        
-        // Calculate where top-left should be so that bottom-right is at snapped position
-        finalTopLeftWorld = {
-          x: snappedBottomRight.x - (groupRect.width / stageScale),
-          y: snappedBottomRight.y - (groupRect.height / stageScale)
-        };        
-        console.log('[SNAP] Calculated Top-Left for Bottom-Right snap:', finalTopLeftWorld);
-        // this.showPreSnapIndicatorTopLeft(finalTopLeftWorld);
+      // 2. Determine Drag Direction
+      if (prevPos) {
+        const deltaX = pos.x - prevPos.x;
+        const deltaY = pos.y - prevPos.y;
 
+        if (Math.abs(deltaX) > 0.01) {
+          this.roomDragDirectionX.set(room.identifier, deltaX > 0 ? 'right' : 'left');
+        }
+        if (Math.abs(deltaY) > 0.01) {
+          this.roomDragDirectionY.set(room.identifier, deltaY > 0 ? 'down' : 'up');
+        }
       } else {
-        // Dragging left or no direction yet → snap top-left corner (default)
-        finalTopLeftWorld = this.snapHandler.applySnap(worldT_topleft);
-        // show visual indicator
-        // this.showPreSnapIndicatorTopLeft(finalTopLeftWorld);
-        console.log('[SNAP] Direction: left/null, Snapped Top-Left:', finalTopLeftWorld);
-        console.log('[SNAP] Calculated bottom-right for Top-Left snap:',worldT_bottomRight); 
-        // this.showPreSnapIndicatorBottomRight({
-        //   x: finalTopLeftWorld.x + (groupRect.width / stageScale),
-        //   y: finalTopLeftWorld.y + (groupRect.height / stageScale)
-        // });
+        // Default on first move
+        this.roomDragDirectionX.set(room.identifier, 'left');
+        this.roomDragDirectionY.set(room.identifier, 'up');
       }
+      prevPos = { x: pos.x, y: pos.y };
 
+      const dirX = this.roomDragDirectionX.get(room.identifier) || 'left';
+      const dirY = this.roomDragDirectionY.get(room.identifier) || 'up';
+
+      // 3. Map current group stage pos to transformer corner world pos
+      let activeOffset = transformerOffsets.tl;
+      if (dirX === 'right' && dirY === 'down') activeOffset = transformerOffsets.br;
+      else if (dirX === 'right' && dirY === 'up') activeOffset = transformerOffsets.tr;
+      else if (dirX === 'left' && dirY === 'down') activeOffset = transformerOffsets.bl;
+
+      const targetPointWorld = {
+        x: (pos.x - stagePos.x) / stageScale + activeOffset.x,
+        y: (pos.y - stagePos.y) / stageScale + activeOffset.y
+      };
+
+      // 4. Snap the target point
+      const snappedPoint = this.snapHandler.applySnap(targetPointWorld);
+
+      // 5. Back-calculate the group's stage position from the snapped point
       return {
-        x: (finalTopLeftWorld.x - transformerOffsetWorld.x - WALL_THICKNESS * 0.88 / 2) * stageScale + stagePos.x,
-        y: (finalTopLeftWorld.y - transformerOffsetWorld.y - WALL_THICKNESS * 0.88 / 2) * stageScale + stagePos.y
+        x: (snappedPoint.x - activeOffset.x) * stageScale + stagePos.x,
+        y: (snappedPoint.y - activeOffset.y) * stageScale + stagePos.y
       };
     });
 
@@ -740,7 +713,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     containerGroup.off('dragstart');
     containerGroup.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
-      transformerOffsetWorld = null;
+      transformerOffsets = null;
+      prevPos = null; // Reset prevPos at the start of drag
       this.handleRoomDragStart(e, room);
     });
 
@@ -751,7 +725,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     containerGroup.off('dragend');
     containerGroup.on('dragend', (e: Konva.KonvaEventObject<DragEvent>) => {
-      this.hidePreSnapIndicator(); // Clean up red indicator
       this.handleRoomDragEnd(e, room);
     });
 
@@ -1411,83 +1384,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   /**
-   * Show pre-snap indicator for top-left corner (red circle)
-   * @param position - World coordinates position before snap
-   */
-  private showPreSnapIndicatorTopLeft(position: Point2D): void {
-    if (!this.konvaLayer) {
-      return;
-    }
-
-    // Create or update pre-snap indicator for top-left
-    if (!this.preSnapIndicatorTopLeft) {
-      this.preSnapIndicatorTopLeft = new Konva.Circle({
-        x: position.x,
-        y: position.y,
-        radius: 6,
-        fill: 'red',
-        stroke: 'red',
-        strokeWidth: 2,
-        listening: false,
-        name: 'pre-snap-indicator-topleft',
-        opacity: 0.8,
-      });
-      this.konvaLayer.add(this.preSnapIndicatorTopLeft);
-    } else {
-      // Update position
-      this.preSnapIndicatorTopLeft.position({ x: position.x, y: position.y });
-    }
-    
-    this.konvaLayer.batchDraw();
-  }
-
-  /**
-   * Show pre-snap indicator for bottom-right corner (yellow circle)
-   * @param position - World coordinates position before snap
-   */
-  private showPreSnapIndicatorBottomRight(position: Point2D): void {
-    if (!this.konvaLayer) {
-      return;
-    }
-
-    // Create or update pre-snap indicator for bottom-right
-    if (!this.preSnapIndicatorBottomRight) {
-      this.preSnapIndicatorBottomRight = new Konva.Circle({
-        x: position.x,
-        y: position.y,
-        radius: 6,
-        fill: 'yellow',
-        stroke: 'orange',
-        strokeWidth: 2,
-        listening: false,
-        name: 'pre-snap-indicator-bottomright',
-        opacity: 0.8,
-      });
-      this.konvaLayer.add(this.preSnapIndicatorBottomRight);
-    } else {
-      // Update position
-      this.preSnapIndicatorBottomRight.position({ x: position.x, y: position.y });
-    }
-    
-    this.konvaLayer.batchDraw();
-  }
-
-  /**
-   * Hide all pre-snap indicators
-   */
-  private hidePreSnapIndicator(): void {
-    if (this.preSnapIndicatorTopLeft) {
-      this.preSnapIndicatorTopLeft.destroy();
-      this.preSnapIndicatorTopLeft = null;
-    }
-    if (this.preSnapIndicatorBottomRight) {
-      this.preSnapIndicatorBottomRight.destroy();
-      this.preSnapIndicatorBottomRight = null;
-    }
-    this.konvaLayer?.batchDraw();
-  }
-
-  /**
    * Handle room mousedown event
    * Select room immediately when pressed (if not already selected)
    * This fixes the issue where transformer doesn't appear during drag
@@ -1568,9 +1464,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       this._handleRoomClusterClick(room);
       return;
     }
-
+    let isCtrlPressed = false;
     // Xử lý Ctrl + click để select room (giống như drag selection)
-    const isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+    if (e.evt) {
+      isCtrlPressed = e.evt.ctrlKey || e.evt.metaKey;
+    }
+
     // console.log("walls of the room")
     // room.wallEntities.forEach(wall => {
     //   const { startPoint, endPoint, center, transform } = wall;
@@ -1687,8 +1586,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const group = e.target as Konva.Group;
     const initialPos = group.position();
     this.roomDragStartPosition.set(room.identifier, { x: initialPos.x, y: initialPos.y });
-    this.roomDragDirection.set(room.identifier, null); // Reset direction
-    this.roomPreviousDeltaX.set(room.identifier, 0); // Reset previous deltaX
+    this.roomDragDirectionX.set(room.identifier, null); // Reset direction X
+    this.roomDragDirectionY.set(room.identifier, null); // Reset direction Y
 
     // [COMMAND PATTERN] Capture Start State
     const childrenAttrs = group.getChildren().map(child => child.toObject().attrs);
@@ -1730,13 +1629,27 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       }
       return;
     }
+
     // [SNAP INDICATOR] Show visual feedback khi drag room
     if (this.snapHandler.isActive() && room) {
       // Lấy position hiện tại của group (đã được snap bởi dragBoundFunc)
       const currentPos = group.position();
-      // console.log('[SNAP] [SNAP] Showing indicator at:', currentPos);
-      // Hiển thị indicator tại vị trí group (top-left corner)
-      this.showSnapIndicator(currentPos, 'grid');
+
+      const dirX = this.roomDragDirectionX.get(room.identifier) || 'left';
+      const dirY = this.roomDragDirectionY.get(room.identifier) || 'up';
+
+      const stage = group.getStage();
+      const stageScale = stage ? stage.scaleX() : 1;
+      const groupRect = group.getClientRect();
+      const localWidth = groupRect.width / stageScale;
+      const localHeight = groupRect.height / stageScale;
+
+      let indicatorPos = { x: currentPos.x, y: currentPos.y };
+      if (dirX === 'right') indicatorPos.x += localWidth;
+      if (dirY === 'down') indicatorPos.y += localHeight;
+
+      // Hiển thị indicator tại vị trí corner được snap
+      this.showSnapIndicator(indicatorPos, 'grid');
     } else {
       this.hideSnapIndicator();
     }
@@ -1759,10 +1672,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       return;
     }
 
-    // [DRAG DIRECTION] Get final drag direction
-    const dragDirection = this.roomDragDirection.get(room.identifier) || null;
-    console.log(`[RoomHandler.handleRoomDragEnd] Room ${room.identifier} drag direction: ${dragDirection || 'no movement'}`);
-
     // [SNAP INDICATOR] Hide snap indicator khi drag end
     this.hideSnapIndicator();
 
@@ -1771,10 +1680,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Only update if there was actual movement
     if (Math.abs(deltaX) < 0.01 && Math.abs(deltaY) < 0.01) {
-      // Cleanup drag state
-      this.roomDragStartPosition.delete(room.identifier);
-      this.roomDragDirection.delete(room.identifier);
-      this.roomPreviousDeltaX.delete(room.identifier);
       return;
     }
 
@@ -1870,16 +1775,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     this.eventBus?.emit('room-dragged', {
       roomData: roomData,
-      dragDirection: dragDirection, // 'left', 'right', or null
-      deltaX: deltaX,
-      deltaY: deltaY,
       // wallsData: wallsData,
     });
-
-    // [DRAG DIRECTION] Cleanup drag state after emit event
-    this.roomDragStartPosition.delete(room.identifier);
-    this.roomDragDirection.delete(room.identifier);
-    this.roomPreviousDeltaX.delete(room.identifier);
 
     // Cập nhật danh sách phòng liền kề sau khi drag
     this.updateAdjacentRoomsList();
@@ -2827,6 +2724,168 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   }
 
   // ============================================================================
+  // Room Split (ngược với Merge)
+  // ============================================================================
+
+  /**
+   * Chuẩn bị dữ liệu để split phòng (tính toán, không thay đổi UI)
+   * Yêu cầu đúng 2 phòng selected và phải có phần chồng nhau (overlap)
+   */
+  public prepareSplitRoomData(): { sourceRooms: RoomEntity[], resultRooms: RoomEntity[] } | null {
+    // Validate
+    const roomArray = Array.from(this.selectedRooms.values());
+    if (roomArray.length < 2) {
+      console.warn('[RoomSplit] Cannot prepare split: need at least 2 rooms, got', roomArray.length);
+      this.eventBus?.emit('room-split-failed', {
+        reason: 'invalid_room_count',
+        message: 'Cần ít nhất 2 phòng để split',
+        timestamp: Date.now(),
+      });
+      return null;
+    }
+
+    // The last room is assumed to be the new drawing that cuts into the others
+    const newRoom = roomArray[roomArray.length - 1];
+    const oldRooms = roomArray.slice(0, roomArray.length - 1);
+    const poly2 = newRoom.getPolygonPoints() ?? newRoom.polygon;
+
+    if (!poly2 || poly2.length < 3) {
+      console.warn('[RoomSplit] Cannot prepare split: new room polygon invalid');
+      return null;
+    }
+
+    const resultRooms: RoomEntity[] = [];
+    const validPolygons: { polygon: Point2D[], sourceRoom: RoomEntity, splitFromRoomId: string, label: string }[] = [];
+    let hasAnyOverlap = false;
+
+    // The new room itself always survives entirely intact
+    validPolygons.push({ polygon: poly2, sourceRoom: newRoom, splitFromRoomId: newRoom.identifier, label: 'new_room' });
+
+    // Cut every old room with the new room
+    for (const oldRoom of oldRooms) {
+      const poly1 = oldRoom.getPolygonPoints() ?? oldRoom.polygon;
+      if (!poly1 || poly1.length < 3) continue;
+
+      const splitResult = MathUtils.splitPolygons(poly1, poly2, this.ADJACENCY_THRESHOLD);
+      if (splitResult.intersection && splitResult.intersection.length >= 3) {
+        hasAnyOverlap = true;
+      }
+
+      if (splitResult.difference1.length >= 3) {
+        // The old room gets its remaining difference area
+        validPolygons.push({ polygon: splitResult.difference1, sourceRoom: oldRoom, splitFromRoomId: oldRoom.identifier, label: 'difference1' });
+      }
+    }
+
+    if (!hasAnyOverlap) {
+      console.warn('[RoomSplit] Cannot split: no intersection found between rooms');
+      this.eventBus?.emit('room-split-failed', {
+        reason: 'no_overlap',
+        message: 'Không có phần chồng nhau để split',
+        timestamp: Date.now(),
+      });
+      return null;
+    }
+
+    for (const { polygon, sourceRoom, splitFromRoomId, label } of validPolygons) {
+      const resultRoom = new RoomEntity(sourceRoom);
+      resultRoom.isScanData = false;
+      resultRoom.setPolygon([...polygon], false, resultRoom.transform, resultRoom.transform);
+
+      // Copy attributes from source room
+      if (!resultRoom.attributes) resultRoom.attributes = {};
+      if (sourceRoom.attributes) {
+        resultRoom.attributes.id = sourceRoom.attributes.id || sourceRoom.id;
+        resultRoom.attributes.key = sourceRoom.attributes.key;
+        resultRoom.attributes.name_en = sourceRoom.attributes.name_en || sourceRoom.name;
+        resultRoom.attributes.name_ja = sourceRoom.attributes.name_ja || sourceRoom.name;
+        resultRoom.attributes.background_color = sourceRoom.attributes.background_color || sourceRoom.backgroundColor;
+        resultRoom.attributes.wall_color = sourceRoom.attributes.wall_color || sourceRoom.wallColor;
+        resultRoom.attributes.file_url = sourceRoom.attributes.file_url || sourceRoom.imagePath;
+        if (sourceRoom.attributes.category) resultRoom.attributes.category = sourceRoom.attributes.category;
+      }
+
+      resultRoom.id = sourceRoom.id;
+      resultRoom.name = sourceRoom.attributes?.name_ja || sourceRoom.attributes?.name_en || sourceRoom.name;
+
+      let bgColor = sourceRoom.attributes?.background_color || sourceRoom.backgroundColor;
+      if (bgColor === '#b3e5fc') {
+        bgColor = sourceRoom.attributes?.background_color || '#E8E8E8';
+      }
+      resultRoom.backgroundColor = bgColor || '#E8E8E8';
+      resultRoom.attributes.background_color = resultRoom.backgroundColor;
+
+      const wallColor = sourceRoom.attributes?.wall_color || sourceRoom.wallColor;
+      resultRoom.wallColor = wallColor || '#B4B4B4';
+      resultRoom.attributes.wall_color = resultRoom.wallColor;
+      resultRoom.imagePath = sourceRoom.attributes?.file_url || sourceRoom.imagePath;
+
+      resultRoom.attributes.isSplitRoom = true;
+      resultRoom.attributes.splitPart = label;
+      resultRoom.attributes.splitFromRooms = [splitFromRoomId, newRoom.identifier];
+
+      resultRooms.push(resultRoom);
+    }
+
+    if (resultRooms.length === 0) {
+      console.warn('[RoomSplit] No valid result rooms generated');
+      return null;
+    }
+
+    console.log('[RoomSplit] Prepared split data:', {
+      sourceRoomCount: roomArray.length,
+      resultRoomCount: resultRooms.length,
+      hasOverlap: hasAnyOverlap
+    });
+
+    return { sourceRooms: roomArray, resultRooms };
+  }
+
+  /**
+   * Thực hiện split phòng sử dụng Command Pattern
+   */
+  public createSplitRooms(): RoomEntity[] | null {
+    const splitData = this.prepareSplitRoomData();
+    if (!splitData) return null;
+
+    const { sourceRooms, resultRooms } = splitData;
+
+    // Khởi tạo và thực thi command
+    const invoker = Invoker.getInstance();
+    const command = new SplitRoomsCommand(this, sourceRooms, resultRooms);
+    invoker.setCommand(command);
+    invoker.executeCommand();
+
+    // Emit events
+    const resultRoomItems = resultRooms
+      .map(room => convertEntityToJson(room))
+      .filter((item): item is NewFormatItem => item !== undefined);
+    const oldRoomItems = sourceRooms
+      .map(room => convertEntityToJson(room))
+      .filter((item): item is NewFormatItem => item !== undefined);
+
+    if (resultRoomItems.length > 0 && oldRoomItems.length > 0) {
+      this.eventBus?.emit('room-split', {
+        resultRoomData: resultRoomItems,
+        oldRoomData: oldRoomItems,
+        resultCount: resultRooms.length,
+        timestamp: Date.now(),
+      });
+    }
+
+    // Cleanup selection state
+    this.selectedRooms.clear();
+    this.selectedRoomGroups.clear();
+    this.firstSelectedRoomId = null;
+    this.selectedRoomCluster.clear();
+    this.cachedPolygonCorners = null;
+
+    this._destroyPreviewShape();
+
+    return resultRooms;
+  }
+
+  // ============================================================================
   // Room Merge/Duplicate Output (Case1 & Case2)
   // ============================================================================
 
@@ -3383,7 +3442,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return walls;
   }
 
-  public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity) {
+  public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity, updateWalls: boolean = true) {
     const wall = room.wallEntities.find(w => w.identifier === wallIdentifier);
 
     if (!wall) return;
@@ -3399,6 +3458,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       rotation,
       groupPos
     );
+
     let pointIndex = -1;
     let minDistance = Infinity;
     const bbox = this.getPolygonBbox(newWorldPoints);
@@ -3433,7 +3493,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // room.isScanData = false;
 
-    room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
+    room.setPolygon(newLocalPolygon, true, oldTransform, newTransform, updateWalls);
     // const konvaGroup = room.group;
     // this.resetKonvaTransforms(konvaGroup, room);
     // konvaGroup.destroyChildren();
@@ -3447,7 +3507,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     this.render(room);
   }
 
-  public removePointFromPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity) {
+  public removePointFromPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity, updateWalls: boolean = true) {
     const wall = room.wallEntities.find(w => w.identifier === wallIdentifier);
 
     if (!wall) return;
@@ -3482,7 +3542,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     let newLocalPolygon: Point2D[] = newWorldPoints.map((p) => {
       return MathUtils.applyInverseTransform(p, newTransform);
     });
-    room.setPolygon(newLocalPolygon, true, oldTransform, newTransform);
+    room.setPolygon(newLocalPolygon, true, oldTransform, newTransform, updateWalls);
     this.render(room);
   }
 
@@ -3598,7 +3658,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   /**
    * Cập nhật danh sách phòng liền kề cho tất cả các phòng
    */
-  public updateAdjacentRoomsList(): void {
+  public updateAdjacentRoomsList() {
+    const clustersInfo: Array<{
+      roomCount: number;
+      roomIds: string[];
+      area: string;
+      perimeter: string;
+      polygonPoints: number;
+    }> = [];
     this.adjacentRoomsMap.clear();
 
     this.entities.items.forEach(room => {
@@ -3615,13 +3682,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const mergedRoomsInfo = this.getAllMergedRoomsInfo();
     if (mergedRoomsInfo.length > 0) {
       console.log('THÔNG TIN MERGE CÁC CỤM PHÒNG LIỀN KỀ:');
-      const clustersInfo: Array<{
-        roomCount: number;
-        roomIds: string[];
-        area: string;
-        perimeter: string;
-        polygonPoints: number;
-      }> = [];
+      
 
       mergedRoomsInfo.forEach((mergedInfo, index) => {
         const clusterInfo = {
@@ -3636,6 +3697,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       // Emit event với thông tin các cụm phòng đã merge
+      
       if (this.eventBus) {
         this.eventBus.emit('floorplan-info', {
           type: 'merged-adjacent-rooms',
@@ -3643,7 +3705,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           totalClusters: clustersInfo.length
         });
       }
+      
     }
+    return clustersInfo;
   }
 
   /**
@@ -3879,33 +3943,5 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     if (roomEntity instanceof RoomEntity) {
       roomEntity.setVisibleWallNodes(visible, wallId);
     }
-  }
-
-  /**
-   * Get drag direction for a room
-   * @param roomId - Room identifier
-   * @returns 'left', 'right', or null if no drag or no movement detected
-   */
-  public getRoomDragDirection(roomId: string): 'left' | 'right' | null {
-    return this.roomDragDirection.get(roomId) || null;
-  }
-
-  /**
-   * Clear drag direction state for a room
-   * @param roomId - Room identifier
-   */
-  public clearRoomDragDirection(roomId: string): void {
-    this.roomDragStartPosition.delete(roomId);
-    this.roomDragDirection.delete(roomId);
-    this.roomPreviousDeltaX.delete(roomId);
-  }
-
-  /**
-   * Clear all drag direction state
-   */
-  public clearAllDragDirections(): void {
-    this.roomDragStartPosition.clear();
-    this.roomDragDirection.clear();
-    this.roomPreviousDeltaX.clear();
   }
 }

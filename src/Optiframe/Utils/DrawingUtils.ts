@@ -11,6 +11,7 @@ import { ViewerConfig } from '../../FloorPlan/constants/ViewerConfig';
 import { Point2D } from './MathUtils';
 import * as THREE from 'three';
 import { IMetaData } from '../Properties/IMetaData';
+import { v4 as uuidv4 } from 'uuid';
 
 import {
   parseSVGText,
@@ -194,7 +195,7 @@ export function convertToWallData(
 /**
  * Shape drawing utilities based on ShapeRenderer implementation
  */
-import { RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData, TextData, FreeDrawData } from '../Types';
+import { RectangleData, CircleData, OvalData, TriangleData, LineData, ArrowData, TextData, FreeDrawData, ShapeType } from '../Types';
 import { IDraft } from '../Properties';
 
 /**
@@ -215,10 +216,12 @@ export function createRectangle(data: RectangleData, scale: number = 1): Konva.R
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present (these are additional transforms)
-  if (data.scaleX !== undefined) rect.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) rect.scaleY(data.scaleY);
-  if (data.rotation !== undefined) rect.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // ShapeEntity applies scale/rotation to the Group. 
+  // Applying it here again to the Shape causes double transforms.
+  // REMOVED: rect.scaleX(data.scaleX);
+  // REMOVED: rect.scaleY(data.scaleY);
+  // REMOVED: rect.rotation(data.rotation);
 
   return rect;
 }
@@ -239,10 +242,8 @@ export function createCircle(data: CircleData, scale: number = 1): Konva.Circle 
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) circle.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) circle.scaleY(data.scaleY);
-  if (data.rotation !== undefined) circle.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: circle.scaleX/Y/rotation (handled by Group)
 
   return circle;
 }
@@ -264,10 +265,8 @@ export function createOval(data: OvalData, scale: number = 1): Konva.Ellipse {
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) ellipse.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) ellipse.scaleY(data.scaleY);
-  if (data.rotation !== undefined) ellipse.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: ellipse.scaleX/Y/rotation (handled by Group)
 
   return ellipse;
 }
@@ -290,10 +289,8 @@ export function createTriangle(data: TriangleData, scale: number = 1): Konva.Lin
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
-  if (data.rotation !== undefined) line.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: line.scaleX/Y/rotation (handled by Group)
 
   return line;
 }
@@ -315,10 +312,8 @@ export function createLine(data: LineData, scale: number = 1): Konva.Line {
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
-  if (data.rotation !== undefined) line.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: line.scaleX/Y/rotation (handled by Group)
 
   return line;
 }
@@ -336,17 +331,15 @@ export function createArrow(data: ArrowData, scale: number = 1): Konva.Arrow {
     stroke: data.stroke || '#1976d2',
     strokeWidth: data.strokeWidth || 2, // No division by scale
     fill: data.stroke || '#1976d2',
-    pointerLength: data.pointerLength || 20, // No division by scale
-    pointerWidth: data.pointerWidth || 20, // No division by scale
+    pointerLength: data.pointerLength || 0.2, // No division by scale
+    pointerWidth: data.pointerWidth || 0.2, // No division by scale
     lineCap: 'round',
     lineJoin: 'round',
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) arrow.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) arrow.scaleY(data.scaleY);
-  if (data.rotation !== undefined) arrow.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: arrow.scaleX/Y/rotation (handled by Group)
 
   return arrow;
 }
@@ -366,13 +359,12 @@ export function createText(data: TextData, scale: number = 1): Konva.Text {
     fontStyle: data.fontStyle,
     align: data.align,
     width: data.width, // World coordinates (không chia scale)
-    // Apply shape-specific scale (these are additional transforms for text rendering)
-    scaleX: data.scaleX !== undefined ? data.scaleX : 1,
-    scaleY: data.scaleY !== undefined ? data.scaleY : 1,
+    // FIX: Double scaling bug - Handled by Group
+    scaleX: 1,
+    scaleY: 1,
   });
 
-  // Apply rotation if present
-  if (data.rotation !== undefined) text.rotation(data.rotation);
+  // REMOVED: text.rotation(data.rotation);
 
   return text;
 }
@@ -395,10 +387,8 @@ export function createFreeDraw(data: FreeDrawData, scale: number = 1): Konva.Lin
     opacity: 1, // Ensure full opacity for clear visibility
   });
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) line.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) line.scaleY(data.scaleY);
-  if (data.rotation !== undefined) line.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: line.scaleX/Y/rotation (handled by Group)
 
   return line;
 }
@@ -430,10 +420,8 @@ export function createDraftImage(data: IDraft, scale: number = 1): Konva.Image {
   // Set source
   imageObj.src = data.imageUrl;
 
-  // Apply shape-specific scale and rotation if present
-  if (data.scaleX !== undefined) kImage.scaleX(data.scaleX);
-  if (data.scaleY !== undefined) kImage.scaleY(data.scaleY);
-  if (data.rotation !== undefined) kImage.rotation(data.rotation);
+  // FIX: Double scaling bug
+  // REMOVED: kImage.scaleX/Y/rotation (handled by Group)
 
   // Add load handler to redraw layer when image loads
   imageObj.onload = () => {
@@ -478,6 +466,29 @@ function isShapeType(id: string | number): boolean {
   return isKeyInEnum(id, ShapeKey);
 }
 
+function isShapeCategory(category: Category): boolean {
+  const shapeType = category.toString();
+  switch (shapeType) {
+    case ShapeType.CIRCLE_FILL:
+    case ShapeType.RECT_STROKE:
+    case ShapeType.RECT_FILL:
+    case ShapeType.CIRCLE_STROKE:
+    case ShapeType.CIRCLE_FILL:
+    case ShapeType.OVAL_STROKE:
+    case ShapeType.OVAL_FILL:
+    case ShapeType.TRIANGLE_STROKE:
+    case ShapeType.TRIANGLE_FILL:
+    case ShapeType.LINE:
+    case ShapeType.ARROW:
+    case ShapeType.TEXT:
+    case ShapeType.FREE_DRAW:
+      return true
+    default:
+      return false
+
+  }
+
+}
 /**
  * Kiểm tra xem id có phải là WindowKey không
  */
@@ -564,7 +575,7 @@ export function initMetaData(id: number): IMetaData {
       updated_by: null,
       deleted_at: null,
       client_id: 2,
-      project_room_id: "40",
+      project_room_id: null,
       project_drawing2ds_id: null,
       type: 'existing',
       category_spec_master_id: null,
@@ -1112,7 +1123,7 @@ export function addFacilityGroup(
         // dash: [5, 5],
         listening: false,
         name: 'facility-aabb',
-        visible: true, // Hidden by default, can be toggled for debugging
+        visible: false, // Hidden by default, can be toggled for debugging
       });
       group.add(aabb);
 
@@ -1574,7 +1585,7 @@ export function createGroup(
     };
     return createPillarGroup(group, pillarOptions);
   }
-  else if (category === Category.SHAPE || isShapeType(id)) {
+  else if (isShapeCategory(category) || isShapeType(id)) {
     group.setAttr('name', 'shape-group');
     return addFacilityGroup(group, options);
   }

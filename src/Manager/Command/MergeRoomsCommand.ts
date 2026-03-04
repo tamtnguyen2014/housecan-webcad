@@ -22,6 +22,8 @@ export class MergeRoomsCommand extends Command<RoomEntity> {
     public execute(): void {
         const roomHandler = this.handler as RoomHandler;
 
+        const floorPlan = roomHandler.getFloorPlan();
+
         // 1. Handle source rooms
         this.sourceRooms.forEach(room => {
             if (room.isScanData) {
@@ -32,17 +34,31 @@ export class MergeRoomsCommand extends Command<RoomEntity> {
                 }
             } else {
                 // For User Data: Remove completely from handler and FloorPlan
+                // roomHandler.removeRoom will internally call floorPlan.removeEntity(room)
                 roomHandler.removeRoom(room.identifier);
             }
         });
 
         // 2. Add to FloorPlan if exists (to keep model in sync)
-        if (roomHandler.getFloorPlan()) {
-            roomHandler.getFloorPlan().addEntity(this.mergedRoom);
+        if (floorPlan) {
+            if (this.mergedRoom.isRemoved) {
+                // Fallback for redo: properly restore
+                floorPlan.restoreEntity(this.mergedRoom);
+            } else {
+                floorPlan.addEntity(this.mergedRoom);
+            }
+        }
+
+        // Clean handler's removedEntities (for redo)
+        const handlerRemoved = (roomHandler as any).removedEntities;
+        if (handlerRemoved) {
+            handlerRemoved.remove(this.mergedRoom);
         }
 
         // 3. Add and render the merged room
-        roomHandler.addEntity(this.mergedRoom);
+        if (!(roomHandler as any).entities?.getByIdentifier(this.mergedRoom.identifier)) {
+            roomHandler.addEntity(this.mergedRoom);
+        }
         roomHandler.render(this.mergedRoom);
 
         // Ensure calculations are up to date
@@ -88,7 +104,15 @@ export class MergeRoomsCommand extends Command<RoomEntity> {
                 if (floorPlan) {
                     floorPlan.restoreEntity(room);
                 }
-                roomHandler.addEntity(room);
+
+                const handlerRemoved = (roomHandler as any).removedEntities;
+                if (handlerRemoved) {
+                    handlerRemoved.remove(room);
+                }
+
+                if (!(roomHandler as any).entities?.getByIdentifier(room.identifier)) {
+                    roomHandler.addEntity(room);
+                }
                 roomHandler.render(room);
             }
             room.updateCalculatedData();

@@ -70,5 +70,7 @@ export enum EditMode {
   ADD = 'add',
   REMOVE = 'remove',
   ADD_POINT = 'addPoint',
+  CONNECT = 'connect',
+  CONNECT_WALL_STANDALONE = 'connectWallStandalone',
   OFF = 'off',
 }

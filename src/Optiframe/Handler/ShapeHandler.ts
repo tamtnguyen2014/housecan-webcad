@@ -3,8 +3,10 @@ import { EntityHandler } from './EntityHandler';
 import { ShapeEntity } from '../Entity/ShapeEntity';
 import { ShapeData, ShapeType, ShapeDrawConfig, MetaData } from '../Types';
 import { Point } from '../Utils';
-import { initMetaData } from '../Utils';
+import { initMetaData, MathUtils } from '../Utils';
+import * as THREE from 'three';
 import { BaseItem } from '../../Services';
+import { NewFormatItem, AnnotationData } from '../../FloorPlan/types/Data';
 import { convertShapeDataToJson } from '../Utils/TypeUtils';
 import { State } from '../Properties/IUndo';
 import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
@@ -73,26 +75,117 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   }
 
 
-  private itemToShapeData(item: BaseItem): ShapeData {
-    // Create basic shape data from item
-    const id = item.id;
-    return {
+  private itemToShapeData(item: BaseItem | NewFormatItem): ShapeData {
+    // Basic defaults
+    const id = typeof item.id === 'string' ? parseInt(item.id) : item.id;
+    let shapeData: any = {
       id,
       identifier: `shape_${id}`,
       type: ShapeType.RECT_STROKE,
-      x: 100,
-      y: 100,
+      // Default placeholder values
+      x: 0,
+      y: 0,
       width: 100,
       height: 100,
-      stroke: '#1976d2',
+      stroke: '#000000',
       strokeWidth: 2,
       fill: 'transparent',
       draggable: true,
       rotation: 0,
       scaleX: 1,
-      scaleY: -1,
+      scaleY: 1,
       meta: initMetaData(id)
-    } as ShapeData;
+    };
+
+    // Extract data from NewFormatItem if available
+    const annotation = (item as any).annotation as AnnotationData | undefined;
+
+    if (annotation) {
+      // 1. Handle Type mapping if possible (e.g. from attributes or specific field)
+      const attrs = (item as any).attributes || {};
+
+      // Check attributes first, then annotation properties
+      if (attrs.stroke) shapeData.stroke = attrs.stroke;
+      if (attrs.strokeWidth) shapeData.strokeWidth = attrs.strokeWidth;
+      if (attrs.fill) shapeData.fill = attrs.fill;
+
+      // Determine Shape Type
+      if (attrs.type) {
+        shapeData.type = attrs.type as ShapeType;
+      } else if (annotation.item_type) {
+        // Map annotation types if needed, otherwise rely on default or specific field
+        // e.g. "Line" -> ShapeType.LINE
+        // For now, assume attributes.type is the source of truth for ShapeType enum
+      }
+
+      // 3. Handle Transform (Position, Rotation, Scale)
+      // Critical fix for coordinate mapping: Apply 3D -> 2D transform logic from RoomHandler
+      if (annotation.transform) {
+        const matrix = new THREE.Matrix4().fromArray(annotation.transform);
+
+        // Apply Mirror Matrix (Scale 1, 1, -1) to match RoomEntity logic for 3D->2D
+        // This is crucial for correct Z-coordinate mapping (which becomes Y in 2D)
+        const mirrorMatrix = new THREE.Matrix4().makeScale(1, 1, -1);
+        matrix.premultiply(mirrorMatrix);
+
+        const position = new THREE.Vector3();
+        const quaternion = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        matrix.decompose(position, quaternion, scale);
+
+        const euler = new THREE.Euler().setFromQuaternion(quaternion);
+
+        // Map 3D -> 2D
+        shapeData.x = position.x;
+        shapeData.y = position.z; // Map 3D Z to 2D Y
+
+        // Rotation around Y-axis (up) in 3D corresponds to 2D rotation
+        shapeData.rotation = THREE.MathUtils.radToDeg(-euler.y);
+
+        shapeData.scaleX = scale.x;
+        shapeData.scaleY = scale.z; // Map 3D Z-scale to 2D Y-scale
+      }
+
+      // 4. Handle Dimensions & Points based on ShapeType
+      if (annotation.dimensions && annotation.dimensions.length >= 2) {
+        shapeData.width = annotation.dimensions[0];
+        // height maps to depth (Z) in 3D usually? Or Y? Assume Z (index 2) or Y (index 1) depending on mapping.
+        // Given 3D->2D mapping (Y->Z), dimensions[2] corresponds to 2D height (Z-axis length).
+        shapeData.height = annotation.dimensions[2] || annotation.dimensions[1];
+      }
+
+      // Specific shape handling
+      const type = shapeData.type as ShapeType;
+      if (type === ShapeType.CIRCLE_STROKE || type === ShapeType.CIRCLE_FILL) {
+        if (annotation.dimensions && annotation.dimensions.length > 0) {
+          shapeData.radius = annotation.dimensions[0] / 2;
+        }
+      } else if (type === ShapeType.OVAL_STROKE || type === ShapeType.OVAL_FILL) {
+        if (annotation.dimensions && annotation.dimensions.length >= 2) {
+          shapeData.radiusX = annotation.dimensions[0] / 2;
+          shapeData.radiusY = (annotation.dimensions[2] || annotation.dimensions[1]) / 2;
+        }
+      } else if (type === ShapeType.LINE || type === ShapeType.ARROW || type === ShapeType.TRIANGLE_STROKE || type === ShapeType.TRIANGLE_FILL || type === ShapeType.FREE_DRAW) {
+        if (annotation.polygonCorners) {
+          // Convert to flat array of [x, y]
+          // Assuming polygonCorners are [x, z] or [x, y] consistent with 2D plane
+          shapeData.points = annotation.polygonCorners.flatMap((p: number[]) => [p[0], p[1] || 0]);
+        }
+      }
+    }
+
+    // Fallback: Check standard BaseItem attributes if not covered
+    const standardAttrs = (item as any).attributes;
+    if (standardAttrs) {
+      if (standardAttrs.x !== undefined) shapeData.x = standardAttrs.x;
+      if (standardAttrs.y !== undefined) shapeData.y = standardAttrs.y;
+      if (standardAttrs.width !== undefined) shapeData.width = standardAttrs.width;
+      if (standardAttrs.height !== undefined) shapeData.height = standardAttrs.height;
+      if (standardAttrs.rotation !== undefined) shapeData.rotation = standardAttrs.rotation;
+      if (standardAttrs.points !== undefined) shapeData.points = standardAttrs.points;
+    }
+
+    return shapeData as ShapeData;
   }
 
   createFromJson(json: any): ShapeEntity {
@@ -100,25 +193,71 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     return new ShapeEntity(shapeData);
   }
 
+  deleteEntity(identifier: string): boolean {
+    const success = super.deleteEntity(identifier);
+    if (success) {
+      if (this.selectedIds.has(identifier)) {
+        this.selectedIds.delete(identifier);
+
+        // Clean up transformer if the deleted entity was selected
+        if (this.selectedIds.size === 0) {
+          this.destroyTransformer();
+        } else {
+          this.updateTransformer();
+        }
+      }
+    }
+    return success;
+  }
+
+  removeEntity(identifier: string): boolean {
+    const success = super.removeEntity(identifier);
+    if (success) {
+      if (this.selectedIds.has(identifier)) {
+        this.selectedIds.delete(identifier);
+
+        // Clean up transformer if the removed entity was selected
+        if (this.selectedIds.size === 0) {
+          this.destroyTransformer();
+        } else {
+          this.updateTransformer();
+        }
+      }
+    }
+    return success;
+  }
+
   // ============================================================================
   // Simple Drawing Methods - based on ShapeRenderer approach
   // ============================================================================
 
   enableDrawing(config: ShapeDrawConfig): void {
-    // Simple: just set config for shape creation
-    this.isDrawingMode = false;
+    // Enable drawing mode
+    this.isDrawingMode = true;
     this.config = config;
   }
 
   disableDrawing(): void {
-    // Simple: just reset config
-    this.isDrawingMode = true;
+    // Disable drawing mode
+    this.isDrawingMode = false;
     this.config = null;
   }
 
   isDrawingEnabled(): boolean {
-    return !this.isDrawingMode;
+    return this.isDrawingMode;
   }
+
+  // setShapesListening(listening: boolean): void {
+  //   if (!this.konvaGroup) return;
+
+  //   // Find all shapes and set listening
+  //   const shapes = this.konvaGroup.find('Shape');
+  //   shapes.forEach(shape => {
+  //     shape.listening(listening);
+  //   });
+
+  //   this.konvaGroup.getLayer()?.batchDraw();
+  // }
 
   // Simplified drawing methods - ShapeHandler focuses on entity management
   // Drawing logic can be handled directly in FloorPlanViewer
@@ -152,11 +291,18 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   // Shape Creation Methods
   // ============================================================================
 
+  /**
+   * Get unique ID for shape
+   */
+  getShapeID(type: ShapeType): number {
+    return Math.floor(Date.now() + Math.random() * 1000);
+  }
+
   createShapeEntityFromPoints(startPoint: Point, endPoint: Point): ShapeEntity {
     const shapeData = this.createShapeDataFromPoints(startPoint, endPoint);
     const entity = new ShapeEntity(shapeData);
     this.addEntity(entity);
-    this.renderEntity(entity);
+    this.render(entity);
     return entity;
   }
 
@@ -194,13 +340,10 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     } as ShapeData;
   }
 
-
-
-
   /**
    * Render a shape entity to the canvas
    */
-  private renderEntity(entity: ShapeEntity): void {
+  public render(entity: ShapeEntity): void {
     if (!this.konvaGroup) {
       console.warn('Cannot render entity: konvaGroup not set');
       return;
@@ -231,6 +374,8 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     }
   }
 
+
+
   private attachShapeEventListeners(shapeGroup: Konva.Group, shapeData: any): void {
     // Find the actual shape within the group (first child that's a shape)
     const shape = shapeGroup.getChildren().find(child =>
@@ -259,9 +404,15 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     );
 
     // Transform events - for resize/rotate
-    shape.on('transformstart', () => this.onShapeDragStart(shapeData.identifier)); // Reuse drag start capture logic
-    shape.on('transformend', () =>
-      this.handleTransformEnd(shapeData.identifier, shape)
+    // Listen on GROUP because Transformer is attached to group!
+    shapeGroup.on('transformstart', () =>
+      this.handleTransformStart(shapeData.identifier, shapeGroup)
+    );
+    shapeGroup.on('transform', () =>
+      this.handleTransform(shapeData.identifier, shapeGroup)
+    );
+    shapeGroup.on('transformend', () =>
+      this.handleTransformEnd(shapeData.identifier, shapeGroup)
     );
 
     // Special transform handler for text (during resize)
@@ -299,7 +450,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
 
     // Render all entities
     this.entities.forEach(entity => {
-      this.renderEntity(entity);
+      this.render(entity);
     });
 
     if (this.konvaLayer) {
@@ -330,6 +481,21 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   // ============================================================================
   // Interaction Methods - based on ShapeRenderer
   // ============================================================================
+
+  public clearSelection(): void {
+    this.selectedIds.clear();
+    this.destroyTransformer();
+  }
+
+  public destroyTransformer(): void {
+    if (this.transformer) {
+      this.transformer.destroy();
+      this.transformer = null;
+    }
+    if (this.konvaLayer) {
+      this.konvaLayer.batchDraw();
+    }
+  }
 
   public refreshTransformer(): void {
     // Check if any selected shape is locked
@@ -406,8 +572,11 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
         'bottom-left',
         'bottom-right',
       ];
+    } else if (entity && ((entity.category as any) === ShapeType.CIRCLE_STROKE || (entity.category as any) === ShapeType.CIRCLE_FILL)) {
+      // For Circle: Only show corners (to imply uniform scaling)
+      enabledAnchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
     } else {
-      // For Rect/Circle/Oval: Show all
+      // For Rect/Oval: Show all
       enabledAnchors = [
         'top-left',
         'top-center',
@@ -430,7 +599,8 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       resizeEnabled: !isLocked,
       rotateEnabled: !isLocked,
 
-      keepRatio: false,
+      // Force keepRatio for Circles
+      keepRatio: entity && ((entity.category as any) === ShapeType.CIRCLE_STROKE || (entity.category as any) === ShapeType.CIRCLE_FILL),
 
       boundBoxFunc: (oldBox, newBox) => {
         // Prevent shrinking to 0
@@ -631,7 +801,61 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     }
   }
 
-  handleTransformEnd(shapeId: string, shape: Konva.Shape): void {
+  // [COMMAND PATTERN]
+  handleTransformStart(shapeId: string, node: Konva.Group | Konva.Shape): void {
+    const entity = this.entities.getByIdentifier(shapeId);
+    if (!entity) return;
+
+    // Ensure we are working with the GROUP
+    const group = (node instanceof Konva.Group) ? node : node.getParent() as Konva.Group;
+    if (!group) return;
+    const shapeData = entity.getShapeData();
+
+    this.backupState = {
+      entity: {
+        position: { x: shapeData.x, y: shapeData.y },
+        rotation: shapeData.rotation || 0,
+        dimensions: {
+          width: (shapeData as any).width,
+          height: (shapeData as any).height,
+          radius: (shapeData as any).radius,
+          radiusX: (shapeData as any).radiusX,
+          radiusY: (shapeData as any).radiusY
+        },
+      },
+      groupAttrs: group.toObject().attrs,
+    };
+  }
+
+  handleTransform(shapeId: string, node: Konva.Group | Konva.Shape): void {
+    const entity = this.entities.getByIdentifier(shapeId);
+    if (!entity) return;
+
+    const group = (node instanceof Konva.Group) ? node : node.getParent() as Konva.Group;
+    if (!group) return;
+
+    // Enforce uniform scaling for Circles
+    if ((entity.category as any) === ShapeType.CIRCLE_STROKE || (entity.category as any) === ShapeType.CIRCLE_FILL) {
+      const scaleX = group.scaleX();
+      const scaleY = group.scaleY();
+
+      // If scales differ, enforce the larger one (or just sync them)
+      if (Math.abs(scaleX - scaleY) > 0.001) {
+        // Use the maximum scale to grow, or just sync to X if X changed.
+        // Konva Transformer usually updates both if we drag a corner, but if we drag a side...
+        // Let's take the max magnitude to be safe and intuitive
+        const maxScale = Math.max(Math.abs(scaleX), Math.abs(scaleY));
+        const signX = scaleX < 0 ? -1 : 1;
+        const signY = scaleY < 0 ? -1 : 1;
+
+        // Apply uniform scale
+        group.scaleX(maxScale * signX);
+        group.scaleY(maxScale * signY);
+      }
+    }
+  }
+
+  handleTransformEnd(shapeId: string, node: Konva.Group | Konva.Shape): void {
     if (!this.eventBus) return;
 
     const entity = this.entities.getByIdentifier(shapeId);
@@ -639,90 +863,115 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
 
     const shapeData = entity.getShapeData() as any;
 
-    if (
-      shapeData.type === 'line' ||
-      shapeData.type === 'arrow' ||
-      shapeData.type === 'triangle_stroke' ||
-      shapeData.type === 'triangle_fill' ||
-      shapeData.type === 'free_draw'
-    ) {
-      const lineNode = shape as Konva.Line;
-      const transform = lineNode.getTransform();
-      const oldPoints = lineNode.points();
-      const newPoints: number[] = [];
+    // Ensure we are working with the GROUP
+    const group = (node instanceof Konva.Group) ? node : node.getParent() as Konva.Group;
+    if (!group) return;
 
-      for (let i = 0; i < oldPoints.length; i += 2) {
-        const point = { x: oldPoints[i], y: oldPoints[i + 1] };
-        const newPoint = transform.point(point);
-        newPoints.push(newPoint.x, newPoint.y);
-      }
-
-      // Reset visual node
-      lineNode.points(newPoints);
-      lineNode.position({ x: 0, y: 0 });
-      lineNode.scale({ x: 1, y: 1 });
-      lineNode.rotation(0);
-
-      // Update data and emit events
-      (shapeData as any).points = newPoints;
-      this.eventBus.emit('shape-update-property', {
-        id: shapeId,
-        properties: { points: newPoints },
-        shapeData: convertShapeDataToJson(shapeData as any)
-      });
-
-      this.eventBus.emit('shape-transformed', {
-        shapeId,
-        transform: {
-          x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1,
-          width: lineNode.width(), height: lineNode.height(),
-        },
-        shape,
-        shapeData: convertShapeDataToJson(shapeData as any)
-      });
-
-      this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
-      return;
-    }
-
-    // Handle text transform
-    if (shapeData.type === 'text') {
-      const textNode = shape as Konva.Text;
-      const newWidth = textNode.width();
-      const newHeight = textNode.height();
-
-      textNode.scaleX(1);
-      textNode.scaleY(-1); // Keep negative scale for text
-
-      (shapeData as any).width = newWidth;
-      (shapeData as any).height = newHeight;
-
-      this.eventBus.emit('shape-transformed', {
-        shapeId,
-        transform: {
-          x: shape.x(), y: shape.y(), rotation: shape.rotation(),
-          scaleX: 1, scaleY: -1, width: newWidth, height: newHeight,
-        },
-        shape,
-        shapeData: convertShapeDataToJson(shapeData as any)
-      });
-
-      this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
-      return;
-    }
-
-    // Default transform handling
+    // Default transform handling: update ShapeData with Group transforms
     const transform = {
-      x: shape.x(), y: shape.y(), rotation: shape.rotation(),
-      scaleX: shape.scaleX(), scaleY: shape.scaleY(),
-      width: shape.width(), height: shape.height(),
+      x: group.x(),
+      y: group.y(),
+      rotation: group.rotation(),
+      scaleX: group.scaleX(),
+      scaleY: group.scaleY(),
     };
 
+    // Update internal data
+    shapeData.x = transform.x;
+    shapeData.y = transform.y;
+    shapeData.rotation = transform.rotation;
+    shapeData.scaleX = transform.scaleX;
+    shapeData.scaleY = transform.scaleY;
+    const category = entity.category.toString();
+    switch (category) {
+      case ShapeType.RECT_STROKE:
+      case ShapeType.RECT_FILL:
+        shapeData.width = shapeData.width * transform.scaleX;
+        shapeData.height = shapeData.height * transform.scaleY;
+        shapeData.scaleX = 1;
+        shapeData.scaleY = 1;
+        break;
+      case ShapeType.CIRCLE_STROKE:
+      case ShapeType.CIRCLE_FILL:
+        (shapeData as any).radius = (shapeData as any).radius * transform.scaleX;
+        shapeData.scaleX = 1;
+        shapeData.scaleY = 1;
+        break;
+      case ShapeType.OVAL_STROKE:
+      case ShapeType.OVAL_FILL:
+        (shapeData as any).radiusX = (shapeData as any).radiusX * transform.scaleX;
+        (shapeData as any).radiusY = (shapeData as any).radiusY * transform.scaleY;
+        shapeData.scaleX = 1;
+        shapeData.scaleY = 1;
+        break;
+      case ShapeType.TRIANGLE_STROKE:
+      case ShapeType.TRIANGLE_FILL:
+      case ShapeType.LINE:
+      case ShapeType.ARROW:
+      case ShapeType.FREE_DRAW:
+        if ((shapeData as any).points) {
+          const points = (shapeData as any).points;
+          for (let i = 0; i < points.length; i++) {
+            if (i % 2 === 0) {
+              points[i] *= transform.scaleX;
+            } else {
+              points[i] *= transform.scaleY;
+            }
+          }
+          shapeData.scaleX = 1;
+          shapeData.scaleY = 1;
+        }
+        break;
+      case ShapeType.TEXT:
+        (shapeData as any).width = (shapeData as any).width * transform.scaleX;
+        (shapeData as any).fontSize = (shapeData as any).fontSize * transform.scaleY;
+        shapeData.scaleX = 1;
+        shapeData.scaleY = 1;
+        break;
+      default:
+        break;
+    }
+
+    // [BUG FIX] Reset Group Scale to 1 to avoid double scaling (Visual Jump)
+    // We have already baked the scale into the ShapeData dimensions/points above.
+    group.scaleX(1);
+    group.scaleY(1);
+
+    // Immediately update the visual Konva Shape to match the new dimensions/points
+    // This prevents the visual from momentarily being "scaled data + scaled group"
+    const shape = group.findOne((node: Konva.Node) => node instanceof Konva.Shape) as Konva.Shape;
+    if (shape) {
+      if (shape instanceof Konva.Rect) {
+        shape.width((shapeData as any).width);
+        shape.height((shapeData as any).height);
+      } else if (shape instanceof Konva.Circle) {
+        shape.radius((shapeData as any).radius);
+      } else if (shape instanceof Konva.Ellipse) {
+        shape.radiusX((shapeData as any).radiusX);
+        shape.radiusY((shapeData as any).radiusY);
+      } else if (shape instanceof Konva.Line) {
+        shape.points((shapeData as any).points);
+      } else if (shape instanceof Konva.Text) {
+        shape.width((shapeData as any).width);
+        shape.fontSize((shapeData as any).fontSize);
+      }
+    }
+
+    // Emit event with updated data
     this.eventBus.emit('shape-transformed', {
-      shapeId, transform, shape, shapeData: convertShapeDataToJson(shapeData as any)
+      shapeId,
+      transform,
+      shape: group,
+      shapeData: convertShapeDataToJson(shapeData as any)
     });
 
-    this.commitTransformCommand(entity, shape.getParent() as Konva.Group);
+    // [BUG FIX] Force update transformer to match new shape size
+    // Because we reset group scale to 1, transformer might still think it wraps the old size
+    if (this.transformer) {
+      this.transformer.forceUpdate();
+    }
+
+    this.commitTransformCommand(entity, group);
   }
 
   handleShapeContextMenu(e: Konva.KonvaEventObject<MouseEvent>, shapeData: any): void {
@@ -744,6 +993,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       shapeData: convertShapeDataToJson(shapeData),
       top: pointerPos.y + containerRect.top,
       left: pointerPos.x + containerRect.left,
+      shapeCategory: shapeData.category
     });
   }
 
@@ -896,19 +1146,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
     // Since we don't change anything in applyHighlight, nothing to reset here
   }
 
-  clearSelection(): void {
-    if (this.selectedIds.size === 0) return;
 
-    this.selectedIds.clear();
-    this.updateTransformer();
-
-    if (this.eventBus) {
-      this.eventBus.emit('shape-selection-changed', {
-        selectedIds: [],
-        shapeId: null,
-      });
-    }
-  }
 
   // ============================================================================
   // ShapeRenderer-compatible API
@@ -981,6 +1219,58 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
 
     // Render all new entities
     this.renderAll();
+  }
+
+  /**
+   * Override restoreState to ensure ShapeData is updated with group transformations (scale/rotation)
+   */
+  restoreState(entity: ShapeEntity, state: State): void {
+    // 1. Call base restoreState (handles re-adding entity, setting groupAttrs)
+    // We pass existing state because we want groupAttrs to be applied
+    super.restoreState(entity, state);
+
+    // 2. Explicitly update ShapeData with restored properties
+    // Base EntityHandler might not update the internal shapeData reference with groupAttrs
+    const shapeData = entity.getShapeData();
+
+    // Restore Position
+    if (state.entity?.position) {
+      shapeData.x = state.entity.position.x;
+      shapeData.y = state.entity.position.y;
+    }
+
+    // Restore Rotation (from Entity orGroup)
+    if (state.entity?.rotation !== undefined) {
+      shapeData.rotation = state.entity.rotation;
+    } else if (state.groupAttrs?.rotation !== undefined) {
+      shapeData.rotation = state.groupAttrs.rotation;
+    } else {
+      shapeData.rotation = 0;
+    }
+
+    // Restore Scale (Critical for Resize Undo)
+    // Default to 1 if missing from groupAttrs (e.g. initial state)
+    // This fixes "Undo doesn't revert size" and "Disappearing Shape" issues
+    shapeData.scaleX = state.groupAttrs?.scaleX ?? 1;
+    shapeData.scaleY = state.groupAttrs?.scaleY ?? 1;
+
+    // Restore Dimensions if present (though handleTransformEnd usually doesn't change them)
+    if (state.entity?.dimensions) {
+      const dims = state.entity.dimensions;
+      if (dims.width !== undefined) (shapeData as any).width = dims.width;
+      if (dims.height !== undefined) (shapeData as any).height = dims.height;
+      if (dims.radius !== undefined) (shapeData as any).radius = dims.radius;
+      if (dims.radiusX !== undefined) (shapeData as any).radiusX = dims.radiusX;
+      if (dims.radiusY !== undefined) (shapeData as any).radiusY = dims.radiusY;
+    }
+
+    // Force update entity with new data
+    entity.updateShapeData(shapeData);
+
+    // Ensure transformer defaults are correct if it was active
+    if (this.transformer && this.selectedIds.has(entity.identifier)) {
+      this.transformer.forceUpdate();
+    }
   }
 
 
@@ -1059,51 +1349,9 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   // ============================================================================
 
 
-  // ============================================================================
-  // Utility Methods
-  // ============================================================================
 
-  private getShapeID(type: ShapeType): number {
-    return Date.now() + Math.floor(Math.random() * 1000);
-  }
 
-  // [COMMAND PATTERN]
-  public restoreState(entity: ShapeEntity, state: State): void {
-    const entityState = state.entity;
 
-    // 1. Handle Dimensions Manually (Shape specific)
-    if (entityState?.dimensions) {
-      const updateData: any = {};
-
-      // Map generic dimensions to ShapeData properties
-      if (entityState.dimensions.width !== undefined) updateData.width = entityState.dimensions.width;
-      if (entityState.dimensions.height !== undefined) updateData.height = entityState.dimensions.height;
-      if (entityState.dimensions.radius !== undefined) updateData.radius = entityState.dimensions.radius;
-      if (entityState.dimensions.radiusX !== undefined) updateData.radiusX = entityState.dimensions.radiusX;
-      if (entityState.dimensions.radiusY !== undefined) updateData.radiusY = entityState.dimensions.radiusY;
-
-      // Update ShapeData triggers internal render/recreation of the group
-      if (Object.keys(updateData).length > 0) {
-        entity.updateShapeData(updateData);
-      }
-    }
-
-    // 2. Re-attach the (potentially new) group to current layer context
-    this.renderEntity(entity);
-
-    // 3. Prepare State for Super (Exclude dimensions to avoid double update)
-    // We clone the state structure safely
-    const stateForSuper: State = {
-      ...state,
-      entity: state.entity ? {
-        ...state.entity,
-        dimensions: undefined // Prevent super from touching dimensions
-      } : undefined
-    };
-
-    // 4. Delegate remaining restoration (Position, Rotation, Opacity, Group Attrs)
-    super.restoreState(entity, stateForSuper);
-  }
 
   // [COMMAND PATTERN]
   private commitTransformCommand(entity: ShapeEntity, group: Konva.Group): void {
@@ -1120,10 +1368,17 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
             height: (shapeData as any).height,
             radius: (shapeData as any).radius,
             radiusX: (shapeData as any).radiusX,
-            radiusY: (shapeData as any).radiusY
+            radiusY: (shapeData as any).radiusY,
+            // Add scale to dimensions if not present elsewhere, 
+            // but usually IUndo state might not track scale explicitly in dimensions?
           },
+          // Important: If State doesn't track scale, we need to add it or rely on it being in 'entity' properties if custom
         },
-        groupAttrs: group.toObject().attrs,
+        groupAttrs: {
+          ...group.toObject().attrs,
+          scaleX: shapeData.scaleX,
+          scaleY: shapeData.scaleY
+        },
         childrenAttrs: childrenAttrs
       };
 

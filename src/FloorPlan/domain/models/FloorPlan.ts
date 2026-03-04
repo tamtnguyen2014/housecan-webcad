@@ -8,6 +8,7 @@ import {
   NewFormatItem,
   MetaData,
 } from '../../types/Data';
+import { ShapeEntity } from '../../../Optiframe/Entity/ShapeEntity';
 import { MathUtils } from '../../../Optiframe/Utils/MathUtils';
 import { EventBus } from '../../core/EventBus';
 import { ViewerConfig } from '../../constants/ViewerConfig';
@@ -15,10 +16,13 @@ import { Category } from '../../../Services/DataTypes/Category';
 import { RoomItem, getLocalImageUrl } from '../../../Services';
 
 // Add by Long
-import { ShapeData } from '../../../Optiframe/Types/ShapeTypes';
+import { ShapeData, ShapeType } from '../../../Optiframe/Types/ShapeTypes';
+import { initMetaData } from '../../../Optiframe/Utils';
+import { ShapeHandler } from '../../../Optiframe/Handler/ShapeHandler';
 // End add
 // Flow mới: Entities collection
 import { EntityCollection } from '../../../Optiframe/Entity/EntityCollection';
+import { WallType } from '../../../Optiframe/Types';
 import { IEntity } from '../../../Optiframe/Interfaces/IEntity';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
@@ -47,6 +51,7 @@ import {
   VentilationEquipmentEntity,
   ObjectEntity,
   StructureEntity,
+  PillarEntity,
 } from '../../../Optiframe/Entity';
 export class FloorPlan {
   //rooms: Room[]; // Flow cũ (giữ để backward compatibility)
@@ -96,7 +101,7 @@ export class FloorPlan {
       firstItem = firstItem as NewFormatItem;
     }
 
-    if (firstItem.annotation?.item_type == 'root_item') {
+    if (firstItem?.annotation?.item_type == 'root_item') {
       RoomEntity.needRotation = false;
       FloorPlan.rootItem = firstItem;
       items.shift();
@@ -140,6 +145,7 @@ export class FloorPlan {
     const roomRemovedItems: { [roomId: string]: NewFormatItem[] } = {};
     const standaloneItems: NewFormatItem[] = [];
     const standaloneRemovedItems: NewFormatItem[] = [];
+    const shapeItems: NewFormatItem[] = [];
     const roomHandler = RoomHandler.getInstance();
     const fittingHandler = FittingHandler.getInstance();
     const stairHandler = StairHandler.getInstance();
@@ -153,9 +159,9 @@ export class FloorPlan {
       allItems,
       roomItems,
       standaloneItems,
-      standaloneRemovedItems
+      standaloneRemovedItems,
+      shapeItems
     );
-    //FloorPlan.categorizeItems(removedItems, roomRemovedItems, standaloneRemovedItems);
 
     FloorPlan.processRoomsItems(allItems, roomItems, plan, roomHandler);
     //FloorPlan.processRoomsItems(removedItems, roomRemovedItems, plan.removedEntities);
@@ -167,6 +173,9 @@ export class FloorPlan {
     standaloneRemovedItems.forEach((item) => {
       plan.processStandaloneRemovedItem(item, plan);
     });
+    shapeItems.forEach((item) => {
+      plan.processShapeItem(item, plan);
+    });
     return plan;
   }
 
@@ -177,7 +186,8 @@ export class FloorPlan {
     )[],
     roomItems: { [roomId: string]: NewFormatItem[] },
     standaloneItems: NewFormatItem[],
-    standaloneRemovedItems: NewFormatItem[]
+    standaloneRemovedItems: NewFormatItem[],
+    shapeItems: NewFormatItem[]
   ): void {
     items.forEach((rawItem) => {
       let item: NewFormatItem;
@@ -191,9 +201,9 @@ export class FloorPlan {
       } else {
         item = rawItem as NewFormatItem;
       }
-
       if (item.annotation) {
-        if (item.annotation.item_type === Category.ROOM) {
+        if (item.object_type === 'shape') {
+          shapeItems.push(item);
         } else {
           const groupId = item.project_room_id?.toString();
           if (groupId != undefined) {
@@ -336,11 +346,11 @@ export class FloorPlan {
 
     switch (itemType) {
       case Category.WALL:
-        // Walls are typically part of rooms, standalone walls are rare
-        console.warn(
-          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
-          item.id
-        );
+        entity = this.createWallEntity(item);
+        break;
+
+      case Category.PILLAR:
+        entity = this.createPillarEntity(item);
         break;
 
       case Category.FITTING:
@@ -396,7 +406,161 @@ export class FloorPlan {
       }
     }
   }
+  private processShapeItem(item: NewFormatItem, floorPlan: FloorPlan): void {
+    if (!item.annotation) {
+      console.warn(
+        '[FloorPlan.processShapeItem] Item missing annotation:',
+        item
+      );
+      return;
+    }
 
+    // 1. Extract Shape Attributes & Transform
+    const shapeAttributes = item.annotation.category?.shape || {};
+    const type = shapeAttributes.type as ShapeType;
+
+    if (!type) {
+      console.warn('[FloorPlan.processShapeItem] Missing shape type:', item);
+      return;
+    }
+
+    const transformArray = item.annotation.transform;
+    const transform = new THREE.Matrix4().fromArray(transformArray || []);
+
+    // Decompose transform to get x, y, rotation, scale
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    transform.decompose(position, quaternion, scale);
+
+    const euler = new THREE.Euler().setFromQuaternion(quaternion);
+    const rotation = (euler.z * 180) / Math.PI; // Konva uses degrees
+
+    // 2. Base Shape Data
+    const baseShapeData: Partial<ShapeData> = {
+      id: typeof item.id === 'string' ? parseInt(item.id) : item.id,
+      identifier: item.annotation.identifier || `shape_${item.id}`,
+      type: type,
+      x: position.x,
+      y: position.y,
+      rotation: rotation,
+      scaleX: scale.x,
+      scaleY: scale.y,
+      fill: shapeAttributes.fill,
+      stroke: shapeAttributes.stroke,
+      strokeWidth: shapeAttributes.strokeWidth,
+      draggable: true, // Default to true
+      isRemoved: item.annotation.isRemoved || false,
+      meta: {
+        metaData: {
+          id: typeof item.id === 'string' ? parseInt(item.id) : item.id,
+          created_at: item.created_at,
+          updated_at: item.updated_at,
+          created_by: item.created_by,
+          updated_by: item.updated_by,
+          deleted_at: item.deleted_at,
+          client_id: item.client_id,
+          project_room_id: item.project_room_id,
+          project_drawing2ds_id: item.project_drawing2ds_id,
+          type: item.type,
+          category_spec_master_id: item.category_spec_master_id,
+          element_master_id: item.element_master_id,
+          specs_id: item.specs_id,
+          room_specs_id: item.room_specs_id,
+          object_type: item.object_type,
+          project: item.project,
+          location: item.location,
+          spec_master_id: item.spec_master_id,
+        },
+      } as any,
+    };
+
+    // 3. Specific Shape Data
+    let specificShapeData: any = {};
+    const dimensions = item.annotation.dimensions; // [w, h, d]
+    const polygonCorners = item.annotation.polygonCorners;
+
+    switch (type) {
+      case ShapeType.RECT_STROKE:
+      case ShapeType.RECT_FILL:
+      case ShapeType.TEXT:
+        if (dimensions && dimensions.length >= 2) {
+          specificShapeData = {
+            width: dimensions[0],
+            height: dimensions[1],
+          };
+        }
+        // For Text, we might need extra attributes like text content, fontSize, etc.
+        // These should be in shapeAttributes if saved correctly.
+        if (type === ShapeType.TEXT) {
+          specificShapeData = {
+            ...specificShapeData,
+            text: (shapeAttributes as any).text || 'TextBox',
+            fontSize: (shapeAttributes as any).fontSize || 50,
+            fontFamily: (shapeAttributes as any).fontFamily || 'Arial',
+            align: (shapeAttributes as any).align || 'center',
+            fontStyle: (shapeAttributes as any).fontStyle || 'normal',
+          };
+        }
+        break;
+
+      case ShapeType.CIRCLE_STROKE:
+      case ShapeType.CIRCLE_FILL:
+        if (dimensions && dimensions.length >= 1) {
+          // dimensions[0] is diameter (2*r) based on convertShapeDataToJson
+          specificShapeData = {
+            radius: dimensions[0] / 2,
+          };
+        }
+        break;
+
+      case ShapeType.OVAL_STROKE:
+      case ShapeType.OVAL_FILL:
+        if (dimensions && dimensions.length >= 2) {
+          specificShapeData = {
+            radiusX: dimensions[0] / 2,
+            radiusY: dimensions[1] / 2,
+          };
+        }
+        break;
+
+      case ShapeType.LINE:
+      case ShapeType.ARROW:
+      case ShapeType.TRIANGLE_STROKE:
+      case ShapeType.TRIANGLE_FILL:
+      case ShapeType.FREE_DRAW:
+        if (polygonCorners) {
+          const points: number[] = [];
+          polygonCorners.forEach((p) => {
+            points.push(p[0], p[1]);
+          });
+          specificShapeData = {
+            points: points,
+          };
+          if (type === ShapeType.ARROW) {
+            specificShapeData.pointerLength =
+              (shapeAttributes as any).pointerLength || 0.2;
+            specificShapeData.pointerWidth =
+              (shapeAttributes as any).pointerWidth || 0.2;
+          }
+        }
+        break;
+    }
+
+    const shapeData = { ...baseShapeData, ...specificShapeData } as ShapeData;
+
+    // 4. Create Entity
+    const entity = new ShapeEntity(shapeData);
+
+    // 5. Add to collections
+    if (item.annotation.isRemoved) {
+      floorPlan.removedEntities.add(entity);
+    } else {
+      floorPlan.entities.add(entity);
+      // Add to handler
+      ShapeHandler.getInstance().addEntity(entity);
+    }
+  }
   /**
    * Process removed item (item with annotation.isRemoved === true)
    * Create appropriate entity based on item_type
@@ -419,11 +583,11 @@ export class FloorPlan {
 
     switch (itemType) {
       case Category.WALL:
-        // Walls are typically part of rooms, standalone walls are rare
-        console.warn(
-          '[FloorPlan.processStandaloneItem] Standalone wall detected, skipping:',
-          item.id
-        );
+        entity = this.createWallEntity(item);
+        break;
+
+      case Category.PILLAR:
+        entity = this.createPillarEntity(item);
         break;
 
       case Category.FITTING:
@@ -498,7 +662,10 @@ export class FloorPlan {
       case Category.OBJECT:
         return ObjectHandler.getInstance();
       case Category.STRUCTURE:
+      case Category.WALL:
         return WallHandler.getInstance();
+      case Category.PILLAR:
+        return PillarHandler.getInstance();
       default:
         return null;
     }
@@ -875,6 +1042,147 @@ export class FloorPlan {
     }
 
     // Extract attributes from item (all properties except annotation)
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    return entity;
+  }
+
+  /**
+   * Create WallEntity from NewFormatItem
+   */
+  private createWallEntity(item: NewFormatItem): WallEntity {
+    const entity = new WallEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+    entity.category = Category.WALL;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Wall';
+
+    let w = 1;
+    let thickness = 0.1;
+    let height = 0;
+    if (item.annotation.dimensions && item.annotation.dimensions.length >= 2) {
+      w =
+        item.annotation.dimensions[0] > 10
+          ? item.annotation.dimensions[0] / 100
+          : item.annotation.dimensions[0];
+      thickness =
+        item.annotation.dimensions[1] > 10
+          ? item.annotation.dimensions[1] / 100
+          : item.annotation.dimensions[1];
+      height =
+        item.annotation.dimensions.length >= 3
+          ? item.annotation.dimensions[2] > 10
+            ? item.annotation.dimensions[2] / 100
+            : item.annotation.dimensions[2]
+          : 0;
+    } else if (
+      item.annotation.dimensions &&
+      item.annotation.dimensions.length >= 1
+    ) {
+      w =
+        item.annotation.dimensions[0] > 10
+          ? item.annotation.dimensions[0] / 100
+          : item.annotation.dimensions[0];
+    }
+
+    entity.length = w;
+    entity.thickness = thickness;
+    entity.height = height;
+
+    entity.rotation =
+      item.annotation.rotation !== undefined
+        ? item.annotation.rotation
+        : (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+          Math.PI;
+
+    entity.transform = transform;
+
+    entity.center = item.annotation.center
+      ? { x: item.annotation.center.x, y: item.annotation.center.y }
+      : { x: transform.elements[12], y: -transform.elements[14] };
+
+    if (item.annotation.startPoint) {
+      entity.startPoint = {
+        x: item.annotation.startPoint.x,
+        y: item.annotation.startPoint.y,
+      };
+    }
+    if (item.annotation.endPoint) {
+      entity.endPoint = {
+        x: item.annotation.endPoint.x,
+        y: item.annotation.endPoint.y,
+      };
+    }
+
+    // IMPORTANT: Standalone walls must be marked as internal so they render their own lines/groups
+    // Room walls are not INTERNAL so they don't produce duplicate Konva.Line
+    entity.wallType = WallType.INTERNAL;
+
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
+    const { annotation, ...attributes } = item;
+    entity.attributes = attributes;
+    entity.object_id = item.id?.toString() || '';
+    entity.isScanData = item.annotation.isScanData ?? false;
+    entity.isVisible = item.annotation.isVisible ?? true;
+    entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    return entity;
+  }
+
+  /**
+   * Create PillarEntity from NewFormatItem
+   */
+  private createPillarEntity(item: NewFormatItem): PillarEntity {
+    const entity = new PillarEntity();
+    const transform = new THREE.Matrix4().fromArray(
+      item.annotation.transform || []
+    );
+
+    entity.category = Category.PILLAR;
+    entity.id = item.id;
+    entity.name = item.annotation.sections?.[0]?.label || 'Pillar';
+
+    entity.width =
+      item.annotation.dimensions && item.annotation.dimensions.length >= 1
+        ? 100 * item.annotation.dimensions[0]
+        : 0.5;
+    entity.height =
+      item.annotation.dimensions && item.annotation.dimensions.length >= 2
+        ? 100 * item.annotation.dimensions[1]
+        : 0.5;
+
+    // ensure it is a square
+    if (entity.width !== entity.height) {
+      const size = Math.max(entity.width, entity.height);
+      entity.width = size;
+      entity.height = size;
+    }
+
+    entity.rotation =
+      item.annotation.rotation !== undefined
+        ? item.annotation.rotation
+        : (Math.atan2(transform.elements[8], transform.elements[10]) * 180) /
+          Math.PI;
+
+    entity.transform = transform;
+
+    entity.center = item.annotation.center
+      ? { x: 100 * item.annotation.center.x, y: 100 * item.annotation.center.y }
+      : { x: 100 * transform.elements[12], y: -100 * transform.elements[14] };
+
+    if (item.annotation.identifier) {
+      entity.identifier = item.annotation.identifier;
+    }
+
     const { annotation, ...attributes } = item;
     entity.attributes = attributes;
     entity.object_id = item.id?.toString() || '';
