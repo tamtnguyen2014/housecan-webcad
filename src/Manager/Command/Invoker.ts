@@ -1,12 +1,14 @@
 import { ICommand } from './ICommand';
 import { CommandHistory } from './CommandHistory';
-import { IEntity } from '@/src/Optiframe/Interfaces';
+import { EventBus } from '../../FloorPlan/core/EventBus';
+import { convertEntityToJson } from '../../Optiframe/Utils/TypeUtils';
 
 export class Invoker {
     private static instance: Invoker;
     private history: CommandHistory = new CommandHistory();
     private redoStack: CommandHistory = new CommandHistory();
     private command: ICommand | null = null;
+    private eventBus: EventBus = EventBus.getInstance();
 
     private constructor() { }
 
@@ -46,6 +48,7 @@ export class Invoker {
             console.log('[Invoker] Undoing command:', command.constructor.name);
             command.undo();
             this.redoStack.push(command);
+            this.emitCommandEvent('undo', command);
         } else {
             console.warn('[Invoker] Nothing to undo');
         }
@@ -58,6 +61,7 @@ export class Invoker {
             console.log('[Invoker] Redoing command:', command.constructor.name);
             command.execute();
             this.history.push(command);
+            this.emitCommandEvent('redo', command);
         }
     }
 
@@ -67,5 +71,26 @@ export class Invoker {
 
     public canRedo(): boolean {
         return !this.redoStack.isEmpty();
+    }
+
+    /**
+     * Emit event after undo/redo with entity data
+     * Format similar to facility-data-changed
+     */
+    private emitCommandEvent(action: 'undo' | 'redo', command: ICommand): void {
+        const commandAny = command as any;
+        const entity = commandAny.entity || null;
+        const entityData = entity ? convertEntityToJson(entity) : null;
+
+        const payload = {
+            action,
+            commandName: command.constructor.name,
+            entityId: entity?.identifier || null,
+            entityCategory: entity?.category || null,
+            entityData,
+        };
+
+        console.log(`[Invoker] ${action} event:`, payload);
+        this.eventBus.emit('command-executed', payload);
     }
 }

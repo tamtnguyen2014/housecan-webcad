@@ -230,6 +230,7 @@ export class WallEditTool {
         });
         this.invoker.setCommand(command);
         this.invoker.executeCommand();
+        EventBus.getInstance().emit('auto-dimension-refresh');
         this.deactivate(true, mode);
         break;
       case EditMode.ADD:
@@ -239,6 +240,7 @@ export class WallEditTool {
         });
         this.invoker.setCommand(command);
         this.invoker.executeCommand();
+        EventBus.getInstance().emit('auto-dimension-refresh');
         this.resetWallStyle(wall.konvaLine!, wall);
         this.deactivate(true, mode);
         break;
@@ -263,6 +265,7 @@ export class WallEditTool {
 
           this.invoker.setCommand(command);
           this.invoker.executeCommand();
+          EventBus.getInstance().emit('auto-dimension-refresh');
           this.deactivate(true, mode);
         }
         break;

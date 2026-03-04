@@ -9,8 +9,14 @@ import Konva from 'konva';
 
 // Constants
 const SNAP_THRESHOLD = 20; // Default snap threshold in pixels
+const WALL_SNAP_THRESHOLD = 0.4; // Wall snap threshold in meters (local coordinates)
 
 // Type definitions
+export interface WallSegment {
+  start: Point;
+  end: Point;
+}
+
 export interface PointConfig {
   minPoints?: number;
   eventName: string;
@@ -18,6 +24,12 @@ export interface PointConfig {
   getSnapPoints?: () => Point[];
   snapThreshold?: number;
   autoDisable?: boolean;
+  /**
+   * Returns a list of existing wall segments (start + end in floorPlanGroup local coords / meters).
+   * When the cursor is within WALL_SNAP_THRESHOLD (0.4m) of any segment line, snap to the
+   * nearest point on that segment instead of snapping to the grid.
+   */
+  getWallSegments?: () => WallSegment[];
 }
 
 export class PointDrawingHelper extends BaseDrawingHelper {
@@ -68,8 +80,38 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     let pos = this.getCanvasPosition(e.evt);
     let isSnappedToPoint = false;
 
+    // WALL SNAP PRIORITY: Snap to existing wall line (within 0.4m)
+    // If also near a grid point, snap the cursor to grid first, then re-project onto the segment
+    // so the final point is both on the wall and grid-aligned.
+    if (this.config?.getWallSegments) {
+      const wallSegments = this.config.getWallSegments();
+      const wallSnap = this.findNearestSegmentSnap(
+        pos,
+        wallSegments,
+        WALL_SNAP_THRESHOLD
+      );
+      if (wallSnap) {
+        // Try to align along the wall by grid-snapping the cursor and re-projecting
+        if (this.snapHandler && this.snapHandler.canSnap()) {
+          const gridSnappedPos = this.snapHandler.applySnapWithConversion(pos);
+          const gridOnWall = this.projectPointOntoSegment(
+            gridSnappedPos,
+            wallSnap.segment
+          );
+          if (gridOnWall) {
+            pos = gridOnWall;
+          } else {
+            pos = wallSnap.point;
+          }
+        } else {
+          pos = wallSnap.point;
+        }
+        isSnappedToPoint = true;
+      }
+    }
+
     // Apply snap to specific points first (priority)
-    if (this.config?.getSnapPoints) {
+    if (!isSnappedToPoint && this.config?.getSnapPoints) {
       const snapPoints = this.config.getSnapPoints();
       if (this.points.length > 0) {
         snapPoints.push(this.points[0]);
@@ -94,7 +136,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
           return;
         }
       }
-    } else {
+    } else if (!isSnappedToPoint) {
       // No snapPoints config, just snap to grid if available
       if (this.snapHandler && this.snapHandler.canSnap()) {
         pos = this.snapHandler.applySnapWithConversion(pos);
@@ -108,8 +150,36 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     let pos = this.getCanvasPosition(e.evt);
     let isSnappedToPoint = false;
 
+    // WALL SNAP PRIORITY: Snap to nearest point on existing wall lines (within 0.4m).
+    // Grid snap is also applied along the wall direction so the point is both
+    // constrained to the wall and grid-aligned.
+    if (this.config?.getWallSegments) {
+      const wallSegments = this.config.getWallSegments();
+      const wallSnap = this.findNearestSegmentSnap(
+        pos,
+        wallSegments,
+        WALL_SNAP_THRESHOLD
+      );
+      if (wallSnap) {
+        if (this.snapHandler && this.snapHandler.canSnap()) {
+          // Grid-snap the raw cursor, then re-project the grid point onto the wall segment
+          // so the snapped position is both grid-aligned and on the wall.
+          const gridSnappedPos = this.snapHandler.applySnapWithConversion(pos);
+          const gridOnWall = this.projectPointOntoSegment(
+            gridSnappedPos,
+            wallSnap.segment
+          );
+          pos = gridOnWall ?? wallSnap.point;
+        } else {
+          pos = wallSnap.point;
+        }
+        isSnappedToPoint = true;
+        this.showSnapIndicator(pos);
+      }
+    }
+
     // SNAP LOGIC 1: Snap to specific points (wall nodes, room nodes) - priority
-    if (this.config?.getSnapPoints) {
+    if (!isSnappedToPoint && this.config?.getSnapPoints) {
       const snapPoints = this.config.getSnapPoints();
       // Also add the start point to snap list (to close loop)
       if (this.points.length > 0) {
@@ -280,6 +350,81 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.snapShape.destroy();
       this.snapShape = null;
     }
+  }
+
+  /**
+   * Finds the nearest point on any wall segment within `threshold` meters.
+   * Returns both the snapped point and the matched segment so the caller can
+   * re-project a grid-snapped cursor back onto the same segment.
+   */
+  private findNearestSegmentSnap(
+    target: Point,
+    segments: WallSegment[],
+    threshold: number
+  ): { point: Point; segment: WallSegment } | null {
+    let best: { point: Point; segment: WallSegment } | null = null;
+    let minDist = threshold; // Only accept within threshold
+
+    for (const seg of segments) {
+      const { start, end } = seg;
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const lenSq = dx * dx + dy * dy;
+
+      let closestX: number;
+      let closestY: number;
+
+      if (lenSq === 0) {
+        // Degenerate segment — treat as point
+        closestX = start.x;
+        closestY = start.y;
+      } else {
+        // Clamp projection parameter to [0, 1]
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((target.x - start.x) * dx + (target.y - start.y) * dy) / lenSq
+          )
+        );
+        closestX = start.x + t * dx;
+        closestY = start.y + t * dy;
+      }
+
+      const dist = Math.sqrt(
+        Math.pow(target.x - closestX, 2) + Math.pow(target.y - closestY, 2)
+      );
+
+      if (dist < minDist) {
+        minDist = dist;
+        best = { point: { x: closestX, y: closestY }, segment: seg };
+      }
+    }
+
+    return best;
+  }
+
+  /**
+   * Projects `point` onto `segment`, clamped to the segment endpoints.
+   * Returns the projected point, or null if the segment is degenerate.
+   */
+  private projectPointOntoSegment(
+    point: Point,
+    segment: WallSegment
+  ): Point | null {
+    const { start, end } = segment;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lenSq = dx * dx + dy * dy;
+
+    if (lenSq === 0) return null;
+
+    const t = Math.max(
+      0,
+      Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lenSq)
+    );
+
+    return { x: start.x + t * dx, y: start.y + t * dy };
   }
 
   private findNearestPoint(

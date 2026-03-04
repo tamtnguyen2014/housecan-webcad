@@ -153,6 +153,21 @@ export function createPointWallConfig(structureItem?: StructureItem): PointConfi
     minPoints: 2, // Wall cần đúng 2 điểm
     eventName: 'wall-drawn',
     autoDisable: true,
+    /**
+     * Returns all existing standalone wall segments (startPoint → endPoint) from WallHandler.
+     * Coordinates are in floorPlanGroup local space (meters).
+     * Used by PointDrawingHelper to snap to the nearest point on any wall line within 0.4m.
+     */
+    getWallSegments: () => {
+      const wallHandler = WallHandler.getInstance();
+      const walls = wallHandler.getAllEntities();
+      return walls
+        .filter((wall) => wall.startPoint && wall.endPoint)
+        .map((wall) => ({
+          start: { x: wall.startPoint.x, y: wall.startPoint.y },
+          end: { x: wall.endPoint.x, y: wall.endPoint.y },
+        }));
+    },
     createDataCallback: (points: Point2D[]) => {
       if (points.length < 2) {
         console.warn('[WALL] Need at least 2 points for wall');

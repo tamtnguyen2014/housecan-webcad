@@ -7,7 +7,6 @@ import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import { GridHelper } from '../helpers/GridHelper';
 import Konva from 'konva';
-import { isPowerOfTwo } from 'three/src/math/MathUtils';
 
 // Type definitions
 export interface DragConfig {

@@ -2,9 +2,10 @@
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
 import { ElectricalEntity, FacilityEntity, RoomEntity } from '../Entity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import * as THREE from 'three';
-import { ElectricalItem } from '../../Services';
+import { ElectricalItem, Category } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
@@ -32,6 +33,7 @@ export class ElectricalHandler extends FacilityHandler {
   static getInstance(): ElectricalHandler {
     if (!ElectricalHandler.instance) {
       ElectricalHandler.instance = new ElectricalHandler();
+      HandlerRegistry.getInstance().register(Category.ELECTRICAL, ElectricalHandler.instance);
     }
     return ElectricalHandler.instance;
   }

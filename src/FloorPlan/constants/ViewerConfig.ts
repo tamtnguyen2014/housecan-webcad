@@ -135,7 +135,7 @@ export class ViewerConfig {
    */
   public static get WALL(): WallConfig {
     return {
-      THICKNESS: 12, // Độ dày tường (pixel)
+      THICKNESS: 10, // Độ dày tường (pixel)
       COLOR: '#B4B4B4', // Màu tường
       DETECTION_RADIUS: 5, // Phạm vi tìm kiếm node gần nhất (pixel)
       DRAWING_THICKNESS: 10, // Độ dày tường khi vẽ (pixel)

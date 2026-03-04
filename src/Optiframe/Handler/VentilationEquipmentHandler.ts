@@ -2,9 +2,10 @@
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
 import { VentilationEquipmentEntity, FacilityEntity, RoomEntity } from '../Entity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import * as THREE from 'three';
-import { VentilationItem } from '../../Services';
+import { VentilationItem, Category } from '../../Services';
 import { Point2D } from '../Utils';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
@@ -32,6 +33,7 @@ export class VentilationEquipmentHandler extends FacilityHandler {
   static getInstance(): VentilationEquipmentHandler {
     if (!VentilationEquipmentHandler.instance) {
       VentilationEquipmentHandler.instance = new VentilationEquipmentHandler();
+      HandlerRegistry.getInstance().register(Category.VENTILATION_EQUIPMENT, VentilationEquipmentHandler.instance);
     }
     return VentilationEquipmentHandler.instance;
   }

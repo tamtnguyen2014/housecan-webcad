@@ -2,7 +2,7 @@
   {
     "id": 2574,
     "created_at": "2025-12-18T13:46:53.877368+09:00",
-    "updated_at": "2026-03-03T01:34:30.611Z",
+    "updated_at": "2026-03-04T16:20:30.797Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -91,7 +91,7 @@
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "parentIdentifier": null,
       "story": 0,
       "sections": [
@@ -112,7 +112,7 @@
       "perimeter": 31.305228748826064,
       "walls": [
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_0",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_0",
           "type": "external",
           "startPoint": {
             "x": -1.261202179321974,
@@ -127,7 +127,7 @@
             "y": 5.930704722990486
           },
           "length": 8.409203,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -151,10 +151,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_1",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_1",
           "type": "external",
           "startPoint": {
             "x": -9.670404645240588,
@@ -169,7 +169,7 @@
             "y": 2.3997090970923725
           },
           "length": 7.0796866,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -193,10 +193,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_2",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_2",
           "type": "external",
           "startPoint": {
             "x": -9.172637744579598,
@@ -211,7 +211,7 @@
             "y": -1.1313734031146456
           },
           "length": 3.6034286,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -235,10 +235,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_3",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_3",
           "type": "external",
           "startPoint": {
             "x": -5.569209460875062,
@@ -253,7 +253,7 @@
             "y": -0.8638692716927019
           },
           "length": 0.44747406,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -277,10 +277,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_4",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_4",
           "type": "external",
           "startPoint": {
             "x": -5.121735101224365,
@@ -295,7 +295,7 @@
             "y": -1.0564462149832303
           },
           "length": 0.38515413,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -319,10 +319,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_5",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_5",
           "type": "external",
           "startPoint": {
             "x": -5.5692091966459865,
@@ -337,7 +337,7 @@
             "y": -0.9976214403277757
           },
           "length": 0.26750442,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -361,10 +361,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_6",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_6",
           "type": "external",
           "startPoint": {
             "x": -1.4033858809762318,
@@ -379,7 +379,7 @@
             "y": -0.9004243713876874
           },
           "length": 0.21393763,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -403,10 +403,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_7",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_7",
           "type": "external",
           "startPoint": {
             "x": -1.4033860681711603,
@@ -421,7 +421,7 @@
             "y": -1.0747235809252353
           },
           "length": 0.34859747,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -445,10 +445,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_8",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_8",
           "type": "external",
           "startPoint": {
             "x": -5.121735398542148,
@@ -463,7 +463,7 @@
             "y": -1.2490228069865734
           },
           "length": 3.7183492,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -487,10 +487,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         },
         {
-          "id": "304eb894-70e5-425b-b794-1515be714de6_wall_9",
+          "id": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_9",
           "type": "external",
           "startPoint": {
             "x": -1.189448604035953,
@@ -505,7 +505,7 @@
             "y": 2.5150967658908168
           },
           "length": 6.8314185,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0.016938021,
           "rotation": -140.82834033224324,
           "transform": [
@@ -529,7 +529,7 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "304eb894-70e5-425b-b794-1515be714de6"
+          "parentRoomId": "1c2d22b8-f697-48df-bf14-8a8eef6f99db"
         }
       ]
     }
@@ -537,7 +537,7 @@
   {
     "id": 2579,
     "created_at": "2025-12-18T13:46:53.879987+09:00",
-    "updated_at": "2026-03-03T01:34:30.611Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -574,11 +574,11 @@
         -8.050273,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_0",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_0",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         8.409203,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -602,7 +602,7 @@
   {
     "id": 2580,
     "created_at": "2025-12-18T13:46:53.880918+09:00",
-    "updated_at": "2026-03-03T01:34:30.611Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -639,11 +639,11 @@
         -7.8114567,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_1",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_1",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         7.0796866,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -667,7 +667,7 @@
   {
     "id": 2581,
     "created_at": "2025-12-18T13:46:53.881232+09:00",
-    "updated_at": "2026-03-03T01:34:30.611Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -704,11 +704,11 @@
         -3.7787085000000005,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_2",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_2",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         3.6034286,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -732,7 +732,7 @@
   {
     "id": 2582,
     "created_at": "2025-12-18T13:46:53.881548+09:00",
-    "updated_at": "2026-03-03T01:34:30.611Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -769,11 +769,11 @@
         -2.7067251000000003,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_3",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_3",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         0.44747406,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -797,7 +797,7 @@
   {
     "id": 2583,
     "created_at": "2025-12-18T13:46:53.881828+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -834,11 +834,11 @@
         -2.4161057,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_4",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_4",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         0.38515413,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -862,7 +862,7 @@
   {
     "id": 2584,
     "created_at": "2025-12-18T13:46:53.882105+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -899,11 +899,11 @@
         -2.7443552,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_5",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_5",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         0.26750442,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -927,7 +927,7 @@
   {
     "id": 2585,
     "created_at": "2025-12-18T13:46:53.882410+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.798Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -964,11 +964,11 @@
         -0.12081622999999986,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_6",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_6",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         0.21393763,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -992,7 +992,7 @@
   {
     "id": 2586,
     "created_at": "2025-12-18T13:46:53.882690+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1029,11 +1029,11 @@
         -0.05325603500000009,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_7",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_7",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         0.34859747,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -1057,7 +1057,7 @@
   {
     "id": 2587,
     "created_at": "2025-12-18T13:46:53.882967+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1094,11 +1094,11 @@
         -1.0924695,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_8",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_8",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         3.7183492,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -1122,7 +1122,7 @@
   {
     "id": 2588,
     "created_at": "2025-12-18T13:46:53.883244+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1159,11 +1159,11 @@
         -2.7238183,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_wall_9",
-      "parentIdentifier": "304eb894-70e5-425b-b794-1515be714de6",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_wall_9",
+      "parentIdentifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db",
       "dimensions": [
         6.8314185,
-        12,
+        10,
         0.016938021
       ],
       "isScanData": true,
@@ -1187,7 +1187,7 @@
   {
     "id": 2576,
     "created_at": "2025-12-18T13:46:53.878670+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1248,7 +1248,7 @@
         -0.8561871,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_fitting_0",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         0.99819666,
@@ -1256,13 +1256,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2577,
     "created_at": "2025-12-18T13:46:53.879055+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1323,7 +1324,7 @@
         -9.345466000000002,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_window_0",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_window_0",
       "parentIdentifier": null,
       "dimensions": [
         2.3516934,
@@ -1331,13 +1332,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2578,
     "created_at": "2025-12-18T13:46:53.879563+09:00",
-    "updated_at": "2026-03-03T01:34:30.612Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1398,7 +1400,7 @@
         -6.6953783,
         0.99999994
       ],
-      "identifier": "304eb894-70e5-425b-b794-1515be714de6_window_1",
+      "identifier": "1c2d22b8-f697-48df-bf14-8a8eef6f99db_window_1",
       "parentIdentifier": null,
       "dimensions": [
         2.3140655,
@@ -1406,13 +1408,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2589,
     "created_at": "2025-12-18T13:46:53.883584+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.799Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1491,7 +1494,7 @@
         0.99999994
       ],
       "referenceOriginTransform": null,
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "parentIdentifier": null,
       "story": 0,
       "sections": [
@@ -1512,7 +1515,7 @@
       "perimeter": 29.501593086838987,
       "walls": [
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_0",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_0",
           "type": "external",
           "startPoint": {
             "x": 6.0638428467899965,
@@ -1527,7 +1530,7 @@
             "y": 6.132959597551922
           },
           "length": 7.3279476,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1551,10 +1554,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_1",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_1",
           "type": "external",
           "startPoint": {
             "x": -1.1894482078609316,
@@ -1569,7 +1572,7 @@
             "y": -0.8633112236753567
           },
           "length": 3.6026046,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1593,10 +1596,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_2",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_2",
           "type": "external",
           "startPoint": {
             "x": 2.4085209011273454,
@@ -1611,7 +1614,7 @@
             "y": -0.6350269250264327
           },
           "length": 0.45858115,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1635,10 +1638,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_3",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_3",
           "type": "external",
           "startPoint": {
             "x": 2.412391747611188,
@@ -1653,7 +1656,7 @@
             "y": -0.7329891119217333
           },
           "length": 0.18645875,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1677,10 +1680,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_4",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_4",
           "type": "external",
           "startPoint": {
             "x": 2.867003601502822,
@@ -1695,7 +1698,7 @@
             "y": -0.8397810085673152
           },
           "length": 0.41910368,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1719,10 +1722,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_5",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_5",
           "type": "external",
           "startPoint": {
             "x": 2.875689880129057,
@@ -1737,7 +1740,7 @@
             "y": -1.0146955936153628
           },
           "length": 3.3379104,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1761,10 +1764,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_6",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_6",
           "type": "external",
           "startPoint": {
             "x": -1.2625308299144455,
@@ -1779,7 +1782,7 @@
             "y": 2.5782960813085865
           },
           "length": 6.957824,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0.016938021,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1803,10 +1806,10 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         },
         {
-          "id": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_7",
+          "id": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_7",
           "type": "external",
           "startPoint": {
             "x": 6.212882254450983,
@@ -1821,7 +1824,7 @@
             "y": 2.614399455719477
           },
           "length": 7.1905503,
-          "thickness": 12,
+          "thickness": 10,
           "height": 0,
           "rotation": -140.82834033224324,
           "transform": [
@@ -1845,7 +1848,7 @@
           "scale": 100,
           "isScanData": true,
           "isVisible": true,
-          "parentRoomId": "88e77d5b-fb18-4c73-9530-0d957080e14b"
+          "parentRoomId": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062"
         }
       ]
     }
@@ -1853,7 +1856,7 @@
   {
     "id": 2595,
     "created_at": "2025-12-18T13:46:53.885822+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1890,11 +1893,11 @@
         -3.2382553000000005,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_0",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_0",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         7.3279476,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -1918,7 +1921,7 @@
   {
     "id": 2596,
     "created_at": "2025-12-18T13:46:53.886186+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -1955,11 +1958,11 @@
         1.0555217,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_1",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_1",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         3.6026046,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -1983,7 +1986,7 @@
   {
     "id": 2597,
     "created_at": "2025-12-18T13:46:53.886815+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2020,11 +2023,11 @@
         2.1584408,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_2",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_2",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         0.45858115,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -2048,7 +2051,7 @@
   {
     "id": 2598,
     "created_at": "2025-12-18T13:46:53.887190+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2085,11 +2088,11 @@
         2.0908100000000003,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_3",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_3",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         0.18645875,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -2113,7 +2116,7 @@
   {
     "id": 2599,
     "created_at": "2025-12-18T13:46:53.887549+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2150,11 +2153,11 @@
         2.4647205000000003,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_4",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_4",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         0.41910368,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -2178,7 +2181,7 @@
   {
     "id": 2600,
     "created_at": "2025-12-18T13:46:53.887907+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2215,11 +2218,11 @@
         3.6570299,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_5",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_5",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         3.3379104,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -2243,7 +2246,7 @@
   {
     "id": 2601,
     "created_at": "2025-12-18T13:46:53.888301+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.800Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2280,11 +2283,11 @@
         -2.7732334000000005,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_6",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_6",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         6.957824,
-        12,
+        10,
         0.016938021
       ],
       "isScanData": true,
@@ -2308,7 +2311,7 @@
   {
     "id": 2602,
     "created_at": "2025-12-18T13:46:53.888668+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2345,11 +2348,11 @@
         1.8504398000000002,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_wall_7",
-      "parentIdentifier": "88e77d5b-fb18-4c73-9530-0d957080e14b",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_wall_7",
+      "parentIdentifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062",
       "dimensions": [
         7.1905503,
-        12,
+        10,
         0
       ],
       "isScanData": true,
@@ -2373,7 +2376,7 @@
   {
     "id": 2591,
     "created_at": "2025-12-18T13:46:53.884247+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2434,7 +2437,7 @@
         -4.3444777000000006,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_fitting_0",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_fitting_0",
       "parentIdentifier": null,
       "dimensions": [
         2.460098,
@@ -2442,13 +2445,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2592,
     "created_at": "2025-12-18T13:46:53.884562+09:00",
-    "updated_at": "2026-03-03T01:34:30.613Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2509,7 +2513,7 @@
         -2.043126,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_fitting_1",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_fitting_1",
       "parentIdentifier": null,
       "dimensions": [
         2.0336816,
@@ -2517,13 +2521,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2593,
     "created_at": "2025-12-18T13:46:53.884845+09:00",
-    "updated_at": "2026-03-03T01:34:30.614Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2584,7 +2589,7 @@
         -0.8179192500000001,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_fitting_2",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_fitting_2",
       "parentIdentifier": null,
       "dimensions": [
         1.0394303,
@@ -2592,13 +2597,14 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
     "id": 2594,
     "created_at": "2025-12-18T13:46:53.885129+09:00",
-    "updated_at": "2026-03-03T01:34:30.614Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
@@ -2659,7 +2665,7 @@
         3.6639073000000004,
         0.99999994
       ],
-      "identifier": "88e77d5b-fb18-4c73-9530-0d957080e14b_window_0",
+      "identifier": "67d4f5b9-24c1-4fac-ac2b-346bc8a2f062_window_0",
       "parentIdentifier": null,
       "dimensions": [
         3.2112472,
@@ -2667,22 +2673,23 @@
         0
       ],
       "story": 0,
-      "isScanData": true
+      "isScanData": true,
+      "isRemoved": false
     }
   },
   {
-    "id": "ff2038c7-992e-42bd-9b80-0d9f74379e2a",
-    "created_at": "2026-03-03T01:34:30.614Z",
-    "updated_at": "2026-03-03T01:34:30.614Z",
+    "id": "814c2e76-bd24-485e-a548-06b7fde09351",
+    "created_at": "2026-03-04T16:20:30.801Z",
+    "updated_at": "2026-03-04T16:20:30.801Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
     "client_id": 0,
-    "project_room_id": null,
+    "project_room_id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
     "project_drawing2ds_id": null,
     "type": "existing",
     "category_spec_master_id": null,
-    "element_master_id": 10022,
+    "element_master_id": null,
     "specs_id": null,
     "room_specs_id": null,
     "object_type": null,
@@ -2690,13 +2697,10 @@
     "location": 0,
     "spec_master_id": null,
     "annotation": {
-      "item_type": "pillar",
-      "attributes": {
-        "example_key": "example_value"
-      },
+      "item_type": "wall",
       "polygonCorners": [],
       "transform": [
-        1,
+        -1,
         0,
         0,
         0,
@@ -2706,38 +2710,52 @@
         0,
         0,
         0,
-        1,
+        -1,
         0,
+        3.1500000000000004,
         0,
-        0,
-        -3.15,
+        2.7,
         1
       ],
-      "identifier": "a70865b6-faa4-4fe1-80b9-8cccb1a12cd1",
-      "parentIdentifier": null,
+      "identifier": "4bcc633c-4656-4905-92e1-f12282733d98_wall_0",
+      "parentIdentifier": "4bcc633c-4656-4905-92e1-f12282733d98",
       "dimensions": [
-        0.005,
-        0.005,
+        3.6,
+        10,
         0
       ],
-      "story": 0,
       "isScanData": false,
+      "isVisible": true,
+      "startPoint": {
+        "x": 1.35,
+        "y": -2.7
+      },
+      "endPoint": {
+        "x": 4.95,
+        "y": -2.7
+      },
+      "center": {
+        "x": 3.1500000000000004,
+        "y": -2.7
+      },
+      "rotation": 0,
+      "scale": 100,
       "isRemoved": false
     }
   },
   {
-    "id": "144d118e-04b2-4aa2-a4f2-beee58fd475a",
-    "created_at": "2026-03-03T01:34:30.614Z",
-    "updated_at": "2026-03-03T01:34:30.614Z",
+    "id": "ab55b668-9252-4401-9668-78a1acfcb7f8",
+    "created_at": "2026-03-04T16:20:30.802Z",
+    "updated_at": "2026-03-04T16:20:30.802Z",
     "created_by": null,
     "updated_by": null,
     "deleted_at": null,
     "client_id": 0,
-    "project_room_id": null,
+    "project_room_id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
     "project_drawing2ds_id": null,
     "type": "existing",
     "category_spec_master_id": null,
-    "element_master_id": 10022,
+    "element_master_id": null,
     "specs_id": null,
     "room_specs_id": null,
     "object_type": null,
@@ -2745,39 +2763,427 @@
     "location": 0,
     "spec_master_id": null,
     "annotation": {
-      "item_type": "pillar",
-      "attributes": {
-        "example_key": "example_value"
-      },
+      "item_type": "wall",
       "polygonCorners": [],
+      "transform": [
+        -6.123233995736766e-17,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        -6.123233995736766e-17,
+        0,
+        4.95,
+        0,
+        4.725,
+        1
+      ],
+      "identifier": "4bcc633c-4656-4905-92e1-f12282733d98_wall_1",
+      "parentIdentifier": "4bcc633c-4656-4905-92e1-f12282733d98",
+      "dimensions": [
+        4.05,
+        10,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true,
+      "startPoint": {
+        "x": 4.95,
+        "y": -2.7
+      },
+      "endPoint": {
+        "x": 4.95,
+        "y": -6.75
+      },
+      "center": {
+        "x": 4.95,
+        "y": -4.725
+      },
+      "rotation": 0,
+      "scale": 100,
+      "isRemoved": false
+    }
+  },
+  {
+    "id": "0c18bd08-774a-467f-b18c-fbd93434a076",
+    "created_at": "2026-03-04T16:20:30.802Z",
+    "updated_at": "2026-03-04T16:20:30.802Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        1,
+        0,
+        -1.2246467991473532e-16,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1.2246467991473532e-16,
+        0,
+        1,
+        0,
+        3.1500000000000004,
+        0,
+        6.75,
+        1
+      ],
+      "identifier": "4bcc633c-4656-4905-92e1-f12282733d98_wall_2",
+      "parentIdentifier": "4bcc633c-4656-4905-92e1-f12282733d98",
+      "dimensions": [
+        3.6,
+        10,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true,
+      "startPoint": {
+        "x": 4.95,
+        "y": -6.75
+      },
+      "endPoint": {
+        "x": 1.35,
+        "y": -6.75
+      },
+      "center": {
+        "x": 3.1500000000000004,
+        "y": -6.75
+      },
+      "rotation": 0,
+      "scale": 100,
+      "isRemoved": false
+    }
+  },
+  {
+    "id": "5e1768b1-92ff-433a-a93d-70c43271b6ba",
+    "created_at": "2026-03-04T16:20:30.802Z",
+    "updated_at": "2026-03-04T16:20:30.802Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": null,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "wall",
+      "polygonCorners": [],
+      "transform": [
+        -6.123233995736766e-17,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        -6.123233995736766e-17,
+        0,
+        1.35,
+        0,
+        4.725,
+        1
+      ],
+      "identifier": "4bcc633c-4656-4905-92e1-f12282733d98_wall_3",
+      "parentIdentifier": "4bcc633c-4656-4905-92e1-f12282733d98",
+      "dimensions": [
+        4.05,
+        10,
+        0
+      ],
+      "isScanData": false,
+      "isVisible": true,
+      "startPoint": {
+        "x": 1.35,
+        "y": -6.75
+      },
+      "endPoint": {
+        "x": 1.35,
+        "y": -2.7
+      },
+      "center": {
+        "x": 1.35,
+        "y": -4.725
+      },
+      "rotation": 0,
+      "scale": 100,
+      "isRemoved": false
+    }
+  },
+  {
+    "id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
+    "created_at": "2026-03-04T16:20:30.802Z",
+    "updated_at": "2026-03-04T16:20:30.802Z",
+    "created_by": null,
+    "updated_by": null,
+    "deleted_at": null,
+    "client_id": 0,
+    "project_room_id": "eb01b794-b400-498c-ba66-e5ccfacc50a1",
+    "project_drawing2ds_id": null,
+    "type": "existing",
+    "category_spec_master_id": null,
+    "element_master_id": 10003,
+    "specs_id": null,
+    "room_specs_id": null,
+    "object_type": null,
+    "project": 0,
+    "location": 0,
+    "spec_master_id": null,
+    "annotation": {
+      "item_type": "room",
+      "polygonCorners": [
+        [
+          1.35,
+          -2.7,
+          0
+        ],
+        [
+          4.95,
+          -2.7,
+          0
+        ],
+        [
+          4.95,
+          -6.75,
+          0
+        ],
+        [
+          1.35,
+          -6.75,
+          0
+        ]
+      ],
       "transform": [
         1,
         0,
         0,
         0,
         0,
-        1,
-        0,
-        0,
-        0,
         0,
         1,
         0,
-        9,
+        0,
+        0,
+        1,
+        0,
+        0,
         0,
         0,
         1
       ],
-      "identifier": "725633ef-5fdf-4d85-8e28-30077dd98c17",
+      "referenceOriginTransform": null,
+      "identifier": "4bcc633c-4656-4905-92e1-f12282733d98",
       "parentIdentifier": null,
-      "dimensions": [
-        0.005,
-        0.005,
-        0
-      ],
       "story": 0,
       "isScanData": false,
-      "isRemoved": false
+      "isRemoved": false,
+      "areaSquareMeters": 14.58,
+      "perimeter": 15.3,
+      "walls": [
+        {
+          "id": "4bcc633c-4656-4905-92e1-f12282733d98_wall_0",
+          "type": "external",
+          "startPoint": {
+            "x": 1.35,
+            "y": -2.7
+          },
+          "endPoint": {
+            "x": 4.95,
+            "y": -2.7
+          },
+          "center": {
+            "x": 3.1500000000000004,
+            "y": -2.7
+          },
+          "length": 3.6,
+          "thickness": 10,
+          "height": 0,
+          "rotation": null,
+          "transform": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            3.1500000000000004,
+            0,
+            2.7,
+            1
+          ],
+          "scale": 100,
+          "isScanData": false,
+          "isVisible": true,
+          "parentRoomId": "4bcc633c-4656-4905-92e1-f12282733d98",
+          "isRemoved": false
+        },
+        {
+          "id": "4bcc633c-4656-4905-92e1-f12282733d98_wall_1",
+          "type": "external",
+          "startPoint": {
+            "x": 4.95,
+            "y": -2.7
+          },
+          "endPoint": {
+            "x": 4.95,
+            "y": -6.75
+          },
+          "center": {
+            "x": 4.95,
+            "y": -4.725
+          },
+          "length": 4.05,
+          "thickness": 10,
+          "height": 0,
+          "rotation": null,
+          "transform": [
+            6.123233995736766e-17,
+            0,
+            -1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            6.123233995736766e-17,
+            0,
+            4.95,
+            0,
+            4.725,
+            1
+          ],
+          "scale": 100,
+          "isScanData": false,
+          "isVisible": true,
+          "parentRoomId": "4bcc633c-4656-4905-92e1-f12282733d98",
+          "isRemoved": false
+        },
+        {
+          "id": "4bcc633c-4656-4905-92e1-f12282733d98_wall_2",
+          "type": "external",
+          "startPoint": {
+            "x": 4.95,
+            "y": -6.75
+          },
+          "endPoint": {
+            "x": 1.35,
+            "y": -6.75
+          },
+          "center": {
+            "x": 3.1500000000000004,
+            "y": -6.75
+          },
+          "length": 3.6,
+          "thickness": 10,
+          "height": 0,
+          "rotation": null,
+          "transform": [
+            -1,
+            0,
+            1.2246467991473532e-16,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -1.2246467991473532e-16,
+            0,
+            -1,
+            0,
+            3.1500000000000004,
+            0,
+            6.75,
+            1
+          ],
+          "scale": 100,
+          "isScanData": false,
+          "isVisible": true,
+          "parentRoomId": "4bcc633c-4656-4905-92e1-f12282733d98",
+          "isRemoved": false
+        },
+        {
+          "id": "4bcc633c-4656-4905-92e1-f12282733d98_wall_3",
+          "type": "external",
+          "startPoint": {
+            "x": 1.35,
+            "y": -6.75
+          },
+          "endPoint": {
+            "x": 1.35,
+            "y": -2.7
+          },
+          "center": {
+            "x": 1.35,
+            "y": -4.725
+          },
+          "length": 4.05,
+          "thickness": 10,
+          "height": 0,
+          "rotation": null,
+          "transform": [
+            6.123233995736766e-17,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -1,
+            0,
+            6.123233995736766e-17,
+            0,
+            1.35,
+            0,
+            4.725,
+            1
+          ],
+          "scale": 100,
+          "isScanData": false,
+          "isVisible": true,
+          "parentRoomId": "4bcc633c-4656-4905-92e1-f12282733d98",
+          "isRemoved": false
+        }
+      ]
     }
   }
 ]
