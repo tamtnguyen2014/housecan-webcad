@@ -1988,7 +1988,7 @@ export class FloorPlanViewer {
    * @param enabled - true to reduce opacity and disable dragging (Existing mode), false to restore
    */
   public setRoomGroupsReducedOpacity(enabled: boolean): void {
-    const REDUCED_OPACITY = 0.3;
+    const REDUCED_OPACITY = 0.5;
     const NORMAL_OPACITY = 1;
 
     if (!this.groups.rooms) {
@@ -2016,11 +2016,11 @@ export class FloorPlanViewer {
         ) {
           group.opacity(enabled ? REDUCED_OPACITY : NORMAL_OPACITY);
           // Check if object is locked before enabling drag
-          if (!enabled && this.lockedObjects.has(roomId)) {
-            group.draggable(false);
-          } else {
-            group.draggable(!enabled);
-          }
+          // if (!enabled && this.lockedObjects.has(roomId)) {
+          group.draggable(false);
+          // } else {
+          //   group.draggable(!enabled);
+          // }
         }
       }
     });

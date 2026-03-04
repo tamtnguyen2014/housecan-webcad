@@ -191,7 +191,9 @@ export class SitescanLayer {
 
       if (Array.isArray(data)) {
         // Tìm item có type là 'site_scan' trong mảng
-        const sitescanItem = data.find((item: any) => item.type === 'site_scan');
+        const sitescanItem = data.find(
+          (item: any) => item.type === 'site_scan'
+        );
         if (sitescanItem && sitescanItem.annotation) {
           // Load dữ liệu chính
           this.loadData(sitescanItem.annotation);
