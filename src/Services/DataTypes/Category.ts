@@ -15,6 +15,7 @@ export enum Category {
     FLOOR_CONTAINER = "floor_container",
     PILLAR = "pillar",
     DRAFT = "draft",
+    SITESCAN = "sitescan",
     SHAPE = "shape",
 }
 
