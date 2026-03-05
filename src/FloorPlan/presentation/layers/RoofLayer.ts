@@ -30,6 +30,11 @@ export type RoofStyle =
   | 'irimoya';
 
 /**
+ * Type of roof (existing or planned)
+ */
+export type RoofType = 'existing' | 'plan';
+
+/**
  * A single roof polygon entry (input data shape)
  */
 export type ShedRoofDirection = 'down' | 'up' | 'right' | 'left';
@@ -39,8 +44,10 @@ export interface RoofPolygonData {
   identifier: string;
   /** Array of 2D points forming the roof outline (in world units) */
   points: { x: number; y: number }[];
-  /** Style of the roof */
+  /** Style of the roof (ageometric style) */
   style?: RoofStyle;
+  /** Type of the roof (existing/plan) */
+  type?: RoofType;
   /** General overhang for hip/flat/shed styles (mm) */
   overhang?: number;
   /** Gable-only: Hiên – eave overhang on long sides (mm) */
@@ -168,6 +175,7 @@ export class RoofLayer {
       roofEntity.identifier = data.identifier;
       roofEntity.setPolygon(data.points);
       roofEntity.roofStyle = newPolygon.style ?? 'shed';
+      roofEntity.type = newPolygon.type ?? 'existing';
       roofEntity.overhang = newPolygon.overhang ?? 400;
       roofEntity.eaveOverhang = newPolygon.eaveOverhang ?? 400; // Hiên
       roofEntity.gableOverhang = newPolygon.gableOverhang ?? 200; // Hồi
@@ -628,18 +636,15 @@ export class RoofLayer {
           group.add(arrow);
         } else {
           // Temporarily removed the edge skip
-          let strokeColor = '#FF8C00'; // Default Orange for hip lines
-          let dash = [0.2, 0.2]; // More frequent dashes (20cm)
+          let strokeColor = '#ef4444'; // Red for lines
+          let dash: number[] | undefined = undefined; // Solid lines
 
           if (line.type === 'ridge') {
-            strokeColor = '#00FF00'; // Green for ridge
-            dash = [0.1, 0.1]; // Very frequent dashes (10cm)
+            strokeColor = '#ef4444'; // Red for ridge
           } else if (line.type === 'valley') {
-            strokeColor = '#FF00FF'; // Magenta for valley
+            strokeColor = '#ef4444'; // Red for valley
           } else if (line.type === 'edge') {
-            // Draw edge lines in transparent or something else so we can see what it was
-            strokeColor = 'rgba(255, 0, 0, 0.5)';
-            dash = [0.1, 0.1];
+            strokeColor = 'rgba(239, 68, 68, 0.5)'; // Semi-transparent red for edges
           }
 
           const innerLine = new Konva.Line({

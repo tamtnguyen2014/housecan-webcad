@@ -16,6 +16,7 @@ export class RoofEntity extends BaseEntity implements IGroupEntity {
 
     // Specific roof properties
     roofStyle: string = 'hip';
+    type: string = 'existing';
     overhang: number = 0;          // General overhang for hip/flat/shed styles (mm)
     rise: number = 1000;
     run: number = 2000;

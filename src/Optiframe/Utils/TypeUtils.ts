@@ -453,6 +453,7 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 eaveHeightOffset: object.eaveHeightOffset ?? 0, // 軒高±
                 finishId: object.finishId ?? null,            // 仕上げ
                 substrateId: object.substrateId ?? null,      // 下地
+                type: object.type || 'existing',            // Mặc định là existing
             };
 
             const annotationData: AnnotationData = {

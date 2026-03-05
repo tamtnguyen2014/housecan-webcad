@@ -299,6 +299,7 @@ export class PointDrawingRoofHelper {
       fill: 'rgba(239, 68, 68, 0.1)',
       listening: false,
       closed: true, // Always show closed polygon preview for roof
+      dash: undefined,
     });
 
     this.layer.add(this.previewShape);

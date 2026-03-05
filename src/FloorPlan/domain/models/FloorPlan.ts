@@ -2234,6 +2234,10 @@ export class FloorPlan {
         entity.finishId = item.annotation.attributes.finishId; // 仕上げ
       if (item.annotation.attributes.substrateId !== undefined)
         entity.substrateId = item.annotation.attributes.substrateId; // 下地
+      if (item.annotation.attributes.type !== undefined)
+        entity.type = item.annotation.attributes.type;
+      else if (item.annotation.attributes.style !== undefined)
+        entity.type = item.annotation.attributes.style;
     }
 
     entity.object_id = item.id?.toString() || '';
