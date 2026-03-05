@@ -1320,6 +1320,10 @@ export class WallHandler extends StructureHandler<WallEntity> {
         const distStart = this.calculatePointDistance(wall.startPoint, pt);
         const distEnd = this.calculatePointDistance(wall.endPoint, pt);
         pointToUpdate = distStart < distEnd ? 'start' : 'end';
+      } else if (this.isSamePoint(wall.startPoint, pt)) {
+        return
+      } else if (this.isSamePoint(wall.endPoint, pt)) {
+        return
       } else if (isStartReady) {
         pointToUpdate = 'start';
       } else if (isEndReady) {
