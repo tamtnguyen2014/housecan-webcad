@@ -516,6 +516,11 @@ export class RoofLayer {
     const group = new Konva.Group({
       name: `roof-group-${roof.identifier ?? index}`,
     });
+    group.setAttr('roofType', roof.type);
+
+    const GRAY_STROKE = '#9ca3af';
+    const GRAY_FILL = 'rgba(156, 163, 175, 0.15)';
+    const isExisting = roof.type === 'existing';
 
     // Original internal wall points (Blue fill/stroke)
     const flatInnerPoints = roof.points.flatMap((p) => [p.x, p.y]);
@@ -523,7 +528,7 @@ export class RoofLayer {
       points: flatInnerPoints,
       closed: true,
       fill: 'rgba(0, 174, 239, 0)', // Transparent fill
-      stroke: '#00AEEF', // Blue
+      stroke: isExisting ? GRAY_STROKE : '#00AEEF', // Gray if existing, else Blue
       strokeWidth: roof.strokeWidth ?? this.DEFAULT_STROKE_WIDTH,
       listening: false,
       name: `roof-inner-polygon-${roof.identifier ?? index}`,
@@ -535,8 +540,10 @@ export class RoofLayer {
     const outerPolygon = new Konva.Line({
       points: flatOuterPoints,
       closed: true,
-      fill: roof.fillColor ?? 'rgba(255, 87, 51, 0.2)', // Light Red / Pinkish
-      stroke: roof.strokeColor ?? '#FF5733', // Orange/Red
+      fill: isExisting
+        ? GRAY_FILL
+        : (roof.fillColor ?? 'rgba(255, 87, 51, 0.2)'),
+      stroke: isExisting ? GRAY_STROKE : (roof.strokeColor ?? '#FF5733'),
       strokeWidth: roof.strokeWidth ?? this.DEFAULT_STROKE_WIDTH,
       listening: true, // MUST BE TRUE to receive mouse events like contextmenu
       name: `roof-outer-polygon-${roof.identifier ?? index}`,
@@ -561,7 +568,7 @@ export class RoofLayer {
         y: cy,
         text: roof.label,
         fontSize: 0.3,
-        fill: '#1f2937',
+        fill: isExisting ? GRAY_STROKE : '#1f2937',
         listening: false,
         scaleY: -1,
       });
@@ -627,8 +634,8 @@ export class RoofLayer {
             points: [line.start.x, line.start.y, line.end.x, line.end.y],
             pointerLength: 0.5,
             pointerWidth: 0.5,
-            fill: '#3b82f6', // blue
-            stroke: '#3b82f6',
+            fill: isExisting ? GRAY_STROKE : '#3b82f6', // blue
+            stroke: isExisting ? GRAY_STROKE : '#3b82f6',
             strokeWidth: (roof.strokeWidth ?? this.DEFAULT_STROKE_WIDTH) * 2,
             listening: false,
             name: `roof-innerLine-${roof.identifier ?? index}-${lineIndex}`,
@@ -636,15 +643,17 @@ export class RoofLayer {
           group.add(arrow);
         } else {
           // Temporarily removed the edge skip
-          let strokeColor = '#ef4444'; // Red for lines
+          let strokeColor = isExisting ? GRAY_STROKE : '#ef4444'; // Red for lines
           let dash: number[] | undefined = undefined; // Solid lines
 
-          if (line.type === 'ridge') {
-            strokeColor = '#ef4444'; // Red for ridge
-          } else if (line.type === 'valley') {
-            strokeColor = '#ef4444'; // Red for valley
-          } else if (line.type === 'edge') {
-            strokeColor = 'rgba(239, 68, 68, 0.5)'; // Semi-transparent red for edges
+          if (!isExisting) {
+            if (line.type === 'ridge') {
+              strokeColor = '#ef4444'; // Red for ridge
+            } else if (line.type === 'valley') {
+              strokeColor = '#ef4444'; // Red for valley
+            } else if (line.type === 'edge') {
+              strokeColor = 'rgba(239, 68, 68, 0.5)'; // Semi-transparent red for edges
+            }
           }
 
           const innerLine = new Konva.Line({
@@ -798,6 +807,10 @@ export class RoofLayer {
 
     this.roofGroup.getChildren().forEach((group) => {
       if (!(group instanceof Konva.Group)) return;
+
+      // Skip grayscale for existing roofs
+      if (group.getAttr('roofType') === 'existing') return;
+
       group.getChildren().forEach((node) => {
         if (node instanceof Konva.Line || node instanceof Konva.Arrow) {
           if (gray) {
