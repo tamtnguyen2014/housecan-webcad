@@ -40,6 +40,7 @@ export class WallEditTool {
     this.layer.add(this.previewNode);
   }
 
+
   // API cho khách hàng sử dụng
   public activate(roomId: string, mode: EditMode) {
     this.deactivate(false, mode); // Cleanup trước
@@ -105,7 +106,6 @@ export class WallEditTool {
 
         // Click Action
         shape.on('click.wallTool', (e) => {
-          console.log('[DEBUG] bindEvents click');
           e.cancelBubble = true;
           this.executeAction(mode, wall);
         });
@@ -150,7 +150,8 @@ export class WallEditTool {
       const wallHandler = WallHandler.getInstance();
       const allWalls = wallHandler.getAllEntities();
       allWalls.forEach((wall) => {
-        const shape = wall.konvaLine;
+        if (wall.parentIdentifier) return; // Chỉ cho thao tác edit các wall standalone
+        const shape = wall.group?.getChildren()[0] as Konva.Line;
         if (shape) {
           shape.off('.wallTool');
         }
@@ -230,6 +231,7 @@ export class WallEditTool {
         });
         this.invoker.setCommand(command);
         this.invoker.executeCommand();
+        EventBus.getInstance().emit('auto-dimension-refresh');
         this.deactivate(true, mode);
         break;
       case EditMode.ADD:
@@ -239,6 +241,7 @@ export class WallEditTool {
         });
         this.invoker.setCommand(command);
         this.invoker.executeCommand();
+        EventBus.getInstance().emit('auto-dimension-refresh');
         this.resetWallStyle(wall.konvaLine!, wall);
         this.deactivate(true, mode);
         break;
@@ -263,6 +266,7 @@ export class WallEditTool {
 
           this.invoker.setCommand(command);
           this.invoker.executeCommand();
+          EventBus.getInstance().emit('auto-dimension-refresh');
           this.deactivate(true, mode);
         }
         break;
@@ -321,7 +325,6 @@ export class WallEditTool {
 
       case EditMode.CONNECT_WALL_STANDALONE:
         this.wallMergeList.push(wall);
-        console.log('[DEBUG] wallMergeList', this.wallMergeList);
         if (this.wallMergeList.length === 2) {
           const result = wallHandler.updateConnectedWalls(
             this.wallMergeList[0],

@@ -133,6 +133,7 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     group.off('dragend');
     group.off('contextmenu');
     group.off('mousedown');
+    group.off('dblclick');
 
     group.on('mousedown', (e) => this.handleMouseDown(e as Konva.KonvaEventObject<MouseEvent>, entity));
     group.on('click', (e) => this.handleClick(e as Konva.KonvaEventObject<MouseEvent>, entity));
@@ -140,6 +141,7 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
+    group.on('dblclick', (e) => this.handleDoubleClick(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
@@ -241,8 +243,22 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
 
     this.commitTransformCommand(entity, group, null);
 
+    // Detect parent container at final position
+    const mousePoint = this.getMousePointFromEvent(e);
+    let nextContainerId: string | null = null;
+    if (mousePoint) {
+      const roomHandler = RoomHandler.getInstance();
+      const roomEntity = roomHandler.findRoomContainingPoint(mousePoint.x, mousePoint.y);
+      nextContainerId = roomEntity?.identifier ?? null;
+      if (roomEntity) {
+        (entity as any).parentIdentifier = roomEntity.identifier;
+        (entity as any).parent = roomEntity;
+        (entity as any).project_room_id = roomEntity.attributes?.project_room_id?.toString() || roomEntity.metaData?.project_room_id?.toString() || null;
+      }
+    }
+
     this.emitDataChangedEvent(entity.id, entity, true);
-    this.emitMovedEvent(entity.identifier, group.x(), group.y(), group.rotation(), entity, null);
+    this.emitMovedEvent(entity.identifier, group.x(), group.y(), group.rotation(), entity, nextContainerId);
   }
 
   protected handleContextMenu(e: Konva.KonvaEventObject<MouseEvent>, entity: TEntity): void {
@@ -250,6 +266,42 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     e.evt.preventDefault();
     e.cancelBubble = true;
     this.eventBus?.emit('entity-context-menu', { event: e, entity });
+  }
+
+  /**
+   * Handle double click event
+   * Emit entity-double-clicked event but keep transformer (don't clear selection)
+   */
+  protected handleDoubleClick(e: Konva.KonvaEventObject<MouseEvent>, entity: TEntity): void {
+    e.cancelBubble = true;
+
+    const entityData = convertEntityToJson(entity);
+
+    // Find parent room container
+    let parentEntityJson = null;
+    const parentId = (entity as any).parentIdentifier;
+    if (parentId) {
+      const roomHandler = RoomHandler.getInstance();
+      const parentRoom = roomHandler.getEntity(parentId);
+      if (parentRoom) {
+        parentEntityJson = convertEntityToJson(parentRoom);
+      }
+    }
+    // Fallback: find room containing this entity's position
+    if (!parentEntityJson && entity.center) {
+      const roomHandler = RoomHandler.getInstance();
+      const containingRoom = roomHandler.findRoomContainingPoint(entity.center.x, entity.center.y);
+      if (containingRoom) {
+        parentEntityJson = convertEntityToJson(containingRoom);
+      }
+    }
+
+    this.eventBus?.emit('entity-double-clicked', {
+      entityId: entity.identifier,
+      entityData: entityData,
+      category: entity.category,
+      parentEntity: parentEntityJson,
+    });
   }
 
   // ============================================================================
@@ -363,6 +415,7 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     entityAny.parentIdentifier = nextContainerId || '';
 
     if (roomEntity) {
+      entityAny.parent = roomEntity;
       entityAny.project_room_id = roomEntity.attributes?.project_room_id?.toString() || null;
     }
 

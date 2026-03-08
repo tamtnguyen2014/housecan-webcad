@@ -299,6 +299,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     group.off('dragend');
     group.off('contextmenu');
     group.off('mousedown');
+    group.off('dblclick');
 
     // Enable dragging for wall (similar to FacilityHandler)
     group.draggable(true);
@@ -360,6 +361,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
+    group.on('dblclick', (e) => this.handleDoubleClick(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
@@ -1318,6 +1320,10 @@ export class WallHandler extends StructureHandler<WallEntity> {
         const distStart = this.calculatePointDistance(wall.startPoint, pt);
         const distEnd = this.calculatePointDistance(wall.endPoint, pt);
         pointToUpdate = distStart < distEnd ? 'start' : 'end';
+      } else if (this.isSamePoint(wall.startPoint, pt)) {
+        return
+      } else if (this.isSamePoint(wall.endPoint, pt)) {
+        return
       } else if (isStartReady) {
         pointToUpdate = 'start';
       } else if (isEndReady) {

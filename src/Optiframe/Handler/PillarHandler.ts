@@ -1,6 +1,7 @@
 // src/Optiframe/Handler/PillarHandler.ts
 import { StructureHandler } from './StructureHandler';
 import { PillarEntity } from '../Entity/PillarEntity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
 import { Category, StructureItem, BaseItem } from '../../Services';
@@ -25,6 +26,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
   static getInstance(): PillarHandler {
     if (!PillarHandler.instance) {
       PillarHandler.instance = new PillarHandler();
+      HandlerRegistry.getInstance().register([Category.PILLAR, Category.STRUCTURE], PillarHandler.instance);
     }
     return PillarHandler.instance;
   }
@@ -178,6 +180,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     group.off('dragend');
     group.off('contextmenu');
     group.off('mousedown');
+    group.off('dblclick');
 
     // Enable dragging for pillar
     group.draggable(true);
@@ -226,6 +229,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     group.on('dragmove', (e) => this.handleDragMove(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('dragend', (e) => this.handleDragEnd(e as Konva.KonvaEventObject<DragEvent>, entity));
     group.on('contextmenu', (e) => this.handleContextMenu(e as Konva.KonvaEventObject<MouseEvent>, entity));
+    group.on('dblclick', (e) => this.handleDoubleClick(e as Konva.KonvaEventObject<MouseEvent>, entity));
   }
 
   // ============================================================================
@@ -380,9 +384,7 @@ export class PillarHandler extends StructureHandler<PillarEntity> implements IUn
     const transform = new THREE.Matrix4();
     const rad = (-entity.rotation * Math.PI) / 180;
     transform.makeRotationY(rad);
-    const meterX = entity.center.x / this.scale;
-    const meterZ = -entity.center.y / this.scale;
-    transform.setPosition(meterX, 0, meterZ);
+    transform.setPosition(entity.center.x, 0, entity.center.y);
     entity.transform = transform;
 
     // 3. Update Parent/Room Info (Should handleDragMove logic cover this via super?)

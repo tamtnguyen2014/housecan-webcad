@@ -21,6 +21,8 @@ import { BaseEntity } from '../Entity';
 import { WallHandler } from './WallHandler';
 import { MergeRoomsCommand } from '../../Manager/Command/MergeRoomsCommand';
 import { SplitRoomsCommand } from '../../Manager/Command/SplitRoomsCommand';
+import { IEntity } from '../Interfaces';
+import { HandlerRegistry } from './HandlerRegistry';
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -92,7 +94,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // ============================================================================
   // Rendering Context Setup
   // ============================================================================
-  public getEntities(){
+  public getEntities() {
     return this.entities;
   }
   setRenderingContext(
@@ -427,6 +429,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     } else {
       console.log(`[RoomHandler.addEntity] No walls to restore for room ${roomEntity.identifier}`);
     }
+
+    // Restore child entities (objects, fittings, stairs, etc.) to their specific handlers
+    if (roomEntity.entities && roomEntity.entities.items.length > 0) {
+      console.log(`[RoomHandler.addEntity] Restoring ${roomEntity.entities.items.length} child entities for room ${roomEntity.identifier}`);
+      roomEntity.entities.items.forEach((childEntity: IEntity) => {
+        this._restoreChildEntityToHandler(childEntity);
+      });
+    }
   }
 
   public override deleteEntity(identifier: string): boolean {
@@ -449,6 +459,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       const wallHandler = WallHandler.getInstance();
       entity.wallEntities.forEach(wall => {
         wallHandler.restoreEntity(wall);
+      });
+    }
+
+    // Restore child entities (objects, fittings, stairs, etc.) to their specific handlers
+    if (entity.entities && entity.entities.items.length > 0) {
+      console.log(`[RoomHandler.restoreEntity] Restoring ${entity.entities.items.length} child entities for room ${entity.identifier}`);
+      entity.entities.items.forEach((childEntity: IEntity) => {
+        this._restoreChildEntityToHandler(childEntity);
       });
     }
 
@@ -525,7 +543,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       if (!roomEntity.polygon || roomEntity.polygon.length < 3) {
         continue;
       }
-
       // Apply transform để chuyển polygon từ local sang world coordinates
       const transformedPolygon = MathUtils.applyTransform(
         roomEntity.polygon,
@@ -694,7 +711,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       // 4. Snap the target point
       const snappedPoint = this.snapHandler.applySnap(targetPointWorld);
 
-      // 5. Back-calculate the group's stage position from the snapped point
       return {
         x: (snappedPoint.x - activeOffset.x) * stageScale + stagePos.x,
         y: (snappedPoint.y - activeOffset.y) * stageScale + stagePos.y
@@ -1161,6 +1177,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         length: edge.length
       })) || [],
     });
+
+    // Trigger auto-dimension recalculation
+    this.eventBus?.emit('auto-dimension-refresh');
   }
 
   /**
@@ -1653,6 +1672,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     } else {
       this.hideSnapIndicator();
     }
+
+    const konvaGroup = e.target as Konva.Group;
+    this.applySnapToWallForGroup(konvaGroup, room?.identifier ?? '');
   }
 
   private handleRoomDragEnd(
@@ -1689,7 +1711,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.transform.fromArray(currentTransform);
 
     const walls = room.wallEntities;
-    console.log("walls before updated:", walls);
     if (walls && walls.length > 0) {
       walls.forEach(wall => {
         const wallTransformArr = wall.transform.toArray();
@@ -1710,12 +1731,14 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Reset group position and re-render to bake transform into shape
     const konvaGroup = e.target as Konva.Group;
+    this.applySnapToWallForGroup(konvaGroup, room?.identifier ?? '');
     konvaGroup.position({ x: 0, y: 0 });
 
     // Defensive check: ensure konvaGroup is a Konva.Group and has destroyChildren method
     if (konvaGroup && typeof konvaGroup.destroyChildren === 'function') {
       konvaGroup.destroyChildren();
     }
+
     room.group = konvaGroup;
     room.render(this.scale, true);
     this.setupRoomEventHandlers(konvaGroup, room);
@@ -1780,6 +1803,272 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Cập nhật danh sách phòng liền kề sau khi drag
     this.updateAdjacentRoomsList();
+
+    // Trigger auto-dimension recalculation
+    this.eventBus?.emit('auto-dimension-refresh');
+  }
+
+  /**
+   * Apply snap to wall for room group.
+   * Checks multiple points (center, edges, corners) to find the best snap.
+   */
+  public applySnapToWallForGroup(
+    group: Konva.Group,
+    roomId: string | null,
+  ): void {
+    // 1. Get Group Position (these act as translation deltas during drag)
+    let groupX = group.x();
+    let groupY = group.y();
+
+    // 2. Lấy Bounding Box của toàn bộ Room Group dựa trên hệ toạ độ của parent (layer)
+    const parentContainer = group.getParent();
+    if (!parentContainer) return;
+
+    const rect = group.getClientRect({ relativeTo: parentContainer });
+    const wallThickness = 10;
+    const halfThickness = (wallThickness / this.scale) / 2;
+
+    const minX = rect.x;
+    const maxX = rect.x + rect.width;
+    const minY = rect.y;
+    const maxY = rect.y + rect.height;
+    const midX = rect.x + rect.width / 2;
+    const midY = rect.y + rect.height / 2;
+
+    // 3. Define Probe Points trực tiếp từ tọa độ Bounding Box của parent
+    const points = [
+      { x: minX + halfThickness, y: midY },       // Left Mid
+      { x: maxX - halfThickness, y: midY },       // Right Mid
+      { x: midX, y: minY + halfThickness },       // Top Mid
+      { x: midX, y: maxY - halfThickness },       // Bottom Mid
+      { x: minX + halfThickness, y: minY + halfThickness },       // Top-Left
+      { x: maxX - halfThickness, y: minY + halfThickness },       // Top-Right
+      { x: maxX - halfThickness, y: maxY - halfThickness },       // Bottom-Right
+      { x: minX + halfThickness, y: maxY - halfThickness }        // Bottom-Left
+    ];
+    const pointsToCheckInside = [
+      { x: minX, y: midY },       // Left Mid
+      { x: maxX, y: midY },       // Right Mid
+      { x: midX, y: minY },       // Top Mid
+      { x: midX, y: maxY },       // Bottom Mid
+    ];
+
+    // 4. Find Best Snap
+    let bestSnapPoint: { x: number, y: number } | null = null;
+    let minDiff = Infinity;
+    let bestDelta = { x: 0, y: 0 };
+    let snapType = 'none'; // 'corner' or 'wall
+
+    for (let i = 0; i < points.length; i++) {
+      const probeX = points[i].x;
+      const probeY = points[i].y;
+
+      // Check Corner Snap FIRST (High Priority)
+      const cornerSnap = this.findNearestCornerSnapPoint(probeX, probeY, roomId);
+      if (cornerSnap) {
+        const dx = cornerSnap.x - probeX;
+        const dy = cornerSnap.y - probeY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < minDiff || snapType === 'wall') {
+          if (snapType !== 'corner' || dist < minDiff) {
+            minDiff = dist;
+            bestSnapPoint = cornerSnap;
+            bestDelta = { x: dx, y: dy };
+            snapType = 'corner';
+          }
+        }
+      }
+
+      // Check Wall Snap
+      if (snapType !== 'corner') {
+        if (i > 4) {
+          let wallSnap = this.findNearestWallSnapPoint(probeX, probeY, roomId, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+          if (wallSnap) {
+            const dx = wallSnap.x - probeX;
+            const dy = wallSnap.y - probeY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < minDiff) {
+              minDiff = dist;
+              bestSnapPoint = wallSnap;
+              bestDelta = { x: dx, y: dy };
+              snapType = 'wall';
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Apply Best Snap Delta
+    if (bestSnapPoint) {
+      // Room không nên tự động xoay khi dính lên tường, vì có thể làm hỏng toạ độ transform polygon.
+      // Chỉ dịch chuyển position dựa trên bestDelta.
+      group.position({
+        x: groupX + bestDelta.x,
+        y: groupY + bestDelta.y
+      });
+      group.getLayer()?.batchDraw();
+    }
+  }
+
+  /**
+   * Find nearest corner (vertex) snap point.
+   */
+  protected findNearestCornerSnapPoint(
+    pointX: number,
+    pointY: number,
+    roomId: string | null,
+  ): { x: number; y: number } | null {
+    const rooms = this.entities.items;
+    if (!rooms || rooms.length === 0) return null;
+
+    let minDistance = 0.3; // Threshold
+    let snapPoint = null;
+
+    for (const roomEntity of rooms) {
+      if (roomId && roomEntity.identifier === roomId) continue; // Bỏ qua phòng hiện tại
+      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
+
+      const roomPolygon = roomEntity.polygon;
+      const transformData = roomEntity.transform;
+      const transformedPolygon = MathUtils.applyTransform(
+        roomPolygon,
+        transformData || []
+      );
+
+      let wallThickness = 10;
+      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+        wallThickness = roomEntity.wallEntities[0].height || roomEntity.wallEntities[0].thickness || 10;
+      }
+
+      for (let i = 0; i < transformedPolygon.length; i++) {
+        const vertex = transformedPolygon[i];
+        const prevVertex = transformedPolygon[(i - 1 + transformedPolygon.length) % transformedPolygon.length];
+        const nextVertex = transformedPolygon[(i + 1) % transformedPolygon.length];
+
+        const wall1Dx = vertex.x - prevVertex.x;
+        const wall1Dy = vertex.y - prevVertex.y;
+        const wall1Length = Math.sqrt(wall1Dx * wall1Dx + wall1Dy * wall1Dy);
+
+        const wall2Dx = nextVertex.x - vertex.x;
+        const wall2Dy = nextVertex.y - vertex.y;
+        const wall2Length = Math.sqrt(wall2Dx * wall2Dx + wall2Dy * wall2Dy);
+
+        if (wall1Length > 0 && wall2Length > 0) {
+          const wall1NormX = wall1Dx / wall1Length;
+          const wall1NormY = wall1Dy / wall1Length;
+          const wall2NormX = wall2Dx / wall2Length;
+          const wall2NormY = wall2Dy / wall2Length;
+
+          const perp1X = -wall1NormY;
+          const perp1Y = wall1NormX;
+          const perp2X = -wall2NormY;
+          const perp2Y = wall2NormX;
+
+          const avgPerpX = (perp1X + perp2X) / 2;
+          const avgPerpY = (perp1Y + perp2Y) / 2;
+          const avgPerpLength = Math.sqrt(avgPerpX * avgPerpX + avgPerpY * avgPerpY);
+
+          if (avgPerpLength > 0) {
+            let innerCorner = {
+              x: vertex.x,
+              y: vertex.y
+            };
+
+            const dx = innerCorner.x - pointX;
+            const dy = innerCorner.y - pointY;
+            const cornerDist = Math.sqrt(dx * dx + dy * dy);
+
+            if (cornerDist < minDistance) {
+              minDistance = cornerDist;
+              snapPoint = innerCorner;
+            }
+          }
+        }
+      }
+    }
+    return snapPoint;
+  }
+
+  /**
+   * Tìm điểm snap gần nhất trên wall
+   */
+  protected findNearestWallSnapPoint(
+    pointX: number,
+    pointY: number,
+    roomId: string | null,
+    rectPosition: { x: number; y: number, width: number, height: number }
+  ): { x: number; y: number; rotation: number } | null {
+    const rooms = this.entities.items;
+    if (!rooms || rooms.length === 0) return null;
+
+    let minDistance = 0.3;
+    let snapPoint: { x: number; y: number; rotation: number } | null = null;
+
+    for (const roomEntity of rooms) {
+      if (roomId && roomEntity.identifier === roomId) continue; // Bỏ qua phòng hiện tại
+      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
+
+      const roomPolygon = roomEntity.polygon;
+      const transformData = roomEntity.transform;
+
+      const transformedPolygon = MathUtils.applyTransform(
+        roomPolygon,
+        transformData || []
+      );
+
+      let wallThickness = 10;
+      if (roomEntity.wallEntities && roomEntity.wallEntities.length > 0) {
+        wallThickness = roomEntity.wallEntities[0].height || roomEntity.wallEntities[0].thickness || 10;
+      }
+
+      for (let i = 0; i < transformedPolygon.length; i++) {
+        const startPoint = transformedPolygon[i];
+        const endPoint = transformedPolygon[(i + 1) % transformedPolygon.length];
+
+        const result = MathUtils.pointToLineSegmentDistance(
+          pointX,
+          pointY,
+          startPoint.x,
+          startPoint.y,
+          endPoint.x,
+          endPoint.y
+        );
+        console.log("[DEBUG] DISTANCE: ", result.distance)
+        if (result.distance < minDistance) {
+          minDistance = result.distance;
+          let dx = endPoint.x - startPoint.x;
+          let dy = endPoint.y - startPoint.y;
+          if (roomEntity.isScanData) {
+            dx = -endPoint.x + startPoint.x;
+            dy = -endPoint.y + startPoint.y;
+          }
+          const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+          const wallLength = Math.sqrt(dx * dx + dy * dy);
+          if (wallLength > 0) {
+            let innerEdge = {
+              x: result.point.x,
+              y: result.point.y
+            };
+
+            snapPoint = {
+              x: innerEdge.x,
+              y: innerEdge.y,
+              rotation: wallAngle,
+            };
+          } else {
+            snapPoint = {
+              x: result.point.x,
+              y: result.point.y,
+              rotation: wallAngle,
+            };
+          }
+        }
+      }
+    }
+
+    return snapPoint;
   }
 
   private handleRoomContextMenu(
@@ -3238,6 +3527,18 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       wallHandler.removeEntity(wall.identifier)
     });
 
+    // Remove child entities (objects, fittings, stairs, etc.) from their specific handlers
+    if (room.entities && room.entities.items.length > 0) {
+      console.log(`[RoomHandler.removeRoom] Removing ${room.entities.items.length} child entities for room ${roomId}`);
+      // Snapshot the list because we're about to clear the collection
+      const childEntities = [...room.entities.items];
+      // Clear first so room.entities is empty before we call removeEntity on handlers
+      room.entities.clear();
+      childEntities.forEach((childEntity: IEntity) => {
+        this._removeChildEntityFromHandler(childEntity);
+      });
+    }
+
     // Cleanup Konva group
     if (room.group) {
       try {
@@ -3283,6 +3584,19 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     room.wallEntities.map((wall: WallEntity) => {
       wallHandler.deleteEntity(wall.identifier)
     });
+
+    // Remove child entities (objects, fittings, stairs, etc.) from their specific handlers
+    if (room.entities && room.entities.items.length > 0) {
+      console.log(`[RoomHandler.deleteRoom] Removing ${room.entities.items.length} child entities for room ${roomId}`);
+      // Snapshot the list because we're about to clear the collection
+      const childEntities = [...room.entities.items];
+      // Clear first so room.entities is empty before we call deleteEntity on handlers
+      room.entities.clear();
+      childEntities.forEach((childEntity: IEntity) => {
+        this._deleteChildEntityFromHandler(childEntity);
+      });
+    }
+
     if (room.group) {
       try {
         room.group.destroy();
@@ -3291,6 +3605,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         console.error('[RoomHandler] Error destroying Konva group:', error);
       }
     }
+
+    // Re-render the layer to reflect removal of all child entities
+    this.konvaLayer?.batchDraw();
 
     // Emit event với thông tin ID thay đổi
     this.eventBus?.emit('room-deleted', {
@@ -3682,7 +3999,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const mergedRoomsInfo = this.getAllMergedRoomsInfo();
     if (mergedRoomsInfo.length > 0) {
       console.log('THÔNG TIN MERGE CÁC CỤM PHÒNG LIỀN KỀ:');
-      
+
 
       mergedRoomsInfo.forEach((mergedInfo, index) => {
         const clusterInfo = {
@@ -3697,7 +4014,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       // Emit event với thông tin các cụm phòng đã merge
-      
+
       if (this.eventBus) {
         this.eventBus.emit('floorplan-info', {
           type: 'merged-adjacent-rooms',
@@ -3705,7 +4022,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
           totalClusters: clustersInfo.length
         });
       }
-      
+
     }
     return clustersInfo;
   }
@@ -3942,6 +4259,113 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const roomEntity = this.getEntity(roomId);
     if (roomEntity instanceof RoomEntity) {
       roomEntity.setVisibleWallNodes(visible, wallId);
+    }
+  }
+
+  // ============================================================================
+  // Child Entity Handler Routing (Delete / Restore)
+  // ============================================================================
+
+  /**
+   * Returns the appropriate singleton handler for a given child entity based on its category.
+   * Delegates to HandlerRegistry to avoid circular imports.
+   */
+  private _getHandlerForChildEntity(entity: IEntity): any | null {
+    const handler = HandlerRegistry.getInstance().getHandler(entity.category);
+    if (!handler) {
+      console.warn(`[RoomHandler] No handler registered for category: ${entity.category}`);
+    }
+    return handler;
+  }
+
+  /**
+   * Removes a child entity from its specific handler's entity collection and destroys its Konva group.
+   * Called during deleteRoom so that each handler (FittingHandler, ObjectHandler, etc.) stays in sync.
+   */
+  private _deleteChildEntityFromHandler(entity: IEntity): void {
+    const handler = this._getHandlerForChildEntity(entity);
+    if (!handler) {
+      // Fallback: just destroy the Konva group manually
+      const anyEntity = entity as any;
+      if (anyEntity.group && typeof anyEntity.group.destroy === 'function') {
+        try {
+          anyEntity.group.destroy();
+          anyEntity.group = null;
+        } catch (err) {
+          console.error('[RoomHandler] Error destroying child entity group:', err);
+        }
+      }
+      return;
+    }
+
+    try {
+      // deleteEntity removes from handler.entities AND destroys the Konva group
+      handler.deleteEntity(entity.identifier);
+    } catch (error) {
+      console.error(`[RoomHandler] Error calling deleteEntity on handler for ${entity.identifier}:`, error);
+    }
+  }
+
+  /**
+   * Soft-removes a child entity from its specific handler's entity collection and destroys its Konva group.
+   * Called during removeRoom so that each handler stays in sync.
+   */
+  private _removeChildEntityFromHandler(entity: IEntity): void {
+    const handler = this._getHandlerForChildEntity(entity);
+    if (!handler) {
+      // Fallback: just destroy the Konva group manually
+      const anyEntity = entity as any;
+      if (anyEntity.group && typeof anyEntity.group.destroy === 'function') {
+        try {
+          anyEntity.group.destroy();
+          anyEntity.group = null;
+        } catch (err) {
+          console.error('[RoomHandler] Error destroying child entity group:', err);
+        }
+      }
+      return;
+    }
+
+    try {
+      // removeEntity removes from handler.entities (soft delete) AND destroys the Konva group
+      handler.removeEntity(entity.identifier);
+    } catch (error) {
+      console.error(`[RoomHandler] Error calling removeEntity on handler for ${entity.identifier}:`, error);
+    }
+  }
+
+  /**
+   * Re-adds a child entity to its specific handler and re-renders it (recreates the Konva group).
+   * Called during undo (addEntity on RoomEntity) so child entities appear back on the canvas.
+   */
+  private _restoreChildEntityToHandler(entity: IEntity): void {
+    const handler = this._getHandlerForChildEntity(entity);
+    if (!handler) {
+      console.warn(`[RoomHandler] Cannot restore child entity ${entity.identifier}: no handler found`);
+      return;
+    }
+
+    try {
+      // Ensure entity.group is null so render() creates a fresh Konva group
+      const anyEntity = entity as any;
+      if (anyEntity.group) {
+        try {
+          anyEntity.group.destroy();
+        } catch (_) { /* ignore */ }
+        anyEntity.group = null;
+      }
+
+      // Check if already present in handler to avoid duplicates
+      const existing = handler.entities?.getByIdentifier(entity.identifier);
+      if (!existing) {
+        handler.restoreEntity(entity);
+      }
+
+      // Re-render to recreate Konva group and attach event handlers
+      handler.render(entity);
+      console.log(`[RoomHandler] Restored child entity ${entity.identifier} (${entity.category}) to its handler`);
+    } catch (error) {
+      console.error(`[RoomHandler] Error restoring child entity ${entity.identifier}:`, error);
     }
   }
 }

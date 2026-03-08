@@ -1,11 +1,12 @@
 import Konva from 'konva';
 import { EntityHandler } from './EntityHandler';
+import { HandlerRegistry } from './HandlerRegistry';
 import { ShapeEntity } from '../Entity/ShapeEntity';
 import { ShapeData, ShapeType, ShapeDrawConfig, MetaData } from '../Types';
 import { Point } from '../Utils';
 import { initMetaData, MathUtils } from '../Utils';
 import * as THREE from 'three';
-import { BaseItem } from '../../Services';
+import { BaseItem, Category } from '../../Services';
 import { NewFormatItem, AnnotationData } from '../../FloorPlan/types/Data';
 import { convertShapeDataToJson } from '../Utils/TypeUtils';
 import { State } from '../Properties/IUndo';
@@ -32,6 +33,7 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
   public static getInstance(): ShapeHandler {
     if (!ShapeHandler.instance) {
       ShapeHandler.instance = new ShapeHandler();
+      HandlerRegistry.getInstance().register(Category.SHAPE, ShapeHandler.instance);
     }
     return ShapeHandler.instance;
   }

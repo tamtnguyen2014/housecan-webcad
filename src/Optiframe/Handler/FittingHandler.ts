@@ -1,6 +1,7 @@
 // src/Optiframe/Handler/FittingHandler.ts
 import { FacilityHandler } from './FacilityHandler';
 import { FittingEntity, FacilityEntity, WindowEntity } from '../Entity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import * as THREE from 'three';
 import { FittingItem, WindowItem } from '../../Services';
@@ -42,6 +43,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
   static getInstance(): FittingHandler {
     if (!FittingHandler.instance) {
       FittingHandler.instance = new FittingHandler();
+      HandlerRegistry.getInstance().register([Category.FITTING, Category.WINDOW], FittingHandler.instance);
     }
     return FittingHandler.instance;
   }

@@ -23,6 +23,16 @@ export class CreateEntityCommand<T extends IEntity> extends Command<T> {
             // We assume the handler has logic to handle re-adding an existing entity ID
             // or we might need to ensure it doesn't conflict. 
             // Usually addEntity handles checking or we might need to remove first if it somehow exists (unlikely in Redo).
+            const floorPlan = (this.handler as any).getFloorPlan?.();
+            if (floorPlan) {
+                // If the entity was fully deleted during undo, it might not be in removedEntities,
+                // but if it is, restoreEntity handles it. Otherwise addEntity works.
+                if (this.entity.isRemoved) {
+                    floorPlan.restoreEntity(this.entity);
+                } else {
+                    floorPlan.addEntity(this.entity);
+                }
+            }
             this.handler.addEntity(this.entity);
 
             // Force render
@@ -36,7 +46,7 @@ export class CreateEntityCommand<T extends IEntity> extends Command<T> {
 
     public undo(): void {
         if (this.entity) {
-            this.handler.removeEntity(this.entity.identifier);
+            this.handler.deleteEntity(this.entity.identifier);
         }
     }
 }

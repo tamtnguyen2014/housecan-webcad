@@ -1,11 +1,17 @@
 import { ICommand } from './ICommand';
 
+const MAX_HISTORY_SIZE = 15;
+
 export class CommandHistory {
     private history: ICommand[] = [];
 
     // Push the command to the end of the history array.
+    // If capacity exceeded, remove the oldest command.
     public push(c: ICommand): void {
         this.history.push(c);
+        if (this.history.length > MAX_HISTORY_SIZE) {
+            this.history.shift(); // Remove oldest command
+        }
     }
 
     // Get the most recent command from the history.

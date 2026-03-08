@@ -158,7 +158,6 @@ export class FloorPlanViewer {
   private currentScale: number;
   private scale: number;
   private mainLayer: Konva.Layer | null;
-  private nodeMoveListener: (() => void) | null = null; // ← THÊM MỚI: Lưu reference của listener
   private resizeObserver: ResizeObserver | null = null; // ← THÊM MỚI: ResizeObserver
   private stairHelper: StairDrawHelper | null = null;
   private roomDrawHelper: RoomDrawHelper | null = null;
@@ -173,6 +172,7 @@ export class FloorPlanViewer {
   // end add
   private lockedObjects: Map<string, Category> = new Map();
   private wallTool: WallEditTool | null = null;
+  private isAutoDimensionActive: boolean = false;
 
   constructor(container: HTMLElement) {
     this.eventBus = EventBus.getInstance();
@@ -922,18 +922,23 @@ export class FloorPlanViewer {
 
     this.setupDimensionHelper();
 
-    // Xóa listener cũ nếu tồn tại để tránh memory leak
-    if (this.nodeMoveListener) {
-      this.eventBus.off('node-move', this.nodeMoveListener);
-    }
-
-    // Tạo listener mới và lưu reference
-    this.nodeMoveListener = () => {
-      this.dimensionHelper?.updateDimensions();
-    };
-
-    this.eventBus.on('node-move', this.nodeMoveListener);
+    // Register auto-dimension-refresh listener (remove old first to avoid duplicates)
+    this.eventBus.off('auto-dimension-refresh', this.handleDimensionRefresh);
+    this.eventBus.on('auto-dimension-refresh', this.handleDimensionRefresh);
   }
+
+  private handleDimensionRefresh = (): void => {
+    if (!this.isAutoDimensionActive) return;
+
+    const targetGroup = this.groups.dimension;
+    const dimHandler = new DimensionHandler();
+    const dimensions = dimHandler.CreateAutoDimensions();
+    drawDimensions(targetGroup, dimensions, {
+      scaleFactor: 0.01,
+      unitLabel: 'mm',
+    });
+    this.mainLayer?.batchDraw();
+  };
 
   private setupDimensionHelper(): void {
     if (!this.dimensionHelper) return;
@@ -1224,11 +1229,7 @@ export class FloorPlanViewer {
   }
 
   destroy(): void {
-    // Xóa node-move listener để tránh memory leak
-    if (this.nodeMoveListener) {
-      this.eventBus.off('node-move', this.nodeMoveListener);
-      this.nodeMoveListener = null;
-    }
+    this.eventBus.off('auto-dimension-refresh', this.handleDimensionRefresh);
 
     // Cleanup ResizeObserver
     if (this.resizeObserver) {
@@ -2863,6 +2864,26 @@ export class FloorPlanViewer {
     console.log('[STRUCTURE] Adding structure entity to FloorPlan:', entity);
     this.floorPlan.addEntityFromPayload(entity);
 
+    // Detect parent room container
+    let containerId: string | null = null;
+    if (entity.center) {
+      const roomHandler = RoomHandler.getInstance();
+      const roomEntity = roomHandler.findRoomContainingPoint(
+        entity.center.x,
+        entity.center.y
+      );
+      if (roomEntity) {
+        containerId = roomEntity.identifier;
+        (entity as any).parentIdentifier = roomEntity.identifier;
+        (entity as any).parent = roomEntity;
+        (entity as any).project_room_id =
+          roomEntity.attributes?.project_room_id?.toString() ||
+          roomEntity.metaData?.project_room_id?.toString() ||
+          null;
+        console.log('[STRUCTURE] Parent room container:', roomEntity);
+      }
+    }
+
     // Reload and render
     const flattenedData = this.floorPlan.getFlattenedActiveElementsForViewer();
     this.loadData(flattenedData as Parameters<typeof this.loadData>[0]);
@@ -2878,6 +2899,7 @@ export class FloorPlanViewer {
       structureData: structureData,
       isCreated: true,
       structureType: entity.category,
+      containerId: containerId,
     });
   }
 
@@ -4294,6 +4316,7 @@ export class FloorPlanViewer {
 
   public handleToggleAutoDimension(isActive: boolean) {
     console.log('[FloorPlanViewer] Toggling Auto Dimension:', isActive);
+    this.isAutoDimensionActive = isActive;
     const targetGroup = this.groups.dimension;
 
     if (isActive) {

@@ -1,9 +1,10 @@
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
 import { ObjectEntity, FacilityEntity, RoomEntity } from '../Entity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
-import { ObjectItem, FacilityItem, BaseItem } from '../../Services';
+import { ObjectItem, FacilityItem, BaseItem, Category } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 
@@ -30,6 +31,7 @@ export class ObjectHandler extends FacilityHandler {
   static getInstance(): ObjectHandler {
     if (!ObjectHandler.instance) {
       ObjectHandler.instance = new ObjectHandler();
+      HandlerRegistry.getInstance().register(Category.OBJECT, ObjectHandler.instance);
     }
     return ObjectHandler.instance;
   }

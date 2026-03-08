@@ -2,9 +2,10 @@
 import { FacilityHandler } from './FacilityHandler';
 import { RoomHandler } from './RoomHandler';
 import { StairEntity, FacilityEntity, RoomEntity } from '../Entity';
+import { HandlerRegistry } from './HandlerRegistry';
 import Konva from 'konva';
 import { Point2D } from '../Utils';
-import { StairItem } from '../../Services';
+import { StairItem, Category } from '../../Services';
 import { EventBus } from '../../FloorPlan/core/EventBus';
 import { convertEntityToJson } from '../Utils/TypeUtils';
 
@@ -31,6 +32,7 @@ export class StairHandler extends FacilityHandler {
   static getInstance(): StairHandler {
     if (!StairHandler.instance) {
       StairHandler.instance = new StairHandler();
+      HandlerRegistry.getInstance().register(Category.STAIR, StairHandler.instance);
     }
     return StairHandler.instance;
   }

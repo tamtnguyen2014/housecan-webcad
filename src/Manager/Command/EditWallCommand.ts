@@ -3,8 +3,7 @@ import { IEntity } from '../../Optiframe/Interfaces';
 import { WallEntity } from '../../Optiframe/Entity';
 import { RoomHandler } from '../../Optiframe/Handler';
 import { EditMode } from '../../FloorPlan/types';
-import { RoofEntity } from '@/src/Optiframe/Utils/3DGeometryUtils';
-import { RoomEntity } from '@/src/Optiframe/Entity';
+import { RoomEntity } from '../../Optiframe/Entity';
 import { Point2D } from '../../Optiframe/Utils/MathUtils';
 import { WallHandler } from '../../Optiframe/Handler/WallHandler';
 
