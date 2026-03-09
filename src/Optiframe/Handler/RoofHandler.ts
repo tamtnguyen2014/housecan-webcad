@@ -138,7 +138,7 @@ export class RoofHandler extends EntityHandler<RoofEntity> {
     }
 
 
-    private handleContextMenu(e: Konva.KonvaEventObject<PointerEvent>, entity: RoofEntity) {
+    private handleContextMenu(e: Konva.KonvaEventObject<MouseEvent>, entity: RoofEntity) {
         // Prevent default browser context menu
         e.evt.preventDefault();
 
