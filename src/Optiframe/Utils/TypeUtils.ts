@@ -435,6 +435,61 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
             });
             return result;
         }
+        case Category.ROOF: {
+            const object = entity as any; // Cast as any because RoofEntity might missing some properties locally
+            const transformToRevert = object.transform || new THREE.Matrix4();
+            const transformArray = transformToRevert.toArray();
+
+            const attributes = {
+                ...(object.attributes || {}),
+                roofStyle: object.roofStyle || 'hip',
+                overhang: object.overhang ?? 400,
+                eaveOverhang: object.eaveOverhang ?? 0,       // Hiên (eave overhang for gable)
+                gableOverhang: object.gableOverhang ?? 0,     // Hồi (gable end overhang)
+                rise: object.rise ?? 1000,
+                run: object.run ?? 2000,
+                shedDirection: object.shedDirection || null,
+                eaveHeight: object.eaveHeight ?? 0,           // 軒高
+                eaveHeightOffset: object.eaveHeightOffset ?? 0, // 軒高±
+                finishId: object.finishId ?? null,            // 仕上げ
+                substrateId: object.substrateId ?? null,      // 下地
+            };
+
+            const annotationData: AnnotationData = {
+                item_type: Category.ROOF,
+                polygonCorners: object.polygon ? object.polygon.map((p: any) => [p.x, p.y, 0]) : [],
+                transform: transformArray,
+                identifier: entity.identifier,
+                parentIdentifier: object.parentIdentifier || null,
+                story: 0,
+                isScanData: object.isScanData || false,
+                isRemoved: object.isRemoved || false,
+                attributes: attributes,
+            };
+
+            const result: NewFormatItem = {
+                id: object.attributes?.id || object.object_id || "0",
+                created_at: object.attributes?.created_at || new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                created_by: object.attributes?.created_by || null,
+                updated_by: object.attributes?.updated_by || null,
+                deleted_at: object.attributes?.deleted_at || null,
+                client_id: object.attributes?.client_id || 0,
+                project_room_id: object.attributes?.project_room_id || null,
+                project_drawing2ds_id: object.attributes?.project_drawing2ds_id || null,
+                type: object.attributes?.type || 'existing',
+                category_spec_master_id: object.attributes?.category_spec_master_id || null,
+                element_master_id: object.attributes?.element_master_id || object.id || null,
+                specs_id: object.attributes?.specs_id || null,
+                room_specs_id: object.attributes?.room_specs_id || null,
+                object_type: object.attributes?.object_type || null,
+                project: object.attributes?.project || 0,
+                location: object.attributes?.location || 0,
+                spec_master_id: object.attributes?.spec_master_id || null,
+                annotation: annotationData,
+            };
+            return result;
+        }
         default:
             return undefined;
     }

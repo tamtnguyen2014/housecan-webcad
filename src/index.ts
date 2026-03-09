@@ -9,8 +9,8 @@ export type { CreatedRoomPayload } from './FloorPlan/presentation/FloorPlanViewe
 export { FloorPlan } from './FloorPlan/domain/models/FloorPlan';
 
 // Export InspectionIconLayer for inspection data visualization
-export { InspectionIconLayer, SitescanLayer } from './FloorPlan/presentation/layers';
-export type { InspectionIconLayerConfig, SitescanLayerConfig } from './FloorPlan/presentation/layers';
+export { InspectionIconLayer, SitescanLayer, RoofLayer } from './FloorPlan/presentation/layers';
+export type { InspectionIconLayerConfig, SitescanLayerConfig, RoofLayerConfig, RoofPolygonData, RoofStyle } from './FloorPlan/presentation/layers';
 export type {
   InspectionData,
   InspectionApiResponse,
@@ -62,4 +62,7 @@ export { CreateEntityCommand } from './Manager/Command/CreateEntityCommand';
 export { ChangeOrderCommand } from './Manager/Command/ChangeOrderCommand';
 export { TransformEntityCommand } from './Manager/Command/TransformEntityCommand';
 export { DuplicateEntityCommand } from './Manager/Command/DuplicateEntityCommand';
-
+export { PointDrawingRoofHelper } from './FloorPlan/presentation/drawing/PointDrawingRoofHelper';
+export type { PointRoofConfig } from './FloorPlan/presentation/drawing/PointDrawingRoofHelper';
+export { HipLineController } from './FloorPlan/presentation/roof/HipLineController';
+export type { HipLine, RidgeLine, RoofFace } from './FloorPlan/presentation/roof/HipLineController';
