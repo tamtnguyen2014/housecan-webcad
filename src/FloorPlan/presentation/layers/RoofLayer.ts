@@ -101,6 +101,35 @@ export class RoofLayer {
   private readonly DEFAULT_STROKE = '#ef4444'; // red-500
   private readonly DEFAULT_STROKE_WIDTH = 0.03;
 
+  /**
+   * Keep plan roofs always above existing roofs.
+   * Also ensure the selected plan roof (if any) is on top of other plan roofs.
+   */
+  private _normalizeZOrder(): void {
+    const groups = this.roofGroup
+      .getChildren()
+      .filter((n) => n instanceof Konva.Group) as Konva.Group[];
+
+    const indexed = groups.map((group, idx) => ({ group, idx }));
+    indexed.sort((a, b) => {
+      const aType = a.group.getAttr('roofType') === 'existing' ? 0 : 1;
+      const bType = b.group.getAttr('roofType') === 'existing' ? 0 : 1;
+      if (aType !== bType) return aType - bType;
+      return a.idx - b.idx; // stable within type
+    });
+
+    indexed.forEach(({ group }, i) => group.zIndex(i));
+
+    if (this.selectedId) {
+      const selectedGroup = this.roofGroup.findOne(
+        `.roof-group-${this.selectedId}`
+      ) as Konva.Group | null;
+      if (selectedGroup && selectedGroup.getAttr('roofType') !== 'existing') {
+        selectedGroup.zIndex(indexed.length - 1);
+      }
+    }
+  }
+
   constructor(config: RoofLayerConfig) {
     this.parentGroup = config.parentGroup;
     this.isVisible = config.visible ?? true;
@@ -203,7 +232,12 @@ export class RoofLayer {
    * Load roof polygon data directly.
    */
   public loadData(data: RoofPolygonData[]): void {
-    this.polygons = data;
+    // Ensure rendering order: existing roofs first, then plan roofs on top
+    this.polygons = [...data].sort((a, b) => {
+      const aKey = a.type === 'existing' ? 0 : 1;
+      const bKey = b.type === 'existing' ? 0 : 1;
+      return aKey - bKey;
+    });
     console.log(`[RoofLayer] Loaded ${data.length} roof polygon(s)`);
   }
 
@@ -324,6 +358,8 @@ export class RoofLayer {
     );
     if (group) {
       this.roofGroup.add(group);
+      // Maintain z-order: keep plan roofs above existing roofs
+      this._normalizeZOrder();
       this.roofGroup.getLayer()?.batchDraw();
     }
     console.log(`[RoofLayer] addPolygon: added "${data.identifier}"`);
@@ -356,12 +392,19 @@ export class RoofLayer {
       return;
     }
 
+    // Ensure order every render pass: existing first, plan last (on top)
+    const polygonsToRender = [...this.polygons].sort((a, b) => {
+      const aKey = a.type === 'existing' ? 0 : 1;
+      const bKey = b.type === 'existing' ? 0 : 1;
+      return aKey - bKey;
+    });
+
     // Initialize controllers for this render pass
     const hipController = new HipLineController();
     const ridgeCalculator = new RidgeLineCalculator();
 
-    for (let index = 0; index < this.polygons.length; index++) {
-      let roof = this.polygons[index];
+    for (let index = 0; index < polygonsToRender.length; index++) {
+      let roof = polygonsToRender[index];
       let computedInnerLines: {
         start: { x: number; y: number };
         end: { x: number; y: number };
@@ -485,6 +528,7 @@ export class RoofLayer {
       }
     }
 
+    this._normalizeZOrder();
     this.roofGroup.getLayer()?.batchDraw();
     console.log(
       '[RoofLayer] Rendered',
@@ -789,13 +833,14 @@ export class RoofLayer {
       this._applyGrayscale(false);
       this.roofGroup.moveToTop();
     } else {
-      // Inactive: gray out, non-interactive, at bottom
+      // Inactive: gray out but still allow selecting roofs.
+      // We keep `listening(true)` so users can click roofs to select/remove
+      // even when roof mode is not active.
       this.roofGroup.visible(true);
       this.isVisible = true;
       this.roofGroup.opacity(1);
-      this.roofGroup.listening(false);
+      this.roofGroup.listening(true);
       this._applyGrayscale(true);
-      this.roofGroup.moveToBottom();
     }
     this.roofGroup.getLayer()?.batchDraw();
   }
@@ -885,10 +930,8 @@ export class RoofLayer {
         selectionHighlight.visible(isGroupSelected);
       }
 
-      // Bring the selected polygon to the front
-      if (isGroupSelected) {
-        group.moveToTop();
-      }
+      // Do NOT move selected roof group to top here.
+      // If an existing roof is moved above plan roofs, it will block clicks on plan roofs inside it.
 
       // Keep inner lines visible always
       group.getChildren().forEach((node) => {
@@ -901,6 +944,7 @@ export class RoofLayer {
       });
     });
 
+    this._normalizeZOrder();
     this.roofGroup.getLayer()?.batchDraw();
   }
 
