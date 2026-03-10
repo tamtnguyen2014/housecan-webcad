@@ -833,14 +833,14 @@ export class RoofLayer {
       this._applyGrayscale(false);
       this.roofGroup.moveToTop();
     } else {
-      // Inactive: gray out but still allow selecting roofs.
-      // We keep `listening(true)` so users can click roofs to select/remove
-      // even when roof mode is not active.
+      // Inactive: gray out and disable all direct interactions with roofs.
+      // User can only interact with roofs again after activating roof mode.
       this.roofGroup.visible(true);
       this.isVisible = true;
       this.roofGroup.opacity(1);
-      this.roofGroup.listening(true);
+      this.roofGroup.listening(false);
       this._applyGrayscale(true);
+      this.roofGroup.moveToBottom();
     }
     this.roofGroup.getLayer()?.batchDraw();
   }
