@@ -229,6 +229,14 @@ export class StairHandler extends FacilityHandler {
   // ============================================================================
 
   /**
+   * Stair không giữ tỉ lệ khi resize — cho phép 2 trục resize độc lập
+   * để cả 2 đều snap đúng vào grid (đặc biệt khi kéo anchor ở góc)
+   */
+  protected shouldKeepRatio(): boolean {
+    return false;
+  }
+
+  /**
    * Create transformer for stair
    * Override để đảm bảo transformer được tạo đúng cách cho stair
    */

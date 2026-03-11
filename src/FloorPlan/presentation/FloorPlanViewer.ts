@@ -1230,6 +1230,11 @@ export class FloorPlanViewer {
 
   destroy(): void {
     this.eventBus.off('auto-dimension-refresh', this.handleDimensionRefresh);
+    this.eventBus.off('room-drawn');
+    this.eventBus.off('facility-drawn');
+    this.eventBus.off('wall-drawn');
+    this.eventBus.off('pillar-drawn');
+    this.eventBus.off('zoom-changed');
 
     // Cleanup ResizeObserver
     if (this.resizeObserver) {
@@ -1243,6 +1248,7 @@ export class FloorPlanViewer {
     this.dimensionHelper = null;
     this.dragHelper = null;
     this.pointHelper = null;
+    this.placeableHelper = null;
 
     // console.log('FloorPlanViewer destroyed and listeners cleaned up')
   }
@@ -1364,20 +1370,19 @@ export class FloorPlanViewer {
       );
     }
 
-    // Listen for room drawn events (only once)
-    if (!this.eventBus.getListenerCount('room-drawn')) {
-      this.eventBus.on('room-drawn', (payload: any) => {
-        console.log('[FloorPlanViewer] room-drawn event received:', {
-          hasElement: !!payload.element,
-          hasRoomEntity: !!payload.element?.roomEntity,
-          payloadKeys: Object.keys(payload),
-        });
-        // DragDrawingHelper wraps payload in { element: ..., elementType: ... }
-        // So we need to extract the actual payload from payload.element
-        const actualPayload = payload.element || payload;
-        this.handleRoomDrawn(actualPayload);
+    // Listen for room drawn events
+    this.eventBus.off('room-drawn'); // Remove old listener if any to avoid duplication
+    this.eventBus.on('room-drawn', (payload: any) => {
+      console.log('[FloorPlanViewer] room-drawn event received:', {
+        hasElement: !!payload.element,
+        hasRoomEntity: !!payload.element?.roomEntity,
+        payloadKeys: Object.keys(payload),
       });
-    }
+      // DragDrawingHelper wraps payload in { element: ..., elementType: ... }
+      // So we need to extract the actual payload from payload.element
+      const actualPayload = payload.element || payload;
+      this.handleRoomDrawn(actualPayload);
+    });
 
     // Store room type (có thể giữ để backward compatibility)
     const roomType = TypeUtils.convertItemToType(roomItem);
@@ -1482,35 +1487,29 @@ export class FloorPlanViewer {
       );
     }
 
-    // Listen for facility drawn events (only once)
+    // Listen for facility drawn events
     // Use 'facility-drawn' to avoid conflict with 'facility-created' in Page2D
-    if (!this.eventBus.getListenerCount('facility-drawn')) {
-      this.eventBus.on('facility-drawn', (payload: any) => {
-        console.log('[FACILITY] Event facility-drawn received:', payload);
+    this.eventBus.off('facility-drawn');
+    this.eventBus.on('facility-drawn', (payload: any) => {
+      console.log('[FACILITY] Event facility-drawn received:', payload);
 
-        // Log chi tiết cho stair
-        const element = payload?.element;
-        const entity = element?.entity || element?.element;
-        if (
-          entity?.category === 'stair' ||
-          payload?.elementType?.category === 'stair'
-        ) {
-          console.log('[STAIR] [FACILITY-DRAWN] Event received for STAIR:', {
-            payload: payload,
-            element: element,
-            entity: entity,
-            hasEntity: !!entity,
-          });
-        }
+      // Log chi tiết cho stair
+      const element = payload?.element;
+      const entity = element?.entity || element?.element;
+      if (
+        entity?.category === 'stair' ||
+        payload?.elementType?.category === 'stair'
+      ) {
+        console.log('[STAIR] [FACILITY-DRAWN] Event received for STAIR:', {
+          payload: payload,
+          element: element,
+          entity: entity,
+          hasEntity: !!entity,
+        });
+      }
 
-        this.handleFacilityDrawn(payload);
-      });
-    } else {
-      console.log(
-        '[FACILITY] Event listener already exists, count:',
-        this.eventBus.getListenerCount('facility-drawn')
-      );
-    }
+      this.handleFacilityDrawn(payload);
+    });
 
     // Disable other drawing modes
     this.disableRoomDrawing();
@@ -1699,19 +1698,17 @@ export class FloorPlanViewer {
       );
     }
 
-    // Listen for wall drawn events (only once)
-    if (!this.eventBus.getListenerCount('wall-drawn')) {
-      this.eventBus.on('wall-drawn', (payload: any) => {
-        this.handleStructureDrawn(payload.element);
-      });
-    }
+    // Listen for wall drawn events
+    this.eventBus.off('wall-drawn');
+    this.eventBus.on('wall-drawn', (payload: any) => {
+      this.handleStructureDrawn(payload.element);
+    });
 
-    // Listen for pillar drawn events (only once)
-    if (!this.eventBus.getListenerCount('pillar-drawn')) {
-      this.eventBus.on('pillar-drawn', (payload: any) => {
-        this.handleStructureDrawn(payload.element);
-      });
-    }
+    // Listen for pillar drawn events
+    this.eventBus.off('pillar-drawn');
+    this.eventBus.on('pillar-drawn', (payload: any) => {
+      this.handleStructureDrawn(payload.element);
+    });
 
     // Store structure type
     this.selectedStructureType = structureType;
@@ -1737,7 +1734,6 @@ export class FloorPlanViewer {
     if (isWall) {
       const wallHandler = WallHandler.getInstance();
       if (
-        !wallHandler.isContextReady() &&
         this.mainLayer &&
         this.groups.furniture
       ) {
@@ -1754,7 +1750,6 @@ export class FloorPlanViewer {
     } else if (isPillar) {
       const pillarHandler = PillarHandler.getInstance();
       if (
-        !pillarHandler.isContextReady() &&
         this.mainLayer &&
         this.groups.furniture
       ) {
@@ -2619,17 +2614,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-              id: wall.identifier,
-              type: wall.wallType || 'existing',
-              startPoint: wall.startPoint,
-              endPoint: wall.endPoint,
-              length: wall.length,
-              thickness: wall.thickness,
-              height: wall.height,
-              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-              parentRoomId:
-                wall.parentIdentifier || result.roomEntity?.identifier,
-            }))
+            id: wall.identifier,
+            type: wall.wallType || 'existing',
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length,
+            thickness: wall.thickness,
+            height: wall.height,
+            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+            parentRoomId:
+              wall.parentIdentifier || result.roomEntity?.identifier,
+          }))
           : [];
 
       this.eventBus.emit('room-created', {
@@ -2752,17 +2747,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall: any) => ({
-              id: wall.identifier,
-              type: wall.wallType || 'existing',
-              startPoint: wall.startPoint,
-              endPoint: wall.endPoint,
-              length: wall.length,
-              thickness: wall.thickness,
-              height: wall.height,
-              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-              parentRoomId:
-                wall.parentIdentifier || result.roomEntity?.identifier,
-            }))
+            id: wall.identifier,
+            type: wall.wallType || 'existing',
+            startPoint: wall.startPoint,
+            endPoint: wall.endPoint,
+            length: wall.length,
+            thickness: wall.thickness,
+            height: wall.height,
+            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+            parentRoomId:
+              wall.parentIdentifier || result.roomEntity?.identifier,
+          }))
           : [];
 
       this.eventBus.emit('room-created', {

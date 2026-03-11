@@ -539,6 +539,10 @@ export class MathUtils {
       const xj = polygon[j].x;
       const yj = polygon[j].y;
 
+      // Check if point is on the edge (within 1mm tolerance if unit is meters)
+      const edge = this.pointToLineSegmentDistance(point.x, point.y, xi, yi, xj, yj);
+      if (edge.distance < 0.1) return true;
+
       const intersect =
         yi > point.y !== yj > point.y &&
         point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi;
@@ -562,6 +566,10 @@ export class MathUtils {
         yi = polygon[i + 1];
       const xj = polygon[j],
         yj = polygon[j + 1];
+
+      // Check if point is on the edge
+      const edge = this.pointToLineSegmentDistance(x, y, xi, yi, xj, yj);
+      if (edge.distance < 0.001) return true;
 
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
         inside = !inside;

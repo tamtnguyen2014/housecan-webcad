@@ -139,11 +139,31 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
 
         setTimeout(() => {
-          // Lấy position từ entity để detect containment khi render
-          const position = entity.getPosition();
-          if (position) {
-            this.detectEntityContainment(position, entity);
+          // Lấy position xác định "tâm" để detect containment
+          let point = { x: entityGroup.x(), y: entityGroup.y() };
+
+          // Với Door/Window/Fitting, ưu tiên lấy tâm của main rect vì group origin có thể không nằm ở giữa
+          const isFitting = entity.category === Category.DOOR ||
+            entity.category === Category.WINDOW ||
+            entity.category === Category.FITTING;
+
+          if (isFitting) {
+            const mainRect = entityGroup.findOne('.main_rect') || entityGroup.findOne('.opening-rect');
+            if (mainRect && this.konvaGroup) {
+              const rectAbsPos = mainRect.getAbsolutePosition();
+              const rectScale = mainRect.getAbsoluteScale();
+              const absCenter = {
+                x: rectAbsPos.x + (mainRect.width() * rectScale.x) / 2,
+                y: rectAbsPos.y + (mainRect.height() * rectScale.y) / 2
+              };
+              const floorplanTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
+              point = floorplanTransform.point(absCenter);
+            }
           }
+
+          // Chuyển sang mét (meters) để detect containment (Flow chuẩn của hệ thống)
+          const posMeters = { x: point.x, y: point.y };
+          this.detectEntityContainment(posMeters, entity);
         }, 0);
       } else {
         console.warn('[FACILITY HANDLER] Cannot find facility group after render:', {
@@ -993,16 +1013,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * @param polygon - Array of points {x, y} forming the polygon
    */
   protected isPointInPolygon(point: { x: number; y: number }, polygon: Point2D[]): boolean {
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x, yi = polygon[i].y;
-      const xj = polygon[j].x, yj = polygon[j].y;
-
-      const intersect = ((yi > point.y) !== (yj > point.y))
-        && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
+    return MathUtils.isPointInPolygon(point, polygon);
   }
 
   /**
@@ -1139,10 +1150,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       enabledAnchors: isLocked ? [] : undefined, // undefined implies default (all enabled for the shape type) or handled by default
       resizeEnabled: !isLocked,
       // [SNAP] Snap transformer anchors to grid when resizing
+      // newAbsPos is in SCREEN coordinates (absolute canvas pixels, includes stage zoom/pan).
+      // Grid snap points are in CONTENT coordinates (world pixels, without zoom/pan).
+      // Must convert: screen → content → snap → content → screen
       anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
         // Only apply snap if snap is active
         if (!snapHandler.canSnap()) {
-          console.log('[FACILITY SNAP] Anchor snap is OFF');
           return newAbsPos;
         }
 
@@ -1152,27 +1165,49 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           return newAbsPos;
         }
 
-        // Get gridSize from GridHelper
-        const gridSize = this.gridHelper?.getGridVisualSize() || 90;
-
-        // [STAIR EDGE SNAP] Khi resize stair, snap theo biên (góc) thay vì tâm
-        if (facility.category === 'stair') {
-          // newAbsPos là vị trí góc của stair đang được resize
-          // Snap trực tiếp vị trí góc này vào grid
-          const snapped = snapHelper.findNearestSnapPoint(
-            newAbsPos,
-            gridSize,
-            facility.category,
-            { isEdgeSnap: true } // Đánh dấu đây là edge snap
-          );
-          console.log('[SNAP] Stair edge snapped:', { original: newAbsPos, snapped });
-          return snapped || newAbsPos;
+        // Get stage transform to convert between screen and content coordinates
+        const stage = facilityGroup.getStage();
+        if (!stage) {
+          return newAbsPos;
         }
 
-        // Pass category to SnapHelper (window/fitting use 1/8, other categories use current value)
-        const snapped = snapHelper.findNearestSnapPoint(newAbsPos, gridSize, facility.category);
-        console.log('[SNAP] Anchor snapped:', { category: facility.category, original: newAbsPos, snapped });
-        return snapped || newAbsPos;
+        const stageScale = stage.scaleX();
+        const stagePos = stage.position();
+
+        // Step 1: Convert screen → content (undo zoom/pan)
+        const contentPos = {
+          x: (newAbsPos.x - stagePos.x) / stageScale,
+          y: (newAbsPos.y - stagePos.y) / stageScale,
+        };
+
+        // Step 2: Snap in content space
+        const gridSize = this.gridHelper?.getGridVisualSize() || 90;
+        let snappedContent: { x: number; y: number } | null = null;
+
+        if (facility.category === 'stair') {
+          snappedContent = snapHelper.findNearestSnapPoint(
+            contentPos,
+            gridSize,
+            facility.category,
+            { isEdgeSnap: true }
+          );
+        } else {
+          snappedContent = snapHelper.findNearestSnapPoint(
+            contentPos,
+            gridSize,
+            facility.category
+          );
+        }
+
+        if (!snappedContent) {
+          return newAbsPos;
+        }
+
+        // Step 3: Convert content → screen (re-apply zoom/pan)
+        return {
+          x: snappedContent.x * stageScale + stagePos.x,
+          y: snappedContent.y * stageScale + stagePos.y,
+        };
       },
     });
 
@@ -1649,7 +1684,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       return null;
     }
 
-    const transform = stage.getAbsoluteTransform().copy().invert();
+    // Chuyển mouse position sang tọa độ local của konvaGroup (floorplan space)
+    // Nếu konvaGroup bị move/scale, tọa độ này vẫn đảm bảo khớp với bản vẽ
+    const transform = (this.konvaGroup || stage).getAbsoluteTransform().copy().invert();
     const localPos = transform.point(pointer);
 
     // Chia cho scale để convert từ pixels sang meters (để so sánh với room polygon)

@@ -8,8 +8,8 @@ import { Point } from '../../types';
 import Konva from 'konva';
 
 // Constants
-const SNAP_THRESHOLD = 20; // Default snap threshold in pixels
-const WALL_SNAP_THRESHOLD = 0.4; // Wall snap threshold in meters (local coordinates)
+const SNAP_THRESHOLD = 10; // Balanced snap threshold in pixels
+const WALL_SNAP_THRESHOLD = 0.1; // Balanced wall snap threshold in meters (local coordinates)
 
 // Type definitions
 export interface WallSegment {
@@ -39,7 +39,13 @@ export class PointDrawingHelper extends BaseDrawingHelper {
   private snapShape: Konva.Circle | null = null;
   private config: PointConfig | null = null;
 
+  private hRefLine: Konva.Line | null = null;
+  private vRefLine: Konva.Line | null = null;
+  private hSourceDot: Konva.Circle | null = null;
+  private vSourceDot: Konva.Circle | null = null;
+
   enable(config: PointConfig): void {
+    this.disable();
     this.isEnabled = true;
     this.config = config;
     this.points = [];
@@ -54,6 +60,8 @@ export class PointDrawingHelper extends BaseDrawingHelper {
     this.points = [];
 
     this.clearPreview();
+    this.hideReferenceLines();
+    this.hideSnapIndicator();
     this.restoreCursor();
     this.removeListeners();
   }
@@ -78,132 +86,37 @@ export class PointDrawingHelper extends BaseDrawingHelper {
 
     this.stopEvent(e);
     let pos = this.getCanvasPosition(e.evt);
-    let isSnappedToPoint = false;
 
-    // WALL SNAP PRIORITY: Snap to existing wall line (within 0.4m)
-    // If also near a grid point, snap the cursor to grid first, then re-project onto the segment
-    // so the final point is both on the wall and grid-aligned.
-    if (this.config?.getWallSegments) {
-      const wallSegments = this.config.getWallSegments();
-      const wallSnap = this.findNearestSegmentSnap(
-        pos,
-        wallSegments,
-        WALL_SNAP_THRESHOLD
-      );
-      if (wallSnap) {
-        // Try to align along the wall by grid-snapping the cursor and re-projecting
-        if (this.snapHandler && this.snapHandler.canSnap()) {
-          const gridSnappedPos = this.snapHandler.applySnapWithConversion(pos);
-          const gridOnWall = this.projectPointOntoSegment(
-            gridSnappedPos,
-            wallSnap.segment
-          );
-          if (gridOnWall) {
-            pos = gridOnWall;
-          } else {
-            pos = wallSnap.point;
-          }
-        } else {
-          pos = wallSnap.point;
-        }
-        isSnappedToPoint = true;
-      }
-    }
-
-    // Apply snap to specific points first (priority)
-    if (!isSnappedToPoint && this.config?.getSnapPoints) {
-      const snapPoints = this.config.getSnapPoints();
-      if (this.points.length > 0) {
-        snapPoints.push(this.points[0]);
-      }
-
-      const threshold =
-        (this.config.snapThreshold || SNAP_THRESHOLD) / this.scale;
-      const snapped = this.findNearestPoint(pos, snapPoints, threshold);
-      if (snapped) {
-        pos = snapped;
-        isSnappedToPoint = true;
-      }
-
-      // Strict Mode: Only allow if snapped to point OR grid
-      if (!isSnappedToPoint) {
-        // Try snap to grid as fallback
-        if (this.snapHandler && this.snapHandler.canSnap()) {
-          pos = this.snapHandler.applySnapWithConversion(pos);
-          // Allow click after grid snap
-        } else {
-          // No snap available, don't allow click in strict mode
-          return;
-        }
-      }
-    } else if (!isSnappedToPoint) {
-      // No snapPoints config, just snap to grid if available
-      if (this.snapHandler && this.snapHandler.canSnap()) {
-        pos = this.snapHandler.applySnapWithConversion(pos);
-      }
-    }
+    // Use the advanced snapping logic
+    const snapResult = this.applyAdvancedSnap(pos);
+    pos = snapResult.pos;
 
     this.addPoint(pos);
+    this.hideReferenceLines();
+    this.hideSnapIndicator();
   };
 
   handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     let pos = this.getCanvasPosition(e.evt);
-    let isSnappedToPoint = false;
 
-    // WALL SNAP PRIORITY: Snap to nearest point on existing wall lines (within 0.4m).
-    // Grid snap is also applied along the wall direction so the point is both
-    // constrained to the wall and grid-aligned.
-    if (this.config?.getWallSegments) {
-      const wallSegments = this.config.getWallSegments();
-      const wallSnap = this.findNearestSegmentSnap(
-        pos,
-        wallSegments,
-        WALL_SNAP_THRESHOLD
-      );
-      if (wallSnap) {
-        if (this.snapHandler && this.snapHandler.canSnap()) {
-          // Grid-snap the raw cursor, then re-project the grid point onto the wall segment
-          // so the snapped position is both grid-aligned and on the wall.
-          const gridSnappedPos = this.snapHandler.applySnapWithConversion(pos);
-          const gridOnWall = this.projectPointOntoSegment(
-            gridSnappedPos,
-            wallSnap.segment
-          );
-          pos = gridOnWall ?? wallSnap.point;
-        } else {
-          pos = wallSnap.point;
-        }
-        isSnappedToPoint = true;
-        this.showSnapIndicator(pos);
-      }
-    }
+    // Use the advanced snapping logic
+    const snapResult = this.applyAdvancedSnap(pos);
+    pos = snapResult.pos;
 
-    // SNAP LOGIC 1: Snap to specific points (wall nodes, room nodes) - priority
-    if (!isSnappedToPoint && this.config?.getSnapPoints) {
-      const snapPoints = this.config.getSnapPoints();
-      // Also add the start point to snap list (to close loop)
-      if (this.points.length > 0) {
-        snapPoints.push(this.points[0]);
-      }
-
-      const threshold =
-        (this.config.snapThreshold || SNAP_THRESHOLD) / this.scale;
-      const snapped = this.findNearestPoint(pos, snapPoints, threshold);
-
-      if (snapped) {
-        pos = snapped;
-        isSnappedToPoint = true;
-        this.showSnapIndicator(pos);
-      }
-    }
-
-    // SNAP LOGIC 2: Snap to grid (if not snapped to point and snapHandler is available)
-    if (!isSnappedToPoint && this.snapHandler && this.snapHandler.canSnap()) {
-      pos = this.snapHandler.applySnapWithConversion(pos);
+    // Show snap indicator if we are snapped to something meaningful
+    if (snapResult.isSnapped) {
       this.showSnapIndicator(pos);
-    } else if (!isSnappedToPoint) {
+    } else {
       this.hideSnapIndicator();
     }
+
+    // Show reference lines if axis snapped
+    this.drawReferenceLines(
+      snapResult.snapX,
+      snapResult.snapY,
+      snapResult.sourceX,
+      snapResult.sourceY
+    );
 
     if (this.points.length === 0) return;
 
@@ -350,6 +263,8 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.snapShape.destroy();
       this.snapShape = null;
     }
+
+    this.hideReferenceLines();
   }
 
   /**
@@ -472,5 +387,276 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       this.snapShape.visible(false);
       this.layer.batchDraw();
     }
+  }
+
+  /**
+   * Complex snap calculation prioritizing:
+   * 1. Specific Snap Points (Nodes)
+   * 2. Wall Segments
+   * 3. Axis Alignment (Horizontal/Vertical) from Point i-1
+   * 4. Grid Snap
+   */
+  private applyAdvancedSnap(pos: Point): {
+    pos: Point;
+    isSnapped: boolean;
+    snapX: number | null;
+    snapY: number | null;
+    sourceX?: Point | null;
+    sourceY?: Point | null;
+  } {
+    let finalPos = { ...pos };
+    let isSnapped = false;
+    let snapX: number | null = null;
+    let snapY: number | null = null;
+    let sourceX: Point | null = null;
+    let sourceY: Point | null = null;
+
+    const stageScale = this.stage.scaleX() || 1;
+    const AXIS_THRESHOLD = SNAP_THRESHOLD / (this.scale * stageScale);
+    const INTERSECTION_THRESHOLD = 20 / (this.scale * stageScale);
+
+    const hasSnapHandler = !!(this.snapHandler && this.snapHandler.canSnap());
+
+    // PRIORITY 1: Snap to specific points (nodes)
+    if (this.config?.getSnapPoints) {
+      const snapPoints = this.config.getSnapPoints();
+      if (this.points.length > 0) {
+        snapPoints.push(this.points[0]);
+      }
+
+      const threshold =
+        (this.config.snapThreshold || SNAP_THRESHOLD) / this.scale;
+      const pointSnap = this.findNearestPoint(pos, snapPoints, threshold);
+
+      if (pointSnap) {
+        return {
+          pos: pointSnap,
+          isSnapped: true,
+          snapX: null,
+          snapY: null,
+        };
+      }
+    }
+
+    // Detect Axes
+    const axisCandidates = [...this.points];
+    if (this.config?.getSnapPoints) {
+      axisCandidates.push(...this.config.getSnapPoints());
+    }
+
+    for (const p of axisCandidates) {
+      const dx = Math.abs(pos.x - p.x);
+      const dy = Math.abs(pos.y - p.y);
+
+      if (snapX === null && dx < AXIS_THRESHOLD) {
+        snapX = p.x;
+        sourceX = p;
+      }
+      if (snapY === null && dy < AXIS_THRESHOLD) {
+        snapY = p.y;
+        sourceY = p;
+      }
+
+      if (snapX !== null && snapY !== null) break;
+    }
+
+    // Detect Walls
+    let wallSnapData: { point: Point; segment: WallSegment } | null = null;
+    if (this.config?.getWallSegments) {
+      wallSnapData = this.findNearestSegmentSnap(
+        pos,
+        this.config.getWallSegments(),
+        WALL_SNAP_THRESHOLD
+      );
+    }
+
+    const gridSnappedMouse = hasSnapHandler
+      ? (this.snapHandler.applySnapWithConversion(pos) as Point)
+      : pos;
+
+    if (wallSnapData) {
+      isSnapped = true;
+      const { segment: wallSeg } = wallSnapData;
+
+      let axisIntersection: Point | null = null;
+      if (snapX !== null) {
+        axisIntersection = this.intersectWallWithVerticalLine(wallSeg, snapX);
+      }
+      if (!axisIntersection && snapY !== null) {
+        axisIntersection = this.intersectWallWithHorizontalLine(wallSeg, snapY);
+      }
+
+      if (axisIntersection) {
+        const dist = Math.sqrt(
+          Math.pow(axisIntersection.x - pos.x, 2) +
+          Math.pow(axisIntersection.y - pos.y, 2)
+        );
+        if (dist > INTERSECTION_THRESHOLD) {
+          axisIntersection = null;
+        }
+      }
+
+      if (axisIntersection) {
+        finalPos = axisIntersection;
+      } else {
+        const projected = this.projectPointOntoSegment(gridSnappedMouse, wallSeg);
+        finalPos = projected ?? wallSnapData.point;
+        snapX = null;
+        snapY = null;
+      }
+    } else if (snapX !== null && snapY !== null) {
+      // Intersection of two reference lines is a HARD SNAP
+      isSnapped = true;
+      finalPos = { x: snapX, y: snapY };
+    } else if (snapX !== null) {
+      isSnapped = false; // Single axis alignment is PASSIVE
+      finalPos = { x: snapX, y: gridSnappedMouse.y };
+    } else if (snapY !== null) {
+      isSnapped = false; // Single axis alignment is PASSIVE
+      finalPos = { x: gridSnappedMouse.x, y: snapY };
+    } else if (hasSnapHandler) {
+      finalPos = gridSnappedMouse;
+      isSnapped = true;
+    }
+
+    return { pos: finalPos, isSnapped, snapX, snapY, sourceX, sourceY };
+  }
+
+  private intersectWallWithVerticalLine(
+    seg: WallSegment,
+    x: number
+  ): Point | null {
+    const minX = Math.min(seg.start.x, seg.end.x);
+    const maxX = Math.max(seg.start.x, seg.end.x);
+    if (x < minX - 0.001 || x > maxX + 0.001) return null;
+
+    const dx = seg.end.x - seg.start.x;
+    if (Math.abs(dx) < 0.0001) return null; // Parallel to Y axis
+
+    const dy = seg.end.y - seg.start.y;
+    const t = (x - seg.start.x) / dx;
+    return { x: x, y: seg.start.y + t * dy };
+  }
+
+  private intersectWallWithHorizontalLine(
+    seg: WallSegment,
+    y: number
+  ): Point | null {
+    const minY = Math.min(seg.start.y, seg.end.y);
+    const maxY = Math.max(seg.start.y, seg.end.y);
+    if (y < minY - 0.001 || y > maxY + 0.001) return null;
+
+    const dy = seg.end.y - seg.start.y;
+    if (Math.abs(dy) < 0.0001) return null; // Parallel to X axis
+
+    const dx = seg.end.x - seg.start.x;
+    const t = (y - seg.start.y) / dy;
+    return { x: seg.start.x + t * dx, y: y };
+  }
+
+  private drawReferenceLines(
+    snapX: number | null,
+    snapY: number | null,
+    sourceX?: Point | null,
+    sourceY?: Point | null
+  ): void {
+    const stageScale = this.stage.scaleX() || 1;
+    const lineStrokeWidth = 1 / (this.scale * stageScale);
+    const lineDash = [
+      4 / (this.scale * stageScale),
+      4 / (this.scale * stageScale),
+    ];
+    const dotRadius = 4 / (this.scale * stageScale);
+
+    if (!this.hRefLine) {
+      this.hRefLine = new Konva.Line({
+        stroke: '#4ade80',
+        strokeWidth: lineStrokeWidth,
+        dash: lineDash,
+        listening: false,
+        visible: false,
+      });
+      this.drawGroup.add(this.hRefLine);
+    } else {
+      this.hRefLine.strokeWidth(lineStrokeWidth);
+      this.hRefLine.dash(lineDash);
+    }
+
+    if (!this.vRefLine) {
+      this.vRefLine = new Konva.Line({
+        stroke: '#4ade80',
+        strokeWidth: lineStrokeWidth,
+        dash: lineDash,
+        listening: false,
+        visible: false,
+      });
+      this.drawGroup.add(this.vRefLine);
+    } else {
+      this.vRefLine.strokeWidth(lineStrokeWidth);
+      this.vRefLine.dash(lineDash);
+    }
+
+    // Source Dots (Debug Highlight)
+    if (!this.hSourceDot) {
+      this.hSourceDot = new Konva.Circle({
+        radius: dotRadius,
+        fill: '#fb923c', // Orange-400
+        listening: false,
+        visible: false,
+      });
+      this.drawGroup.add(this.hSourceDot);
+    } else {
+      this.hSourceDot.radius(dotRadius);
+    }
+
+    if (!this.vSourceDot) {
+      this.vSourceDot = new Konva.Circle({
+        radius: dotRadius,
+        fill: '#fb923c', // Orange-400
+        listening: false,
+        visible: false,
+      });
+      this.drawGroup.add(this.vSourceDot);
+    } else {
+      this.vSourceDot.radius(dotRadius);
+    }
+
+    if (snapX !== null) {
+      this.vRefLine.points([snapX, -10000, snapX, 10000]);
+      this.vRefLine.visible(true);
+      if (sourceX) {
+        this.vSourceDot.position({ x: sourceX.x, y: sourceX.y });
+        this.vSourceDot.visible(true);
+      } else {
+        this.vSourceDot.visible(false);
+      }
+    } else {
+      this.vRefLine.visible(false);
+      this.vSourceDot.visible(false);
+    }
+
+    if (snapY !== null) {
+      this.hRefLine.points([-10000, snapY, 10000, snapY]);
+      this.hRefLine.visible(true);
+      if (sourceY) {
+        this.hSourceDot.position({ x: sourceY.x, y: sourceY.y });
+        this.hSourceDot.visible(true);
+      } else {
+        this.hSourceDot.visible(false);
+      }
+    } else {
+      this.hRefLine.visible(false);
+      this.hSourceDot.visible(false);
+    }
+
+    this.layer.batchDraw();
+  }
+
+  private hideReferenceLines(): void {
+    if (this.hRefLine) this.hRefLine.visible(false);
+    if (this.vRefLine) this.vRefLine.visible(false);
+    if (this.hSourceDot) this.hSourceDot.visible(false);
+    if (this.vSourceDot) this.vSourceDot.visible(false);
+    this.layer.batchDraw();
   }
 }
