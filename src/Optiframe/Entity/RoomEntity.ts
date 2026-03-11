@@ -58,6 +58,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   private static globalCorrectionMatrix: THREE.Matrix4 | null = null;
   static needRotation: boolean = true;
   private label: Konva.Text | undefined = undefined;
+  private areaLabel: Konva.Text | undefined = undefined;
 
   // Thêm các properties mới để lưu dữ liệu tính toán
   floorPerimeter: number = 0; // Chu vi sàn = tổng chiều dài các cạnh của polygon
@@ -672,15 +673,17 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     const area =
       this.areaSquareMeters ||
       MathUtils.calculateArea(this.polygon);
-    const labelText = this.createLabelText(area);
+    const areaText = area > 0 ? `${area.toFixed(2)} m²` : '';
 
+    // --- Name label ---
     const label = new Konva.Text({
       x: textCenter.x,
-      y: textCenter.y,
-      text: labelText,
-      fontSize: 28, // Fixed high-resolution font size
+      y: textCenter.y, // repositioned below
+      text: this.name || 'Room',
+      fontSize: 28,
       fontFamily: 'Arial',
-      fill: '#333',
+      fontStyle: 'bold',
+      fill: '#1e293b',
       align: 'center',
       verticalAlign: 'middle',
       listening: false,
@@ -691,10 +694,42 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
       lineHeight: 1.1,
     });
 
+    // --- Area label (green badge style) ---
+    const areaLabel = new Konva.Text({
+      x: textCenter.x,
+      y: textCenter.y, // repositioned below
+      text: areaText,
+      fontSize: 30,
+      fontFamily: 'Arial',
+      fontStyle: 'bold',
+      fill: '#16a34a',
+      align: 'center',
+      verticalAlign: 'middle',
+      listening: false,
+      name: 'room_area_label',
+      id: `${this.identifier}_room_area_label`,
+      scaleX: 1 / this.scale,
+      scaleY: -1 / this.scale,
+      lineHeight: 1.1,
+    });
+
+    // Stack: name above (higher world Y), area below (lower world Y)
+    // gap = 8 font-pixels between the two labels
+    const GAP = 8;
+    const nameH = label.height();
+    const areaH = areaLabel.height();
+    label.y(textCenter.y + (areaH + GAP) / (2 * this.scale));
+    areaLabel.y(textCenter.y - (nameH + GAP) / (2 * this.scale));
+
     label.offsetX(label.width() / 2);
-    label.offsetY(label.height() / 2);
+    label.offsetY(nameH / 2);
+    areaLabel.offsetX(areaLabel.width() / 2);
+    areaLabel.offsetY(areaH / 2);
+
     this.label = label;
+    this.areaLabel = areaLabel;
     this.group?.add(label);
+    this.group?.add(areaLabel);
 
     // if(this.isScanData){
     //   this.group.opacity(REDUCED_OPACITY)
@@ -706,14 +741,10 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
   }
 
   /**
-   * Create label text
+   * Create label text (name only — area is rendered in a separate areaLabel node)
    */
-  private createLabelText(area: number): string {
-    const lines = [this.name || 'Room'];
-    if (area > 0) {
-      lines.push(`${area.toFixed(2)} m²`);
-    }
-    return lines.join('\n');
+  private createLabelText(_area: number): string {
+    return this.name || 'Room';
   }
 
   /**
@@ -724,6 +755,7 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     if (!this.group) return;
 
     const label = this.group.findOne('.room_label') as Konva.Text | undefined;
+    const areaLabel = this.group.findOne('.room_area_label') as Konva.Text | undefined;
     if (!label) return;
 
     const transformPoints = MathUtils.applyTransform(
@@ -733,13 +765,30 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
 
     const textCenter = MathUtils.calculateVisualCenter(transformPoints);
     const area = this.areaSquareMeters || MathUtils.calculateArea(this.polygon);
-    const labelText = this.createLabelText(area);
 
-    label.text(labelText);
+    label.text(this.name || 'Room');
     label.x(textCenter.x);
-    label.y(textCenter.y);
-    label.offsetX(label.width() / 2);
-    label.offsetY(label.height() / 2);
+
+    if (areaLabel) {
+      const areaText = area > 0 ? `${area.toFixed(2)} m²` : '';
+      areaLabel.text(areaText);
+      areaLabel.x(textCenter.x);
+
+      const GAP = 8;
+      const nameH = label.height();
+      const areaH = areaLabel.height();
+      label.y(textCenter.y + (areaH + GAP) / (2 * this.scale));
+      areaLabel.y(textCenter.y - (nameH + GAP) / (2 * this.scale));
+
+      label.offsetX(label.width() / 2);
+      label.offsetY(nameH / 2);
+      areaLabel.offsetX(areaLabel.width() / 2);
+      areaLabel.offsetY(areaH / 2);
+    } else {
+      label.y(textCenter.y);
+      label.offsetX(label.width() / 2);
+      label.offsetY(label.height() / 2);
+    }
   }
 
   // ============================================================================
@@ -751,18 +800,16 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
    * Ensures label maintains visually fixed size
    */
   public updateLabelScale(scale: number): void {
+    this.scale = scale;
     if (this.label) {
-      this.scale = scale;
-      // Use fixed high-res font size (28) and scale the node down
-      // Visual size target: ~28px (based on user pref) or 16px
-      const baseFontSize = 28;
-      // We want WorldSize = VisualSize / Zoom
-      // NodeScale = WorldSize / BaseFontSize = (VisualSize / Zoom) / BaseFontSize
-      // If BaseFontSize == VisualSize, then NodeScale = 1 / Zoom
-
-      this.label.fontSize(baseFontSize);
+      this.label.fontSize(28);
       this.label.scaleX(1 / scale);
       this.label.scaleY(-1 / scale);
+    }
+    if (this.areaLabel) {
+      this.areaLabel.fontSize(30);
+      this.areaLabel.scaleX(1 / scale);
+      this.areaLabel.scaleY(-1 / scale);
     }
   }
 

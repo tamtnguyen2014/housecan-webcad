@@ -203,11 +203,18 @@ const Page2D = () => {
 
 
   // [ADD] Context menu state for Room right-click
-  const [roomCtxMenu, setRoomCtxMenu] = useState<{ visible: boolean; x: number; y: number; roomId: string | null }>({
+  const [roomCtxMenu, setRoomCtxMenu] = useState<{
+    visible: boolean;
+    x: number;
+    y: number;
+    roomId: string | null;
+    overlappingRooms: Array<{ roomId: string; roomName: string; overlapAreaM2: number }>;
+  }>({
     visible: false,
     x: 0,
     y: 0,
     roomId: null,
+    overlappingRooms: [],
   });
 
   // Set default zoom to 50% on initial mount only
@@ -1362,6 +1369,107 @@ const Page2D = () => {
       });
 
       console.log('[Page2D] [ONCHANGE] room-created', roomInfo);
+
+      // --- Impact Analysis Tracking ---
+      const overlappingRooms: any[] = payload.overlappingRooms ?? [];
+      const affectedFacilities: any[] = payload.affectedFacilities ?? [];
+      const totalAffectedFacilityAreaM2: number = payload.totalAffectedFacilityAreaM2 ?? 0;
+
+      const uncoveredWalls: any[] = payload.uncoveredWalls ?? [];
+      const totalUncoveredWallAreaM2: number = payload.totalUncoveredWallAreaM2 ?? 0;
+
+      const newRoomAreaM2: number = payload.roomEntity?.areaSquareMeters ?? 0;
+      const totalOverlapAreaM2 = overlappingRooms.reduce((sum: number, r: any) => sum + (r.overlapAreaM2 ?? 0), 0);
+      const residualAreaM2 = Math.max(0, newRoomAreaM2 - totalOverlapAreaM2);
+      const explainedByWallsM2 = totalUncoveredWallAreaM2;
+      const trueGapM2 = Math.max(0, residualAreaM2 - explainedByWallsM2);
+
+      if (overlappingRooms.length > 0) {
+        console.warn(
+          `[Page2D] [ROOM-IMPACT] Room "${payload.roomId}" overlaps ${overlappingRooms.length} existing room(s):`,
+          overlappingRooms.map((r: any) => ({
+            roomId: r.roomId,
+            roomName: r.roomName,
+            overlapAreaM2: `${r.overlapAreaM2?.toFixed(3)} m²`,
+          }))
+        );
+        console.log(
+          `[Page2D] [ROOM-IMPACT] Area breakdown — ` +
+          `new room: ${newRoomAreaM2.toFixed(3)} m² | ` +
+          `total overlap: ${totalOverlapAreaM2.toFixed(3)} m² | ` +
+          `residual (uncovered): ${residualAreaM2.toFixed(3)} m²`
+        );
+        if (uncoveredWalls.length > 0) {
+          // Group walls by parent room; flag rooms not present in overlappingRooms as "UNRECOGNIZED"
+          const overlappingRoomIds = new Set(overlappingRooms.map((r: any) => r.roomId));
+          const wallsByRoom = new Map<string, {
+            roomId: string; roomName: string; recognized: boolean;
+            totalWallAreaM2: number; walls: any[];
+          }>();
+
+          for (const w of uncoveredWalls) {
+            const key = w.parentRoomId || '__unknown__';
+            if (!wallsByRoom.has(key)) {
+              const recognized = overlappingRoomIds.has(w.parentRoomId);
+              wallsByRoom.set(key, {
+                roomId: w.parentRoomId || '(none)',
+                roomName: w.parentRoomName || '⚠ UNRECOGNIZED ROOM',
+                recognized,
+                totalWallAreaM2: 0,
+                walls: [],
+              });
+            }
+            const group = wallsByRoom.get(key)!;
+            group.totalWallAreaM2 += w.estimatedAreaM2 ?? 0;
+            group.walls.push({
+              wallId: w.wallId,
+              length: `${w.wallLengthM?.toFixed(3)} m`,
+              thickness: `${w.thicknessM?.toFixed(4)} m`,
+              estimatedArea: `${w.estimatedAreaM2?.toFixed(4)} m²`,
+              from: `(${w.startPoint?.x?.toFixed(3)}, ${w.startPoint?.y?.toFixed(3)})`,
+              to: `(${w.endPoint?.x?.toFixed(3)}, ${w.endPoint?.y?.toFixed(3)})`,
+            });
+          }
+
+          console.warn(
+            `[Page2D] [ROOM-IMPACT] Uncovered detail — ${uncoveredWalls.length} wall segment(s) in ${wallsByRoom.size} room group(s) ` +
+            `(wall area sum: ${explainedByWallsM2.toFixed(3)} m² | true gap: ${trueGapM2.toFixed(3)} m²)`
+          );
+
+          for (const [, group] of wallsByRoom) {
+            const tag = group.recognized ? '[OVERLAPPING]' : '[⚠ UNRECOGNIZED — not in overlap list]';
+            console.warn(
+              `[Page2D] [ROOM-IMPACT]   ${tag} Room "${group.roomName}" (${group.roomId}) ` +
+              `— ${group.walls.length} wall(s), total: ${group.totalWallAreaM2.toFixed(4)} m²`,
+              group.walls
+            );
+          }
+        } else {
+          console.log(
+            `[Page2D] [ROOM-IMPACT] Uncovered detail — no wall centers found inside new room. ` +
+            `Residual ${residualAreaM2.toFixed(3)} m² is a gap zone between rooms.`
+          );
+        }
+      } else {
+        console.log(`[Page2D] [ROOM-IMPACT] Room "${payload.roomId}" — no overlaps with existing rooms.`);
+      }
+
+      if (affectedFacilities.length > 0) {
+        console.warn(
+          `[Page2D] [ROOM-IMPACT] ${affectedFacilities.length} facility item(s) now inside new room (total area: ${totalAffectedFacilityAreaM2.toFixed(3)} m²):`,
+          affectedFacilities.map((f: any) => ({
+            id: f.id,
+            name: f.name,
+            category: f.category,
+            areaM2: `${f.areaM2?.toFixed(3)} m²`,
+            parentRoomId: f.parentRoomId,
+          }))
+        );
+      } else {
+        console.log(`[Page2D] [ROOM-IMPACT] Room "${payload.roomId}" — no existing facility items inside new room.`);
+      }
+      // --- End Impact Analysis Tracking ---
+
       setAllHandlersSelection(true);
       eventBus.emit('drawing-mode-reset');
 
@@ -2094,6 +2202,7 @@ const Page2D = () => {
         x: payload.left,
         y: payload.top,
         roomId: payload.roomId,
+        overlappingRooms: viewerRef.current?.getOverlapDataForRoom(payload.roomId) ?? [],
       });
     };
 
@@ -3953,6 +4062,21 @@ const Page2D = () => {
                     {canMerge && (
                       <button className='w-full text-left px-3 py-2 hover:bg-blue-50 text-blue-600' onClick={handleCtxMergeRoom}>Merge</button>
                     )}
+                  </>
+                )}
+                {roomCtxMenu.overlappingRooms.length > 0 && (
+                  <>
+                    <div className='border-t my-1'></div>
+                    <div className='px-3 py-1 text-xs font-semibold text-orange-600'>Overlap Info</div>
+                    {roomCtxMenu.overlappingRooms.map((r) => (
+                      <div key={r.roomId} className='px-3 py-1 text-xs text-gray-700 flex justify-between gap-4'>
+                        <span>
+                          <span className='font-medium'>{r.roomName}</span>
+                          <span className='text-gray-400 ml-1'>({r.roomId})</span>
+                        </span>
+                        <span className='font-bold text-orange-500 shrink-0'>{r.overlapAreaM2.toFixed(2)} m²</span>
+                      </div>
+                    ))}
                   </>
                 )}
                 <div className='border-t my-1'></div>
