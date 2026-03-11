@@ -1205,6 +1205,28 @@ const Page2D = () => {
     };
     eventBus.on('room-node-dragged', handleRoomNodeDragged);
 
+    const handleRoomImpactUpdated = (payload: any) => {
+      const od = payload.overlapData ?? {};
+      console.log(`[Page2D] [ROOM-IMPACT] room-impact-updated (trigger: ${payload.trigger})`, {
+        roomId: payload.roomId,
+        overlappingRoomsCount: od.overlappingRooms?.length ?? 0,
+        overlappingRooms: od.overlappingRooms,
+        affectedFacilitiesCount: od.affectedFacilities?.length ?? 0,
+        affectedFacilities: od.affectedFacilities?.map((f: any) => ({
+          id: f.id,
+          name: f.name,
+          category: f.category,
+          areaM2: `${f.areaM2?.toFixed(3)} m\u00b2`,
+          parentRoomId: f.parentRoomId,
+          data: f.data,
+        })),
+        totalAffectedFacilityAreaM2: od.totalAffectedFacilityAreaM2,
+        uncoveredWallsCount: od.uncoveredWalls?.length ?? 0,
+        totalUncoveredWallAreaM2: od.totalUncoveredWallAreaM2,
+      });
+    };
+    eventBus.on('room-impact-updated', handleRoomImpactUpdated);
+
     const handleZoomChanged = (event: { scale: number; percentage: number }) => {
       setCurrentZoom(event.scale);
     };
@@ -1371,12 +1393,13 @@ const Page2D = () => {
       console.log('[Page2D] [ONCHANGE] room-created', roomInfo);
 
       // --- Impact Analysis Tracking ---
-      const overlappingRooms: any[] = payload.overlappingRooms ?? [];
-      const affectedFacilities: any[] = payload.affectedFacilities ?? [];
-      const totalAffectedFacilityAreaM2: number = payload.totalAffectedFacilityAreaM2 ?? 0;
+      const overlapData = payload.overlapData ?? {};
+      const overlappingRooms: any[] = overlapData.overlappingRooms ?? [];
+      const affectedFacilities: any[] = overlapData.affectedFacilities ?? [];
+      const totalAffectedFacilityAreaM2: number = overlapData.totalAffectedFacilityAreaM2 ?? 0;
 
-      const uncoveredWalls: any[] = payload.uncoveredWalls ?? [];
-      const totalUncoveredWallAreaM2: number = payload.totalUncoveredWallAreaM2 ?? 0;
+      const uncoveredWalls: any[] = overlapData.uncoveredWalls ?? [];
+      const totalUncoveredWallAreaM2: number = overlapData.totalUncoveredWallAreaM2 ?? 0;
 
       const newRoomAreaM2: number = payload.roomEntity?.areaSquareMeters ?? 0;
       const totalOverlapAreaM2 = overlappingRooms.reduce((sum: number, r: any) => sum + (r.overlapAreaM2 ?? 0), 0);
@@ -1463,6 +1486,7 @@ const Page2D = () => {
             category: f.category,
             areaM2: `${f.areaM2?.toFixed(3)} m²`,
             parentRoomId: f.parentRoomId,
+            data: f.data,
           }))
         );
       } else {
@@ -2977,6 +3001,8 @@ const Page2D = () => {
       eventBus.off('room-segments-changed', handleRoomSegmentsChanged);
       // Room Node Dragged
       eventBus.off('room-node-dragged', handleRoomNodeDragged);
+      // Room Impact Updated
+      eventBus.off('room-impact-updated', handleRoomImpactUpdated);
       // end chu vi phòng
       // End add
       window.removeEventListener('click', handleGlobalClick);

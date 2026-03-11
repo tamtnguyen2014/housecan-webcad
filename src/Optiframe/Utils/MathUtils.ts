@@ -1338,7 +1338,6 @@ export class MathUtils {
 
       // Nếu không có intersection → 2 polygon không chồng nhau
       if (intersectionResult.length === 0) {
-        console.warn('[MathUtils] splitPolygons: No intersection found, polygons do not overlap');
         return emptyResult;
       }
 

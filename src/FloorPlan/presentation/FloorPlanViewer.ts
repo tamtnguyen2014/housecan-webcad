@@ -8,6 +8,7 @@ import { ViewerConfig } from '../constants/ViewerConfig';
 import { EventBus } from '../core/EventBus';
 import { Point } from '../types';
 import { convertShapeDataToJson } from '../../Optiframe/Utils/TypeUtils';
+import { NewFormatItem } from '../types/Data';
 import { FittingItem } from '../../Services';
 import { FloorPlanData } from '../types';
 import { RoomAngleInfo } from '../types';
@@ -406,6 +407,7 @@ export class FloorPlanViewer {
     this.setupWheelEvent();
     this.setupPinchZoomEvent();
     this.setupTransformEvent();
+    this.setupRoomImpactListeners();
   }
 
   private setupWheelEvent(): void {
@@ -2704,27 +2706,23 @@ export class FloorPlanViewer {
           : [];
 
       const impactAnalysis = this.calculateRoomCreationImpact(result.roomEntity);
-
+      console.log('[FloorPlanViewer] impactAnalysis:', impactAnalysis);
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
         mode: payload.mode,
-        roomData: roomData, // Thêm roomData với format JSON (giống room-dragged)
-        wallsData: wallsData, // Thêm wallsData với format đơn giản (giống room-dragged)
+        roomData: roomData,
+        wallsData: wallsData,
         wallsCount: walls.length,
         roomTransform: result.roomEntity.transform
           ? result.roomEntity.transform.toArray()
           : null,
         roomRotation: result.roomEntity.rotation,
-        overlappingRooms: impactAnalysis.overlappingRooms,
-        affectedFacilities: impactAnalysis.affectedFacilities,
-        totalAffectedFacilityAreaM2: impactAnalysis.totalAffectedFacilityAreaM2,
-        uncoveredWalls: impactAnalysis.uncoveredWalls,
-        totalUncoveredWallAreaM2: impactAnalysis.totalUncoveredWallAreaM2,
+        overlapData: impactAnalysis.overlapData,
       });
       // Store overlap data for context menu display
       this._overlapHighlightRoomId = result.roomEntity.identifier;
-      this._overlapHighlightData = impactAnalysis.overlappingRooms;
+      this._overlapHighlightData = impactAnalysis.overlapData.overlappingRooms;
     } else {
       console.error('[ERROR] No roomEntity was added');
     }
@@ -2756,19 +2754,85 @@ export class FloorPlanViewer {
    * @param newRoom - The newly created RoomEntity
    * @returns An object with overlapping rooms, affected facilities, and total affected area.
    */
+  /**
+   * Listens for all room mutation events (move, resize, node-edit, merge, split)
+   * and re-calculates the room's overlap/facility impact, emitting `room-impact-updated`.
+   */
+  private setupRoomImpactListeners(): void {
+    const getRoomEntity = (roomId: string): RoomEntity | undefined =>
+      this.floorPlan?.getRoomEntities().find(r => r.identifier === roomId);
+
+    const emitImpact = (roomEntity: RoomEntity, trigger: string): void => {
+      if (!this.floorPlan) return;
+      const impact = this.calculateRoomCreationImpact(roomEntity);
+      this.eventBus.emit('room-impact-updated', {
+        trigger,
+        roomId: roomEntity.identifier,
+        overlapData: impact.overlapData,
+      });
+    };
+
+    // Room moved (drag)
+    this.eventBus.on('room-dragged', (payload: any) => {
+      const roomId: string | undefined = payload.roomData?.annotation?.identifier;
+      if (!roomId) return;
+      const roomEntity = getRoomEntity(roomId);
+      if (roomEntity) emitImpact(roomEntity, 'room-dragged');
+    });
+
+    // Room resized (transformer handles)
+    this.eventBus.on('room-resized', (payload: any) => {
+      const roomId: string | undefined = payload.roomId;
+      if (!roomId) return;
+      const roomEntity = getRoomEntity(roomId);
+      if (roomEntity) emitImpact(roomEntity, 'room-resized');
+    });
+
+    // Room node (vertex) edited
+    this.eventBus.on('room-node-dragged', (payload: any) => {
+      const roomId: string | undefined = payload.roomId;
+      if (!roomId) return;
+      const roomEntity = getRoomEntity(roomId);
+      if (roomEntity) emitImpact(roomEntity, 'room-node-dragged');
+    });
+
+    // Room merged — recalculate for the resulting merged room
+    this.eventBus.on('room-merged', (payload: any) => {
+      const roomId: string | undefined = payload.roomData?.annotation?.identifier;
+      if (!roomId) return;
+      const roomEntity = getRoomEntity(roomId);
+      if (roomEntity) emitImpact(roomEntity, 'room-merged');
+    });
+
+    // Room split — recalculate for each resulting room
+    this.eventBus.on('room-split', (payload: any) => {
+      const resultRoomData: NewFormatItem[] = payload.resultRoomData ?? [];
+      for (const item of resultRoomData) {
+        const roomId: string | undefined = item.annotation?.identifier;
+        if (!roomId) continue;
+        const roomEntity = getRoomEntity(roomId);
+        if (roomEntity) emitImpact(roomEntity, 'room-split');
+      }
+    });
+  }
+
   private calculateRoomCreationImpact(newRoom: RoomEntity): {
-    overlappingRooms: Array<{ roomId: string; roomName: string; overlapAreaM2: number; intersectionPolygon: Point2D[] }>;
-    affectedFacilities: Array<{ id: string; name: string; category: string; areaM2: number; parentRoomId: string }>;
-    totalAffectedFacilityAreaM2: number;
-    uncoveredWalls: Array<{ wallId: string; parentRoomId: string; parentRoomName: string; wallLengthM: number; thicknessM: number; estimatedAreaM2: number; startPoint: Point2D; endPoint: Point2D }>;
-    totalUncoveredWallAreaM2: number;
+    overlapData: {
+      overlappingRooms: Array<{ roomId: string; roomName: string; overlapAreaM2: number; intersectionPolygon: Point2D[] }>;
+      affectedFacilities: Array<{ id: string; name: string; category: string; areaM2: number; parentRoomId: string; data: NewFormatItem | undefined }>;
+      totalAffectedFacilityAreaM2: number;
+      uncoveredWalls: Array<{ wallId: string; parentRoomId: string; parentRoomName: string; wallLengthM: number; thicknessM: number; estimatedAreaM2: number; startPoint: Point2D; endPoint: Point2D }>;
+      totalUncoveredWallAreaM2: number;
+    };
   } {
     const emptyResult = {
-      overlappingRooms: [],
-      affectedFacilities: [],
-      totalAffectedFacilityAreaM2: 0,
-      uncoveredWalls: [],
-      totalUncoveredWallAreaM2: 0,
+      overlapData: {
+        overlappingRooms: [],
+        affectedFacilities: [],
+        totalAffectedFacilityAreaM2: 0,
+        uncoveredWalls: [],
+        totalUncoveredWallAreaM2: 0,
+      },
     };
 
     if (!newRoom.polygon || newRoom.polygon.length < 3) return emptyResult;
@@ -2807,14 +2871,45 @@ export class FloorPlanViewer {
       }
     }
 
-    // --- 2. Find facility entities whose center is inside the new room ---
+    // --- 2. Find facility entities whose bounding polygon overlaps the new room ---
+    // For each entity, compute its rotated bounding-box rectangle (4 corners) and
+    // check for actual polygon intersection with the new room. Falls back to
+    // center-point test when the entity has no dimensions (width/height = 0).
     const affectedFacilities: Array<{
       id: string;
       name: string;
       category: string;
       areaM2: number;
       parentRoomId: string;
+      data: NewFormatItem | undefined;
     }> = [];
+
+    /**
+     * Build the 4-corner rotated bounding box polygon of a facility entity in METER space.
+     * Entity.center and entity.width/height are stored in canvas-pixel units (meters × SCALE),
+     * so we divide by SCALE to match the room polygon coordinate space (meters).
+     */
+    const FACILITY_SCALE = newRoom.scale || 100;
+    const getEntityBBoxPolygon = (entity: any): Point2D[] | null => {
+      const halfW = (entity.width ?? 0) / 2 / FACILITY_SCALE;
+      const halfH = (entity.height ?? 0) / 2 / FACILITY_SCALE;
+      if (halfW === 0 || halfH === 0) return null; // no dimensions → use center point
+      const cx: number = entity.center.x / FACILITY_SCALE;
+      const cy: number = entity.center.y / FACILITY_SCALE;
+      const angle = ((entity.rotation ?? 0) * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const localCorners: Point2D[] = [
+        { x: -halfW, y: -halfH },
+        { x:  halfW, y: -halfH },
+        { x:  halfW, y:  halfH },
+        { x: -halfW, y:  halfH },
+      ];
+      return localCorners.map(({ x, y }) => ({
+        x: cx + x * cos - y * sin,
+        y: cy + x * sin + y * cos,
+      }));
+    };
 
     const facilityHandlers: Array<{ handler: any; category: string }> = [
       { handler: EquipmentHandler.getInstance(), category: 'equipment' },
@@ -2822,20 +2917,40 @@ export class FloorPlanViewer {
       { handler: VentilationEquipmentHandler.getInstance(), category: 'ventilation' },
       { handler: ElectricalHandler.getInstance(), category: 'electrical' },
       { handler: ObjectHandler.getInstance(), category: 'object' },
+      { handler: StairHandler.getInstance(), category: 'stair' },
     ];
 
     for (const { handler, category } of facilityHandlers) {
       const items: any[] = (handler as any).entities?.items ?? [];
+
       for (const entity of items) {
         if (!entity.center) continue;
         if ((entity as any).isRemoved) continue;
-        if (MathUtils.isPointInPolygon(entity.center, newWorldPolygon)) {
+
+        let overlaps = false;
+        const bboxPoly = getEntityBBoxPolygon(entity);
+
+        if (bboxPoly && bboxPoly.length >= 3) {
+          // Use polygon intersection — entity overlaps if the intersection has area
+          const splitResult = MathUtils.splitPolygons(bboxPoly, newWorldPolygon, 0.001);
+          overlaps = !!(splitResult.intersection && splitResult.intersection.length >= 3);
+        } else {
+          // Fallback: center-point test for dimensionless entities (also divide by SCALE)
+          const centerM: Point2D = {
+            x: entity.center.x / FACILITY_SCALE,
+            y: entity.center.y / FACILITY_SCALE,
+          };
+          overlaps = MathUtils.isPointInPolygon(centerM, newWorldPolygon);
+        }
+
+        if (overlaps) {
           affectedFacilities.push({
             id: entity.identifier,
             name: entity.name ?? '',
             category,
-            areaM2: (entity.width ?? 0) * (entity.height ?? 0),
+            areaM2: (entity.width ?? 0) * (entity.height ?? 0) / (FACILITY_SCALE * FACILITY_SCALE),
             parentRoomId: entity.parentIdentifier ?? '',
+            data: TypeUtils.convertEntityToJson(entity),
           });
         }
       }
@@ -2898,7 +3013,9 @@ export class FloorPlanViewer {
       totalUncoveredWallAreaM2,
     });
 
-    return { overlappingRooms, affectedFacilities, totalAffectedFacilityAreaM2, uncoveredWalls, totalUncoveredWallAreaM2 };
+    return {
+      overlapData: { overlappingRooms, affectedFacilities, totalAffectedFacilityAreaM2, uncoveredWalls, totalUncoveredWallAreaM2 },
+    };
   }
 
   private handleSplitRoomDrawn(payload: CreatedRoomPayload): void {
@@ -3018,7 +3135,7 @@ export class FloorPlanViewer {
           : [];
 
       const impactAnalysis = this.calculateRoomCreationImpact(result.roomEntity);
-
+      console.log('[FloorPlanViewer] impactAnalysis:', impactAnalysis);
       this.eventBus.emit('room-created', {
         roomEntity: result.roomEntity,
         roomId: result.roomEntity.identifier,
@@ -3030,15 +3147,11 @@ export class FloorPlanViewer {
           ? result.roomEntity.transform.toArray()
           : null,
         roomRotation: result.roomEntity.rotation,
-        overlappingRooms: impactAnalysis.overlappingRooms,
-        affectedFacilities: impactAnalysis.affectedFacilities,
-        totalAffectedFacilityAreaM2: impactAnalysis.totalAffectedFacilityAreaM2,
-        uncoveredWalls: impactAnalysis.uncoveredWalls,
-        totalUncoveredWallAreaM2: impactAnalysis.totalUncoveredWallAreaM2,
+        overlapData: impactAnalysis.overlapData,
       });
       // Store overlap data for context menu display
       this._overlapHighlightRoomId = result.roomEntity.identifier;
-      this._overlapHighlightData = impactAnalysis.overlappingRooms;
+      this._overlapHighlightData = impactAnalysis.overlapData.overlappingRooms;
     }
   }
 
