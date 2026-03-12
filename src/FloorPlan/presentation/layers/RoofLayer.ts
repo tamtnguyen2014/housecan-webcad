@@ -717,6 +717,7 @@ export class RoofLayer {
       closed: true,
       stroke: '#00BFFF', // Highlight color
       strokeWidth: (roof.strokeWidth ?? this.DEFAULT_STROKE_WIDTH) * 2, // Slightly thicker
+      dash: [0.15, 0.15], // Gạch đứt rất mịn (dashed outline)
       listening: false,
       visible: this.selectedId === roof.identifier, // Show if currently selected
       name: `roof-selection-${roof.identifier ?? index}`,
