@@ -300,9 +300,8 @@ export class RoofLayer {
         const { offsetPolygon } = await import('../roof/utils/polygonUtils');
         outerPoints = offsetPolygon(data.points, overhangConverted);
       }
-      const { RoofGeometryController } = await import(
-        '../roof/RoofGeometryController'
-      );
+      const { RoofGeometryController } =
+        await import('../roof/RoofGeometryController');
       const geometryController = new RoofGeometryController();
       const geom = await geometryController.calculateGeometry(
         'irimoya',
@@ -448,9 +447,8 @@ export class RoofLayer {
           overhangConverted = roof.overhang / 1000;
         }
 
-        const { RoofGeometryController } = await import(
-          '../roof/RoofGeometryController'
-        );
+        const { RoofGeometryController } =
+          await import('../roof/RoofGeometryController');
         const geometryController = new RoofGeometryController();
         const geom = await geometryController.calculateGeometry(
           'irimoya',

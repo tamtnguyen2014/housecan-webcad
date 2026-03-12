@@ -8,6 +8,8 @@ import { BaseDrawingHelper } from './BaseDrawingHelper';
 import { Point } from '../../types';
 import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
+import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
 
 // Type definitions - reusing PointConfig or defining specific roof config if needed
 // For now we reuse the structure for compatibility but can extend it
@@ -32,6 +34,9 @@ export class PointDrawingRoofHelper {
   private cursorShapes: Konva.Shape[] = []; // Custom cursor shapes (crosshair)
 
   private floorPlanGroup: Konva.Group | null = null; // Reference for coordinate conversion
+  private wallSnapTolerance: number = 30; // pixels (line + endpoint snap)
+  private snapIndicator: Konva.Circle | null = null;
+  private snapPoint: Point | null = null;
 
   constructor(
     stage: Konva.Stage,
@@ -57,6 +62,7 @@ export class PointDrawingRoofHelper {
     // Hide system cursor, use custom cursor
     this.setCursor('none');
     this.setupListeners();
+    window.addEventListener('keydown', this.handleKeyDown);
     console.log(
       '[PointDrawingRoofHelper] Enabled on layer:',
       this.layer.name()
@@ -69,9 +75,11 @@ export class PointDrawingRoofHelper {
     this.points = [];
 
     this.clearPreview();
+    this.clearSnapIndicator();
     this.clearCustomCursor();
     this.restoreCursor();
     this.removeListeners();
+    window.removeEventListener('keydown', this.handleKeyDown);
     this.layer.batchDraw();
     console.log('[PointDrawingRoofHelper] Disabled');
   }
@@ -127,6 +135,16 @@ export class PointDrawingRoofHelper {
     e.preventDefault();
   };
 
+  private handleKeyDown = (e: KeyboardEvent) => {
+    if (!this.isEnabled) return;
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault();
+      this.points = [];
+      this.clearPreview();
+      this.clearSnapIndicator();
+    }
+  };
+
   // --- Geometry Logic (Copied/Adapted from PointDrawingHelper) ---
 
   // Strict Ortho (Original behavior)
@@ -140,6 +158,124 @@ export class PointDrawingRoofHelper {
     } else {
       return { x: lastPoint.x, y: currentPos.y };
     }
+  }
+
+  /**
+   * Snap point to nearest wall midpoint (external walls of rooms)
+   * Coordinates: work entirely in canvas/world space (same as pos in handlers)
+   */
+  private getWallMidpointSnap(currentPos: Point): Point | null {
+    const roomHandler = RoomHandler.getInstance?.();
+    if (!roomHandler) return null;
+
+    const externalWalls: WallEntity[] = roomHandler.getExternalWalls
+      ? roomHandler.getExternalWalls()
+      : [];
+    if (!externalWalls || externalWalls.length === 0) return null;
+
+    let nearestPoint: Point | null = null;
+    let minDist = this.wallSnapTolerance;
+
+    // Prepare transform to convert model (meters) -> canvas pixels
+    let toCanvas: ((p: Point) => Point) | null = null;
+    if (this.floorPlanGroup) {
+      const transform = this.floorPlanGroup.getTransform().copy();
+      toCanvas = (p: Point) => transform.point(p);
+    } else {
+      // Fallback: mimic logic in completePolygon (inverse direction)
+      toCanvas = (p: Point) => ({
+        x: p.x * this.scale,
+        y: -p.y * this.scale,
+      });
+    }
+
+    externalWalls.forEach((wall) => {
+      if (!wall) return;
+      // Ensure wall world geometry is up to date
+      const { startPoint, endPoint } = wall.calculateWallPoint
+        ? wall.calculateWallPoint()
+        : { startPoint: wall.startPoint, endPoint: wall.endPoint };
+
+      // Convert endpoints sang canvas
+      const startCanvas = toCanvas!(startPoint as Point);
+      const endCanvas = toCanvas!(endPoint as Point);
+
+      // 1) Ưu tiên snap vào endpoint nếu đủ gần
+      const endpointCandidates: Point[] = [startCanvas, endCanvas];
+      endpointCandidates.forEach((p) => {
+        const dx = p.x - currentPos.x;
+        const dy = p.y - currentPos.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestPoint = p;
+        }
+      });
+
+      // 2) Nếu chưa có endpoint nào trong tolerance, cho phép snap dọc theo line
+      //    (projection lên đoạn tường)
+      if (!nearestPoint) {
+        const ab = {
+          x: endCanvas.x - startCanvas.x,
+          y: endCanvas.y - startCanvas.y,
+        };
+        const ap = {
+          x: currentPos.x - startCanvas.x,
+          y: currentPos.y - startCanvas.y,
+        };
+
+        const abLenSq = ab.x * ab.x + ab.y * ab.y;
+        if (abLenSq < 1e-6) return;
+
+        let t = (ap.x * ab.x + ap.y * ab.y) / abLenSq;
+        t = Math.max(0, Math.min(1, t));
+
+        const proj: Point = {
+          x: startCanvas.x + ab.x * t,
+          y: startCanvas.y + ab.y * t,
+        };
+
+        const dx = proj.x - currentPos.x;
+        const dy = proj.y - currentPos.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestPoint = proj;
+        }
+      }
+    });
+
+    return nearestPoint;
+  }
+
+  private showSnapIndicator(position: Point): void {
+    if (!this.layer) return;
+
+    if (this.snapIndicator) {
+      this.snapIndicator.position(position);
+      this.snapIndicator.show();
+    } else {
+      this.snapIndicator = new Konva.Circle({
+        x: position.x,
+        y: position.y,
+        radius: 6,
+        fill: '#ffffff',
+        stroke: '#ef4444',
+        strokeWidth: 2,
+        listening: false,
+        opacity: 0.9,
+      });
+      this.layer.add(this.snapIndicator);
+    }
+    this.layer.batchDraw();
+  }
+
+  private clearSnapIndicator(): void {
+    if (this.snapIndicator) {
+      this.snapIndicator.hide();
+      this.layer.batchDraw();
+    }
+    this.snapPoint = null;
   }
 
   private getClosingGuideSnap(
@@ -197,6 +333,12 @@ export class PointDrawingRoofHelper {
     this.stopEvent(e);
     let pos = this.getCanvasPosition(e.evt);
 
+    // Nếu đang có snapPoint thì ưu tiên dùng, không cần di chuyển chuột thật
+    const wallSnap = this.snapPoint || this.getWallMidpointSnap(pos);
+    if (wallSnap) {
+      pos = wallSnap;
+    }
+
     // Apply ortho logic
     if (this.config?.isOrtho && this.points.length > 0) {
       const lastPoint = this.points[this.points.length - 1];
@@ -225,34 +367,48 @@ export class PointDrawingRoofHelper {
 
     let pos = this.getCanvasPosition(e.evt);
 
-    // Ortho Snap Preview
-    let smartPos = pos;
-    if (this.config?.isOrtho && this.points.length > 0) {
-      const lastPoint = this.points[this.points.length - 1];
-      smartPos = this.getSmartOrthoPosition(pos, lastPoint);
-    }
+    // Wall midpoint snap (preview) - tạo "point" riêng để snap
+    const wallSnap = this.getWallMidpointSnap(pos);
+    this.snapPoint = wallSnap;
+    let drawPos = pos;
 
-    // Guide Snap Preview
-    if (this.config?.isOrtho && this.points.length >= 2) {
-      const guideSnap = this.getClosingGuideSnap(
-        pos,
-        this.points[0],
-        this.points[1]
-      );
-      if (guideSnap) {
-        smartPos = guideSnap;
+    if (wallSnap) {
+      this.showSnapIndicator(wallSnap);
+      drawPos = wallSnap;
+    } else {
+      this.clearSnapIndicator();
+
+      if (this.config?.isOrtho) {
+        // Ortho Snap Preview (fallback nếu không có wall snap)
+        let smartPos = pos;
+        if (this.points.length > 0) {
+          const lastPoint = this.points[this.points.length - 1];
+          smartPos = this.getSmartOrthoPosition(pos, lastPoint);
+        }
+
+        // Guide Snap Preview
+        if (this.points.length >= 2) {
+          const guideSnap = this.getClosingGuideSnap(
+            pos,
+            this.points[0],
+            this.points[1]
+          );
+          if (guideSnap) {
+            smartPos = guideSnap;
+          }
+        }
+        drawPos = smartPos;
       }
     }
-    pos = smartPos;
 
-    this.updateCustomCursor(pos);
+    this.updateCustomCursor(drawPos);
 
     if (this.points.length > 0) {
-      this.updatePreviewLine(pos);
+      this.updatePreviewLine(drawPos);
     }
   };
 
-  handleContextMenu = (e: Konva.KonvaEventObject<PointerEvent>): void => {
+  handleContextMenu = (e: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!this.isEnabled || !this.config) return;
     e.evt.preventDefault();
 

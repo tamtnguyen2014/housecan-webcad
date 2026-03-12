@@ -2243,6 +2243,7 @@ export class FloorPlan {
     entity.object_id = item.id?.toString() || '';
     entity.isScanData = item.annotation.isScanData ?? false;
     entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+    entity.isRemoved = item.annotation?.isRemoved === true;
 
     return entity;
   }
