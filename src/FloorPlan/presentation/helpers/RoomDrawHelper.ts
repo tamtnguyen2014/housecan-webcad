@@ -5,10 +5,15 @@ import * as THREE from 'three';
 import { Point } from '../../types';
 import { DragConfig } from '../drawing/DragDrawingHelper';
 import { PointConfig } from '../drawing/PointDrawingHelper';
+
+// Lấy Snap logic dùng chung
+import { SnapHelper } from './SnapHelper';
+
 // Flow mới: Imports cho RoomHandler và RoomEntity
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
+import { WallHandler } from '../../../Optiframe/Handler/WallHandler';
 import { RoomItem, Category } from '../../../Services';
-import { Point2D } from '../../../Optiframe/Utils/MathUtils';
+import { Point2D, MathUtils } from '../../../Optiframe/Utils/MathUtils';
 import { RoomEntity } from '../../../Optiframe/Entity/RoomEntity';
 import { convertItemToType } from '../../../Optiframe/Utils/TypeUtils';
 import { RoomData } from '../../types';
@@ -619,6 +624,8 @@ export function createDragRoomConfig(
 ): DragConfig {
   return {
     eventName: 'room-drawn',
+    getWallSegments: () => SnapHelper.getArchitecturalWallSegments(),
+    getSnapPoints: () => SnapHelper.getArchitecturalSnapPoints(),
     createDataCallback: ({ startPos, endPos }) => {
       // Convert 2 points to polygon (rectangle)
       const polygon: Point[] = [
@@ -684,6 +691,8 @@ export function createPointRoomConfig(
   return {
     minPoints: 3,
     eventName: 'room-drawn',
+    getWallSegments: () => SnapHelper.getArchitecturalWallSegments(),
+    getSnapPoints: () => SnapHelper.getArchitecturalSnapPoints(),
     createDataCallback: (points: Point[]) => {
       // ✅ Flow mới: Tạo RoomEntity nếu có roomItem
       let roomEntity: RoomEntity | undefined;
@@ -917,3 +926,39 @@ function createWallsFromPolygon(polygon: Point[]): any[] {
 
 //   return null;
 // }
+/**
+ * Filters out collinear points from a list of points.
+ * Keeps only corner points (where the direction changes significantly).
+ */
+function filterCollinearPoints(points: Point[]): Point[] {
+  if (points.length < 3) return points;
+  const result: Point[] = [];
+  const epsilon = 1e-4;
+
+  for (let i = 0; i < points.length; i++) {
+    const prev = points[(i - 1 + points.length) % points.length];
+    const curr = points[i];
+    const next = points[(i + 1) % points.length];
+
+    // Normalize vectors
+    const v1 = { x: curr.x - prev.x, y: curr.y - prev.y };
+    const v2 = { x: next.x - curr.x, y: next.y - curr.y };
+
+    const mag1 = Math.sqrt(v1.x * v1.x + v1.y * v1.y);
+    const mag2 = Math.sqrt(v2.x * v2.x + v2.y * v2.y);
+
+    if (mag1 < 0.001 || mag2 < 0.001) {
+      result.push(curr);
+      continue;
+    }
+
+    // Dot product of normalized vectors
+    const dot = (v1.x * v2.x + v1.y * v2.y) / (mag1 * mag2);
+
+    // If absolute dot is close to 1, vectors are in same or opposite direction (collinear)
+    if (Math.abs(Math.abs(dot) - 1) > epsilon) {
+      result.push(curr);
+    }
+  }
+  return result;
+}

@@ -145,6 +145,10 @@ export function convertEntityToJson(entity: IEntity): NewFormatItem | undefined 
                 ...(object.attributes.dimensions && { dimensions: object.attributes.dimensions }),
                 isScanData: object.isScanData,
                 isRemoved: object.isRemoved,
+                sections: object.attributes?.sections || [{"label": object.name,
+          "roomName": object.name,
+          "roomNameRoomSelected": object.name,
+          "roomid": object.id}],
                 // Thêm diện tích và chu vi phòng
                 areaSquareMeters: object.areaSquareMeters || 0,
                 perimeter: object.floorPerimeter || 0,

@@ -707,6 +707,7 @@ const Page2D = () => {
     if (!roomHandlerInitializedRef.current) {
       roomHandlerInitializedRef.current = true;
       renderFloorPlan();
+      const x=floorPlanRef;
     }
     const eventBus = EventBus.getInstance();
 
@@ -720,14 +721,7 @@ const Page2D = () => {
         if (roomEntity) {
           roomInfo.roomName = roomEntity.name;
           roomInfo.polygon = roomEntity.polygon;
-          // Convert walls to simple format with all fields
-          // roomInfo.walls = roomEntity.wallEntities.map(wall => ({
-          //   id: wall.identifier,
-          //   type: wall.wallType || 'existing',
-          //   startPoint: wall.startPoint,
-          //   endPoint: wall.endPoint,
-          //   length: wall.length?.toFixed(2),
-          // }));
+          
           roomInfo.area = roomEntity.areaSquareMeters?.toFixed(2);
           roomInfo.perimeter = roomEntity.floorPerimeter?.toFixed(2);
           roomInfo.wallPerimeter = roomEntity.wallPerimeter?.toFixed(2);
@@ -754,6 +748,7 @@ const Page2D = () => {
             polygonCorners: roomEntity.polygon?.map(p => [p.x, p.y, 0]) || [],
             referenceOriginTransform: null,
             story: roomEntity.story || 0,
+            sections: roomEntity.attributes?.sections || [],
             transform: roomEntity.transform ? roomEntity.transform.toArray() : [],
             walls: roomEntity.wallEntities.map(wall => ({
               id: wall.identifier,
@@ -2944,7 +2939,6 @@ const Page2D = () => {
     // Điều này đảm bảo không có dữ liệu cũ sót lại (bao gồm FloorContainer)
     // Lưu ý: Chỉ clear FloorPlan cũ, FloorPlan mới sẽ được tạo từ JSON nên không cần clear
     if (floorPlanRef.current) {
-      console.log('[handleAutoLoad] Clearing entities from current FloorPlan');
       // Xóa FloorContainer trước (nếu có) để cleanup Konva group
       const floorContainers = floorPlanRef.current.entities.getByCategory(Category.FLOOR_CONTAINER) || [];
       floorContainers.forEach((container) => {
@@ -3021,11 +3015,11 @@ const Page2D = () => {
     viewerRef.current.updateData(
       flattenedData as Parameters<typeof viewerRef.current.updateData>[0]
     );
+    
 
   };
   const loadScanData = async (jsonPath: string) => {
     try {
-      let testurl = '/assets/Scan_1/DATA_JSON_FORMAT.json';
       // nếu muốn test thì đổi jsonPath thành testurl
       const response = await fetch(jsonPath);
       const data = await response.json();

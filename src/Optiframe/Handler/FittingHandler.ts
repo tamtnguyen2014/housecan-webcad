@@ -13,6 +13,7 @@ import { RoomEntity } from '../Entity';
 import { Category } from '../../Services';
 import { TransformEntityCommand } from '../../Manager/Command/TransformEntityCommand';
 import { Invoker } from '../../Manager/Command/Invoker';
+import { MathUtils } from '../Utils';
 
 import { IUndo, State } from '../Properties/IUndo';
 /**
@@ -96,40 +97,42 @@ export class FittingHandler extends FacilityHandler implements IUndo {
   }
 
   createFromPosition(position: Point2D, item: FittingItem | WindowItem, newRotation?: number): FittingEntity | WindowEntity {
-    // Nếu là window, tạo WindowEntity
+    let entity: FittingEntity | WindowEntity;
+
     if (item.category === Category.WINDOW) {
-      const windowEntity = new WindowEntity();
-      windowEntity.setEntityByItem(item as WindowItem);
-      windowEntity.setPosition(position);
-      this.addEntity(windowEntity);
-      this.emitDataChangedEvent(windowEntity.id, windowEntity, true);
-      return windowEntity;
+      entity = new WindowEntity();
+    } else {
+      entity = new FittingEntity();
     }
-    const fittingEntity = new FittingEntity();
-    fittingEntity.setEntityByItem(item as FittingItem);
+
+    entity.setEntityByItem(item as any);
+    entity.setPosition(position);
+
+    if (newRotation !== undefined) {
+      entity.setRotation(newRotation);
+    }
 
     // Convert stage position to local (meters)
     const localPos = {
       x: position.x / this.scale,
       y: position.y / -this.scale
     };
-    fittingEntity.setPosition(position);
-    fittingEntity.setRotation(newRotation || 0);
 
     // Detect room containment immediately
     const roomHandler = RoomHandler.getInstance();
     if (roomHandler) {
       const roomEntity = roomHandler.findRoomContainingPoint(localPos.x, localPos.y);
       if (roomEntity) {
-        fittingEntity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
-        fittingEntity.attributes.project_room_id = fittingEntity.project_room_id;
-        fittingEntity.parentIdentifier = roomEntity.identifier;
+        entity.project_room_id = roomEntity.attributes.project_room_id || roomEntity.metaData.project_room_id?.toString() || null;
+        entity.attributes.project_room_id = entity.project_room_id;
+        entity.parentIdentifier = roomEntity.identifier;
+        entity.parent = roomEntity;
       }
     }
 
-    this.addEntity(fittingEntity);
-    this.emitDataChangedEvent(fittingEntity.id, fittingEntity, true);
-    return fittingEntity;
+    this.addEntity(entity);
+    this.emitDataChangedEvent(entity.id, entity, true);
+    return entity;
   }
 
   createFromItem(item: FittingItem | WindowItem): FittingEntity | WindowEntity {
@@ -320,60 +323,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
 
     this.applySnapToWallForGroup(fittingGroup, fittingIdentifier, false)
 
-    // // Lấy vị trí mới sau khi drag của group
-    // let newGroupX = fittingGroup.x();
-    // let newGroupY = fittingGroup.y();
-    // let newRotation = fittingGroup.rotation();
-
-    // // Tính vị trí world của rect center (dùng method từ handler)
-    // const rectCenterWorld = this.getRectCenterWorldPosition(fittingGroup);
-
-    // // Snap về wall gần nhất nếu có parentIdentifier (room)
-    // if (fittingEntity.parentIdentifier) {
-    //   // Tìm rect để check xem có rect không
-    //   let rect = fittingGroup.findOne('.main_rect') as Konva.Rect;
-
-    //   if (rect) {
-    //     // Snap dựa trên rect center
-    //     const snapPoint = this.findNearestWallSnapPoint(
-    //       rectCenterWorld.x,
-    //       rectCenterWorld.y,
-    //       fittingEntity.parentIdentifier
-    //     );
-
-    //     if (snapPoint) {
-    //       // Tính vị trí group từ rect center world position
-    //       const groupPos = this.calculateGroupPositionFromRectCenter(
-    //         { x: snapPoint.x, y: snapPoint.y },
-    //         snapPoint.rotation,
-    //         fittingGroup
-    //       );
-
-    //       newGroupX = groupPos.x;
-    //       newGroupY = groupPos.y;
-    //       newRotation = snapPoint.rotation;
-
-    //       fittingGroup.position({ x: newGroupX, y: newGroupY });
-    //       fittingGroup.rotation(newRotation);
-    //     }
-    //   } else {
-    //     // Fallback: nếu không có rect, snap group center
-    //     const snapPoint = this.findNearestWallSnapPoint(
-    //       newGroupX,
-    //       newGroupY,
-    //       fittingEntity.parentIdentifier
-    //     );
-
-    //     if (snapPoint) {
-    //       newGroupX = snapPoint.x;
-    //       newGroupY = snapPoint.y;
-    //       newRotation = snapPoint.rotation;
-    //       fittingGroup.position({ x: newGroupX, y: newGroupY });
-    //       fittingGroup.rotation(newRotation);
-    //     }
-    //   }
-    // }
-    // Update transform và rotation từ group (đã được update position/rotation nếu có snap)
+    
     fittingEntity.updateTransformAndRotation(fittingGroup);
     // Gọi super để detect containment với mouse point
     super.handleDragEnd(e, fittingEntity);
@@ -397,7 +347,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
     this.commitTransformCommand(fittingEntity, fittingGroup, null);
 
     this.emitDataChangedEvent(fittingId, fittingEntity);
-
+    
     this.emitMovedEvent(
       fittingIdentifier,
       fittingGroup.x(),
@@ -474,31 +424,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
       roomId
     );
     if (snapPoint && rect) {
-      // Tính vị trí local của rect center
-      const r = rect.rotation();
-      const rRad = (r * Math.PI) / 180;
-      const rCos = Math.cos(rRad);
-      const rSin = Math.sin(rRad);
-
-      const halfWidth = (rect.width() * rect.scaleX()) / 2;
-      const halfHeight = (rect.height() * rect.scaleY()) / 2;
-
-      const rectLocalX = rect.x() + (halfWidth * rCos - halfHeight * rSin);
-      const rectLocalY = rect.y() + (halfWidth * rSin + halfHeight * rCos);
       const totalRotation = snapPoint.rotation + rect.rotation()
-      // Tính lại rotation và scale
-      const newRotationRad = (totalRotation * Math.PI) / 180;
-      const cos = Math.cos(newRotationRad);
-      const sin = Math.sin(newRotationRad);
-
-      const rotatedX = - rectLocalX * cos + rectLocalY * sin;
-      const rotatedY = rectLocalX * sin + rectLocalY * cos;
-
-      // Rotate local position với rotation mới
-      // const rotatedX = - rectLocalX * cos + rectLocalY * sin;
-      // const rotatedY = rectLocalX * sin + rectLocalY * cos;
-
-
       let groupScaleX = 0.01;
       let groupScaleY = -0.01;
       if (!isPreview) {
@@ -1206,6 +1132,77 @@ export class FittingHandler extends FacilityHandler implements IUndo {
         }
       });
     }, 50);
+  }
+
+
+  /**
+   * Tìm điểm snap gần nhất trên wall
+   * Các class con có thể sử dụng method này nếu cần snap to wall
+   */
+  protected findNearestWallSnapPoint(
+    pointX: number,
+    pointY: number,
+    roomId: string | null
+  ): { x: number; y: number; rotation: number } | null {
+    const roomHandler = RoomHandler.getInstance();
+    if (!roomHandler) {
+      return null;
+    }
+
+    const rooms = (roomHandler as any).entities?.items;
+    if (!rooms) {
+      return null;
+    }
+
+    if (!rooms || rooms.length === 0) return null;
+
+    let minDistance = this.snapThreshold;
+    let snapPoint: { x: number; y: number; rotation: number } | null = null;
+
+    for (const roomEntity of rooms) {
+      // if (roomId && roomEntity.identifier == roomId) continue;
+      if (roomEntity.status !== 'active' || !roomEntity.polygon || roomEntity.polygon.length < 3) continue;
+
+      const roomPolygon = roomEntity.polygon;
+      const transformData = roomEntity.transform;
+
+      const transformedPolygon = MathUtils.applyTransform(
+        roomPolygon,
+        transformData || []
+      );
+
+      for (let i = 0; i < transformedPolygon.length; i++) {
+        const startPoint = transformedPolygon[i];
+        const endPoint = transformedPolygon[(i + 1) % transformedPolygon.length];
+
+        const result = MathUtils.pointToLineSegmentDistance(
+          pointX,
+          pointY,
+          startPoint.x,
+          startPoint.y,
+          endPoint.x,
+          endPoint.y
+        );
+
+        if (result.distance < minDistance) {
+          minDistance = result.distance;
+          let dx = endPoint.x - startPoint.x;
+          let dy = endPoint.y - startPoint.y;
+          if (roomEntity.isScanData) {
+            dx = -endPoint.x + startPoint.x;
+            dy = -endPoint.y + startPoint.y;
+          }
+          const wallAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+          snapPoint = {
+            x: result.point.x,
+            y: result.point.y,
+            rotation: wallAngle,
+          };
+        }
+      }
+    }
+
+    return snapPoint;
   }
 
   /**

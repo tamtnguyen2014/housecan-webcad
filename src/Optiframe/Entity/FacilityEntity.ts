@@ -41,6 +41,10 @@ export abstract class FacilityEntity extends BaseEntity implements IFacility, IG
     this.height = item.height;
   }
 
+  setRotation(rotation: number): void {
+    this.rotation = rotation;
+  }
+
   // ============================================================================
   // Rendering
   // ============================================================================

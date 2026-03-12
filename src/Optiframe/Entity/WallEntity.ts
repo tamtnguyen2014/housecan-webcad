@@ -120,9 +120,43 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     })
     this.group.add(wallLine)
 
-    // Nodes are removed for newly drawn walls as per request
-    // this.group.add(startNode);
-    // this.group.add(endNode);
+    const nodeSize = (this.nodeRadius * 2) / this.scale;
+    const startNode = new Konva.Rect({
+      x: localStartX,
+      y: localStartY,
+      offsetX: nodeSize / 2,
+      offsetY: nodeSize / 2,
+      width: nodeSize,
+      height: nodeSize,
+      fill: '#666666',
+      stroke: WALL_NODE_STROKE_COLOR,
+      strokeWidth: 1 / this.scale,
+      listening: true,
+      name: `${this.identifier}_wall_node_start wall-node`,
+      id: `${this.identifier}_wall_node_start`,
+      draggable: true,
+      strokeScaleEnabled: false,
+    });
+
+    const endNode = new Konva.Rect({
+      x: localEndX,
+      y: localEndY,
+      offsetX: nodeSize / 2,
+      offsetY: nodeSize / 2,
+      width: nodeSize,
+      height: nodeSize,
+      fill: '#666666',
+      stroke: WALL_NODE_STROKE_COLOR,
+      strokeWidth: 1 / this.scale,
+      listening: true,
+      name: `${this.identifier}_wall_node_end wall-node`,
+      id: `${this.identifier}_wall_node_end`,
+      draggable: true,
+      strokeScaleEnabled: false,
+    });
+
+    this.group.add(startNode);
+    this.group.add(endNode);
 
     // Apply visibility state
     this.group.opacity(this.isVisible ? 1 : 0);
@@ -141,15 +175,9 @@ export class WallEntity extends BaseEntity implements IWall, IGroupEntity {
     // Remove existing listeners để tránh duplicate
     this.group.off('mouseenter');
     this.group.off('mouseleave');
-
-    // Add hover events
-    this.group.on('mouseenter', () => {
-      this.onHoverEnter();
-    });
-
-    this.group.on('mouseleave', () => {
-      this.onHoverLeave();
-    });
+    // Disabled hover behavior as requested
+    // this.group.on('mouseenter', () => { this.onHoverEnter(); });
+    // this.group.on('mouseleave', () => { this.onHoverLeave(); });
   }
 
   // ============================================================================

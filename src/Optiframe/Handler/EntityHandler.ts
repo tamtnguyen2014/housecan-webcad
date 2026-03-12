@@ -9,6 +9,7 @@ import Konva from 'konva';
 import { Point2D } from '../Utils';
 import { State } from '../Properties/IUndo';
 import { FloorPlan } from '../../FloorPlan/domain/models/FloorPlan';
+import { HandlerRegistry } from './HandlerRegistry';
 /**
  * Base Handler class cho tất cả Entity handlers
  */
@@ -81,6 +82,10 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     entity.isRemoved = false;
     this.removedEntities.remove(entity);
     this.entities.add(entity);
+
+    // If the entity belongs to a room, re-add it to that room's entities collection
+    this._syncParentRoomEntitiesAdd(entity);
+
     this.eventBus?.emit('facility-added', {
       identifier: entity.identifier,
       category: entity.category,
@@ -202,6 +207,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       return false;
     }
 
+    // If the entity belongs to a room, remove it from that room's entities collection
+    this._syncParentRoomEntitiesRemove(entity);
+
     if (this.floorPlan) {
       this.floorPlan.deleteEntity(entity);
     }
@@ -237,6 +245,9 @@ export abstract class EntityHandler<TEntity extends IEntity> {
       console.warn(`[EntityHandler] Entity not found for removal:`, identifier);
       return false;
     }
+
+    // If the entity belongs to a room, remove it from that room's entities collection
+    this._syncParentRoomEntitiesRemove(entity);
 
     if (this.floorPlan) {
       this.floorPlan.removeEntity(entity);
@@ -274,6 +285,54 @@ export abstract class EntityHandler<TEntity extends IEntity> {
     console.log(`[EntityHandler] Entity removed:`, identifier);
     return true;
   }
+  // ============================================================================
+  // Parent Room Entity Sync Helpers
+  // ============================================================================
+
+  /**
+   * If the entity has a parentIdentifier that maps to a RoomEntity, remove the entity
+   * from that room's entities collection. Called during deleteEntity and removeEntity.
+   */
+  protected _syncParentRoomEntitiesRemove(entity: TEntity): void {
+    const parentId = (entity as any).parentIdentifier;
+    if (!parentId) return;
+
+    try {
+      const roomHandler = HandlerRegistry.getInstance().getRoomHandler();
+      const parentRoom = roomHandler?.getEntity(parentId);
+      if (parentRoom && parentRoom.entities) {
+        parentRoom.entities.remove(entity as any);
+        console.log(`[EntityHandler] Removed entity ${entity.identifier} from parent room ${parentId}.entities`);
+      }
+    } catch (err) {
+      console.warn(`[EntityHandler] Could not sync parent room entities (remove) for ${entity.identifier}:`, err);
+    }
+  }
+
+  /**
+   * If the entity has a parentIdentifier that maps to a RoomEntity, add the entity
+   * back to that room's entities collection. Called during restoreEntity.
+   */
+  protected _syncParentRoomEntitiesAdd(entity: TEntity): void {
+    const parentId = (entity as any).parentIdentifier;
+    if (!parentId) return;
+
+    try {
+      const roomHandler = HandlerRegistry.getInstance().getRoomHandler();
+      const parentRoom = roomHandler?.getEntity(parentId);
+      if (parentRoom && parentRoom.entities) {
+        // Only add if not already present
+        const existing = parentRoom.entities.getByIdentifier(entity.identifier);
+        if (!existing) {
+          parentRoom.entities.add(entity as any);
+          console.log(`[EntityHandler] Added entity ${entity.identifier} back to parent room ${parentId}.entities`);
+        }
+      }
+    } catch (err) {
+      console.warn(`[EntityHandler] Could not sync parent room entities (add) for ${entity.identifier}:`, err);
+    }
+  }
+
   /**
    * Destroy transformer - helper method chung cho tất cả handlers
    */

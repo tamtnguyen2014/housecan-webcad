@@ -23,6 +23,7 @@ import { MergeRoomsCommand } from '../../Manager/Command/MergeRoomsCommand';
 import { SplitRoomsCommand } from '../../Manager/Command/SplitRoomsCommand';
 import { IEntity } from '../Interfaces';
 import { HandlerRegistry } from './HandlerRegistry';
+
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -41,6 +42,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   static getInstance(): RoomHandler {
     if (!RoomHandler.instance) {
       RoomHandler.instance = new RoomHandler();
+      // Self-register so EntityHandler can look up rooms without a direct import
+      HandlerRegistry.getInstance().registerRoomHandler(RoomHandler.instance);
     }
     return RoomHandler.instance;
   }
@@ -59,7 +62,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   // floorPlan is now inherited
   private selectedRoomGroups: Map<string, Konva.Group> = new Map();
   private selectedRooms: Map<string, RoomEntity> = new Map();
-  private nodeDragState: Map<string, { polygonIndex: number; initialPoint: Point2D }> = new Map();
+  private nodeDragState: Map<string, { polygonIndex: number; initialPoint: Point2D; origins?: Point2D[] }> = new Map();
   private firstSelectedRoomId: string | null = null;
   private cachedPolygonCorners: Point2D[] | null = null;
   private previewShape: Konva.Line | null = null;
@@ -74,6 +77,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
   // Snap indicator
   private snapIndicator: Konva.Circle | null = null;
+  private hRefLine: Konva.Line | null = null;
+  private vRefLine: Konva.Line | null = null;
 
   // Drag direction tracking for 8 directions
   private roomDragStartPosition: Map<string, { x: number; y: number }> = new Map();
@@ -548,9 +553,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         roomEntity.polygon,
         roomEntity.transform
       );
-
       const isInside = MathUtils.isPointInPolygon(
-        { x: pointX, y: pointY },
+        { x: pointX, y: -pointY },
         transformedPolygon
       );
       // console.log('point', { x: pointX, y: pointY }, '\n',
@@ -565,6 +569,32 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     return null;
   }
+
+  /**
+   * Find ALL room entities that contain a given point.
+   * Useful when a point lies exactly on a shared wall/border and may belong to multiple rooms.
+   */
+  findRoomsContainingPoint(pointX: number, pointY: number): RoomEntity[] {
+    const result: RoomEntity[] = [];
+    for (const roomEntity of this.entities.items) {
+      if (!roomEntity.polygon || roomEntity.polygon.length < 3) {
+        continue;
+      }
+      const transformedPolygon = MathUtils.applyTransform(
+        roomEntity.polygon,
+        roomEntity.transform
+      );
+      const isInside = MathUtils.isPointInPolygon(
+        { x: pointX, y: -pointY },
+        transformedPolygon
+      );
+      if (isInside) {
+        result.push(roomEntity);
+      }
+    }
+    return result;
+  }
+
 
   // ============================================================================
   // Room Selection & Transformer
@@ -831,8 +861,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         if (!this.snapHandler.canSnap()) {
           return pos;
         }
-        pos = this.snapHandler.applySnapWithConversion(pos);
-        // console.log('[SNAP] [RoomHandler.dragBoundFunc] Node dragBoundFunc result:', pos);  
+
+        // Multi-axis snap with connected Walls
+        pos = this.calculateNodeSnapPosition(rect, pos, room, nodeId);
         return pos;
       });
 
@@ -920,14 +951,30 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Tìm polygon index từ node point ban đầu
     const polygonIndex = this._findPolygonPointIndex(room, node.point);
     if (polygonIndex === -1) {
-      console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId}`);
-      return;
+      // Node không khớp với bất kỳ điểm polygon nào → vẫn cho kéo wall node,
+      // nhưng polygon sẽ không bị thay đổi (guard `if (polygonIndex > -1)` ở dragMove/dragEnd).
+      console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId} – drag will proceed without polygon update`);
     }
+
+    // Lấy danh sách điểm gốc từ các bức tường kết nối với node này
+    const connectedWalls = room.wallEntities.filter(w =>
+      (Math.abs(w.startPoint.x - node.point.x) < 0.01 && Math.abs(w.startPoint.y - node.point.y) < 0.01) ||
+      (Math.abs(w.endPoint.x - node.point.x) < 0.01 && Math.abs(w.endPoint.y - node.point.y) < 0.01)
+    );
+
+    // Lưu các điểm gốc nằm ở phía đối diện của Node đang kéo
+    const origins = connectedWalls.map(w => {
+      if (Math.abs(w.startPoint.x - node.point.x) < 0.01 && Math.abs(w.startPoint.y - node.point.y) < 0.01) {
+        return { ...w.endPoint };
+      }
+      return { ...w.startPoint };
+    });
 
     // Lưu state vào RoomHandler để dùng trong drag move và drag end
     this.nodeDragState.set(nodeId, {
       polygonIndex: polygonIndex,
-      initialPoint: { ...node.point }
+      initialPoint: { ...node.point },
+      origins: origins
     });
 
     // [COMMAND PATTERN] Capture Start State
@@ -984,15 +1031,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // console.log('[SNAP] [RoomHandler.handleNodeDragMove] Rect position (from drag event):', rect.position());
     const polygonIndex = dragState.polygonIndex;
 
-    // Position đã được snap bởi dragBoundFunc
+    // Position đã được tính toán đầy đủ bởi dragBoundFunc (bao gồm Wall/Axis/Grid Snap)
     let currentPosition = rect.position();
-    // console.log('[SNAP] [RoomHandler.handleNodeDragMove] Current position (before snap):', currentPosition);
-
-    currentPosition = this.snapHandler.applySnapWithConversion(currentPosition);
-    // console.log('[SNAP] [RoomHandler.handleNodeDragMove] Current position (re-applied snap):', currentPosition);
-
-    // Set lại rect position với giá trị đã snap 
-    rect.position(currentPosition);
     // console.log('[SNAP] [RoomHandler.handleNodeDragMove] Rect position set to snapped position:', rect.position());
 
     // [SNAP INDICATOR] Show visual feedback chỉ hiển thị GRID snap
@@ -1058,14 +1098,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const rect = e.target as Konva.Rect;
     const polygonIndex = dragState.polygonIndex;
 
-    // snap
+    // Vị trí đã được tính toán đầy đủ các quy tắc Snap từ dragBoundFunc
     let newPosition = rect.position();
-    // console.log('[SNAP] [RoomHandler.handleNodeDragEnd] newPosition (before snap):', newPosition);
-    newPosition = this.snapHandler.applySnapWithConversion(newPosition);
-    // console.log('[SNAP] [RoomHandler.handleNodeDragEnd] newPosition position (re-applied snap):', newPosition);
-
-    // Set lại rect position với giá trị đã snap để đảm bảo visual chính xác
-    rect.position(newPosition);
 
     // Xóa state sau khi dùng
     this.nodeDragState.delete(nodeId);
@@ -1081,11 +1115,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       room.polygon[polygonIndex] = { x: localPoint.x, y: localPoint.y };
     }
 
-    // Update node point Logic snap    
-    if (this.snapHandler.isActive()) {
-      // console.log('[SNAP]', 'handleNodeDragEnd Node snapped to grid at position:', { x: newPosition.x, y: newPosition.y });
-      node.point = { x: newPosition.x, y: newPosition.y };
-    }
+    // Update node point with final position which has all snaps applied already
+    node.point = { x: newPosition.x, y: newPosition.y };
     // Update area
     room.areaSquareMeters = MathUtils.calculateAreaInSquareMeters(room.polygon);
 
@@ -1180,6 +1211,279 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     // Trigger auto-dimension recalculation
     this.eventBus?.emit('auto-dimension-refresh');
+
+    // Remove multi-axis reference lines across all handlers/layers if any
+    this.hideReferenceLines();
+  }
+
+  private calculateNodeSnapPosition(node: Konva.Rect, pos: Point2D, room: RoomEntity, nodeId: string): Point2D {
+    const stage = node.getStage();
+    if (!stage) return pos;
+
+    const snapHandler = this.snapHandler;
+    if (!snapHandler || !snapHandler.canSnap()) return pos;
+
+    const dragState = this.nodeDragState.get(nodeId);
+    if (!dragState) return pos;
+
+    const stageScale = stage.scaleX();
+    const stagePos = stage.position();
+    const currentWorldPos = {
+      x: (pos.x - stagePos.x) / stageScale,
+      y: (pos.y - stagePos.y) / stageScale
+    };
+
+    let resultWorldPos = { ...currentWorldPos };
+    let isAxisXSnapped = false;
+    let isAxisYSnapped = false;
+    let isWallSnapped = false;
+    let snapXOrigin: Point2D | null = null;
+    let snapYOrigin: Point2D | null = null;
+
+    // The thresholds are now evaluated in World Pixels
+    const AXIS_SNAP_THRESHOLD = 20 / stageScale; // scale dynamic threshold
+    const WALL_SNAP_THRESHOLD = 40 / stageScale;
+
+    // Origins from connected walls
+    const origins = dragState.origins || [];
+    const worldOrigins = origins.map(origin => snapHandler.convertToWorldCoordinates({
+      x: origin.x,
+      y: -origin.y
+    }));
+
+    this.hideReferenceLines();
+
+    // 1. Wall-to-Wall Snap check
+    let bestWallDist = WALL_SNAP_THRESHOLD;
+    let bestSegment: { start: Point2D, end: Point2D } | null = null;
+    let wallSnapPoint: Point2D | null = null;
+
+    // Ignore walls that are currently connected to this drag node
+    const connectedWallIds = new Set(room.wallEntities.filter(w =>
+      (Math.abs(w.startPoint.x - dragState.initialPoint.x) < 0.01 && Math.abs(w.startPoint.y - dragState.initialPoint.y) < 0.01) ||
+      (Math.abs(w.endPoint.x - dragState.initialPoint.x) < 0.01 && Math.abs(w.endPoint.y - dragState.initialPoint.y) < 0.01)
+    ).map(w => w.identifier));
+
+    const wallHandler = WallHandler.getInstance();
+    const allWalls = wallHandler ? wallHandler.getAllEntities() : [];
+
+    for (const w of allWalls) {
+      if (connectedWallIds.has(w.identifier) || !w.isVisible) continue;
+
+      const wStartWorld = snapHandler.convertToWorldCoordinates({
+        x: w.startPoint.x,
+        y: -w.startPoint.y
+      });
+      const wEndWorld = snapHandler.convertToWorldCoordinates({
+        x: w.endPoint.x,
+        y: -w.endPoint.y
+      });
+      const p = this.projectPointOntoSegment(currentWorldPos, wStartWorld, wEndWorld);
+      if (p) {
+        const dist = Math.sqrt(Math.pow(currentWorldPos.x - p.x, 2) + Math.pow(currentWorldPos.y - p.y, 2));
+        if (dist < bestWallDist) {
+          bestWallDist = dist;
+          bestSegment = { start: wStartWorld, end: wEndWorld };
+          wallSnapPoint = p;
+        }
+      }
+    }
+
+    // MULTI-AXIS SNAP LOGIC base calculation (làm độc lập để có dữ liệu cho Wall Intersect)
+    // Find best X origin
+    let bestDx = AXIS_SNAP_THRESHOLD;
+    for (const origin of worldOrigins) {
+      const dx = Math.abs(currentWorldPos.x - origin.x);
+      if (dx < bestDx) {
+        bestDx = dx;
+        snapXOrigin = origin;
+      }
+    }
+
+    // Find best Y origin
+    let bestDy = AXIS_SNAP_THRESHOLD;
+    for (const origin of worldOrigins) {
+      const dy = Math.abs(currentWorldPos.y - origin.y);
+      if (dy < bestDy) {
+        bestDy = dy;
+        snapYOrigin = origin;
+      }
+    }
+
+    if (bestSegment && wallSnapPoint) {
+      isWallSnapped = true;
+
+      // 1. Uu tiên hít giao điểm Reference Line lên Tường
+      let axisProjected: Point2D | null = null;
+      if (snapXOrigin || snapYOrigin) {
+        // Nếu hít cột X, thử tìm tọa độ Y tại X đó trên đoạn thẳng tường
+        if (snapXOrigin) {
+          const dx = bestSegment.end.x - bestSegment.start.x;
+          const dy = bestSegment.end.y - bestSegment.start.y;
+          if (Math.abs(dx) > 0.001) { // Không suy biến thành vertical wall
+            const t = (snapXOrigin.x - bestSegment.start.x) / dx;
+            if (t >= 0 && t <= 1) { // Giao điểm nằm trong đoạn thẳng
+              const intersectionY = bestSegment.start.y + t * dy;
+
+              // Hít giao điểm bằng khoảng cách từ chuột chiếu trên tường tới điểm giao (tránh trễ do chuột nằm cách xa gốc tường)
+              const distToWallHit = Math.sqrt(Math.pow(snapXOrigin.x - wallSnapPoint.x, 2) + Math.pow(intersectionY - wallSnapPoint.y, 2));
+              if (distToWallHit < WALL_SNAP_THRESHOLD * 2) {
+                axisProjected = { x: snapXOrigin.x, y: intersectionY };
+                isAxisXSnapped = true;
+              }
+            }
+          }
+        }
+
+        // Nếu hít hàng Y, và chưa bị hít X chắn mất (hoặc chỉ hít được Y)
+        if (snapYOrigin && !axisProjected) {
+          const dx = bestSegment.end.x - bestSegment.start.x;
+          const dy = bestSegment.end.y - bestSegment.start.y;
+          if (Math.abs(dy) > 0.001) { // Không suy biến thành horizontal wall
+            const t = (snapYOrigin.y - bestSegment.start.y) / dy;
+            if (t >= 0 && t <= 1) { // Giao điểm nằm trong đoạn thẳng
+              const intersectionX = bestSegment.start.x + t * dx;
+
+              const distToWallHit = Math.sqrt(Math.pow(intersectionX - wallSnapPoint.x, 2) + Math.pow(snapYOrigin.y - wallSnapPoint.y, 2));
+              if (distToWallHit < WALL_SNAP_THRESHOLD * 2) {
+                axisProjected = { x: intersectionX, y: snapYOrigin.y };
+                isAxisYSnapped = true;
+              }
+            }
+          }
+        }
+      }
+
+      if (axisProjected) {
+        resultWorldPos = axisProjected;
+      } else {
+        // 2. Nếu không cắt Reference Line thì trượt tự do trên lưới (Grid)
+        let gridSnapped = { ...currentWorldPos };
+        const snapHelperInstance = snapHandler.getSnapHelper();
+        if (snapHelperInstance) {
+          const snapped = snapHelperInstance.findNearestSnapPoint(
+            currentWorldPos,
+            snapHelperInstance.currentGridSpacing,
+            'wall'
+          );
+          if (snapped) gridSnapped = snapped;
+        }
+
+        const gridProjected = this.projectPointOntoSegment(gridSnapped, bestSegment.start, bestSegment.end);
+        resultWorldPos = gridProjected || wallSnapPoint;
+      }
+    }
+    else {
+      if (snapXOrigin) {
+        isAxisXSnapped = true;
+        resultWorldPos.x = snapXOrigin.x;
+      }
+      if (snapYOrigin) {
+        isAxisYSnapped = true;
+        resultWorldPos.y = snapYOrigin.y;
+      }
+    }
+
+    // Grid Snap Global
+    if (!isWallSnapped) {
+      const snapHelperInstance = snapHandler.getSnapHelper();
+      if (snapHelperInstance) {
+        const snappedGridPos = snapHelperInstance.findNearestSnapPoint(
+          resultWorldPos,
+          snapHelperInstance.currentGridSpacing,
+          'wall'
+        );
+        if (snappedGridPos) {
+          resultWorldPos = snappedGridPos;
+        }
+      }
+    }
+
+    // Re-apply axis lock if grid snap breaks it (only for Axis snap without Wall snap)
+    if (isAxisXSnapped && !isWallSnapped && snapXOrigin) {
+      resultWorldPos.x = snapXOrigin.x;
+    }
+    if (isAxisYSnapped && !isWallSnapped && snapYOrigin) {
+      resultWorldPos.y = snapYOrigin.y;
+    }
+
+    // Reference lines
+    this.updateMultiReferenceLines(
+      resultWorldPos,
+      isAxisXSnapped ? (isWallSnapped && snapXOrigin ? snapXOrigin.x : resultWorldPos.x) : null,
+      isAxisYSnapped ? (isWallSnapped && snapYOrigin ? snapYOrigin.y : resultWorldPos.y) : null,
+      stage
+    );
+
+    // console.log(`[Snap Debug DND] Wall: ${isWallSnapped}, AxisX: ${isAxisXSnapped}, AxisY: ${isAxisYSnapped}, Origins: ${worldOrigins.length}`);
+    // worldOrigins.forEach((o, i) => console.log(`  Origin ${i}: x=${o.x}, y=${o.y}`));
+
+    return {
+      x: resultWorldPos.x * stageScale + stagePos.x,
+      y: resultWorldPos.y * stageScale + stagePos.y
+    };
+  }
+
+  private projectPointOntoSegment(p: Point2D, start: Point2D, end: Point2D): Point2D | null {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return null;
+
+    let t = ((p.x - start.x) * dx + (p.y - start.y) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return {
+      x: start.x + t * dx,
+      y: start.y + t * dy
+    };
+  }
+
+  private updateMultiReferenceLines(currentWorldPos: Point2D, snapX: number | null, snapY: number | null, stage: Konva.Stage) {
+    const stageScale = stage.scaleX() || 1;
+
+    if (!this.hRefLine) {
+      this.hRefLine = new Konva.Line({
+        stroke: '#4ade80', strokeWidth: 2 / stageScale,
+        dash: [4 / stageScale, 4 / stageScale], listening: false, visible: false
+      });
+      // Try fetching active layer
+      const layer = this.konvaLayer || stage.getLayers()[0];
+      if (layer) layer.add(this.hRefLine);
+    }
+    if (!this.vRefLine) {
+      this.vRefLine = new Konva.Line({
+        stroke: '#4ade80', strokeWidth: 2 / stageScale,
+        dash: [4 / stageScale, 4 / stageScale], listening: false, visible: false
+      });
+      const layer = this.konvaLayer || stage.getLayers()[0];
+      if (layer) layer.add(this.vRefLine);
+    }
+
+    if (this.hRefLine && this.vRefLine) {
+      this.hRefLine.strokeWidth(2 / stageScale);
+      this.hRefLine.dash([4 / stageScale, 4 / stageScale]);
+      this.vRefLine.strokeWidth(2 / stageScale);
+      this.vRefLine.dash([4 / stageScale, 4 / stageScale]);
+
+      if (snapX !== null) {
+        this.vRefLine.points([snapX, -100000, snapX, 100000]);
+        this.vRefLine.visible(true);
+      } else {
+        this.vRefLine.visible(false);
+      }
+
+      if (snapY !== null) {
+        this.hRefLine.points([-100000, snapY, 100000, snapY]);
+        this.hRefLine.visible(true);
+      } else {
+        this.hRefLine.visible(false);
+      }
+    }
+  }
+
+  private hideReferenceLines() {
+    if (this.hRefLine) this.hRefLine.visible(false);
+    if (this.vRefLine) this.vRefLine.visible(false);
   }
 
   /**
@@ -1791,7 +2095,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
 
     // [COMMAND PATTERN]
-    // [COMMAND PATTERN]
     if (this.backupState) {
       this.createTransformCommand(room);
     }
@@ -2125,7 +2428,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       resizeEnabled: !isLocked,
       padding: 0,
       ignoreStroke: true,
-      enabledAnchors: [],
+      enabledAnchors: ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'],
       anchorSize: 10,
       anchorFill: '#00D9FF',
       anchorStroke: '#FFFFFF',
@@ -2136,8 +2439,20 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         if (!snapHandler.canSnap()) {
           return newAbsPos;
         }
-        // newAbsPos is already in pixels (world coordinates), apply snap directly
-        return snapHandler.applySnap(newAbsPos);
+
+        const stage = room.group?.getStage();
+        const snapHelper = snapHandler.getSnapHelper();
+
+        if (stage && snapHelper) {
+          return snapHelper.applySnapWithStageTransform(
+            newAbsPos,
+            stage,
+            'room'
+          );
+        }
+
+        // Fallback to basic snap if stage isn't available
+        return snapHandler.applySnap(newAbsPos, 'room');
       },
     });
 
@@ -2155,11 +2470,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       // Counter-scale text labels to maintain their size during resize
+      // The original scale of Text label is (1 / this.scale, -1 / this.scale)
       const textNodes = room.group.find('Text');
       textNodes.forEach((textNode) => {
         textNode.scale({
-          x: 1 / scaleX,
-          y: -1 / scaleY
+          x: (1 / this.scale) / scaleX,
+          y: (-1 / this.scale) / scaleY
         });
       });
     });
@@ -2925,6 +3241,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     const mergedRoomIds = Array.from(this.selectedRooms.keys());
     mergedRoom.attributes.mergedFromRooms = mergedRoomIds;
+
+
 
     return { sourceRooms: roomArray, mergedRoom };
   }
@@ -3759,7 +4077,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     return walls;
   }
 
-  public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity, updateWalls: boolean = true) {
+  public createNewPointForPolygon(point: Point2D, wallIdentifier: string, room: RoomEntity, updateWalls: boolean = true, pointIndex: number = -1) {
     const wall = room.wallEntities.find(w => w.identifier === wallIdentifier);
 
     if (!wall) return;
@@ -3776,7 +4094,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       groupPos
     );
 
-    let pointIndex = -1;
     let minDistance = Infinity;
     const bbox = this.getPolygonBbox(newWorldPoints);
     const newCenter = {
@@ -3787,20 +4104,24 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     const newTransform = this.updateRoomTransform(room, newCenter, rotationDelta);
 
     // Duyệt qua từng cạnh (edge) của polygon để tìm cạnh gần point nhất
-    for (let i = 0; i < newWorldPoints.length; i++) {
-      const p1 = newWorldPoints[i];
-      const p2 = newWorldPoints[(i + 1) % newWorldPoints.length];
+    if (pointIndex === -1) {
+      for (let i = 0; i < newWorldPoints.length; i++) {
+        const p1 = newWorldPoints[i];
+        const p2 = newWorldPoints[(i + 1) % newWorldPoints.length];
 
-      const { distance } = MathUtils.pointToLineSegmentDistance(
-        point.x, point.y,
-        p1.x, p1.y,
-        p2.x, p2.y
-      );
+        const { distance } = MathUtils.pointToLineSegmentDistance(
+          point.x, point.y,
+          p1.x, p1.y,
+          p2.x, p2.y
+        );
 
-      if (distance < minDistance) {
-        minDistance = distance;
-        pointIndex = i;
+        if (distance < minDistance) {
+          minDistance = distance;
+          pointIndex = i;
+        }
       }
+    } else {
+      pointIndex -= 1;
     }
 
     newWorldPoints = [...newWorldPoints.slice(0, pointIndex + 1), point, ...newWorldPoints.slice(pointIndex + 1)];
@@ -4367,5 +4688,28 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     } catch (error) {
       console.error(`[RoomHandler] Error restoring child entity ${entity.identifier}:`, error);
     }
+  }
+
+  public getPointIndexFromPolygon(point: Point2D, room: RoomEntity): number {
+    if (!room.group) return -1;
+    const transformData = this.captureTransformData(room.group, room);
+    if (!transformData) return -1;
+    const { scaleX, scaleY, rotation, rotationDelta, groupPos, roomShape } = transformData;
+
+    let newWorldPoints = this.calculateTransformedPolygon(
+      roomShape,
+      scaleX,
+      scaleY,
+      rotation,
+      groupPos
+    );
+
+    for (let i = 0; i < newWorldPoints.length; i++) {
+      const p1 = newWorldPoints[i];
+      if (this.isSamePoint(p1, point)) {
+        return i;
+      }
+    }
+    return -1;
   }
 }

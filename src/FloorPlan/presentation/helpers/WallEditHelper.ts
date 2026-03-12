@@ -40,7 +40,6 @@ export class WallEditTool {
     this.layer.add(this.previewNode);
   }
 
-
   // API cho khách hàng sử dụng
   public activate(roomId: string, mode: EditMode) {
     this.deactivate(false, mode); // Cleanup trước
@@ -61,9 +60,9 @@ export class WallEditTool {
     this.stageClickHandler = (e: Konva.KonvaEventObject<MouseEvent>) => {
       // Kiểm tra xem có phải click vào wall không
       const target = e.target;
-      const isWallClick = this.currentRoom?.wallEntities.some(
-        (wall) => wall.konvaLine === target
-      );
+      const isWallClick = wallHandler
+        ?.getAllEntities()
+        .some((wall) => wall.konvaLine === target);
 
       // Nếu không phải click vào wall, deactivate tool
       if (!isWallClick && mode !== EditMode.CONNECT_WALL_STANDALONE) {
@@ -85,6 +84,7 @@ export class WallEditTool {
 
     if (this.previewNode) this.previewNode.visible(false);
     this.currentRoom = null;
+    this.wallMergeList = [];
     const roomHandler = RoomHandler.getInstance();
     roomHandler.activeRoomEventHanlders();
     const wallHandler = WallHandler.getInstance();
@@ -96,21 +96,35 @@ export class WallEditTool {
   }
 
   private bindEvents(mode: EditMode) {
-    if (mode === EditMode.CONNECT_WALL_STANDALONE) {
+    if (
+      mode === EditMode.CONNECT_WALL_STANDALONE ||
+      mode === EditMode.CONNECT
+    ) {
       const wallHandler = WallHandler.getInstance();
       const allWalls = wallHandler.getAllEntities();
       allWalls.forEach((wall) => {
         if (wall.parentIdentifier) return; // Chỉ cho thao tác edit các wall standalone
         const shape = wall.group?.getChildren()[0] as Konva.Line;
         if (!shape) return;
-
         // Click Action
+        // 1. Hover Effects - Rất quan trọng cho UX
+        shape.on('mouseenter.wallTool', () => {
+          document.body.style.cursor = 'pointer';
+          this.highlightWall(shape, mode);
+        });
+
+        shape.on('mouseleave.wallTool', () => {
+          document.body.style.cursor = 'default';
+          this.resetWallStyle(shape, wall);
+          if (this.previewNode) this.previewNode.visible(false);
+        });
+
+        // 3. Click Action
         shape.on('click.wallTool', (e) => {
           e.cancelBubble = true;
           this.executeAction(mode, wall);
         });
       });
-      return;
     }
     if (!this.currentRoom) return;
     this.currentRoom.wallEntities.forEach((wall) => {
@@ -146,7 +160,10 @@ export class WallEditTool {
   }
 
   private unbindEvents(mode: string) {
-    if (mode === EditMode.CONNECT_WALL_STANDALONE) {
+    if (
+      mode === EditMode.CONNECT_WALL_STANDALONE ||
+      mode === EditMode.CONNECT
+    ) {
       const wallHandler = WallHandler.getInstance();
       const allWalls = wallHandler.getAllEntities();
       allWalls.forEach((wall) => {
@@ -280,13 +297,21 @@ export class WallEditTool {
           // });
           // this.invoker.setCommand(command);
           // this.invoker.executeCommand();
-
+          if (!this.wallMergeList[0].parentIdentifier) {
+            const wallStandAlone = this.wallMergeList[0];
+            this.wallMergeList[0] = this.wallMergeList[1];
+            this.wallMergeList[1] = wallStandAlone;
+          }
           const result = wallHandler.updateConnectedWalls(
             this.wallMergeList[0],
             this.wallMergeList[1]
           );
           const removeWallEntitys = result.removeWallEntitys;
           const removePoints = result.removePoints;
+          const addPoints = result.addPoints;
+          const addWallEntitys = result.addWallEntitys;
+
+          let pointIndexAdd = -1;
 
           if (removeWallEntitys.length > 0) {
             let listRemoveWallIdentifiers: string[] = [];
@@ -299,8 +324,19 @@ export class WallEditTool {
               );
             roomHandler.render(this.currentRoom);
           }
+
           if (removePoints.length > 0) {
             for (let i = 0; i < removePoints.length; i++) {
+              const pointIndexRemove = roomHandler.getPointIndexFromPolygon(
+                removePoints[i],
+                this.currentRoom!
+              );
+              console.log('[debug] pointIndexRemove: ', pointIndexRemove);
+              if (pointIndexAdd === -1) {
+                pointIndexAdd = pointIndexRemove;
+              } else if (pointIndexRemove < pointIndexAdd) {
+                pointIndexAdd = pointIndexRemove;
+              }
               roomHandler.removePointFromPolygon(
                 removePoints[i],
                 this.wallMergeList[0].identifier,
@@ -308,6 +344,25 @@ export class WallEditTool {
                 false
               );
             }
+          }
+
+          if (addPoints && addPoints.length > 0) {
+            if (pointIndexAdd >= 0) {
+              for (let i = 0; i < addPoints.length; i++) {
+                roomHandler.createNewPointForPolygon(
+                  addPoints[i],
+                  this.wallMergeList[0].identifier,
+                  this.currentRoom!,
+                  false,
+                  pointIndexAdd + i
+                );
+              }
+            }
+          }
+
+          if (addWallEntitys && addWallEntitys.length > 0) {
+            this.currentRoom.wallEntities.push(...addWallEntitys);
+            roomHandler.render(this.currentRoom);
           }
 
           const hiddenWalls = this.currentRoom.getHiddenWalls();
@@ -342,7 +397,10 @@ export class WallEditTool {
       shape.stroke('red');
     } else if (mode === EditMode.ADD) {
       shape.stroke('green');
-    } else if (mode === EditMode.CONNECT) {
+    } else if (
+      mode === EditMode.CONNECT ||
+      mode === EditMode.CONNECT_WALL_STANDALONE
+    ) {
       shape.stroke('blue');
     }
     this.layer.batchDraw();
@@ -350,8 +408,15 @@ export class WallEditTool {
 
   private resetWallStyle(shape: Konva.Line, wall: WallEntity) {
     // Restore original stroke
-    shape.stroke(wall.isScanData ? '#B4B4B4' : wall.color || '#B4B4B4');
-    shape.dash([]);
+    if (shape) {
+      shape.stroke(wall.isScanData ? '#B4B4B4' : wall.color || '#B4B4B4');
+      shape.dash([]);
+    } else {
+      shape = wall.group?.getChildren()[0] as Konva.Line;
+      shape.stroke(wall.isScanData ? '#B4B4B4' : wall.color || '#B4B4B4');
+      shape.dash([]);
+    }
+
     this.layer.batchDraw();
   }
 }

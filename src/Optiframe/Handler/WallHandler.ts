@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { v4 as uuidv4 } from 'uuid';
 import { LineEq } from './DimensionHandler';
 
+
 /**
  * Handler cho WallEntity
  * Kế thừa từ StructureHandler (abstract class)
@@ -22,9 +23,12 @@ import { LineEq } from './DimensionHandler';
 export class WallHandler extends StructureHandler<WallEntity> {
   private static instance: WallHandler | null = null;
   // State để track node dragging
-  private nodeDragState: Map<string, { isStart: boolean; initialPoint: Point2D }> = new Map();
+  private nodeDragState: Map<string, { isStart: boolean; initialPoint: Point2D; originPoint: Point2D }> = new Map();
   // State để track khi đang rotate
   private isRotating: boolean = false;
+
+  private hRefLine: Konva.Line | null = null;
+  private vRefLine: Konva.Line | null = null;
 
   private constructor() {
     super();
@@ -385,16 +389,9 @@ export class WallHandler extends StructureHandler<WallEntity> {
       startNode.off('dragmove');
       startNode.off('dragend');
 
-      // [SNAP] Set dragBoundFunc để snap node đến điểm grid gần nhất (giống Room)
-      const snapHandler = this.snapHandler;
+      // [SNAP] Set dragBoundFunc để snap node
       startNode.dragBoundFunc((pos) => {
-        // Snap tắt → di chuyển tự do
-        if (!snapHandler || !snapHandler.canSnap()) {
-          return pos;
-        }
-        // Apply snap with conversion (like Room nodes)
-        pos = snapHandler.applySnapWithConversion(pos);
-        return pos;
+        return this.calculateNodeSnapPosition(startNode, pos, wall, true);
       });
 
       startNode.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
@@ -419,16 +416,9 @@ export class WallHandler extends StructureHandler<WallEntity> {
       endNode.off('dragmove');
       endNode.off('dragend');
 
-      // [SNAP] Set dragBoundFunc để snap node đến điểm grid gần nhất (giống Room)
-      const snapHandler = this.snapHandler;
+      // [SNAP] Set dragBoundFunc để snap node
       endNode.dragBoundFunc((pos) => {
-        // Snap tắt → di chuyển tự do
-        if (!snapHandler || !snapHandler.canSnap()) {
-          return pos;
-        }
-        // Apply snap with conversion (like Room nodes)
-        pos = snapHandler.applySnapWithConversion(pos);
-        return pos;
+        return this.calculateNodeSnapPosition(endNode, pos, wall, false);
       });
 
       endNode.on('dragstart', (e: Konva.KonvaEventObject<DragEvent>) => {
@@ -457,12 +447,14 @@ export class WallHandler extends StructureHandler<WallEntity> {
     isStart: boolean
   ): void {
     const nodePoint = isStart ? wall.startPoint : wall.endPoint;
+    const originPoint = isStart ? wall.endPoint : wall.startPoint;
 
     // Lưu state để dùng trong drag move và drag end
     const nodeId = `${wall.identifier}_${isStart ? 'start' : 'end'}`;
     this.nodeDragState.set(nodeId, {
       isStart,
-      initialPoint: { ...nodePoint }
+      initialPoint: { ...nodePoint },
+      originPoint: { ...originPoint }
     });
 
     console.log('[WallHandler.handleNodeDragStart] Node drag started:', {
@@ -489,12 +481,14 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     const rect = e.target as Konva.Rect;
 
-    // Lấy currentPosition của rect (local position relative to wall group)
-    const nodeLocalPos = rect.position();
+    // Khi dragBoundFunc chạy, rect.getAbsolutePosition() có thể chưa update ngay. 
+    // Tuy nhiên evt.target sẽ mang pos hiện tại. Ta lấy worldPos từ getAbsolutePosition để vẽ lại line
+    const nodeWorldPos = rect.getAbsolutePosition();
 
-    // Update trực tiếp vào wallLine.points()
-    // Nếu drag start node: update điểm đầu [x, y, ...]
-    // Nếu drag end node: update điểm cuối [..., x, y]
+    // Lấy transform nghịch đảo của group để chuyển đổi worldPos thành local pos hiển thị line
+    const transform = wall.group?.getAbsoluteTransform().copy().invert();
+    const nodeLocalPos = transform ? transform.point(nodeWorldPos) : rect.position();
+
     this.updateWallLineDuringDrag(wall, isStart, nodeLocalPos);
 
     console.log('[WallHandler.handleNodeDragMove] Line updated:', {
@@ -520,23 +514,28 @@ export class WallHandler extends StructureHandler<WallEntity> {
     }
 
     const rect = e.target as Konva.Rect;
-    const nodePosition = rect.position();
+    const stage = rect.getStage();
+    const stageScale = stage?.scaleX() || 1;
+    const stagePos = stage?.position() || { x: 0, y: 0 };
 
-    // Get current group position (có thể đã thay đổi trong dragmove, nhưng group chưa update)
-    const currentGroupX = wall.group?.x() || wall.center.x;
-    const currentGroupY = wall.group?.y() || wall.center.y;
-
-    // Convert từ local coordinates sang world coordinates
-    const worldPoint: Point2D = {
-      x: currentGroupX + nodePosition.x,
-      y: currentGroupY + nodePosition.y
+    // Điểm dứt drag cuối cùng nằm ở tọa độ màn hình, phải đẩy ngược về World Pixels (unscaled)
+    const stagePoint = rect.getAbsolutePosition();
+    const worldPixels = {
+      x: (stagePoint.x - stagePos.x) / stageScale,
+      y: (stagePoint.y - stagePos.y) / stageScale
     };
+
+    // Đổi World Pixels -> sang hệ Local Meters của Data (chia cho 100)
+    const finalMeters = this.snapHandler.convertToLocalCoordinates(worldPixels);
+
+    // Cực kỳ quan trọng: Do Y màn hình hướng xuống, nhưng Data lưu Y là -Z hệ toạ độ 3D. Cần đảo dấu!
+    finalMeters.y = -finalMeters.y;
 
     // Final update: update startPoint hoặc endPoint
     if (isStart) {
-      wall.startPoint = worldPoint;
+      wall.startPoint = finalMeters;
     } else {
-      wall.endPoint = worldPoint;
+      wall.endPoint = finalMeters;
     }
 
     // Recalculate wall properties (center, length, rotation)
@@ -565,6 +564,8 @@ export class WallHandler extends StructureHandler<WallEntity> {
       newCenter: wall.center,
       newLength: wall.length,
     });
+
+    this.hideReferenceLines();
 
     console.log('[WallHandler.handleNodeDragEnd] Wall drag completed:', {
       nodeId,
@@ -628,14 +629,14 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     if (startNode) {
       const nodeSize = (wall.nodeRadius * 2) / wall.scale;
-      startNode.x(-halfLength - nodeSize / 2);
-      startNode.y(0 - nodeSize / 2);
+      startNode.x(-halfLength);
+      startNode.y(0);
     }
 
     if (endNode) {
       const nodeSize = (wall.nodeRadius * 2) / wall.scale;
-      endNode.x(halfLength - nodeSize / 2);
-      endNode.y(0 - nodeSize / 2);
+      endNode.x(halfLength);
+      endNode.y(0);
     }
 
     // Batch draw
@@ -676,6 +677,252 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     // Batch draw
     this.konvaLayer?.batchDraw();
+  }
+
+  // ============================================================================
+  // Node Drag Snapping System
+  // ============================================================================
+
+  private calculateNodeSnapPosition(node: Konva.Rect, pos: Point2D, wall: WallEntity, isStart: boolean): Point2D {
+    const stage = node.getStage();
+    if (!stage) return pos;
+
+    const snapHandler = this.snapHandler;
+    if (!snapHandler || !snapHandler.canSnap()) return pos;
+
+    const nodeId = `${wall.identifier}_${isStart ? 'start' : 'end'}`;
+    const dragState = this.nodeDragState.get(nodeId);
+    if (!dragState) return pos;
+
+    // pos passed by dragBoundFunc is the absolute Stage position (screen pixels including pan & zoom)
+    const stageScale = stage.scaleX();
+    const stagePos = stage.position();
+    const currentWorldPos = {
+      x: (pos.x - stagePos.x) / stageScale,
+      y: (pos.y - stagePos.y) / stageScale
+    };
+
+    const originPoint = dragState.originPoint; // true static end/start in Meters (negative Y)
+    // IMPORTANT: Data of the wall is using 3D inverted Z-axis for its Y coordinates.
+    // Hence we negate the originPoint.y to correctly match the mouse pixel coordinates on the screen.
+    const worldOrigin = snapHandler.convertToWorldCoordinates({
+      x: originPoint.x,
+      y: -originPoint.y
+    }); // to World Pixels
+
+    this.hideReferenceLines();
+
+    let resultWorldPos = { ...currentWorldPos };
+    let isWallSnapped = false;
+    let isAxisSnapped = false;
+    let isAxisXSnapped = false;
+    let isAxisYSnapped = false;
+
+    // The thresholds are now evaluated in World Pixels
+    const AXIS_SNAP_THRESHOLD = 20 / stageScale; // scale dynamic threshold
+    const WALL_SNAP_THRESHOLD = 40 / stageScale;
+
+    // 1. Wall-to-Wall Snap
+    let bestWallDist = WALL_SNAP_THRESHOLD;
+    let bestSegment: { start: Point2D, end: Point2D } | null = null;
+    let wallSnapPoint: Point2D | null = null;
+
+    const otherWalls = this.getAllEntities().filter(w => w.identifier !== wall.identifier && w.isVisible);
+    for (const w of otherWalls) {
+      const wStartWorld = snapHandler.convertToWorldCoordinates({
+        x: w.startPoint.x,
+        y: -w.startPoint.y
+      });
+      const wEndWorld = snapHandler.convertToWorldCoordinates({
+        x: w.endPoint.x,
+        y: -w.endPoint.y
+      });
+      const p = this.projectPointOntoSegment(currentWorldPos, wStartWorld, wEndWorld);
+      if (p) {
+        const dist = Math.sqrt(Math.pow(currentWorldPos.x - p.x, 2) + Math.pow(currentWorldPos.y - p.y, 2));
+        if (dist < bestWallDist) {
+          bestWallDist = dist;
+          bestSegment = { start: wStartWorld, end: wEndWorld };
+          wallSnapPoint = p;
+        }
+      }
+    }
+
+    if (bestSegment && wallSnapPoint) {
+      isWallSnapped = true;
+
+      // Lấy Grid Snap của toạ độ chuột, sau đó chiếu (project) điểm đó lên bề mặt tường
+      let gridSnapped = { ...currentWorldPos };
+      const snapHelperInstance = snapHandler.getSnapHelper();
+      if (snapHelperInstance) {
+        const snapped = snapHelperInstance.findNearestSnapPoint(
+          currentWorldPos,
+          snapHelperInstance.currentGridSpacing,
+          'wall'
+        );
+        if (snapped) gridSnapped = snapped;
+      }
+
+      // 1. Uu tiên hít giao điểm Reference Line lên mặt tường
+      let axisProjected: Point2D | null = null;
+      const snapXOrigin = Math.abs(currentWorldPos.x - worldOrigin.x) < AXIS_SNAP_THRESHOLD ? { x: worldOrigin.x, y: currentWorldPos.y } : null;
+      const snapYOrigin = Math.abs(currentWorldPos.y - worldOrigin.y) < AXIS_SNAP_THRESHOLD ? { x: currentWorldPos.x, y: worldOrigin.y } : null;
+
+      if (snapXOrigin || snapYOrigin) {
+        if (snapXOrigin) {
+          const dx = bestSegment.end.x - bestSegment.start.x;
+          const dy = bestSegment.end.y - bestSegment.start.y;
+          if (Math.abs(dx) > 0.001) {
+            const t = (snapXOrigin.x - bestSegment.start.x) / dx;
+            if (t >= 0 && t <= 1) {
+              const intersectionY = bestSegment.start.y + t * dy;
+              // Khoảnh cách đo dọc theo tường chứ không lấy trung tâm chuột chiếu vuông góc làm mất hít
+              const distToWallHit = Math.sqrt(Math.pow(snapXOrigin.x - wallSnapPoint.x, 2) + Math.pow(intersectionY - wallSnapPoint.y, 2));
+              if (distToWallHit < WALL_SNAP_THRESHOLD * 2) {
+                axisProjected = { x: snapXOrigin.x, y: intersectionY };
+                isAxisXSnapped = true;
+              }
+            }
+          }
+        }
+        if (snapYOrigin && !axisProjected) {
+          const dx = bestSegment.end.x - bestSegment.start.x;
+          const dy = bestSegment.end.y - bestSegment.start.y;
+          if (Math.abs(dy) > 0.001) {
+            const t = (snapYOrigin.y - bestSegment.start.y) / dy;
+            if (t >= 0 && t <= 1) {
+              const intersectionX = bestSegment.start.x + t * dx;
+              const distToWallHit = Math.sqrt(Math.pow(intersectionX - wallSnapPoint.x, 2) + Math.pow(snapYOrigin.y - wallSnapPoint.y, 2));
+              if (distToWallHit < WALL_SNAP_THRESHOLD * 2) {
+                axisProjected = { x: intersectionX, y: snapYOrigin.y };
+                isAxisYSnapped = true;
+              }
+            }
+          }
+        }
+      }
+
+      const gridProjected = this.projectPointOntoSegment(gridSnapped, bestSegment.start, bestSegment.end);
+      resultWorldPos = axisProjected || gridProjected || wallSnapPoint;
+    }
+    // 2. Axis Snap
+    else {
+      const dx = Math.abs(currentWorldPos.x - worldOrigin.x);
+      const dy = Math.abs(currentWorldPos.y - worldOrigin.y);
+
+      if (dx < AXIS_SNAP_THRESHOLD || dy < AXIS_SNAP_THRESHOLD) {
+        isAxisSnapped = true;
+        if (dx < dy) {
+          // Snap Vertical (Lock X to origin)
+          resultWorldPos.x = worldOrigin.x;
+          resultWorldPos.y = currentWorldPos.y;
+        } else {
+          // Snap Horizontal (Lock Y to origin)
+          resultWorldPos.y = worldOrigin.y;
+          resultWorldPos.x = currentWorldPos.x;
+        }
+      }
+    }
+
+    // 3. Grid Snap áp cho điểm hiện tại (trực tiếp trên world pixels)
+    if (!isWallSnapped) {
+      const snapHelperInstance = snapHandler.getSnapHelper();
+      if (snapHelperInstance) {
+        const snappedGridPos = snapHelperInstance.findNearestSnapPoint(
+          resultWorldPos,
+          snapHelperInstance.currentGridSpacing,
+          'wall'
+        );
+        if (snappedGridPos) {
+          resultWorldPos = snappedGridPos;
+        }
+      }
+    }
+
+    // Bẻ lại toạ độ trục nếu Grid Snap làm sai lệch vị trí đường gióng
+    if (isAxisSnapped && !isWallSnapped) {
+      const dx = Math.abs(currentWorldPos.x - worldOrigin.x);
+      const dy = Math.abs(currentWorldPos.y - worldOrigin.y);
+      if (dx < dy) {
+        resultWorldPos.x = worldOrigin.x;
+      } else {
+        resultWorldPos.y = worldOrigin.y;
+      }
+    }
+
+    // Update Reference Lines
+    this.updateReferenceLines(resultWorldPos, worldOrigin, isAxisSnapped || isAxisXSnapped || isAxisYSnapped);
+
+    // Convert back to Absolute Stage coordinate
+    return {
+      x: resultWorldPos.x * stageScale + stagePos.x,
+      y: resultWorldPos.y * stageScale + stagePos.y
+    };
+  }
+
+  private projectPointOntoSegment(p: Point2D, start: Point2D, end: Point2D): Point2D | null {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return null;
+
+    let t = ((p.x - start.x) * dx + (p.y - start.y) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return {
+      x: start.x + t * dx,
+      y: start.y + t * dy
+    };
+  }
+
+  private updateReferenceLines(currentWorldPos: Point2D, worldOrigin: Point2D, show: boolean) {
+    const stageScale = this.konvaGroup?.getStage()?.scaleX() || 1;
+
+    if (!this.hRefLine && this.konvaGroup) {
+      this.hRefLine = new Konva.Line({
+        stroke: '#4ade80', strokeWidth: 2 / stageScale,
+        dash: [4 / stageScale, 4 / stageScale], listening: false, visible: false
+      });
+      // Thêm vào background layer hoặc tương đương để hiện phía sau
+      this.konvaLayer?.add(this.hRefLine);
+    }
+    if (!this.vRefLine && this.konvaGroup) {
+      this.vRefLine = new Konva.Line({
+        stroke: '#4ade80', strokeWidth: 2 / stageScale,
+        dash: [4 / stageScale, 4 / stageScale], listening: false, visible: false
+      });
+      this.konvaLayer?.add(this.vRefLine);
+    }
+
+    if (show && this.hRefLine && this.vRefLine) {
+      this.hRefLine.strokeWidth(2 / stageScale);
+      this.hRefLine.dash([4 / stageScale, 4 / stageScale]);
+      this.vRefLine.strokeWidth(2 / stageScale);
+      this.vRefLine.dash([4 / stageScale, 4 / stageScale]);
+
+      const isVertical = Math.abs(currentWorldPos.x - worldOrigin.x) < 0.01;
+      const isHorizontal = Math.abs(currentWorldPos.y - worldOrigin.y) < 0.01;
+
+      // Kéo đường từ điểm gốc đến vô tận
+      if (isVertical) {
+        this.vRefLine.points([worldOrigin.x, -100000, currentWorldPos.x, 100000]);
+        this.vRefLine.visible(true);
+        this.hRefLine.visible(false);
+      } else if (isHorizontal) {
+        this.hRefLine.points([-100000, worldOrigin.y, 100000, currentWorldPos.y]);
+        this.hRefLine.visible(true);
+        this.vRefLine.visible(false);
+      } else {
+        this.vRefLine.visible(false);
+        this.hRefLine.visible(false);
+      }
+    } else {
+      this.hideReferenceLines();
+    }
+  }
+
+  private hideReferenceLines() {
+    if (this.hRefLine) this.hRefLine.visible(false);
+    if (this.vRefLine) this.vRefLine.visible(false);
   }
 
   // ============================================================================
@@ -914,7 +1161,8 @@ export class WallHandler extends StructureHandler<WallEntity> {
         // Find the wall line inside the group
         const wallLine = entity.group.findOne(`#${entity.identifier}_wall_line`);
         if (wallLine) {
-          this.createTransformer(wallLine as Konva.Line, entity);
+          // Transformer removed as per requirement, nodes will handle resizing
+          // this.createTransformer(wallLine as Konva.Line, entity);
         }
       }
     }
@@ -1182,9 +1430,10 @@ export class WallHandler extends StructureHandler<WallEntity> {
     const denom = wall1.A * wall2.B - wall2.A * wall1.B;
 
     // Nếu D = 0 (hoặc xấp xỉ 0 do sai số dấu phẩy động) thì 2 đường thẳng song song hoặc trùng nhau
-    if (Math.abs(denom) < 1e-9) {
+    if (Math.abs(denom) < 1e-3) {
       return { hit: false };
     }
+
     // Áp dụng định lý Cramer để tìm x và y
     // Dx = B1*C2 - B2*C1
     const x = (wall1.B * wall2.C - wall2.B * wall1.C) / denom;
@@ -1200,7 +1449,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     );
   }
 
-  updateConnectedWalls(wall1: WallEntity, wall2: WallEntity): { hit: boolean; pt?: Point2D, wall1: WallEntity, wall2: WallEntity, removeWallEntitys: WallEntity[], removePoints: Point2D[] } {
+  updateConnectedWalls(wall1: WallEntity, wall2: WallEntity): { hit: boolean; pt?: Point2D, wall1: WallEntity, wall2: WallEntity, removeWallEntitys: WallEntity[], removePoints: Point2D[], addPoints?: Point2D[] | null, addWallEntitys?: WallEntity[] | null } {
     if (!wall1 || !wall2 || wall1.identifier === wall2.identifier) {
       return { hit: false, wall1, wall2, removeWallEntitys: [], removePoints: [] };
     }
@@ -1208,12 +1457,17 @@ export class WallHandler extends StructureHandler<WallEntity> {
     const wallEq1 = new LineEq(wall1.startPoint, wall1.endPoint);
     const wallEq2 = new LineEq(wall2.startPoint, wall2.endPoint);
     const intersectPoint = this.intersect(wallEq1, wallEq2);
-
     const isCollinear = this.checkIsCollinear(wall1, wall2, wallEq1, intersectPoint);
+    const isStandaloneAndRoom = (!wall1.parentIdentifier && wall2.parentIdentifier) || (wall1.parentIdentifier && !wall2.parentIdentifier);
+
+    if (isStandaloneAndRoom) {
+      return this.mergeIntersectingStandaloneAndRoomWalls(wall1, wall2, intersectPoint.pt, isCollinear);
+    }
 
     if (isCollinear) {
       return this.mergeCollinearWalls(wall1, wall2);
     }
+
 
     if (!intersectPoint.hit || !intersectPoint.pt) {
       return { hit: false, wall1, wall2, removeWallEntitys: [], removePoints: [] };
@@ -1221,6 +1475,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
 
     return this.mergeIntersectingWalls(wall1, wall2, intersectPoint.pt);
   }
+
 
   /**
    * Kiểm tra xem 2 đoạn tường có thẳng hàng vói nhau không.
@@ -1278,7 +1533,7 @@ export class WallHandler extends StructureHandler<WallEntity> {
     const connectedWallsAtOldPoints = this.getAllEntities().filter(w =>
       w.identifier !== wall1.identifier &&
       w.identifier !== wall2.identifier &&
-      oldPoints.some(oldP => this.checkPointAlreadyConnected(oldP, w))
+      oldPoints.some(oldP => this.checkPointConnectToWall(oldP, w))
     );
 
     // Kéo giãn wall1
@@ -1304,12 +1559,20 @@ export class WallHandler extends StructureHandler<WallEntity> {
     return { hit: true, pt: wall1.center, wall1, wall2, removeWallEntitys, removePoints };
   }
 
+
+
   /**
    * Nối tạo gọc giao nhau bình thường giữa 2 đoạn tường
    */
   private mergeIntersectingWalls(wall1: WallEntity, wall2: WallEntity, pt: Point2D) {
     const removePoints: Point2D[] = [];
+    let addPoints: Point2D[] = [pt];
     const removeWallEntitys: WallEntity[] = [];
+    const addWallEntitys: WallEntity[] = [];
+    const isTwoWallReadyToConnect = this.checkWallReadyToConnect(wall1) && this.checkWallReadyToConnect(wall2);
+    if (!isTwoWallReadyToConnect) {
+      return { hit: false, pt, wall1, wall2, removeWallEntitys, removePoints, addPoint: null };
+    }
 
     const connectWallToIntersection = (wall: WallEntity) => {
       const isStartReady = this.checkPointReadyToConnect(wall.startPoint, wall.identifier);
@@ -1331,14 +1594,13 @@ export class WallHandler extends StructureHandler<WallEntity> {
       } else {
         return;
       }
-
       const oldPoint = pointToUpdate === 'start' ? { ...wall.startPoint } : { ...wall.endPoint };
       removePoints.push(oldPoint);
 
       const connectedWallsAtOldPoint = this.getAllEntities().filter(w =>
         w.identifier !== wall1.identifier &&
         w.identifier !== wall2.identifier &&
-        this.checkPointAlreadyConnected(oldPoint, w)
+        this.checkPointConnectToWall(oldPoint, w)
       );
 
       if (pointToUpdate === 'start') {
@@ -1358,6 +1620,14 @@ export class WallHandler extends StructureHandler<WallEntity> {
       this.updateWallTransforms(wall);
     };
 
+    if (this.isSamePoint(wall1.startPoint, pt)
+      || this.isSamePoint(wall1.endPoint, pt)
+      || this.isSamePoint(wall2.startPoint, pt)
+      || this.isSamePoint(wall2.endPoint, pt)) {
+
+      addPoints = [];
+    }
+
     connectWallToIntersection(wall1);
     connectWallToIntersection(wall2);
 
@@ -1365,8 +1635,162 @@ export class WallHandler extends StructureHandler<WallEntity> {
       this.removeEntity(wallEntity.identifier);
     }
 
-    console.log("[DEBUG] Intersection point: ", pt);
-    return { hit: true, pt, wall1, wall2, removeWallEntitys, removePoints };
+    return { hit: true, pt, wall1, wall2, removeWallEntitys, removePoints, addPoints, addWallEntitys };
+  }
+
+  /**
+   * Xử lý gom nhóm (merge) 2 tường (1 standalone và 1 room).
+   */
+  private mergeIntersectingStandaloneAndRoomWalls(wall1: WallEntity, wall2: WallEntity, intersectPt: Point2D | undefined, isCollinear: boolean) {
+    const standaloneWall = !wall1.parentIdentifier ? wall1 : wall2;
+    const roomWall = wall1.parentIdentifier ? wall1 : wall2;
+    const roomEntity = wall1.parent ? wall1.parent : wall2.parent;
+    const isScanData = wall1.isScanData || wall2.isScanData;
+
+    if (isCollinear) {
+      // if (this.checkWallInsideWall(standaloneWall, roomWall)) {
+      //   // Tường standalone nằm trong tường của room
+      //   const removeWallEntitys = [standaloneWall];
+      //   this.removeEntity(standaloneWall.identifier);
+      //   return { hit: true, pt: standaloneWall.center, wall1, wall2, removeWallEntitys, removePoints: [], addPoints: [], addWallEntitys: [] };
+      // } else if (this.checkWallInsideWall(roomWall, standaloneWall)) {
+      //   // Tường room nằm trong tường standalone
+      //   const removeWallEntitys = [roomWall];
+      //   const addWallEntitys = [standaloneWall];
+      //   standaloneWall.parentIdentifier = roomWall.parentIdentifier;
+      //   if (standaloneWall.group) {
+      //     standaloneWall.group.destroy();
+      //     standaloneWall.group = null;
+      //   }
+      //   const removePoints = [{ ...roomWall.startPoint }, { ...roomWall.endPoint }];
+      //   const addPoints = [{ ...standaloneWall.startPoint }, { ...standaloneWall.endPoint }];
+      //   this.removeEntity(roomWall.identifier);
+      //   this.removeEntity(standaloneWall.identifier);
+      //   standaloneWall.isRemoved = false;
+      //   return { hit: true, pt: standaloneWall.center, wall1, wall2, removeWallEntitys, removePoints, addPoints, addWallEntitys };
+      // } else {
+      //   // Mở rộng room wall
+      //   const points = [standaloneWall.startPoint, standaloneWall.endPoint, roomWall.startPoint, roomWall.endPoint];
+      //   let maxDist = 0;
+      //   let p1 = points[0];
+      //   let p2 = points[1];
+
+      //   for (let i = 0; i < points.length; i++) {
+      //     for (let j = i + 1; j < points.length; j++) {
+      //       const d = this.calculatePointDistance(points[i], points[j]);
+      //       if (d > maxDist) {
+      //         maxDist = d;
+      //         p1 = points[i];
+      //         p2 = points[j];
+      //       }
+      //     }
+      //   }
+
+      //   const oldStart = { ...roomWall.startPoint };
+      //   const oldEnd = { ...roomWall.endPoint };
+
+      //   roomWall.startPoint = { x: p1.x, y: p1.y };
+      //   roomWall.endPoint = { x: p2.x, y: p2.y };
+      //   this.updateWallFromPoints(roomWall);
+      //   this.updateWallTransforms(roomWall);
+
+      //   const removePoints = [oldStart, oldEnd];
+      //   const addPoints = [{ ...roomWall.startPoint }, { ...roomWall.endPoint }];
+      //   const removeWallEntitys = [standaloneWall];
+      //   this.removeEntity(standaloneWall.identifier);
+
+      //   return { hit: true, pt: roomWall.center, wall1, wall2, removeWallEntitys, removePoints, addPoints, addWallEntitys: [] };
+      // }
+    }
+
+    if (!intersectPt) {
+      return { hit: false, wall1, wall2, removeWallEntitys: [], removePoints: [] };
+    }
+
+    const pt = intersectPt;
+    const removePoints: Point2D[] = [];
+    let addPoints: Point2D[] = [];
+    const removeWallEntitys: WallEntity[] = [];
+    const addWallEntitys: WallEntity[] = [];
+
+    const isTwoWallReadyToConnect = this.checkWallReadyToConnect(wall1) && this.checkWallReadyToConnect(wall2);
+    if (!isTwoWallReadyToConnect) {
+      return { hit: false, pt, wall1, wall2, removeWallEntitys, removePoints, addPoints: null, addWallEntitys: null };
+    }
+
+
+
+    const connectWallToIntersection = (wall: WallEntity, isRoomWall: boolean) => {
+      let isStartReady = true
+      let isEndReady = true
+      if (wall.parentIdentifier) {
+        isStartReady = this.checkPointReadyToConnect(wall.startPoint, wall.identifier);
+        isEndReady = this.checkPointReadyToConnect(wall.endPoint, wall.identifier);
+      }
+
+      let pointToUpdate: 'start' | 'end' | null = null;
+      if (isStartReady && isEndReady) {
+        const distStart = this.calculatePointDistance(wall.startPoint, pt);
+        const distEnd = this.calculatePointDistance(wall.endPoint, pt);
+        pointToUpdate = distStart < distEnd ? 'start' : 'end';
+      } else if (isStartReady) {
+        pointToUpdate = 'start';
+      } else if (isEndReady) {
+        pointToUpdate = 'end';
+      } else {
+        return;
+      }
+
+      const oldPoint = pointToUpdate === 'start' ? { ...wall.startPoint } : { ...wall.endPoint };
+
+      if (isRoomWall) {
+        removePoints.push(oldPoint);
+      }
+
+      const connectedWallsAtOldPoint = this.getAllEntities().filter(w =>
+        w.identifier !== wall1.identifier &&
+        w.identifier !== wall2.identifier &&
+        this.checkPointConnectToWall(oldPoint, w)
+      );
+
+      if (pointToUpdate === 'start') {
+        wall.startPoint = { x: pt.x, y: pt.y };
+      } else {
+        wall.endPoint = { x: pt.x, y: pt.y };
+      }
+
+      this.updateWallFromPoints(wall);
+
+      connectedWallsAtOldPoint.forEach(w => {
+        if (this.checkWallInsideWall(w, wall) && !removeWallEntitys.find(rw => rw.identifier === w.identifier)) {
+          removeWallEntitys.push(w);
+        }
+      });
+
+      this.updateWallTransforms(wall);
+    };
+
+    connectWallToIntersection(standaloneWall, false);
+    connectWallToIntersection(roomWall, true);
+
+    // Tường standalone được assign parentIdentifier của room và gộp vào list
+    standaloneWall.parentIdentifier = roomWall.parentIdentifier;
+    standaloneWall.parent = roomEntity;
+    standaloneWall.isScanData = isScanData;
+    standaloneWall.wallType = roomWall.wallType;
+    addWallEntitys.push(standaloneWall);
+
+    const standaloneOtherPoint = this.isSamePoint(standaloneWall.startPoint, pt)
+      ? standaloneWall.endPoint
+      : standaloneWall.startPoint;
+
+    addPoints = [{ ...pt }, { ...standaloneOtherPoint }];
+
+    standaloneWall.isRemoved = false;
+    standaloneWall.group?.destroy();
+    standaloneWall.group = null;
+
+    return { hit: true, pt, wall1, wall2, removeWallEntitys, removePoints, addPoints, addWallEntitys };
   }
 
   /**
@@ -1383,24 +1807,33 @@ export class WallHandler extends StructureHandler<WallEntity> {
     this.emitDataChangedEvent(wall.id, wall);
   }
 
-  checkPointAlreadyConnected(point: Point2D, wall: WallEntity): boolean {
+  checkPointConnectToWall(point: Point2D, wall: WallEntity): boolean {
+    if (!wall.parentIdentifier) {
+      return false;
+    }
     return this.isSamePoint(wall.startPoint, point) || this.isSamePoint(wall.endPoint, point);
   }
 
   checkPointAlreadyConnectedToInvisible(point: Point2D, ignoreWallId?: string): WallEntity | null {
     const invisibleWalls = this.getAllEntities().filter((wall) => !wall.isVisible && wall.identifier !== ignoreWallId);
-    return invisibleWalls.find((wall) => this.checkPointAlreadyConnected(point, wall)) || null;
+    return invisibleWalls.find((wall) => this.checkPointConnectToWall(point, wall)) || null;
   }
 
   checkPointAlreadyConnectedToVisibleWall(point: Point2D, ignoreWallId?: string): WallEntity | null {
-    const walls = this.getAllEntities().filter((wall) => wall.isVisible && wall.identifier !== ignoreWallId);
-    return walls.find((wall) => this.checkPointAlreadyConnected(point, wall)) || null;
+    const walls = this.getAllEntities().filter((wall) => wall.isVisible && wall.identifier !== ignoreWallId && wall.parentIdentifier);
+    return walls.find((wall) => this.checkPointConnectToWall(point, wall)) || null;
   }
 
   // Check point ready not connect to any wall or only connect to one invisible wall
   checkPointReadyToConnect(point: Point2D, ignoreWallId?: string): boolean {
     const wall = this.checkPointAlreadyConnectedToVisibleWall(point, ignoreWallId);
     return !wall;
+  }
+
+  checkWallReadyToConnect(wall: WallEntity): boolean {
+    const isStartReadyToConnect = this.checkPointReadyToConnect(wall.startPoint, wall.identifier);
+    const isEndReadyToConnect = this.checkPointReadyToConnect(wall.endPoint, wall.identifier);
+    return isStartReadyToConnect || isEndReadyToConnect;
   }
 
   /**

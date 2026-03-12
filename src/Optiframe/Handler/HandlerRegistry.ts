@@ -13,6 +13,14 @@ export interface IChildEntityHandler {
 }
 
 /**
+ * Minimal interface for the RoomHandler, used by EntityHandler to update
+ * a parent room's entities collection without a direct/circular import.
+ */
+export interface IRoomEntityHandler {
+    getEntity(identifier: string): any | null;
+}
+
+/**
  * HandlerRegistry – a neutral singleton that maps entity categories to their handlers.
  *
  * This breaks the circular import cycle:
@@ -25,6 +33,7 @@ export interface IChildEntityHandler {
 export class HandlerRegistry {
     private static instance: HandlerRegistry | null = null;
     private handlers: Map<string, IChildEntityHandler> = new Map();
+    private roomHandler: IRoomEntityHandler | null = null;
 
     private constructor() { }
 
@@ -53,5 +62,20 @@ export class HandlerRegistry {
      */
     getHandler(category: string): IChildEntityHandler | null {
         return this.handlers.get(category) ?? null;
+    }
+
+    /**
+     * Register the RoomHandler so that EntityHandler can look up parent rooms
+     * without a direct (circular) import of RoomHandler.
+     */
+    registerRoomHandler(handler: IRoomEntityHandler): void {
+        this.roomHandler = handler;
+    }
+
+    /**
+     * Get the registered RoomHandler. Returns null if not yet registered.
+     */
+    getRoomHandler(): IRoomEntityHandler | null {
+        return this.roomHandler;
     }
 }

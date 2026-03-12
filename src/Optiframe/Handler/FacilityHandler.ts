@@ -139,10 +139,9 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
 
         setTimeout(() => {
-          // Lấy position từ entity để detect containment khi render
           const position = entity.getPosition();
           if (position) {
-            this.detectEntityContainment(position, entity);
+            this.detectEntityContainment({ x: position.x / 100, y: position.y / 100 }, entity);
           }
         }, 0);
       } else {
@@ -317,6 +316,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
+    console.log("Facility clicked: ", facility)
     e.cancelBubble = true;
 
     if (!this.selectionEnabled) {
@@ -993,16 +993,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
    * @param polygon - Array of points {x, y} forming the polygon
    */
   protected isPointInPolygon(point: { x: number; y: number }, polygon: Point2D[]): boolean {
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x, yi = polygon[i].y;
-      const xj = polygon[j].x, yj = polygon[j].y;
-
-      const intersect = ((yi > point.y) !== (yj > point.y))
-        && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
+    return MathUtils.isPointInPolygon(point, polygon);
   }
 
   /**
@@ -1139,10 +1130,12 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       enabledAnchors: isLocked ? [] : undefined, // undefined implies default (all enabled for the shape type) or handled by default
       resizeEnabled: !isLocked,
       // [SNAP] Snap transformer anchors to grid when resizing
+      // newAbsPos is in SCREEN coordinates (absolute canvas pixels, includes stage zoom/pan).
+      // Grid snap points are in CONTENT coordinates (world pixels, without zoom/pan).
+      // Must convert: screen → content → snap → content → screen
       anchorDragBoundFunc: (oldAbsPos, newAbsPos, event) => {
         // Only apply snap if snap is active
         if (!snapHandler.canSnap()) {
-          console.log('[FACILITY SNAP] Anchor snap is OFF');
           return newAbsPos;
         }
 
@@ -1152,27 +1145,49 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
           return newAbsPos;
         }
 
-        // Get gridSize from GridHelper
-        const gridSize = this.gridHelper?.getGridVisualSize() || 90;
-
-        // [STAIR EDGE SNAP] Khi resize stair, snap theo biên (góc) thay vì tâm
-        if (facility.category === 'stair') {
-          // newAbsPos là vị trí góc của stair đang được resize
-          // Snap trực tiếp vị trí góc này vào grid
-          const snapped = snapHelper.findNearestSnapPoint(
-            newAbsPos,
-            gridSize,
-            facility.category,
-            { isEdgeSnap: true } // Đánh dấu đây là edge snap
-          );
-          console.log('[SNAP] Stair edge snapped:', { original: newAbsPos, snapped });
-          return snapped || newAbsPos;
+        // Get stage transform to convert between screen and content coordinates
+        const stage = facilityGroup.getStage();
+        if (!stage) {
+          return newAbsPos;
         }
 
-        // Pass category to SnapHelper (window/fitting use 1/8, other categories use current value)
-        const snapped = snapHelper.findNearestSnapPoint(newAbsPos, gridSize, facility.category);
-        console.log('[SNAP] Anchor snapped:', { category: facility.category, original: newAbsPos, snapped });
-        return snapped || newAbsPos;
+        const stageScale = stage.scaleX();
+        const stagePos = stage.position();
+
+        // Step 1: Convert screen → content (undo zoom/pan)
+        const contentPos = {
+          x: (newAbsPos.x - stagePos.x) / stageScale,
+          y: (newAbsPos.y - stagePos.y) / stageScale,
+        };
+
+        // Step 2: Snap in content space
+        const gridSize = this.gridHelper?.getGridVisualSize() || 90;
+        let snappedContent: { x: number; y: number } | null = null;
+
+        if (facility.category === 'stair') {
+          snappedContent = snapHelper.findNearestSnapPoint(
+            contentPos,
+            gridSize,
+            facility.category,
+            { isEdgeSnap: true }
+          );
+        } else {
+          snappedContent = snapHelper.findNearestSnapPoint(
+            contentPos,
+            gridSize,
+            facility.category
+          );
+        }
+
+        if (!snappedContent) {
+          return newAbsPos;
+        }
+
+        // Step 3: Convert content → screen (re-apply zoom/pan)
+        return {
+          x: snappedContent.x * stageScale + stagePos.x,
+          y: snappedContent.y * stageScale + stagePos.y,
+        };
       },
     });
 
@@ -1649,13 +1664,15 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
       return null;
     }
 
-    const transform = stage.getAbsoluteTransform().copy().invert();
+    // Chuyển mouse position sang tọa độ local của konvaGroup (floorplan space)
+    // Nếu konvaGroup bị move/scale, tọa độ này vẫn đảm bảo khớp với bản vẽ
+    const transform = (this.konvaGroup || stage).getAbsoluteTransform().copy().invert();
     const localPos = transform.point(pointer);
 
     // Chia cho scale để convert từ pixels sang meters (để so sánh với room polygon)
     return {
-      x: localPos.x / this.scale,
-      y: -localPos.y / this.scale
+      x: localPos.x,
+      y: -localPos.y
     };
   }
 
@@ -1668,31 +1685,58 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     mousePoint: Point2D,
     entity: FacilityEntity
   ): void {
-    // Lazy load RoomHandler một cách an toàn
     const roomHandler = RoomHandler.getInstance();
     if (!roomHandler) {
       return;
     }
 
-    const roomEntity = roomHandler.findRoomContainingPoint(mousePoint.x, mousePoint.y);
+    // Get ALL rooms that contain the current point (handles border/edge overlap cases)
+    const candidateRooms = roomHandler.findRoomsContainingPoint(mousePoint.x, mousePoint.y);
 
-    const nextContainerId = roomEntity?.identifier ?? null;
-    // Check previous container directly from entity.parentIdentifier
     const previousContainerId = (entity && 'parentIdentifier' in entity)
       ? ((entity as any).parentIdentifier || null)
       : null;
+
+    // If the entity already belongs to a room that still contains the point, keep it.
+    // This handles the case where an object sits exactly on the shared wall between two rooms.
+    let roomEntity: typeof candidateRooms[0] | null = null;
+    if (previousContainerId && candidateRooms.length > 0) {
+      const previousRoom = candidateRooms.find(r => r.identifier === previousContainerId);
+      if (previousRoom) {
+        // Old room still contains the point — stay in it, nothing to update
+        return;
+      }
+    }
+
+    // Pick the first candidate (or null if none)
+    roomEntity = candidateRooms[0] ?? null;
+
+    const nextContainerId = roomEntity?.identifier ?? null;
 
     // Skip if container hasn't changed
     if (previousContainerId === nextContainerId) {
       return;
     }
 
-    // Update parentIdentifier
+    // Remove entity from the old room's entities collection
+    // (_syncParentRoomEntitiesRemove reads entity.parentIdentifier internally)
+    if (previousContainerId) {
+      this._syncParentRoomEntitiesRemove(entity);
+      console.log(`[FacilityHandler] Entity ${entity.identifier} removed from room ${previousContainerId}.entities`);
+    }
+
+    // Update parentIdentifier to the new container (or clear if moved outside all rooms)
     if (entity && 'parentIdentifier' in entity) {
       (entity as any).parentIdentifier = nextContainerId || '';
     }
     if (entity && roomEntity) {
       (entity as any).project_room_id = roomEntity.metaData.project_room_id?.toString() || null;
+    }
+
+    // Add entity to the new room's entities collection
+    if (nextContainerId) {
+      this._syncParentRoomEntitiesAdd(entity);
+      console.log(`[FacilityHandler] Entity ${entity.identifier} added to room ${nextContainerId}.entities`);
     }
 
     if (this.eventBus && roomEntity) {

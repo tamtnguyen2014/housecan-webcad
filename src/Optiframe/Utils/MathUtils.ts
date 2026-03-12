@@ -529,24 +529,57 @@ export class MathUtils {
    * @param polygon - Polygon points
    * @returns true if point is inside polygon
    */
-  static isPointInPolygon(point: Point2D, polygon: Point2D[]): boolean {
+  static isPointInPolygon(point: Point2D, polygon: Point2D[], threshold: number = 0.08): boolean {
     if (polygon.length < 3) return false;
 
+    // Step 1: Standard Ray-Casting for strict inside check
     let inside = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x;
-      const yi = polygon[i].y;
-      const xj = polygon[j].x;
-      const yj = polygon[j].y;
+        const xi = polygon[i].x, yi = polygon[i].y;
+        const xj = polygon[j].x, yj = polygon[j].y;
 
-      const intersect =
-        yi > point.y !== yj > point.y &&
-        point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi;
+        const intersect =
+            yi > point.y !== yj > point.y &&
+            point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi;
 
-      if (intersect) inside = !inside;
+        if (intersect) inside = !inside;
     }
 
-    return inside;
+    if (inside) return true;
+
+    // Step 2: Distance-to-segment check for points right on/near the border
+    const sqThreshold = threshold * threshold; // Square it to avoid expensive Math.sqrt calls
+
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i].x, yi = polygon[i].y;
+        const xj = polygon[j].x, yj = polygon[j].y;
+
+        // Calculate the squared length of the current edge
+        const edgeLengthSq = (xj - xi) * (xj - xi) + (yj - yi) * (yj - yi);
+        
+        if (edgeLengthSq === 0) {
+            // Edge case: the segment is actually just a single point
+            if ((point.x - xi) ** 2 + (point.y - yi) ** 2 <= sqThreshold) return true;
+            continue;
+        }
+
+        // Project the point onto the line to find the closest spot (t represents the position on the segment from 0 to 1)
+        let t = ((point.x - xi) * (xj - xi) + (point.y - yi) * (yj - yi)) / edgeLengthSq;
+        t = Math.max(0, Math.min(1, t)); // Clamp strictly to the line segment limits
+
+        // Find the exact X/Y of that closest projected point
+        const projX = xi + t * (xj - xi);
+        const projY = yi + t * (yj - yi);
+
+        // Check if the distance between our point and the projected point is within our threshold
+        const distSq = (point.x - projX) ** 2 + (point.y - projY) ** 2;
+
+        if (distSq <= sqThreshold) {
+            return true;
+        }
+    }
+
+    return false;
   }
 
   /**
@@ -562,6 +595,10 @@ export class MathUtils {
         yi = polygon[i + 1];
       const xj = polygon[j],
         yj = polygon[j + 1];
+
+      // Check if point is on the edge
+      const edge = this.pointToLineSegmentDistance(x, y, xi, yi, xj, yj);
+      if (edge.distance < 0.001) return true;
 
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
         inside = !inside;
