@@ -10,6 +10,7 @@ import Konva from 'konva';
 import { EventBus } from '../../core/EventBus';
 import { RoomHandler } from '../../../Optiframe/Handler/RoomHandler';
 import { WallEntity } from '../../../Optiframe/Entity/WallEntity';
+import { ViewerConfig } from '../../constants/ViewerConfig';
 
 // Type definitions - reusing PointConfig or defining specific roof config if needed
 // For now we reuse the structure for compatibility but can extend it
@@ -18,6 +19,9 @@ export interface PointRoofConfig {
   eventName: string;
   createDataCallback: (points: Point[]) => any;
   isOrtho?: boolean;
+  // Sync từ UI (left sidebar): grid mm + snap ratio (e.g. "1/2")
+  gridModuleMm?: number;
+  snapValue?: string;
 }
 
 export class PointDrawingRoofHelper {
@@ -37,6 +41,22 @@ export class PointDrawingRoofHelper {
   private wallSnapTolerance: number = 30; // pixels (line + endpoint snap)
   private snapIndicator: Konva.Circle | null = null;
   private snapPoint: Point | null = null;
+  private snapIndicatorType: 'wall' | 'grid' | null = null;
+
+  // Grid snap (1/2, 1/4...) settings - dùng chung snap-value-changed
+  private gridModuleMm: number = ViewerConfig.GRID.DEFAULT_MODULE;
+  private snapValueRatio: number = 1 / 2; // default đồng bộ với GridHelper
+  private gridSnapTolerancePx: number = ViewerConfig.RENDERING.NODE_TOLERANCE;
+
+  private onSnapValueChanged = (snapValue: string) => {
+    this.snapValueRatio = this.parseSnapValue(snapValue);
+  };
+
+  private onGridSizeChanged = (gridModule: number) => {
+    if (typeof gridModule === 'number' && !Number.isNaN(gridModule)) {
+      this.gridModuleMm = gridModule;
+    }
+  };
 
   constructor(
     stage: Konva.Stage,
@@ -59,10 +79,43 @@ export class PointDrawingRoofHelper {
     this.config = config;
     this.points = [];
 
+    // Ưu tiên lấy giá trị từ config để tránh case load page chưa emit event
+    if (
+      typeof config.gridModuleMm === 'number' &&
+      !Number.isNaN(config.gridModuleMm)
+    ) {
+      this.gridModuleMm = config.gridModuleMm;
+    }
+    if (typeof config.snapValue === 'string' && config.snapValue.trim()) {
+      this.snapValueRatio = this.parseSnapValue(config.snapValue);
+    }
+
     // Hide system cursor, use custom cursor
     this.setCursor('none');
     this.setupListeners();
     window.addEventListener('keydown', this.handleKeyDown);
+
+    // Lắng nghe snap value (1/2, 1/4...) và grid size từ UI
+    this.eventBus.on('snap-value-changed', this.onSnapValueChanged);
+    this.eventBus.on('grid-size-changed', this.onGridSizeChanged);
+    // Một số màn emit theo tên cũ
+    this.eventBus.on('grid-module-changed', this.onGridSizeChanged as any);
+
+    // Nếu user chưa đổi (chưa emit event), lấy giá trị gần nhất từ history để sync default UI
+    const history = this.eventBus.getHistory(50);
+    const snapEvt = history.find((h) => h.name === 'snap-value-changed');
+    if (snapEvt?.data != null) {
+      this.onSnapValueChanged(String(snapEvt.data));
+    }
+    const gridEvt = history.find((h) => h.name === 'grid-size-changed');
+    const gridModuleEvt = history.find((h) => h.name === 'grid-module-changed');
+    const gridData = (gridEvt?.data ?? gridModuleEvt?.data) as unknown;
+    if (typeof gridData === 'number') {
+      this.onGridSizeChanged(gridData);
+    } else if (typeof gridData === 'string') {
+      const parsed = parseInt(gridData, 10);
+      if (!Number.isNaN(parsed)) this.onGridSizeChanged(parsed);
+    }
     console.log(
       '[PointDrawingRoofHelper] Enabled on layer:',
       this.layer.name()
@@ -80,6 +133,10 @@ export class PointDrawingRoofHelper {
     this.restoreCursor();
     this.removeListeners();
     window.removeEventListener('keydown', this.handleKeyDown);
+
+    this.eventBus.off('snap-value-changed', this.onSnapValueChanged);
+    this.eventBus.off('grid-size-changed', this.onGridSizeChanged);
+    this.eventBus.off('grid-module-changed', this.onGridSizeChanged as any);
     this.layer.batchDraw();
     console.log('[PointDrawingRoofHelper] Disabled');
   }
@@ -158,6 +215,36 @@ export class PointDrawingRoofHelper {
     } else {
       return { x: lastPoint.x, y: currentPos.y };
     }
+  }
+
+  private parseSnapValue(snapValue: string): number {
+    const raw = (snapValue || '').trim().replace(',', '.');
+    if (!raw) return 1 / 2;
+    if (raw.includes('/')) {
+      const [numerator, denominator] = raw.split('/').map(Number);
+      if (!denominator) return 1;
+      return numerator / denominator;
+    }
+    const asNumber = Number(raw);
+    return Number.isFinite(asNumber) && asNumber > 0 ? asNumber : 1 / 2;
+  }
+
+  private getGridSnap(currentPos: Point): Point | null {
+    // Đồng bộ với GridHelper: grid visual size (px) = gridModule(mm) / 10
+    // incrementPx = (gridModuleMm / 10) * snapValueRatio
+    // (tương đương (gridModuleMm/1000) * scale(=100) * snapValueRatio khi 1m=100px)
+    const incrementPx = (this.gridModuleMm / 10) * this.snapValueRatio;
+    if (!incrementPx || incrementPx <= 0) return null;
+
+    const snapped: Point = {
+      x: Math.round(currentPos.x / incrementPx) * incrementPx,
+      y: Math.round(currentPos.y / incrementPx) * incrementPx,
+    };
+
+    const dx = snapped.x - currentPos.x;
+    const dy = snapped.y - currentPos.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    return dist <= this.gridSnapTolerancePx ? snapped : null;
   }
 
   /**
@@ -255,6 +342,7 @@ export class PointDrawingRoofHelper {
       this.snapIndicator.position(position);
       this.snapIndicator.show();
     } else {
+      this.snapIndicatorType = 'wall';
       this.snapIndicator = new Konva.Circle({
         x: position.x,
         y: position.y,
@@ -270,12 +358,43 @@ export class PointDrawingRoofHelper {
     this.layer.batchDraw();
   }
 
+  private showGridSnapIndicator(position: Point): void {
+    if (!this.layer) return;
+
+    if (this.snapIndicator && this.snapIndicatorType === 'grid') {
+      this.snapIndicator.position(position);
+      this.snapIndicator.show();
+      this.layer.batchDraw();
+      return;
+    }
+
+    if (this.snapIndicator) {
+      this.snapIndicator.destroy();
+      this.snapIndicator = null;
+    }
+
+    this.snapIndicatorType = 'grid';
+    this.snapIndicator = new Konva.Circle({
+      x: position.x,
+      y: position.y,
+      radius: 5,
+      fill: '#ffffff',
+      stroke: '#64748b',
+      strokeWidth: 2,
+      listening: false,
+      opacity: 0.85,
+    });
+    this.layer.add(this.snapIndicator);
+    this.layer.batchDraw();
+  }
+
   private clearSnapIndicator(): void {
     if (this.snapIndicator) {
       this.snapIndicator.hide();
       this.layer.batchDraw();
     }
     this.snapPoint = null;
+    this.snapIndicatorType = null;
   }
 
   private getClosingGuideSnap(
@@ -356,6 +475,14 @@ export class PointDrawingRoofHelper {
       }
     }
 
+    // Snap theo grid subdivision (1/2, 1/4...) chỉ sau khi đã fail wall snap
+    if (!wallSnap) {
+      const gridSnap = this.getGridSnap(pos);
+      if (gridSnap) {
+        pos = gridSnap;
+      }
+    }
+
     this.addPoint(pos);
   };
 
@@ -398,6 +525,13 @@ export class PointDrawingRoofHelper {
           }
         }
         drawPos = smartPos;
+      }
+
+      // Grid snap (1/2, 1/4...) sau các snap ưu tiên (tường/ortho)
+      const gridSnap = this.getGridSnap(drawPos);
+      if (gridSnap) {
+        this.showGridSnapIndicator(gridSnap);
+        drawPos = gridSnap;
       }
     }
 
