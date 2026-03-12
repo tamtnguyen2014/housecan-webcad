@@ -298,6 +298,9 @@ export class FloorPlan {
           }
         }
 
+        // Initialize calculated properties like area and perimeter
+        roomEntity.updateCalculatedData();
+
         if (item.annotation?.isRemoved === true) {
           plan.removedEntities.add(roomEntity);
           roomEntity.entities.forEach((entity) => {
@@ -715,6 +718,9 @@ export class FloorPlan {
     entity.isScanData = item.annotation.isScanData ?? false;
     entity.metaData.project_room_id = item.project_room_id?.toString() || null;
 
+    // Restore parentIdentifier saved by convertEntityToJson (annotation.parentIdentifier)
+    entity.parentIdentifier = item.annotation.parentIdentifier || '';
+
     return entity;
   }
 
@@ -762,6 +768,9 @@ export class FloorPlan {
     entity.object_id = item.id?.toString() || '';
     entity.isScanData = item.annotation.isScanData ?? false;
     entity.metaData.project_room_id = item.project_room_id?.toString() || null;
+
+    // Restore parentIdentifier saved by convertEntityToJson (annotation.parentIdentifier)
+    entity.parentIdentifier = item.annotation.parentIdentifier || '';
 
     return entity;
   }

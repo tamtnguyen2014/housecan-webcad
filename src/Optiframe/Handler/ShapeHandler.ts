@@ -1227,21 +1227,21 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
    * Override restoreState to ensure ShapeData is updated with group transformations (scale/rotation)
    */
   restoreState(entity: ShapeEntity, state: State): void {
-    // 1. Call base restoreState (handles re-adding entity, setting groupAttrs)
-    // We pass existing state because we want groupAttrs to be applied
-    super.restoreState(entity, state);
+    // NOTE: We intentionally do NOT call super.restoreState() here.
+    // The base class applies groupAttrs to entity.group in-place, which is correct,
+    // but then we need to also sync shapeData without calling entity.updateShapeData()
+    // because updateShapeData() calls entity.render() which destroys the existing group
+    // and creates a detached replacement — causing the shape to disappear from the canvas.
 
-    // 2. Explicitly update ShapeData with restored properties
-    // Base EntityHandler might not update the internal shapeData reference with groupAttrs
-    const shapeData = entity.getShapeData();
+    const shapeData = entity.getShapeData() as any;
 
-    // Restore Position
+    // 1. Restore Position into shapeData
     if (state.entity?.position) {
       shapeData.x = state.entity.position.x;
       shapeData.y = state.entity.position.y;
     }
 
-    // Restore Rotation (from Entity orGroup)
+    // 2. Restore Rotation into shapeData
     if (state.entity?.rotation !== undefined) {
       shapeData.rotation = state.entity.rotation;
     } else if (state.groupAttrs?.rotation !== undefined) {
@@ -1250,26 +1250,60 @@ export class ShapeHandler extends EntityHandler<ShapeEntity> {
       shapeData.rotation = 0;
     }
 
-    // Restore Scale (Critical for Resize Undo)
-    // Default to 1 if missing from groupAttrs (e.g. initial state)
-    // This fixes "Undo doesn't revert size" and "Disappearing Shape" issues
+    // 3. Restore Scale into shapeData (always baked to 1 after handleTransformEnd,
+    //    but old state snapshots may carry 1 as well — default to 1 if missing)
     shapeData.scaleX = state.groupAttrs?.scaleX ?? 1;
     shapeData.scaleY = state.groupAttrs?.scaleY ?? 1;
 
-    // Restore Dimensions if present (though handleTransformEnd usually doesn't change them)
+    // 4. Restore baked dimensions/points into shapeData
     if (state.entity?.dimensions) {
       const dims = state.entity.dimensions;
-      if (dims.width !== undefined) (shapeData as any).width = dims.width;
-      if (dims.height !== undefined) (shapeData as any).height = dims.height;
-      if (dims.radius !== undefined) (shapeData as any).radius = dims.radius;
-      if (dims.radiusX !== undefined) (shapeData as any).radiusX = dims.radiusX;
-      if (dims.radiusY !== undefined) (shapeData as any).radiusY = dims.radiusY;
+      if (dims.width !== undefined) shapeData.width = dims.width;
+      if (dims.height !== undefined) shapeData.height = dims.height;
+      if (dims.radius !== undefined) shapeData.radius = dims.radius;
+      if (dims.radiusX !== undefined) shapeData.radiusX = dims.radiusX;
+      if (dims.radiusY !== undefined) shapeData.radiusY = dims.radiusY;
+    }
+    if (state.entity?.nodes) {
+      shapeData.points = JSON.parse(JSON.stringify(state.entity.nodes));
     }
 
-    // Force update entity with new data
-    entity.updateShapeData(shapeData);
+    // 5. Apply all restored attrs directly onto the existing Konva group — no destroy/recreate.
+    const group = entity.group;
+    if (group) {
+      // Apply group-level transform attrs (position, rotation, scale)
+      group.x(shapeData.x);
+      group.y(shapeData.y);
+      group.rotation(shapeData.rotation);
+      group.scaleX(shapeData.scaleX);
+      group.scaleY(shapeData.scaleY);
 
-    // Ensure transformer defaults are correct if it was active
+      // Apply restored dimensions directly to the inner Konva shape
+      const shape = group.findOne((node: Konva.Node) => node instanceof Konva.Shape) as Konva.Shape;
+      if (shape) {
+        if (shape instanceof Konva.Rect) {
+          shape.width(shapeData.width);
+          shape.height(shapeData.height);
+        } else if (shape instanceof Konva.Circle) {
+          shape.radius(shapeData.radius);
+        } else if (shape instanceof Konva.Ellipse) {
+          shape.radiusX(shapeData.radiusX);
+          shape.radiusY(shapeData.radiusY);
+        } else if (shape instanceof Konva.Line || shape instanceof Konva.Arrow) {
+          if (shapeData.points) shape.points(shapeData.points);
+        } else if (shape instanceof Konva.Text) {
+          shape.width(shapeData.width);
+          if (shapeData.fontSize !== undefined) shape.fontSize(shapeData.fontSize);
+        }
+      }
+
+      this.konvaLayer?.batchDraw();
+    } else {
+      // Fallback: group was lost (e.g. entity was deleted then restored), do a full re-render
+      this.render(entity);
+    }
+
+    // 6. Refresh transformer if this entity is currently selected
     if (this.transformer && this.selectedIds.has(entity.identifier)) {
       this.transformer.forceUpdate();
     }

@@ -323,60 +323,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
 
     this.applySnapToWallForGroup(fittingGroup, fittingIdentifier, false)
 
-    // // Lấy vị trí mới sau khi drag của group
-    // let newGroupX = fittingGroup.x();
-    // let newGroupY = fittingGroup.y();
-    // let newRotation = fittingGroup.rotation();
-
-    // // Tính vị trí world của rect center (dùng method từ handler)
-    // const rectCenterWorld = this.getRectCenterWorldPosition(fittingGroup);
-
-    // // Snap về wall gần nhất nếu có parentIdentifier (room)
-    // if (fittingEntity.parentIdentifier) {
-    //   // Tìm rect để check xem có rect không
-    //   let rect = fittingGroup.findOne('.main_rect') as Konva.Rect;
-
-    //   if (rect) {
-    //     // Snap dựa trên rect center
-    //     const snapPoint = this.findNearestWallSnapPoint(
-    //       rectCenterWorld.x,
-    //       rectCenterWorld.y,
-    //       fittingEntity.parentIdentifier
-    //     );
-
-    //     if (snapPoint) {
-    //       // Tính vị trí group từ rect center world position
-    //       const groupPos = this.calculateGroupPositionFromRectCenter(
-    //         { x: snapPoint.x, y: snapPoint.y },
-    //         snapPoint.rotation,
-    //         fittingGroup
-    //       );
-
-    //       newGroupX = groupPos.x;
-    //       newGroupY = groupPos.y;
-    //       newRotation = snapPoint.rotation;
-
-    //       fittingGroup.position({ x: newGroupX, y: newGroupY });
-    //       fittingGroup.rotation(newRotation);
-    //     }
-    //   } else {
-    //     // Fallback: nếu không có rect, snap group center
-    //     const snapPoint = this.findNearestWallSnapPoint(
-    //       newGroupX,
-    //       newGroupY,
-    //       fittingEntity.parentIdentifier
-    //     );
-
-    //     if (snapPoint) {
-    //       newGroupX = snapPoint.x;
-    //       newGroupY = snapPoint.y;
-    //       newRotation = snapPoint.rotation;
-    //       fittingGroup.position({ x: newGroupX, y: newGroupY });
-    //       fittingGroup.rotation(newRotation);
-    //     }
-    //   }
-    // }
-    // Update transform và rotation từ group (đã được update position/rotation nếu có snap)
+    
     fittingEntity.updateTransformAndRotation(fittingGroup);
     // Gọi super để detect containment với mouse point
     super.handleDragEnd(e, fittingEntity);
@@ -400,7 +347,7 @@ export class FittingHandler extends FacilityHandler implements IUndo {
     this.commitTransformCommand(fittingEntity, fittingGroup, null);
 
     this.emitDataChangedEvent(fittingId, fittingEntity);
-
+    
     this.emitMovedEvent(
       fittingIdentifier,
       fittingGroup.x(),

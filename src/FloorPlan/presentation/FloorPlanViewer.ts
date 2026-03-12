@@ -1733,10 +1733,7 @@ export class FloorPlanViewer {
     // Setup handler context TRƯỚC KHI enable drawing (quan trọng!)
     if (isWall) {
       const wallHandler = WallHandler.getInstance();
-      if (
-        this.mainLayer &&
-        this.groups.furniture
-      ) {
+      if (this.mainLayer && this.groups.furniture) {
         wallHandler.setRenderingContext(
           this.eventBus,
           this.scale,
@@ -1749,10 +1746,7 @@ export class FloorPlanViewer {
       this.pointHelper.enable(createPointWallConfig(structureItem));
     } else if (isPillar) {
       const pillarHandler = PillarHandler.getInstance();
-      if (
-        this.mainLayer &&
-        this.groups.furniture
-      ) {
+      if (this.mainLayer && this.groups.furniture) {
         pillarHandler.setRenderingContext(
           this.eventBus,
           this.scale,
@@ -2614,17 +2608,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       this.eventBus.emit('room-created', {
@@ -2747,17 +2741,17 @@ export class FloorPlanViewer {
       const wallsData =
         walls.length > 0
           ? walls.map((wall: any) => ({
-            id: wall.identifier,
-            type: wall.wallType || 'existing',
-            startPoint: wall.startPoint,
-            endPoint: wall.endPoint,
-            length: wall.length,
-            thickness: wall.thickness,
-            height: wall.height,
-            isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
-            parentRoomId:
-              wall.parentIdentifier || result.roomEntity?.identifier,
-          }))
+              id: wall.identifier,
+              type: wall.wallType || 'existing',
+              startPoint: wall.startPoint,
+              endPoint: wall.endPoint,
+              length: wall.length,
+              thickness: wall.thickness,
+              height: wall.height,
+              isVisible: wall.isVisible !== undefined ? wall.isVisible : true,
+              parentRoomId:
+                wall.parentIdentifier || result.roomEntity?.identifier,
+            }))
           : [];
 
       this.eventBus.emit('room-created', {

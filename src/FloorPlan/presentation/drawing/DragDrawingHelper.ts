@@ -181,7 +181,10 @@ export class DragDrawingHelper extends BaseDrawingHelper {
 
     const stageScale = this.stage.scaleX() || 1;
     this.previewRect.strokeWidth(1 / (this.scale * stageScale));
-    this.previewRect.dash([4 / (this.scale * stageScale), 2 / (this.scale * stageScale)]);
+    this.previewRect.dash([
+      4 / (this.scale * stageScale),
+      2 / (this.scale * stageScale),
+    ]);
 
     const width = currentPos.x - startPos.x;
     const height = currentPos.y - startPos.y;
@@ -272,7 +275,9 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     const hasSnapHandler = !!(this.snapHandler && this.snapHandler.canSnap());
 
     // PRIORITY 1: Snap to specific points (nodes)
-    const snapPoints = this.config?.getSnapPoints ? this.config.getSnapPoints() : [];
+    const snapPoints = this.config?.getSnapPoints
+      ? this.config.getSnapPoints()
+      : [];
     const threshold = SNAP_THRESHOLD / this.scale;
     const pointSnap = this.findNearestPoint(pos, snapPoints, threshold);
 
@@ -331,7 +336,7 @@ export class DragDrawingHelper extends BaseDrawingHelper {
       if (axisIntersection) {
         const dist = Math.sqrt(
           Math.pow(axisIntersection.x - pos.x, 2) +
-          Math.pow(axisIntersection.y - pos.y, 2)
+            Math.pow(axisIntersection.y - pos.y, 2)
         );
         if (dist > INTERSECTION_THRESHOLD) {
           axisIntersection = null;
@@ -341,7 +346,10 @@ export class DragDrawingHelper extends BaseDrawingHelper {
       if (axisIntersection) {
         finalPos = axisIntersection;
       } else {
-        const projected = this.projectPointOntoSegment(gridSnappedMouse, wallSeg);
+        const projected = this.projectPointOntoSegment(
+          gridSnappedMouse,
+          wallSeg
+        );
         finalPos = projected ?? wallSnapData.point;
         snapX = null;
         snapY = null;
@@ -364,11 +372,17 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     return { pos: finalPos, isSnapped, snapX, snapY, sourceX, sourceY };
   }
 
-  private findNearestPoint(pos: Point, points: Point[], threshold: number): Point | null {
+  private findNearestPoint(
+    pos: Point,
+    points: Point[],
+    threshold: number
+  ): Point | null {
     let nearest: Point | null = null;
     let minDist = threshold;
     for (const p of points) {
-      const dist = Math.sqrt(Math.pow(p.x - pos.x, 2) + Math.pow(p.y - pos.y, 2));
+      const dist = Math.sqrt(
+        Math.pow(p.x - pos.x, 2) + Math.pow(p.y - pos.y, 2)
+      );
       if (dist < minDist) {
         minDist = dist;
         nearest = p;
@@ -377,13 +391,19 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     return nearest;
   }
 
-  private findNearestSegmentSnap(pos: Point, segments: WallSegment[], threshold: number): { point: Point; segment: WallSegment } | null {
+  private findNearestSegmentSnap(
+    pos: Point,
+    segments: WallSegment[],
+    threshold: number
+  ): { point: Point; segment: WallSegment } | null {
     let nearest: { point: Point; segment: WallSegment } | null = null;
     let minDist = threshold;
     for (const seg of segments) {
       const projected = this.projectPointOntoSegment(pos, seg);
       if (projected) {
-        const dist = Math.sqrt(Math.pow(projected.x - pos.x, 2) + Math.pow(projected.y - pos.y, 2));
+        const dist = Math.sqrt(
+          Math.pow(projected.x - pos.x, 2) + Math.pow(projected.y - pos.y, 2)
+        );
         if (dist < minDist) {
           minDist = dist;
           nearest = { point: projected, segment: seg };
@@ -403,7 +423,10 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     return { x: seg.start.x + t * dx, y: seg.start.y + t * dy };
   }
 
-  private intersectWallWithVerticalLine(seg: WallSegment, x: number): Point | null {
+  private intersectWallWithVerticalLine(
+    seg: WallSegment,
+    x: number
+  ): Point | null {
     const minX = Math.min(seg.start.x, seg.end.x);
     const maxX = Math.max(seg.start.x, seg.end.x);
     if (x < minX - 0.001 || x > maxX + 0.001) return null;
@@ -414,7 +437,10 @@ export class DragDrawingHelper extends BaseDrawingHelper {
     return { x: x, y: seg.start.y + t * dy };
   }
 
-  private intersectWallWithHorizontalLine(seg: WallSegment, y: number): Point | null {
+  private intersectWallWithHorizontalLine(
+    seg: WallSegment,
+    y: number
+  ): Point | null {
     const minY = Math.min(seg.start.y, seg.end.y);
     const maxY = Math.max(seg.start.y, seg.end.y);
     if (y < minY - 0.001 || y > maxY + 0.001) return null;

@@ -658,7 +658,6 @@ export class RoomEntity extends BaseEntity implements IRoom, IGroupEntity {
     // Chỉ vẽ tường nếu drawWalls = true
     if (drawWalls) {
       console.log(`[RoomEntity.createGroup] drawWalls=true, calling drawWalls(), wallEntities count: ${this.wallEntities.length}`);
-      // buildNodes() sẽ được gọi trong drawWalls() và nodes sẽ được add vào group
       this.drawWalls();
     } else {
       console.log(`[RoomEntity.createGroup] drawWalls=false, skipping drawWalls()`);

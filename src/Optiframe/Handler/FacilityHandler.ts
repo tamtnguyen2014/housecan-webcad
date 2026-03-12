@@ -139,31 +139,10 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
         }
 
         setTimeout(() => {
-          // Lấy position xác định "tâm" để detect containment
-          let point = { x: entityGroup.x(), y: entityGroup.y() };
-
-          // Với Door/Window/Fitting, ưu tiên lấy tâm của main rect vì group origin có thể không nằm ở giữa
-          const isFitting = entity.category === Category.DOOR ||
-            entity.category === Category.WINDOW ||
-            entity.category === Category.FITTING;
-
-          if (isFitting) {
-            const mainRect = entityGroup.findOne('.main_rect') || entityGroup.findOne('.opening-rect');
-            if (mainRect && this.konvaGroup) {
-              const rectAbsPos = mainRect.getAbsolutePosition();
-              const rectScale = mainRect.getAbsoluteScale();
-              const absCenter = {
-                x: rectAbsPos.x + (mainRect.width() * rectScale.x) / 2,
-                y: rectAbsPos.y + (mainRect.height() * rectScale.y) / 2
-              };
-              const floorplanTransform = this.konvaGroup.getAbsoluteTransform().copy().invert();
-              point = floorplanTransform.point(absCenter);
-            }
+          const position = entity.getPosition();
+          if (position) {
+            this.detectEntityContainment({ x: position.x / 100, y: position.y / 100 }, entity);
           }
-
-          // Chuyển sang mét (meters) để detect containment (Flow chuẩn của hệ thống)
-          const posMeters = { x: point.x, y: point.y };
-          this.detectEntityContainment(posMeters, entity);
         }, 0);
       } else {
         console.warn('[FACILITY HANDLER] Cannot find facility group after render:', {
@@ -337,6 +316,7 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     e: Konva.KonvaEventObject<MouseEvent>,
     facility: FacilityEntity
   ): void {
+    console.log("Facility clicked: ", facility)
     e.cancelBubble = true;
 
     if (!this.selectionEnabled) {
@@ -1691,8 +1671,8 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
 
     // Chia cho scale để convert từ pixels sang meters (để so sánh với room polygon)
     return {
-      x: localPos.x / this.scale,
-      y: -localPos.y / this.scale
+      x: localPos.x,
+      y: -localPos.y
     };
   }
 
@@ -1705,31 +1685,58 @@ export abstract class FacilityHandler extends EntityHandler<FacilityEntity> {
     mousePoint: Point2D,
     entity: FacilityEntity
   ): void {
-    // Lazy load RoomHandler một cách an toàn
     const roomHandler = RoomHandler.getInstance();
     if (!roomHandler) {
       return;
     }
 
-    const roomEntity = roomHandler.findRoomContainingPoint(mousePoint.x, mousePoint.y);
+    // Get ALL rooms that contain the current point (handles border/edge overlap cases)
+    const candidateRooms = roomHandler.findRoomsContainingPoint(mousePoint.x, mousePoint.y);
 
-    const nextContainerId = roomEntity?.identifier ?? null;
-    // Check previous container directly from entity.parentIdentifier
     const previousContainerId = (entity && 'parentIdentifier' in entity)
       ? ((entity as any).parentIdentifier || null)
       : null;
+
+    // If the entity already belongs to a room that still contains the point, keep it.
+    // This handles the case where an object sits exactly on the shared wall between two rooms.
+    let roomEntity: typeof candidateRooms[0] | null = null;
+    if (previousContainerId && candidateRooms.length > 0) {
+      const previousRoom = candidateRooms.find(r => r.identifier === previousContainerId);
+      if (previousRoom) {
+        // Old room still contains the point — stay in it, nothing to update
+        return;
+      }
+    }
+
+    // Pick the first candidate (or null if none)
+    roomEntity = candidateRooms[0] ?? null;
+
+    const nextContainerId = roomEntity?.identifier ?? null;
 
     // Skip if container hasn't changed
     if (previousContainerId === nextContainerId) {
       return;
     }
 
-    // Update parentIdentifier
+    // Remove entity from the old room's entities collection
+    // (_syncParentRoomEntitiesRemove reads entity.parentIdentifier internally)
+    if (previousContainerId) {
+      this._syncParentRoomEntitiesRemove(entity);
+      console.log(`[FacilityHandler] Entity ${entity.identifier} removed from room ${previousContainerId}.entities`);
+    }
+
+    // Update parentIdentifier to the new container (or clear if moved outside all rooms)
     if (entity && 'parentIdentifier' in entity) {
       (entity as any).parentIdentifier = nextContainerId || '';
     }
     if (entity && roomEntity) {
       (entity as any).project_room_id = roomEntity.metaData.project_room_id?.toString() || null;
+    }
+
+    // Add entity to the new room's entities collection
+    if (nextContainerId) {
+      this._syncParentRoomEntitiesAdd(entity);
+      console.log(`[FacilityHandler] Entity ${entity.identifier} added to room ${nextContainerId}.entities`);
     }
 
     if (this.eventBus && roomEntity) {

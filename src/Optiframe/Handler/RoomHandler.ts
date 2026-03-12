@@ -23,6 +23,7 @@ import { MergeRoomsCommand } from '../../Manager/Command/MergeRoomsCommand';
 import { SplitRoomsCommand } from '../../Manager/Command/SplitRoomsCommand';
 import { IEntity } from '../Interfaces';
 import { HandlerRegistry } from './HandlerRegistry';
+
 // Constants - CHỈ dùng cho Room
 const ROOM_COLOR_ACTIVE = '#e0f7fa';
 const ROOM_COLOR_CANCELLED = '#ffcdd2';
@@ -41,6 +42,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
   static getInstance(): RoomHandler {
     if (!RoomHandler.instance) {
       RoomHandler.instance = new RoomHandler();
+      // Self-register so EntityHandler can look up rooms without a direct import
+      HandlerRegistry.getInstance().registerRoomHandler(RoomHandler.instance);
     }
     return RoomHandler.instance;
   }
@@ -550,9 +553,8 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         roomEntity.polygon,
         roomEntity.transform
       );
-
       const isInside = MathUtils.isPointInPolygon(
-        { x: pointX, y: pointY },
+        { x: pointX, y: -pointY },
         transformedPolygon
       );
       // console.log('point', { x: pointX, y: pointY }, '\n',
@@ -567,6 +569,32 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
 
     return null;
   }
+
+  /**
+   * Find ALL room entities that contain a given point.
+   * Useful when a point lies exactly on a shared wall/border and may belong to multiple rooms.
+   */
+  findRoomsContainingPoint(pointX: number, pointY: number): RoomEntity[] {
+    const result: RoomEntity[] = [];
+    for (const roomEntity of this.entities.items) {
+      if (!roomEntity.polygon || roomEntity.polygon.length < 3) {
+        continue;
+      }
+      const transformedPolygon = MathUtils.applyTransform(
+        roomEntity.polygon,
+        roomEntity.transform
+      );
+      const isInside = MathUtils.isPointInPolygon(
+        { x: pointX, y: -pointY },
+        transformedPolygon
+      );
+      if (isInside) {
+        result.push(roomEntity);
+      }
+    }
+    return result;
+  }
+
 
   // ============================================================================
   // Room Selection & Transformer
@@ -923,8 +951,9 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     // Tìm polygon index từ node point ban đầu
     const polygonIndex = this._findPolygonPointIndex(room, node.point);
     if (polygonIndex === -1) {
-      console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId}`);
-      return;
+      // Node không khớp với bất kỳ điểm polygon nào → vẫn cho kéo wall node,
+      // nhưng polygon sẽ không bị thay đổi (guard `if (polygonIndex > -1)` ở dragMove/dragEnd).
+      console.warn(`[RoomHandler.handleNodeDragStart] Cannot find polygon index for node: ${nodeId} – drag will proceed without polygon update`);
     }
 
     // Lấy danh sách điểm gốc từ các bức tường kết nối với node này
@@ -2066,7 +2095,6 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
     });
 
     // [COMMAND PATTERN]
-    // [COMMAND PATTERN]
     if (this.backupState) {
       this.createTransformCommand(room);
     }
@@ -2400,7 +2428,7 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       resizeEnabled: !isLocked,
       padding: 0,
       ignoreStroke: true,
-      enabledAnchors: [],
+      enabledAnchors: ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'],
       anchorSize: 10,
       anchorFill: '#00D9FF',
       anchorStroke: '#FFFFFF',
@@ -2411,8 +2439,20 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
         if (!snapHandler.canSnap()) {
           return newAbsPos;
         }
-        // newAbsPos is already in pixels (world coordinates), apply snap directly
-        return snapHandler.applySnap(newAbsPos);
+
+        const stage = room.group?.getStage();
+        const snapHelper = snapHandler.getSnapHelper();
+
+        if (stage && snapHelper) {
+          return snapHelper.applySnapWithStageTransform(
+            newAbsPos,
+            stage,
+            'room'
+          );
+        }
+
+        // Fallback to basic snap if stage isn't available
+        return snapHandler.applySnap(newAbsPos, 'room');
       },
     });
 
@@ -2430,11 +2470,12 @@ export class RoomHandler extends EntityHandler<RoomEntity> {
       });
 
       // Counter-scale text labels to maintain their size during resize
+      // The original scale of Text label is (1 / this.scale, -1 / this.scale)
       const textNodes = room.group.find('Text');
       textNodes.forEach((textNode) => {
         textNode.scale({
-          x: 1 / scaleX,
-          y: -1 / scaleY
+          x: (1 / this.scale) / scaleX,
+          y: (-1 / this.scale) / scaleY
         });
       });
     });

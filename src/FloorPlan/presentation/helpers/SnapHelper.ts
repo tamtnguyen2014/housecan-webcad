@@ -293,9 +293,11 @@ export class SnapHelper {
   /**
    * Filters out collinear points from a polygon to leave only actual corners
    */
-  public static filterCollinearPoints(points: { x: number, y: number }[]): { x: number, y: number }[] {
+  public static filterCollinearPoints(
+    points: { x: number; y: number }[]
+  ): { x: number; y: number }[] {
     if (points.length < 3) return points;
-    const result: { x: number, y: number }[] = [];
+    const result: { x: number; y: number }[] = [];
 
     for (let i = 0; i < points.length; i++) {
       const prev = points[(i - 1 + points.length) % points.length];
@@ -303,7 +305,8 @@ export class SnapHelper {
       const next = points[(i + 1) % points.length];
 
       // Calculate cross product (z-component) of vectors (prev->current) and (current->next)
-      const crossProduct = (current.x - prev.x) * (next.y - current.y) -
+      const crossProduct =
+        (current.x - prev.x) * (next.y - current.y) -
         (current.y - prev.y) * (next.x - current.x);
 
       // If cross product is not near zero, it's a corner
@@ -318,8 +321,8 @@ export class SnapHelper {
    * Khai thác tất cả các điểm snap từ Wall và Room đang active.
    * Dùng chung cho mọi module cần lấy điểm snap kiến trúc (Draw Room, Draw Wall, v.v)
    */
-  public static getArchitecturalSnapPoints(): { x: number, y: number }[] {
-    let snapPoints: { x: number, y: number }[] = [];
+  public static getArchitecturalSnapPoints(): { x: number; y: number }[] {
+    let snapPoints: { x: number; y: number }[] = [];
 
     // 1. Get Wall Endpoints
     const wallHandler = WallHandler.getInstance();
@@ -336,17 +339,25 @@ export class SnapHelper {
     const rooms = roomHandler.getEntities();
     rooms.forEach((room: any) => {
       if (room.status === 'active' && room.polygon) {
-        const worldPolygon = MathUtils.applyTransform(room.polygon, room.transform);
+        const worldPolygon = MathUtils.applyTransform(
+          room.polygon,
+          room.transform
+        );
         const points = worldPolygon.map((p: any) => ({ x: p.x, y: p.y }));
 
         if (points.length > 0) {
           // Strict filtering: remove center points and collinear point noise
           const center = MathUtils.calculateCenter(points);
-          const filtered = SnapHelper.filterCollinearPoints(points).filter((p: { x: number, y: number }) => {
-            const isCenter = Math.abs(p.x - center.x) < 0.01 && Math.abs(p.y - center.y) < 0.01;
-            const isLocalZero = Math.abs(p.x) < 0.001 && Math.abs(p.y) < 0.001;
-            return !isCenter && !isLocalZero;
-          });
+          const filtered = SnapHelper.filterCollinearPoints(points).filter(
+            (p: { x: number; y: number }) => {
+              const isCenter =
+                Math.abs(p.x - center.x) < 0.01 &&
+                Math.abs(p.y - center.y) < 0.01;
+              const isLocalZero =
+                Math.abs(p.x) < 0.001 && Math.abs(p.y) < 0.001;
+              return !isCenter && !isLocalZero;
+            }
+          );
           snapPoints = snapPoints.concat(filtered);
         }
       }
@@ -371,7 +382,10 @@ export class SnapHelper {
   /**
    * Lấy danh sách các segment của Wall đang hiển thị, dùng để snap theo đường thẳng tường
    */
-  public static getArchitecturalWallSegments(): { start: { x: number, y: number }, end: { x: number, y: number } }[] {
+  public static getArchitecturalWallSegments(): {
+    start: { x: number; y: number };
+    end: { x: number; y: number };
+  }[] {
     const wallHandler = WallHandler.getInstance();
     const walls = wallHandler.getAllEntities();
     return walls

@@ -57,7 +57,7 @@ export class WindowEntity extends FacilityEntity implements IWindow {
       rotation += 360;
     }
     // Update center position
-    this.center = { x, y };
+    this.center = { x:x*100, y:-y*100 };
 
     // Update transform if exists
     if (this.transform) {

@@ -392,8 +392,8 @@ export abstract class StructureHandler<TEntity extends BaseEntity> extends Entit
     const localPos = transform.point(pointer);
 
     return {
-      x: localPos.x / this.scale,
-      y: -localPos.y / this.scale
+      x: localPos.x ,
+      y: -localPos.y
     };
   }
 

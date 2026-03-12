@@ -489,7 +489,7 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       if (axisIntersection) {
         const dist = Math.sqrt(
           Math.pow(axisIntersection.x - pos.x, 2) +
-          Math.pow(axisIntersection.y - pos.y, 2)
+            Math.pow(axisIntersection.y - pos.y, 2)
         );
         if (dist > INTERSECTION_THRESHOLD) {
           axisIntersection = null;
@@ -499,7 +499,10 @@ export class PointDrawingHelper extends BaseDrawingHelper {
       if (axisIntersection) {
         finalPos = axisIntersection;
       } else {
-        const projected = this.projectPointOntoSegment(gridSnappedMouse, wallSeg);
+        const projected = this.projectPointOntoSegment(
+          gridSnappedMouse,
+          wallSeg
+        );
         finalPos = projected ?? wallSnapData.point;
         snapX = null;
         snapY = null;
